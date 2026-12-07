@@ -27,13 +27,12 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 }));
 
 vi.mock("~/lib/groups.server", () => ({
-  resolveGroupMembers: vi.fn(),
   listVisibleGroupIdsForUser: vi.fn().mockResolvedValue([]),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
-import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
+import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { authorizeCollabDoc } from "../collabAuth.server";
 
 const mockPrisma = prisma as any;
@@ -44,7 +43,13 @@ const FOLDER_ID = "design-root";
 type Row = Record<string, unknown>;
 
 /** The Prisma mock answers findUnique from a table keyed by page id and honours `select`. */
-function seedPages(rows: Row[]) {
+function seedPages(rows: Row[], shares: Array<Record<string, unknown>> = []) {
+  mockPrisma.page.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+    rows.filter((r) => where.id.in.includes(r.id as string)),
+  );
+  mockPrisma.pageShare.findMany.mockImplementation(async ({ where }: { where: { pageId: { in: string[] } } }) =>
+    shares.filter((s) => where.pageId.in.includes(s.pageId as string)),
+  );
   mockPrisma.page.findUnique.mockImplementation(
     async ({ where, select }: { where: { id: string }; select: Record<string, true> }) => {
       const row = rows.find((r) => r.id === where.id);
@@ -54,20 +59,25 @@ function seedPages(rows: Row[]) {
   );
 }
 
-function scopedFolder(scopePermission: "View" | "Edit"): Row {
+function limitedFolder(): Row {
   return {
     id: FOLDER_ID,
     workspaceType: "Lab",
     workspaceId: null,
     parentPageId: null,
     archivedAt: null,
-    scopeKind: "Group",
-    scopeGroupId: GROUP,
-    scopePermission,
+    scopeKind: "Private",
     createdById: "someone-else",
     linkAccess: "Restricted",
   };
 }
+
+const groupShare = (permission: "View" | "Edit"): Row => ({
+  pageId: FOLDER_ID,
+  principalType: "Group",
+  principalId: GROUP,
+  permission,
+});
 
 function childPage(id: string, kind: "doc" | "whiteboard"): Row {
   return {
@@ -89,7 +99,6 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
-  vi.mocked(resolveGroupMembers).mockResolvedValue(["design-member"]);
   mockPrisma.pageShare.findMany.mockResolvedValue([]);
   mockPrisma.page.findFirst.mockResolvedValue(null);
   mockPrisma.page.findMany.mockResolvedValue([]);
@@ -98,31 +107,38 @@ beforeEach(() => {
 describe.each([
   { label: "doc", name: "doc:child:body", kind: "doc" as const },
   { label: "whiteboard", name: "whiteboard:child:canvas", kind: "whiteboard" as const },
-])("$label under a Group-scoped folder (non-Core group)", ({ name, kind }) => {
-  it("admits a group member read-write when scopePermission is Edit", async () => {
-    seedPages([scopedFolder("Edit"), childPage("child", kind)]);
-    expect(await authorizeCollabDoc("design-member", name)).toEqual({
-      allowed: true,
-      readOnly: false,
-    });
+])("$label under a limited folder shared with a group", ({ name, kind }) => {
+  const inGroup = (id: string) =>
+    vi
+      .mocked(listVisibleGroupIdsForUser)
+      .mockImplementation((async (user: string) => (user === id ? [{ id: GROUP, archivedAt: null }] : [])) as never);
+
+  it("admits a group member read-write when the group has Edit", async () => {
+    inGroup("design-member");
+    seedPages([limitedFolder(), childPage("child", kind)], [groupShare("Edit")]);
+    expect(await authorizeCollabDoc("design-member", name)).toEqual({ allowed: true, readOnly: false });
   });
 
-  it("admits a group member read-only when scopePermission is View", async () => {
-    seedPages([scopedFolder("View"), childPage("child", kind)]);
-    expect(await authorizeCollabDoc("design-member", name)).toEqual({
-      allowed: true,
-      readOnly: true,
-    });
+  it("admits a group member read-only when the group has View", async () => {
+    inGroup("design-member");
+    seedPages([limitedFolder(), childPage("child", kind)], [groupShare("View")]);
+    expect(await authorizeCollabDoc("design-member", name)).toEqual({ allowed: true, readOnly: true });
   });
 
   it("denies a lab member outside the group", async () => {
-    seedPages([scopedFolder("Edit"), childPage("child", kind)]);
+    inGroup("design-member");
+    seedPages([limitedFolder(), childPage("child", kind)], [groupShare("Edit")]);
     expect(await authorizeCollabDoc("other-lab-member", name)).toMatchObject({ allowed: false });
   });
 
   it("denies a non-member without a lab role", async () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
-    seedPages([scopedFolder("Edit"), childPage("child", kind)]);
+    seedPages([limitedFolder(), childPage("child", kind)], [groupShare("Edit")]);
     expect(await authorizeCollabDoc("outsider", name)).toMatchObject({ allowed: false });
+  });
+
+  it("ignores the child's own lab-wide general access inside the limited folder", async () => {
+    seedPages([limitedFolder(), { ...childPage("child", kind), linkAccess: "LabMembers", linkPermission: "Edit" }], [groupShare("Edit")]);
+    expect(await authorizeCollabDoc("other-lab-member", name)).toMatchObject({ allowed: false });
   });
 });

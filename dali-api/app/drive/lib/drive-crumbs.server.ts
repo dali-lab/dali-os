@@ -4,7 +4,7 @@ import {
   MAX_ANCESTOR_WALK,
   getPageAccess,
   getPageAccessBulk,
-  governingScopeMap,
+  layerRowsById,
 } from "~/lib/pageAccess.server";
 import { loadAncestorChains, type LocationChainRow } from "~/drive/lib/page-ancestry.server";
 import { rootKeyFor } from "~/drive/lib/drive-roots.server";
@@ -93,7 +93,7 @@ function crumbPathFromRows(rows: ReadonlyArray<CrumbRow>, coreGroupId: string | 
       scopeRootId = p.id;
       continue;
     }
-    if (scope === "lab" && coreGroupId && p.scopeKind === "Group" && p.scopeGroupId === coreGroupId) {
+    if (scope === "lab" && coreGroupId && p.scopeKind !== null && p.scopeGroupId === coreGroupId) {
       scope = "core";
       scopeRootId = p.id;
     }
@@ -186,7 +186,7 @@ export async function driveFolderCrumbsBulk(
     [...checked].map((id) => rowsById.get(id)!),
     request,
     undefined,
-    governingScopeMap([...rowsById.values()]),
+    layerRowsById([...rowsById.values()]),
   );
 
   const canView = (id: string) => access.get(id)?.canView === true;

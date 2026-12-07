@@ -35,8 +35,9 @@ const SHARE_FILE_DEF = {
       shareId: { type: "string", minLength: 1, description: "unshare: the share id from get_sharing." },
       linkAccess: {
         type: "string",
-        enum: ["Restricted", "LabMembers"],
-        description: "set_link_access: Restricted = only people you add; LabMembers = everyone in the lab.",
+        enum: ["Restricted", "LabMembers", "Inherit"],
+        description:
+          "set_link_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the file is in.",
       },
       linkPermission: {
         type: "string",
@@ -87,6 +88,7 @@ export async function runGetFileShares(callerId: string, args: { fileId: string 
     return {
       file: context.file,
       linkAccess: context.linkAccess,
+      effectiveGeneralAccess: context.effectiveGeneralAccess,
       linkPermission: context.linkPermission,
       inheritedFrom: context.inheritedAccess,
       shares: (await listFileShares(args.fileId)).map((s) => ({
@@ -124,8 +126,8 @@ async function runShareFile(callerId: string, args: Record<string, unknown>): Pr
         return { ok: true };
       }
       case "set_link_access": {
-        if (args.linkAccess !== "Restricted" && args.linkAccess !== "LabMembers") {
-          throw new McpInvalidError("linkAccess must be Restricted or LabMembers");
+        if (args.linkAccess !== "Restricted" && args.linkAccess !== "LabMembers" && args.linkAccess !== "Inherit") {
+          throw new McpInvalidError("linkAccess must be Restricted, LabMembers or Inherit");
         }
         await requireFileShareManager(fileId, callerId);
         const result = await setFileGeneralAccess(fileId, callerId, {

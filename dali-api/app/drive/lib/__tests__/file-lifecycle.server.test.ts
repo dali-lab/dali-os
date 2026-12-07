@@ -61,6 +61,21 @@ describe("createFileWithVersion", () => {
     });
   });
 
+  it("starts a file placed in a folder as Inherit, and leaves a top-level file at the default", async () => {
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "In folder", projectId: "p1", folderPageId: "fo1" },
+      version: VERSION,
+    });
+    await createFileWithVersion({
+      actorId: "u1",
+      file: { title: "Top", projectId: "p1", folderPageId: null },
+      version: VERSION,
+    });
+    expect(db.projectFile.create.mock.calls[0][0].data.linkAccess).toBe("Inherit");
+    expect(db.projectFile.create.mock.calls[1][0].data).not.toHaveProperty("linkAccess");
+  });
+
   it("carries the workspace and the MCP tag", async () => {
     await createFileWithVersion({
       actorId: "u1",
@@ -73,6 +88,7 @@ describe("createFileWithVersion", () => {
       workspaceType: "Member",
       workspaceId: "u1",
       folderPageId: "fo1",
+      linkAccess: "Inherit",
     });
     expect(emit).toHaveBeenCalledWith(
       db,

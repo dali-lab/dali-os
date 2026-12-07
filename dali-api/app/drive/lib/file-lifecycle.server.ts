@@ -33,6 +33,7 @@ export async function createFileWithVersion(
         ...(file.workspaceId !== undefined ? { workspaceId: file.workspaceId } : {}),
         ...(file.projectId ? { projectId: file.projectId } : {}),
         ...(file.folderPageId !== undefined ? { folderPageId: file.folderPageId } : {}),
+        ...(file.folderPageId ? { linkAccess: "Inherit" as const } : {}),
         ...(file.sessionId ? { sessionId: file.sessionId } : {}),
       },
       select: { id: true },

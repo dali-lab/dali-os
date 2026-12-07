@@ -18,7 +18,8 @@ vi.mock("~/lib/auth", () => ({
   requireMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true }, resolvePageGeneralAccess: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }) }));
 vi.mock("~/drive/lib/drive-items.server", () => ({
   trashItem: vi.fn(),
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),

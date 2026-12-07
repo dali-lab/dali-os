@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server", () => ({
     meetingShareGrant: { findMany: vi.fn() },
     groupDefinition: { findMany: vi.fn(), findUnique: vi.fn() },
     user: { findMany: vi.fn() },
-    page: { findUnique: vi.fn() },
+    page: { findUnique: vi.fn(), findMany: vi.fn() },
   },
 }));
 vi.mock("~/lib/roles", () => ({
@@ -61,8 +61,13 @@ beforeEach(() => {
 
 describe("summarizeAudience: link access", () => {
   it("Public link wins over everything and is view-only", async () => {
-    const a = await one(row({ id: "p", linkAccess: "Public", scopeKind: "Private" }));
+    const a = await one(row({ id: "p", linkAccess: "Public", createdById: VIEWER }));
     expect(a).toEqual({ kind: "public", label: "Anyone with the link", permission: "View" });
+  });
+
+  it("a Public link on a limited folder is ignored", async () => {
+    const a = await one(row({ id: "p", linkAccess: "Public", scopeKind: "Private" }));
+    expect(a.kind).not.toBe("public");
   });
 
   it("LabMembers link is lab-wide at the link tier", async () => {
@@ -147,6 +152,40 @@ describe("summarizeAudience: governing scope", () => {
   it("Private scope says 'Owner only' to anyone else", async () => {
     const a = await one(row({ id: "p", scopeKind: "Private", createdById: "other" }));
     expect(a).toMatchObject({ kind: "private", label: "Owner only" });
+  });
+
+  it("a limited folder with named people says who it is limited to, for the folder and what is inside", async () => {
+    db.pageShare.findMany.mockResolvedValue([share("f", "Group", "g1", "Edit"), share("f", "User", "u1", "View")]);
+    const folder = row({ id: "f", scopeKind: "Private", createdById: "other" });
+    const map = await summarizeAudience(VIEWER, [folder, row({ id: "c", parentPageId: "f" })], {
+      canManageSharing: () => false,
+    });
+    expect(map.get("f")).toMatchObject({ kind: "people", label: "Limited to 2 people and groups", permission: "Edit" });
+    expect(map.get("c")).toMatchObject({
+      kind: "people",
+      label: "Limited to 2 people and groups",
+      inheritedFrom: { id: "f", title: "f" },
+    });
+  });
+
+  it("an Inherit page shows the audience of the folder it follows", async () => {
+    const top = row({ id: "top", linkAccess: "LabMembers", linkPermission: "Comment" });
+    const mid = row({ id: "mid", parentPageId: "top", linkAccess: "Inherit" });
+    const a = await one(row({ id: "leaf", parentPageId: "mid", linkAccess: "Inherit" }), [top, mid]);
+    expect(a).toMatchObject({ kind: "lab", label: "Everyone in the lab", permission: "Comment" });
+  });
+
+  it("an Inherit page with no explicit folder shows the space default, and never reads as public", async () => {
+    const a = await one(row({ id: "leaf", linkAccess: "Inherit" }));
+    expect(a).toMatchObject({ kind: "lab", label: "Everyone in the lab", permission: "Edit" });
+    const project = await one(row({ id: "p", workspaceType: "Project", linkAccess: "Inherit" }));
+    expect(project.kind).not.toBe("public");
+  });
+
+  it("general access inside a limited folder is not shown", async () => {
+    const limited = row({ id: "f", scopeKind: "Private" });
+    const a = await one(row({ id: "c", parentPageId: "f", linkAccess: "LabMembers" }), [limited]);
+    expect(a.kind).not.toBe("lab");
   });
 
   it("the nearest scope wins over a further ancestor", async () => {
@@ -349,6 +388,9 @@ describe("describePageAudience", () => {
   };
   beforeEach(() => {
     db.page.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => tree[where.id] ?? null);
+    db.page.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+      where.id.in.map((id) => tree[id]).filter(Boolean),
+    );
     db.groupDefinition.findMany.mockResolvedValue([{ id: "g-core", name: "Core" }]);
     db.groupDefinition.findUnique.mockResolvedValue({ name: "Core" });
   });

@@ -6,13 +6,14 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
   isLabMemberOrAlum: vi.fn().mockResolvedValue(false),
+  getUserRoles: vi.fn(),
 }));
 
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
 }));
 
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canViewFile, canEditFile } from "../fileAccess.server";
 
@@ -25,6 +26,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
 });
 
 describe("canViewFile", () => {
@@ -46,7 +48,7 @@ describe("canViewFile", () => {
     const file = { workspaceType: "Lab", workspaceId: null, folderPageId: "plain-folder" };
     vi.mocked(getPageAccess).mockResolvedValue(viewOnly);
     expect(await canViewFile("labber", file)).toBe(true);
-    expect(getPageAccess).toHaveBeenCalledWith("labber", "plain-folder", undefined);
+    expect(getPageAccess).toHaveBeenCalledWith("labber", "plain-folder", undefined, { withSources: true });
   });
 
   it("file in a Restricted lab folder the viewer cannot view: not viewable", async () => {
@@ -81,7 +83,7 @@ describe("canViewFile", () => {
     const request = new Request("http://localhost/");
     vi.mocked(getPageAccess).mockResolvedValue(viewOnly);
     await canViewFile("u", { folderPageId: "f" }, request);
-    expect(getPageAccess).toHaveBeenCalledWith("u", "f", request);
+    expect(getPageAccess).toHaveBeenCalledWith("u", "f", request, { withSources: true });
     await canViewFile("u", { workspaceType: "Lab", folderPageId: null }, request);
     expect(isLabMemberOrAlum).toHaveBeenCalledWith("u", request);
   });
@@ -136,5 +138,40 @@ describe("canEditFile", () => {
   it("file with no folder, project or workspace: not editable", async () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
     expect(await canEditFile("labber", { folderPageId: null })).toBe(false);
+  });
+});
+
+describe("alumni are read-only in the Lab drive", () => {
+  const alumnus = () => vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+
+  it("can view but not edit a loose lab-root file", async () => {
+    alumnus();
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const file = { workspaceType: "Lab", workspaceId: null, folderPageId: null };
+    expect(await canViewFile("alum", file)).toBe(true);
+    expect(await canEditFile("alum", file)).toBe(false);
+  });
+
+  it("can view but not edit a file in a lab folder that lets lab members edit", async () => {
+    alumnus();
+    vi.mocked(getPageAccess).mockResolvedValue({ ...full, sources: [{ principal: { type: "link", linkAccess: "LabMembers" }, permission: "Edit", from: "folder" }] });
+    const file = { workspaceType: "Lab", workspaceId: null, folderPageId: "folder" };
+    expect(await canViewFile("alum", file)).toBe(true);
+    expect(await canEditFile("alum", file)).toBe(false);
+  });
+
+  it("can edit when a share on the folder names them", async () => {
+    alumnus();
+    vi.mocked(getPageAccess).mockResolvedValue({
+      ...full,
+      sources: [{ principal: { type: "user", id: "alum" }, permission: "Edit", from: "direct" }],
+    });
+    expect(await canEditFile("alum", { workspaceType: "Lab", workspaceId: null, folderPageId: "folder" })).toBe(true);
+  });
+
+  it("do not lose edit in a project folder", async () => {
+    alumnus();
+    vi.mocked(getPageAccess).mockResolvedValue(full);
+    expect(await canEditFile("alum", { projectId: "p1", folderPageId: "folder" })).toBe(true);
   });
 });

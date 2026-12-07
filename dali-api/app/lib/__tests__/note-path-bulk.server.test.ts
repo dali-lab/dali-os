@@ -13,6 +13,7 @@ vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
   governingScopeMap: vi.fn(() => new Map()),
+  layerRowsById: vi.fn(() => new Map()),
 }));
 
 import { prisma } from "~/lib/db.server";

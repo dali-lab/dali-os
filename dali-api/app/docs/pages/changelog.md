@@ -16,6 +16,7 @@ Tool names become a contract once API keys exist. Renames are allowed, and every
 - Added webhooks with signed deliveries, retries and test events.
 - Added service accounts with the `member_read`, `project` and `public_site` policies.
 - Moved the public website routes from `api/public/*` to `/api/v1/public/*`. They take a `public_site` service account key in an `Authorization: Bearer` header. The old paths and the shared secret header no longer work.
+- Changed `share_page` with `set_folder_access` to take `limited` (true or false) in place of `scopeKind`, `scopeGroupId` and `scopePermission`. A limited folder is open only to the people and groups named on it.
 
 ### Tool renames
 

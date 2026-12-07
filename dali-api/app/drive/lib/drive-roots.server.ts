@@ -15,12 +15,13 @@ import { nearestRoot } from "~/drive/lib/drive-roots";
 
 export type RootKey = "core" | "hiring" | "mentorship";
 
+export type RootGrant = { groupKey: "core" | "mentors"; permission: SharePermission };
+
 export type RootDef = {
   processType: ProcessType;
   processId: string;
   title: string;
-  scopeGroupKey: "core" | "mentors";
-  scopePermission: SharePermission;
+  grants: RootGrant[];
 };
 
 export const ROOTS: Record<RootKey, RootDef> = {
@@ -28,22 +29,22 @@ export const ROOTS: Record<RootKey, RootDef> = {
     processType: "Core",
     processId: CORE_PROCESS_ID,
     title: "Core",
-    scopeGroupKey: "core",
-    scopePermission: "Edit",
+    grants: [{ groupKey: "core", permission: "Edit" }],
   },
   hiring: {
     processType: "HiringCycle",
     processId: HIRING_PROCESS_ID,
     title: "Hiring",
-    scopeGroupKey: "core",
-    scopePermission: "Edit",
+    grants: [{ groupKey: "core", permission: "Edit" }],
   },
   mentorship: {
     processType: "Mentorship",
     processId: MENTORSHIP_PROCESS_ID,
     title: "Mentorship",
-    scopeGroupKey: "mentors",
-    scopePermission: "View",
+    grants: [
+      { groupKey: "mentors", permission: "View" },
+      { groupKey: "core", permission: "Edit" },
+    ],
   },
 };
 
@@ -104,15 +105,14 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
   if (existing) return existing;
 
   const def = ROOTS[key];
-  const coreGroupId = await groupIdByKey("core");
-  if (!coreGroupId) throw new Error("The Core group is missing; cannot create a Drive root");
-  let scopeGroupId = coreGroupId;
-  if (def.scopeGroupKey === "mentors") {
-    await ensureMentorsGroup();
-    const mentorsGroupId = await groupIdByKey("mentors");
-    if (!mentorsGroupId) throw new Error("The mentors group is missing; cannot create the Mentorship root");
-    scopeGroupId = mentorsGroupId;
-  }
+  if (def.grants.some((g) => g.groupKey === "mentors")) await ensureMentorsGroup();
+  const grants = await Promise.all(
+    def.grants.map(async (g) => {
+      const groupId = await groupIdByKey(g.groupKey);
+      if (!groupId) throw new Error(`The ${g.groupKey === "core" ? "Core" : "mentors"} group is missing; cannot create the ${def.title} root`);
+      return { groupId, permission: g.permission };
+    }),
+  );
 
   try {
     const last = await prisma.page.findFirst({
@@ -129,9 +129,7 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
         kind: "Folder",
         position: last ? last.position + 1 : 0,
         createdById,
-        scopeKind: "Group",
-        scopeGroupId,
-        scopePermission: def.scopePermission,
+        scopeKind: "Private",
         linkAccess: "Restricted",
         linkPermission: "View",
         folderType: "Root",
@@ -141,23 +139,13 @@ export async function ensureRoot(key: RootKey, createdById: string): Promise<str
       actor: SYSTEM,
     });
 
-    if (key === "mentorship") {
+    for (const { groupId, permission } of grants) {
       await prisma.pageShare.upsert({
         where: {
-          pageId_principalType_principalId: {
-            pageId: created.id,
-            principalType: "Group",
-            principalId: coreGroupId,
-          },
+          pageId_principalType_principalId: { pageId: created.id, principalType: "Group", principalId: groupId },
         },
-        update: { permission: "Edit" },
-        create: {
-          pageId: created.id,
-          principalType: "Group",
-          principalId: coreGroupId,
-          permission: "Edit",
-          createdById,
-        },
+        update: { permission },
+        create: { pageId: created.id, principalType: "Group", principalId: groupId, permission, createdById },
       });
     }
     return created.id;

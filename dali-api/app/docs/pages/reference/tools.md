@@ -4525,7 +4525,7 @@ Change who can open a file and where it shows. Actions: share (add a person or g
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"share"`, `"unshare"`, `"set_link_access"`, `"set_partner_visibility"`. |
 | `fileId` | string | Yes | Minimum length 1. |
-| `linkAccess` | enum | No | set_link_access: Restricted = only people you add; LabMembers = everyone in the lab. One of `"Restricted"`, `"LabMembers"`. |
+| `linkAccess` | enum | No | set_link_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the file is in. One of `"Restricted"`, `"LabMembers"`, `"Inherit"`. |
 | `linkPermission` | enum | No | set_link_access: level for lab members. Defaults to View. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `partnerVisible` | boolean | No | set_partner_visibility: show to (or hide from) the partner org. Project files only. |
 | `permission` | enum | No | share: defaults to View. FullAccess lets them re-share. One of `"View"`, `"Comment"`, `"Edit"`, `"FullAccess"`. |
@@ -4535,7 +4535,7 @@ Change who can open a file and where it shows. Actions: share (add a person or g
 
 ### `share_page`
 
-Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (who can open a folder and everything in it), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.
+Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (limit a folder so only the people and groups named on it can open it and what is inside, or lift the limit), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4545,7 +4545,8 @@ Change who can open a page and where it shows. Actions: share (add a person or g
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"share"`, `"unshare"`, `"set_general_access"`, `"set_folder_access"`, `"set_visibility"`. |
-| `linkAccess` | enum | No | set_general_access: Restricted = only people you add; LabMembers = everyone in the lab. One of `"Restricted"`, `"LabMembers"`. |
+| `limited` | boolean | No | set_folder_access: true = only the people and groups named on the folder can open it and everything inside; false = remove the limit so access from the workspace and from folders above applies again. |
+| `linkAccess` | enum | No | set_general_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the page is in. One of `"Restricted"`, `"LabMembers"`, `"Inherit"`. |
 | `linkPermission` | enum | No | set_general_access: level for lab members. Defaults to View. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `pageId` | string | Yes | Minimum length 1. |
 | `partnerVisible` | boolean | No | set_visibility: show to (or hide from) the project's partner org. Project pages only. |
@@ -4553,9 +4554,6 @@ Change who can open a page and where it shows. Actions: share (add a person or g
 | `principalId` | string | No | share: User.id or Group id. Minimum length 1. |
 | `principalType` | enum | No | share. One of `"User"`, `"Group"`. |
 | `publicVisible` | boolean | No | set_visibility: use as the public write-up on dali.website (project pages), or make a personal note public (personal notes). |
-| `scopeGroupId` | string | No | set_folder_access: the group id when scopeKind is Group. Minimum length 1. |
-| `scopeKind` | enum | No | set_folder_access: Private = only the owner and people named on each document; Lab = every lab member; Group = members of scopeGroupId; Inherit = follow the parent folder. Private and Group also switch every document inside to only people you add. One of `"Private"`, `"Lab"`, `"Group"`, `"Inherit"`. |
-| `scopePermission` | enum | No | set_folder_access: what people in the scope can do. Defaults to View for Lab, Edit otherwise. One of `"View"`, `"Comment"`, `"Edit"`. |
 | `shareId` | string | No | unshare: the share id from get_sharing. Minimum length 1. |
 
 ### `sign_document`

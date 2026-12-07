@@ -14,10 +14,9 @@ import { describePageAudience } from "~/drive/lib/page-audience.server";
 import {
   requirePageShareManager,
   setGeneralAccess,
-  setFolderScope,
+  setFolderLimit,
   notifyDocumentShared,
 } from "~/lib/page-share-access.server";
-import type { ScopeKind } from "~/generated/prisma/client";
 
 // POST /api/pages/:id/share — the one sharing endpoint for every document
 // (Project, Lab, EducationOffering, Member). Dispatched on `intent`, mirroring
@@ -25,12 +24,6 @@ import type { ScopeKind } from "~/generated/prisma/client";
 // through requirePageShareManager (the per-workspace manage gate); only
 // `share-options` is a directory lookup gated on lab membership, capped and
 // name-scoped so it can't dump the member table.
-
-const SCOPE_KINDS: readonly string[] = ["Private", "Lab", "Group"];
-// "" / anything else → null, meaning "inherit" (clear the folder scope).
-function parseScopeKind(v: string | undefined): ScopeKind | null {
-  return v && SCOPE_KINDS.includes(v) ? (v as ScopeKind) : null;
-}
 
 /** Share rows a meeting's roster created or raised, with the first meeting that justifies each. */
 async function markViaMeeting<T extends { id: string }>(
@@ -133,21 +126,9 @@ export async function action({ request, params }: Route.ActionArgs) {
         );
         return withCors(request, Response.json({ ok: true, ...result }));
       }
-      case "folder-scope": {
+      case "folder-limit": {
         await requirePageShareManager(pageId, me);
-        const result = await setFolderScope(
-          pageId,
-          me,
-          {
-            scopeKind: parseScopeKind(str("scopeKind")),
-            scopeGroupId: str("scopeGroupId") ?? null,
-            scopePermission: str("scopePermission")
-              ? parsePermission(str("scopePermission"))
-              : null,
-          },
-          undefined,
-          request,
-        );
+        const result = await setFolderLimit(pageId, me, { limited: str("limited") === "true" }, undefined, request);
         return withCors(request, Response.json({ ok: true, ...result }));
       }
       default:

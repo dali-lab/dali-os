@@ -41,7 +41,7 @@ vi.mock("~/drive/lib/page-rename.server", () => ({
   resolveRenameTitle: vi.fn(),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
-vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ pageCapabilities: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
@@ -54,7 +54,7 @@ vi.mock("~/lib/pages.server", () => ({
   createProjectPage: vi.fn(),
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), isUnderGoverningScope: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({
   addToNotebook: vi.fn(),
   loadManageableNotebook: vi.fn(),
@@ -69,7 +69,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { canEditFile } from "~/lib/fileAccess.server";
-import { canManageSharing } from "~/lib/page-share-access.server";
+import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { collectSubtree, MAX_PAGE_DEPTH } from "~/lib/pages.server";
@@ -82,6 +82,7 @@ import { moveItem } from "~/drive/lib/drive-items.server";
 import type { MovePageBody } from "~/drive/lib/drive-move-target";
 
 const m = prisma as any;
+const ALL_CAPABILITIES = { view: true, edit: true, organize: true, delete: true, share: true };
 
 const sourcePage = (over: Record<string, unknown> = {}) => ({
   id: "page",
@@ -157,7 +158,7 @@ beforeEach(() => {
   vi.mocked(emit).mockResolvedValue(undefined);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-  vi.mocked(canManageSharing).mockResolvedValue(true);
+  vi.mocked(pageCapabilities).mockResolvedValue(ALL_CAPABILITIES);
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
@@ -289,17 +290,20 @@ describe("moveItem: destination ancestry from one chain", () => {
     });
   });
 
-  it("restricts general access when any ancestor carries a scope", async () => {
+  it("leaves general access alone when the destination sits inside a limited folder", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([
       ancestor("dest", "mid"),
-      ancestor("mid", "top", { scopeKind: "Group" }),
+      ancestor("mid", "top", { scopeKind: "Private" }),
       ancestor("top", null),
     ]);
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder" }));
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1", "c2"], height: 1 });
     await move({ parentPageId: "dest" });
-    expect(updateCalls()[0].data).toMatchObject({ linkAccess: "Restricted", linkPermission: "View" });
+    expect(updateCalls()[0].data).not.toHaveProperty("linkAccess");
+    expect(m.page.updateMany).not.toHaveBeenCalled();
   });
 
-  it("leaves general access alone for an unscoped same-workspace move", async () => {
+  it("leaves general access alone for a same-workspace move", async () => {
     await move({ parentPageId: "dest" });
     expect(updateCalls()[0].data).not.toHaveProperty("linkAccess");
   });
@@ -307,7 +311,7 @@ describe("moveItem: destination ancestry from one chain", () => {
 
 describe("moveItem: refusals keep their precedence", () => {
   it("answers 403 for the source before anything the destination would say", async () => {
-    vi.mocked(canManageSharing).mockResolvedValue(false);
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...ALL_CAPABILITIES, organize: false, edit: false });
     vi.mocked(loadAncestorChain).mockResolvedValue([]);
     expect(await move({ parentPageId: "dest" })).toEqual({
       ok: false,
@@ -315,6 +319,32 @@ describe("moveItem: refusals keep their precedence", () => {
       error: "You can't move this document",
     });
     expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("needs only organize, not share, to move within the same drive", async () => {
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...ALL_CAPABILITIES, share: false });
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true, workspaceChanged: false });
+  });
+
+  it("needs share as well as organize to move into another drive", async () => {
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...ALL_CAPABILITIES, share: false });
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await move({ workspaceType: "Project", workspaceId: "projB", parentPageId: null })).toEqual({
+      ok: false,
+      status: 403,
+      error: "You can't move this document",
+    });
+    expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("asks the capability table for the page, with sharing, using the request", async () => {
+    await move({ parentPageId: "dest" });
+    expect(pageCapabilities).toHaveBeenCalledWith(
+      "u1",
+      expect.objectContaining({ id: "page", workspaceType: "Lab" }),
+      undefined,
+      { withShare: true },
+    );
   });
 
   it("answers 403 for a destination drive the actor can't edit", async () => {
@@ -632,7 +662,8 @@ describe("moveItem: drive destinations", () => {
       workspaceType: "Lab",
       workspaceId: null,
       profileVisible: false,
-      linkAccess: "LabMembers",
+      linkAccess: "Inherit",
+      linkPermission: "View",
     });
   });
 
@@ -641,7 +672,21 @@ describe("moveItem: drive destinations", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     const result = await move({ workspaceType: "Project", workspaceId: "projB", parentPageId: null });
     expect(result).toMatchObject({ ok: true, workspaceChanged: true, to: { workspaceId: "projB", parentPageId: null } });
-    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Project", workspaceId: "projB", linkAccess: "Restricted" });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Project", workspaceId: "projB", linkAccess: "Inherit" });
+  });
+
+  it("moves an Inherit page into another drive's folder and keeps it following that folder", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "projA" }));
+    vi.mocked(loadAncestorChain).mockResolvedValue(destChain({ workspaceType: "Lab" }));
+    await move({ parentPageId: "dest", workspaceType: "Lab", workspaceId: null });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Lab", parentPageId: "dest", linkAccess: "Inherit", linkPermission: "View" });
+  });
+
+  it("gives a moved form back the explicit default for its new drive, never Inherit", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Form", workspaceType: "Project", workspaceId: "projA" }));
+    vi.mocked(isCore).mockResolvedValue(true);
+    await move({ workspaceType: "Lab", workspaceId: null, parentPageId: null });
+    expect(updateCalls()[0].data).toMatchObject({ linkAccess: "LabMembers", linkPermission: "Edit" });
   });
 
   it("moves a folder to the top level of its own drive", async () => {

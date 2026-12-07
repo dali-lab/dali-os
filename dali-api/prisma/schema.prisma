@@ -6308,6 +6308,9 @@ enum LinkAccess {
   // Any signed-in partner account with a current org membership.
   Partners
   Public
+  // Take the general access of the nearest folder above that sets one, or the
+  // space default. Only items created inside a folder start here.
+  Inherit
 }
 
 enum LabListingState {

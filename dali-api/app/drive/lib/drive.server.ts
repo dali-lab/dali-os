@@ -19,7 +19,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
-import { getPageAccess, getPageAccessBulk, governingScopeMap, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
@@ -233,21 +233,15 @@ export type DriveItem =
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 /**
- * Drop the rows a scoped folder hides from this viewer.
- *
- * Project and offering drives inherit access from their workspace, so the
- * expensive per-page walk is pointless unless somebody has actually scoped a
- * folder inside one (the "Folder access" control in the Share dialog). When
- * nothing is scoped — the overwhelmingly common case — this returns the rows
- * untouched without a single extra query, which is what keeps these loaders as
- * cheap as they were. When something IS scoped, every row goes through
- * getPageAccessBulk, because the scope cascades to everything beneath it.
+ * Drop the rows a limited folder hides from this viewer. Only a limit can hide
+ * a row in a project or offering drive, so with none the rows pass through
+ * without a query.
  */
 async function filterScoped<T extends { id: string; scopeKind?: unknown }>(
   rows: T[],
   userSub: string,
   request?: Request,
-  governingByPageId?: Parameters<typeof getPageAccessBulk>[4],
+  known?: Parameters<typeof getPageAccessBulk>[4],
 ): Promise<T[]> {
   if (!rows.some((r) => r.scopeKind != null)) return rows;
   const access = await getPageAccessBulk(
@@ -255,7 +249,7 @@ async function filterScoped<T extends { id: string; scopeKind?: unknown }>(
     rows as unknown as Parameters<typeof getPageAccessBulk>[1],
     request,
     undefined,
-    governingByPageId,
+    known,
   );
   return rows.filter((r) => access.get(r.id)?.canView);
 }
@@ -362,7 +356,7 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
 ) {
   const governing = governingScopeMap(rows);
   const [visibleAll, manager] = await Promise.all([
-    filterScoped(rows, userSub, request, governing),
+    filterScoped(rows, userSub, request, layerRowsById(rows)),
     managerPending,
   ]);
   const { visible, placedForms } = splitVisibleForms(visibleAll);
@@ -420,10 +414,8 @@ async function loadLabPages(
   });
   const [rows, core] = await Promise.all([rowsQuery, isCore(userSub, request)]);
 
-  // One batched pageShare query instead of N individual ones; the ancestry walk
-  // runs over the rows in hand instead of one query per level per page.
   const governing = governingScopeMap(rows);
-  const accessMap = await getPageAccessBulk(userSub, rows, request, undefined, governing);
+  const accessMap = await getPageAccessBulk(userSub, rows, request, undefined, layerRowsById(rows));
 
   const visibleAll = rows.filter((row) => accessMap.get(row.id)?.canView);
   const { visible, placedForms } = splitVisibleForms(visibleAll);

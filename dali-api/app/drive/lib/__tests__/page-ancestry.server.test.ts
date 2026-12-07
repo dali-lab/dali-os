@@ -8,7 +8,6 @@ import {
   loadAncestorChains,
   chainDepth,
   chainHasAncestor,
-  chainGoverningScope,
   type ChainRow,
 } from "~/drive/lib/page-ancestry.server";
 import { pageDepth, isAncestorOf, MAX_PAGE_DEPTH } from "~/lib/pages.server";
@@ -152,28 +151,6 @@ describe("chainHasAncestor", () => {
 
   it("matches a parent id even when that ancestor's own row is missing", () => {
     expect(chainHasAncestor([row("n0", "gone")], "gone")).toBe(true);
-  });
-});
-
-describe("chainGoverningScope", () => {
-  it("is the first row carrying a scope, starting with the parent itself", () => {
-    const chain = chainOf(5, { 0: { scopeKind: "Lab" }, 2: { scopeKind: "Group" } });
-    expect(chainGoverningScope(chain)?.id).toBe("n0");
-  });
-
-  it("is the nearest scoped ancestor when the parent has none", () => {
-    const chain = chainOf(5, { 2: { scopeKind: "Group" }, 3: { scopeKind: "Private" } });
-    expect(chainGoverningScope(chain)?.id).toBe("n2");
-  });
-
-  it("is null when nothing in the chain is scoped", () => {
-    expect(chainGoverningScope(chainOf(4))).toBeNull();
-    expect(chainGoverningScope([])).toBeNull();
-  });
-
-  it("ignores a scope past the 8-row walk bound", () => {
-    expect(chainGoverningScope(chainOf(10, { 8: { scopeKind: "Group" } }))).toBeNull();
-    expect(chainGoverningScope(chainOf(10, { 7: { scopeKind: "Group" } }))?.id).toBe("n7");
   });
 });
 

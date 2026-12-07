@@ -45,7 +45,8 @@ vi.mock("~/lib/pages.server", () => ({
   createProjectPage: vi.fn(),
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), isUnderGoverningScope: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ pageCapabilities: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ addToNotebook: vi.fn(), loadManageableNotebook: vi.fn() }));
 vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
@@ -65,7 +66,8 @@ import { trashNote } from "~/calendar/lib/notebooks.server";
 import { createNote } from "~/members/lib/personal-notes-actions.server";
 import { canEditPageMetadata, isRenamableWorkspace, resolveRenameTitle } from "~/drive/lib/page-rename.server";
 import { createLabPage, createProjectPage, collectSubtree } from "~/lib/pages.server";
-import { getPageAccess, isUnderGoverningScope } from "~/lib/pageAccess.server";
+import { getPageAccess } from "~/lib/pageAccess.server";
+import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadAncestorChain, type ChainRow } from "~/drive/lib/page-ancestry.server";
@@ -103,6 +105,8 @@ const row = (id: string, over: Partial<ChainRow> = {}): ChainRow => ({
 const edit = { canView: true, canEdit: true, canComment: true } as never;
 const view = { canView: true, canEdit: false, canComment: true } as never;
 const trashedAt = new Date("2026-12-01T00:00:00Z");
+const CAN = { view: true, edit: true, organize: true, delete: true, share: true };
+const CANNOT = { view: true, edit: false, organize: false, delete: false, share: false };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -114,6 +118,7 @@ beforeEach(() => {
   vi.mocked(canManageFormPlacement).mockResolvedValue(true);
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(getPageAccess).mockResolvedValue(edit);
+  vi.mocked(pageCapabilities).mockResolvedValue(CAN);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
@@ -163,8 +168,8 @@ describe("trashItem: folders", () => {
     expect(trashPage).not.toHaveBeenCalled();
   });
 
-  it("answers 404 when the actor can't edit the page", async () => {
-    vi.mocked(canEditPageMetadata).mockResolvedValue(false);
+  it("answers 404 when the capability table says the actor can't delete the page", async () => {
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, delete: false });
     expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toEqual({
       ok: false,
       status: 404,
@@ -191,9 +196,11 @@ describe("trashItem: other kinds", () => {
     );
   });
 
-  it("lets only the owner trash a My Drive note", async () => {
+  it("lets only someone the capability table allows trash a My Drive note", async () => {
     m.page.findUnique.mockResolvedValue(page({ workspaceType: "Member", workspaceId: "someone-else" }));
+    vi.mocked(pageCapabilities).mockResolvedValue(CANNOT);
     expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ status: 404 });
+    vi.mocked(pageCapabilities).mockResolvedValue(CAN);
     m.page.findUnique.mockResolvedValue(page({ workspaceType: "Member", workspaceId: "u1" }));
     await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" });
     expect(trashPage).toHaveBeenCalledWith(
@@ -290,6 +297,7 @@ describe("restoreItem", () => {
   it("re-homes the item to the top of its drive when an ancestor can't be restored by the actor", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([row("folder", { archivedAt: trashedAt })]);
     vi.mocked(getPageAccess).mockImplementation(async (_u, id) => (id === "p1" ? edit : view));
+    vi.mocked(pageCapabilities).mockResolvedValue(CAN);
 
     const result = await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" });
 
@@ -370,14 +378,14 @@ describe("restoreItem", () => {
   });
 
   it("refuses an actor who can't edit the item", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(view);
+    vi.mocked(pageCapabilities).mockResolvedValue(CANNOT);
     expect(await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ status: 403 });
     expect(restorePageSubtree).not.toHaveBeenCalled();
   });
 
   it("checks access to archived pages", async () => {
     await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" });
-    expect(getPageAccess).toHaveBeenCalledWith("u1", "p1", undefined, { includeArchived: true });
+    expect(pageCapabilities).toHaveBeenCalledWith("u1", expect.objectContaining({ id: "p1" }), undefined, { includeArchived: true });
   });
 });
 
@@ -478,13 +486,12 @@ describe("createItem", () => {
     expect(await create({ drive: { workspaceType: "Member", workspaceId: "u2" } })).toMatchObject({ status: 403 });
   });
 
-  it("takes the drive from the folder and marks pages in a scoped folder restricted", async () => {
-    vi.mocked(loadAncestorChain).mockResolvedValue([row("core")]);
-    vi.mocked(isUnderGoverningScope).mockResolvedValue(true);
+  it("takes the drive from the folder and leaves general access at its default, even in a limited folder", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue([row("core", { scopeKind: "Private" })]);
     await create({ folderId: "core", kind: "Folder" });
-    expect(createLabPage).toHaveBeenCalledWith(
-      expect.objectContaining({ parentPageId: "core", kind: "Folder", restricted: true }),
-    );
+    const input = vi.mocked(createLabPage).mock.calls[0][0];
+    expect(input).toMatchObject({ parentPageId: "core", kind: "Folder" });
+    expect(input).not.toHaveProperty("restricted");
   });
 
   it("refuses a folder the actor can't edit, a non-folder parent and a folder that is too deep", async () => {

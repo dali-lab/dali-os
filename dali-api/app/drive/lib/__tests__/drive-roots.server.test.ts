@@ -41,15 +41,16 @@ beforeEach(() => {
 });
 
 describe("ROOTS registry", () => {
-  it("declares the three process roots", () => {
-    expect(ROOTS.core).toMatchObject({ processType: "Core", processId: "core", title: "Core", scopePermission: "Edit" });
-    expect(ROOTS.hiring).toMatchObject({ processType: "HiringCycle", processId: "hiring", title: "Hiring", scopeGroupKey: "core" });
-    expect(ROOTS.mentorship).toMatchObject({
-      processType: "Mentorship",
-      processId: "mentorship",
-      scopeGroupKey: "mentors",
-      scopePermission: "View",
-    });
+  it("declares the three process roots and who they are shared with", () => {
+    expect(ROOTS.core).toMatchObject({ processType: "Core", processId: "core", title: "Core" });
+    expect(ROOTS.hiring).toMatchObject({ processType: "HiringCycle", processId: "hiring", title: "Hiring" });
+    expect(ROOTS.mentorship).toMatchObject({ processType: "Mentorship", processId: "mentorship", title: "Mentorship" });
+    expect(ROOTS.core.grants).toEqual([{ groupKey: "core", permission: "Edit" }]);
+    expect(ROOTS.hiring.grants).toEqual([{ groupKey: "core", permission: "Edit" }]);
+    expect(ROOTS.mentorship.grants).toEqual([
+      { groupKey: "mentors", permission: "View" },
+      { groupKey: "core", permission: "Edit" },
+    ]);
   });
 });
 
@@ -95,7 +96,7 @@ describe("ensureRoot", () => {
     expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Hiring", folderType: "Root", position: 3 });
   });
 
-  it("creates a Lab top-level group-scoped folder when there is no root", async () => {
+  it("creates a limited Lab top-level folder shared with Core at Edit when there is no root", async () => {
     m.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ position: 4 });
 
     expect(await ensureRoot("core", "u1")).toBe("new_root");
@@ -109,9 +110,7 @@ describe("ensureRoot", () => {
         kind: "Folder",
         position: 5,
         createdById: "u1",
-        scopeKind: "Group",
-        scopeGroupId: "grp_core",
-        scopePermission: "Edit",
+        scopeKind: "Private",
         linkAccess: "Restricted",
         linkPermission: "View",
         folderType: "Root",
@@ -120,7 +119,14 @@ describe("ensureRoot", () => {
       },
       actor: { kind: "system" },
     });
-    expect(m.pageShare.upsert).not.toHaveBeenCalled();
+    expect(m.pageShare.upsert).toHaveBeenCalledTimes(1);
+    expect(m.pageShare.upsert).toHaveBeenCalledWith({
+      where: {
+        pageId_principalType_principalId: { pageId: "new_root", principalType: "Group", principalId: "grp_core" },
+      },
+      update: { permission: "Edit" },
+      create: { pageId: "new_root", principalType: "Group", principalId: "grp_core", permission: "Edit", createdById: "u1" },
+    });
   });
 
   it("re-finds the winner when a concurrent create hits the unique index", async () => {
@@ -150,34 +156,40 @@ describe("ensureRoot", () => {
     expect(createPageMock).not.toHaveBeenCalled();
   });
 
-  it("ensures the mentors group, scopes Mentorship to it at View, and shares it with Core at Edit", async () => {
+  it("shares Hiring with Core at Edit, the same as Core", async () => {
+    await ensureRoot("hiring", "u1");
+    expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Hiring", scopeKind: "Private", processType: "HiringCycle" });
+    expect(m.pageShare.upsert).toHaveBeenCalledTimes(1);
+    expect(m.pageShare.upsert.mock.calls[0][0].create).toMatchObject({ principalId: "grp_core", permission: "Edit" });
+  });
+
+  it("ensures the mentors group, limits Mentorship, and shares it with mentors at View and Core at Edit", async () => {
     GROUPS.mentors = { id: "grp_mentors" };
 
     expect(await ensureRoot("mentorship", "u1")).toBe("new_root");
 
     expect(ensureMentorsGroup).toHaveBeenCalled();
-    expect(createPageMock.mock.calls[0][0].data).toMatchObject({
+    const data = createPageMock.mock.calls[0][0].data;
+    expect(data).toMatchObject({
       title: "Mentorship",
-      scopeKind: "Group",
-      scopeGroupId: "grp_mentors",
-      scopePermission: "View",
+      scopeKind: "Private",
       folderType: "Root",
       processType: "Mentorship",
       processId: "mentorship",
     });
-    expect(m.pageShare.upsert).toHaveBeenCalledWith({
-      where: {
-        pageId_principalType_principalId: { pageId: "new_root", principalType: "Group", principalId: "grp_core" },
-      },
-      update: { permission: "Edit" },
-      create: {
-        pageId: "new_root",
-        principalType: "Group",
-        principalId: "grp_core",
-        permission: "Edit",
-        createdById: "u1",
-      },
-    });
+    expect(data).not.toHaveProperty("scopeGroupId");
+    const shares = m.pageShare.upsert.mock.calls.map((c: any) => c[0].create);
+    expect(shares).toEqual([
+      { pageId: "new_root", principalType: "Group", principalId: "grp_mentors", permission: "View", createdById: "u1" },
+      { pageId: "new_root", principalType: "Group", principalId: "grp_core", permission: "Edit", createdById: "u1" },
+    ]);
+  });
+
+  it("creates nothing when a root's group is missing", async () => {
+    GROUPS.core = null;
+    await expect(ensureRoot("hiring", "u1")).rejects.toThrow(/Core group/);
+    expect(createPageMock).not.toHaveBeenCalled();
+    GROUPS.core = { id: "grp_core" };
   });
 });
 

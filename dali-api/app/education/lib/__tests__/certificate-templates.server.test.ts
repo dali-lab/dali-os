@@ -192,6 +192,7 @@ describe("createCertificateTemplate", () => {
       workspaceType: "Lab",
       workspaceId: null,
       folderPageId: "folder-1",
+      linkAccess: "Inherit",
       title: "bg.png",
     });
     expect(mockPrisma.projectFileVersion.create.mock.calls[0][0].data).toEqual({
