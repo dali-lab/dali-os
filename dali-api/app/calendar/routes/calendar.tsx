@@ -120,8 +120,6 @@ import {
 // row unconditionally, so it reserves the flush top spacing.
 export const handle = {
   areaSubnav: true,
-  docKey: "calendar",
-  docTitle: "Calendar",
   // Fill the shell pane so the grid stretches to
   // the edges and hours scroll inside it instead of the page.
   fitViewport: true,
@@ -138,11 +136,6 @@ export async function action({ request }: Route.ActionArgs) { return submitCalen
  * any single view, so when `view` is the only thing that moved there is nothing
  * new to load. Skipping the revalidation is what makes the toggle repaint
  * immediately instead of waiting on a Google round-trip.
- *
- * `doc` / `comment` are the page-guide's URL state (PageDocProvider writes them
- * on open/close). Closing the guide is a same-page navigation, so without this
- * the loader would re-run — you'd land back on the calendar watching it refetch
- * Google.
  *
  * Anything else — a different anchor, a new week — still revalidates.
  */
@@ -175,7 +168,7 @@ export function shouldRevalidate({
   if (currentUrl.pathname !== nextUrl.pathname) return defaultShouldRevalidate;
   const cur = new URLSearchParams(currentUrl.search);
   const next = new URLSearchParams(nextUrl.search);
-  for (const key of ["view", "doc", "comment"]) {
+  for (const key of ["view"]) {
     cur.delete(key);
     next.delete(key);
   }

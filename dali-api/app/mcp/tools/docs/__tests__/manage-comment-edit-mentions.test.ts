@@ -31,7 +31,7 @@ import { runManageComment } from "~/mcp/tools/docs/manage-comment";
 
 const db = prisma as any;
 const chip = { type: "mention", userId: "u3", label: "ada" };
-const row = (bodyJson?: unknown) => ({ id: "c1", authorId: "u1", targetType: "pagedoc", targetId: "p1", parentId: null, bodyJson });
+const row = (bodyJson?: unknown) => ({ id: "c1", authorId: "u1", targetType: "doc", targetId: "p1", parentId: null, bodyJson });
 
 beforeEach(() => {
   vi.clearAllMocks();

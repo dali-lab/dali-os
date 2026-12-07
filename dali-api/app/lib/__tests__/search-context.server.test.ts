@@ -52,7 +52,6 @@ beforeEach(() => {
   db.project.findMany.mockResolvedValue([]);
   db.task.findMany.mockResolvedValue([]);
   db.projectFile.findMany.mockResolvedValue([]);
-  db.pageDoc.findMany.mockResolvedValue([]);
   db.page.findMany.mockResolvedValue([]);
   db.projectTerm.findMany.mockResolvedValue([]);
   db.formSubmission.groupBy.mockResolvedValue([]);
@@ -282,21 +281,7 @@ describe("groups", () => {
   });
 });
 
-describe("guides and help", () => {
-  it("quotes the guide body only when the title did not match", async () => {
-    db.pageDoc.findMany.mockResolvedValue([
-      {
-        pageKey: "drive.mine",
-        title: "My Drive",
-        sections: [{ id: "s1", title: "Overview", body: [{ type: "paragraph", content: [{ type: "text", text: "upload a spreadsheet here" }] }], videoKey: null }],
-      },
-    ]);
-    const [byBody] = await search("spreadsheet", "guide");
-    expect(byBody.snippet).toContain("spreadsheet");
-    const [byTitle] = await search("my drive", "guide");
-    expect(byTitle.snippet).toBeUndefined();
-  });
-
+describe("help", () => {
   it("quotes the help summary only when the title did not match", async () => {
     vi.mocked(visibleHelpArticles).mockResolvedValue([
       parseHelpArticle("rooms", "---\ntitle: Booking rooms\nsummary: Find a room.\nkeywords: [reserve]\n---\nBody"),

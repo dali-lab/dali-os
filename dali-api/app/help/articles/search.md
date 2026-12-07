@@ -1,7 +1,7 @@
 ---
 title: Search and commands
 summary: Use ⌘K to find people, projects, tasks, documents and help, jump to any page, and run quick commands.
-paths: [/]
+paths: []
 keywords: [search, command palette, cmd k, find, jump, shortcut, go to, commands, focus mode]
 questions: ["How do I open search?","How do I jump to a page with search?","What commands can I run from search?"]
 ---

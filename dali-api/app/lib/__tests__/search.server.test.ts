@@ -70,7 +70,6 @@ beforeEach(() => {
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.projectFile.findMany.mockResolvedValue([]);
   vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files);
-  mockPrisma.pageDoc.findMany.mockResolvedValue([]);
 });
 
 describe("runSearch gating", () => {
@@ -638,58 +637,7 @@ describe("runSearch — documents", () => {
   });
 });
 
-describe("runSearch — guides", () => {
-  it("surfaces a page guide by its declared title before anyone authors it", async () => {
-    // No PageDoc row yet — the guide still ranks on its GUIDE_PAGES title,
-    // deep-linked to the ?doc=1 overlay on its host route.
-    mockPrisma.pageDoc.findMany.mockResolvedValue([]);
-
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "staffing" })).filter(
-      (r) => r.type === "guide",
-    );
-
-    expect(guides).toContainEqual({
-      type: "guide",
-      id: "projects.staffing",
-      title: "Staffing",
-      subtitle: "Guide",
-      url: "/core/staffing?doc=1",
-    });
-  });
-
-  it("indexes authored section titles and bodies, using the row's own title", async () => {
-    mockPrisma.pageDoc.findMany.mockResolvedValue([
-      {
-        pageKey: "drive.mine",
-        title: "My Drive",
-        sections: [
-          {
-            id: "s1",
-            title: "Overview",
-            body: [{ type: "paragraph", content: [{ type: "text", text: "upload a spreadsheet here" }] }],
-            videoKey: null,
-          },
-        ],
-      },
-    ]);
-
-    // "spreadsheet" appears only in the section body — so body indexing is what
-    // surfaces it — and the host route already carries ?scope=mine.
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "spreadsheet" })).filter(
-      (r) => r.type === "guide",
-    );
-
-    expect(guides).toContainEqual(
-      expect.objectContaining({
-        type: "guide",
-        id: "drive.mine",
-        title: "My Drive",
-        subtitle: "Guide",
-        url: "/drive?scope=mine&doc=1",
-      }),
-    );
-  });
-
+describe("runSearch — non-members", () => {
   it("does not run for a non-member session", async () => {
     const results = await runSearch({
       userId: "u1",
@@ -697,7 +645,6 @@ describe("runSearch — guides", () => {
       q: "calendar",
     });
     expect(results).toEqual([]);
-    expect(mockPrisma.pageDoc.findMany).not.toHaveBeenCalled();
   });
 });
 
@@ -1010,12 +957,6 @@ describe("ranking inputs", () => {
     ]);
     const help = (await runSearch({ userId: "u1", roles: MEMBER, q: "booking" })).filter((r) => r.type === "helpArticle");
     expect(help.map((r) => r.id).slice(0, 2)).toEqual(["b", "a"]);
-  });
-
-  it("ranks a guide by title above one that only matches its keywords", async () => {
-    mockPrisma.pageDoc.findMany.mockResolvedValue([{ pageKey: "projects.hub", title: "Schedule planner", sections: [] }]);
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "schedule" })).filter((r) => r.type === "guide");
-    expect(guides.map((r) => r.id)).toEqual(["projects.hub", "calendar"]);
   });
 });
 

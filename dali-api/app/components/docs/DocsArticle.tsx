@@ -41,6 +41,7 @@ export function DocsArticle({
   slugs,
   numberedSteps = false,
   action,
+  compact = false,
 }: {
   title: string;
   description: string;
@@ -48,10 +49,11 @@ export function DocsArticle({
   slugs: ReadonlySet<string>;
   numberedSteps?: boolean;
   action?: { label: string; to: string } | null;
+  compact?: boolean;
 }) {
   return (
     <article className="min-w-0 max-w-[760px] flex-1">
-      <h1 className="font-heading text-4xl font-medium tracking-tight text-os-fg">{title}</h1>
+      <h1 className={`font-heading font-medium tracking-tight text-os-fg ${compact ? "text-[28px]" : "text-4xl"}`}>{title}</h1>
       {description ? <p className="mt-3 text-[15px] leading-[22px] text-os-grey">{description}</p> : null}
       <div className="mt-5 text-[15px] leading-[25px] text-os-fg [word-break:break-word]">
         <ReactMarkdown

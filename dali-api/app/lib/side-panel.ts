@@ -5,11 +5,11 @@
 
 export const SIDE_PARAM = "side";
 
-export type SidePanel = { type: "doc"; id: string } | { type: "ask"; id: "dali" };
+export type SidePanel = { type: "doc"; id: string } | { type: "help"; id: string } | { type: "ask"; id: "dali" };
 
 export const ASK_PANEL: SidePanel = { type: "ask", id: "dali" };
 
-const TYPES = new Set<SidePanel["type"]>(["doc", "ask"]);
+const TYPES = new Set<SidePanel["type"]>(["doc", "help", "ask"]);
 
 export function parseSidePanel(value: string | null | undefined): SidePanel | null {
   if (!value) return null;
@@ -28,7 +28,8 @@ export function formatSidePanel(panel: SidePanel): string {
 
 /** The page a panel item opens as when promoted to the main view, if it has one. */
 export function sidePanelHref(panel: SidePanel): string | null {
-  return panel.type === "doc" ? `/documents/${panel.id}` : null;
+  if (panel.type === "doc") return `/documents/${panel.id}`;
+  return panel.type === "help" ? `/help/articles/${panel.id}` : null;
 }
 
 /** The side panel a url asks to open beside its page, e.g. a palette result. */
@@ -68,7 +69,9 @@ export function visibleSidePanel(
       : carried && (!leftTab || carried.type === "ask" || openedHere)
         ? carried
         : null;
-  return panel && panel.type === "doc" && sidePanelForUrl(location.pathname)?.id === panel.id ? null : panel;
+  if (panel?.type === "doc" && sidePanelForUrl(location.pathname)?.id === panel.id) return null;
+  if (panel?.type === "help" && location.pathname.replace(/\/$/, "") === sidePanelHref(panel)) return null;
+  return panel;
 }
 
 /** The url a desktop tab records: its own document panel, never Ask. */

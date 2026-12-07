@@ -98,7 +98,6 @@ describe("uploadCapForKey", () => {
     "avatars/uuid-me.png",
     "avatars/applications/uuid.png",
     "uploads/doc-images/uuid-header.jpg",
-    "page-docs/uuid-demo.mp4",
     "whiteboard-images/uuid.png",
     // A look-alike segment deeper in the key doesn't count.
     "avatars/project-files/uuid.png",

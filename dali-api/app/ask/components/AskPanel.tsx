@@ -6,7 +6,6 @@ import {
   ArrowRight,
   ArrowUp,
   AudioLines,
-  BookOpen,
   Calendar,
   Check,
   ClipboardList,
@@ -47,7 +46,6 @@ const KIND: Record<AskSourceKind, { icon: LucideIcon; label: string }> = {
   group: { icon: Users2, label: "Group" },
   education: { icon: GraduationCap, label: "Education" },
   form: { icon: ClipboardList, label: "Form" },
-  guide: { icon: BookOpen, label: "Guide" },
   helpArticle: { icon: LifeBuoy, label: "Help" },
   page: { icon: AppWindow, label: "Page" },
 };

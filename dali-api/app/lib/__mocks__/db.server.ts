@@ -527,10 +527,6 @@ export const prisma = {
     upsert: vi.fn().mockResolvedValue({}),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
-  pageDoc: {
-    findUnique: vi.fn(),
-    findMany: vi.fn().mockResolvedValue([]),
-  },
   taskFileLink: {
     createMany: vi.fn().mockResolvedValue({ count: 1 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),

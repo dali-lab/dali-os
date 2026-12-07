@@ -22,8 +22,6 @@ export const meta: Route.MetaFunction = () => [
 ];
 
 export const handle = {
-  docKey: "mentorship.notes",
-  docTitle: "Mentorship notes",
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {

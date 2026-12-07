@@ -76,7 +76,6 @@ beforeEach(() => {
   mockPrisma.docComment.findUnique.mockResolvedValue(baseComment());
   mockPrisma.docComment.update.mockResolvedValue({});
   mockPrisma.docComment.delete.mockResolvedValue({});
-  mockPrisma.pageDoc.findUnique.mockResolvedValue(null);
   vi.mocked(getPageAccess).mockResolvedValue({
     canView: true,
     canEdit: true,
@@ -119,14 +118,6 @@ describe("edit intent", () => {
       baseComment({ targetType: "file", targetId: "file-1" }),
     );
     const res = (await post("edit", AUTHOR_ID, { body: "Updated file comment" })) as Response;
-    expect(res.status).toBe(200);
-  });
-
-  it("works on pagedoc target", async () => {
-    mockPrisma.docComment.findUnique.mockResolvedValue(
-      baseComment({ targetType: "pagedoc", targetId: "pd-1" }),
-    );
-    const res = (await post("edit", AUTHOR_ID, { body: "Updated FAQ" })) as Response;
     expect(res.status).toBe(200);
   });
 });
@@ -286,14 +277,6 @@ describe("DELETE", () => {
     const res = (await del("core-user")) as Response;
     expect(res.status).toBe(200);
   });
-
-  it("allows pagedoc author to delete their own comment", async () => {
-    mockPrisma.docComment.findUnique.mockResolvedValue(
-      baseComment({ targetType: "pagedoc", targetId: "pd-1" }),
-    );
-    const res = (await del(AUTHOR_ID)) as Response;
-    expect(res.status).toBe(200);
-  });
 });
 
 // ── react / unreact ──────────────────────────────────────────────────────────
@@ -349,9 +332,9 @@ describe("react intent", () => {
     expect(mockPrismaTyped.docCommentReaction.upsert).not.toHaveBeenCalled();
   });
 
-  it("allows react on file/pagedoc targets without extra access check", async () => {
+  it("allows react on file targets without extra access check", async () => {
     mockPrisma.docComment.findUnique.mockResolvedValue(
-      baseComment({ targetType: "pagedoc", targetId: "pd-1" }),
+      baseComment({ targetType: "file", targetId: "f-1" }),
     );
     const res = (await post("react", OTHER_ID, { emoji: "❤️" })) as Response;
     expect(res.status).toBe(200);

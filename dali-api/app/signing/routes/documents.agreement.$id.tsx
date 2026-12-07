@@ -21,8 +21,6 @@ export async function loader(args: Route.LoaderArgs) {
 // Override the coreHandle breadcrumb trail (which roots at Core) so the Drive
 // surface shows "Drive › Folder › … › <agreement name>" instead of the Core trail.
 export const handle = {
-  docKey: "agreement.author",
-  docTitle: "Agreements",
   breadcrumbTrail: (data: unknown) => {
     const d = data as { document?: { name?: string }; driveCrumbs?: DrivePageAncestry["driveCrumbs"] } | undefined;
     return drivePageTrail({ title: d?.document?.name, driveCrumbs: d?.driveCrumbs ?? null }, undefined);

@@ -9,7 +9,6 @@ import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 import { ToastProvider } from "~/components/ui/toast";
 import * as openInDesktop from "~/lib/open-in-desktop";
 
-vi.mock("~/components/page-docs/PageDocButton", () => ({ PageDocButton: () => null }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

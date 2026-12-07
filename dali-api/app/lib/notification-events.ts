@@ -299,14 +299,7 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "Documents",
     label: "Mentions",
-    description: "When someone @mentions you in a document, guide, or comment.",
-    defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
-  },
-  "pagedoc.maintainer_assigned": {
-    kind: "General",
-    area: "Documents",
-    label: "Guide maintainer role",
-    description: "When you're made the maintainer of a page's guide.",
+    description: "When someone @mentions you in a document or comment.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
   "document.shared_with_you": {

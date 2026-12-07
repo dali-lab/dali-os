@@ -14,8 +14,8 @@ import { DEFAULT_AREA_TINT } from "~/lib/nav-areas";
 import { adoptDesktopSession, resetLiveSession } from "~/components/meeting-recorder/live-session";
 
 vi.mock("~/lib/desktop-candidate", () => ({ useIsBrowserDesktopCandidate: () => false }));
-vi.mock("~/components/page-docs/PageDocButton", () => ({
-  PageDocButton: () => createElement("button", { type: "button", "aria-label": "Open this page's guide" }),
+vi.mock("~/components/help/HelpButton", () => ({
+  HelpButton: () => createElement("button", { type: "button" }, "Help"),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -101,10 +101,10 @@ describe("PageBar overflow", () => {
     expect(tile.style.getPropertyValue("--tile-tint")).toBe(DEFAULT_AREA_TINT);
   });
 
-  it("shows the guide, favorite and one more-actions button, and nothing else by default", async () => {
+  it("shows Help, favorite and one more-actions button, and nothing else by default", async () => {
     await mount();
     expect(barButtons()).toEqual([
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -136,7 +136,7 @@ describe("PageBar overflow", () => {
     expect(barButtons()).toEqual([
       "Record",
       "Share",
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -208,7 +208,7 @@ describe("PageBar status slot", () => {
     expect(barButtons()).toEqual([
       "Share",
       "Presence",
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);

@@ -25,8 +25,6 @@ import { cn } from "~/lib/cn";
 export const meta: Route.MetaFunction = () => [{ title: "Mentorship · DALI OS" }];
 
 export const handle = {
-  docKey: "mentorship.hub",
-  docTitle: "Mentorship",
 };
 
 type LoaderData = {

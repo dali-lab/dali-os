@@ -34,7 +34,7 @@ vi.mock("~/lib/reactions.server", () => ({ addReaction: vi.fn().mockResolvedValu
 
 import { runManageComment } from "../manage-comment";
 
-const create = (targetType: "doc" | "file" | "pagedoc", targetId: string) =>
+const create = (targetType: "doc" | "file", targetId: string) =>
   runManageComment("svc1", { action: "create", targetType, targetId, body: "hi" });
 
 beforeEach(() => {
@@ -57,14 +57,13 @@ describe("manage_comment as a project service account", () => {
     expect(h.createDocComment).toHaveBeenCalledTimes(2);
   });
 
-  it("refuses a lab doc, another project's doc or file, and a page-doc", async () => {
+  it("refuses a lab doc, or another project's doc or file", async () => {
     h.db.page.findUnique.mockResolvedValue({ workspaceType: "Lab", workspaceId: null });
     await expect(create("doc", "lab")).rejects.toMatchObject({ status: 403 });
     h.db.page.findUnique.mockResolvedValue({ workspaceType: "Project", workspaceId: "p2" });
     await expect(create("doc", "other")).rejects.toMatchObject({ status: 403 });
     h.db.projectFile.findUnique.mockResolvedValue({ projectId: "p2" });
     await expect(create("file", "f2")).rejects.toMatchObject({ status: 403 });
-    await expect(create("pagedoc", "faq")).rejects.toMatchObject({ status: 403 });
     expect(h.createDocComment).not.toHaveBeenCalled();
   });
 
@@ -78,7 +77,7 @@ describe("manage_comment as a project service account", () => {
 describe("manage_comment for everyone else", () => {
   it("leaves a human member unaffected by the project check", async () => {
     h.getServicePolicy.mockResolvedValue(null);
-    await create("pagedoc", "faq");
+    await create("doc", "page1");
     expect(h.createDocComment).toHaveBeenCalled();
     expect(h.db.page.findUnique).not.toHaveBeenCalled();
   });

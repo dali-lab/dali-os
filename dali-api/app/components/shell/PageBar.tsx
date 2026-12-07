@@ -5,7 +5,7 @@ import { AreaTile } from '~/components/shell/AreaTile'
 import { OverflowMenu } from '~/components/shell/OverflowMenu'
 import { cn } from '~/lib/cn'
 import { COPY_LINK_SHORTCUT, FAVORITE_SHORTCUT } from '~/lib/shortcuts'
-import { PageDocButton } from '~/components/page-docs/PageDocButton'
+import { HelpButton } from '~/components/help/HelpButton'
 import { PageBarTrail, useDocumentTitle, usePageTrail } from '~/components/Breadcrumbs'
 import { TablessHistoryNav } from '~/components/TablessHistoryNav'
 import { usePageBarTargetSetters } from '~/components/shell/page-bar-slot'
@@ -128,9 +128,9 @@ export function PageBar({
           <div ref={presenceRef} className="flex items-center empty:hidden" />
           <DisplayedPage>
             <PageBarTrailAction />
+            <HelpButton />
           </DisplayedPage>
           <AskButton />
-          <PageDocButton variant="pagebar" />
           <Tooltip content={`${labels.tooltip} · ${FAVORITE_SHORTCUT}`}>
             <button
               type="button"

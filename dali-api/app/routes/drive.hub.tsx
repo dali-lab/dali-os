@@ -57,19 +57,6 @@ export const handle = {
     const location = (folderId ? locateFolder(scopes, folderId) : null) ?? (scope ? locationOf(scope, null) : null);
     return location ? [{ label: "Drive", to: "/drive" }, ...itemTrail(location, "").slice(0, -1)] : null;
   },
-  docKey: "drive.root",
-  docTitle: "Drive",
-  resolveDocKey: (params: URLSearchParams) => {
-    const scope = params.get("scope");
-    if (!scope) return { key: "drive.root", title: "Drive" };
-    if (scope === "mine") return { key: "drive.mine", title: "My Drive" };
-    if (scope === "shared") return { key: "drive.shared", title: "Shared with me" };
-    if (scope === "lab") return { key: "drive.lab", title: "Lab-wide Drive" };
-    if (scope === "core") return { key: "drive.core", title: "Core Drive" };
-    if (scope === "hiring") return { key: "drive.hiring", title: "Hiring Drive" };
-    if (scope === "mentorship") return { key: "drive.mentorship", title: "Mentorship Drive" };
-    return { key: "drive.project", title: "Project Drive" };
-  },
 };
 
 // The loader returns the FULL drive tree (every scope's items) and ignores the

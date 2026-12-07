@@ -17,7 +17,7 @@ export type Comment = {
   anchor: { kind: "blocknote" } | null;
   createdAt: string;
   // File comments: the ProjectFileVersion current when the comment was
-  // written. Null on doc/pagedoc comments and pre-pinning file comments.
+  // written. Null on doc comments and pre-pinning file comments.
   versionId?: string | null;
 };
 
@@ -85,18 +85,14 @@ export function CommentsRail({
   // Inline-comment hooks. Provided only by the document editor.
   onFocusInlineThread,
   registerRefresh,
-  mentionPath,
   focusCommentId,
   versionLabels,
   versionId,
 }: {
-  targetType: "doc" | "file" | "pagedoc";
+  targetType: "doc" | "file";
   targetId: string;
   currentUserId: string;
   canComment: boolean;
-  // For page-doc FAQ comments: the current page path, sent so @-mention
-  // notifications can deep-link back to the guide (with ?doc=1).
-  mentionPath?: string;
   // Arriving from a comment-mention notification (?comment=<id>): scroll to and
   // flash this comment once threads load.
   focusCommentId?: string;
@@ -196,7 +192,6 @@ export function CommentsRail({
           body: plainBody,
           ...(bodyJson !== undefined ? { bodyJson } : {}),
           parentId,
-          path: mentionPath,
           versionId,
         }),
       });

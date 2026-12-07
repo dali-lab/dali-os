@@ -1646,7 +1646,7 @@ List version history snapshots for a collaborative document. Access is gated by 
 
 ### `list_comments`
 
-List comment threads on a document (Page), project file, or page-doc FAQ. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership; page-docs require lab membership.
+List comment threads on a document (Page) or project file. With targetType story, lists a user story's comments (flat, oldest first; same read access as the story's board). Pages by root comment, oldest first, and each root is followed by all of its replies. limit counts root comments. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Permissions: docs require view access; files require Core or project membership.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1659,7 +1659,7 @@ List comment threads on a document (Page), project file, or page-doc FAQ. With t
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `slideId` | string | No | Slide decks only: return only the threads anchored to this slide (slide, element and text comments). Minimum length 1. |
 | `targetId` | string | Yes | ID of the target. Minimum length 1. |
-| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), 'pagedoc' (page-doc FAQ), or 'story' (UserStory). One of `"doc"`, `"file"`, `"pagedoc"`, `"story"`. |
+| `targetType` | enum | Yes | The kind of target: 'doc' (Page), 'file' (ProjectFile), or 'story' (UserStory). One of `"doc"`, `"file"`, `"story"`. |
 
 ### `list_core_milestones`
 
@@ -2646,7 +2646,7 @@ Create, update, or delete a Dartmouth class for yourself. Classes appear in the 
 
 ### `manage_comment`
 
-Create, edit, react, unreact, or delete a comment on a document (Page), project file, or page-doc. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.
+Create, edit, react, unreact, or delete a comment on a document (Page) or project file. Permissions mirror the web: creating/reacting requires comment access; editing is author-only; deleting a file comment requires Core.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2669,7 +2669,7 @@ Create, edit, react, unreact, or delete a comment on a document (Page), project 
 | `emoji` | string | No | Required for 'react'/'unreact'. Maximum length 64. |
 | `parentId` | string | No | For 'create': reply to an existing comment. |
 | `targetId` | string | No | Required for 'create'. |
-| `targetType` | enum | No | Required for 'create'. One of `"doc"`, `"file"`, `"pagedoc"`. |
+| `targetType` | enum | No | Required for 'create'. One of `"doc"`, `"file"`. |
 | `versionId` | string | No | For 'create' on file targets: pin to a file version. |
 
 ### `manage_core_milestone`
@@ -4312,7 +4312,7 @@ Search across people, projects, tasks, documents, files, education offerings, an
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"guide"`, `"helpArticle"`, `"devDoc"`, `"resources"`. |
+| `category` | enum | No | Return only this category and page through it with limit and cursor. One of `"person"`, `"group"`, `"project"`, `"task"`, `"education"`, `"partner"`, `"partnerContact"`, `"document"`, `"application"`, `"form"`, `"rubric"`, `"confidentialityAgreement"`, `"partnerApplication"`, `"cycle"`, `"helpArticle"`, `"devDoc"`, `"resources"`. |
 | `cursor` | string | No | Pass page.nextCursor from the previous response to get the next page. |
 | `limit` | integer | No | Page size (default 50, max 200). Minimum 1. Maximum 200. |
 | `q` | string | Yes | Search query. At least 2 characters for results. Minimum length 1. Maximum length 200. |
