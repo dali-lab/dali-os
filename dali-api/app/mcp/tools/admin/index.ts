@@ -100,7 +100,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   },
   {
     def: LIST_EMAIL_TEMPLATES_TOOL,
-    run: (ctx) => runListEmailTemplates(ctx),
+    run: (ctx, args) => runListEmailTemplates(ctx, args as Parameters<typeof runListEmailTemplates>[1]),
   },
   {
     def: MANAGE_EMAIL_TEMPLATE_TOOL,

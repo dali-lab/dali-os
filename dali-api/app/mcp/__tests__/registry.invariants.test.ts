@@ -50,6 +50,13 @@ describe("MCP registry invariants", () => {
     expect(bad).toEqual([]);
   });
 
+  it("passes arguments through to every tool that declares inputs", () => {
+    const bad = REGISTRY_TOOLS.filter(
+      (t) => Object.keys(t.def.inputSchema.properties ?? {}).length > 0 && t.run.length < 2,
+    ).map((t) => t.def.name);
+    expect(bad).toEqual([]);
+  });
+
   it("lists every required property in properties", () => {
     const bad = REGISTRY_TOOLS.filter((t) => {
       const props = Object.keys(t.def.inputSchema.properties ?? {});
