@@ -14,7 +14,7 @@ import {
 } from "~/alumni/lib/quest";
 import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
-import { loadRolesRound } from "~/alumni/lib/legacy-roles.server";
+import { loadRolesRound } from "~/members/lib/legacy-roles.server";
 import { titleCase } from "~/alumni/lib/alumni-onboarding";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };

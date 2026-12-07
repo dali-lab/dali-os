@@ -30,6 +30,7 @@ import type { UpcomingMeeting } from '~/calendar/lib/upcoming-meetings.server'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { FavoritePage } from '~/lib/user-pages.server'
 import type { OpenTabRequest } from '~/lib/desktop-tabs'
+import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
@@ -546,7 +547,7 @@ export function Rail({
                       <button
                         key={t.href}
                         type="button"
-                        {...tabClickProps({ url: t.href, label: t.label })}
+                        {...pixelEnterProps(tabClickProps({ url: t.href, label: t.label }), t.href)}
                         aria-current={active ? 'page' : undefined}
                         aria-label={compact ? t.label : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}

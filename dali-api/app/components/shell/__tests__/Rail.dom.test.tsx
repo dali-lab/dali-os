@@ -445,3 +445,46 @@ describe("Rail sub-tab counts", () => {
     expect(row("Paperwork").textContent).toBe("Paperwork99+");
   });
 });
+
+describe("Rail Pixel lab link", () => {
+  const lab = { ...area("projects"), label: "Lab" };
+  const tabs = [
+    { label: "Map", href: "/community", icon: Settings },
+    { label: "Pixel lab", href: "/alumni/lab", icon: Settings },
+  ];
+
+  async function clickRow(label: string, onClick = vi.fn()) {
+    const seen: unknown[] = [];
+    const take = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent).detail);
+    };
+    window.addEventListener("dali:pixel-transition", take);
+    await mount({
+      isAlumni: true,
+      pinned: pinnedNavItems({ isAlumni: true }),
+      areas: [lab],
+      activeArea: lab,
+      activeSubtabs: tabs,
+      tabClickProps: () => ({ onClick }),
+    });
+    const row = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label))!;
+    await act(async () => {
+      row.click();
+    });
+    window.removeEventListener("dali:pixel-transition", take);
+    return { seen, onClick };
+  }
+
+  it("opens through the pixel transition instead of the shell's tab click", async () => {
+    const { seen, onClick } = await clickRow("Pixel lab");
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/lab" })]);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
+  it("leaves the other rows to the shell's tab click", async () => {
+    const { seen, onClick } = await clickRow("Map");
+    expect(seen).toEqual([]);
+    expect(onClick).toHaveBeenCalled();
+  });
+});

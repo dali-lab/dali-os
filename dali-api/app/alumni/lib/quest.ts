@@ -4,7 +4,7 @@
 // when the record already has a value.
 
 import { MONTH_NAMES, isoToBirthdayText } from "~/lib/birthday";
-import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
+import type { LegacyProject, RoleOption } from "~/members/lib/legacy-roles.server";
 
 export const QUEST_FIELDS = [
   {
@@ -455,3 +455,6 @@ export const OPEN_TO_LABELS = [
   ["mentoring", "mentoring"],
   ["speaking", "speaking"],
 ] as const;
+
+export const TIM_WRAP_UP =
+  "thanks for catching up! it was really good to hear what you're up to. here are a few things worth a look, based on your answers:";

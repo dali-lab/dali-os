@@ -13,7 +13,7 @@ import { ASK_ME_ABOUT_SUGGESTIONS, DIETARY_OPTIONS, parseDietary } from "~/alumn
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { MAX_ASK_ME_ABOUT, MAX_ASK_ME_ABOUT_LENGTH } from "~/members/lib/profile-limits";
 import { usePlaceSearch } from "~/members/lib/use-place-search";
-import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
+import type { LegacyProject, RoleOption } from "~/members/lib/legacy-roles.server";
 import { TextInput } from "~/components/ui/TextInput";
 import { birthdayTextToIso, formatBirthdayDigits, isoToBirthdayText } from "~/lib/birthday";
 

@@ -19,7 +19,7 @@ vi.mock("~/alumni/lib/alumni-game.server", async (orig) => ({
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => v) }));
 vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   loadRolesView: vi.fn(async () => ({ options: [], selected: [], fixed: [], coreLine: null, rows: [] })),
 }));
 
@@ -34,6 +34,7 @@ import {
   markLabStepIfUnset,
   finishOnboarding,
   loadOnboarding,
+  loadWorthALook,
   saveAbout,
   saveBasedIn,
   saveStudy,
@@ -360,6 +361,15 @@ describe("loadOnboarding", () => {
         peers: { detail: "4 people who also worked on Habitat Map" },
       },
     });
+  });
+
+  it("loads the same worth-a-look counts alone for Tim's wrap-up, with no alum block in the data", async () => {
+    expect(await loadWorthALook("u1")).toEqual({
+      connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
+      peers: { detail: "4 people who also worked on Habitat Map" },
+    });
+    db.user.count.mockResolvedValueOnce(31).mockResolvedValueOnce(4);
+    expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
   });
 
   it("leaves Legacy out of the roles line", async () => {

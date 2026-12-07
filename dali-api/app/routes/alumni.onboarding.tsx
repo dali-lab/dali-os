@@ -21,8 +21,8 @@ import {
   removeJob,
   saveJob,
 } from "~/alumni/lib/alumni-onboarding.server";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
-import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/alumni/lib/legacy-roles.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
 import { confirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { importExperiences } from "~/members/lib/profile-page.server";
 import { isStudentAddress, withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";

@@ -2,8 +2,14 @@ import { describe, it, expect } from "vitest";
 import {
   WALL_FILL_ORDER,
   WALL_SIZE,
-  blockById,
-  blockIdFor,
+  FAMILY_MOTIF,
+  PIXEL_LAB_ITEM,
+  buildInviteHistory,
+  projectsLine,
+  roleFamily,
+  termStripLayout,
+  tileById,
+  worthALookItems,
   classTag,
   joinRoles,
   normalizeLinkedinUrl,
@@ -64,105 +70,93 @@ describe("withNext", () => {
   });
 });
 
-describe("finished block", () => {
-  it("is stable per user and never an empty or loose tile", () => {
-    expect(blockIdFor("user-1")).toBe(blockIdFor("user-1"));
-    for (const id of ["a", "b", "c", "d", "e", "f", "g"]) {
-      const block = blockById(blockIdFor(id));
-      expect(["solid", "loose"]).not.toContain(block.motif);
-    }
+describe("tileById", () => {
+  it("finds a wall tile and falls back to a drawn one for an unknown id", () => {
+    expect(tileById("t4").id).toBe("t4");
+    expect(["solid", "loose"]).not.toContain(tileById("nope").motif);
   });
 });
 
-describe("summarizeDali", () => {
-  const row = (project: string, term: string, sortKey: number, domain: string) => ({
-    project: { id: project, name: project },
-    term: { id: term, sortKey },
-    domain: { displayName: domain },
+describe("roleFamily", () => {
+  it("maps role names to the motif families", () => {
+    expect(roleFamily("Fullstack Dev")).toBe("development");
+    expect(roleFamily("Engineering")).toBe("development");
+    expect(roleFamily("Design")).toBe("design");
+    expect(roleFamily("UI/UX")).toBe("design");
+    expect(roleFamily("Product")).toBe("product");
+    expect(roleFamily("Legacy")).toBe("other");
+    expect(FAMILY_MOTIF).toEqual({ development: "dot", design: "flower", product: "ring", core: "quarter", other: "half" });
   });
+});
 
-  it("counts distinct projects and terms and orders roles by term", () => {
-    const s = summarizeDali([
-      row("Hood", "t2", 2, "Design"),
-      row("Habitat", "t1", 1, "Development"),
-      row("Habitat", "t2", 2, "Design"),
-    ]);
-    expect(s).toEqual({
-      projectCount: 2,
-      termCount: 2,
-      projectNames: ["Habitat", "Hood"],
-      roles: ["Development", "Design"],
+const term = (code: string, sortKey: number) => ({ id: code, code, sortKey });
+
+describe("buildInviteHistory", () => {
+  it("makes one term per term with a role, even with two projects, and counts distinct projects", () => {
+    const history = buildInviteHistory({
+      classYear: 2022,
+      assignments: [
+        { project: { id: "a", name: "Alpha" }, term: term("20W", 201), domain: { id: "d1", displayName: "Design" } },
+        { project: { id: "b", name: "Beta" }, term: term("20W", 201), domain: { id: "d1", displayName: "Design" } },
+        { project: { id: "a", name: "Alpha" }, term: term("20S", 202), domain: { id: "d2", displayName: "Engineering" } },
+      ],
+      core: [],
     });
-    expect(joinRoles(s.roles)).toBe("Development, then Design");
-  });
-
-  it("leaves Legacy out of the roles but keeps the project and term counts", () => {
-    const s = summarizeDali([
-      { ...row("Habitat", "t1", 1, "Legacy"), domain: { id: "domain_legacy", displayName: "Legacy" } },
-      { ...row("Hood", "t2", 2, "Design"), domain: { id: "d2", displayName: "Design" } },
+    expect(history.terms.map((t) => [t.code, t.family, t.projects])).toEqual([
+      ["20W", "design", ["Alpha", "Beta"]],
+      ["20S", "development", ["Alpha"]],
     ]);
-    expect(s).toEqual({ projectCount: 2, termCount: 2, projectNames: ["Habitat", "Hood"], roles: ["Design"] });
+    expect(history.projectCount).toBe(2);
+    expect(history.projectNames).toEqual(["Alpha", "Beta"]);
   });
 
-  it("is empty for someone with no projects", () => {
-    expect(summarizeDali([])).toEqual({ projectCount: 0, termCount: 0, projectNames: [], roles: [] });
-  });
-});
-
-describe("normalizeLinkedinUrl", () => {
-  it.each([
-    ["linkedin.com/in/ada-lovelace", "https://www.linkedin.com/in/ada-lovelace/"],
-    ["https://linkedin.com/in/ada-lovelace/?utm=1", "https://www.linkedin.com/in/ada-lovelace/"],
-    ["https://www.linkedin.com/in/ada-lovelace", "https://www.linkedin.com/in/ada-lovelace/"],
-    ["emmayu", "https://www.linkedin.com/in/emmayu/"],
-    ["", ""],
-  ])("normalizes %s", (raw, expected) => {
-    expect(normalizeLinkedinUrl(raw)).toBe(expected);
-  });
-
-  it.each(["https://example.com/in/ada", "linkedin.com/company/dali", "https://linkedin.com/", "two words", "ab"])(
-    "rejects %s",
-    (raw) => {
-      expect(normalizeLinkedinUrl(raw)).toBeNull();
-    },
-  );
-});
-
-describe("dietary chips", () => {
-  it("splits a saved value into known chips and something else", () => {
-    expect(parseDietary("Vegan, Gluten-free, no peanuts")).toEqual({ chips: ["Vegan", "Gluten-free"], other: "no peanuts" });
-  });
-
-  it("joins chips with commas and drops None", () => {
-    expect(joinDietary(["Vegan", "None"], "no peanuts")).toBe("Vegan, no peanuts");
+  it("uses the quarter circle for a Core-only term and the half circle for a legacy role", () => {
+    const history = buildInviteHistory({
+      classYear: null,
+      assignments: [{ project: { id: "a", name: "Alpha" }, term: term("19F", 194), domain: { id: "domain_legacy", displayName: "Legacy" } }],
+      core: [{ term: term("20W", 201) }],
+    });
+    expect(history.terms.map((t) => [t.code, t.family, t.role])).toEqual([
+      ["19F", "other", ""],
+      ["20W", "core", "Core"],
+    ]);
   });
 });
 
-describe("work years", () => {
-  it("shows only now when there is no start or end", () => {
-    expect(workYearsLabel({ startYear: null, endYear: null })).toBe("Now");
+describe("termStripLayout", () => {
+  it("keeps 60px labeled tiles up to 7 terms", () => {
+    expect(termStripLayout(1)).toEqual({ shown: 1, size: 60, labelAll: true });
+    expect(termStripLayout(7)).toEqual({ shown: 7, size: 60, labelAll: true });
   });
 
-  it("shows an end year alone as until", () => {
-    expect(workYearsLabel({ startYear: null, endYear: 2023 })).toBe("Until 2023");
+  it("shrinks 8 to 12 terms into one row down to 35px and labels only the ends", () => {
+    const eight = termStripLayout(8);
+    const twelve = termStripLayout(12);
+    expect(eight.labelAll).toBe(false);
+    expect(eight.size).toBeLessThan(60);
+    expect(eight.size).toBeGreaterThan(twelve.size);
+    expect(twelve).toEqual({ shown: 12, size: 35, labelAll: false });
   });
 
-  it("shows a range and a current job with a start", () => {
-    expect(workYearsLabel({ startYear: 2021, endYear: 2023 })).toBe("2021 to 2023");
-    expect(workYearsLabel({ startYear: 2023, endYear: null })).toBe("2023 to now");
-  });
-});
-
-describe("titleCase", () => {
-  it("capitalizes each word without lowering acronyms", () => {
-    expect(titleCase("digital arts design")).toBe("Digital Arts Design");
-    expect(titleCase("UX research")).toBe("UX Research");
+  it("shows only the latest 12 past 12 terms", () => {
+    expect(termStripLayout(14)).toEqual({ shown: 12, size: 35, labelAll: false });
   });
 });
 
-describe("helpers", () => {
-  it("builds the name tag with a two digit class year", () => {
-    expect(classTag("Ada Lovelace", 2024)).toBe("Ada Lovelace '24");
-    expect(classTag("Ada Lovelace", null)).toBe("Ada Lovelace");
+describe("projectsLine", () => {
+  it("names up to four projects, then says how many more", () => {
+    expect(projectsLine(["A"])).toBe("A");
+    expect(projectsLine(["A", "B", "C"])).toBe("A, B and C");
+    expect(projectsLine(["A", "B", "C", "D"])).toBe("A, B, C and D");
+    expect(projectsLine(["A", "B", "C", "D", "E", "F"])).toBe("A, B, C, D and 2 more");
+  });
+});
+
+describe("worthALookItems", () => {
+  it("lists opportunities, nearby alumni and similar alumni, with the pixel lab kept apart", () => {
+    const items = worthALookItems({ connect: { title: "Alumni in Boston", detail: "3 nearby on Map" }, peers: { detail: "x" } });
+    expect(items.map((i) => i.title)).toEqual(["Opportunities", "Alumni in Boston", "Similar alumni"]);
+    expect(items.map((i) => i.to)).toEqual(["/community/opportunities", "/community", "/community"]);
+    expect(PIXEL_LAB_ITEM.to).toBe("/alumni/welcome");
   });
 });

@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { AlumniOnboarding, type OnboardingView } from "./AlumniOnboarding";
+import { WALL_STORAGE_KEY } from "./Wall";
+import { PIXEL_EVENT, type PixelRequest } from "~/components/pixel-transition/PixelTransition";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -39,7 +41,6 @@ const data: OnboardingView = {
   askMeAbout: [],
   openTo: { coffeeChats: true, resumeReviews: false, mentoring: false, speaking: false },
   photoUrl: null,
-  blockId: "t4",
   nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
   worthALook: {
     connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
@@ -89,6 +90,10 @@ function mount(view: OnboardingView, reply: Reply = { ok: true }) {
   root = createRoot(container);
   act(() => root.render(createElement(RouterProvider, { router })));
 }
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
 
 afterEach(() => {
   act(() => root.unmount());
@@ -171,7 +176,7 @@ describe("onboarding flow", () => {
     mount(data);
     await toDetails();
     const text = container.textContent ?? "";
-    expect(text).toContain("Welcome back,");
+    expect(text).not.toContain("Welcome back,");
     expect(text).toContain("Check your details");
     expect(text).toContain("Class of 2024");
     expect(text).toContain("Computer Science and Studio Art, Economics minor");
@@ -209,7 +214,6 @@ describe("onboarding flow", () => {
     });
     await click("Finish");
     expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", mentoring: "on" });
-    expect(container.textContent).toContain("You're all set,");
     expect(container.textContent).toContain("Worth a look");
     expect(container.textContent).toContain("Ada Lovelace '24");
   });
@@ -372,6 +376,23 @@ describe("two ways in", () => {
   });
 });
 
+describe("entering the lab", () => {
+  it("plays the pixel transition into the avatar maker from the Pixel lab card", async () => {
+    const seen: PixelRequest[] = [];
+    const onRequest = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent<PixelRequest>).detail);
+    };
+    window.addEventListener(PIXEL_EVENT, onRequest);
+    mount({ ...data, step: null, next: "/projects" });
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Pixel lab"))!.click();
+    });
+    window.removeEventListener(PIXEL_EVENT, onRequest);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/welcome?next=%2Fprojects" })]);
+  });
+});
+
 describe("seeding from the saved step", () => {
   it.each([
     ["email", "Your email"],
@@ -400,6 +421,120 @@ describe("wall", () => {
     }
     expect(counts).toEqual({ null: 0, email: 0, details: 6, about: 12, openTo: 15 });
     mount(data);
+  });
+});
+
+describe("wall across screens", () => {
+  const placed = () => container.querySelectorAll('[data-placed="true"]').length;
+
+  it("keeps tiles the invite page placed, and never drops below them on later screens", async () => {
+    window.sessionStorage.setItem(WALL_STORAGE_KEY, JSON.stringify({ placed: 9, motifs: ["half", "flower"] }));
+    mount({ ...data, step: null });
+    expect(placed()).toBe(9);
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Form"))!.click();
+    });
+    expect(container.textContent).toContain("Your email");
+    expect(placed()).toBe(9);
+    await click("Continue");
+    expect(placed()).toBe(9);
+    await click("Continue");
+    expect(placed()).toBe(12);
+  });
+
+  it("puts the role family motif on the tiles the invite page placed", () => {
+    window.sessionStorage.setItem(WALL_STORAGE_KEY, JSON.stringify({ placed: 2, motifs: ["half", "flower"] }));
+    mount({ ...data, step: null });
+    const first = container.querySelector('[data-wall-slot="0"] [class*="rounded-t-full"]');
+    expect(first).toBeTruthy();
+  });
+
+  it("remembers the highest count in the tab, so going back never empties the wall", async () => {
+    mount({ ...data, step: "details" });
+    expect(placed()).toBe(6);
+    await click("Continue");
+    expect(placed()).toBe(12);
+    await click("Back");
+    expect(placed()).toBe(12);
+    expect(JSON.parse(window.sessionStorage.getItem(WALL_STORAGE_KEY)!).placed).toBe(12);
+  });
+
+  it("drops new tiles in with a stagger and leaves the ones already there still", async () => {
+    mount({ ...data, step: "details" });
+    await click("Continue");
+    const slot = (i: number) => container.querySelector(`[data-wall-slot="${i}"] > div`) as HTMLElement;
+    expect(slot(2).className).not.toContain("animate-auth-tile-drop");
+    expect(slot(6).className).toContain("motion-safe:animate-auth-tile-drop");
+    expect(slot(7).style.animationDelay).not.toBe(slot(6).style.animationDelay);
+  });
+});
+
+describe("finish without a block", () => {
+  async function finish() {
+    mount({ ...data, step: "openTo" });
+    await click("Finish");
+  }
+
+  it("completes the wall, runs the wave and raises a profile card with no block", async () => {
+    await finish();
+    expect(container.querySelectorAll('[data-placed="true"]')).toHaveLength(18);
+    expect(container.querySelectorAll("[data-wave]")).toHaveLength(18);
+    const card = container.querySelector('[data-testid="profile-card"]')!;
+    expect(card.textContent).toContain("Ada Lovelace '24");
+    expect(card.textContent).toContain("Product designer, Spotify");
+    expect(card.textContent).toContain("Brooklyn");
+    expect(container.querySelector('[data-testid="finished-block"]')).toBeNull();
+    expect(container.textContent).not.toContain("Your block sits");
+  });
+
+  it("fades the Worth a look rows in 60 ms apart, and cross-fades them under reduced motion", async () => {
+    await finish();
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-done-row]")];
+    expect(rows.map((r) => r.style.getPropertyValue("--d"))).toEqual(["700ms", "760ms", "820ms", "880ms"]);
+    for (const r of rows) {
+      expect(r.className).toContain("motion-safe:animate-auth-card-rise");
+      expect(r.className).toContain("motion-reduce:animate-auth-fade");
+    }
+    const card = container.querySelector('[data-testid="profile-card"]')!;
+    expect(card.className).toContain("motion-reduce:animate-auth-fade");
+  });
+
+  it("uses the solid primary button for Go to DALI OS", async () => {
+    await finish();
+    expect(link("Go to DALI OS")?.className).toContain("dali-btn--solid");
+    expect(link("Edit profile")?.className).not.toContain("dali-btn--solid");
+  });
+
+  it("opens the pixel lab row through the pixel transition", async () => {
+    const seen: PixelRequest[] = [];
+    const onRequest = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent<PixelRequest>).detail);
+    };
+    window.addEventListener(PIXEL_EVENT, onRequest);
+    await finish();
+    const open = [...container.querySelectorAll("a")].filter((a) => a.textContent === "Open").at(-1)!;
+    await act(async () => {
+      open.click();
+    });
+    window.removeEventListener(PIXEL_EVENT, onRequest);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/welcome" })]);
+  });
+});
+
+describe("solid primary buttons", () => {
+  it("renders Continue, Next and Finish with the solid fill", async () => {
+    mount({ ...data, step: "details" });
+    expect(button("Continue").className).toContain("dali-btn--solid");
+    await click("Continue");
+    expect(button("Next").className).toContain("dali-btn--solid");
+    await click("Next");
+    expect(button("Finish").className).toContain("dali-btn--solid");
+  });
+
+  it("keeps the solid fill on the email step Continue", () => {
+    mount(data);
+    expect(button("Continue").className).toContain("dali-btn--solid");
   });
 });
 

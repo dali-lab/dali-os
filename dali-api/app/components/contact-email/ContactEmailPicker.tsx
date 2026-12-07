@@ -16,12 +16,14 @@ export function ContactEmailPicker({
   submitLabel = "Continue",
   onDone,
   secondary,
+  solid,
 }: {
   data: ContactEmailOptions;
   initial?: string | null;
   submitLabel?: string;
   onDone: () => void;
   secondary?: ReactNode;
+  solid?: boolean;
 }) {
   const { formClass } = useOsChrome();
   const fetcher = useFetcher<ContactEmailReply>();
@@ -111,7 +113,7 @@ export function ContactEmailPicker({
         </p>
       ) : null}
       <div className="flex items-center gap-2.5">
-        <Button disabled={busy || address.trim() === ""} onClick={send}>
+        <Button solid={solid} disabled={busy || address.trim() === ""} onClick={send}>
           {submitLabel}
         </Button>
         {secondary}

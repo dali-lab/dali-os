@@ -14,7 +14,7 @@ vi.mock("~/lib/ai.server", () => ({
 vi.mock("~/lib/ai-quota.server", () => ({ claimAiQuota: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn(), confirmContactEmail: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   listLegacyProjects: vi.fn(),
   listRoleOptions: vi.fn(),
   setLegacyRole: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("~/alumni/lib/legacy-roles.server", () => ({
   skipRole: vi.fn(),
   HISTORY_REVIEWED: "history-reviewed",
 }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/members/lib/profile-update.server", async () => {
   const { BadRequestError, ConflictError } = await import("~/lib/http-error");
   class ProfileValidationError extends BadRequestError {
@@ -58,14 +58,14 @@ import {
   saveOverallRoles,
   setLegacyRole,
   skipRole,
-} from "~/alumni/lib/legacy-roles.server";
+} from "~/members/lib/legacy-roles.server";
 import { BadRequestError } from "~/lib/http-error";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import {
   updateProfileFields,
   ProfileValidationError,
 } from "~/members/lib/profile-update.server";
-import { QUEST_FIELDS } from "~/alumni/lib/quest";
+import { QUEST_FIELDS, TIM_WRAP_UP } from "~/alumni/lib/quest";
 import { action } from "../api.alumni-game.quest";
 
 const db = mockedPrisma();
@@ -516,11 +516,12 @@ describe("POST /api/alumni-game/quest", () => {
         mockState({ ...emptyUser, hometown: "Austin" }, ["name", "email", "hometown"], 0, skipped);
         return { updated: {} };
       });
-      await post({ intent: "answer", field: "hometown", value: "Austin" });
+      const res = await post({ intent: "answer", field: "hometown", value: "Austin" });
       expect(db.user.updateMany).toHaveBeenCalledWith({
         where: { id: "u1", alumniOnboardedAt: null },
         data: { alumniOnboardedAt: expect.any(Date) },
       });
+      expect(((await res.json()) as { say: string }).say).toBe(TIM_WRAP_UP);
     });
 
     it("ignores a skipped list sent by the client", async () => {

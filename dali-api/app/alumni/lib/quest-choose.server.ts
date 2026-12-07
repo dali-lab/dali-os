@@ -12,6 +12,7 @@ import {
   type QuestProfile,
   type QuestionContext,
   type RolesRound,
+  TIM_WRAP_UP,
 } from "~/alumni/lib/quest";
 import { DIETARY_OPTIONS } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
@@ -22,7 +23,7 @@ import {
   saveOverallRoles,
   setLegacyRole,
   skipRole,
-} from "~/alumni/lib/legacy-roles.server";
+} from "~/members/lib/legacy-roles.server";
 import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
 import { chooseContactEmail, confirmContactEmail } from "~/members/lib/contact-email.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
@@ -58,7 +59,7 @@ const asRecord = (value: unknown): Record<string, unknown> => {
   return value as Record<string, unknown>;
 };
 
-const COMPLETE_LINE = "that's a complete profile!  you're officially settled in, welcome back to the lab!!";
+const COMPLETE_LINE = TIM_WRAP_UP;
 
 function scriptedLine(asked: QuestField, profile: QuestProfile, ctx: QuestionContext, doneLine?: string): string {
   const next = nextQuestField(profile);

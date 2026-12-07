@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { BadRequestError } from "~/lib/http-error";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
-import { titleCase } from "~/alumni/lib/alumni-onboarding";
+import { titleCase } from "~/lib/title-case";
 import type { RolesRound } from "~/alumni/lib/quest";
 
 export type RoleOption = { id: string; label: string };
