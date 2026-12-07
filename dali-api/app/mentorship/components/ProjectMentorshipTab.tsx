@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronRight } from "lucide-react";
+import { buttonClasses } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/EmptyState";
 
 type Person = { id: string; firstName: string; lastName: string };
 
@@ -40,6 +42,14 @@ function notesHref(
 interface Props {
   projectId: string;
   currentTermId: string | null;
+  currentTermCode: string | null;
+  canOpenStaffing: boolean;
+}
+
+function staffingHref(projectId: string, termId: string | null) {
+  const params = new URLSearchParams({ project: projectId });
+  if (termId) params.set("term", termId);
+  return `/core/staffing?${params.toString()}`;
 }
 
 // Mentorship view on a project page. Lists confirmed pairings for the current
@@ -48,7 +58,12 @@ interface Props {
 // to lab mentors + Core only — gated server-side via the project loader's
 // canViewMentorshipTab. Pair reassignment lives in the staffing finalize
 // review panel, not here.
-export function ProjectMentorshipTab({ projectId, currentTermId }: Props) {
+export function ProjectMentorshipTab({
+  projectId,
+  currentTermId,
+  currentTermCode,
+  canOpenStaffing,
+}: Props) {
   const pairsFetcher = useFetcher<PairsResponse>();
   const [loaded, setLoaded] = useState(false);
 
@@ -99,10 +114,24 @@ export function ProjectMentorshipTab({ projectId, currentTermId }: Props) {
         {pairsFetcher.state !== "idle" && pairs.length === 0 ? (
           <p className="text-sm text-muted-foreground">Loading…</p>
         ) : pairs.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No pairings yet for this project. Pairings are derived automatically
-            when staffing is finalized.
-          </p>
+          <EmptyState
+            art="pairs"
+            title="No mentors paired yet"
+            actions={
+              canOpenStaffing ? (
+                <Link
+                  to={staffingHref(projectId, currentTermId)}
+                  className={buttonClasses("secondary", "sm")}
+                >
+                  Open staffing
+                </Link>
+              ) : undefined
+            }
+          >
+            Each mentee on this project gets a mentor when staffing
+            {currentTermCode ? ` for ${currentTermCode}` : ""} is finalized.
+            Pairings and their notes show up here after that.
+          </EmptyState>
         ) : (
           <div className="flex flex-col gap-7">
             {[...grouped.values()].map(({ domain, mentees }) => (

@@ -358,6 +358,8 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           <ProjectMentorshipTab
             projectId={project.id}
             currentTermId={currentTerm?.id ?? null}
+            currentTermCode={currentTerm?.code ?? null}
+            canOpenStaffing={canViewScope}
           />
         )}
       </div>
