@@ -20,13 +20,13 @@ vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn()
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), loadRequestsBetween: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   loadRolesView: vi.fn(),
   saveOverallRoles: vi.fn(),
   setLegacyRole: vi.fn(),
   unsetLegacyRole: vi.fn(),
 }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
   removeEligibility: vi.fn(),
@@ -35,8 +35,8 @@ vi.mock("~/admin/lib/eligibility.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isAdmin, isCore } from "~/lib/roles";
-import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/alumni/lib/legacy-roles.server";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { geocodePlace } from "~/lib/geocode.server";

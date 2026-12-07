@@ -6,7 +6,7 @@ import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import type { ProjectRoleRow, RolesView } from "~/alumni/lib/legacy-roles.server";
+import type { ProjectRoleRow, RolesView } from "~/members/lib/legacy-roles.server";
 
 type ActionData = { ok?: boolean; error?: string };
 

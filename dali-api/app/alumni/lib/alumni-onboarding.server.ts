@@ -27,7 +27,7 @@ import {
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
-import { loadRolesView, type RolesView } from "~/alumni/lib/legacy-roles.server";
+import { loadRolesView, type RolesView } from "~/members/lib/legacy-roles.server";
 
 export async function advanceOnboardingStep(userId: string, step: FormStep) {
   const earlier = FORM_STEPS.slice(0, FORM_STEPS.indexOf(step));

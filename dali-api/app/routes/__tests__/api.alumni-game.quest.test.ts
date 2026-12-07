@@ -14,7 +14,7 @@ vi.mock("~/lib/ai.server", () => ({
 vi.mock("~/lib/ai-quota.server", () => ({ claimAiQuota: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn(), confirmContactEmail: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   listLegacyProjects: vi.fn(),
   listRoleOptions: vi.fn(),
   setLegacyRole: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("~/alumni/lib/legacy-roles.server", () => ({
   skipRole: vi.fn(),
   HISTORY_REVIEWED: "history-reviewed",
 }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/members/lib/profile-update.server", async () => {
   const { BadRequestError, ConflictError } = await import("~/lib/http-error");
   class ProfileValidationError extends BadRequestError {
@@ -58,9 +58,9 @@ import {
   saveOverallRoles,
   setLegacyRole,
   skipRole,
-} from "~/alumni/lib/legacy-roles.server";
+} from "~/members/lib/legacy-roles.server";
 import { BadRequestError } from "~/lib/http-error";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import {
   updateProfileFields,
   ProfileValidationError,

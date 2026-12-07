@@ -4,7 +4,7 @@
 // when the record already has a value.
 
 import { MONTH_NAMES, isoToBirthdayText } from "~/lib/birthday";
-import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
+import type { LegacyProject, RoleOption } from "~/members/lib/legacy-roles.server";
 
 export const QUEST_FIELDS = [
   {

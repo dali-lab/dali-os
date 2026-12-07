@@ -19,7 +19,7 @@ vi.mock("~/alumni/lib/alumni-game.server", async (orig) => ({
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => v) }));
 vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({
+vi.mock("~/members/lib/legacy-roles.server", () => ({
   loadRolesView: vi.fn(async () => ({ options: [], selected: [], fixed: [], coreLine: null, rows: [] })),
 }));
 

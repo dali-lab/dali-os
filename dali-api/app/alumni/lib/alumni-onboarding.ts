@@ -1,3 +1,4 @@
+import { titleCase } from "~/lib/title-case";
 import { AUTH_TILES, type AuthTile } from "~/components/auth/auth-tiles";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 
@@ -208,13 +209,7 @@ export function pluralize(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
-export function titleCase(label: string): string {
-  return label
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((w) => (w === w.toLowerCase() ? w.charAt(0).toUpperCase() + w.slice(1) : w))
-    .join(" ");
-}
+export { titleCase };
 
 export function joinRoles(roles: readonly string[]): string {
   return roles.map(titleCase).join(", then ");

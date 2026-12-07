@@ -26,7 +26,7 @@ import {
 } from "~/alumni/lib/alumni-game.server";
 import { saveWorkSlot } from "~/alumni/lib/alumni-onboarding.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
 import { LINKEDIN_SHAPE_HINT, normalizeLinkedinUrl } from "~/alumni/lib/alumni-onboarding";
 import { BadRequestError } from "~/lib/http-error";

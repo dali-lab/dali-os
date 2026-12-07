@@ -23,7 +23,7 @@ import {
   saveOverallRoles,
   setLegacyRole,
   skipRole,
-} from "~/alumni/lib/legacy-roles.server";
+} from "~/members/lib/legacy-roles.server";
 import { ROLES_OVERALL_QUESTION, reviewHistory } from "~/alumni/lib/quest-roles.server";
 import { chooseContactEmail, confirmContactEmail } from "~/members/lib/contact-email.server";
 import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";

@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { HISTORY_REVIEWED, listLegacyProjects } from "~/alumni/lib/legacy-roles.server";
+import { HISTORY_REVIEWED, listLegacyProjects } from "~/members/lib/legacy-roles.server";
 
 export const ROLES_OVERALL_QUESTION = "which roles did you have at DALI?  pick every one that fits";
 
