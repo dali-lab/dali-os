@@ -15,6 +15,7 @@ import {
 
 export type UploadScope =
   | { kind: "Lab" }
+  | { kind: "Core" }
   | { kind: "Member" }
   | { kind: "Project"; projectId: string }
   | { kind: "EducationOffering"; offeringId: string };

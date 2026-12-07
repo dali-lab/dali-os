@@ -278,7 +278,9 @@ export function DriveBrowser({
         // ones, and the fallback claimed they were.
         const wt =
           !scope || scope.id === "lab" || isProcessRootSpace(scope.id)
-            ? "Lab"
+            ? scope?.id === "core"
+              ? "Core"
+              : "Lab"
             : scope.id === "mine"
               ? "Member"
               : scope.id === "education"

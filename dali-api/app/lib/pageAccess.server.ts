@@ -466,6 +466,10 @@ async function computePageAccessCore(
 
   const core = await isCore(userSub, request);
 
+  if (page.workspaceType === "Core") {
+    return finish(core ? FULL : DENIED);
+  }
+
   if (grant.limited) {
     return finish(bypassesLimit(core) || page.createdById === userSub ? FULL : DENIED);
   }

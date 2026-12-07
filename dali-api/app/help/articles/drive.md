@@ -18,7 +18,8 @@ Drive opens on a list of drives. Which ones you see depends on your role.
 - **General**: lab-wide documents and files.
 - **Projects**: the projects you are on this term, one space each. **All projects** holds every other project and opens when you click it.
 - **Education**: one space per offering you can access.
-- **Core**, **Hiring** and **Mentorship**: shown when you have access to them.
+- **Core**: its own drive for Core and Admin. Hiring is a folder inside it, with the rubrics, application templates and hiring forms.
+- **Mentorship**: shown when you have access to it.
 
 **Favorites** and **Shared with me** only list things that live elsewhere, so you can't create, move or delete there. Open the item first.
 
@@ -37,7 +38,7 @@ Open a drive or folder, then click **New**.
 - **New document**, **New whiteboard** and **New slide deck** create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
 - **New folder** creates "New folder" and lets you type its name in the row.
 - **New notebook** and **New form** ask for a name first.
-- **New agreement** appears in Core and **New rubric** appears in Hiring, for Core members. Both ask for a name, then create the item in the folder you are viewing and open it.
+- **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it. Both ask for a name, then create the item in the folder you are viewing and open it.
 - **From template…** starts a document from a template (not offered in My Drive).
 - **Upload files** picks files from your computer. You can also drag files into the folder.
 
@@ -59,11 +60,11 @@ Right-click an item, or use its menu, for **Open**, **Download** (files only), *
 
 A move that doesn't change who can see the item, such as one folder to another in the same drive, happens right away. Drive shows what moved and where, with an **Undo** button, and tells you the new name if it had to add a number.
 
-A move that changes who can see the item asks first. The dialog lists who gains access, who loses it and who keeps it, for example the project team of the drive it is leaving. Choose **Move to** the destination to go ahead, or **Cancel**. Moving several items shows one combined list. Files, documents, folders and forms all move this way: a file moved into a folder in another drive becomes part of that drive and shows up there. Dropping an item on a folder in another drive puts it in that folder. Agreements and rubrics are the exception: only Core can move them, and they only live in the lab Drive.
+A move that changes who can see the item asks first. The dialog lists who gains access, who loses it and who keeps it, for example the project team of the drive it is leaving. Choose **Move to** the destination to go ahead, or **Cancel**. Moving several items shows one combined list. Files, documents, folders and forms all move this way: a file moved into a folder in another drive becomes part of that drive and shows up there. Dropping an item on a folder in another drive puts it in that folder. Agreements and rubrics are the exception: only Core can move them, and they only live in the Core drive. Moving an item between General and Core changes who can see it, so that move asks first and only Core can move something into Core.
 
 You can't move things into **My Drive** from another drive, and **My Drive** and **Shared with me** don't take drops. Dropping an item on **Favorites** adds it to your favorites. A moved item keeps its name unless the new folder already uses it, in which case Drive adds a number.
 
-Core, Hiring and other process folders at the top of a drive can't be deleted.
+The Core and Mentorship folders at the top of a drive and the Hiring folder inside Core can't be deleted.
 
 Who can move or delete an item follows who can edit it. If you can edit a document, file or folder, you can rename it, move it within its drive and delete it. Alumni can open items in the lab Drive but can't edit, move or delete them unless someone named them on it.
 

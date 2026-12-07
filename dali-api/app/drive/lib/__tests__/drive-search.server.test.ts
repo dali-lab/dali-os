@@ -11,7 +11,7 @@ vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn(), PAGE_ACC
 vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({ DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Notebook", "Form"] }));
 vi.mock("~/drive/lib/page-ancestry.server", () => ({ loadAncestorChains: vi.fn() }));
-vi.mock("~/drive/lib/drive-roots.server", () => ({ findAllRoots: vi.fn(), ROOT_KEYS: ["core", "hiring", "mentorship"] }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findAllRoots: vi.fn(), ROOT_KEYS: ["core", "mentorship"] }));
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
@@ -38,6 +38,20 @@ beforeEach(() => {
 });
 
 describe("driveScopeIdsFor", () => {
+  it("lists a Core-workspace page or file in Core without walking its folders", async () => {
+    const out = await driveScopeIdsFor(
+      "u1",
+      [
+        { id: "p", workspaceType: "Core", workspaceId: null, chainFrom: "p" },
+        { id: "f", workspaceType: "Core", workspaceId: null, chainFrom: "hiring" },
+      ],
+      "t1",
+    );
+    expect(Object.fromEntries(out)).toEqual({ p: "core", f: "core" });
+    expect(loadAncestorChains).not.toHaveBeenCalled();
+    expect(findAllRoots).not.toHaveBeenCalled();
+  });
+
   it("names the drive each item is listed in", async () => {
     db.projectAssignment.findMany.mockResolvedValue([{ projectId: "mine1" }]);
     vi.mocked(loadAncestorChains).mockResolvedValue(new Map([["in-core", [{ id: "in-core" }, { id: "coreRoot" }]]]) as never);

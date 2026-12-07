@@ -6328,6 +6328,9 @@ enum WorkspaceType {
   // Unlike the other three, most of these are private to one person; see
   // Page.profileVisible and the PageShare list for how they're opened up.
   Member
+  // Core's own drive: the Core root folder and everything under it, Hiring
+  // included. workspaceId is null.
+  Core
 }
 
 enum PageKind {

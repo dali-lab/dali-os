@@ -229,6 +229,35 @@ describe("createNotebook", () => {
     });
   });
 
+  describe("in the Core drive", () => {
+    const core = { ...lab, workspaceType: "Core" as const };
+
+    it("creates a Core notebook for Core, filed in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ "core-root": { workspaceType: "Core", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect(await createNotebook({ ...core, parentPageId: "core-root" })).toEqual({ id: "new-nb" });
+      expect(createLabPage).toHaveBeenCalledWith({
+        title: "Standups",
+        createdById: "u1",
+        parentPageId: "core-root",
+        kind: "Notebook",
+        workspace: "Core",
+      });
+    });
+
+    it("403s a lab member who is not Core, creating nothing", async () => {
+      expect((await rejection(createNotebook(core))).status).toBe(403);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
+    it("404s a parent folder that is not in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ labfolder: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect((await rejection(createNotebook({ ...core, parentPageId: "labfolder" }))).status).toBe(404);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+  });
+
   it("creates in a project for a project member", async () => {
     vi.mocked(isProjectMember).mockResolvedValue(true);
     m.project.findUnique.mockResolvedValue({ id: "p1" });

@@ -37,6 +37,8 @@ beforeEach(() => {
 describe("isRenamableWorkspace", () => {
   it.each([
     ["Lab", null, true],
+    ["Core", null, true],
+    ["Core", "x", false],
     ["Project", "pr1", true],
     ["EducationOffering", "o1", true],
     ["Member", "u1", true],

@@ -1,5 +1,5 @@
 // MCP `upload_drive_file` — register an already-uploaded S3 file in the Lab
-// or Member (My Drive) scope. Project-scope files are handled by the existing
+// Core or Member (My Drive) scope. Project-scope files are handled by the existing
 // upload_project_file tool.
 //
 // The S3 upload itself must be done separately (e.g. via presign); this tool
@@ -11,14 +11,15 @@
 //   Member scope — any authenticated caller (the file is owned by the caller).
 //                  If folderPageId given, must have edit access to it.
 
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 
 export const UPLOAD_DRIVE_FILE_TOOL = {
   name: "upload_drive_file",
   description:
-    "Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
+    "Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -38,8 +39,8 @@ export const UPLOAD_DRIVE_FILE_TOOL = {
       sizeBytes: { type: "number", description: "File size in bytes (non-negative integer)." },
       scope: {
         type: "string",
-        enum: ["Lab", "Member"],
-        description: "'Lab' for lab-wide files; 'Member' for personal My Drive files.",
+        enum: ["Lab", "Core", "Member"],
+        description: "'Lab' for lab-wide files; 'Core' for the Core drive (Core members); 'Member' for personal My Drive files.",
       },
       folderPageId: {
         type: "string",
@@ -65,7 +66,7 @@ type Input = {
   fileName: string;
   contentType: string;
   sizeBytes: number;
-  scope: "Lab" | "Member";
+  scope: "Lab" | "Core" | "Member";
   folderPageId?: string;
 };
 
@@ -85,6 +86,17 @@ export async function runUploadDriveFile(callerId: string, input: Input) {
     if (!folderAccess.canEdit) {
       throw new UploadDriveFileError("No edit access to the target folder", 403);
     }
+    const folder = await prisma.page.findUnique({ where: { id: folderPageId }, select: { workspaceType: true } });
+    if ((folder?.workspaceType === "Core") !== (scope === "Core")) {
+      throw new UploadDriveFileError(
+        scope === "Core" ? "That folder isn't in the Core drive" : "That folder is in the Core drive. Use scope 'Core'.",
+        400,
+      );
+    }
+  }
+
+  if (scope === "Core" && !(await isCore(callerId))) {
+    throw new UploadDriveFileError("Forbidden", 403);
   }
 
   if (scope === "Lab") {

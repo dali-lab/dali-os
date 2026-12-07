@@ -280,6 +280,14 @@ describe("canManageSharing — who may change a page's sharing", () => {
     expect(await canManageSharing(page({}), "u1")).toBe(false);
   });
 
+  it("Core: only Core manages sharing on a Core page", async () => {
+    const p = page({ workspaceType: "Core" });
+    expect(await canManageSharing(p, "u1")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canManageSharing(p, "u1")).toBe(true);
+    expect(labDocAccess).not.toHaveBeenCalled();
+  });
+
   it("Member: only the note's owner", async () => {
     vi.mocked(noteAccess).mockResolvedValue({ isOwner: true } as never);
     expect(await canManageSharing(page({ workspaceType: "Member", workspaceId: "u1" }), "u1")).toBe(true);

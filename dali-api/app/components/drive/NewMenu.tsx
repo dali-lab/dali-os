@@ -37,7 +37,7 @@ export function CreateLabel({
 }
 
 export type NotebookPlacement =
-  | { kind: "ready"; workspaceType: "Lab" | "Project"; workspaceId: string | null; parentPageId: string | null }
+  | { kind: "ready"; workspaceType: "Lab" | "Core" | "Project"; workspaceId: string | null; parentPageId: string | null }
   | { kind: "blocked"; reason: string }
   | { kind: "unavailable" };
 
@@ -46,6 +46,7 @@ export function notebookPlacement(scope: DriveScope, currentFolderId: string | n
   const kind = scopeKindOf(scope.id);
   const parentPageId = currentFolderId ?? scope.rootFolderId ?? null;
   if (kind === "lab") return { kind: "ready", workspaceType: "Lab", workspaceId: null, parentPageId };
+  if (kind === "core") return { kind: "ready", workspaceType: "Core", workspaceId: null, parentPageId };
   if (kind === "project") return { kind: "ready", workspaceType: "Project", workspaceId: scope.id, parentPageId };
   if (kind === "projects-group") {
     const projectId = resolveWorkspaceId(scope.items, currentFolderId);
@@ -336,7 +337,7 @@ export function NewMenu({
           <span data-testid="drive-new-agreement">New agreement</span>
         </Menu.Item>
       )}
-      {scope.id === "hiring" && canManageAgreements && (
+      {scope.id === "core" && canManageAgreements && (
         <Menu.Item icon={<ClipboardList className="w-3.5 h-3.5" />} onSelect={() => void createRubric()}>
           <span data-testid="drive-new-rubric">New rubric</span>
         </Menu.Item>

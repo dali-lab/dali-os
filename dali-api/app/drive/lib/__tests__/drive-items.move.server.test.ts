@@ -54,6 +54,7 @@ vi.mock("~/lib/pages.server", () => ({
   createProjectPage: vi.fn(),
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findRoot: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({
   addToNotebook: vi.fn(),
@@ -74,6 +75,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { collectSubtree, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
+import { findRoot } from "~/drive/lib/drive-roots.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { loadAncestorChain, type ChainRow } from "~/drive/lib/page-ancestry.server";
@@ -411,8 +413,8 @@ describe("moveItem: refusals keep their precedence", () => {
     expect(getPageAccess).toHaveBeenCalledWith("u1", "dest", undefined);
   });
 
-  it("refuses a Lab folder holding agreements or rubrics a trip out of Lab", async () => {
-    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder" }));
+  it("refuses a Core folder holding agreements or rubrics a trip out of Core", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder", workspaceType: "Core" }));
     vi.mocked(collectSubtree).mockResolvedValue({ ids: ["child"], height: 1 });
     m.signingDocument.count.mockResolvedValue(1);
     vi.mocked(isCore).mockResolvedValue(true);
@@ -424,6 +426,14 @@ describe("moveItem: refusals keep their precedence", () => {
       where: { folderPageId: { in: ["page", "child"] }, archivedAt: null },
     });
     expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("lets a Lab folder with no agreements leave Lab", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder" }));
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["child"], height: 1 });
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await move({ workspaceType: "Project", workspaceId: "proj", parentPageId: null })).toMatchObject({ ok: true });
+    expect(m.signingDocument.count).not.toHaveBeenCalled();
   });
 
   it("writes nothing when the source is a root folder", async () => {
@@ -846,5 +856,92 @@ describe("moveItem: typed folders stay in their workspace", () => {
     const result = await move({ parentPageId: "dest" });
 
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("moveItem: between Lab and Core", () => {
+  const inCore = (over: Partial<ChainRow> = {}) => [ancestor("core-root", null, { workspaceType: "Core", folderType: "Root", ...over })];
+
+  beforeEach(() => {
+    vi.mocked(findRoot).mockResolvedValue("core-root");
+    vi.mocked(loadAncestorChain).mockResolvedValue(inCore());
+    vi.mocked(isCore).mockResolvedValue(true);
+  });
+
+  it("moves a Lab page into the Core root when the viewer is Core, and says the workspace changed", async () => {
+    const result = await move({ workspaceType: "Core", workspaceId: null, parentPageId: null });
+    expect(result).toMatchObject({
+      ok: true,
+      workspaceChanged: true,
+      from: LAB_TOP_LEVEL,
+      to: { workspaceType: "Core", workspaceId: null, parentPageId: "core-root" },
+    });
+    expect(updateCalls()[0].data).toMatchObject({ parentPageId: "core-root", workspaceType: "Core", workspaceId: null, linkAccess: "Inherit" });
+  });
+
+  it("files a top-level move into Core under the Core root, never beside it", async () => {
+    await move({ workspaceType: "Core", workspaceId: null, parentPageId: null });
+    expect(findRoot).toHaveBeenCalledWith("core");
+    expect(getPageAccess).toHaveBeenCalledWith("u1", "core-root", undefined);
+  });
+
+  it("refuses to move into Core for someone who is not Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    expect(await move({ workspaceType: "Core", workspaceId: null, parentPageId: null })).toMatchObject({
+      ok: false,
+      status: 403,
+    });
+    expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a folder in Core the viewer cannot edit", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as never);
+    expect(await move({ parentPageId: "core-root" })).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("moves a Core page out to Lab, a cross-drive move that clears nothing it should keep", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Core", parentPageId: "core-root" }));
+    vi.mocked(loadAncestorChain).mockImplementation(async (id: string) =>
+      id === "core-root" ? inCore() : [ancestor("lab-folder", null)],
+    );
+    const result = await move({ parentPageId: "lab-folder" });
+    expect(result).toMatchObject({
+      ok: true,
+      workspaceChanged: true,
+      from: { workspaceType: "Core", workspaceId: null, parentPageId: "core-root" },
+      to: { workspaceType: "Lab", workspaceId: null, parentPageId: "lab-folder" },
+    });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Lab", workspaceId: null });
+  });
+
+  it("refuses to move the Core root itself", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Core", folderType: "Root", kind: "Folder" }));
+    vi.mocked(loadAncestorChain).mockResolvedValue([ancestor("lab-folder", null)]);
+    expect(await move({ parentPageId: "lab-folder" })).toMatchObject({ ok: false, status: 400, error: "Drive roots can't be moved" });
+    expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("keeps the Hiring folder in the Core drive but lets it move within Core", async () => {
+    m.page.findUnique.mockResolvedValue(
+      sourcePage({ workspaceType: "Core", kind: "Folder", processType: "HiringCycle", processId: "hiring", parentPageId: "core-root" }),
+    );
+    vi.mocked(loadAncestorChain).mockImplementation(async (id: string) =>
+      id === "core-root" ? inCore() : [ancestor("lab-folder", null)],
+    );
+    expect(await move({ parentPageId: "lab-folder" })).toMatchObject({
+      ok: false,
+      status: 400,
+      error: "System folders stay in their drive",
+    });
+    vi.mocked(loadAncestorChain).mockResolvedValue(inCore());
+    expect(await move({ parentPageId: "core-root" })).toMatchObject({ ok: true, workspaceChanged: false });
+  });
+
+  it("keeps Mentorship items out of Core", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "m-root" }));
+    vi.mocked(loadAncestorChain).mockImplementation(async (id: string) =>
+      id === "m-root" ? [ancestor("m-root", null, { folderType: "Root" })] : inCore(),
+    );
+    expect(await move({ parentPageId: "core-root" })).toMatchObject({ ok: false, status: 400 });
   });
 });

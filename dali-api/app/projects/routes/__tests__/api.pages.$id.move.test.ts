@@ -438,8 +438,8 @@ describe("POST /api/pages/:id/move", () => {
     expect(m.projectFile.updateMany).not.toHaveBeenCalled();
   });
 
-  it("refuses to move a Lab folder holding an agreement out of the Lab drive", async () => {
-    m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder" }));
+  it("refuses to move a Core folder holding an agreement out of the Core drive", async () => {
+    m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder", workspaceType: "Core" }));
     vi.mocked(isCore).mockResolvedValue(true);
     m.signingDocument.count.mockResolvedValue(1);
     const res = await call({ parentPageId: null, workspaceType: "Project", workspaceId: "projB" });

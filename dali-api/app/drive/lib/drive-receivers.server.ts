@@ -3,8 +3,8 @@ import { prisma } from "~/lib/db.server";
 import { emit, emitMany, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { createPage } from "~/drive/lib/page-create.server";
 import { MAX_PAGE_DEPTH } from "~/lib/pages.server";
-import { ensureRoot, rootKeyFor, type RootKey } from "~/drive/lib/drive-roots.server";
-import { CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
+import { ensureHiringFolder, ensureRoot, rootKeyFor, type RootKey } from "~/drive/lib/drive-roots.server";
+import { CLEARED_FOLDER_TYPE, isHiringFolder } from "~/drive/lib/drive-roots";
 import {
   CORE_PROCESS_ID,
   HIRING_PROCESS_ID,
@@ -77,7 +77,6 @@ export function projectSlot(projectId: string, folderType: ReceiverFolderType = 
 
 const ROOT_KEY_FOR_PROCESS: Partial<Record<ProcessType, RootKey>> = {
   Core: "core",
-  HiringCycle: "hiring",
   Mentorship: "mentorship",
 };
 
@@ -149,6 +148,7 @@ export async function findReceiver(slot: ReceiverSlot): Promise<string | null> {
 function chainIsUnderRoot(chain: ChainPage[], slot: Pick<ReceiverSlot, "processType" | "processId">): boolean {
   const [folder, ...ancestors] = chain;
   if (!folder) return false;
+  if (slot.processType === "HiringCycle") return ancestors.some(isHiringFolder);
   const rootKey = ROOT_KEY_FOR_PROCESS[slot.processType];
   if (rootKey) {
     return ancestors.some((a) => a.folderType === "Root" && rootKeyFor(a) === rootKey);
@@ -325,6 +325,7 @@ export async function resolveFilingFolder(
   if (slot.processType === "Project" && slot.folderType === "Meetings") {
     return { folderId: await ensureProjectMeetingsReceiver(slot.processId, actorId), viaReceiver: true };
   }
+  if (slot.processType === "HiringCycle") return { folderId: await ensureHiringFolder(actorId), viaReceiver: false };
   const rootKey = ROOT_KEY_FOR_PROCESS[slot.processType];
   if (!rootKey) return { folderId: null, viaReceiver: false };
   return { folderId: await ensureRoot(rootKey, actorId), viaReceiver: false };

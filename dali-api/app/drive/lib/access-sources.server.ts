@@ -52,7 +52,9 @@ export async function describeAccessSources({
       ? `the ${ctx.space.projects.get(drive.workspaceId!)?.name ?? "project"} space`
       : drive.workspaceType === "EducationOffering"
         ? `the ${ctx.space.offerings.get(drive.workspaceId!)?.title ?? "course"} space`
-        : "the lab";
+        : drive.workspaceType === "Core"
+          ? "Core"
+          : "the lab";
   const originText = drive.workspaceType === "Lab" ? "From the lab" : `From ${spaceName}`;
   let fromSpace = false;
   if (!access.limited) {

@@ -40,7 +40,7 @@ export type TrashItem = {
   archivedAt: string;
   /** Items that were trashed with this one and come back with it. */
   inside: number;
-  /** The drive it was in: `mine`, `lab`, `project:<id>` or `education:<id>`. */
+  /** The drive it was in: `mine`, `lab`, `core`, `project:<id>` or `education:<id>`. */
   drive: string;
 };
 
@@ -51,7 +51,7 @@ type PageRow = {
   title: string;
   archivedAt: Date | null;
   kind: string;
-  workspaceType: "Lab" | "Project" | "EducationOffering" | "Member";
+  workspaceType: "Lab" | "Core" | "Project" | "EducationOffering" | "Member";
   workspaceId: string | null;
   parentPageId: string | null;
   createdById: string | null;
@@ -113,7 +113,9 @@ const driveOfPage = (p: Pick<PageRow, "workspaceType" | "workspaceId">) =>
     ? "mine"
     : p.workspaceType === "Lab"
       ? "lab"
-      : p.workspaceType === "Project"
+      : p.workspaceType === "Core"
+        ? "core"
+        : p.workspaceType === "Project"
         ? `project:${p.workspaceId}`
         : `education:${p.workspaceId}`;
 
@@ -126,13 +128,16 @@ const driveOfFile = (f: Pick<FileRow, "projectId" | "workspaceType" | "workspace
         ? `project:${f.workspaceId}`
         : f.workspaceType === "EducationOffering"
           ? `education:${f.workspaceId}`
-          : "lab";
+          : f.workspaceType === "Core"
+            ? "core"
+            : "lab";
 
 function pageWhereForDrive(userId: string, drive: string | null | undefined): Prisma.PageWhereInput {
   const own: Prisma.PageWhereInput = { OR: [{ workspaceType: { not: "Member" } }, { workspaceId: userId }] };
   if (!drive) return own;
   if (drive === "mine") return { workspaceType: "Member", workspaceId: userId };
   if (drive === "lab") return { workspaceType: "Lab" };
+  if (drive === "core") return { workspaceType: "Core" };
   if (drive === "projects") return { workspaceType: "Project" };
   if (drive === "education") return { workspaceType: "EducationOffering" };
   if (drive.startsWith("project:")) return { workspaceType: "Project", workspaceId: drive.slice("project:".length) };
@@ -147,6 +152,7 @@ function fileWhereForDrive(userId: string, drive: string | null | undefined): Pr
   if (!drive) return own;
   if (drive === "mine") return { workspaceType: "Member", workspaceId: userId };
   if (drive === "lab") return { projectId: null, OR: [{ workspaceType: null }, { workspaceType: "Lab" }] };
+  if (drive === "core") return { projectId: null, workspaceType: "Core" };
   if (drive === "projects") return { OR: [{ workspaceType: "Project" }, { projectId: { not: null } }] };
   if (drive === "education") return { workspaceType: "EducationOffering" };
   if (drive.startsWith("project:")) {
@@ -198,7 +204,7 @@ async function editablePageIds(userId: string, rows: PageRow[], request?: Reques
   const forms = rows.filter((r) => r.kind === "Form");
   const pages = rows.filter((r) => r.kind !== "Form");
   const access = await getPageAccessBulk(userId, pages as never, request, { includeArchived: true, withSources: true });
-  const isAlumni = pages.some((p) => p.workspaceType === "Lab") ? (await getUserRoles(userId, request)).isAlumni : false;
+  const isAlumni = pages.some((p) => p.workspaceType === "Lab" || p.workspaceType === "Core") ? (await getUserRoles(userId, request)).isAlumni : false;
   const projectEditor = new Map<string, Promise<boolean>>();
   const editable = new Set<string>();
   await Promise.all(

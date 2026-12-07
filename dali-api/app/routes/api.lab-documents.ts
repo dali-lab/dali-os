@@ -30,7 +30,7 @@ export async function action({ request }: Route.ActionArgs) {
     kind: body.kind,
     title: body.title,
     folderId: body.parentPageId ?? null,
-    drive: { workspaceType: "Lab", workspaceId: null },
+    drive: body.parentPageId ? null : { workspaceType: "Lab", workspaceId: null },
     userId: gate.auth.user.sub,
     request,
   });

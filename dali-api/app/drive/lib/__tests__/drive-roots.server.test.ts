@@ -18,7 +18,16 @@ import { createPage } from "~/drive/lib/page-create.server";
 import { ensureMentorsGroup } from "~/lib/groups.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
-import { ROOTS, findRoot, ensureRoot, ensureAllRoots, isRoot, editableFolderInRoot } from "~/drive/lib/drive-roots.server";
+import {
+  ROOTS,
+  findRoot,
+  ensureRoot,
+  ensureAllRoots,
+  findHiringFolder,
+  ensureHiringFolder,
+  isRoot,
+  editableFolderInRoot,
+} from "~/drive/lib/drive-roots.server";
 
 const m = prisma as any;
 const createPageMock = createPage as unknown as ReturnType<typeof vi.fn>;
@@ -41,12 +50,11 @@ beforeEach(() => {
 });
 
 describe("ROOTS registry", () => {
-  it("declares the three process roots and who they are shared with", () => {
-    expect(ROOTS.core).toMatchObject({ processType: "Core", processId: "core", title: "Core" });
-    expect(ROOTS.hiring).toMatchObject({ processType: "HiringCycle", processId: "hiring", title: "Hiring" });
-    expect(ROOTS.mentorship).toMatchObject({ processType: "Mentorship", processId: "mentorship", title: "Mentorship" });
+  it("declares the Core and Mentorship roots, the workspace each lives in and who they are shared with", () => {
+    expect(ROOTS.core).toMatchObject({ workspaceType: "Core", processType: "Core", processId: "core", title: "Core" });
+    expect(ROOTS.mentorship).toMatchObject({ workspaceType: "Lab", processType: "Mentorship", processId: "mentorship", title: "Mentorship" });
+    expect(Object.keys(ROOTS)).toEqual(["core", "mentorship"]);
     expect(ROOTS.core.grants).toEqual([{ groupKey: "core", permission: "Edit" }]);
-    expect(ROOTS.hiring.grants).toEqual([{ groupKey: "core", permission: "Edit" }]);
     expect(ROOTS.mentorship.grants).toEqual([
       { groupKey: "mentors", permission: "View" },
       { groupKey: "core", permission: "Edit" },
@@ -66,9 +74,9 @@ describe("isRoot", () => {
 describe("findRoot", () => {
   it("looks up the live page by process type, process id and Root type", async () => {
     m.page.findFirst.mockResolvedValue({ id: "r1" });
-    expect(await findRoot("hiring")).toBe("r1");
+    expect(await findRoot("mentorship")).toBe("r1");
     expect(m.page.findFirst).toHaveBeenCalledWith({
-      where: { processType: "HiringCycle", processId: "hiring", folderType: "Root", archivedAt: null },
+      where: { processType: "Mentorship", processId: "mentorship", folderType: "Root", archivedAt: null },
       select: { id: true },
     });
   });
@@ -86,24 +94,25 @@ describe("ensureRoot", () => {
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
-  it("creates a fresh root rather than adopting a same-titled Core folder", async () => {
+  it("creates a fresh root rather than adopting a same-titled folder", async () => {
+    GROUPS.mentors = { id: "grp_mentors" };
     m.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "lookalike", position: 2 });
 
-    expect(await ensureRoot("hiring", "u1")).toBe("new_root");
+    expect(await ensureRoot("mentorship", "u1")).toBe("new_root");
 
     expect(m.page.findFirst).toHaveBeenCalledTimes(2);
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Hiring", folderType: "Root", position: 3 });
+    expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Mentorship", folderType: "Root", position: 3 });
   });
 
-  it("creates a limited Lab top-level folder shared with Core at Edit when there is no root", async () => {
+  it("creates a limited top-level folder in the Core workspace shared with Core at Edit when there is no root", async () => {
     m.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ position: 4 });
 
     expect(await ensureRoot("core", "u1")).toBe("new_root");
 
     expect(createPageMock).toHaveBeenCalledWith({
       data: {
-        workspaceType: "Lab",
+        workspaceType: "Core",
         workspaceId: null,
         parentPageId: null,
         title: "Core",
@@ -156,13 +165,6 @@ describe("ensureRoot", () => {
     expect(createPageMock).not.toHaveBeenCalled();
   });
 
-  it("shares Hiring with Core at Edit, the same as Core", async () => {
-    await ensureRoot("hiring", "u1");
-    expect(createPageMock.mock.calls[0][0].data).toMatchObject({ title: "Hiring", scopeKind: "Private", processType: "HiringCycle" });
-    expect(m.pageShare.upsert).toHaveBeenCalledTimes(1);
-    expect(m.pageShare.upsert.mock.calls[0][0].create).toMatchObject({ principalId: "grp_core", permission: "Edit" });
-  });
-
   it("ensures the mentors group, limits Mentorship, and shares it with mentors at View and Core at Edit", async () => {
     GROUPS.mentors = { id: "grp_mentors" };
 
@@ -171,6 +173,7 @@ describe("ensureRoot", () => {
     expect(ensureMentorsGroup).toHaveBeenCalled();
     const data = createPageMock.mock.calls[0][0].data;
     expect(data).toMatchObject({
+      workspaceType: "Lab",
       title: "Mentorship",
       scopeKind: "Private",
       folderType: "Root",
@@ -187,29 +190,66 @@ describe("ensureRoot", () => {
 
   it("creates nothing when a root's group is missing", async () => {
     GROUPS.core = null;
-    await expect(ensureRoot("hiring", "u1")).rejects.toThrow(/Core group/);
+    await expect(ensureRoot("core", "u1")).rejects.toThrow(/Core group/);
     expect(createPageMock).not.toHaveBeenCalled();
     GROUPS.core = { id: "grp_core" };
   });
 });
 
 describe("ensureAllRoots", () => {
-  it("returns an id for every root", async () => {
+  it("returns an id for the Core and Mentorship roots", async () => {
+    m.page.findFirst.mockResolvedValueOnce({ id: "c" }).mockResolvedValueOnce({ id: "m" });
+    expect(await ensureAllRoots("u1")).toEqual({ core: "c", mentorship: "m" });
+  });
+});
+
+describe("the Hiring folder", () => {
+  const HIRING_WHERE = { processType: "HiringCycle", processId: "hiring", folderType: null, kind: "Folder", archivedAt: null };
+
+  it("is found by its process marker, with no root type", async () => {
+    m.page.findFirst.mockResolvedValue({ id: "h1" });
+    expect(await findHiringFolder()).toBe("h1");
+    expect(m.page.findFirst).toHaveBeenCalledWith({ where: HIRING_WHERE, select: { id: true } });
+  });
+
+  it("is returned as it stands when it exists", async () => {
+    m.page.findFirst.mockResolvedValue({ id: "h1" });
+    expect(await ensureHiringFolder("u1")).toBe("h1");
+    expect(createPageMock).not.toHaveBeenCalled();
+  });
+
+  it("is created as an ordinary folder in the Core workspace under the Core root when missing", async () => {
     m.page.findFirst
-      .mockResolvedValueOnce({ id: "c" })
-      .mockResolvedValueOnce({ id: "h" })
-      .mockResolvedValueOnce({ id: "m" });
-    expect(await ensureAllRoots("u1")).toEqual({ core: "c", hiring: "h", mentorship: "m" });
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "core-root" })
+      .mockResolvedValueOnce({ position: 6 });
+
+    expect(await ensureHiringFolder("u1")).toBe("new_root");
+
+    const data = createPageMock.mock.calls[0][0].data;
+    expect(data).toMatchObject({
+      workspaceType: "Core",
+      workspaceId: null,
+      parentPageId: "core-root",
+      title: "Hiring",
+      kind: "Folder",
+      position: 7,
+      processType: "HiringCycle",
+      processId: "hiring",
+    });
+    expect(data).not.toHaveProperty("folderType");
+    expect(data).not.toHaveProperty("scopeKind");
+    expect(m.pageShare.upsert).not.toHaveBeenCalled();
   });
 });
 
 describe("editableFolderInRoot", () => {
   const folder = (id: string, over: object = {}) => ({ id, title: id, kind: "Folder", archivedAt: null, folderType: null, ...over });
-  const hiringRoot = folder("hiring-root", { folderType: "Root" });
+  const hiringFolder = folder("hiring-folder", { processType: "HiringCycle" });
 
   beforeEach(() => {
-    m.page.findFirst.mockResolvedValue({ id: "hiring-root" });
-    vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub"), hiringRoot] as never);
+    m.page.findFirst.mockResolvedValue({ id: "hiring-folder" });
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub"), hiringFolder] as never);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true } as never);
   });
 
@@ -218,21 +258,27 @@ describe("editableFolderInRoot", () => {
     expect(loadAncestorChain).not.toHaveBeenCalled();
   });
 
-  it("accepts an editable folder under the root, and the root itself", async () => {
+  it("accepts an editable folder under the Hiring folder, and the Hiring folder itself", async () => {
     expect(await editableFolderInRoot("u1", "sub", "hiring")).toBe("sub");
     expect(getPageAccess).toHaveBeenCalledWith("u1", "sub", undefined);
-    vi.mocked(loadAncestorChain).mockResolvedValue([hiringRoot] as never);
-    expect(await editableFolderInRoot("u1", "hiring-root", "hiring")).toBe("hiring-root");
+    vi.mocked(loadAncestorChain).mockResolvedValue([hiringFolder] as never);
+    expect(await editableFolderInRoot("u1", "hiring-folder", "hiring")).toBe("hiring-folder");
   });
 
-  it("rejects a folder under another root or under no root", async () => {
+  it("accepts a folder under a root", async () => {
+    m.page.findFirst.mockResolvedValue({ id: "core-root" });
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub"), folder("core-root", { folderType: "Root" })] as never);
+    expect(await editableFolderInRoot("u1", "sub", "core")).toBe("sub");
+  });
+
+  it("rejects a folder outside Hiring, even one elsewhere in Core", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub"), folder("core-root", { folderType: "Root" })] as never);
     expect(await editableFolderInRoot("u1", "sub", "hiring")).toBeNull();
     vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub")] as never);
     expect(await editableFolderInRoot("u1", "sub", "hiring")).toBeNull();
   });
 
-  it("rejects a folder when the root doesn't exist", async () => {
+  it("rejects a folder when the container doesn't exist", async () => {
     m.page.findFirst.mockResolvedValue(null);
     expect(await editableFolderInRoot("u1", "sub", "hiring")).toBeNull();
   });
@@ -240,9 +286,9 @@ describe("editableFolderInRoot", () => {
   it("rejects a missing, trashed or non-folder page", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([] as never);
     expect(await editableFolderInRoot("u1", "gone", "hiring")).toBeNull();
-    vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub", { archivedAt: new Date() }), hiringRoot] as never);
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("sub", { archivedAt: new Date() }), hiringFolder] as never);
     expect(await editableFolderInRoot("u1", "sub", "hiring")).toBeNull();
-    vi.mocked(loadAncestorChain).mockResolvedValue([folder("doc", { kind: "FreeForm" }), hiringRoot] as never);
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("doc", { kind: "FreeForm" }), hiringFolder] as never);
     expect(await editableFolderInRoot("u1", "doc", "hiring")).toBeNull();
     expect(getPageAccess).not.toHaveBeenCalled();
   });

@@ -3527,9 +3527,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Lab",
+          "Core",
           "Project"
         ],
-        "description": "For 'move' cross-workspace: destination workspace type."
+        "description": "For 'move' cross-workspace: destination workspace type. Core is for Core members only."
       },
       "workspaceId": {
         "type": "string",
@@ -4571,9 +4572,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Lab",
+          "Core",
           "Project"
         ],
-        "description": "For 'create'."
+        "description": "For 'create'. Core is for Core members."
       },
       "workspaceId": {
         "type": "string",
@@ -4785,7 +4787,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "upload_drive_file",
-  "description": "Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
+  "description": "Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -4820,9 +4822,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "Lab",
+          "Core",
           "Member"
         ],
-        "description": "'Lab' for lab-wide files; 'Member' for personal My Drive files."
+        "description": "'Lab' for lab-wide files; 'Core' for the Core drive (Core members); 'Member' for personal My Drive files."
       },
       "folderPageId": {
         "type": "string",

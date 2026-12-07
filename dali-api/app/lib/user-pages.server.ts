@@ -573,13 +573,15 @@ export async function favoritePageWorkspaces(userId: string) {
   const offerings = new Set<string>();
   let member = false;
   let lab = false;
+  let core = false;
   for (const p of pages) {
     if (p.workspaceType === "Member") member = true;
     else if (p.workspaceType === "Lab") lab = true;
+    else if (p.workspaceType === "Core") core = true;
     else if (p.workspaceType === "Project" && p.workspaceId) projects.add(p.workspaceId);
     else if (p.workspaceType === "EducationOffering" && p.workspaceId) offerings.add(p.workspaceId);
   }
-  return { member, lab, projects, offerings };
+  return { member, lab, core, projects, offerings };
 }
 
 /** Whether this user has pinned this page. */

@@ -20,7 +20,7 @@ const BodySchema = z.object({
   destFolderPageId: z.string().min(1).nullable(),
   destDrive: z
     .object({
-      workspaceType: z.enum(["Lab", "Project", "EducationOffering"]),
+      workspaceType: z.enum(["Lab", "Core", "Project", "EducationOffering"]),
       workspaceId: z.string().min(1).nullable(),
     })
     .optional(),
@@ -46,7 +46,7 @@ export async function action({ request }: Route.ActionArgs) {
     drive: body.destDrive
       ? {
           workspaceType: body.destDrive.workspaceType,
-          workspaceId: body.destDrive.workspaceType === "Lab" ? null : (body.destDrive.workspaceId ?? null),
+          workspaceId: body.destDrive.workspaceType === "Lab" || body.destDrive.workspaceType === "Core" ? null : (body.destDrive.workspaceId ?? null),
         }
       : null,
   };

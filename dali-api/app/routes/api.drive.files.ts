@@ -6,12 +6,13 @@ import { createFileItem, reserveFileName, failureResponse, type Drive } from "~/
 
 // POST /api/drive/files
 //
-// Register an uploaded file (already in S3) under a drive: the lab-wide drive, My Drive, a project or a
+// Register an uploaded file (already in S3) under a drive: the lab-wide drive, Core, My Drive, a project or a
 // course. With `reserve: true` and no S3 fields it only checks where the file would go and returns the
 // name it would get, so a client can refuse or rename before sending any bytes.
 
 const ScopeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("Lab") }),
+  z.object({ kind: z.literal("Core") }),
   z.object({ kind: z.literal("Member") }),
   z.object({ kind: z.literal("Project"), projectId: z.string().trim().min(1) }),
   z.object({ kind: z.literal("EducationOffering"), offeringId: z.string().trim().min(1) }),
@@ -39,6 +40,8 @@ function driveOfScope(scope: Scope, userId: string): Drive {
   switch (scope.kind) {
     case "Lab":
       return { workspaceType: "Lab", workspaceId: null };
+    case "Core":
+      return { workspaceType: "Core", workspaceId: null };
     case "Member":
       return { workspaceType: "Member", workspaceId: userId };
     case "Project":

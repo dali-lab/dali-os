@@ -73,6 +73,7 @@ function tagsOf(row: { tags?: { tag: DriveItemTag }[] }): DriveItemTag[] {
  *  `{ kind: "EducationOffering", offeringId: string }` for one offering's workspace. */
 export type DriveScope =
   | { kind: "Lab" }
+  | { kind: "Core" }
   | { kind: "Project"; projectId: string }
   | { kind: "Member" }
   | { kind: "EducationOffering"; offeringId: string };
@@ -418,16 +419,19 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   return { visible, audiences, trailing: forms, caps };
 }
 
-/** Load pages (folders + docs) for a Lab-scope drive, filtering each through
+type TopLevelWorkspace = "Lab" | "Core";
+
+/** Load pages (folders + docs) for the Lab or Core drive, filtering each through
  *  getPageAccess so the caller gets exactly what the viewer may view. */
 async function loadLabPages(
   userSub: string,
   request: Request | undefined,
   linkedProcessMap: LinkedProcessMap | undefined,
+  workspace: TopLevelWorkspace = "Lab",
 ): Promise<DriveItem[]> {
   const rowsQuery = prisma.page.findMany({
     where: {
-      workspaceType: "Lab",
+      workspaceType: workspace,
       workspaceId: null,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
@@ -517,7 +521,7 @@ async function loadLabPages(
       toCan(
         itemCapabilities({
           access,
-          workspaceType: "Lab",
+          workspaceType: workspace,
           isAlumni: roles.isAlumni,
           canManageSharing: audiences.get(row.id)?.canManage ?? false,
         }),
@@ -857,9 +861,13 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
  *  projectId and workspaceType='Lab'; a project file has a non-null projectId
  *  and null workspaceType. The loader never returns project files in the Lab
  *  scope (loadLabFiles) nor lab files in the project scope (loadFiles). */
-async function loadLabFiles(userSub: string, request?: Request): Promise<DriveItem[]> {
+async function loadLabFiles(
+  userSub: string,
+  request?: Request,
+  workspace: TopLevelWorkspace = "Lab",
+): Promise<DriveItem[]> {
   const rows = await prisma.projectFile.findMany({
-    where: { workspaceType: "Lab", archivedAt: null },
+    where: { workspaceType: workspace, projectId: null, archivedAt: null },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
@@ -875,14 +883,15 @@ async function loadLabFiles(userSub: string, request?: Request): Promise<DriveIt
   const canViewFolder = (folderId: string): Promise<boolean> => {
     let p = folderAccessCache.get(folderId);
     if (!p) {
-      p = canViewFile(userSub, { workspaceType: "Lab", workspaceId: null, folderPageId: folderId }, request);
+      p = canViewFile(userSub, { workspaceType: workspace, workspaceId: null, folderPageId: folderId }, request);
       folderAccessCache.set(folderId, p);
     }
     return p;
   };
 
+  const topLevelAllowed = workspace === "Lab" ? true : await isCore(userSub, request);
   const allowed = await Promise.all(
-    rows.map((f) => (f.folderPageId ? canViewFolder(f.folderPageId) : true)),
+    rows.map((f) => (f.folderPageId ? canViewFolder(f.folderPageId) : topLevelAllowed)),
   );
   const out: DriveItem[] = [];
   rows.forEach((f, i) => {
@@ -1146,15 +1155,6 @@ export interface LoadDriveScopeOptions {
    */
   scope: DriveScope;
   /**
-   * Whether this viewer may manage (author/view) agreements (= isCore).
-   * Must be computed by the caller — this function does NOT re-derive it, so
-   * the Core-only gate cannot be bypassed by omission. Only meaningful for
-   * Lab-scope loads; agreements never appear in project scopes.
-   *
-   * NO-WIDENING: agreements → Core only.
-   */
-  canManageAgreements?: boolean;
-  /**
    * Optional request for per-request role-check caching (isCore/isLabMemberOrAlum).
    * Callers from route loaders should pass their `request` object.
    */
@@ -1201,7 +1201,6 @@ export async function loadDriveScope(options: LoadDriveScopeOptions): Promise<Dr
 async function loadScopeItems({
   userSub,
   scope,
-  canManageAgreements = false,
   request,
   preloadedProjectPages,
   preloadedProjectFiles,
@@ -1217,19 +1216,14 @@ async function loadScopeItems({
     return [...pages, ...files].map((item) => ({ ...item, can: FULL_CAN }));
   }
 
-  if (scope.kind === "Lab") {
-    // Lab scope: pages go through getPageAccess; lab-scoped files are visible
-    // to all lab members (except scoped-folder files, filtered in loadLabFiles).
-    // Project-owned files are NOT included here — they appear only in their
-    // respective project scope.
+  if (scope.kind === "Core" || scope.kind === "Lab") {
+    const workspace = scope.kind;
+    const core = workspace === "Core" ? await isCore(userSub, request) : false;
     const [pages, files, agreements, rubrics] = await Promise.all([
-      loadLabPages(userSub, request, linkedProcessMap),
-      loadLabFiles(userSub, request),
-      // Agreements and rubrics are Core-only artifacts living under the Core
-      // drive. Both gated on real Core, derived upstream — never widened for the
-      // hiring team.
-      canManageAgreements ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
-      canManageAgreements ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
+      loadLabPages(userSub, request, linkedProcessMap, workspace),
+      loadLabFiles(userSub, request, workspace),
+      core ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
+      core ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
     ]);
     const alumnus = (await getUserRoles(userSub, request)).isAlumni;
     const looseFile = alumnus ? NO_CAN : FULL_CAN;

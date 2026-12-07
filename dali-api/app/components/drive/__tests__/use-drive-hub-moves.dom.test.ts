@@ -251,13 +251,13 @@ describe("useDriveHubMoves: cross-drive move", () => {
       itemType: "page",
       itemId: "a",
       destFolderPageId: null,
-      destDrive: { workspaceType: "Lab", workspaceId: null },
+      destDrive: { workspaceType: "Core", workspaceId: null },
     });
     expect(sentBody(1)).toEqual({
       itemType: "file",
       itemId: "x",
       destFolderPageId: null,
-      destDrive: { workspaceType: "Lab", workspaceId: null },
+      destDrive: { workspaceType: "Core", workspaceId: null },
     });
   });
 

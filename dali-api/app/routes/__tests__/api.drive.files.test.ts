@@ -24,6 +24,7 @@ vi.mock("~/lib/audit", () => ({
 vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({ createFileWithVersion: vi.fn() }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -33,6 +34,7 @@ import { isOfferingManager } from "~/lib/offering-manager.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadAncestorChain } from "~/drive/lib/page-ancestry.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
+import { findRoot } from "~/drive/lib/drive-roots.server";
 import { action } from "~/routes/api.drive.files";
 
 const mockPrisma = prisma as unknown as {
@@ -102,6 +104,47 @@ beforeEach(() => {
 
   mockPrisma.project.findUnique.mockResolvedValue({ id: "proj-1" });
   vi.mocked(createFileWithVersion).mockResolvedValue({ id: "file-1", versionId: "ver-1" });
+});
+
+describe("POST /api/drive/files — Core scope", () => {
+  const CORE_BODY = { ...VALID_LAB_BODY, scope: { kind: "Core" } };
+
+  beforeEach(() => {
+    vi.mocked(findRoot).mockResolvedValue("core-root");
+    folderIn = { workspaceType: "Core", workspaceId: null };
+  });
+
+  it("registers a Core upload at the Core top level inside the Core root, for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const res = await action({ request: makeRequest(CORE_BODY) });
+    expect((res as Response).status).toBe(201);
+    expect(createFileWithVersion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: { title: "Logo", workspaceType: "Core", workspaceId: null, folderPageId: "core-root" },
+      }),
+    );
+  });
+
+  it("registers an upload into a Core folder", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const res = await action({ request: makeRequest({ ...CORE_BODY, folderPageId: "hiring" }) });
+    expect((res as Response).status).toBe(201);
+    expect(createFileWithVersion).toHaveBeenCalledWith(
+      expect.objectContaining({ file: expect.objectContaining({ workspaceType: "Core", folderPageId: "hiring" }) }),
+    );
+  });
+
+  it("refuses everyone who is not Core, registering nothing", async () => {
+    const res = await action({ request: makeRequest(CORE_BODY) });
+    expect((res as Response).status).toBe(403);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Lab upload into a Core folder", async () => {
+    const res = await action({ request: makeRequest({ ...VALID_LAB_BODY, folderPageId: "hiring" }) });
+    expect((res as Response).status).toBe(400);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
+  });
 });
 
 describe("POST /api/drive/files — Lab scope", () => {

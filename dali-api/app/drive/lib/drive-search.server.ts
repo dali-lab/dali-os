@@ -26,7 +26,7 @@ export async function driveScopeIdsFor(
   const out = new Map<string, string>();
   const projectOf = (i: Placed) => (i.workspaceType === "Project" ? i.workspaceId : (i.projectId ?? null));
   const projectIds = [...new Set(items.flatMap((i) => projectOf(i) ?? []))];
-  const labItems = items.filter((i) => !projectOf(i) && i.workspaceType !== "Member" && i.workspaceType !== "EducationOffering");
+  const labItems = items.filter((i) => !projectOf(i) && i.workspaceType !== "Member" && i.workspaceType !== "EducationOffering" && i.workspaceType !== "Core");
   const [assigned, chains, roots] = await Promise.all([
     projectIds.length
       ? prisma.projectAssignment.findMany({
@@ -43,6 +43,7 @@ export async function driveScopeIdsFor(
     if (project) out.set(item.id, mine.has(project) ? "projects" : ALL_PROJECTS_SPACE_KEY);
     else if (item.workspaceType === "Member") out.set(item.id, "mine");
     else if (item.workspaceType === "EducationOffering") out.set(item.id, "education");
+    else if (item.workspaceType === "Core") out.set(item.id, "core");
     else {
       const chain = item.chainFrom ? (chains.get(item.chainFrom) ?? []) : [];
       const key = ROOT_KEYS.find((k) => roots?.byKey[k] && chain.some((row) => row.id === roots.byKey[k]));

@@ -42,6 +42,39 @@ describe("itemCapabilities", () => {
     expect(itemCapabilities({ ...base, access: viewer, canManageSharing: true })).toMatchObject({ edit: false, share: true });
   });
 
+  describe("the Core drive", () => {
+    const core = { ...base, workspaceType: "Core" };
+
+    it("lets Core edit, organize and delete, and share with manage rights", () => {
+      expect(itemCapabilities({ ...core, access: editor, canManageSharing: true })).toEqual({
+        view: true,
+        edit: true,
+        organize: true,
+        delete: true,
+        share: true,
+      });
+    });
+
+    it("gives a person named with View only view", () => {
+      expect(itemCapabilities({ ...core, access: { ...viewer, sources: [named("View")] } })).toMatchObject({
+        view: true,
+        edit: false,
+        organize: false,
+        delete: false,
+      });
+    });
+
+    it("keeps an alum read-only from the space, but honors an Edit share naming them", () => {
+      const fromSpace: AccessSource[] = [{ principal: { type: "space" }, permission: "Edit", from: "space" }];
+      expect(itemCapabilities({ ...core, isAlumni: true, access: { ...editor, sources: fromSpace } }).edit).toBe(false);
+      expect(itemCapabilities({ ...core, isAlumni: true, access: { ...editor, sources: [named("Edit")] } })).toMatchObject({
+        edit: true,
+        organize: true,
+        delete: true,
+      });
+    });
+  });
+
   describe("alumni in the Lab drive", () => {
     it("are read-only when edit comes from the space or a link", () => {
       const sources: AccessSource[] = [

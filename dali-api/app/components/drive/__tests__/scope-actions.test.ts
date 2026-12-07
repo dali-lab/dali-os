@@ -89,7 +89,7 @@ describe("formPlacement", () => {
 
   it("files into the folder being viewed, and into the Core root at the Core top level", () => {
     expect(formPlacement(scope("lab"), "f1")).toEqual({ folderPageId: "f1", workspaceType: "Lab" });
-    expect(formPlacement(scope("core", "core-root"), null)).toEqual({ folderPageId: "core-root", workspaceType: "Lab" });
+    expect(formPlacement(scope("core", "core-root"), null)).toEqual({ folderPageId: "core-root", workspaceType: "Core" });
   });
 
   it("resolves the project inside the Projects group, treating the project folder as the top level", () => {

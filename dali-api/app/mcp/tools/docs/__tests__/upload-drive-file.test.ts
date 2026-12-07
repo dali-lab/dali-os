@@ -15,12 +15,14 @@ vi.mock("~/lib/db.server", () => ({
     projectFileVersion: {
       create: vi.fn(),
     },
+    page: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
 
 vi.mock("~/lib/roles", () => ({
   isLabMemberOrAlum: vi.fn(),
+  isCore: vi.fn(),
 }));
 
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -31,7 +33,8 @@ vi.mock("~/drive/lib/file-lifecycle.server", () => ({
   createFileWithVersion: vi.fn(),
 }));
 
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMemberOrAlum, isCore } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import {
@@ -118,11 +121,43 @@ describe("upload_drive_file", () => {
   it("allows Lab file with valid folder placement", async () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
+    vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Lab" } as never);
     const out = await runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab", folderPageId: "folder1" });
     expect(out).toEqual({ id: "file1" });
     expect(createFileWithVersion).toHaveBeenCalledWith(
       expect.objectContaining({ file: expect.objectContaining({ folderPageId: "folder1" }) }),
     );
+  });
+
+  describe("Core scope", () => {
+    beforeEach(() => {
+      vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
+      vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Core" } as never);
+    });
+
+    it("files a Core file in the Core workspace for a Core caller", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      const out = await runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Core", folderPageId: "hiring" });
+      expect(out).toEqual({ id: "file1" });
+      expect(createFileWithVersion).toHaveBeenCalledWith(
+        expect.objectContaining({ file: expect.objectContaining({ workspaceType: "Core", workspaceId: null, folderPageId: "hiring" }) }),
+      );
+    });
+
+    it("refuses a caller who is not Core, writing nothing", async () => {
+      vi.mocked(isCore).mockResolvedValue(false);
+      await expect(runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Core", folderPageId: "hiring" })).rejects.toMatchObject({ status: 403 });
+      expect(createFileWithVersion).not.toHaveBeenCalled();
+    });
+
+    it("refuses a Lab upload into a Core folder and a Core upload into a Lab folder", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      await expect(runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab", folderPageId: "hiring" })).rejects.toMatchObject({ status: 400 });
+      vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Lab" } as never);
+      await expect(runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Core", folderPageId: "lab-folder" })).rejects.toMatchObject({ status: 400 });
+      expect(createFileWithVersion).not.toHaveBeenCalled();
+    });
   });
 });
 

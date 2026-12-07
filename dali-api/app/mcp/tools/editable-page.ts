@@ -23,6 +23,7 @@ export async function loadEditablePage(callerId: string, pageId: string) {
   if (
     page.workspaceType !== "Project" &&
     page.workspaceType !== "Lab" &&
+    page.workspaceType !== "Core" &&
     page.workspaceType !== "Member" &&
     page.workspaceType !== "EducationOffering"
   ) {

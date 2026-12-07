@@ -8,7 +8,7 @@ import {
 import { interpretIntentForm } from "../app/projects/lib/intent-form-interpreter.js";
 import { replaceIntentSet } from "../app/projects/lib/intent-validation.js";
 import { syncDefaultGroups } from "../app/lib/groups.server.js";
-import { ensureAllRoots } from "../app/drive/lib/drive-roots.server.js";
+import { ensureAllRoots, ensureHiringFolder } from "../app/drive/lib/drive-roots.server.js";
 import { parseChartString } from "../app/lib/chart-string.js";
 import { seedEducationDemo } from "./seeds/education-demo.js";
 import { seedStoriesDemo } from "./seeds/stories-demo.js";
@@ -5227,6 +5227,7 @@ async function main() {
   await syncDefaultGroups();
 
   await ensureAllRoots(admin.id);
+  await ensureHiringFolder(admin.id);
 
   // Re-run now that the Core group exists (and thus the Core drive can be
   // provisioned): converges the education templates into the managed

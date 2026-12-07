@@ -218,6 +218,22 @@ describe("listTrash: narrowing in the query", () => {
       c: "project:pr2",
     });
   });
+
+  it("reports a Core page or file as Core's, and filters the Core drive by the Core workspace", async () => {
+    db.page.findMany.mockResolvedValueOnce([page("a", { workspaceType: "Core" })]);
+    db.projectFile.findMany.mockResolvedValueOnce([file("c", { workspaceType: "Core" })]);
+    expect(Object.fromEntries((await list()).items.map((i) => [i.id, i.drive]))).toEqual({ a: "core", c: "core" });
+    db.page.findMany.mockClear();
+    db.projectFile.findMany.mockClear();
+    await list({ drive: "core" });
+    expect(where()[1]).toEqual({ workspaceType: "Core" });
+    expect(db.projectFile.findMany.mock.calls[0][0].where.AND[1]).toEqual({ projectId: null, workspaceType: "Core" });
+  });
+
+  it("keeps Core pages out of the Lab drive filter", async () => {
+    await list({ drive: "lab" });
+    expect(where()[1]).toEqual({ workspaceType: "Lab" });
+  });
 });
 
 describe("listTrash: files", () => {

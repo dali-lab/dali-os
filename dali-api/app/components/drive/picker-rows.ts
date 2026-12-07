@@ -121,7 +121,7 @@ export function searchRows(rows: PickerRows, query: string): PickerRows {
  *  workspaces of their system folders. More than one of either leaves nowhere. */
 export type MoveConstraint = {
   rootFolderIds: string[];
-  workspaces: { type: "Lab" | "Project" | "EducationOffering" | "Member"; id: string | null }[];
+  workspaces: { type: "Lab" | "Core" | "Project" | "EducationOffering" | "Member"; id: string | null }[];
 };
 
 function topLevelAncestor(folder: PickerFolder, byId: Map<string, PickerFolder>): PickerFolder {
@@ -149,13 +149,14 @@ export function applyMoveConstraint(rows: PickerRows, constraint: MoveConstraint
     const rootKeep = keepDrive;
     keepDrive = (d) => {
       if (!rootKeep(d) || !ws) return false;
-      if (ws.type === "Lab") return d.id === "lab" || !!d.rootFolderId;
+      if (ws.type === "Core") return d.id === "core";
+      if (ws.type === "Lab") return d.id === "lab" || (!!d.rootFolderId && d.id !== "core");
       if (ws.type === "Project") return isProjectsSpace(d.id);
       if (ws.type === "EducationOffering") return d.id === "education";
       return false;
     };
     keepFolder = (f, byId) =>
-      !ws || ws.type === "Lab" || ws.type === "Member" || topLevelAncestor(f, byId).id === ws.id;
+      !ws || ws.type === "Lab" || ws.type === "Core" || ws.type === "Member" || topLevelAncestor(f, byId).id === ws.id;
   }
   const drives = rows.drives.filter(keepDrive);
   const ids = new Set(drives.map((d) => d.id));

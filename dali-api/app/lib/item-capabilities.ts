@@ -30,9 +30,9 @@ const namesViewerWithEdit = (sources: AccessSource[] | undefined) =>
       (s.permission === "Edit" || s.permission === "FullAccess"),
   );
 
-/** What a viewer may do to a page or file, from its access result, workspace and role. Alumni are read-only in the Lab drive unless a share names them. */
+/** What a viewer may do to a page or file, from its access result, workspace and role. Alumni are read-only in the Lab and Core drives unless a share names them. */
 export function itemCapabilities({ access, workspaceType, isAlumni, canManageSharing }: CapabilityInput): ItemCapabilities {
-  const readOnlyAlumnus = isAlumni && workspaceType === "Lab" && !namesViewerWithEdit(access.sources);
+  const readOnlyAlumnus = isAlumni && (workspaceType === "Lab" || workspaceType === "Core") && !namesViewerWithEdit(access.sources);
   const edit = access.canEdit && !readOnlyAlumnus;
   return {
     view: access.canView,

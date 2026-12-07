@@ -72,6 +72,20 @@ describe("list_lab_documents", () => {
     expect(out.documents[0]).toMatchObject({ id: "p1", title: "Docs", pinned: false });
   });
 
+  it("lists only Lab-workspace pages, never Core ones, even for a Core caller", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.page.findMany.mockResolvedValue([]);
+    await runListLabDocuments("u1", {});
+    await runListLabDocuments("u1", { parentPageId: "core-folder" });
+    for (const call of mockPrisma.page.findMany.mock.calls) {
+      expect(call[0].where).toMatchObject({ workspaceType: "Lab", workspaceId: null });
+    }
+    for (const call of mockPrisma.page.count.mock.calls) {
+      expect(call[0].where).toMatchObject({ workspaceType: "Lab" });
+    }
+  });
+
   it("pages with an id tiebreak and a cursor, and the last page has none", async () => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
     mockPrisma.page.count.mockResolvedValue(3);
@@ -147,6 +161,25 @@ describe("creating a lab page", () => {
       await expect(
         runCreateLabDocument("u1", { title: "Too deep", kind: "Folder", parentPageId: "deep" }),
       ).rejects.toMatchObject({ status: 400, message: "Folder is too deeply nested" });
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
+    it("creates in the Core workspace when the parent folder is in Core, for someone who can edit it", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...labFolder, workspaceType: "Core" });
+      await runCreateLabDocument("u1", { title: "Notes", parentPageId: "hiring" });
+      expect(createLabPage).toHaveBeenCalledWith({
+        title: "Notes",
+        createdById: "u1",
+        kind: "FreeForm",
+        parentPageId: "hiring",
+        workspace: "Core",
+      });
+    });
+
+    it("refuses a Core folder to a caller who can't edit it", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...labFolder, workspaceType: "Core" });
+      vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as never);
+      await expect(runCreateLabDocument("u1", { title: "Notes", parentPageId: "hiring" })).rejects.toMatchObject({ status: 403 });
       expect(createLabPage).not.toHaveBeenCalled();
     });
 

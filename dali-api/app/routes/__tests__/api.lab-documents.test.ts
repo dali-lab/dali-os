@@ -36,15 +36,19 @@ describe("POST /api/lab-documents", () => {
       kind: "Folder",
       title: "Plans",
       folderId: "f1",
-      drive: { workspaceType: "Lab", workspaceId: null },
+      drive: null,
       userId: "u1",
       request: expect.any(Request),
     });
   });
 
-  it("defaults to a document at the top level", async () => {
+  it("defaults to a Lab document at the top level, and lets a folder's own drive decide otherwise", async () => {
     await post({ title: "Plans" });
-    expect(vi.mocked(createItem).mock.calls[0][0]).toMatchObject({ kind: "FreeForm", folderId: null });
+    expect(vi.mocked(createItem).mock.calls[0][0]).toMatchObject({
+      kind: "FreeForm",
+      folderId: null,
+      drive: { workspaceType: "Lab", workspaceId: null },
+    });
   });
 
   it("passes on a refusal, such as an alum, with its status", async () => {

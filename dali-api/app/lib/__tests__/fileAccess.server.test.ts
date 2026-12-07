@@ -29,6 +29,39 @@ beforeEach(() => {
   vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
 });
 
+describe("Core workspace files", () => {
+  const loose = { workspaceType: "Core", workspaceId: null, folderPageId: null };
+  const inFolder = { workspaceType: "Core", workspaceId: null, folderPageId: "hiring" };
+
+  it("a loose Core file is Core's alone: viewable and editable by Core, never by a lab member or alum", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canViewFile("core-user", loose)).toBe(true);
+    expect(await canEditFile("core-user", loose)).toBe(true);
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await canViewFile("labber", loose)).toBe(false);
+    expect(await canEditFile("labber", loose)).toBe(false);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    expect(await canViewFile("alum", loose)).toBe(false);
+  });
+
+  it("a file in a Core folder follows that folder's access", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue(full);
+    expect(await canViewFile("core-user", inFolder)).toBe(true);
+    expect(await canEditFile("core-user", inFolder)).toBe(true);
+    vi.mocked(getPageAccess).mockResolvedValue(denied);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await canViewFile("labber", inFolder)).toBe(false);
+  });
+
+  it("an alum named on the Core folder can view it but not edit", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue({ ...full, sources: [{ principal: { type: "space" }, permission: "Edit", from: "space" }] } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    expect(await canViewFile("alum", inFolder)).toBe(true);
+    expect(await canEditFile("alum", inFolder)).toBe(false);
+  });
+});
+
 describe("canViewFile", () => {
   it("Member (My Drive) file: owner yes, others no", async () => {
     const file = { workspaceType: "Member", workspaceId: "u1", folderPageId: null };
