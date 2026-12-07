@@ -5,7 +5,7 @@ import { searchPageContent } from "~/lib/doc-search.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { searchDriveTitles } from "~/drive/lib/drive-search.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
-import { MODIFIED_DAYS, type HomeSearchRow, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
+import { MODIFIED_DAYS, type HomeSearchRow, type HomeActivity, type HomeData, type HomeDoc, type HomeItem, type HomeItemKind, type HomeMeeting, type HomeSearchFilters } from "~/drive/lib/space-ui";
 
 // The calendar imports Drive, so Drive reaches it lazily to keep the domains one-way.
 const upcomingMeetings = () => import("~/calendar/lib/upcoming-meetings-list.server");
@@ -135,21 +135,30 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
       select: { id: true, title: true, updatedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true, currentVersion: { select: { contentType: true } } },
     }),
   ]);
-  const pageTimes = new Map<string, { page: (typeof edited)[number]; at: Date }>();
-  for (const v of visited) if (v.page && v.page.kind !== "Folder") pageTimes.set(v.page.id, { page: v.page, at: v.visitedAt! });
+  const pageTimes = new Map<string, { page: (typeof edited)[number]; at: Date; activity: HomeActivity }>();
+  for (const v of visited) if (v.page && v.page.kind !== "Folder") pageTimes.set(v.page.id, { page: v.page, at: v.visitedAt!, activity: "opened" });
   for (const p of edited) {
     const seen = pageTimes.get(p.id);
-    if (!seen || seen.at < p.updatedAt) pageTimes.set(p.id, { page: p, at: p.updatedAt });
+    if (!seen || seen.at <= p.updatedAt) pageTimes.set(p.id, { page: p, at: p.updatedAt, activity: "edited" });
   }
   const [pages, viewableFiles] = await Promise.all([
     viewablePages(userId, [...pageTimes.values()].map((v) => v.page), request),
     filterViewableFiles(userId, files, request),
   ]);
   const atOf = new Map([...pageTimes].map(([id, v]) => [id, v.at]));
-  const [pageItems, fileLabel] = await Promise.all([
+  const formIds = pages.filter((p) => p.kind === "Form").map((p) => p.id);
+  const [pageItems, fileLabel, responseCounts] = await Promise.all([
     itemsFor(userId, pages, (p) => atOf.get(p.id)!),
     spaceLabels(viewableFiles.map((f) => ({ workspaceType: f.workspaceType ?? "Lab", workspaceId: f.workspaceId, projectId: f.projectId })), userId),
+    formIds.length
+      ? prisma.formSubmission.groupBy({ by: ["formId"], where: { formId: { in: formIds } }, _count: { _all: true } })
+      : [],
   ]);
+  const responsesOf = new Map(responseCounts.map((r) => [r.formId, r._count._all]));
+  for (const item of pageItems) {
+    item.activity = pageTimes.get(item.id)!.activity;
+    if (item.kind === "form") item.responses = responsesOf.get(item.id) ?? 0;
+  }
   const fileItems: HomeItem[] = viewableFiles.map((f) => ({
     id: f.id,
     kind: "file",
@@ -158,6 +167,7 @@ async function recentsSection(userId: string, request: Request): Promise<HomeIte
     spaceLabel: fileLabel({ workspaceType: f.workspaceType ?? "Lab", workspaceId: f.workspaceId, projectId: f.projectId }).label,
     at: f.updatedAt.toISOString(),
     contentType: f.currentVersion?.contentType ?? null,
+    activity: "added",
   }));
   return [...pageItems, ...fileItems].sort((a, b) => b.at.localeCompare(a.at)).slice(0, RECENTS_SHOWN);
 }

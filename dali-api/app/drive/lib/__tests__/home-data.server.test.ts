@@ -9,6 +9,7 @@ vi.mock("~/lib/db.server", () => ({
     project: { findMany: vi.fn() },
     educationOffering: { findMany: vi.fn() },
     user: { findMany: vi.fn() },
+    formSubmission: { groupBy: vi.fn() },
   },
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccessBulk: vi.fn() }));
@@ -136,6 +137,36 @@ describe("Home: recent", () => {
     expect(recents.map((r) => r.id)).toEqual(["a", "c", "b", "d"]);
     expect(recents[0]).toMatchObject({ spaceLabel: "Bike Share", kind: "doc", href: "/documents/a" });
     expect(db.page.findMany.mock.calls.find((c: any) => c[0].where.lastEditedById)[0].where.lastEditedById).toBe("u1");
+  });
+
+  it("says whether each page was last edited or only opened, and that files were added", async () => {
+    db.userFavorite.findMany.mockImplementation(async ({ where }: any) =>
+      where.visitedAt
+        ? [
+            { visitedAt: hoursAgo(1), page: page("opened", { updatedAt: hoursAgo(50) }) },
+            { visitedAt: hoursAgo(9), page: page("edited", { updatedAt: hoursAgo(50) }) },
+          ]
+        : [],
+    );
+    db.page.findMany.mockImplementation(async ({ where }: any) => (where.lastEditedById ? [page("edited", { updatedAt: hoursAgo(2) })] : []));
+    db.projectFile.findMany.mockResolvedValue([
+      { id: "f1", title: "photo.png", updatedAt: hoursAgo(3), projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null, currentVersion: { contentType: "image/png" } },
+    ]);
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(recents.map((r) => [r.id, r.activity])).toEqual([["opened", "opened"], ["edited", "edited"], ["f1", "added"]]);
+    expect(db.formSubmission.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("counts responses on recent forms, zero when none", async () => {
+    db.page.findMany.mockImplementation(async ({ where }: any) =>
+      where.lastEditedById
+        ? [page("form1", { kind: "Form", updatedAt: hoursAgo(1) }), page("form2", { kind: "Form", updatedAt: hoursAgo(2) }), page("doc1", { updatedAt: hoursAgo(3) })]
+        : [],
+    );
+    db.formSubmission.groupBy.mockResolvedValue([{ formId: "form1", _count: { _all: 12 } }]);
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(recents.map((r) => [r.id, r.responses])).toEqual([["form1", 12], ["form2", 0], ["doc1", undefined]]);
+    expect(db.formSubmission.groupBy.mock.calls[0][0].where).toEqual({ formId: { in: ["form1", "form2"] } });
   });
 
   it("includes files the viewer uploaded, with their type for the thumbnail", async () => {

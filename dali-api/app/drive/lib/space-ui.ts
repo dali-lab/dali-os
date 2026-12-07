@@ -152,7 +152,10 @@ export type HomeItem = {
   spaceLabel: string;
   at: string;
   contentType?: string | null;
+  activity?: HomeActivity;
+  responses?: number;
 };
+export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };
 export type HomeData = { meetings: HomeMeeting[]; recents: HomeItem[]; starred: HomeItem[] };
 

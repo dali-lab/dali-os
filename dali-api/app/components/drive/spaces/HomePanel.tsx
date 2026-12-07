@@ -42,45 +42,108 @@ const MODIFIED_OPTIONS = [
 ];
 
 const PREVIEW_FILL: Record<HomeItemKind, string> = {
-  doc: "bg-[var(--os-role-blue-fill)]",
-  form: "bg-[var(--os-role-green-fill)]",
-  whiteboard: "bg-[var(--os-role-violet-fill)]",
+  doc: "bg-os-card",
+  form: "bg-[var(--os-role-violet-fill)]",
+  whiteboard: "bg-[var(--os-role-cyan-fill)]",
   slides: "bg-[var(--os-role-amber-fill)]",
   file: "bg-[var(--os-role-slate-fill)]",
   folder: "bg-[var(--os-role-sand-fill)]",
 };
 
-function ImageThumb({ fileId }: { fileId: string }) {
-  const fetched = useFetchedJson<{ url: string }>(`/api/drive/preview?fileId=${encodeURIComponent(fileId)}`);
-  if (fetched.status !== "ready") return null;
-  return <img src={fetched.data.url} alt="" className="h-full w-full object-cover" />;
-}
+const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-3 py-3.5";
 
-function DrawnPreview({ kind }: { kind: HomeItemKind }) {
+function DocSheet() {
   return (
-    <div aria-hidden data-testid="drawn-preview" className="flex h-full w-full flex-col gap-1.5 p-4">
-      <span className="h-2 w-2/5 rounded-full bg-os-card/70" />
-      <span className="h-1.5 w-4/5 rounded-full bg-os-card/50" />
-      <span className="h-1.5 w-3/5 rounded-full bg-os-card/50" />
-      {kind === "form" && <span className="mt-1 h-4 w-1/2 rounded-md bg-os-card/60" />}
+    <div className={cn(SHEET, "gap-[7px]")}>
+      <span className="h-[7px] w-[70px] rounded-[3px] bg-os-fg" />
+      <span className="h-1 rounded-sm bg-os-container" />
+      <span className="h-1 rounded-sm bg-os-container" />
+      <span className="h-1 w-20 rounded-sm bg-os-container" />
+      <span className="h-1 rounded-sm bg-os-container" />
     </div>
   );
 }
 
+function FormSheet() {
+  return (
+    <div className={cn(SHEET, "gap-2")}>
+      <span className="h-1.5 w-[60px] rounded-[3px] bg-[var(--os-role-violet-ink)]" />
+      <span className="h-3.5 rounded-[4px] border border-os-container" />
+      <span className="h-1.5 w-[50px] rounded-[3px] bg-os-container" />
+      <span className="h-3.5 rounded-[4px] border border-os-container" />
+    </div>
+  );
+}
+
+const IMAGE_BARS = [
+  { h: "h-12", o: "opacity-35" },
+  { h: "h-[76px]", o: "opacity-60" },
+  { h: "h-[60px]", o: "opacity-45" },
+  { h: "h-[88px]", o: "" },
+];
+
+function ImagePlaceholder() {
+  return (
+    <div data-testid="image-placeholder" aria-hidden className="flex h-full w-full items-end justify-center gap-2.5 bg-[var(--os-role-teal-fill)] px-5 pb-[18px]">
+      {IMAGE_BARS.map((bar, i) => (
+        <span key={i} className={cn("w-[30px] shrink-0 rounded-[4px] bg-[var(--os-role-teal-ink)]", bar.h, bar.o)} />
+      ))}
+    </div>
+  );
+}
+
+function ImageThumb({ fileId }: { fileId: string }) {
+  const fetched = useFetchedJson<{ url: string }>(`/api/drive/preview?fileId=${encodeURIComponent(fileId)}`);
+  const [loaded, setLoaded] = useState(false);
+  return (
+    <div className="relative h-full w-full">
+      {!loaded && <ImagePlaceholder />}
+      {fetched.status === "ready" && (
+        <img
+          src={fetched.data.url}
+          alt=""
+          onLoad={() => setLoaded(true)}
+          className={cn("absolute inset-0 h-full w-full object-cover", loaded ? "" : "invisible")}
+        />
+      )}
+    </div>
+  );
+}
+
+function RecentPreview({ item }: { item: HomeItem }) {
+  if (item.kind === "file" && categorize({ fileName: item.title, contentType: item.contentType ?? "" }) === "image") {
+    return <ImageThumb fileId={item.id} />;
+  }
+  return (
+    <div data-testid="drawn-preview" aria-hidden className={cn("flex h-full w-full justify-center pt-4", PREVIEW_FILL[item.kind])}>
+      {item.kind === "form" ? <FormSheet /> : <DocSheet />}
+    </div>
+  );
+}
+
+export function recentMeta(item: HomeItem): string {
+  if (item.kind === "form" && item.responses != null) {
+    if (item.responses === 0) return "No responses yet";
+    return item.responses === 1 ? "1 response" : `${item.responses} responses`;
+  }
+  return `${item.activity ?? "edited"} ${relativeTime(item.at)}`;
+}
+
 function RecentCard({ item, onOpen }: { item: HomeItem; onOpen: (href: string) => void }) {
-  const image = item.kind === "file" && categorize({ fileName: "", contentType: item.contentType ?? "" }) === "image";
   return (
     <button
       type="button"
       data-testid={`home-recent-${item.id}`}
       onClick={() => onOpen(item.href)}
-      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-left transition-colors hover:bg-os-hover"
+      className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-os-container bg-os-bg text-left transition-colors hover:bg-os-hover"
     >
-      <div className={cn("h-24 overflow-hidden", PREVIEW_FILL[item.kind])}>{image ? <ImageThumb fileId={item.id} /> : <DrawnPreview kind={item.kind} />}</div>
-      <div className="min-w-0 px-3 py-2.5">
-        <p className="truncate text-[13px] font-medium text-foreground">{item.title || "Untitled"}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {item.spaceLabel} · edited {relativeTime(item.at)}
+      <div className="h-[116px] shrink-0 overflow-hidden">
+        <RecentPreview item={item} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-[3px] px-3.5 py-3">
+        <p className="truncate text-sm font-semibold leading-[18px] text-os-fg">{item.title || "Untitled"}</p>
+        <p className="truncate text-xs leading-4 text-os-grey">
+          {item.spaceLabel} · {recentMeta(item)}
         </p>
       </div>
     </button>

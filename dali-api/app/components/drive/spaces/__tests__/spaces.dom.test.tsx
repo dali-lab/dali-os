@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { SpacesColumn, type ActiveSpace } from "../SpacesColumn";
-import { HomePanel } from "../HomePanel";
+import { HomePanel, recentMeta } from "../HomePanel";
 import { PastPanel } from "../PastPanel";
 import { SpaceHeader } from "../SpaceHeader";
 import { SpaceTile } from "../SpaceTile";
@@ -188,7 +188,7 @@ describe("HomePanel", () => {
     await mountHome(
       home({
         recents: [
-          { id: "d1", kind: "doc", title: "Plan", href: "/documents/d1", spaceLabel: "Bike Share", at: hoursAgo(1) },
+          { id: "d1", kind: "doc", title: "Plan", href: "/documents/d1", spaceLabel: "Bike Share", at: hoursAgo(1), activity: "edited" },
           { id: "f1", kind: "file", title: "photo.png", href: "/documents/file/f1", spaceLabel: "Lab", at: hoursAgo(5), contentType: "image/png" },
           { id: "f2", kind: "file", title: "data.csv", href: "/documents/file/f2", spaceLabel: "Lab", at: hoursAgo(6), contentType: "text/csv" },
         ],
@@ -196,8 +196,32 @@ describe("HomePanel", () => {
     );
     expect(q("home-recent-d1")!.textContent).toContain("Bike Share · edited 1 hour ago");
     expect(q("home-recent-d1")!.querySelector("[data-testid='drawn-preview']")).not.toBeNull();
-    expect(q("home-recent-f1")!.querySelector("img")!.getAttribute("src")).toBe("https://signed.example/thumb.png");
+    const img = q("home-recent-f1")!.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://signed.example/thumb.png");
+    expect(q("home-recent-f1")!.querySelector("[data-testid='image-placeholder']")).not.toBeNull();
+    await act(async () => {
+      img.dispatchEvent(new Event("load"));
+    });
+    expect(q("home-recent-f1")!.querySelector("[data-testid='image-placeholder']")).toBeNull();
     expect(q("home-recent-f2")!.querySelector("img")).toBeNull();
+  });
+
+  it("says added or opened in the meta line, and response counts for forms", async () => {
+    await mountHome(
+      home({
+        recents: [
+          { id: "o1", kind: "doc", title: "Notes", href: "/documents/o1", spaceLabel: "Lab", at: hoursAgo(2), activity: "opened" },
+          { id: "u1", kind: "file", title: "brief.pdf", href: "/documents/file/u1", spaceLabel: "My Drive", at: hoursAgo(3), contentType: "application/pdf", activity: "added" },
+          { id: "fm1", kind: "form", title: "Sign-up", href: "/forms/edit/fm1", spaceLabel: "Intro to UX", at: hoursAgo(4), activity: "edited", responses: 12 },
+          { id: "fm2", kind: "form", title: "Poll", href: "/forms/edit/fm2", spaceLabel: "Lab", at: hoursAgo(5), activity: "edited", responses: 1 },
+        ],
+      }),
+    );
+    expect(q("home-recent-o1")!.textContent).toContain("Lab · opened 2 hours ago");
+    expect(q("home-recent-u1")!.textContent).toContain("My Drive · added 3 hours ago");
+    expect(q("home-recent-fm1")!.textContent).toContain("Intro to UX · 12 responses");
+    expect(q("home-recent-fm2")!.textContent).toContain("Lab · 1 response");
+    expect(recentMeta({ id: "z", kind: "form", title: "", href: "", spaceLabel: "", at: hoursAgo(1), responses: 0 })).toBe("No responses yet");
   });
 
   it("says what Recent and Starred are for when they are empty", async () => {
