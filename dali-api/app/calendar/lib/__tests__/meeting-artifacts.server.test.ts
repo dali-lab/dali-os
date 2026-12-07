@@ -38,7 +38,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   deleteGoogleCalendarEvent: vi.fn(),
 }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
-vi.mock("~/drive/lib/page-move.server", () => ({ movePage: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -78,7 +78,7 @@ import {
   deleteGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { movePage } from "~/drive/lib/page-move.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
@@ -963,7 +963,7 @@ describe("attachMeetingNote — notebooks", () => {
 
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1", notebook: { existingId: "nb-x" } });
 
-    expect(movePage).not.toHaveBeenCalled();
+    expect(moveItem).not.toHaveBeenCalled();
     expect(res).not.toHaveProperty("declinedLinks");
     expect(res).not.toHaveProperty("declinedMove");
   });

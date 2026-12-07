@@ -5,7 +5,6 @@ import {
   type PageShape,
 } from "~/lib/pageAccess.server";
 import { moveIntoNotebook } from "~/lib/pages.server";
-import { nameConflictResponse } from "~/drive/lib/page-names.server";
 
 export class NotebookError extends Error {
   constructor(
@@ -20,8 +19,6 @@ export class NotebookError extends Error {
 /** The JSON response for a NotebookError; anything else is rethrown. */
 export function notebookErrorResponse(err: unknown): Response {
   if (err instanceof NotebookError) return Response.json({ error: err.message }, { status: err.status });
-  const conflict = nameConflictResponse(err);
-  if (conflict) return conflict;
   throw err;
 }
 

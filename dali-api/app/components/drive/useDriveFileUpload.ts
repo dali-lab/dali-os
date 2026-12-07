@@ -22,6 +22,9 @@ export type UploadScope =
 
 export type UploadTarget = { scope: UploadScope; folderPageId?: string | null };
 
+/** A place nothing can be uploaded, with the reason to show. */
+export type UploadBlocked = { blocked: string };
+
 /** Where the files landed, named for the final toast, and how to open it. */
 export type UploadDestination = { label: string; onOpen: () => void };
 
@@ -65,7 +68,25 @@ function finalToast(total: number, failed: UploadFailure[], skippedFolders: numb
   return { message, failed: failed.length > 0 };
 }
 
+async function reserveName(file: File, target: UploadTarget): Promise<string> {
+  const res = await fetch("/api/drive/files", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      reserve: true,
+      title: file.name,
+      scope: target.scope,
+      ...(target.folderPageId ? { folderPageId: target.folderPageId } : {}),
+    }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { title?: string; error?: string };
+  if (!res.ok || !body.title) throw new Error(body.error ?? "Couldn't check where this file goes");
+  return body.title;
+}
+
 async function uploadOne(file: File, target: UploadTarget): Promise<void> {
+  const title = await reserveName(file, target);
   const key = `drive-files/${crypto.randomUUID()}-${file.name}`;
   const presignRes = await fetch("/api/upload/presign", {
     method: "POST",
@@ -99,7 +120,7 @@ async function uploadOne(file: File, target: UploadTarget): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       s3Key,
-      title: file.name,
+      title,
       fileName: file.name,
       contentType: file.type || "application/octet-stream",
       sizeBytes: file.size,
@@ -114,7 +135,7 @@ async function uploadOne(file: File, target: UploadTarget): Promise<void> {
 }
 
 export function useDriveFileUpload(
-  target: UploadTarget,
+  target: UploadTarget | UploadBlocked,
   onComplete: () => void,
   destination: UploadDestination | null = null,
 ) {
@@ -134,9 +155,14 @@ export function useDriveFileUpload(
       return;
     }
     const base = latest.current.target;
+    const scope = options.scope ?? ("scope" in base ? base.scope : null);
+    if (!scope) {
+      toast.error("blocked" in base ? base.blocked : "Open a drive first");
+      return;
+    }
     const dest: UploadTarget = {
-      scope: options.scope ?? base.scope,
-      folderPageId: options.folderPageId !== undefined ? options.folderPageId : base.folderPageId,
+      scope,
+      folderPageId: options.folderPageId !== undefined ? options.folderPageId : "scope" in base ? base.folderPageId : null,
     };
     const landed = options.destination !== undefined ? options.destination : latest.current.destination;
     const toastId = `drive-upload-${++batchSeq.current}`;

@@ -51,11 +51,7 @@ vi.mock("~/drive/lib/notebook-access.server", () => {
     addToNotebook: vi.fn(),
   };
 });
-vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
-  findNameConflict: vi.fn(),
-  assertUniqueName: vi.fn(),
-}));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
@@ -68,7 +64,7 @@ import { isOfferingManager } from "~/lib/offering-manager.server";
 import { logAuditEvent } from "~/lib/audit";
 import { NotebookError, addToNotebook } from "~/drive/lib/notebook-access.server";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { action } from "../api.pages.$id.move";
 
 const m = prisma as any;
@@ -147,6 +143,7 @@ beforeEach(() => {
   m.rubric.count.mockResolvedValue(0);
   m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
 });
 
 /** Data passed to the FIRST prisma.page.update — the moved page. */
@@ -591,13 +588,12 @@ describe("POST /api/pages/:id/move — into a notebook", () => {
 });
 
 describe("POST /api/pages/:id/move — names", () => {
-  it("409s with the clash message and writes nothing", async () => {
+  it("numbers the title instead of refusing, and still moves", async () => {
     m.page.findUnique.mockResolvedValue(labPage({ kind: "Folder" }));
-    vi.mocked(findNameConflict).mockResolvedValueOnce("A folder named “Plans” already exists here");
+    vi.mocked(uniqueTitle).mockResolvedValueOnce("Plans 2");
     pagesById = { dest: { id: "dest", parentPageId: null, kind: "Folder", workspaceType: "Lab", workspaceId: null, archivedAt: null } };
     const res = await call({ parentPageId: "dest" });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("A folder named “Plans” already exists here");
-    expect(m.page.update).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(m.page.update.mock.calls[0][0].data).toMatchObject({ parentPageId: "dest", title: "Plans 2" });
   });
 });

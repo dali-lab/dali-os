@@ -38,6 +38,7 @@ function setup(over: Partial<DriveHubMovesOptions> = {}, confirm = true) {
     record: vi.fn((e) => e),
     undoEntry: vi.fn(),
     performMove,
+    addFavorites: vi.fn(),
   };
   const scopeActionsMap = new Map([["lab", { performMove } as never]]);
   const options: DriveHubMovesOptions = {
@@ -51,6 +52,7 @@ function setup(over: Partial<DriveHubMovesOptions> = {}, confirm = true) {
     history: { record: calls.record, undoEntry: calls.undoEntry } as never,
     revalidate: calls.revalidate,
     pendingHidden: { ids: new Set(), hide: calls.hide },
+    addFavorites: calls.addFavorites,
     ...over,
   };
   const hook = renderHook(useDriveHubMoves, { initialProps: options });
@@ -97,7 +99,7 @@ describe("useDriveHubMoves: cross-drive move", () => {
     expect(calls.confirm).toHaveBeenCalledTimes(1);
     expect(calls.confirm.mock.calls[0][0]).toMatchObject({ title: "Move 3 items?", confirmLabel: "Move" });
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/pages/a/move");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/drive/move");
     expect(calls.info).toHaveBeenCalledTimes(1);
     expect(calls.revalidate).toHaveBeenCalledTimes(1);
   });
@@ -144,12 +146,58 @@ describe("useDriveHubMoves: cross-drive move", () => {
     expect(calls.error).toHaveBeenCalledWith("No access");
   });
 
-  it("sends only the page route for docs and the drive route for files", async () => {
+  const sentBody = (n = 0) => JSON.parse(fetchMock.mock.calls[n][1].body);
+
+  it("sends docs and files through the one move route, naming the drive for a top-level drop", async () => {
     const file = { ...doc("x"), type: "file" } as DriveItem;
     const { result } = setup();
-    await act(async () => result.current.onMoveToScope("lab", "core", [file]));
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/drive/move");
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ itemType: "file", itemId: "x", destFolderPageId: null });
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0], file]));
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/drive/move", "/api/drive/move"]);
+    expect(sentBody(0)).toEqual({
+      itemType: "page",
+      itemId: "a",
+      destFolderPageId: null,
+      destDrive: { workspaceType: "Lab", workspaceId: null },
+    });
+    expect(sentBody(1)).toEqual({
+      itemType: "file",
+      itemId: "x",
+      destFolderPageId: null,
+      destDrive: { workspaceType: "Lab", workspaceId: null },
+    });
+  });
+
+  it("lands a drop on a folder in another drive in that folder, naming no drive", async () => {
+    const { result } = setup();
+    await act(async () => result.current.onMoveToScope("lab", "core", [lab.items[0]], "cf"));
+    expect(sentBody()).toEqual({ itemType: "page", itemId: "a", destFolderPageId: "cf" });
+  });
+
+  it("lets a file move into a project drive", async () => {
+    const project: DriveTreeScope = { id: "proj-1", label: "Bike Share", iconEmoji: null, items: [folder("pf")] };
+    const file = { ...doc("x"), type: "file" } as DriveItem;
+    const { result } = setup({ driveScopes: [lab, project] });
+    await act(async () => result.current.onMoveToScope("lab", "proj-1", [file], "pf"));
+    expect(sentBody()).toEqual({ itemType: "file", itemId: "x", destFolderPageId: "pf" });
+    await act(async () => result.current.onMoveToScope("lab", "proj-1", [file]));
+    expect(sentBody(1)).toMatchObject({ destFolderPageId: null, destDrive: { workspaceType: "Project", workspaceId: "proj-1" } });
+  });
+
+  it("offers a file the project drives as destinations too", async () => {
+    const project: DriveTreeScope = { id: "proj-1", label: "Bike Share", iconEmoji: null, items: [] };
+    const file = { ...doc("x"), type: "file" } as DriveItem;
+    const { result } = setup({ driveScopes: [lab, project] });
+    act(() => void result.current.requestMoveCrossDrive("lab", file));
+    expect(result.current.movePicker?.drives.map((d) => d.id)).toEqual(["lab", "proj-1"]);
+  });
+
+  it("stars the items instead of moving them when they are dropped on Favorites", async () => {
+    const favorites: DriveTreeScope = { id: "favorites", label: "Favorites", iconEmoji: null, items: [] };
+    const { calls, result } = setup({ driveScopes: [lab, core, favorites] });
+    await act(async () => result.current.onMoveToScope("lab", "favorites", [lab.items[0], lab.items[1]]));
+    expect(calls.addFavorites).toHaveBeenCalledWith([lab.items[0], lab.items[1]]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(calls.confirm).not.toHaveBeenCalled();
   });
 });
 

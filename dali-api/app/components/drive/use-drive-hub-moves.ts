@@ -3,13 +3,13 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { PickerDrive, PickerFolder, Destination } from "~/components/drive/FolderPicker";
 import { buildPickerRows } from "~/components/drive/picker-rows";
-import { driveErrorFrom, isPageItem } from "~/components/drive/move-item";
+import { driveErrorFrom, moveDriveItem, type DestDrive } from "~/components/drive/move-item";
 import { destinationLabel } from "~/components/drive/action-toast";
 import { reportMoveBatch, runHiddenMoveBatch, itemCount, type Landed } from "~/components/drive/move-batch";
 import type { PendingHidden } from "~/components/drive/pending-hidden";
 import type { DriveHistory } from "~/components/drive/use-drive-history";
 import { scopeKindOf, scopeAudience, scopeDest, folderAndDescendants, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
-import { isVirtualSpace } from "~/drive/lib/drive-spaces";
+import { FAVORITES_SPACE_KEY, isVirtualSpace } from "~/drive/lib/drive-spaces";
 import type { useDialog } from "~/components/ui/dialog";
 import type { useToast } from "~/components/ui/toast";
 
@@ -24,6 +24,7 @@ export type DriveHubMovesOptions = {
   history: DriveHistory;
   revalidate: () => void;
   pendingHidden: PendingHidden;
+  addFavorites: (items: DriveItem[]) => void;
 };
 
 export function useDriveHubMoves({
@@ -37,6 +38,7 @@ export function useDriveHubMoves({
   history,
   revalidate,
   pendingHidden,
+  addFavorites,
 }: DriveHubMovesOptions) {
   // "Move to…" destination picker. Opened imperatively by pickMoveDestination,
   // which returns a promise the bulk/single move flows await; the resolver is
@@ -109,18 +111,6 @@ export function useDriveHubMoves({
         ) {
           return false;
         }
-        // Files/forms move by folderPageId (no workspace change), so restrict
-        // them to the Lab-workspace drives. Docs/folders can also move into
-        // project/offering workspaces.
-        const isDocOrFolder = isPageItem(item);
-        if (!isDocOrFolder) {
-          // Files/forms: Lab workspace only (no project/offering cross-move).
-          return kind !== "project" && kind !== "projects-group" && kind !== "education-group";
-        }
-        // Docs/folders: include the synthetic group scopes so the picker shows
-        // individual project/offering folders as drillable destinations.
-        // The bare group ROOT is exposed as a drive row but the move handler
-        // requires a specific project/offering folder to be selected.
         return true;
       });
     },
@@ -139,10 +129,6 @@ export function useDriveHubMoves({
     ): Promise<boolean> => {
       const destScope = driveScopes.find((s) => s.id === destScopeId);
       if (!destScope) return false;
-      const src = driveScopes.find((s) => s.id === sourceScopeId);
-      const srcWs = src
-        ? scopeDest(src, viewerId)
-        : { workspaceType: "Lab" as const, workspaceId: null, root: null };
 
       // For the synthetic group scopes (projects/education), the destFolderPageId
       // IS the project/offering id when the user picks a synthetic top-level folder.
@@ -177,26 +163,8 @@ export function useDriveHubMoves({
       // No-op if it's already there.
       if (destScopeId === sourceScopeId && (parent ?? null) === (item.parentFolderId ?? null)) return true;
 
-      let res: Response;
-      if (isPageItem(item)) {
-        const crossWs = d.workspaceType !== srcWs.workspaceType || d.workspaceId !== srcWs.workspaceId;
-        res = await fetch(`/api/pages/${item.id}/move`, {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            parentPageId: parent,
-            ...(crossWs ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : {}),
-          }),
-        });
-      } else {
-        res = await fetch("/api/drive/move", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ itemType: item.type, itemId: item.id, destFolderPageId: parent }),
-        });
-      }
+      const destDrive: DestDrive | null = parent === null ? { workspaceType: d.workspaceType, workspaceId: d.workspaceId } : null;
+      const res = await moveDriveItem(item, parent, destDrive);
       if (!res.ok) {
         const reason = await driveErrorFrom(res);
         if (reason) onError?.(reason);
@@ -331,14 +299,18 @@ export function useDriveHubMoves({
     [pickMoveDestination, moveBatchToScope, effectiveScopeId, toast],
   );
 
-  // Cross-drive drag-and-drop: dropping an item onto a drive row (column-view
-  // scope column) moves it to that drive's top level, confirming the re-scope.
+  // Cross-drive drag-and-drop: a drive row takes the item to that drive's top level, a folder to that
+  // folder; dropping on Favorites stars the items.
   const onMoveToScope = useCallback(
-    (sourceScopeId: string, destScopeId: string, items: DriveItem[]) => {
+    (sourceScopeId: string, destScopeId: string, items: DriveItem[], destFolderId: string | null = null) => {
       if (items.length === 0) return;
-      void moveBatchToScope(items, sourceScopeId, destScopeId, null);
+      if (destScopeId === FAVORITES_SPACE_KEY) {
+        addFavorites(items);
+        return;
+      }
+      void moveBatchToScope(items, sourceScopeId, destScopeId, destFolderId);
     },
-    [moveBatchToScope],
+    [moveBatchToScope, addFavorites],
   );
 
   return { movePicker, resolveMovePicker, onMove, onBulkMove, onMoveToScope, requestMoveCrossDrive };

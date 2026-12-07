@@ -5,7 +5,8 @@ import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { UNKNOWN_LABEL } from "~/lib/display";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { addFileVersion, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { addFileVersion } from "~/drive/lib/file-lifecycle.server";
+import { renameItem, trashItem, failureResponse } from "~/drive/lib/drive-items.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 import { downloadFileName } from "~/lib/file-download-name";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
@@ -132,7 +133,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    await trashFile({ fileId: file.id, actorId: auth.user.sub, request, auditMetadata: { soft: true } });
+    const trashed = await trashItem({ item: { type: "file", id: file.id }, userId: auth.user.sub, request });
+    if (!trashed.ok) return withCors(request, failureResponse(trashed));
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -149,8 +151,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = parsed.data;
 
   if (body.intent === "rename") {
-    await updateFile({ fileId: file.id, actorId: auth.user.sub, request, data: { title: body.title } });
-    return withCors(request, Response.json({ ok: true }));
+    const renamed = await renameItem({ item: { type: "file", id: file.id }, userId: auth.user.sub, request, title: body.title });
+    if (!renamed.ok) return withCors(request, failureResponse(renamed));
+    return withCors(request, Response.json({ ok: true, title: renamed.title }));
   }
 
   // intent === "version" — append a new version and make it current.
