@@ -154,6 +154,7 @@ export type HomeItem = {
   contentType?: string | null;
   activity?: HomeActivity;
   responses?: number;
+  notebook?: boolean;
 };
 export type HomeActivity = "edited" | "opened" | "added";
 export type HomeSearchRow = HomeItem & { spaceKey: string; ownerId: string | null; ownerName: string | null; snippet: string };

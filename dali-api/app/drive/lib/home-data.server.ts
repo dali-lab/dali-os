@@ -110,6 +110,7 @@ async function itemsFor<P extends ItemPage>(userId: string, pages: P[], when: (p
     href: pageHref(p.kind, p.id),
     spaceLabel: label(p).label,
     at: when(p).toISOString(),
+    ...(p.kind === "Notebook" ? { notebook: true } : {}),
   }));
 }
 

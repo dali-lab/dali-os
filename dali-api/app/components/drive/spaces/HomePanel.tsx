@@ -5,18 +5,17 @@ import { SearchInput } from "~/components/ui/SearchInput";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
-import { categorize } from "~/lib/file-type";
 import {
   meetingWhen,
   NO_HOME_FILTERS,
   type HomeData,
   type HomeItem,
-  type HomeItemKind,
   type HomeMeeting,
   type HomeSearchRow,
   type HomeSearchFilters,
   type SpaceLink,
 } from "~/drive/lib/space-ui";
+import { RecentPreview } from "./RecentPreview";
 import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
 
@@ -40,86 +39,6 @@ const MODIFIED_OPTIONS = [
   { value: "month", label: "Past 30 days" },
   { value: "year", label: "Past year" },
 ];
-
-const PREVIEW_FILL: Record<HomeItemKind, string> = {
-  doc: "bg-os-card",
-  form: "bg-[var(--os-role-violet-fill)]",
-  whiteboard: "bg-[var(--os-role-cyan-fill)]",
-  slides: "bg-[var(--os-role-amber-fill)]",
-  file: "bg-[var(--os-role-slate-fill)]",
-  folder: "bg-[var(--os-role-sand-fill)]",
-};
-
-const SHEET = "flex h-[100px] w-32 shrink-0 flex-col rounded-t-md bg-os-bg px-3 py-3.5";
-
-function DocSheet() {
-  return (
-    <div className={cn(SHEET, "gap-[7px]")}>
-      <span className="h-[7px] w-[70px] rounded-[3px] bg-os-fg" />
-      <span className="h-1 rounded-sm bg-os-container" />
-      <span className="h-1 rounded-sm bg-os-container" />
-      <span className="h-1 w-20 rounded-sm bg-os-container" />
-      <span className="h-1 rounded-sm bg-os-container" />
-    </div>
-  );
-}
-
-function FormSheet() {
-  return (
-    <div className={cn(SHEET, "gap-2")}>
-      <span className="h-1.5 w-[60px] rounded-[3px] bg-[var(--os-role-violet-ink)]" />
-      <span className="h-3.5 rounded-[4px] border border-os-container" />
-      <span className="h-1.5 w-[50px] rounded-[3px] bg-os-container" />
-      <span className="h-3.5 rounded-[4px] border border-os-container" />
-    </div>
-  );
-}
-
-const IMAGE_BARS = [
-  { h: "h-12", o: "opacity-35" },
-  { h: "h-[76px]", o: "opacity-60" },
-  { h: "h-[60px]", o: "opacity-45" },
-  { h: "h-[88px]", o: "" },
-];
-
-function ImagePlaceholder() {
-  return (
-    <div data-testid="image-placeholder" aria-hidden className="flex h-full w-full items-end justify-center gap-2.5 bg-[var(--os-role-teal-fill)] px-5 pb-[18px]">
-      {IMAGE_BARS.map((bar, i) => (
-        <span key={i} className={cn("w-[30px] shrink-0 rounded-[4px] bg-[var(--os-role-teal-ink)]", bar.h, bar.o)} />
-      ))}
-    </div>
-  );
-}
-
-function ImageThumb({ fileId }: { fileId: string }) {
-  const fetched = useFetchedJson<{ url: string }>(`/api/drive/preview?fileId=${encodeURIComponent(fileId)}`);
-  const [loaded, setLoaded] = useState(false);
-  return (
-    <div className="relative h-full w-full">
-      {!loaded && <ImagePlaceholder />}
-      {fetched.status === "ready" && (
-        <img
-          src={fetched.data.url}
-          alt=""
-          onLoad={() => setLoaded(true)}
-          className={cn("absolute inset-0 h-full w-full object-cover", loaded ? "" : "invisible")}
-        />
-      )}
-    </div>
-  );
-}
-
-function RecentPreview({ item }: { item: HomeItem }) {
-  if (item.kind === "file" && categorize({ fileName: item.title, contentType: item.contentType ?? "" }) === "image") {
-    return <ImageThumb fileId={item.id} />;
-  }
-  return (
-    <div data-testid="drawn-preview" aria-hidden className={cn("flex h-full w-full justify-center pt-4", PREVIEW_FILL[item.kind])}>
-      {item.kind === "form" ? <FormSheet /> : <DocSheet />}
-    </div>
-  );
-}
 
 export function recentMeta(item: HomeItem): string {
   if (item.kind === "form" && item.responses != null) {

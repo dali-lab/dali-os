@@ -157,6 +157,14 @@ describe("Home: recent", () => {
     expect(db.formSubmission.groupBy).not.toHaveBeenCalled();
   });
 
+  it("marks meeting notebooks so the card draws their tabs", async () => {
+    db.page.findMany.mockImplementation(async ({ where }: any) =>
+      where.lastEditedById ? [page("nb", { kind: "Notebook", updatedAt: hoursAgo(1) }), page("doc", { updatedAt: hoursAgo(2) })] : [],
+    );
+    const { recents } = await loadHome("u1", request, NOW);
+    expect(recents.map((r) => [r.id, r.kind, r.notebook])).toEqual([["nb", "doc", true], ["doc", "doc", undefined]]);
+  });
+
   it("counts responses on recent forms, zero when none", async () => {
     db.page.findMany.mockImplementation(async ({ where }: any) =>
       where.lastEditedById
