@@ -6,7 +6,7 @@ export function isPageItem(item: DriveItem): boolean {
   return item.type === "doc" || item.type === "folder";
 }
 
-export type DestDrive = { workspaceType: "Lab" | "Project" | "EducationOffering"; workspaceId: string | null };
+export type DestDrive = { workspaceType: "Lab" | "Core" | "Project" | "EducationOffering"; workspaceId: string | null };
 
 function itemTypeOf(item: DriveItem): "page" | "file" | "form" | "rubric" | "agreement" {
   return isPageItem(item) ? "page" : (item.type as "file" | "form" | "rubric" | "agreement");

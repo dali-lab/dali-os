@@ -37,8 +37,8 @@ export const MANAGE_PAGE_TOOL_DEF = {
       beforeId: { type: "string", description: "For 'move': place before this sibling's id." },
       workspaceType: {
         type: "string",
-        enum: ["Lab", "Project"],
-        description: "For 'move' cross-workspace: destination workspace type.",
+        enum: ["Lab", "Core", "Project"],
+        description: "For 'move' cross-workspace: destination workspace type. Core is for Core members only.",
       },
       workspaceId: {
         type: "string",
@@ -89,7 +89,7 @@ type ManagePageInput = {
   pinned?: boolean;
   parentPageId?: string | null;
   beforeId?: string;
-  workspaceType?: "Lab" | "Project";
+  workspaceType?: "Lab" | "Core" | "Project";
   workspaceId?: string;
   favorited?: boolean;
   isTemplate?: boolean;
@@ -181,13 +181,13 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     });
     if (
       !page ||
-      (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+      (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
       (page.workspaceType === "Project" && !page.workspaceId) ||
       page.archivedAt !== null
     ) {
       throw new ManagePageError("Document not found", 404);
     }
-    if (page.workspaceType === "Lab") {
+    if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
       if (!(await isLabMemberOrAlum(callerId))) throw new ManagePageError("Forbidden", 403);
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
@@ -206,7 +206,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     parentPageId: input.parentPageId ?? null,
     beforeId: input.beforeId ?? null,
     ...(input.workspaceType
-      ? { workspaceType: input.workspaceType, workspaceId: input.workspaceType === "Lab" ? null : (input.workspaceId ?? null) }
+      ? { workspaceType: input.workspaceType, workspaceId: input.workspaceType === "Lab" || input.workspaceType === "Core" ? null : (input.workspaceId ?? null) }
       : {}),
   });
   if (target instanceof Response) {

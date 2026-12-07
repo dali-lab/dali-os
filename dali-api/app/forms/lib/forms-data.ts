@@ -401,7 +401,7 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     intent: z.literal("create-form"),
     name: z.string().trim().min(1).max(120),
     folderPageId: z.string().optional(),
-    workspaceType: z.enum(["Lab", "Project", "Member"]).optional(),
+    workspaceType: z.enum(["Lab", "Core", "Project", "Member"]).optional(),
     workspaceId: z.string().min(1).optional(),
   }),
   z.object({
@@ -538,7 +538,7 @@ export async function runFormsAction(
           ? {
               workspaceType: input.workspaceType,
               workspaceId:
-                input.workspaceType === "Lab" ? null : input.workspaceType === "Member" ? userId : (input.workspaceId ?? null),
+                input.workspaceType === "Lab" || input.workspaceType === "Core" ? null : input.workspaceType === "Member" ? userId : (input.workspaceId ?? null),
             }
           : input.folderPageId
             ? null

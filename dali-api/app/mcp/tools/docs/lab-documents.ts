@@ -101,6 +101,7 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
   }
 
   const kind = input.kind ?? "FreeForm";
+  let workspace: "Lab" | "Core" = "Lab";
 
   const fromTemplateId =
     input.fromTemplatePageId && input.fromTemplatePageId !== "" ? input.fromTemplatePageId : null;
@@ -121,11 +122,12 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
     if (
       !parent ||
       parent.archivedAt !== null ||
-      parent.workspaceType !== "Lab" ||
+      (parent.workspaceType !== "Lab" && parent.workspaceType !== "Core") ||
       parent.workspaceId !== null
     ) {
       throw new LabDocumentError("Parent folder not found", 404);
     }
+    workspace = parent.workspaceType;
     if (parent.kind !== "Folder") {
       throw new LabDocumentError("Documents can only nest inside a folder", 400);
     }
@@ -151,7 +153,7 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
       sourcePageId: fromTemplateId,
       createdById: callerId,
       titleOverride: input.title.trim(),
-      workspaceTypeOverride: "Lab",
+      workspaceTypeOverride: workspace,
       workspaceIdOverride: null,
       parentPageIdOverride: input.parentPageId ?? null,
     });
@@ -163,6 +165,7 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
     createdById: callerId,
     kind,
     parentPageId: input.parentPageId ?? null,
+    ...(workspace === "Core" ? { workspace } : {}),
   });
 
   return { id: page.id };

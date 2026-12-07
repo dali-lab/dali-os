@@ -13,6 +13,7 @@ vi.mock("~/drive/lib/drive-scopes.server", () => ({
   loadDriveScopeList: vi.fn(),
   loadDriveScopeContents: vi.fn(),
 }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findHiringFolder: vi.fn() }));
 vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadProjectWorkspaceGroups: vi.fn(),
   loadEducationWorkspaces: vi.fn(),
@@ -30,6 +31,7 @@ import {
   loadAllDocTags,
   loadItemTagIds,
 } from "~/drive/lib/drive-hub.server";
+import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { loader } from "~/routes/drive.hub";
 
 const AUTH = { ok: true, user: { sub: "u1" } };
@@ -105,10 +107,23 @@ describe("drive hub loader", () => {
     expect(data.driveScopes).toEqual(DRIVES);
   });
 
-  it("opens the Hiring drive on the library route without a scope in the URL", async () => {
-    vi.mocked(loadDriveScopeList).mockResolvedValue([...DRIVES, { id: "hiring", items: [], loaded: false }] as never);
-    await run("http://localhost/hiring/library");
-    expect(vi.mocked(loadDriveScopeContents).mock.calls[0][1]).toEqual(["hiring"]);
+  it("opens the Hiring folder in Core from the library route without a scope in the URL", async () => {
+    vi.mocked(findHiringFolder).mockResolvedValue("hiring-folder");
+    const res = await thrown(run("http://localhost/hiring/library"));
+    expect(res.headers.get("Location")).toBe("/hiring/library?scope=core&folder=hiring-folder");
+    expect(loadDriveScopeContents).not.toHaveBeenCalled();
+  });
+
+  it("sends an old link to the Hiring drive to the Hiring folder in Core, keeping the rest of the address", async () => {
+    vi.mocked(findHiringFolder).mockResolvedValue("hiring-folder");
+    const res = await thrown(run("http://localhost/drive?scope=hiring&select=x"));
+    expect(res.headers.get("Location")).toBe("/drive?scope=core&select=x&folder=hiring-folder");
+  });
+
+  it("falls back to the Core drive when Hiring has no folder yet", async () => {
+    vi.mocked(findHiringFolder).mockResolvedValue(null);
+    const res = await thrown(run("http://localhost/drive?scope=hiring"));
+    expect(res.headers.get("Location")).toBe("/drive?scope=core");
   });
 
   it("sends a link to a folder in a project the viewer is not on to All projects", async () => {

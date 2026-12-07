@@ -8,7 +8,7 @@ import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
 
 export function canManageDocTags(isCore: boolean, workspaceType: string): boolean {
-  return isCore && (workspaceType === "Project" || workspaceType === "Lab");
+  return isCore && (workspaceType === "Project" || workspaceType === "Lab" || workspaceType === "Core");
 }
 
 export type DocTag = { id: string; label: string; slug: string; color: string | null };

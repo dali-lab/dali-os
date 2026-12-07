@@ -3275,7 +3275,7 @@ Manage meeting notebooks (a notebook holds notes as tabs). Actions: create (an e
 | `templatePageId` | string | No | For 'create' and 'set_template': a template page (isTemplate). Omit to clear on set_template. |
 | `title` | string | No | For 'create'. Minimum length 1. Maximum length 200. |
 | `workspaceId` | string | No | For 'create' in a project: the project id. |
-| `workspaceType` | enum | No | For 'create'. One of `"Lab"`, `"Project"`. |
+| `workspaceType` | enum | No | For 'create'. Core is for Core members. One of `"Lab"`, `"Core"`, `"Project"`. |
 
 ### `manage_offering_instructors`
 
@@ -3381,7 +3381,7 @@ Manage a page: update (rename or set the icon of any doc, note, notebook or fold
 | `smallText` | boolean | No | For 'typography': reduce text size. |
 | `title` | string | No | For 'update': new title. Minimum length 1. Maximum length 200. |
 | `workspaceId` | string | No | For 'move' to a project: the project id. |
-| `workspaceType` | enum | No | For 'move' cross-workspace: destination workspace type. One of `"Lab"`, `"Project"`. |
+| `workspaceType` | enum | No | For 'move' cross-workspace: destination workspace type. Core is for Core members only. One of `"Lab"`, `"Core"`, `"Project"`. |
 
 ### `manage_partner_application`
 
@@ -4689,7 +4689,7 @@ Create or update a project's public showcase card. Content fields are editable b
 
 ### `upload_drive_file`
 
-Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.
+Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4702,7 +4702,7 @@ Register an already-uploaded S3 file in the Lab or Member (My Drive) scope. The 
 | `fileName` | string | Yes | Original client filename shown on download. Minimum length 1. Maximum length 255. |
 | `folderPageId` | string | No | Optional Drive folder page id to place the file in. |
 | `s3Key` | string | Yes | S3 object key (must start with 'uploads/'). Minimum length 1. |
-| `scope` | enum | Yes | 'Lab' for lab-wide files; 'Member' for personal My Drive files. One of `"Lab"`, `"Member"`. |
+| `scope` | enum | Yes | 'Lab' for lab-wide files; 'Core' for the Core drive (Core members); 'Member' for personal My Drive files. One of `"Lab"`, `"Core"`, `"Member"`. |
 | `sizeBytes` | number | Yes | File size in bytes (non-negative integer). |
 | `title` | string | Yes | Human-facing file name. Minimum length 1. Maximum length 200. |
 

@@ -39,6 +39,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       archivedAt: null,
       OR: [
         { workspaceType: "Lab", workspaceId: null },
+        ...(core ? [{ workspaceType: "Core" as const, workspaceId: null }] : []),
         ...(projectIds.length
           ? [{ workspaceType: "Project" as const, workspaceId: { in: projectIds } }]
           : []),
@@ -106,7 +107,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     { id: string; title: string; parentId: string | null; itemCount: number }[]
   >();
   for (const f of visible) {
-    const key = f.workspaceType === "Lab" ? "lab" : f.workspaceId!;
+    const key = f.workspaceType === "Lab" ? "lab" : f.workspaceType === "Core" ? "core" : f.workspaceId!;
     const arr = foldersByWs.get(key) ?? [];
     arr.push({
       id: f.id,
@@ -119,6 +120,9 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const destinations = [
     { type: "Lab" as const, id: null, label: "Lab-wide", iconEmoji: null, folders: foldersByWs.get("lab") ?? [] },
+    ...(core
+      ? [{ type: "Core" as const, id: null, label: "Core", iconEmoji: null, folders: foldersByWs.get("core") ?? [] }]
+      : []),
     ...projects.map((p) => ({
       type: "Project" as const,
       id: p.id,

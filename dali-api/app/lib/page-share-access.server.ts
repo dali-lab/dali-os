@@ -73,6 +73,10 @@ export async function canManageSharing(
       if (access.canManageAccess) return true;
       break;
     }
+    case "Core": {
+      if (await isCore(userId)) return true;
+      break;
+    }
     case "Member": {
       const { noteAccess } = await import("~/members/lib/personal-notes.server");
       const access = await noteAccess(page.id, userId);

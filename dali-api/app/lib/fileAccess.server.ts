@@ -28,15 +28,17 @@ async function placeAccess(userSub: string, file: FileAccessShape, request?: Req
   if (file.folderPageId) {
     const access = await getPageAccess(userSub, file.folderPageId, request, { withSources: true });
     const isLab = !file.projectId && (file.workspaceType ?? "Lab") === "Lab";
+    const isCoreFile = !file.projectId && file.workspaceType === "Core";
     const caps = itemCapabilities({
       access,
-      workspaceType: isLab ? "Lab" : "Project",
-      isAlumni: isLab && access.canEdit ? (await getUserRoles(userSub, request)).isAlumni : false,
+      workspaceType: isCoreFile ? "Core" : isLab ? "Lab" : "Project",
+      isAlumni: (isLab || isCoreFile) && access.canEdit ? (await getUserRoles(userSub, request)).isAlumni : false,
       canManageSharing: false,
     });
     return { view: caps.view, edit: caps.edit, limited: access.limited === true, folderGeneral: access.generalAccess };
   }
   if (await isCore(userSub, request)) return { view: true, edit: true, limited: false };
+  if (file.workspaceType === "Core") return { view: false, edit: false, limited: false };
   const view = await isLabMemberOrAlum(userSub, request);
   if (file.projectId) {
     return { view, edit: await isProjectMember(userSub, file.projectId), limited: false };

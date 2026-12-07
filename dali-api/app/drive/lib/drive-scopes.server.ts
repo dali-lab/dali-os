@@ -34,7 +34,7 @@ export type DriveTreeScope = {
   items: DriveItem[];
   /** DB parent that this scope's top level maps to. null for My Drive/Lab/
    *  projects (top level = parentPageId null); set to the root folder id for
-   *  the process-root drives (Core, Hiring, Mentorship), so creates/moves land
+   *  the process-root drives (Core, Mentorship), so creates/moves land
    *  inside the root. */
   rootFolderId?: string | null;
   /**
@@ -121,7 +121,6 @@ export function favoriteSpaceItems(pools: DriveItem[][], favIds: Set<string>): D
 
 const ROOT_AUDIENCE: Record<RootKey, string> = {
   core: "Core only",
-  hiring: "Core only",
   mentorship: "Mentors",
 };
 
@@ -130,7 +129,7 @@ const ROOT_AUDIENCE: Record<RootKey, string> = {
 // already exist.
 async function resolveLiveRoots(userSub: string, isCore: boolean) {
   const found = await findAllRoots();
-  const missing = (["core", "hiring", "mentorship"] as const).some((k) => !found.byKey[k]);
+  const missing = (["core", "mentorship"] as const).some((k) => !found.byKey[k]);
   if (!isCore || !missing) return found;
   try {
     await ensureAllRoots(userSub);
@@ -168,8 +167,9 @@ export type DriveScopeArgs = {
  * The Browse lens's DriveScopes. Registry-driven: iterates
  * `visibleDriveSpaces(roleFlags)` and dispatches on each space's backing
  * strategy. My Drive, General (Lab-wide), Projects and Education materialise
- * per their strategy; Core, Hiring and Mentorship are the contents of their
- * root folder, shown only to viewers who can view that root.
+ * per their strategy; Core is its own workspace and Mentorship is a limited
+ * root folder in Lab, each shown only to viewers who can view its root. Hiring
+ * is an ordinary folder inside Core.
  *
  * `only` names the drives to fill (the rest are not loaded and not returned);
  * `listOnly` returns every drive with no contents, marked `loaded: false`.
@@ -225,13 +225,14 @@ async function loadScopes(
   // none of its contents — nothing personal is even queried.
   const hidePersonal = isImpersonating(auth);
 
-  const processSpaces = spaces.filter((s) => s.backing === "process-root" && s.rootKey);
+  const processSpaces = spaces.filter((s) => (s.backing === "process-root" || s.backing === "core-workspace") && s.rootKey);
 
   const wants = (key: string) => !listOnly && (only === null || only.has(key));
   const favoriteNeeds = !listOnly && only?.has(FAVORITES_SPACE_KEY) ? await favoritePageWorkspaces(userSub) : null;
   const needMember = wants("mine") || (favoriteNeeds?.member ?? false);
   const needShared = wants("shared") || wants(FAVORITES_SPACE_KEY);
-  const needLab = wants("lab") || processSpaces.some((s) => wants(s.key)) || (favoriteNeeds?.lab ?? false);
+  const needLab = wants("lab") || wants("mentorship") || (favoriteNeeds?.lab ?? false);
+  const needCore = wants("core") || (favoriteNeeds?.core ?? false);
   const loadProjectIds = [
     ...(wants("projects") ? mineProjectIds : []),
     ...(wants(ALL_PROJECTS_SPACE_KEY) ? otherProjectIds : []),
@@ -262,6 +263,7 @@ async function loadScopes(
     memberItems,
     sharedItems,
     labItems,
+    coreItems,
     liveRoots,
     rootAccess,
     ...scopeItemArrays
@@ -278,10 +280,14 @@ async function loadScopes(
           loadDriveScope({
             userSub,
             scope: { kind: "Lab" },
-            canManageAgreements: isCore,
             request,
             linkedProcessMap,
           }),
+        )
+      : Promise.resolve<DriveItem[]>([]),
+    needCore
+      ? linkedProcessMapPending.then((linkedProcessMap) =>
+          loadDriveScope({ userSub, scope: { kind: "Core" }, request, linkedProcessMap }),
         )
       : Promise.resolve<DriveItem[]>([]),
     liveRootsPending,
@@ -316,10 +322,10 @@ async function loadScopes(
   const educationItems = new Map(loadEducationIds.map((oid, i) => [oid, scopeItemArrays[loadProjectIds.length + i]]));
   const educationEditable = new Map(loadEducationIds.map((oid, i) => [oid, educationEditableList[i]]));
 
-  // Carve every root's subtree out of the Lab load, whichever process owns it:
-  // a Mentorship root must never show as a folder in General, and a viewer who
-  // cannot open a root has no space for it either. The root itself is dropped
-  // and its children re-rooted to the space's top level.
+  // Carve every root's subtree out of its workspace load: a Mentorship root
+  // must never show as a folder in General, and a viewer who cannot open a root
+  // has no space for it either. The root itself is dropped and its children
+  // re-rooted to the space's top level.
   const carved = new Set<string>();
   const rootSpaceItems = new Map<RootKey, DriveItem[]>();
   const visibleRootIds = new Map<RootKey, string>();
@@ -330,10 +336,11 @@ async function loadScopes(
     if (!visible) continue;
     const { key, rootId } = visible;
     visibleRootIds.set(key, rootId);
-    const inRoot = subtreeIds(labItems, rootId);
+    const pool = key === "core" ? coreItems : labItems;
+    const inRoot = subtreeIds(pool, rootId);
     rootSpaceItems.set(
       key,
-      labItems
+      pool
         .filter((it) => inRoot.has(it.id) && it.id !== rootId)
         .map((it) => (it.parentFolderId === rootId ? { ...it, parentFolderId: null } : it)),
     );
@@ -407,7 +414,7 @@ async function loadScopes(
           items: hidePersonal || listOnly
             ? []
             : favoriteSpaceItems(
-                [memberItems, sharedItems, labItems, ...projectItems.values(), ...educationItems.values()],
+                [memberItems, sharedItems, labItems, coreItems, ...projectItems.values(), ...educationItems.values()],
                 favIds,
               ),
           scopeAudience: "Your favorites",
@@ -434,6 +441,7 @@ async function loadScopes(
         });
         break;
 
+      case "core-workspace":
       case "process-root": {
         const key = space.rootKey!;
         const rootId = visibleRootIds.get(key);

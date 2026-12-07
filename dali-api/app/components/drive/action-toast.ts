@@ -65,6 +65,7 @@ export function driveName(
 ): string {
   if (drive.workspaceType === "Member") return "My Drive";
   if (drive.workspaceType === "Lab") return scopes.find((s) => s.id === "lab")?.label ?? "Lab-wide";
+  if (drive.workspaceType === "Core") return scopes.find((s) => s.id === "core")?.label ?? "Core";
   const groups = drive.workspaceType === "Project" ? ["projects", "projects-all"] : ["education"];
   const row = scopes
     .filter((s) => groups.includes(s.id))

@@ -37,6 +37,7 @@ import { driveNoticeMessage } from "~/drive/lib/drive-notices";
 import { Menu, Select } from "~/components/ui/floating";
 import { parseTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
 import { cn } from "~/lib/cn";
+import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { ALL_PROJECTS_SPACE_KEY, isProcessRootSpace, isVirtualSpace, sharedSpaceItems, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { NewMenu } from "~/components/drive/NewMenu";
@@ -107,6 +108,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   const url = new URL(request.url);
   const requestedScope = url.searchParams.get("scope") ?? (url.pathname.startsWith("/hiring/library") ? "hiring" : null);
   const requestedFolder = url.searchParams.get("folder");
+  if (requestedScope === "hiring") {
+    const hiringFolderId = await findHiringFolder();
+    const next = new URLSearchParams(url.search);
+    next.set("scope", "core");
+    if (hiringFolderId) next.set("folder", hiringFolderId);
+    throw redirect(`${url.pathname}?${next}`);
+  }
 
   const [args, allTags] = await Promise.all([
     buildDriveScopeArgs({
@@ -235,10 +243,10 @@ export default function DriveHub() {
 
   // Location + view state from the URL. No scope/folder = Drive root — except
   // when this same hub is embedded at /hiring/library, where it opens on the
-  // Hiring space.
+  // Hiring folder in Core.
   const location = useLocation();
   const isHiringLibrary = location.pathname.startsWith("/hiring/library");
-  const currentScopeId = searchParams.get("scope") ?? (isHiringLibrary ? "hiring" : null);
+  const currentScopeId = searchParams.get("scope") ?? (isHiringLibrary ? "core" : null);
   const currentFolderId = searchParams.get("folder");
   const driveScopes = useMemo(
     () => loadedScopes.map((s) => (s.id === SHARED_SPACE_KEY ? { ...s, items: sharedSpaceItems(s.items) } : s)),
@@ -414,7 +422,10 @@ export default function DriveHub() {
     if (!currentScope) return { blocked: "Open a drive first" };
     if (currentScope.id === "mine") return { scope: { kind: "Member" }, folderPageId: folderId };
     if (currentScope.id === "lab" || isProcessRootSpace(currentScope.id))
-      return { scope: { kind: "Lab" }, folderPageId: folderId ?? currentScope.rootFolderId ?? null };
+      return {
+        scope: { kind: currentScope.id === "core" ? "Core" : "Lab" },
+        folderPageId: folderId ?? currentScope.rootFolderId ?? null,
+      };
     if (currentScope.id === "projects" || currentScope.id === "education") {
       const blocked = groupRootBlock(currentScope, folderId);
       if (blocked) return { blocked };
@@ -481,7 +492,7 @@ export default function DriveHub() {
   }, [searchParams, currentActions]);
 
   // "From template" lands in the scope currently being browsed (project → that
-  // project; Lab/Core → the Lab workspace, into the scoped root folder).
+  // project; Core → the Core workspace; else the Lab workspace).
   // For the synthetic group scopes, resolve to the project being browsed.
   const templateTarget: TemplateTarget = useMemo(() => {
     if (!currentScope) return { targetWorkspaceType: "Lab" };
@@ -495,7 +506,7 @@ export default function DriveHub() {
     }
     if (kind !== "project") {
       const parent = currentFolderId ?? currentScope.rootFolderId ?? undefined;
-      return { targetWorkspaceType: "Lab", targetParentPageId: parent };
+      return { targetWorkspaceType: kind === "core" ? "Core" : "Lab", targetParentPageId: parent };
     }
     return {
       targetWorkspaceType: "Project",

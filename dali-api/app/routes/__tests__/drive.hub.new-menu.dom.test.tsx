@@ -120,8 +120,8 @@ describe("notebookPlacement", () => {
 
   it("nests a Core notebook under the Core root folder, or the open folder", () => {
     const core = scope({ id: "core", rootFolderId: "core-root" });
-    expect(notebookPlacement(core, null)).toMatchObject({ workspaceType: "Lab", parentPageId: "core-root" });
-    expect(notebookPlacement(core, "f1")).toMatchObject({ workspaceType: "Lab", parentPageId: "f1" });
+    expect(notebookPlacement(core, null)).toMatchObject({ workspaceType: "Core", parentPageId: "core-root" });
+    expect(notebookPlacement(core, "f1")).toMatchObject({ workspaceType: "Core", parentPageId: "f1" });
   });
 
   it("places a project notebook in that project", () => {
@@ -153,7 +153,7 @@ describe("notebookPlacement", () => {
 });
 
 describe("New menu: New notebook", () => {
-  it.each(["lab", "core", "hiring", "mentorship", "p1"])("is offered in %s", async (id) => {
+  it.each(["lab", "core", "mentorship", "p1"])("is offered in %s", async (id) => {
     await mountMenu(scope({ id }));
     expect(notebookItem(id)).not.toBeNull();
   });
@@ -339,8 +339,7 @@ describe("New menu: agreements and rubrics", () => {
   };
 
   it.each([
-    ["core", true, false],
-    ["hiring", false, true],
+    ["core", true, true],
     ["lab", false, false],
     ["mentorship", false, false],
   ])("in %s offers agreement=%s, rubric=%s to Core", async (id, agreement, rubric) => {
@@ -350,10 +349,8 @@ describe("New menu: agreements and rubrics", () => {
   });
 
   it("offers neither to someone who can't manage agreements", async () => {
-    await mountMenu(scope({ id: "hiring" }));
-    expect(entry("drive-new-rubric")).toBeNull();
-    act(() => root?.unmount());
     await mountMenu(scope({ id: "core" }));
+    expect(entry("drive-new-rubric")).toBeNull();
     expect(entry("drive-new-agreement")).toBeNull();
   });
 
@@ -361,25 +358,25 @@ describe("New menu: agreements and rubrics", () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, rubricId: "r1" }) });
     vi.stubGlobal("fetch", fetchMock);
     prompt.mockResolvedValue("  Design rubric ");
-    await mountMenu(scope({ id: "hiring", rootFolderId: "hiring-root" }), "sub", {}, true);
+    await mountMenu(scope({ id: "core", rootFolderId: "core-root" }), "sub", {}, true);
     await click("drive-new-rubric");
     expect(posted(fetchMock)).toEqual({ url: "/api/rubrics", body: { name: "Design rubric", folderPageId: "sub" } });
     expect(assign).toHaveBeenCalledWith("/hiring/rubrics/r1");
   });
 
-  it("files a rubric at the Hiring root when no folder is open", async () => {
+  it("files a rubric at the Core root when no folder is open, and the server puts it in the Hiring folder", async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true, rubricId: "r1" }) });
     vi.stubGlobal("fetch", fetchMock);
     prompt.mockResolvedValue("Design rubric");
-    await mountMenu(scope({ id: "hiring", rootFolderId: "hiring-root" }), null, {}, true);
+    await mountMenu(scope({ id: "core", rootFolderId: "core-root" }), null, {}, true);
     await click("drive-new-rubric");
-    expect(posted(fetchMock).body.folderPageId).toBe("hiring-root");
+    expect(posted(fetchMock).body.folderPageId).toBe("core-root");
   });
 
   it("says so and stays put when the rubric can't be created", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json: async () => ({ error: "Forbidden" }) }));
     prompt.mockResolvedValue("Design rubric");
-    await mountMenu(scope({ id: "hiring" }), null, {}, true);
+    await mountMenu(scope({ id: "core" }), null, {}, true);
     await click("drive-new-rubric");
     expect(toastError).toHaveBeenCalledWith("Couldn't create the rubric");
     expect(assign).not.toHaveBeenCalled();
@@ -389,7 +386,7 @@ describe("New menu: agreements and rubrics", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     prompt.mockResolvedValue(null);
-    await mountMenu(scope({ id: "hiring" }), null, {}, true);
+    await mountMenu(scope({ id: "core" }), null, {}, true);
     await click("drive-new-rubric");
     expect(fetchMock).not.toHaveBeenCalled();
   });

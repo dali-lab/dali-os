@@ -42,7 +42,7 @@ export const MANAGE_NOTEBOOK_TOOL_DEF = {
           "The notebook. Required for set_template, add_page, merge_into (the source), dissolve. For set_series_notebook, the notebook to use (omit to unset).",
       },
       title: { type: "string", minLength: 1, maxLength: 200, description: "For 'create'." },
-      workspaceType: { type: "string", enum: ["Lab", "Project"], description: "For 'create'." },
+      workspaceType: { type: "string", enum: ["Lab", "Core", "Project"], description: "For 'create'. Core is for Core members." },
       workspaceId: { type: "string", description: "For 'create' in a project: the project id." },
       parentPageId: { type: "string", description: "For 'create': the folder to put it in (omit for top level)." },
       templatePageId: {
@@ -88,7 +88,7 @@ type ManageNotebookInput = {
   action: keyof typeof ACTION_REQUIRED;
   notebookId?: string;
   title?: string;
-  workspaceType?: "Lab" | "Project";
+  workspaceType?: "Lab" | "Core" | "Project";
   workspaceId?: string;
   parentPageId?: string;
   templatePageId?: string;

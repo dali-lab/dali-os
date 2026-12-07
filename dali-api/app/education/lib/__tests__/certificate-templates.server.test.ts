@@ -189,7 +189,7 @@ describe("createCertificateTemplate", () => {
       "U-Ada",
     );
     expect(mockPrisma.projectFile.create.mock.calls[0][0].data).toEqual({
-      workspaceType: "Lab",
+      workspaceType: "Core",
       workspaceId: null,
       folderPageId: "folder-1",
       linkAccess: "Inherit",

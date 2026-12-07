@@ -291,15 +291,15 @@ describe("moveItem: agreements and rubrics", () => {
     m.signingDocument.findUnique.mockResolvedValue({ folderPageId: "old", archivedAt: null });
     m.rubric.findUnique.mockResolvedValue({ folderPageId: "old" });
     vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(loadAncestorChain).mockResolvedValue([folder("dest")]);
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("dest", { workspaceType: "Core" })]);
   });
 
-  it("files an agreement into a Lab folder", async () => {
+  it("files an agreement into a Core folder", async () => {
     expect(await moveArtifact("agreement", "dest")).toMatchObject({ ok: true, workspaceChanged: false });
     expect(m.signingDocument.update).toHaveBeenCalledWith({ where: { id: "a1" }, data: { folderPageId: "dest" } });
   });
 
-  it("files a rubric into a Lab folder", async () => {
+  it("files a rubric into a Core folder", async () => {
     expect((await moveArtifact("rubric", "dest")).ok).toBe(true);
     expect(m.rubric.update).toHaveBeenCalledWith({ where: { id: "a1" }, data: { folderPageId: "dest" } });
   });
@@ -312,10 +312,13 @@ describe("moveItem: agreements and rubrics", () => {
     });
   });
 
-  it("refuses a folder outside the Lab drive", async () => {
+  it("refuses a folder outside the Core drive, the Lab included", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([folder("dest", { workspaceType: "Project", workspaceId: "p" })]);
     expect(await moveArtifact("rubric", "dest")).toMatchObject({ ok: false, status: 400 });
+    vi.mocked(loadAncestorChain).mockResolvedValue([folder("dest", { workspaceType: "Lab" })]);
+    expect(await moveArtifact("agreement", "dest")).toMatchObject({ ok: false, status: 400, error: "Agreements and rubrics only live in the Core drive" });
     expect(m.rubric.update).not.toHaveBeenCalled();
+    expect(m.signingDocument.update).not.toHaveBeenCalled();
   });
 
   it("is for Core only", async () => {

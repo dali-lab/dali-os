@@ -20,7 +20,7 @@ export class PageRenameError extends HttpError {
 }
 
 export function isRenamableWorkspace(page: Pick<RenamablePage, "workspaceType" | "workspaceId">): boolean {
-  if (page.workspaceType === "Lab") return true;
+  if (page.workspaceType === "Lab" || page.workspaceType === "Core") return !page.workspaceId;
   if (page.workspaceType === "Project" || page.workspaceType === "EducationOffering" || page.workspaceType === "Member") {
     return !!page.workspaceId;
   }

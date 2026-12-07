@@ -14,7 +14,6 @@ import { modalCardClass } from "~/components/os-chrome";
 import { Select } from "~/components/ui/floating";
 import { Button } from "~/components/ui/Button";
 import { itemCount } from "~/components/drive/move-batch";
-import { isProcessRootSpace } from "~/drive/lib/drive-spaces";
 
 
 export const trashKey = (item: { type: string; id: string }) => `${item.type}:${item.id}`;
@@ -38,7 +37,8 @@ export function trashDriveOptions(scopes: Array<{ id: string }>): Array<{ value:
   return [
     { value: ALL_DRIVES, label: "All drives" },
     ...(has((id) => id === "mine") ? [{ value: "mine", label: "My Drive" }] : []),
-    ...(has((id) => id === "lab" || isProcessRootSpace(id)) ? [{ value: "lab", label: "Lab-wide and Core" }] : []),
+    ...(has((id) => id === "lab" || id === "mentorship") ? [{ value: "lab", label: "Lab-wide" }] : []),
+    ...(has((id) => id === "core") ? [{ value: "core", label: "Core" }] : []),
     ...(has((id) => id === "projects" || id === "projects-all") ? [{ value: "projects", label: "Projects" }] : []),
     ...(has((id) => id === "education") ? [{ value: "education", label: "Education" }] : []),
   ];

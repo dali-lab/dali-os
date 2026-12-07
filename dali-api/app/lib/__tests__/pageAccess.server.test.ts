@@ -718,6 +718,76 @@ describe("folder shares and general access reach everything inside", () => {
   });
 });
 
+describe("Core workspace", () => {
+  const coreRows = [
+    node("root", null, { workspaceType: "Core", scopeKind: "Private", createdById: "system" }),
+    node("hiring", "root", { workspaceType: "Core", createdById: "founder" }),
+    node("rubric", "hiring", { workspaceType: "Core", createdById: "author" }),
+    node("loose", null, { workspaceType: "Core", createdById: "author" }),
+  ];
+
+  it("gives Core and Admin full access to everything in the workspace, shared or not", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(coreRows);
+    for (const id of ["root", "hiring", "rubric", "loose"]) expect(await getPageAccess("core-user", get(id)), id).toEqual(full);
+  });
+
+  it("denies a lab member everywhere in Core, including the folder inside the limited root", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows);
+    for (const id of ["root", "hiring", "rubric", "loose"]) expect(await getPageAccess("lab-member", get(id)), id).toEqual(denied());
+  });
+
+  it("denies an alum, and a creator who is no longer Core, without a share", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows);
+    expect(await getPageAccess("alum", get("rubric"))).toEqual(denied());
+    expect(await getPageAccess("author", get("rubric"))).toEqual(denied());
+    expect(await getPageAccess("author", get("loose"))).toEqual(denied());
+  });
+
+  it("is closed by default: a Core doc with no general access set is not open to the lab", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree([node("loose", null, { workspaceType: "Core", linkAccess: "Inherit", linkPermission: "View" })]);
+    expect(await getPageAccess("lab-member", get("loose"))).toEqual(denied());
+  });
+
+  it("lets a person who is not Core in through a named share on a doc, and only that doc", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows, [share("rubric", "Comment")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual({ canView: true, canEdit: false, canComment: true });
+    expect(await getPageAccess("viewer", get("hiring"))).toEqual(denied());
+    expect(await getPageAccess("viewer", get("loose"))).toEqual(denied());
+  });
+
+  it("lets a named Edit share on the Hiring folder reach what is inside it", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows, [share("hiring", "Edit")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual(full);
+    expect(await getPageAccess("viewer", get("root"))).toEqual(denied());
+  });
+
+  it("lets a non-Core person named on the limited Core root into the whole workspace under it", async () => {
+    const get = tree(coreRows, [share("root", "View")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual({ canView: true, canEdit: false, canComment: false });
+  });
+
+  it("reports the workspace and a Core viewer's sources", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(coreRows);
+    const result = await getPageAccess("core-user", get("rubric"), undefined, { withSources: true });
+    expect(result).toMatchObject({ canView: true, canEdit: true });
+    expect(result.sources?.[0]).toMatchObject({ principal: { type: "space" }, from: "space", permission: "Edit" });
+  });
+
+  it("denies a trashed Core page to everyone but the trash view", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const trashed = { ...tree(coreRows)("rubric"), archivedAt: new Date() };
+    expect(await getPageAccess("core-user", trashed)).toEqual(denied());
+    expect(await getPageAccess("core-user", trashed, undefined, { includeArchived: true })).toMatchObject(full);
+  });
+});
+
 describe("limited folders", () => {
   beforeEach(() => {
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);

@@ -26,7 +26,7 @@ export async function pageCapabilities(
     withSources: true,
     includeArchived: opts.includeArchived,
   });
-  const isLab = page.workspaceType === "Lab";
+  const isLab = page.workspaceType === "Lab" || page.workspaceType === "Core";
   const [isAlumni, canShare, projectEditor] = await Promise.all([
     isLab && access.canEdit ? getUserRoles(userId, request).then((r) => r.isAlumni) : false,
     opts.withShare && access.canView

@@ -191,9 +191,12 @@ describe("applyMoveConstraint", () => {
   it("keeps the Lab-workspace drives for a system folder in the Lab", () => {
     expect(ids(applyMoveConstraint(rows, { rootFolderIds: [], workspaces: [{ type: "Lab", id: null }] }))[0]).toEqual([
       "lab",
-      "core",
       "mentorship",
     ]);
+  });
+
+  it("keeps only the Core drive for a system folder in Core", () => {
+    expect(ids(applyMoveConstraint(rows, { rootFolderIds: [], workspaces: [{ type: "Core", id: null }] }))[0]).toEqual(["core"]);
   });
 
   it("keeps only the owning project's folders for a project system folder", () => {

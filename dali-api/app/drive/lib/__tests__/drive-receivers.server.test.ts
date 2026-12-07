@@ -14,8 +14,9 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({
   ensureRoot: vi.fn(),
+  ensureHiringFolder: vi.fn(),
   rootKeyFor: (p: { processType?: string | null; processId?: string | null }) => {
-    const byType: Record<string, string> = { Core: "core", HiringCycle: "hiring", Mentorship: "mentorship" };
+    const byType: Record<string, string> = { Core: "core", Mentorship: "mentorship" };
     const key = byType[p.processType ?? ""];
     return key && key === p.processId ? key : null;
   },
@@ -24,7 +25,7 @@ vi.mock("~/drive/lib/drive-roots.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { getUserRoles } from "~/lib/roles";
-import { ensureRoot } from "~/drive/lib/drive-roots.server";
+import { ensureHiringFolder, ensureRoot } from "~/drive/lib/drive-roots.server";
 import {
   RECEIVER_SLOTS,
   RECEIVER_LABELS,
@@ -61,7 +62,7 @@ function page(id: string, over: P = {}): P {
     ...over,
   };
 }
-const hiringRoot = page("hroot", { folderType: "Root", processType: "HiringCycle", processId: "hiring" });
+const hiringRoot = page("hroot", { processType: "HiringCycle", processId: "hiring" });
 const coreRoot = page("croot", { folderType: "Root", processType: "Core", processId: "core" });
 
 function pages(...rows: P[]) {
@@ -142,7 +143,7 @@ describe("findReceiver", () => {
 });
 
 describe("isUnderRoot", () => {
-  it("is true for a folder nested under the matching process root", async () => {
+  it("is true for a folder nested under the matching process root or the Hiring folder", async () => {
     pages(hiringRoot, page("mid", { parentPageId: "hroot" }), page("f", { parentPageId: "mid" }));
     expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(true);
   });
@@ -160,6 +161,17 @@ describe("isUnderRoot", () => {
   it("does not count the folder itself as its own root", async () => {
     pages(hiringRoot);
     expect(await isUnderRoot("hroot", singletonSlot("HiringCycle", "HiringForms"))).toBe(false);
+  });
+
+  it("is false for a folder elsewhere in Core when the slot files for Hiring", async () => {
+    pages(coreRoot, page("f", { parentPageId: "croot" }));
+    expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(false);
+  });
+
+  it("counts a folder inside the Hiring folder as inside Core too", async () => {
+    pages(coreRoot, page("hroot", { parentPageId: "croot", processType: "HiringCycle", processId: "hiring" }), page("f", { parentPageId: "hroot" }));
+    expect(await isUnderRoot("f", singletonSlot("Core", "Agreements"))).toBe(true);
+    expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(true);
   });
 
   it("stops on a cyclic chain", async () => {
@@ -223,8 +235,8 @@ describe("setReceiver", () => {
   });
 
   it("rejects a Root", async () => {
-    pages(hiringRoot);
-    await expect(setReceiver(slot, "hroot", "u1")).rejects.toThrow(/root/i);
+    pages(coreRoot);
+    await expect(setReceiver(slot, "croot", "u1")).rejects.toThrow(/root/i);
     expect(m.$transaction).not.toHaveBeenCalled();
   });
 
@@ -379,9 +391,18 @@ describe("resolveFilingFolder", () => {
     expect(ensureRoot).not.toHaveBeenCalled();
   });
 
+  it("falls back to the Hiring folder, not a root, for hiring slots", async () => {
+    vi.mocked(ensureHiringFolder).mockResolvedValue("hiring-folder");
+    expect(await resolveFilingFolder(singletonSlot("HiringCycle", "HiringForms"), "u1")).toEqual({
+      folderId: "hiring-folder",
+      viaReceiver: false,
+    });
+    expect(ensureHiringFolder).toHaveBeenCalledWith("u1");
+    expect(ensureRoot).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["Core", "Agreements", "core"],
-    ["HiringCycle", "HiringForms", "hiring"],
     ["Mentorship", "MentorNotebooks", "mentorship"],
   ] as const)("falls back to the %s root", async (processType, folderType, key) => {
     vi.mocked(ensureRoot).mockResolvedValue("root-id");

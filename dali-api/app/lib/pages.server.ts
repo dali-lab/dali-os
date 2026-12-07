@@ -110,10 +110,14 @@ export async function createLabMeetingPage(input: {
   // is the only thing granting access, rather than leaving a lab-wide link on a
   // page the ancestry walk happens to lock down.
   restricted?: boolean;
+  /** The workspace to file in; Core pages are always Restricted. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
+  const workspaceType = input.workspace ?? "Lab";
+  const restricted = input.restricted || workspaceType === "Core";
   const last = await prisma.page.findFirst({
-    where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+    where: { workspaceType, workspaceId: null, parentPageId },
     orderBy: { position: "desc" },
     select: { position: true },
   });
@@ -121,7 +125,7 @@ export async function createLabMeetingPage(input: {
 
   return withLiveDeck(input.kind, input.createdById, createPage({
     data: {
-      workspaceType: "Lab",
+      workspaceType,
       workspaceId: null,
       title: input.title,
       kind: input.kind ?? "FreeForm",
@@ -132,8 +136,8 @@ export async function createLabMeetingPage(input: {
       meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
       meetingWhiteboardId: input.meetingWhiteboardId ?? null,
       notebookKey: input.notebookKey ?? null,
-      linkAccess: input.restricted ? "Restricted" : "LabMembers",
-      linkPermission: input.restricted ? "View" : "Edit",
+      linkAccess: restricted ? "Restricted" : "LabMembers",
+      linkPermission: restricted ? "View" : "Edit",
     },
     actor: memberActor(input.createdById),
   }));
@@ -142,7 +146,7 @@ export async function createLabMeetingPage(input: {
 // ─── Meeting notebooks ───────────────────────────────────────────────────────
 
 export type MeetingNotebookDestination = {
-  workspaceType: "Lab" | "Project";
+  workspaceType: "Lab" | "Project" | "Core";
   workspaceId: string | null;
   /** The folder a new notebook is filed in. */
   parentPageId: string | null;
@@ -183,7 +187,11 @@ export async function ensureMeetingNotebook(
     const page =
       input.workspaceType === "Project" && input.workspaceId
         ? await createProjectPage({ projectId: input.workspaceId, ...fields })
-        : await createLabMeetingPage({ ...fields, restricted: input.restricted });
+        : await createLabMeetingPage({
+            ...fields,
+            restricted: input.restricted,
+            ...(input.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
+          });
     return { id: page.id, created: true };
   } catch (err) {
     // Two notes for the same notebook created at once: the unique key lets one
@@ -394,18 +402,21 @@ export async function createLabPage(input: {
    *  created inside a scoped drive (e.g. Core), so the scope governs access and
    *  the "everyone in the lab" link grant doesn't silently widen them. */
   restricted?: boolean;
+  /** The workspace to file in; a top-level Core page is Restricted by the space default. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
-  return withLiveDeck(input.kind, input.createdById, inSiblingScope("Lab", null, parentPageId, async (tx) => {
+  const workspaceType = input.workspace ?? "Lab";
+  return withLiveDeck(input.kind, input.createdById, inSiblingScope(workspaceType, null, parentPageId, async (tx) => {
     const title = await uniqueTitle({
-      workspaceType: "Lab",
+      workspaceType,
       workspaceId: null,
       parentPageId,
       kind: input.kind ?? "FreeForm",
       title: input.title,
     });
     const last = await tx.page.findFirst({
-      where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+      where: { workspaceType, workspaceId: null, parentPageId },
       orderBy: { position: "desc" },
       select: { position: true },
     });
@@ -414,7 +425,7 @@ export async function createLabPage(input: {
     return createPage(
       {
         data: {
-          workspaceType: "Lab",
+          workspaceType,
           workspaceId: null,
           title,
           kind: input.kind ?? "FreeForm",
@@ -423,7 +434,7 @@ export async function createLabPage(input: {
           createdById: input.createdById,
           ...(input.restricted
             ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
-            : parentPageId
+            : parentPageId || workspaceType === "Core"
               ? { linkAccess: "Inherit" as const, linkPermission: "View" as const }
               : { linkAccess: "LabMembers" as const, linkPermission: "Edit" as const }),
         },

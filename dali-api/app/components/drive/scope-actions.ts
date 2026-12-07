@@ -12,13 +12,14 @@ import type { DriveScope } from "~/routes/drive.hub";
 
 export const ALREADY_THERE = "It's already there";
 
-export type ScopeKind = "mine" | "lab" | "project" | "projects-group" | "education-group";
+export type ScopeKind = "mine" | "lab" | "core" | "project" | "projects-group" | "education-group";
 
-// The Core drive is Lab-workspace pages nested under the Core root folder, so it
-// uses the same endpoints as Lab — its rootFolderId (below) handles the nesting.
+// The Core drive is the Core workspace: its rootFolderId (below) holds the top
+// level. Mentorship is Lab pages nested under its root folder.
 // "projects" and "education" are the new synthetic parent scopes (flag ON).
 export function scopeKindOf(id: string): ScopeKind {
   if (id === "mine") return "mine";
+  if (id === "core") return "core";
   if (id === "lab" || isProcessRootSpace(id)) return "lab";
   if (isProjectsSpace(id)) return "projects-group";
   if (id === "education") return "education-group";
@@ -26,7 +27,7 @@ export function scopeKindOf(id: string): ScopeKind {
 }
 
 export function isReadOnlyForAlumni(isAlumni: boolean, scopeId: string): boolean {
-  return isAlumni && scopeKindOf(scopeId) === "lab";
+  return isAlumni && (scopeKindOf(scopeId) === "lab" || scopeKindOf(scopeId) === "core");
 }
 
 // A scope's workspace + drive-root parent for a cross-drive move.
@@ -43,7 +44,7 @@ export function scopeDest(
   scope: DriveTreeScope,
   viewerId: string,
 ): {
-  workspaceType: "Lab" | "Project" | "Member";
+  workspaceType: "Lab" | "Core" | "Project" | "Member";
   workspaceId: string | null;
   root: string | null;
 } {
@@ -52,7 +53,7 @@ export function scopeDest(
   if (kind === "project") return { workspaceType: "Project", workspaceId: scope.id, root: scope.rootFolderId ?? null };
   // projects-group / education-group: safe no-op fallback (never a move target).
   if (kind === "projects-group" || kind === "education-group") return { workspaceType: "Lab", workspaceId: null, root: null };
-  return { workspaceType: "Lab", workspaceId: null, root: scope.rootFolderId ?? null };
+  return { workspaceType: kind === "core" ? "Core" : "Lab", workspaceId: null, root: scope.rootFolderId ?? null };
 }
 
 // A folder's own id plus every descendant folder id — so "Move to…" never
@@ -142,7 +143,7 @@ export function groupRootBlock(scope: Pick<DriveTreeScope, "id" | "items">, fold
 
 export type FormPlacement = {
   folderPageId: string | null;
-  workspaceType?: "Lab" | "Project" | "Member";
+  workspaceType?: "Lab" | "Core" | "Project" | "Member";
   workspaceId?: string;
 };
 
@@ -160,7 +161,7 @@ export function formPlacement(scope: DriveTreeScope, folderId: string | null): F
       ? { folderPageId: realFolder, workspaceType: "Project", workspaceId }
       : { folderPageId: realFolder };
   }
-  return { folderPageId, workspaceType: "Lab" };
+  return { folderPageId, workspaceType: kind === "core" ? "Core" : "Lab" };
 }
 
 export type CreatedPage = { id: string; title?: string } | { error: string | undefined };
@@ -365,8 +366,8 @@ export function makeScopeActions({
       const destNode = target ? scope.items.find((it) => it.id === target) : null;
       parent = destNode?.parentFolderId === null ? null : (target ?? null);
       destDrive = { workspaceType: kind === "projects-group" ? "Project" : "EducationOffering", workspaceId: wsId };
-    } else if (kind === "lab") {
-      destDrive = { workspaceType: "Lab", workspaceId: null };
+    } else if (kind === "lab" || kind === "core") {
+      destDrive = { workspaceType: kind === "core" ? "Core" : "Lab", workspaceId: null };
     } else if (kind === "project") {
       destDrive = { workspaceType: "Project", workspaceId: scope.id };
     }

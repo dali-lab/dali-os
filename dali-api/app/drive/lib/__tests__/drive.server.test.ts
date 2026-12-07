@@ -85,9 +85,14 @@ describe("loadDriveScope — Lab scope", () => {
         where: expect.objectContaining({ workspaceType: "Lab", archivedAt: null }),
       }),
     );
-    // Must NOT include a projectId filter that could leak project-scoped files.
     const callArg = mockPrisma.projectFile.findMany.mock.calls[0][0];
-    expect(callArg.where).not.toHaveProperty("projectId");
+    expect(callArg.where).toMatchObject({ projectId: null });
+  });
+
+  it("never loads agreements or rubrics, even for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.some((i) => i.type === "agreement" || i.type === "rubric")).toBe(false);
   });
 
   it("places the file at its folderPageId as parentFolderId", async () => {
@@ -155,6 +160,68 @@ const pageRow = (over: Record<string, unknown>) => ({
   scopeGroupId: null,
   scopePermission: null,
   ...over,
+});
+
+describe("loadDriveScope — Core scope", () => {
+  const agreementRows = [{ id: "ag1", name: "NDA", folderPageId: "fold", updatedAt: new Date(), gateScope: "None" }];
+  const rubricRows = [{ id: "ru1", name: "Rubric", folderPageId: "fold", updatedAt: new Date() }];
+  const db = prisma as unknown as {
+    signingDocument: { findMany: ReturnType<typeof vi.fn> };
+    rubric: { findMany: ReturnType<typeof vi.fn> };
+  };
+
+  beforeEach(() => {
+    db.signingDocument.findMany.mockResolvedValue(agreementRows);
+    db.rubric.findMany.mockResolvedValue(rubricRows);
+  });
+
+  afterEach(() => {
+    db.signingDocument.findMany.mockResolvedValue([]);
+    db.rubric.findMany.mockResolvedValue([]);
+  });
+
+  it("queries pages and files in the Core workspace only", async () => {
+    await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(mockPrisma.page.findMany.mock.calls[0][0].where).toMatchObject({ workspaceType: "Core", workspaceId: null });
+    expect(mockPrisma.projectFile.findMany.mock.calls[0][0].where).toMatchObject({
+      workspaceType: "Core",
+      projectId: null,
+      archivedAt: null,
+    });
+  });
+
+  it("lists agreements and rubrics for Core viewers, with a can that lets them move but not delete", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(items.find((i) => i.id === "ag1")).toMatchObject({ type: "agreement", can: { edit: true, organize: true, delete: false, share: false } });
+    expect(items.find((i) => i.id === "ru1")?.type).toBe("rubric");
+  });
+
+  it("lists no agreements or rubrics for a viewer who is not Core", async () => {
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(items.some((i) => i.type === "agreement" || i.type === "rubric")).toBe(false);
+    expect(db.signingDocument.findMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a top-level Core file from a viewer who is not Core, and shows it to Core", async () => {
+    mockPrisma.projectFile.findMany.mockResolvedValue([{ id: "loose", title: "Loose", folderPageId: null, updatedAt: new Date() }]);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).some((i) => i.id === "loose")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).some((i) => i.id === "loose")).toBe(true);
+  });
+
+  it("gives each Core page a can from its own access result, read-only for alumni", async () => {
+    const row = {
+      id: "pg", title: "Page", kind: "FreeForm", parentPageId: null, iconEmoji: null, folderType: null, updatedAt: new Date(),
+      workspaceType: "Core", workspaceId: null, archivedAt: null, createdById: "other", partnerVisible: false, profileVisible: false,
+      labListing: null, linkAccess: "Restricted", linkPermission: "View", scopeKind: null, scopeGroupId: null, scopePermission: null,
+    };
+    mockPrisma.page.findMany.mockResolvedValue([row]);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(true);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(false);
+  });
 });
 
 describe("loadDriveScope — notebooks", () => {

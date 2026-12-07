@@ -13,7 +13,7 @@ import { listNotebooks } from "~/calendar/lib/notebook-listing.server";
 
 const BodySchema = z.object({
   title: z.string().trim().min(1).max(200),
-  workspaceType: z.enum(["Lab", "Project"]),
+  workspaceType: z.enum(["Lab", "Core", "Project"]),
   workspaceId: z.string().min(1).nullable().optional(),
   parentPageId: z.string().min(1).nullable().optional(),
   templatePageId: z.string().min(1).nullable().optional(),

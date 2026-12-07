@@ -2,9 +2,9 @@ import { describe, it, expect } from "vitest";
 import { resolveGeneralAccess, spaceDefaultAccess } from "../general-access";
 
 describe("spaceDefaultAccess", () => {
-  it("is lab-wide edit in the Lab and Restricted everywhere else", () => {
+  it("is lab-wide edit in the Lab and Restricted everywhere else, Core included", () => {
     expect(spaceDefaultAccess("Lab")).toEqual({ linkAccess: "LabMembers", linkPermission: "Edit" });
-    for (const ws of ["Project", "EducationOffering", "Member", null, undefined]) {
+    for (const ws of ["Core", "Project", "EducationOffering", "Member", null, undefined]) {
       expect(spaceDefaultAccess(ws)).toEqual({ linkAccess: "Restricted", linkPermission: "View" });
     }
   });

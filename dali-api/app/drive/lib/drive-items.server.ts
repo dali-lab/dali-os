@@ -17,6 +17,8 @@ import {
   type ChainRow,
 } from "~/drive/lib/page-ancestry.server";
 import {
+  isHiringFolder,
+  HIRING_FOLDER_DELETE_ERROR,
   isRoot,
   nearestRoot,
   rootBoundMoveError,
@@ -26,6 +28,7 @@ import {
   CLEARED_FOLDER_TYPE,
 } from "~/drive/lib/drive-roots";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
+import { findRoot } from "~/drive/lib/drive-roots.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
@@ -79,7 +82,8 @@ export type ItemMoved = {
 export type MoveResult = ItemMoved | Failure;
 
 export const MEMBER_DEST_ERROR = "Nothing can be moved into My Drive";
-const ARTIFACT_HOME_ERROR = "Agreements and rubrics only live in the Lab drive";
+const ARTIFACT_HOME_ERROR = "Agreements and rubrics only live in the Core drive";
+const CORE_DRIVE: Drive = { workspaceType: "Core", workspaceId: null };
 
 function fail(status: number, error: string): Failure {
   return { ok: false, status, error };
@@ -119,12 +123,19 @@ function fileScopeData(dest: Drive): Prisma.ProjectFileUncheckedUpdateManyInput 
 }
 
 function validDriveShape(d: Drive): boolean {
-  return d.workspaceType === "Lab" ? d.workspaceId === null : d.workspaceId !== null;
+  return d.workspaceType === "Lab" || d.workspaceType === "Core" ? d.workspaceId === null : d.workspaceId !== null;
+}
+
+/** A top-level move or create in the Core drive lands in the Core root, which holds everything in that drive. */
+async function inCoreRoot(target: MoveTarget, current: Drive): Promise<MoveTarget> {
+  if (target.folderId || (target.drive ?? current).workspaceType !== "Core") return target;
+  return { ...target, folderId: await findRoot("core") };
 }
 
 async function canEditDrive(userId: string, dest: Drive, request?: Request): Promise<boolean> {
   if (dest.workspaceType === "Member") return dest.workspaceId === userId;
   if (dest.workspaceType === "Lab") return isLabMemberOrAlum(userId, request);
+  if (dest.workspaceType === "Core") return isCore(userId, request);
   if (dest.workspaceType === "EducationOffering") return isOfferingManager(userId, dest.workspaceId!);
   return (await isCore(userId, request)) || (await isProjectMember(userId, dest.workspaceId!));
 }
@@ -208,6 +219,8 @@ async function movePageItem({
       workspaceId: true,
       kind: true,
       folderType: true,
+      processType: true,
+      processId: true,
       archivedAt: true,
       createdById: true,
       partnerVisible: true,
@@ -218,7 +231,7 @@ async function movePageItem({
     },
   });
   const sourceShapeOk =
-    page?.workspaceType === "Lab"
+    page?.workspaceType === "Lab" || page?.workspaceType === "Core"
       ? page.workspaceId === null
       : (page?.workspaceType === "Project" ||
           page?.workspaceType === "EducationOffering" ||
@@ -239,7 +252,7 @@ async function movePageItem({
   };
   const resolvedTarget = await resolveTarget(targetInput);
   if ("ok" in resolvedTarget) return resolvedTarget;
-  const body = resolvedTarget;
+  const body = await inCoreRoot(resolvedTarget, driveOf(page));
 
   if (page.parent?.kind === "Notebook" && page.parent.archivedAt === null && body.folderId !== page.parent.id) {
     try {
@@ -265,7 +278,7 @@ async function movePageItem({
   if (!isForm && !sameWorkspace && !caps!.share) {
     return fail(403, "You can't move this document");
   }
-  if (page.folderType && !sameWorkspace) return fail(400, SYSTEM_FOLDER_MOVE_ERROR);
+  if ((page.folderType || isHiringFolder(page)) && !sameWorkspace) return fail(400, SYSTEM_FOLDER_MOVE_ERROR);
 
   const needsFiles = !sameWorkspace && page.kind === "Folder";
   const subtreePending: Promise<{ ids: string[]; height: number }> =
@@ -300,7 +313,7 @@ async function movePageItem({
     folderIdsPending,
     sourceChainPending,
     body.folderId ? getPageAccess(userId, body.folderId, request) : Promise.resolve(null),
-    !sameWorkspace && page.workspaceType === "Lab"
+    !sameWorkspace && page.workspaceType === "Core"
       ? folderIdsPending.then(countHeldArtifacts)
       : Promise.resolve(0),
     needsFiles ? folderIdsPending.then(findFilesInFolders) : Promise.resolve([] as string[]),
@@ -335,7 +348,7 @@ async function movePageItem({
     }
   }
   if (heldArtifacts > 0) {
-    return fail(400, "This folder holds agreements or rubrics, which only live in the Lab drive. Move them out first.");
+    return fail(400, "This folder holds agreements or rubrics, which only live in the Core drive. Move them out first.");
   }
 
   let parentPageId: string | null = null;
@@ -529,9 +542,10 @@ async function moveFileItem({
   if (!file || file.archivedAt !== null) return fail(404, "File not found");
   if (!(await canEditFile(userId, file, request))) return fail(403, "You can't move this file");
 
-  const resolvedTarget = await resolveTarget(targetInput);
-  if ("ok" in resolvedTarget) return resolvedTarget;
+  const targetOrFailure = await resolveTarget(targetInput);
+  if ("ok" in targetOrFailure) return targetOrFailure;
   const current = fileDrive(file);
+  const resolvedTarget = await inCoreRoot(targetOrFailure, current);
   const resolved = await resolveDestination(resolvedTarget, current);
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
@@ -631,10 +645,10 @@ async function moveArtifactItem({
   const resolvedTarget = await resolveTarget(targetInput);
   if ("ok" in resolvedTarget) return resolvedTarget;
   if (resolvedTarget.folderId === null) return fail(400, "Pick a folder to move this into");
-  const resolved = await resolveDestination(resolvedTarget, { workspaceType: "Lab", workspaceId: null });
+  const resolved = await resolveDestination(resolvedTarget, CORE_DRIVE);
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
-  if (dest.workspaceType !== "Lab") return fail(400, ARTIFACT_HOME_ERROR);
+  if (dest.workspaceType !== "Core") return fail(400, ARTIFACT_HOME_ERROR);
   const folder = chain[0];
   if (folder.kind !== "Folder") return fail(404, "Destination folder not found");
   if (!(await getPageAccess(userId, folder.id, request)).canEdit) {
@@ -656,11 +670,11 @@ async function moveArtifactItem({
     metadata: { itemType: artifact, destFolderPageId: folder.id },
     request,
   });
-  const from: MovedFrom = { workspaceType: "Lab", workspaceId: null, parentPageId: row.folderPageId };
+  const from: MovedFrom = { ...CORE_DRIVE, parentPageId: row.folderPageId };
   return {
     ok: true,
     from,
-    to: { workspaceType: "Lab", workspaceId: null, parentPageId: folder.id },
+    to: { ...CORE_DRIVE, parentPageId: folder.id },
     workspaceChanged: false,
     renamedTo: null,
     descendants: 0,
@@ -732,6 +746,8 @@ async function trashPageItem({
       workspaceId: true,
       parentPageId: true,
       folderType: true,
+      processType: true,
+      processId: true,
       archivedAt: true,
       parent: { select: { id: true, kind: true } },
     },
@@ -744,6 +760,7 @@ async function trashPageItem({
     : (await pageCapabilities(userId, page, request)).delete;
   if (!allowed) return fail(isForm ? 403 : 404, isForm ? "You can't remove this form" : "Document not found");
   if (isRoot(page)) return fail(400, ROOT_DELETE_ERROR);
+  if (isHiringFolder(page)) return fail(400, HIRING_FOLDER_DELETE_ERROR);
   if (page.archivedAt !== null) return { ok: true, alreadyInTrash: true, archivedDescendants: 0, archivedFiles: 0 };
 
   if (isForm) {
@@ -970,9 +987,10 @@ export async function createItem(
   if (!title) return fail(400, "Title is required");
 
   if (!args.folderId && !args.drive) return fail(400, GROUP_ROOT_ERROR);
+  const fallbackDrive = args.drive ?? { workspaceType: "Lab" as const, workspaceId: null };
   const resolved = await resolveDestination(
-    { folderId: args.folderId, drive: args.drive },
-    args.drive ?? { workspaceType: "Lab", workspaceId: null },
+    await inCoreRoot({ folderId: args.folderId, drive: args.drive }, fallbackDrive),
+    fallbackDrive,
   );
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
@@ -1012,6 +1030,8 @@ export async function createItem(
         parentPageId,
       })
     ).id;
+  } else if (dest.workspaceType === "Core") {
+    id = (await createLabPage({ title, createdById: userId, kind, parentPageId, workspace: "Core" })).id;
   } else if (dest.workspaceType === "Project") {
     id = (await createProjectPage({ projectId: dest.workspaceId!, title, createdById: userId, kind, parentPageId })).id;
   } else if (dest.workspaceType === "Member") {
@@ -1034,7 +1054,7 @@ async function prepareFileDestination(
   const { userId, request, drive } = args;
   const title = args.title.trim();
   if (!title) return fail(400, "Title is required");
-  const resolved = await resolveDestination({ folderId: args.folderId, drive }, drive);
+  const resolved = await resolveDestination(await inCoreRoot({ folderId: args.folderId, drive }, drive), drive);
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
 

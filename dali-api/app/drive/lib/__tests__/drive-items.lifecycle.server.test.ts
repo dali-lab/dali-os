@@ -45,6 +45,7 @@ vi.mock("~/lib/pages.server", () => ({
   createProjectPage: vi.fn(),
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
+vi.mock("~/drive/lib/drive-roots.server", () => ({ findRoot: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/item-access.server", () => ({ pageCapabilities: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ addToNotebook: vi.fn(), loadManageableNotebook: vi.fn() }));
@@ -71,6 +72,7 @@ import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadAncestorChain, type ChainRow } from "~/drive/lib/page-ancestry.server";
+import { findRoot } from "~/drive/lib/drive-roots.server";
 import { createItem, renameItem, restoreItem, trashItem } from "~/drive/lib/drive-items.server";
 
 const m = prisma as any;
@@ -127,6 +129,27 @@ beforeEach(() => {
   vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0, archivedFiles: 0 });
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
   vi.mocked(loadAncestorChain).mockResolvedValue([]);
+});
+
+describe("trashItem: protected folders", () => {
+  it("refuses to delete the Hiring folder, which hiring files into", async () => {
+    m.page.findUnique.mockResolvedValue(
+      page({ kind: "Folder", workspaceType: "Core", processType: "HiringCycle", processId: "hiring" }),
+    );
+    expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toEqual({
+      ok: false,
+      status: 400,
+      error: "The Hiring folder can't be deleted",
+    });
+    expect(trashPage).not.toHaveBeenCalled();
+  });
+
+  it("refuses to delete the Core root, and still trashes an ordinary Core folder", async () => {
+    m.page.findUnique.mockResolvedValue(page({ kind: "Folder", workspaceType: "Core", folderType: "Root" }));
+    expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ ok: false, status: 400 });
+    m.page.findUnique.mockResolvedValue(page({ kind: "Folder", workspaceType: "Core" }));
+    expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
+  });
 });
 
 describe("trashItem: folders", () => {
@@ -506,6 +529,44 @@ describe("createItem", () => {
     );
     expect(await create({ folderId: "f" })).toMatchObject({ status: 400, error: "Folder is too deeply nested" });
     expect(createLabPage).not.toHaveBeenCalled();
+  });
+
+  describe("in the Core drive", () => {
+    beforeEach(() => {
+      vi.mocked(findRoot).mockResolvedValue("core-root");
+      vi.mocked(loadAncestorChain).mockResolvedValue([row("core-root", { workspaceType: "Core", folderType: "Root" })]);
+    });
+
+    it("creates at the Core top level inside the Core root, in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      expect(await create({ drive: { workspaceType: "Core", workspaceId: null } })).toMatchObject({ ok: true, id: "new" });
+      expect(createLabPage).toHaveBeenCalledWith(
+        expect.objectContaining({ parentPageId: "core-root", workspace: "Core", title: "Untitled" }),
+      );
+    });
+
+    it("takes the Core workspace from a Core folder", async () => {
+      vi.mocked(loadAncestorChain).mockResolvedValue([row("hiring", { workspaceType: "Core" })]);
+      vi.mocked(isCore).mockResolvedValue(true);
+      await create({ folderId: "hiring" });
+      expect(createLabPage).toHaveBeenCalledWith(expect.objectContaining({ parentPageId: "hiring", workspace: "Core" }));
+    });
+
+    it("refuses someone who cannot edit the Core root, and creates nothing", async () => {
+      vi.mocked(getPageAccess).mockResolvedValue(view);
+      expect(await create({ drive: { workspaceType: "Core", workspaceId: null } })).toMatchObject({ ok: false, status: 403 });
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
+    it("creates a form in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      await create({ kind: "Form", drive: { workspaceType: "Core", workspaceId: null }, title: "Intake" });
+      expect(createForm).toHaveBeenCalledWith(
+        expect.objectContaining({ folderPageId: "core-root", workspace: { workspaceType: "Core", workspaceId: null } }),
+        { id: true },
+        { request: undefined },
+      );
+    });
   });
 
   it("keeps alumni out of the lab Drive", async () => {

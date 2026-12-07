@@ -539,16 +539,28 @@ describe("favoritePageWorkspaces", () => {
     expect(await favoritePageWorkspaces(USER)).toEqual({
       member: true,
       lab: false,
+      core: false,
       projects: new Set(["p1"]),
       offerings: new Set(["o1"]),
     });
     expect(mockPrisma.page.findMany.mock.calls.at(-1)![0].where).toEqual({ id: { in: ["a", "b", "c", "d"] } });
   });
 
+  it("flags a favorite that lives in Core apart from Lab", async () => {
+    mockPrisma.userFavorite.findMany.mockResolvedValue([{ pageId: "a" }, { pageId: "b" }]);
+    mockPrisma.page.findMany.mockResolvedValue([
+      { workspaceType: "Core", workspaceId: null },
+      { workspaceType: "Lab", workspaceId: null },
+    ]);
+    expect(await favoritePageWorkspaces(USER)).toMatchObject({ core: true, lab: true });
+    mockPrisma.page.findMany.mockResolvedValue([{ workspaceType: "Core", workspaceId: null }]);
+    expect(await favoritePageWorkspaces(USER)).toMatchObject({ core: true, lab: false });
+  });
+
   it("asks nothing about pages when there are no favorites", async () => {
     mockPrisma.userFavorite.findMany.mockResolvedValue([]);
     mockPrisma.page.findMany.mockClear();
-    expect(await favoritePageWorkspaces(USER)).toEqual({ member: false, lab: false, projects: new Set(), offerings: new Set() });
+    expect(await favoritePageWorkspaces(USER)).toEqual({ member: false, lab: false, core: false, projects: new Set(), offerings: new Set() });
     expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
   });
 });
