@@ -5,8 +5,11 @@ const m = vi.hoisted(() => ({
   getUserRoles: vi.fn(),
   canEditProject: vi.fn(),
   canManageSharing: vi.fn(),
+  isReadOnlySpace: vi.fn(),
+  projectSpaceState: vi.fn(),
 }));
 
+vi.mock("~/lib/space-access.server", () => ({ isReadOnlySpace: m.isReadOnlySpace, projectSpaceState: m.projectSpaceState }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: m.getPageAccess }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
 vi.mock("~/lib/project-access.server", () => ({ canEditProject: m.canEditProject }));
@@ -24,6 +27,8 @@ beforeEach(() => {
   m.getUserRoles.mockResolvedValue({ isAlumni: false });
   m.canEditProject.mockResolvedValue(false);
   m.canManageSharing.mockResolvedValue(false);
+  m.isReadOnlySpace.mockResolvedValue(false);
+  m.projectSpaceState.mockResolvedValue({ archived: false, earlierOnly: false, pastReader: false });
 });
 
 describe("pageCapabilities", () => {
@@ -104,5 +109,43 @@ describe("pageCapabilities", () => {
     m.getPageAccess.mockResolvedValue(viewer);
     await pageCapabilities("u1", lab);
     expect(m.canEditProject).not.toHaveBeenCalled();
+  });
+});
+
+describe("pageCapabilities in ended and earlier-term spaces", () => {
+  it("is view-only in an ended space even for an editor with sharing rights", async () => {
+    m.isReadOnlySpace.mockResolvedValue(true);
+    m.getPageAccess.mockResolvedValue(editor);
+    m.canManageSharing.mockResolvedValue(true);
+    expect(await pageCapabilities("u1", project, undefined, { withShare: true })).toEqual({
+      view: true,
+      edit: false,
+      organize: false,
+      delete: false,
+      share: false,
+    });
+  });
+
+  it("does not hand edit back to a non-Core project editor in an ended space", async () => {
+    m.isReadOnlySpace.mockResolvedValue(true);
+    m.getPageAccess.mockResolvedValue(viewer);
+    m.canEditProject.mockResolvedValue(true);
+    expect((await pageCapabilities("u1", project)).edit).toBe(false);
+    expect(m.canEditProject).not.toHaveBeenCalled();
+  });
+
+  it("leaves Core with full capabilities in an ended space", async () => {
+    m.isReadOnlySpace.mockResolvedValue(true);
+    m.getUserRoles.mockResolvedValue({ isAlumni: false, isCore: true });
+    m.getPageAccess.mockResolvedValue(editor);
+    m.canManageSharing.mockResolvedValue(true);
+    expect(await pageCapabilities("core", project, undefined, { withShare: true })).toEqual({ view: true, edit: true, organize: true, delete: true, share: true });
+  });
+
+  it("does not hand edit back to someone who was only on an earlier term", async () => {
+    m.projectSpaceState.mockResolvedValue({ archived: false, earlierOnly: true, pastReader: true });
+    m.getPageAccess.mockResolvedValue(viewer);
+    m.canEditProject.mockResolvedValue(true);
+    expect((await pageCapabilities("u1", project)).edit).toBe(false);
   });
 });

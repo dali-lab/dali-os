@@ -4,6 +4,7 @@ import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { canEditFile } from "~/lib/fileAccess.server";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { emitPageMoved } from "~/drive/lib/page-moved.server";
@@ -30,7 +31,11 @@ import {
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
 import { findRoot } from "~/drive/lib/drive-roots.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { canViewFile } from "~/lib/fileAccess.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { copyPageContent } from "~/drive/lib/page-copy.server";
+import { copyObject, isS3Configured } from "~/lib/s3.server";
 import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import {
   createFileWithVersion,
@@ -136,8 +141,14 @@ async function canEditDrive(userId: string, dest: Drive, request?: Request): Pro
   if (dest.workspaceType === "Member") return dest.workspaceId === userId;
   if (dest.workspaceType === "Lab") return isLabMemberOrAlum(userId, request);
   if (dest.workspaceType === "Core") return isCore(userId, request);
-  if (dest.workspaceType === "EducationOffering") return isOfferingManager(userId, dest.workspaceId!);
-  return (await isCore(userId, request)) || (await isProjectMember(userId, dest.workspaceId!));
+  if (dest.workspaceType === "EducationOffering") {
+    if ((await offeringSpaceState(userId, dest.workspaceId!, request)).archived && !(await isCore(userId, request))) return false;
+    return isOfferingManager(userId, dest.workspaceId!);
+  }
+  const space = await projectSpaceState(userId, dest.workspaceId!, request);
+  if (await isCore(userId, request)) return true;
+  if (space.archived) return false;
+  return !space.earlierOnly && (await isProjectMember(userId, dest.workspaceId!));
 }
 
 type Resolved = { ok: true; dest: Drive; chain: ChainRow[] };
@@ -1107,4 +1118,182 @@ export async function createFileItem(
     version: args.version,
   });
   return { ok: true, id: created.id, title };
+}
+
+// ── Copy ─────────────────────────────────────────────────────────────────────
+
+const COPYABLE_KINDS = new Set(["Folder", "FreeForm", "Whiteboard", "Slides"]);
+
+export type ItemCopied = {
+  ok: true;
+  id: string;
+  title: string;
+  to: Drive & { folderId: string | null };
+  pages: number;
+  files: number;
+  /** Items left behind because their kind can't be copied. */
+  skipped: number;
+};
+
+type CopyRow = { id: string; title: string; kind: string; parentPageId: string | null; iconEmoji: string | null; coverImageUrl: string | null; position: number };
+
+async function resolveCopyDestination(
+  userId: string,
+  target: Pick<MoveTarget, "folderId" | "drive">,
+  request?: Request,
+): Promise<{ ok: true; dest: Drive; folderId: string | null; depth: number } | Failure> {
+  const chain = target.folderId ? await loadAncestorChain(target.folderId) : [];
+  const folder = chain[0];
+  if (target.folderId && (!folder || folder.archivedAt !== null)) return fail(404, "Folder not found");
+  const dest = folder ? driveOf(folder) : (target.drive ?? null);
+  if (!dest || !validDriveShape(dest)) return fail(400, GROUP_ROOT_ERROR);
+  if (target.drive && !sameDrive(target.drive, dest)) return fail(400, "That folder isn't in that drive");
+  if (dest.workspaceType === "Member" && dest.workspaceId !== userId) return fail(403, "You can't add to that drive");
+  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).isAlumni) return fail(403, "Alumni can't add to the lab Drive");
+  if (folder) {
+    if (folder.kind !== "Folder") return fail(400, "Pages can only nest inside a folder");
+    const depth = chainDepth(chain);
+    if (depth < 0 || depth >= MAX_PAGE_DEPTH) return fail(400, "Folder is too deeply nested");
+    if (!(await getPageAccess(userId, folder.id, request)).canEdit) return fail(403, "You can't put things in that folder");
+    return { ok: true, dest, folderId: folder.id, depth };
+  }
+  if (!(await canEditDrive(userId, dest, request))) return fail(403, "You can't add to that drive");
+  return { ok: true, dest, folderId: await (dest.workspaceType === "Core" ? findRoot("core") : null), depth: -1 };
+}
+
+/** The pages under `rootId` the viewer can see, parents before children, and how many levels deep they go. */
+async function collectCopyTree(userId: string, rootId: string, request?: Request) {
+  const rows: CopyRow[] = [];
+  let frontier = [rootId];
+  let levels = 0;
+  let skipped = 0;
+  for (let level = 0; level < MAX_PAGE_DEPTH && frontier.length > 0; level++) {
+    const children = await prisma.page.findMany({
+      where: { parentPageId: { in: frontier }, archivedAt: null },
+      orderBy: { position: "asc" },
+      select: { ...PAGE_ACCESS_SELECT, title: true, kind: true, iconEmoji: true, coverImageUrl: true, position: true },
+    });
+    const access = await getPageAccessBulk(userId, children, request);
+    const visible = children.filter((c) => access.get(c.id)?.canView);
+    const copyable = visible.filter((c) => COPYABLE_KINDS.has(c.kind));
+    skipped += visible.length - copyable.length;
+    rows.push(...copyable);
+    frontier = copyable.filter((c) => c.kind === "Folder").map((c) => c.id);
+    if (copyable.length > 0) levels = level + 1;
+  }
+  return { rows, levels, skipped };
+}
+
+async function copyFileInto(args: {
+  userId: string;
+  request?: Request;
+  fileId: string;
+  title: string;
+  dest: Drive;
+  folderId: string | null;
+}): Promise<string | null> {
+  const source = await prisma.projectFile.findUnique({
+    where: { id: args.fileId },
+    select: { currentVersion: { select: { s3Key: true, fileName: true, contentType: true, sizeBytes: true } } },
+  });
+  const version = source?.currentVersion;
+  if (!version) return null;
+  const s3Key = isS3Configured() ? `uploads/${crypto.randomUUID()}/${version.fileName}` : version.s3Key;
+  if (s3Key !== version.s3Key) await copyObject(version.s3Key, s3Key);
+  const { dest } = args;
+  const created = await createFileWithVersion({
+    actorId: args.userId,
+    request: args.request,
+    file:
+      dest.workspaceType === "Project"
+        ? { projectId: dest.workspaceId, title: args.title, folderPageId: args.folderId }
+        : { title: args.title, workspaceType: dest.workspaceType, workspaceId: dest.workspaceId, folderPageId: args.folderId },
+    version: { s3Key, fileName: version.fileName, contentType: version.contentType, sizeBytes: version.sizeBytes },
+  });
+  return created.id;
+}
+
+/**
+ * Copies a page, folder (with its live contents) or file into a folder or drive the viewer can edit.
+ * The source only has to be viewable, so read-only items can be copied out of an ended space.
+ */
+export async function copyItem(
+  args: Common & { item: DriveItemRef; target: Pick<MoveTarget, "folderId" | "drive"> },
+): Promise<ItemCopied | Failure> {
+  const { item, userId, request } = args;
+  if (item.type !== "page" && item.type !== "file") return fail(400, "That kind of item can't be copied yet");
+
+  const resolved = await resolveCopyDestination(userId, args.target, request);
+  if (!resolved.ok) return resolved;
+  const { dest, folderId, depth } = resolved;
+  const to = { ...dest, folderId };
+
+  if (item.type === "file") {
+    const file = await prisma.projectFile.findUnique({
+      where: { id: item.id },
+      select: { id: true, title: true, archivedAt: true, projectId: true, workspaceType: true, workspaceId: true, folderPageId: true, linkAccess: true, linkPermission: true },
+    });
+    if (!file || file.archivedAt !== null || !(await canViewFile(userId, file, request))) return fail(404, "File not found");
+    const title = await uniqueTitle({ ...dest, parentPageId: folderId, kind: "File", title: file.title });
+    const id = await copyFileInto({ userId, request, fileId: file.id, title, dest, folderId });
+    if (!id) return fail(404, "File not found");
+    return { ok: true, id, title, to, pages: 0, files: 1, skipped: 0 };
+  }
+
+  const source = await prisma.page.findUnique({
+    where: { id: item.id },
+    select: { ...PAGE_ACCESS_SELECT, title: true, kind: true, iconEmoji: true, coverImageUrl: true, position: true },
+  });
+  if (!source || source.archivedAt !== null || !(await getPageAccess(userId, source, request)).canView) return fail(404, "Document not found");
+  if (!COPYABLE_KINDS.has(source.kind)) return fail(400, "That kind of item can't be copied yet");
+
+  const tree = source.kind === "Folder" ? await collectCopyTree(userId, source.id, request) : { rows: [], levels: 0, skipped: 0 };
+  if (depth >= 0 && depth + 1 + tree.levels > MAX_PAGE_DEPTH) return fail(400, "Folder is too deeply nested");
+
+  const title = await uniqueTitle({ ...dest, parentPageId: folderId, kind: source.kind, title: source.title });
+  const last = await prisma.page.findFirst({
+    where: { workspaceType: dest.workspaceType, workspaceId: dest.workspaceId, parentPageId: folderId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  const actor = memberActor(userId);
+  const make = async (row: CopyRow, parentPageId: string | null, name: string, position: number) => {
+    const created = await createPage({
+      data: {
+        workspaceType: dest.workspaceType,
+        workspaceId: dest.workspaceId,
+        parentPageId,
+        title: name,
+        kind: row.kind as never,
+        iconEmoji: row.iconEmoji,
+        coverImageUrl: row.coverImageUrl,
+        position,
+        createdById: userId,
+        isTemplate: false,
+      },
+      actor,
+      request,
+    });
+    await copyPageContent(row, created.id, userId);
+    return created.id;
+  };
+
+  const rootId = await make(source, folderId, title, last ? last.position + 1 : 0);
+  const newIds = new Map<string, string>([[source.id, rootId]]);
+  let files = 0;
+  for (const row of tree.rows) {
+    newIds.set(row.id, await make(row, newIds.get(row.parentPageId!) ?? rootId, row.title, row.position));
+  }
+  if (source.kind === "Folder") {
+    const sourceFiles = await prisma.projectFile.findMany({
+      where: { folderPageId: { in: [...newIds.keys()] }, archivedAt: null },
+      select: { id: true, title: true, folderPageId: true, projectId: true, workspaceType: true, workspaceId: true, linkAccess: true, linkPermission: true },
+    });
+    for (const file of sourceFiles) {
+      if (!(await canViewFile(userId, file, request))) continue;
+      const copied = await copyFileInto({ userId, request, fileId: file.id, title: file.title, dest, folderId: newIds.get(file.folderPageId!)! });
+      if (copied) files += 1;
+    }
+  }
+  return { ok: true, id: rootId, title, to, pages: newIds.size, files, skipped: tree.skipped };
 }

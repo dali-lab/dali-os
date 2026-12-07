@@ -33,6 +33,7 @@
       "description": "Files, documents, forms, slides and signing.",
       "pages": [
         "drive",
+        "drive-spaces",
         "documents",
         "sharing",
         "forms",

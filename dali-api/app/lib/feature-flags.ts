@@ -86,6 +86,12 @@ export const FEATURE_FLAGS = [
       "Adds Slides to the Drive New menus: a deck of title, text, text and image, and image slides, edited in the app and presented full screen. Decks already made keep opening when this is off. Ships off.",
   },
   {
+    key: "drive-spaces",
+    label: "Drive spaces",
+    description:
+      "Reshapes Drive around spaces: a spaces column with Home, My Drive, Lab, Core, your projects and courses, Past and Trash, a Home page with your next meetings, recents and starred items, a Past page for ended projects and courses, a Who can see it column, and Copy to for read-only items. Access rules for ended projects and courses apply whether or not this is on. Ships off.",
+  },
+  {
     key: "onboarding-journeys",
     label: "Onboarding journeys",
     description:

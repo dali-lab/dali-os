@@ -8,12 +8,14 @@ export async function buildDriveScopeArgs({
   isCore,
   termId,
   request,
+  withOwners = false,
 }: {
   auth: AuthSuccess;
   isCore: boolean;
   /** The selected term; null under "All terms". */
   termId: string | null;
   request: Request;
+  withOwners?: boolean;
 }): Promise<DriveScopeArgs> {
   const viewer = { userId: auth.user.sub, isCore, termId };
   const [projects, educationWorkspaces] = await Promise.all([
@@ -28,5 +30,6 @@ export async function buildDriveScopeArgs({
     canManageAgreements: isCore,
     isCore,
     request,
+    withOwners,
   };
 }

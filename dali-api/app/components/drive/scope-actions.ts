@@ -352,7 +352,7 @@ export function makeScopeActions({
   async function performMove(
     item: DriveItem,
     destFolderId: string | null,
-    opts?: { onError?: (message: string) => void },
+    opts?: { onError?: (message: string) => void; onMoved?: (item: DriveItem, moved: MovedInfo | null) => void },
   ): Promise<boolean> {
     const target = destFolderId ?? rootParent;
     let destDrive: DestDrive | null = null;

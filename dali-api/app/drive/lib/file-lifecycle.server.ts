@@ -1,4 +1,4 @@
-import type { Prisma } from "~/generated/prisma/client";
+import type { Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { deleteObjects } from "~/lib/s3.server";
@@ -12,7 +12,7 @@ const viaMeta = (via?: Via): Meta => (via ? { via } : {});
 
 export type NewFile = {
   title: string;
-  workspaceType?: "Lab" | "Project" | "EducationOffering" | "Member" | null;
+  workspaceType?: WorkspaceType | null;
   workspaceId?: string | null;
   projectId?: string | null;
   folderPageId?: string | null;

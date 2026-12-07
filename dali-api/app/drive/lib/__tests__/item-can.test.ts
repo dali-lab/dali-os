@@ -21,7 +21,7 @@ describe("canDo", () => {
   });
 
   it("copies only the four capabilities the client uses", () => {
-    expect(toCan({ view: true, edit: true, organize: false, delete: false, share: true })).toEqual({ edit: true, organize: false, delete: false, share: true });
+    expect(toCan({ view: true, edit: true, organize: false, delete: false, share: true } as Parameters<typeof toCan>[0])).toEqual({ edit: true, organize: false, delete: false, share: true });
   });
 });
 

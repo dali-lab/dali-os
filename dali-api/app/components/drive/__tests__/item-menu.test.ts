@@ -103,3 +103,27 @@ describe("menuEntries by capability", () => {
     expect(menuEntries(item("folder", { system: true }), all)).toEqual(["open"]);
   });
 });
+
+describe("menuEntries: Copy to", () => {
+  const withCopy = { ...all, copy: true };
+
+  it("offers Copy to for documents, folders and files when Drive spaces is on, before Rename and Move", () => {
+    expect(menuEntries(item("doc"), withCopy)).toEqual(["open", "favorite", "share", "partner", "copy", "rename", "move", "delete"]);
+    expect(menuEntries(item("folder"), withCopy)).toContain("copy");
+    expect(menuEntries(item("file"), withCopy)).toContain("copy");
+  });
+
+  it("is never offered with the flag off", () => {
+    for (const type of ["doc", "folder", "file"]) expect(menuEntries(item(type), all)).not.toContain("copy");
+  });
+
+  it("stays on a read-only item, where Move and Rename are left off", () => {
+    expect(menuEntries(item("doc"), { ...withCopy, readOnly: true })).toContain("copy");
+  });
+
+  it("is left off notebooks, forms, agreements, rubrics and system folders", () => {
+    expect(menuEntries(item("doc", { isNotebook: true }), withCopy)).not.toContain("copy");
+    for (const type of ["form", "agreement", "rubric"]) expect(menuEntries(item(type), withCopy)).not.toContain("copy");
+    expect(menuEntries(item("folder", { system: true }), withCopy)).toEqual(["open"]);
+  });
+});

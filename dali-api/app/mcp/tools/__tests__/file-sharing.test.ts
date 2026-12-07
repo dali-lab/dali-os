@@ -147,6 +147,9 @@ describe("file sharing tools", () => {
       owner: null,
       linkAccess: "Restricted",
       linkPermission: "View",
+      inFolder: false,
+      folderGeneralAccess: null,
+      effectiveGeneralAccess: { linkAccess: "Restricted", linkPermission: "View" },
       inheritedAccess: null,
     });
     vi.mocked(listFileShares).mockResolvedValue([]);
@@ -161,6 +164,9 @@ describe("file sharing tools", () => {
       owner: null,
       linkAccess: "Restricted",
       linkPermission: "View",
+      inFolder: false,
+      folderGeneralAccess: null,
+      effectiveGeneralAccess: { linkAccess: "Restricted", linkPermission: "View" },
       inheritedAccess: { kind: "lab", name: "the Lab" },
     });
     vi.mocked(listFileShares).mockResolvedValue([
@@ -171,6 +177,7 @@ describe("file sharing tools", () => {
     expect(res).toEqual({
       file: { id: "f1", title: "Budget", workspaceType: "Lab" },
       linkAccess: "Restricted",
+      effectiveGeneralAccess: { linkAccess: "Restricted", linkPermission: "View" },
       linkPermission: "View",
       inheritedFrom: { kind: "lab", name: "the Lab" },
       shares: [{ id: "s1", principalType: "User", principalId: "u2", label: "Ada", permission: "View" }],

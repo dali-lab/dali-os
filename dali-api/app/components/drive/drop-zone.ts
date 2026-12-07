@@ -26,6 +26,10 @@ export const LIST_GRID =
 export const FLAT_LIST_GRID =
   "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_2rem] md:touch:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_5.5rem]";
 
+/** The spaces layout trades Size for who owns each item and who can see it. */
+export const SPACES_LIST_GRID =
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_5.5rem]";
+
 export const SHARED_LIST_GRID =
   "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_5.5rem]";
 

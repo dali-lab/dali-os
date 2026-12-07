@@ -50,6 +50,7 @@ import { DriveQuickPreview } from "./DriveQuickPreview";
 import { itemMenuItems } from "./RowActionsMenu";
 import { ScopeContents } from "./ScopeContents";
 import { ScopeList } from "./ScopeList";
+import { useSpacesLayout } from "./spaces/spaces-layout";
 import { SearchResults } from "./SearchResults";
 import { BesideContext, besideTarget, type BesideState } from "./beside";
 import { childrenAt, sortItems, searchAll, withContentHits, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
@@ -298,7 +299,8 @@ export function DriveBrowser({
   // keyboard, Quick Look and rename talk about: the last one clicked, checked
   // or arrowed to.
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "name", dir: "asc" });
-  const [viewMode, setViewMode] = useState<ViewMode>("columns");
+  const spacesLayout = useSpacesLayout();
+  const [viewMode, setViewMode] = useState<ViewMode>(spacesLayout ? "list" : "columns");
   useEffect(() => {
     setSort((prev) =>
       currentScopeId === SHARED_SPACE_KEY
@@ -344,7 +346,8 @@ export function DriveBrowser({
     } catch {
       /* ignore */
     }
-    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false));
+    setViewMode(restoredViewMode(saved, window.matchMedia?.("(max-width: 767px)").matches ?? false, spacesLayout));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function changeView(v: ViewMode) {
