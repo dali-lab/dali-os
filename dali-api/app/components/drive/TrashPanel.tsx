@@ -4,6 +4,7 @@ import { LocationLink } from "~/components/drive/LocationLink";
 import { locateFolder, type LocatableScope } from "~/components/drive/location";
 import { restoredToast } from "~/components/drive/action-toast";
 import { restoreFromTrashRequest } from "~/components/drive/trash-batch";
+import { driveErrorFrom } from "~/components/drive/move-item";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Modal } from "~/components/Modal";
@@ -66,11 +67,16 @@ export function TrashPanel({
   async function restore(item: TrashItem) {
     const res = await restoreFromTrashRequest(item);
     if (res.ok) {
-      toast.success(restoredToast([item.title]));
+      const outcome = (await res.json().catch(() => ({}))) as { restoredFolders?: number; rehomedTo?: unknown };
+      toast.success(
+        outcome.rehomedTo
+          ? `${restoredToast([item.title])} at the top of its drive, because its folder is still in Trash`
+          : restoredToast([item.title]),
+      );
       dropLocally(item);
       onRevalidate();
     } else {
-      toast.error("Couldn't restore");
+      toast.error((await driveErrorFrom(res)) ?? "Couldn't restore");
     }
   }
 

@@ -22,7 +22,6 @@ import {
   updateFormFields,
   deleteForm,
   linkAccessForAudience,
-  moveForm,
   renameForm,
   setFormArchived,
   setFormAudience,
@@ -220,35 +219,31 @@ describe("updateFormFields", () => {
   });
 });
 
-describe("moveForm", () => {
-  it("re-parents the page into the destination folder's workspace", async () => {
-    db.page.findUnique.mockResolvedValue({ workspaceType: "EducationOffering", workspaceId: "off-1" });
-    db.page.findFirst.mockResolvedValue({ position: 1 });
+describe("createForm placement", () => {
+  it("creates the page in the drive it is given when there is no folder, not in Lab", async () => {
+    await createForm({ name: "Intake", createdById: "u1", workspace: { workspaceType: "Member", workspaceId: "u1" } });
 
-    await moveForm("f1", "folder-2", "u1", { request });
-
-    expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: "folder-2" } });
-    expect(db.page.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { parentPageId: "folder-2", workspaceType: "EducationOffering", workspaceId: "off-1", position: 2 },
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({
+      workspaceType: "Member",
+      workspaceId: "u1",
+      parentPageId: null,
     });
-    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
-      type: "form.moved",
-      entityId: "f1",
-      actor,
-      data: { folderPageId: "folder-2" },
-      request,
+    expect(db.page.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("takes the drive of its folder when none is given", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Project", workspaceId: "p1" });
+    await createForm({ name: "Intake", createdById: "u1", folderPageId: "folder-1" });
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({
+      workspaceType: "Project",
+      workspaceId: "p1",
+      parentPageId: "folder-1",
     });
   });
 
-  it("moves to the Lab top level when no folder is given", async () => {
-    await moveForm("f1", null, "u1");
-
-    expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: null } });
-    expect(db.page.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { parentPageId: null, workspaceType: "Lab", workspaceId: null, position: 0 },
-    });
+  it("still defaults an unplaced form with no drive to Lab", async () => {
+    await createForm({ name: "Intake", createdById: "u1" });
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({ workspaceType: "Lab", workspaceId: null });
   });
 });
 

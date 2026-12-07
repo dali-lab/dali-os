@@ -40,6 +40,10 @@ Open a drive or folder, then click **New**.
 
 **New** is greyed out on the list of drives, in **Favorites** and in **Shared with me**. Open a drive or folder first. Notebooks need a project or offering to live in.
 
+At the top of **Projects** and **Education**, **New** and **Upload files** are greyed out and say to open a project or course first. Open one, then create or upload there.
+
+If the folder already has an item with the same name, Drive adds a number to the new one, such as "Untitled 2" or "report (2).pdf".
+
 ## Whiteboards
 
 **New whiteboard** creates a freeform canvas you can pan and zoom, with shapes, text and images. Several people can draw on it at once. It is shared and moved like a document. **Full screen** and **Share** are in the top bar. Click the board's name at the top of the page or in the breadcrumb to rename it. Hover over the name to add an icon, or click the icon to change it.
@@ -48,7 +52,9 @@ Open a drive or folder, then click **New**.
 
 Right-click an item, or use its menu, for **Open**, **Download** (files only), **Rename**, **Move to…** and **Delete**. Documents, folders, forms and files also offer **Share…**. To share a file, see [Sharing and visibility](/help/articles/sharing). You can drag an item onto a folder to move it, and select several items to move or delete them together. On a phone or tablet, press and hold an item for its menu, hold and then move it to drag it onto a folder, and tap **Select** to pick several items.
 
-Moving an item into another drive changes who can see it, because it takes on that drive's audience. The move dialog tells you who that will be. Agreements and rubrics are the exception: only Core can move them, and they stay visible to Core only wherever they go.
+Moving an item into another drive changes who can see it, because it takes on that drive's audience. The move dialog tells you who that will be. Files, documents, folders and forms all move this way: a file moved into a folder in another drive becomes part of that drive and shows up there. Dropping an item on a folder in another drive puts it in that folder. Agreements and rubrics are the exception: only Core can move them, and they only live in the lab Drive.
+
+You can't move things into **My Drive** from another drive, and **My Drive** and **Shared with me** don't take drops. Dropping an item on **Favorites** adds it to your favorites. A moved item keeps its name unless the new folder already uses it, in which case Drive adds a number.
 
 Core, Hiring and other process folders at the top of a drive can't be deleted.
 
@@ -60,7 +66,9 @@ Core, Hiring and other process folders at the top of a drive can't be deleted.
 
 ## Trash and restore
 
-**Delete** moves an item to Trash and shows an undo option. To get something back, click the **More Drive actions** button (three dots) and choose **Trash**. Each row has **Restore**, and a button to delete it permanently. Permanent deletion asks you to confirm and can't be undone.
+**Delete** moves an item to Trash and shows an undo option. Deleting a folder moves the folder and everything in it to Trash, so it doesn't need to be empty first. To get something back, click the **More Drive actions** button (three dots) and choose **Trash**. Each row has **Restore**, and a button to delete it permanently. Permanent deletion asks you to confirm and can't be undone.
+
+If you restore an item whose folder is also in Trash, the folder comes back with it. If you can't restore that folder, the item goes to the top of its drive and Drive tells you so.
 
 You only see trashed items you could have opened.
 

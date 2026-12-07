@@ -2,7 +2,7 @@ import { HttpError } from "~/lib/http-error";
 import type { PageKind, WorkspaceType } from "~/generated/prisma/client";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/lib/project-access.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 
 export type RenamablePage = {
@@ -47,7 +47,8 @@ export async function resolveRenameTitle(
 ): Promise<string> {
   const title = rawTitle.trim();
   if (!title) throw new PageRenameError("Title is required", 400);
-  const conflict = await findNameConflict({
+  if (page.kind === "Notebook") await loadManageableNotebook(page.id, actorId, request);
+  return uniqueTitle({
     workspaceType: page.workspaceType,
     workspaceId: page.workspaceId,
     parentPageId: page.parentPageId,
@@ -55,7 +56,4 @@ export async function resolveRenameTitle(
     title,
     excludeId: page.id,
   });
-  if (conflict) throw new PageRenameError(conflict, 409);
-  if (page.kind === "Notebook") await loadManageableNotebook(page.id, actorId, request);
-  return title;
 }

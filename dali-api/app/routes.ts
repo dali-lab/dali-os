@@ -790,10 +790,11 @@ export default [
   route("api/move-destinations", "routes/api.move-destinations.ts"),
   route("api/drive/destinations", "routes/api.drive.destinations.ts"),
   route("api/upcoming-meetings", "routes/api.upcoming-meetings.ts"),
-  // Drive unified tree: placement move for files and forms (Wave 3).
+  // Drive unified tree: move for every item type, through the one item service.
   route("api/drive/move", "routes/api.drive.move.ts"),
-  // Drive unified file upload: scope-agnostic file registration (Lab or Project).
+  // Drive unified file upload: scope-agnostic file registration and name check (Lab, My Drive, project or course).
   route("api/drive/files", "routes/api.drive.files.ts"),
+  route("api/drive/items", "routes/api.drive.items.ts"),
   route("api/drive/download", "routes/api.drive.download.ts"),
   // Drive Trash: list/restore/purge archived items (docs, files, forms).
   route("api/drive/trash", "routes/api.drive.trash.ts"),

@@ -32,7 +32,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   deleteGoogleCalendarEvent: vi.fn(),
 }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
-vi.mock("~/drive/lib/page-move.server", () => ({ movePage: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -72,7 +72,7 @@ import {
   deleteGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { movePage } from "~/drive/lib/page-move.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
@@ -2446,7 +2446,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   it("never moves or links an existing notebook", async () => {
     await createScheduledMeeting({ ...base, notebook: { existingId: "nb-9" } });
 
-    expect(movePage).not.toHaveBeenCalled();
+    expect(moveItem).not.toHaveBeenCalled();
   });
 
   it("answers without declined links or moves", async () => {

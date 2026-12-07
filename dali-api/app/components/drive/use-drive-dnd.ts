@@ -19,7 +19,7 @@ export type DriveDndOptions = {
   suppressNextClick: () => void;
   dropOnNotebook: (notebook: DriveItem, dragged: DriveItem[]) => void | Promise<void>;
   onMove: (scopeId: string, items: DriveItem[], destFolderId: string | null) => void;
-  onMoveToScope?: (fromScopeId: string, toScopeId: string, items: DriveItem[]) => void;
+  onMoveToScope?: (fromScopeId: string, toScopeId: string, items: DriveItem[], destFolderId?: string | null) => void;
   onUploadFiles?: (files: File[], options?: FileDropOptions) => void;
 };
 
@@ -72,7 +72,7 @@ export function useDriveDnd(o: DriveDndOptions) {
     const destScopeId = dest.destScopeId ?? o.currentScope?.id ?? null;
     if (!destScopeId) return;
     if (destScopeId !== src.scopeId) {
-      o.onMoveToScope?.(src.scopeId, destScopeId, dragged);
+      o.onMoveToScope?.(src.scopeId, destScopeId, dragged, dest.destFolderId ?? null);
       return;
     }
     const destScope = o.scopes.find((sc) => sc.id === destScopeId);

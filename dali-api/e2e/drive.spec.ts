@@ -342,7 +342,7 @@ test.describe('Drive hub', () => {
     // lines later.
     const movePromise = page.waitForResponse(
       (res) =>
-        res.url().includes(`/api/pages/${docId}/move`) &&
+        res.url().includes('/api/drive/move') &&
         res.request().method() === 'POST',
     );
 
@@ -414,6 +414,108 @@ test.describe('Drive hub', () => {
 
     await expect(page.getByTestId('drive-details-toggle')).toHaveCount(0);
     await expect(page.getByTestId('drive-details-pane')).toHaveCount(0);
+  });
+
+  // ── Test N: a doc moved across drives lands in the destination drive ─────────
+  test('(N) Moving a My Drive note to the Lab top level shows it in Lab and not in My Drive', async ({ page }) => {
+    const stamp = Date.now();
+    const createRes = await page.request.post('/api/notes', {
+      form: { intent: 'create', title: `E2E cross-drive doc ${stamp}`, isFolder: 'false' },
+    });
+    expect(createRes.ok(), `Create note failed: ${await createRes.text()}`).toBe(true);
+    const { id: docId } = await createRes.json() as { id: string };
+
+    const moveRes = await page.request.post('/api/drive/move', {
+      data: {
+        itemType: 'page',
+        itemId: docId,
+        destFolderPageId: null,
+        destDrive: { workspaceType: 'Lab', workspaceId: null },
+      },
+    });
+    expect(moveRes.ok(), `Move failed: ${await moveRes.text()}`).toBe(true);
+    expect(((await moveRes.json()) as { moved: { workspaceChanged: boolean } }).moved.workspaceChanged).toBe(true);
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-doc-${docId}`)).toBeVisible();
+
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-doc-${docId}`)).toHaveCount(0);
+  });
+
+  // ── Test O: a file moved across drives is listed by the destination ──────────
+  test('(O) Moving a My Drive file into a Lab folder shows it in that folder', async ({ page }) => {
+    const stamp = Date.now();
+    const folderRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E file target ${stamp}`, kind: 'Folder' },
+    });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+
+    const fileRes = await page.request.post('/api/drive/files', {
+      data: {
+        s3Key: `uploads/e2e-${stamp}.txt`,
+        title: `e2e-${stamp}.txt`,
+        fileName: `e2e-${stamp}.txt`,
+        contentType: 'text/plain',
+        sizeBytes: 1,
+        scope: { kind: 'Member' },
+      },
+    });
+    expect(fileRes.status(), `Register file failed: ${await fileRes.text()}`).toBe(201);
+    const { id: fileId } = await fileRes.json() as { id: string };
+
+    const moveRes = await page.request.post('/api/drive/move', {
+      data: { itemType: 'file', itemId: fileId, destFolderPageId: folderId },
+    });
+    expect(moveRes.ok(), `Move failed: ${await moveRes.text()}`).toBe(true);
+
+    await page.goto(`/drive?scope=lab&folder=${folderId}`);
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-file-${fileId}`)).toBeVisible();
+
+    await page.goto('/drive?scope=mine');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-file-${fileId}`)).toHaveCount(0);
+  });
+
+  // ── Test P: trashing a folder takes its contents; restoring a child brings its folder back ──
+  test('(P) A folder with contents goes to Trash, and restoring a child restores the folder above it', async ({ page }) => {
+    const stamp = Date.now();
+    const folderRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash folder ${stamp}`, kind: 'Folder' },
+    });
+    expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
+    const { id: folderId } = await folderRes.json() as { id: string };
+    const childRes = await page.request.post('/api/lab-documents', {
+      data: { title: `E2E trash child ${stamp}`, kind: 'FreeForm', parentPageId: folderId },
+    });
+    expect(childRes.ok(), `Create child failed: ${await childRes.text()}`).toBe(true);
+    const { id: childId } = await childRes.json() as { id: string };
+
+    const trashRes = await page.request.post('/api/drive/items', {
+      data: { action: 'trash', item: { type: 'page', id: folderId } },
+    });
+    expect(trashRes.ok(), `Trashing a folder with contents failed: ${await trashRes.text()}`).toBe(true);
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await expect(page.getByTestId(`drive-item-folder-${folderId}`)).toHaveCount(0);
+
+    const restoreRes = await page.request.post('/api/drive/trash', {
+      form: { intent: 'restore', type: 'doc', id: childId },
+    });
+    expect(restoreRes.ok(), `Restore failed: ${await restoreRes.text()}`).toBe(true);
+    const outcome = (await restoreRes.json()) as { restoredFolders: number; rehomedTo: unknown };
+    expect(outcome.restoredFolders).toBe(1);
+    expect(outcome.rehomedTo).toBeNull();
+
+    await page.goto('/drive?scope=lab');
+    await page.waitForLoadState('networkidle');
+    await page.getByTestId(`drive-item-folder-${folderId}`).dblclick();
+    await expect(page.getByTestId(`drive-item-doc-${childId}`)).toBeVisible();
   });
 });
 

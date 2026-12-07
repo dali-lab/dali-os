@@ -10,6 +10,7 @@ vi.mock("~/lib/db.server", () => ({
       updateMany: vi.fn(),
     },
     projectFile: { findMany: vi.fn(), updateMany: vi.fn() },
+    form: { update: vi.fn() },
     signingDocument: { count: vi.fn() },
     rubric: { count: vi.fn() },
     $transaction: vi.fn(),
@@ -19,6 +20,25 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
+  getUserRoles: vi.fn(),
+}));
+vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
+vi.mock("~/forms/lib/form-page.server", () => ({ createForm: vi.fn(), renameForm: vi.fn(), setFormArchived: vi.fn() }));
+vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({
+  moveFile: vi.fn(),
+  restoreFile: vi.fn(),
+  trashFile: vi.fn(),
+  updateFile: vi.fn(),
+}));
+vi.mock("~/drive/lib/page-trash.server", () => ({ restorePageSubtree: vi.fn(), trashPage: vi.fn() }));
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn() }));
+vi.mock("~/calendar/lib/notebooks.server", () => ({ trashNote: vi.fn() }));
+vi.mock("~/members/lib/personal-notes-actions.server", () => ({ createNote: vi.fn() }));
+vi.mock("~/drive/lib/page-rename.server", () => ({
+  canEditPageMetadata: vi.fn(),
+  isRenamableWorkspace: vi.fn(),
+  resolveRenameTitle: vi.fn(),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
@@ -27,39 +47,39 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/lib/pages.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/lib/pages.server")>()),
+vi.mock("~/lib/pages.server", () => ({
+  MAX_PAGE_DEPTH: 6,
   collectSubtree: vi.fn(),
+  createLabPage: vi.fn(),
+  createProjectPage: vi.fn(),
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), isUnderGoverningScope: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({
   addToNotebook: vi.fn(),
   loadManageableNotebook: vi.fn(),
-  notebookErrorResponse: vi.fn(),
 }));
-vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
-  findNameConflict: vi.fn(),
-  assertUniqueName: vi.fn(),
-}));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
   ...(await importActual<typeof import("~/drive/lib/page-ancestry.server")>()),
   loadAncestorChain: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { canManageFormPlacement } from "~/forms/lib/form-access.server";
+import { canEditFile } from "~/lib/fileAccess.server";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { collectSubtree, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { addToNotebook, loadManageableNotebook, notebookErrorResponse } from "~/drive/lib/notebook-access.server";
+import { addToNotebook, loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { loadAncestorChain, type ChainRow } from "~/drive/lib/page-ancestry.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
-import { movePage, type MovePageBody } from "~/drive/lib/page-move.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
+import type { MovePageBody } from "~/drive/lib/drive-move-target";
 
 const m = prisma as any;
 
@@ -107,7 +127,16 @@ const chainDown = (n: number) =>
   Array.from({ length: n }, (_, i) => ancestor(i === 0 ? "dest" : `a${i}`, i === n - 1 ? null : `a${i + 1}`));
 
 const move = (body: Partial<MovePageBody> = {}, extra: Record<string, unknown> = {}) =>
-  movePage({ pageId: "page", userId: "u1", input: { parentPageId: null, ...body } as MovePageBody, ...extra });
+  moveItem({
+    item: { type: "page", id: "page" },
+    userId: "u1",
+    target: {
+      folderId: body.parentPageId ?? null,
+      beforeId: body.beforeId,
+      drive: body.workspaceType ? { workspaceType: body.workspaceType, workspaceId: body.workspaceId ?? null } : null,
+    },
+    ...extra,
+  });
 
 const LAB_TOP_LEVEL = { workspaceType: "Lab", workspaceId: null, parentPageId: null };
 
@@ -132,16 +161,26 @@ beforeEach(() => {
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
+  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(canManageFormPlacement).mockResolvedValue(true);
+  vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(loadAncestorChain).mockResolvedValue(destChain());
 });
 
-describe("movePage: position", () => {
+describe("moveItem: position", () => {
   it("appends with one aggregate and renumbers nobody when no position is requested", async () => {
     m.page.aggregate.mockResolvedValue({ _max: { position: 4 } });
 
     const result = await move({ parentPageId: "dest" });
 
-    expect(result).toEqual({ ok: true, clearedReceivers: [], from: LAB_TOP_LEVEL });
+    expect(result).toMatchObject({
+      ok: true,
+      clearedReceivers: [],
+      from: LAB_TOP_LEVEL,
+      to: { workspaceType: "Lab", workspaceId: null, parentPageId: "dest" },
+      workspaceChanged: false,
+    });
     expect(m.page.aggregate).toHaveBeenCalledTimes(1);
     expect(m.page.aggregate).toHaveBeenCalledWith({
       where: {
@@ -188,7 +227,7 @@ describe("movePage: position", () => {
   });
 });
 
-describe("movePage: destination ancestry from one chain", () => {
+describe("moveItem: destination ancestry from one chain", () => {
   it("reads the destination's ancestors with a single query", async () => {
     await move({ parentPageId: "dest" });
     expect(loadAncestorChain).toHaveBeenCalledTimes(1);
@@ -266,7 +305,7 @@ describe("movePage: destination ancestry from one chain", () => {
   });
 });
 
-describe("movePage: refusals keep their precedence", () => {
+describe("moveItem: refusals keep their precedence", () => {
   it("answers 403 for the source before anything the destination would say", async () => {
     vi.mocked(canManageSharing).mockResolvedValue(false);
     vi.mocked(loadAncestorChain).mockResolvedValue([]);
@@ -278,11 +317,10 @@ describe("movePage: refusals keep their precedence", () => {
     expect(m.$transaction).not.toHaveBeenCalled();
   });
 
-  it("answers 403 for a destination workspace before a missing folder", async () => {
+  it("answers 403 for a destination drive the actor can't edit", async () => {
     m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "proj" }));
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
-    vi.mocked(loadAncestorChain).mockResolvedValue([]);
-    expect(await move({ workspaceType: "Lab", parentPageId: "dest" })).toEqual({
+    expect(await move({ workspaceType: "Lab", parentPageId: null })).toEqual({
       ok: false,
       status: 403,
       error: "You can't move documents into that destination",
@@ -294,9 +332,27 @@ describe("movePage: refusals keep their precedence", () => {
     expect(await move({ parentPageId: "dest" })).toEqual({ ok: false, status: 404, error: "Folder not found" });
   });
 
-  it("answers 404 for a destination folder in another workspace", async () => {
+  it("takes the destination drive from the folder it lands in", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(loadAncestorChain).mockResolvedValue(destChain({ workspaceType: "Project", workspaceId: "p" }));
-    expect(await move({ parentPageId: "dest" })).toMatchObject({ status: 404 });
+
+    const result = await move({ parentPageId: "dest" });
+
+    expect(result).toMatchObject({
+      ok: true,
+      workspaceChanged: true,
+      to: { workspaceType: "Project", workspaceId: "p", parentPageId: "dest" },
+    });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Project", workspaceId: "p", parentPageId: "dest" });
+  });
+
+  it("refuses a drive that disagrees with the destination folder", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue(destChain({ workspaceType: "Project", workspaceId: "p" }));
+    expect(await move({ parentPageId: "dest", workspaceType: "Lab" })).toEqual({
+      ok: false,
+      status: 400,
+      error: "That folder isn't in that drive",
+    });
   });
 
   it("answers 404 for an archived destination folder", async () => {
@@ -347,15 +403,25 @@ describe("movePage: refusals keep their precedence", () => {
   });
 });
 
-describe("movePage: notebooks", () => {
+describe("moveItem: notebooks", () => {
   it("adds a document to a notebook parent without moving it", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([ancestor("dest", null, { kind: "Notebook" })]);
 
     const result = await move({ parentPageId: "dest" });
 
-    expect(result).toEqual({ ok: true, clearedReceivers: [], from: LAB_TOP_LEVEL });
+    expect(result).toMatchObject({ ok: true, clearedReceivers: [], from: LAB_TOP_LEVEL });
     expect(addToNotebook).toHaveBeenCalledWith("page", "dest", "u1");
     expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("files into a notebook in another drive without asking about that drive, since the notebook checks the actor", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "p1" }));
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(loadAncestorChain).mockResolvedValue([ancestor("dest", null, { kind: "Notebook" })]);
+
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true, workspaceChanged: true });
+    expect(addToNotebook).toHaveBeenCalledWith("page", "dest", "u1");
   });
 
   it("only takes documents into a notebook", async () => {
@@ -366,7 +432,7 @@ describe("movePage: notebooks", () => {
   });
 });
 
-describe("movePage: leaving a notebook", () => {
+describe("moveItem: leaving a notebook", () => {
   const tab = () =>
     sourcePage({ parent: { id: "nb1", kind: "Notebook", archivedAt: null } });
 
@@ -378,10 +444,8 @@ describe("movePage: leaving a notebook", () => {
 
   it("refuses with the notebook's error when the actor cannot manage it", async () => {
     m.page.findUnique.mockResolvedValue(tab());
-    const refusal = Response.json({ error: "no" }, { status: 403 });
-    vi.mocked(loadManageableNotebook).mockRejectedValue(new Error("403"));
-    vi.mocked(notebookErrorResponse).mockReturnValue(refusal);
-    expect(await move({ parentPageId: null })).toEqual({ ok: false, response: refusal });
+    vi.mocked(loadManageableNotebook).mockRejectedValue(Object.assign(new Error("no"), { status: 403 }));
+    expect(await move({ parentPageId: null })).toEqual({ ok: false, status: 403, error: "no" });
     expect(m.$transaction).not.toHaveBeenCalled();
   });
 
@@ -402,7 +466,7 @@ describe("movePage: leaving a notebook", () => {
   });
 });
 
-describe("movePage: cross-workspace move", () => {
+describe("moveItem: cross-workspace move", () => {
   const toProject = { workspaceType: "Project" as const, workspaceId: "proj", parentPageId: null };
 
   beforeEach(() => {
@@ -439,7 +503,7 @@ describe("movePage: cross-workspace move", () => {
     });
     expect(m.page.updateMany.mock.calls[0][0].where).toEqual({ id: { in: ["child", "grandchild"] } });
     expect(m.projectFile.findMany).toHaveBeenCalledWith({
-      where: { folderPageId: { in: ["page", "child", "grandchild"] }, archivedAt: null },
+      where: { folderPageId: { in: ["page", "child", "grandchild"] } },
       select: { id: true },
     });
     expect(logAuditEvent).toHaveBeenCalledWith(
@@ -452,7 +516,7 @@ describe("movePage: cross-workspace move", () => {
 
   it("asks which receivers it cleared for the folders it moved", async () => {
     vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue(["page"]);
-    expect(await move(toProject)).toEqual({ ok: true, clearedReceivers: ["page"], from: LAB_TOP_LEVEL });
+    expect(await move(toProject)).toMatchObject({ ok: true, clearedReceivers: ["page"], from: LAB_TOP_LEVEL });
     expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["page", "child", "grandchild"], "u1");
   });
 
@@ -497,15 +561,15 @@ describe("movePage: cross-workspace move", () => {
   });
 });
 
-describe("movePage: names", () => {
-  it("refuses with a 409 when the destination already holds an item of that kind and name", async () => {
-    vi.mocked(findNameConflict).mockResolvedValue("A document named “Plans” already exists here");
+describe("moveItem: names", () => {
+  it("numbers the title instead of refusing when the destination already holds the name", async () => {
+    vi.mocked(uniqueTitle).mockResolvedValue("Plans 2");
 
     const result = await move({ parentPageId: "dest" });
 
-    expect(result).toEqual({ ok: false, status: 409, error: "A document named “Plans” already exists here" });
-    expect(m.$transaction).not.toHaveBeenCalled();
-    expect(findNameConflict).toHaveBeenCalledWith({
+    expect(result).toMatchObject({ ok: true, renamedTo: "Plans 2" });
+    expect(updateCalls()[0].data).toMatchObject({ parentPageId: "dest", title: "Plans 2" });
+    expect(uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Lab",
       workspaceId: null,
       parentPageId: "dest",
@@ -515,10 +579,15 @@ describe("movePage: names", () => {
     });
   });
 
+  it("reports no rename when the name was free", async () => {
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true, renamedTo: null });
+    expect(updateCalls()[0].data).not.toHaveProperty("title");
+  });
+
   it("checks the destination workspace for a cross-workspace move", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     await move({ parentPageId: null, workspaceType: "Project", workspaceId: "projA" });
-    expect(findNameConflict).toHaveBeenCalledWith(
+    expect(uniqueTitle).toHaveBeenCalledWith(
       expect.objectContaining({ workspaceType: "Project", workspaceId: "projA", parentPageId: null }),
     );
   });
@@ -526,11 +595,149 @@ describe("movePage: names", () => {
   it("does not check a reorder inside the folder it already sits in", async () => {
     m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "dest" }));
     await move({ parentPageId: "dest" });
-    expect(findNameConflict).not.toHaveBeenCalled();
+    expect(uniqueTitle).not.toHaveBeenCalled();
   });
 });
 
-describe("movePage: items stay under their typed root", () => {
+describe("moveItem: drive destinations", () => {
+  it("refuses a project or course top level given without an id", async () => {
+    expect(await move({ workspaceType: "Project", workspaceId: null, parentPageId: null })).toMatchObject({
+      ok: false,
+      status: 400,
+      error: expect.stringContaining("Open a project or course"),
+    });
+    expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses to move something into My Drive from another drive", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue(destChain({ workspaceType: "Member", workspaceId: "u1" }));
+    expect(await move({ parentPageId: "dest" })).toEqual({
+      ok: false,
+      status: 400,
+      error: "Nothing can be moved into My Drive",
+    });
+  });
+
+  it("lets a note move within My Drive", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Member", workspaceId: "u1" }));
+    vi.mocked(loadAncestorChain).mockResolvedValue(destChain({ workspaceType: "Member", workspaceId: "u1" }));
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true, workspaceChanged: false });
+  });
+
+  it("moves a My Drive page to the Lab top level as a re-scope", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Member", workspaceId: "u1" }));
+    const result = await move({ workspaceType: "Lab", parentPageId: null });
+    expect(result).toMatchObject({ ok: true, workspaceChanged: true, to: { workspaceType: "Lab", workspaceId: null } });
+    expect(updateCalls()[0].data).toMatchObject({
+      workspaceType: "Lab",
+      workspaceId: null,
+      profileVisible: false,
+      linkAccess: "LabMembers",
+    });
+  });
+
+  it("moves a page from one project to another at the top level", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "projA" }));
+    vi.mocked(isCore).mockResolvedValue(true);
+    const result = await move({ workspaceType: "Project", workspaceId: "projB", parentPageId: null });
+    expect(result).toMatchObject({ ok: true, workspaceChanged: true, to: { workspaceId: "projB", parentPageId: null } });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Project", workspaceId: "projB", linkAccess: "Restricted" });
+  });
+
+  it("moves a folder to the top level of its own drive", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder", parentPageId: "dest" }));
+    const result = await move({ parentPageId: null });
+    expect(result).toMatchObject({ ok: true, workspaceChanged: false, to: { parentPageId: null } });
+    expect(updateCalls()[0].data).toMatchObject({ parentPageId: null });
+  });
+});
+
+describe("moveItem: trashed contents travel with a folder", () => {
+  it("collects archived descendants and files too", async () => {
+    m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder" }));
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["live", "trashed"], height: 1 });
+    m.projectFile.findMany.mockResolvedValue([{ id: "f-live" }, { id: "f-trashed" }]);
+
+    const result = await move({ workspaceType: "Project", workspaceId: "proj", parentPageId: null });
+
+    expect(collectSubtree).toHaveBeenCalledWith("page", { includeArchived: true });
+    expect(m.projectFile.findMany).toHaveBeenCalledWith({
+      where: { folderPageId: { in: ["page", "live", "trashed"] } },
+      select: { id: true },
+    });
+    expect(m.page.updateMany.mock.calls[0][0].where).toEqual({ id: { in: ["live", "trashed"] } });
+    expect(m.projectFile.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: { in: ["f-live", "f-trashed"] } },
+      data: { projectId: "proj", workspaceType: null, workspaceId: null },
+    });
+    expect(result).toMatchObject({ descendants: 2, files: 2 });
+  });
+});
+
+describe("moveItem: forms", () => {
+  const formPage = (over: Record<string, unknown> = {}) =>
+    sourcePage({ kind: "Form", workspaceType: "Member", workspaceId: "u1", parentPageId: "sub", ...over });
+  const moveForm = (body: Partial<MovePageBody>) =>
+    moveItem({
+      item: { type: "form", id: "page" },
+      userId: "u1",
+      target: {
+        folderId: body.parentPageId ?? null,
+        drive: body.workspaceType ? { workspaceType: body.workspaceType, workspaceId: body.workspaceId ?? null } : null,
+      },
+    });
+
+  it("keeps a form at the top of My Drive in My Drive", async () => {
+    m.page.findUnique.mockResolvedValue(formPage());
+
+    const result = await moveForm({ parentPageId: null });
+
+    expect(result).toMatchObject({ ok: true, workspaceChanged: false, to: { workspaceType: "Member", workspaceId: "u1" } });
+    expect(updateCalls()[0].data).toEqual({ parentPageId: null, position: 0 });
+    expect(m.form.update).toHaveBeenCalledWith({ where: { id: "page" }, data: { folderPageId: null } });
+  });
+
+  it("keeps a project form at the project's top level", async () => {
+    m.page.findUnique.mockResolvedValue(formPage({ workspaceType: "Project", workspaceId: "p1" }));
+    const result = await moveForm({ parentPageId: null });
+    expect(result).toMatchObject({ ok: true, to: { workspaceType: "Project", workspaceId: "p1", parentPageId: null } });
+  });
+
+  it("emits form.moved with the new folder", async () => {
+    m.page.findUnique.mockResolvedValue(formPage({ workspaceType: "Lab", workspaceId: null }));
+    await moveForm({ parentPageId: "dest" });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({ type: "form.moved", data: { folderPageId: "dest" } });
+    expect(m.form.update).toHaveBeenCalledWith({ where: { id: "page" }, data: { folderPageId: "dest" } });
+  });
+
+  it("refuses a folder the actor can't edit", async () => {
+    m.page.findUnique.mockResolvedValue(formPage({ workspaceType: "Lab", workspaceId: null }));
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as never);
+    expect(await moveForm({ parentPageId: "dest" })).toMatchObject({ ok: false, status: 403 });
+    expect(m.form.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses an actor who can't manage the form", async () => {
+    m.page.findUnique.mockResolvedValue(formPage());
+    vi.mocked(canManageFormPlacement).mockResolvedValue(false);
+    expect(await moveForm({ parentPageId: null })).toEqual({
+      ok: false,
+      status: 403,
+      error: "You can't move this form",
+    });
+  });
+
+  it("re-scopes a form moved into another drive's folder", async () => {
+    m.page.findUnique.mockResolvedValue(formPage());
+    vi.mocked(loadAncestorChain).mockResolvedValue(destChain());
+    const result = await moveForm({ parentPageId: "dest" });
+    expect(result).toMatchObject({ ok: true, workspaceChanged: true });
+    expect(updateCalls()[0].data).toMatchObject({ workspaceType: "Lab", workspaceId: null, parentPageId: "dest" });
+  });
+});
+
+describe("moveItem: items stay under their typed root", () => {
   const chains = (byId: Record<string, ChainRow[]>) =>
     vi.mocked(loadAncestorChain).mockImplementation(async (id: string) => byId[id] ?? []);
   const mentorship = [
@@ -579,7 +786,7 @@ describe("movePage: items stay under their typed root", () => {
   });
 });
 
-describe("movePage: typed folders stay in their workspace", () => {
+describe("moveItem: typed folders stay in their workspace", () => {
   it("refuses a typed folder moving to another workspace", async () => {
     m.page.findUnique.mockResolvedValue(sourcePage({ kind: "Folder", folderType: "Agreements" }));
 

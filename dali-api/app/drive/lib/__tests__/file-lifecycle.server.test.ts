@@ -191,6 +191,14 @@ describe("restoreFile", () => {
     });
   });
 
+  it("detaches the file from its trashed folder when re-homing it", async () => {
+    await restoreFile({ fileId: "f1", actorId: "u1", rehome: true });
+    expect(db.projectFile.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { archivedAt: null, folderPageId: null },
+    });
+  });
+
   it("emits nothing when the update throws", async () => {
     db.projectFile.update.mockRejectedValueOnce(new Error("boom"));
     await expect(restoreFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
@@ -230,6 +238,20 @@ describe("moveFile", () => {
       actor: { kind: "member", userId: "u1" },
       data: { fromFolderPageId: "old", toFolderPageId: "new" },
       request,
+    });
+  });
+
+  it("writes the scope columns and title it is given in the same update as the folder", async () => {
+    db.projectFile.findUnique.mockResolvedValue({ folderPageId: "old" });
+    await moveFile({
+      fileId: "f1",
+      folderPageId: "new",
+      actorId: "u1",
+      data: { projectId: null, workspaceType: "Lab", workspaceId: null, title: "Plan (2)" },
+    });
+    expect(db.projectFile.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { projectId: null, workspaceType: "Lab", workspaceId: null, title: "Plan (2)", folderPageId: "new" },
     });
   });
 

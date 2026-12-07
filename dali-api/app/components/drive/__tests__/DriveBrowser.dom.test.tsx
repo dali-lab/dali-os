@@ -1199,20 +1199,34 @@ describe("DriveBrowser drag: dropping on the breadcrumb", () => {
 });
 
 describe("DriveBrowser drag: dropping on a drive", () => {
+  const dropTarget: DriveTreeScope = { id: "core", label: "Core", iconEmoji: null, items: [] };
+
   it("moves between drives from a column-0 row, with the shared ring", async () => {
-    await mount();
+    await mount({ scopes: [lab, mine, dropTarget] });
+    place(row("doc", "d1"), 0);
+    place(byTestId("drive-scope-core"), 100);
+    await carry(row("doc", "d1"), 100);
+    expect(byTestId("drive-scope-core").className).toContain("ring-2");
+    expect(byTestId("drive-scope-core").className).toContain("ring-os-accent");
+    await release();
+    expect(onMoveToScope).toHaveBeenCalledWith("lab", "core", [expect.objectContaining({ id: "d1" })]);
+  });
+
+  it("does not take drops on My Drive", async () => {
+    await mount({ scopes: [lab, mine, dropTarget] });
     place(row("doc", "d1"), 0);
     place(byTestId("drive-scope-mine"), 100);
     await carry(row("doc", "d1"), 100);
-    expect(byTestId("drive-scope-mine").className).toContain("ring-2");
-    expect(byTestId("drive-scope-mine").className).toContain("ring-os-accent");
+    expect(byTestId("drive-scope-mine").className).not.toContain("ring-os-accent");
     await release();
-    expect(onMoveToScope).toHaveBeenCalledWith("lab", "mine", [expect.objectContaining({ id: "d1" })]);
+    expect(onMoveToScope).not.toHaveBeenCalled();
   });
 
   describe.each(["list", "grid"] as const)("the list of drives, %s", (viewMode) => {
     const projects: DriveTreeScope = { id: "projects", label: "Projects", iconEmoji: null, items: [] };
     const education: DriveTreeScope = { id: "education", label: "Education", iconEmoji: null, items: [] };
+    const shared: DriveTreeScope = { id: "shared", label: "Shared with me", iconEmoji: null, items: [] };
+    const favorites: DriveTreeScope = { id: "favorites", label: "Favorites", iconEmoji: null, items: [] };
     const dropped = vi.fn();
 
     function Source() {
@@ -1235,7 +1249,7 @@ describe("DriveBrowser drag: dropping on a drive", () => {
             },
           },
           createElement(Source),
-          createElement(ScopeList, { scopes: [lab, mine, projects, education], viewMode, focusId: null, dragging, onOpen: vi.fn() }),
+          createElement(ScopeList, { scopes: [lab, mine, shared, favorites, projects, education], viewMode, focusId: null, dragging, onOpen: vi.fn() }),
         );
       }
       container = document.createElement("div");
@@ -1246,15 +1260,25 @@ describe("DriveBrowser drag: dropping on a drive", () => {
       });
     }
 
-    it("takes drops on a drive and rings it", async () => {
+    it.each(["lab", "favorites"])("takes drops on the %s drive and rings it", async (id) => {
       await mountScopeList();
       place(byTestId("src"), 0);
-      place(byTestId("drive-scope-mine"), 100);
+      place(byTestId(`drive-scope-${id}`), 100);
       await carry(byTestId("src"), 100);
-      expect(byTestId("drive-scope-mine").className).toContain("ring-2");
-      expect(byTestId("drive-scope-mine").className).toContain("ring-os-accent");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-2");
+      expect(byTestId(`drive-scope-${id}`).className).toContain("ring-os-accent");
       await release();
-      expect(dropped).toHaveBeenCalledWith({ destScopeId: "mine" });
+      expect(dropped).toHaveBeenCalledWith({ destScopeId: id });
+    });
+
+    it.each(["mine", "shared"])("does not take drops on %s", async (id) => {
+      await mountScopeList();
+      place(byTestId("src"), 0);
+      place(byTestId(`drive-scope-${id}`), 100);
+      await carry(byTestId("src"), 100);
+      expect(byTestId(`drive-scope-${id}`).className).not.toContain("ring-os-accent");
+      await release();
+      expect(dropped).toHaveBeenCalledWith(undefined);
     });
 
     it.each([

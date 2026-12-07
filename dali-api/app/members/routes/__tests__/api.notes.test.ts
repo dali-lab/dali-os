@@ -12,9 +12,10 @@ const h = vi.hoisted(() => ({
   isLabMemberOrAlum: vi.fn(),
   listVisibleGroupsForUser: vi.fn(),
   userFindMany: vi.fn(),
+  moveItem: vi.fn(),
+  trashItem: vi.fn(),
   actions: {
     addNoteShare: vi.fn(),
-    archiveNote: vi.fn(),
     createNote: vi.fn(),
     deleteNote: vi.fn(),
     listNoteShares: vi.fn(),
@@ -45,6 +46,11 @@ vi.mock("~/members/lib/personal-notes.server", () => {
   return { NoteForbiddenError, NoteNotFoundError };
 });
 vi.mock("~/members/lib/personal-notes-actions.server", () => h.actions);
+vi.mock("~/drive/lib/drive-items.server", () => ({
+  moveItem: h.moveItem,
+  trashItem: h.trashItem,
+  failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
+}));
 
 import { NoteForbiddenError, NoteNotFoundError } from "~/members/lib/personal-notes.server";
 import { action } from "~/members/routes/api.notes";
@@ -69,6 +75,8 @@ beforeEach(() => {
   h.isLabMemberOrAlum.mockResolvedValue(true);
   h.listVisibleGroupsForUser.mockResolvedValue([]);
   h.userFindMany.mockResolvedValue([]);
+  h.moveItem.mockResolvedValue({ ok: true });
+  h.trashItem.mockResolvedValue({ ok: true });
 });
 
 describe("POST /api/notes gating", () => {
@@ -116,12 +124,25 @@ describe("POST /api/notes acts as the session user, never a form-supplied owner"
     expect(h.actions[fn]).toHaveBeenCalledWith("n9", "me");
   });
 
-  it.each([
-    ["archive", "archiveNote"],
-    ["delete", "deleteNote"],
-  ] as const)("%s passes (pageId, session user, request)", async (intent, fn) => {
-    await post(intent, { pageId: "n9" });
-    expect(h.actions[fn]).toHaveBeenCalledWith("n9", "me", expect.any(Request));
+  it("delete passes (pageId, session user, request)", async () => {
+    await post("delete", { pageId: "n9" });
+    expect(h.actions.deleteNote).toHaveBeenCalledWith("n9", "me", expect.any(Request));
+  });
+
+  it("archive goes through the item service as the session user", async () => {
+    await post("archive", { pageId: "n9" });
+    expect(h.trashItem).toHaveBeenCalledWith({
+      item: { type: "page", id: "n9" },
+      userId: "me",
+      request: expect.any(Request),
+    });
+  });
+
+  it("archive passes on the service's refusal", async () => {
+    h.trashItem.mockResolvedValue({ ok: false, status: 404, error: "Document not found" });
+    const res = await post("archive", { pageId: "n9" });
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Document not found" });
   });
 
   it("visibility is public only for the literal 'true'", async () => {
@@ -135,17 +156,24 @@ describe("POST /api/notes acts as the session user, never a form-supplied owner"
 
   it("update forwards only the fields that were sent (absent means untouched, present-empty means clear)", async () => {
     await post("update", { pageId: "n1", title: "T" });
-    await post("update", { pageId: "n1", iconEmoji: "", parentPageId: "" });
-    expect(h.actions.updateNote.mock.calls[0]).toEqual([
-      "n1",
-      "me",
-      { title: "T", iconEmoji: undefined, parentPageId: undefined },
-    ]);
-    expect(h.actions.updateNote.mock.calls[1]).toEqual([
-      "n1",
-      "me",
-      { title: undefined, iconEmoji: "", parentPageId: "" },
-    ]);
+    await post("update", { pageId: "n1", iconEmoji: "" });
+    expect(h.actions.updateNote.mock.calls[0]).toEqual(["n1", "me", { title: "T", iconEmoji: undefined }]);
+    expect(h.actions.updateNote.mock.calls[1]).toEqual(["n1", "me", { title: undefined, iconEmoji: "" }]);
+    expect(h.moveItem).not.toHaveBeenCalled();
+  });
+
+  it("update moves through the item service when a parent is sent, and an empty one is the top level", async () => {
+    await post("update", { pageId: "n1", parentPageId: "f2" });
+    await post("update", { pageId: "n1", parentPageId: "" });
+    expect(h.moveItem.mock.calls.map(([a]) => a.target)).toEqual([{ folderId: "f2" }, { folderId: null }]);
+    expect(h.moveItem.mock.calls[0][0]).toMatchObject({ item: { type: "page", id: "n1" }, userId: "me" });
+  });
+
+  it("update stops at a refused move and renames nothing", async () => {
+    h.moveItem.mockResolvedValue({ ok: false, status: 403, error: "You can't put things in that folder" });
+    const res = await post("update", { pageId: "n1", title: "T", parentPageId: "f2" });
+    expect(res.status).toBe(403);
+    expect(h.actions.updateNote).not.toHaveBeenCalled();
   });
 
   it("propose passes the note text, or null", async () => {
@@ -240,8 +268,8 @@ describe("error mapping", () => {
   });
 
   it("403s a forbidden action with its message", async () => {
-    h.actions.archiveNote.mockRejectedValue(new NoteForbiddenError("This folder still holds 1 note(s)"));
-    const res = await post("archive", { pageId: "n1" });
+    h.actions.deleteNote.mockRejectedValue(new NoteForbiddenError("This folder still holds 1 note(s)"));
+    const res = await post("delete", { pageId: "n1" });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: "This folder still holds 1 note(s)" });
   });

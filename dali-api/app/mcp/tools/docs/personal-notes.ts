@@ -7,6 +7,7 @@ import {
   NoteNotFoundError,
 } from "~/members/lib/personal-notes.server";
 import { createNote, updateNote } from "~/members/lib/personal-notes-actions.server";
+import { moveItem, failureParts } from "~/drive/lib/drive-items.server";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -219,14 +220,22 @@ export async function runManagePersonalNote(callerId: string, input: ManageInput
         return { id: created.id };
       }
       case "update": {
+        if (input.parentPageId !== undefined) {
+          const moved = await moveItem({
+            item: { type: "page", id: input.pageId! },
+            userId: callerId,
+            via: "mcp",
+            target: { folderId: input.parentPageId || null },
+          });
+          if (!moved.ok) {
+            const { error, status } = await failureParts(moved);
+            throw new PersonalNoteError(error, status);
+          }
+        }
         await updateNote(input.pageId!, callerId, {
           title: input.title,
           iconEmoji:
             input.iconEmoji !== undefined ? (input.iconEmoji || null) : undefined,
-          parentPageId:
-            input.parentPageId !== undefined
-              ? (input.parentPageId || null)
-              : undefined,
         });
         return { ok: true };
       }

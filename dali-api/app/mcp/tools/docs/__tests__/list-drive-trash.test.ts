@@ -78,7 +78,6 @@ vi.mock("~/members/lib/personal-notes.server", () => ({
   NoteNotFoundError: class NoteNotFoundError extends Error {},
 }));
 vi.mock("~/forms/lib/form-page.server", () => ({
-  moveForm: vi.fn(),
   deleteForm: vi.fn(),
   setFormArchived: vi.fn(),
 }));
@@ -90,23 +89,12 @@ vi.mock("~/forms/lib/form-usages.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { moveForm, setFormArchived } from "~/forms/lib/form-page.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import {
   LIST_DRIVE_TRASH_TOOL,
   runListDriveTrash,
 } from "~/mcp/tools/docs/list-drive-trash";
-import {
-  MANAGE_DRIVE_TRASH_TOOL_DEF,
-  runManageDriveTrash,
-  ManageDriveTrashError,
-} from "~/mcp/tools/docs/manage-drive-trash";
-import {
-  MOVE_DRIVE_ITEM_TOOL,
-  runMoveDriveItem,
-  MoveDriveItemError,
-} from "~/mcp/tools/docs/move-drive-item";
 
 const mockPrisma = prisma as unknown as {
   page: {
@@ -241,120 +229,8 @@ describe("list_drive_trash", () => {
   });
 });
 
-// ─── manage_drive_trash ───────────────────────────────────────────────────────
-
-describe("manage_drive_trash", () => {
-  it("requires the mcp:write scope", () => {
-    expect(MANAGE_DRIVE_TRASH_TOOL_DEF.requiredScope).toBe("mcp:write");
-  });
-
-  it("restores an archived doc page", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
-    mockPrisma.page.update.mockResolvedValue({ id: "p1" });
-    mockPrisma.page.findUnique.mockResolvedValue({ archivedAt: null });
-
-    const out = await runManageDriveTrash("u1", { action: "restore", type: "doc", id: "p1" });
-    expect(out).toEqual({ ok: true });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { archivedAt: null } });
-  });
-
-  it("rejects restore of doc when caller lacks edit access", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
-    await expect(
-      runManageDriveTrash("u1", { action: "restore", type: "doc", id: "p1" }),
-    ).rejects.toMatchObject({ name: "ManageDriveTrashError", status: 403 });
-  });
-
-  it("rejects file operations when caller lacks edit access", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({
-      id: "file1", projectId: "proj1", workspaceType: null, workspaceId: null, folderPageId: null,
-    });
-    vi.mocked(canEditFile).mockResolvedValue(false);
-    await expect(
-      runManageDriveTrash("u1", { action: "restore", type: "file", id: "file1" }),
-    ).rejects.toMatchObject({ name: "ManageDriveTrashError", status: 403 });
-  });
-
-  it("takes only trash and restore, so a permanent delete can't go through it", async () => {
-    const props = MANAGE_DRIVE_TRASH_TOOL_DEF.inputSchema.properties as Record<string, { enum?: string[] }>;
-    expect(props.action.enum).toEqual(["trash", "restore"]);
-    await expect(runManageDriveTrash("u1", { action: "purge", type: "doc", id: "p1" } as never)).rejects.toMatchObject({ status: 400 });
-  });
-});
-
-// ─── move_drive_item ──────────────────────────────────────────────────────────
-
-describe("move_drive_item", () => {
-  it("requires the mcp:write scope", () => {
-    expect(MOVE_DRIVE_ITEM_TOOL.requiredScope).toBe("mcp:write");
-  });
-
-  it("moves a file to a folder for Core/project-member", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ projectId: "proj1", archivedAt: null });
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "folder1", kind: "Folder", archivedAt: null });
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
-    mockPrisma.projectFile.update.mockResolvedValue({ id: "file1" });
-
-    const out = await runMoveDriveItem("u1", { itemType: "file", itemId: "file1", destFolderPageId: "folder1" });
-    expect(out).toEqual({ ok: true });
-    expect(mockPrisma.projectFile.update).toHaveBeenCalledWith({
-      where: { id: "file1" },
-      data: { folderPageId: "folder1" },
-    });
-  });
-
-  it("unplaces a file when destFolderPageId is null", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ projectId: "proj1", archivedAt: null });
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isProjectMember).mockResolvedValue(true);
-    mockPrisma.projectFile.update.mockResolvedValue({ id: "file1" });
-
-    const out = await runMoveDriveItem("u1", { itemType: "file", itemId: "file1", destFolderPageId: undefined });
-    expect(out).toEqual({ ok: true });
-    // No folder check needed
-    expect(mockPrisma.page.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("rejects file move when caller has no access", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ projectId: "proj1", archivedAt: null });
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isProjectMember).mockResolvedValue(false);
-
-    await expect(
-      runMoveDriveItem("u1", { itemType: "file", itemId: "file1", destFolderPageId: undefined }),
-    ).rejects.toMatchObject({ name: "MoveDriveItemError", status: 403 });
-  });
-
-  it("rejects move to a non-Folder page", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ projectId: "proj1", archivedAt: null });
-    vi.mocked(isCore).mockResolvedValue(true);
-    // Dest is a FreeForm doc, not a Folder
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "doc1", kind: "FreeForm", archivedAt: null });
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
-
-    await expect(
-      runMoveDriveItem("u1", { itemType: "file", itemId: "file1", destFolderPageId: "doc1" }),
-    ).rejects.toMatchObject({ name: "MoveDriveItemError", status: 404 });
-  });
-
-  it("rejects move when caller can't edit the destination folder", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ projectId: "proj1", archivedAt: null });
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "folder1", kind: "Folder", archivedAt: null });
-    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
-
-    await expect(
-      runMoveDriveItem("u1", { itemType: "file", itemId: "file1", destFolderPageId: "folder1" }),
-    ).rejects.toMatchObject({ name: "MoveDriveItemError", status: 403 });
-  });
-});
-
-// ─── forms follow their page ─────────────────────────────────────────────────
-
 describe("forms follow page access", () => {
   const VIEW = { canView: true, canComment: false, canEdit: false } as never;
-  const EDIT = { canView: true, canComment: true, canEdit: true } as never;
   const NONE = { canView: false, canComment: false, canEdit: false } as never;
 
   beforeEach(() => {
@@ -382,42 +258,4 @@ describe("forms follow page access", () => {
       includeArchived: true,
     });
   });
-
-  it("restores a form for a caller who can edit its page", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(EDIT);
-    expect(await runManageDriveTrash("u1", { action: "restore", type: "form", id: "frm1" })).toEqual({ ok: true });
-    expect(setFormArchived).toHaveBeenCalledWith("frm1", null, expect.any(String));
-  });
-
-  it("refuses restore to a viewer who cannot edit the page", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(VIEW);
-    await expect(runManageDriveTrash("u1", { action: "restore", type: "form", id: "frm1" })).rejects.toMatchObject({
-      status: 403,
-    });
-    expect(setFormArchived).not.toHaveBeenCalled();
-  });
-
-  it("move_drive_item unplaces a form when destFolderPageId is omitted", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(EDIT);
-    await runMoveDriveItem("u1", { itemType: "form", itemId: "frm1" });
-    expect(moveForm).toHaveBeenCalledWith("frm1", null, expect.any(String));
-  });
-
-  it("move_drive_item moves a form for a caller who can edit its page", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "folder1", kind: "Folder", archivedAt: null });
-    vi.mocked(getPageAccess).mockResolvedValue(EDIT);
-    await runMoveDriveItem("u1", { itemType: "form", itemId: "frm1", destFolderPageId: "folder1" });
-    expect(moveForm).toHaveBeenCalledWith("frm1", "folder1", expect.any(String));
-  });
-
-  it("move_drive_item refuses a form whose page the caller cannot edit", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(VIEW);
-    await expect(
-      runMoveDriveItem("u1", { itemType: "form", itemId: "frm1", destFolderPageId: "folder1" }),
-    ).rejects.toMatchObject({ name: "MoveDriveItemError", status: 403 });
-  });
-});
-
-__txBefore(() => {
-  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

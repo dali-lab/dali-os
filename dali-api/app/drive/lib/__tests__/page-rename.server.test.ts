@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   getPageAccess: vi.fn(),
   canEditProject: vi.fn(),
-  findNameConflict: vi.fn(),
+  uniqueTitle: vi.fn(),
   loadManageableNotebook: vi.fn(),
 }));
 
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: m.getPageAccess }));
 vi.mock("~/lib/project-access.server", () => ({ canEditProject: m.canEditProject }));
-vi.mock("~/drive/lib/page-names.server", () => ({ findNameConflict: m.findNameConflict }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: m.uniqueTitle }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: m.loadManageableNotebook }));
 
 import { HttpError } from "~/lib/http-error";
@@ -33,7 +33,7 @@ const page = (o: Partial<RenamablePage> = {}): RenamablePage => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  m.findNameConflict.mockResolvedValue(null);
+  m.uniqueTitle.mockImplementation(async ({ title }: { title: string }) => title);
 });
 
 describe("isRenamableWorkspace", () => {
@@ -78,7 +78,7 @@ describe("canEditPageMetadata", () => {
 describe("resolveRenameTitle", () => {
   it("returns the trimmed title and checks siblings excluding the page itself", async () => {
     expect(await resolveRenameTitle(page(), "  New name  ", "u1")).toBe("New name");
-    expect(m.findNameConflict).toHaveBeenCalledWith({
+    expect(m.uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Lab",
       workspaceId: null,
       parentPageId: "parent",
@@ -93,13 +93,12 @@ describe("resolveRenameTitle", () => {
     const err = await resolveRenameTitle(page(), "   ", "u1").catch((e) => e);
     expect(err).toBeInstanceOf(PageRenameError);
     expect(err).toMatchObject({ status: 400, message: "Title is required" });
-    expect(m.findNameConflict).not.toHaveBeenCalled();
+    expect(m.uniqueTitle).not.toHaveBeenCalled();
   });
 
-  it("rejects a name that is already taken with a 409 carrying the conflict message", async () => {
-    m.findNameConflict.mockResolvedValue("A page named Notes already exists here");
-    const err = await resolveRenameTitle(page(), "Notes", "u1").catch((e) => e);
-    expect(err).toMatchObject({ status: 409, message: "A page named Notes already exists here" });
+  it("returns the numbered title the name check chooses when the name is taken", async () => {
+    m.uniqueTitle.mockResolvedValue("Notes 2");
+    expect(await resolveRenameTitle(page(), "Notes", "u1")).toBe("Notes 2");
   });
 
   it("requires notebook management rights when renaming a notebook", async () => {

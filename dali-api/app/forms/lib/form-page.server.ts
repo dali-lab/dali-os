@@ -24,8 +24,7 @@ export function linkAccessForAudience(audience: FormAudience): LinkAccess {
 
 type Workspace = { workspaceType: WorkspaceType; workspaceId: string | null };
 
-// A form takes the workspace of the folder it sits in; an unplaced form is a
-// Lab page, which is where the Drive has always shown it.
+
 async function workspaceForFolder(folderPageId: string | null): Promise<Workspace> {
   if (!folderPageId) return { workspaceType: "Lab", workspaceId: null };
   const folder = await prisma.page.findUnique({
@@ -50,6 +49,8 @@ export type CreateFormInput = Omit<Prisma.FormCreateInput, "page" | "createdBy">
   name: string;
   createdById: string;
   folderPageId?: string | null;
+  /** The drive for a form with no folder; without it a form with no folder is a Lab page. */
+  workspace?: Workspace;
 };
 
 // Creates the Form and its Page in one statement. Accepts everything
@@ -61,8 +62,8 @@ export async function createForm<S extends Prisma.FormSelect = { id: true }>(
   select?: S,
   ctx: FormWriteCtx = {},
 ): Promise<Prisma.FormGetPayload<{ select: S }>> {
-  const { name, createdById, folderPageId = null, ...rest } = input;
-  const ws = await workspaceForFolder(folderPageId);
+  const { name, createdById, folderPageId = null, workspace, ...rest } = input;
+  const ws = workspace ?? (await workspaceForFolder(folderPageId));
   const audience = (rest.audience ?? "Members") as FormAudience;
   const groupIds = Array.isArray(rest.audienceGroupIds)
     ? rest.audienceGroupIds
@@ -158,27 +159,6 @@ export async function setFormIcon(
       entityId: id,
       actor: memberActor(actorId),
       data: { fields: ["iconEmoji"] },
-      request: ctx.request,
-    });
-  });
-}
-
-export async function moveForm(
-  id: string,
-  folderPageId: string | null,
-  actorId: string,
-  ctx: FormWriteCtx = {},
-): Promise<void> {
-  const ws = await workspaceForFolder(folderPageId);
-  const position = await nextPosition(ws, folderPageId);
-  await withEventsTx(ctx.tx, async (db) => {
-    await db.form.update({ where: { id }, data: { folderPageId } });
-    await db.page.update({ where: { id }, data: { parentPageId: folderPageId, ...ws, position } });
-    await emit(db, {
-      type: "form.moved",
-      entityId: id,
-      actor: memberActor(actorId),
-      data: { folderPageId },
       request: ctx.request,
     });
   });

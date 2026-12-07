@@ -6,7 +6,9 @@ const tx = vi.hoisted(() => ({
   event: { create: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } }));
-vi.mock("~/drive/lib/page-names.server", () => ({ assertUniqueName: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({
+  uniqueTitle: vi.fn(async ({ title }: { title: string }) => title),
+}));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 
 import { ensureOfferingFormsFolder } from "~/lib/pages.server";

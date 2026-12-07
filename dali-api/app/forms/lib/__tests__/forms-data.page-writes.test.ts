@@ -4,12 +4,12 @@ vi.mock("~/lib/db.server");
 vi.mock("~/forms/lib/form-page.server", () => ({
   createForm: vi.fn(),
   renameForm: vi.fn(),
-  moveForm: vi.fn(),
   deleteForm: vi.fn(),
   setFormAudience: vi.fn(),
   setFormArchived: vi.fn(),
   setFormIcon: vi.fn(),
 }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ createItem: vi.fn() }));
 vi.mock("~/forms/lib/form-usages.server", () => ({
   formDeletionBlockers: vi.fn(),
   formUsages: vi.fn(),
@@ -18,7 +18,8 @@ vi.mock("~/forms/lib/form-usages.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { runFormsAction } from "~/forms/lib/forms-data";
-import { createForm, deleteForm, renameForm, setFormIcon } from "~/forms/lib/form-page.server";
+import { deleteForm, renameForm, setFormIcon } from "~/forms/lib/form-page.server";
+import { createItem } from "~/drive/lib/drive-items.server";
 import { formDeletionBlockers, formUsages, managingUsage } from "~/forms/lib/form-usages.server";
 
 const mockPrisma = prisma as unknown as {
@@ -41,32 +42,53 @@ beforeEach(() => {
 });
 
 describe("runFormsAction create-form", () => {
-  it("creates the form and its page through the shared helper, not prisma.form.create", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "folder-1" });
-    vi.mocked(createForm).mockResolvedValue({ id: "new-1" } as never);
+  const created = { ok: true as const, id: "new-1", title: "Intake" };
+  const lastCall = () => vi.mocked(createItem).mock.calls[0][0];
 
+  beforeEach(() => vi.mocked(createItem).mockResolvedValue(created));
+
+  it("creates the form through the one item service, not prisma.form.create", async () => {
     const res = await runFormsAction(
       fd({ intent: "create-form", name: "Intake", folderPageId: "folder-1" }),
       "user-1",
     );
 
     expect(res).toEqual({ ok: true, formId: "new-1" });
-    expect(createForm).toHaveBeenCalledWith(
-      { name: "Intake", folderPageId: "folder-1", createdById: "user-1" },
-      { id: true },
-      { request: undefined },
-    );
+    expect(createItem).toHaveBeenCalledWith({
+      kind: "Form",
+      title: "Intake",
+      folderId: "folder-1",
+      drive: null,
+      userId: "user-1",
+      request: undefined,
+    });
     expect(mockPrisma.form.create).not.toHaveBeenCalled();
   });
 
-  it("404s a missing folder without creating anything", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue(null);
-    const res = await runFormsAction(
-      fd({ intent: "create-form", name: "Intake", folderPageId: "ghost" }),
-      "user-1",
-    );
-    expect(res).toEqual({ error: "Folder not found", status: 404 });
-    expect(createForm).not.toHaveBeenCalled();
+  it("creates in the lab Drive when no folder and no drive are given", async () => {
+    await runFormsAction(fd({ intent: "create-form", name: "Intake" }), "user-1");
+    expect(lastCall()).toMatchObject({ folderId: null, drive: { workspaceType: "Lab", workspaceId: null } });
+  });
+
+  it("creates at the top of My Drive in the caller's own drive", async () => {
+    await runFormsAction(fd({ intent: "create-form", name: "Intake", workspaceType: "Member" }), "user-1");
+    expect(lastCall()).toMatchObject({ folderId: null, drive: { workspaceType: "Member", workspaceId: "user-1" } });
+  });
+
+  it("ignores a workspace id sent for My Drive", async () => {
+    await runFormsAction(fd({ intent: "create-form", name: "Intake", workspaceType: "Member", workspaceId: "someone-else" }), "user-1");
+    expect(lastCall().drive).toEqual({ workspaceType: "Member", workspaceId: "user-1" });
+  });
+
+  it("creates at the top of a project in that project", async () => {
+    await runFormsAction(fd({ intent: "create-form", name: "Intake", workspaceType: "Project", workspaceId: "p1" }), "user-1");
+    expect(lastCall().drive).toEqual({ workspaceType: "Project", workspaceId: "p1" });
+  });
+
+  it("passes on the service's refusal with its status", async () => {
+    vi.mocked(createItem).mockResolvedValue({ ok: false, status: 403, error: "You can't put things in that folder" });
+    const res = await runFormsAction(fd({ intent: "create-form", name: "Intake", folderPageId: "f" }), "user-1");
+    expect(res).toEqual({ error: "You can't put things in that folder", status: 403 });
   });
 });
 

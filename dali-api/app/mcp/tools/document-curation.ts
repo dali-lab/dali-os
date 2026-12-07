@@ -1,9 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
-import { trashPage } from "~/drive/lib/page-trash.server";
 import { setPageVisibility } from "~/drive/lib/page-update.server";
-import { trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
+import { updateFile } from "~/drive/lib/file-lifecycle.server";
 import {
   keysetPage,
   keysetWindow,
@@ -252,22 +250,7 @@ export async function runSetDocumentSharing(
   };
 }
 
-// ─── trash a project page (via manage_drive_trash) ───────────────────────────
-
-export async function runDeleteProjectDocument(
-  callerId: string,
-  input: { pageId: string },
-): Promise<{ ok: true; archivedDescendants: number }> {
-  const page = await loadProjectPage(input.pageId);
-  await requireProjectEdit(callerId, page.workspaceId!);
-  if (page.archivedAt !== null) throw new CurationInvalidError("Document is already in the trash");
-
-  const data = { partnerVisible: false, publicVisible: false, ...CLEARED_FOLDER_TYPE };
-  const { archivedDescendants } = await trashPage({ pageId: input.pageId, actorId: callerId, via: "mcp", data });
-  return { ok: true, archivedDescendants };
-}
-
-// ─── share_file set_partner_visibility / trash a project file ────────────────
+// ─── share_file set_partner_visibility ───────────────────────────────────────
 
 export async function runSetFileSharing(
   callerId: string,
@@ -292,22 +275,4 @@ export async function runSetFileSharing(
     auditMetadata: { projectId: file.projectId },
   });
   return { ok: true, partnerVisible: input.partnerVisible };
-}
-
-export async function runDeleteProjectFile(
-  callerId: string,
-  input: { fileId: string },
-): Promise<{ ok: true; alreadyArchived: boolean }> {
-  const file = await prisma.projectFile.findUnique({
-    where: { id: input.fileId },
-    select: { id: true, projectId: true, archivedAt: true, title: true },
-  });
-  if (!file) throw new CurationNotFoundError("File");
-  if (!file.projectId) throw new CurationInvalidError("Lab files can't be deleted via this tool");
-  await requireProjectEdit(callerId, file.projectId);
-
-  if (file.archivedAt !== null) return { ok: true, alreadyArchived: true };
-
-  await trashFile({ fileId: input.fileId, actorId: callerId, via: "mcp", extra: { partnerVisible: false } });
-  return { ok: true, alreadyArchived: false };
 }

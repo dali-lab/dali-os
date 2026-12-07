@@ -1,10 +1,8 @@
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMemberOrAlum } from "~/lib/roles";
 import { createLabPage, pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
-import { isRoot, ROOT_DELETE_ERROR, CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
-import { trashPage } from "~/drive/lib/page-trash.server";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -168,44 +166,4 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
   });
 
   return { id: page.id };
-}
-
-// ─── trash (via manage_drive_trash) ──────────────────────────────────────────
-
-type DeleteInput = { pageId: string };
-
-export async function runDeleteLabDocument(callerId: string, input: DeleteInput) {
-  const page = await prisma.page.findUnique({
-    where: { id: input.pageId },
-    select: {
-      id: true,
-      workspaceType: true,
-      workspaceId: true,
-      archivedAt: true,
-      createdById: true,
-      folderType: true,
-    },
-  });
-
-  if (!page || page.workspaceType !== "Lab" || page.workspaceId !== null) {
-    throw new LabDocumentError("Document not found", 404);
-  }
-  if (page.archivedAt !== null) {
-    throw new LabDocumentError("Document is already archived", 400);
-  }
-  if (isRoot(page)) throw new LabDocumentError(ROOT_DELETE_ERROR, 400);
-
-  const core = await isCore(callerId);
-  if (!core && page.createdById !== callerId) {
-    throw new LabDocumentError("Forbidden", 403);
-  }
-
-  const { archivedDescendants } = await trashPage({
-    pageId: input.pageId,
-    actorId: callerId,
-    via: "mcp",
-    data: CLEARED_FOLDER_TYPE,
-  });
-
-  return { ok: true as const, archivedDescendants };
 }
