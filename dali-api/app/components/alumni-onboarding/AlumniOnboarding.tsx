@@ -7,6 +7,9 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { BirthdayField } from "~/components/ui/BirthdayField";
 import { FormField } from "~/components/ui/FormField";
 import { Toggle } from "~/components/ui/Toggle";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { ImportWorkHistoryModal } from "~/members/components/ImportWorkHistoryModal";
+import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Select } from "~/components/ui/floating";
 import { useOsChrome } from "~/components/os-chrome";
@@ -17,7 +20,13 @@ import { BlockTile, BlockWall } from "~/components/alumni-onboarding/Wall";
 import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicker";
 import {
   ASK_ME_ABOUT_SUGGESTIONS,
+  DIETARY_OPTIONS,
+  LINKEDIN_SHAPE_HINT,
   blockById,
+  joinDietary,
+  normalizeLinkedinUrl,
+  parseDietary,
+  workYearsLabel,
   onboardingExitPath,
   pluralize,
   screenForStep,
@@ -33,7 +42,7 @@ import {
   MAX_STUDY_ITEMS,
   MAX_STUDY_LENGTH,
 } from "~/members/lib/profile-limits";
-import type { OnboardingData } from "~/alumni/lib/alumni-onboarding.server";
+import type { OnboardingData, WorkJob } from "~/alumni/lib/alumni-onboarding.server";
 import type { ContactEmailOptions } from "~/members/lib/contact-email.server";
 import { TextInput } from "~/components/ui/TextInput";
 
@@ -210,7 +219,7 @@ function HometownEditor({ data, close }: { data: OnboardingView; close: () => vo
   return (
     <fetcher.Form method="post" className={cn(formClass, "flex flex-col gap-2")}>
       <input type="hidden" name="intent" value="save-hometown" />
-      <FormField label="Hometown" name="hometown" defaultValue={data.hometown ?? ""} />
+      <BasedInField variant="hometown" value={{ ...data.basedIn, currentLocation: data.hometown, currentLocationGeonameId: null }} />
       <EditorError error={fetcher.data?.error} />
       <EditorActions saving={fetcher.state !== "idle"} onCancel={close} />
     </fetcher.Form>
@@ -230,30 +239,125 @@ function BasedInEditor({ data, close }: { data: OnboardingView; close: () => voi
   );
 }
 
-function WorkEditor({
-  slot,
-  job,
-  close,
-}: {
-  slot: "now" | "before";
-  job: OnboardingView["now"];
-  close: () => void;
-}) {
+function JobEditor({ job, close }: { job: WorkJob | null; close: () => void }) {
   const fetcher = useRowSave(close);
   const { formClass } = useOsChrome();
+  const [current, setCurrent] = useState(job?.current ?? false);
   return (
     <fetcher.Form method="post" className={cn(formClass, "flex flex-col gap-2")}>
       <input type="hidden" name="intent" value="save-work" />
-      <input type="hidden" name="slot" value={slot} />
       <input type="hidden" name="id" value={job?.id ?? ""} />
-      <FormField label="Role" name="position" defaultValue={job?.position ?? ""} />
-      <FormField label="Company" name="company" defaultValue={job?.company ?? ""} />
-      {slot === "before" && (
-        <FormField label="Year you left" name="year" defaultValue={job?.year?.toString() ?? ""} />
-      )}
+      <FormField label="Role" name="position" defaultValue={job?.position ?? ""} autoComplete="organization-title" />
+      <FormField label="Company" name="company" defaultValue={job?.company ?? ""} autoComplete="organization" />
+      <FormField label="Place" name="location" defaultValue={job?.location ?? ""} autoComplete="off" />
+      <Checkbox
+        tone="os"
+        name="current"
+        label="Still working here"
+        checked={current}
+        onChange={(e) => setCurrent(e.target.checked)}
+      />
+      <div className="flex gap-2.5">
+        <FormField
+          label="Year started (optional)"
+          name="startYear"
+          defaultValue={job?.startYear?.toString() ?? ""}
+          inputMode="numeric"
+          autoComplete="off"
+        />
+        {current ? null : (
+          <FormField
+            label="Year you left"
+            name="endYear"
+            defaultValue={job?.endYear?.toString() ?? ""}
+            inputMode="numeric"
+            autoComplete="off"
+          />
+        )}
+      </div>
       <EditorError error={fetcher.data?.error} />
       <EditorActions saving={fetcher.state !== "idle"} onCancel={close} />
     </fetcher.Form>
+  );
+}
+
+function JobRow({ job, last }: { job: WorkJob; last?: boolean }) {
+  const remove = useFetcher<ActionData>();
+  return (
+    <DetailRow
+      tileId={job.current ? "t12" : "t15"}
+      label={workYearsLabel(job)}
+      value={`${job.position} at ${job.company}`}
+      detail={job.location}
+      editor={(close) => (
+        <div className="flex flex-col gap-2">
+          <JobEditor job={job} close={close} />
+          <remove.Form method="post">
+            <input type="hidden" name="intent" value="remove-work" />
+            <input type="hidden" name="id" value={job.id} />
+            <Button type="submit" size="sm" variant="ghost" disabled={remove.state !== "idle"}>
+              Remove this job
+            </Button>
+          </remove.Form>
+        </div>
+      )}
+      last={last}
+    />
+  );
+}
+
+function WorkHistory({ data }: { data: OnboardingView }) {
+  const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+  return (
+    <div className="flex flex-col pt-3">
+      <div className="flex items-center justify-between pb-1">
+        <span className="text-sm font-bold text-os-muted">Work history</span>
+        <span className="flex items-center gap-3">
+          <button
+            type="button"
+            className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+            onClick={() => setImporting(true)}
+          >
+            Import from resume
+          </button>
+          {adding ? null : (
+            <button
+              type="button"
+              className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
+              onClick={() => setAdding(true)}
+            >
+              Add a job
+            </button>
+          )}
+        </span>
+      </div>
+      {data.jobs.length === 0 && !adding ? <p className="py-2 text-sm text-os-grey">No jobs added yet.</p> : null}
+      {adding ? (
+        <div className="py-2 pl-[28px] sm:pl-[42px]">
+          <JobEditor job={null} close={() => setAdding(false)} />
+        </div>
+      ) : null}
+      {data.jobs.map((job, i) => (
+        <JobRow key={job.id} job={job} last={i === data.jobs.length - 1} />
+      ))}
+      {importing ? (
+        <ImportWorkHistoryModal
+          memberId={data.userId}
+          existing={data.jobs.map((j) => ({
+            id: j.id,
+            company: j.company,
+            position: j.position,
+            description: null,
+            location: j.location,
+            workMode: null,
+            startMonth: j.startMonth,
+            endMonth: j.endMonth,
+          }))}
+          onClose={() => setImporting(false)}
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -286,26 +390,20 @@ function DetailRow({
           <div className="text-[15px] font-semibold leading-[18px] text-foreground">{value}</div>
           {detail ? <div className="text-sm text-os-grey">{detail}</div> : null}
         </div>
-        {editor ? (
+        {editor && !editing ? (
           <button
             type="button"
             className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
-            onClick={() => setEditing((v) => !v)}
-            aria-expanded={editing}
+            onClick={() => setEditing(true)}
+            aria-expanded={false}
           >
-            {editing ? "Close" : editLabel}
+            {editLabel}
           </button>
         ) : null}
       </div>
       {editing && editor ? <div className="mt-3 pl-[28px] sm:pl-[42px]">{editor(() => setEditing(false))}</div> : null}
     </div>
   );
-}
-
-function workLine(job: OnboardingView["now"], withYear: boolean): string {
-  if (!job) return "Not added yet";
-  const base = `${job.position} at ${job.company}`;
-  return withYear && job.year ? `${base}, ${job.year}` : base;
 }
 
 function ContactStep({
@@ -344,57 +442,17 @@ function ContactStep({
 function studyLine(data: OnboardingView): string | null {
   const majors = data.majors.join(" and ");
   const minors = data.minors.length > 0 ? `${data.minors.join(" and ")} ${data.minors.length === 1 ? "minor" : "minors"}` : "";
-  return [majors, minors].filter(Boolean).join(", ") || null;
-}
-
-function LegacyRoleRow({ project, options }: { project: OnboardingView["legacyProjects"][number]; options: OnboardingView["roleOptions"] }) {
-  const fetcher = useFetcher<ActionData>();
-  const [picked, setPicked] = useState("");
-  return (
-    <div className="flex flex-col gap-1.5 py-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="truncate text-[15px] font-semibold leading-[18px] text-foreground">{project.name}</div>
-          <div className="text-sm text-os-grey">{project.terms.join(", ")}</div>
-        </div>
-        <Select
-          value={picked}
-          options={options.map((o) => ({ value: o.id, label: o.label }))}
-          placeholder="Pick a role"
-          ariaLabel={`Your role on ${project.name}`}
-          disabled={fetcher.state !== "idle"}
-          onChange={(domainId) => {
-            setPicked(domainId);
-            fetcher.submit({ intent: "set-role", projectId: project.projectId, domainId }, { method: "post" });
-          }}
-        />
-      </div>
-      <EditorError error={fetcher.data?.error} />
-    </div>
-  );
+  return [majors || "Majors not added yet", minors].filter(Boolean).join(", ");
 }
 
 function DaliRecord({ data }: { data: OnboardingView }) {
   const { dali } = data;
-  const [open, setOpen] = useState(false);
-  const fetcher = useFetcher<ActionData>();
-  const sent = fetcher.state === "idle" && fetcher.data?.ok === true;
-  const { formClass } = useOsChrome();
   return (
-    <div className="mt-4 flex flex-col rounded-os-card bg-os-card px-4 pb-3 pt-3.5">
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card px-4 pb-3 pt-3.5">
       <div className="flex items-center justify-between pb-1">
         <span className="text-sm font-bold text-os-muted">On record at DALI</span>
-        {sent ? null : (
-          <button
-            type="button"
-            className="text-sm font-bold text-os-accent hover:text-os-accent-hover"
-            onClick={() => setOpen((v) => !v)}
-            aria-expanded={open}
-          >
-            {open ? "Close" : "Report a correction"}
-          </button>
-        )}
       </div>
+      <ReportCorrection />
       <DetailRow
         tileId="t8"
         label="At DALI"
@@ -405,46 +463,9 @@ function DaliRecord({ data }: { data: OnboardingView }) {
             : "No projects on record"
         }
         detail={dali.projectNames.join(", ") || null}
+        last
       />
-      <DetailRow
-        tileId="t9"
-        label="Roles"
-        labelWidth="w-[94px]"
-        value={dali.rolesLine || (data.legacyProjects.length > 0 ? "" : "No roles on record")}
-        last={data.legacyProjects.length === 0}
-      />
-      {data.legacyProjects.length > 0 ? (
-        <div className="flex flex-col pl-[42px] pt-1">
-          <p className="pb-1 text-sm text-os-grey">Not on record yet. What did you do on each?</p>
-          {data.legacyProjects.map((p) => (
-            <LegacyRoleRow key={p.projectId} project={p} options={data.roleOptions} />
-          ))}
-        </div>
-      ) : null}
-      {sent ? (
-        <p role="status" className="border-t border-os-well pt-2.5 text-sm text-os-grey">
-          Sent to DALI staff, who update the record.
-        </p>
-      ) : open ? (
-        <fetcher.Form method="post" className={cn(formClass, "flex flex-col gap-2 border-t border-os-well pt-2.5")}>
-          <input type="hidden" name="intent" value="report-history" />
-          <FormField
-            label="What's wrong or missing?"
-            name="note"
-            multiline
-            rows={3}
-            maxLength={1000}
-            placeholder="Also on Rauner Archive in 24W, as a designer."
-          />
-          <EditorError error={fetcher.data?.error} />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-sm text-os-muted">This goes to DALI staff, who update the record.</span>
-            <Button type="submit" size="sm" disabled={fetcher.state !== "idle"}>
-              Send
-            </Button>
-          </div>
-        </fetcher.Form>
-      ) : null}
+      <RolesSection roles={data.roles} />
     </div>
   );
 }
@@ -478,23 +499,9 @@ function DetailsStep({ data, next, saving }: { data: OnboardingView; next: () =>
           value={place || "Not added yet"}
           editLabel={place ? "Edit" : "Add"}
           editor={(close) => <BasedInEditor data={data} close={close} />}
-        />
-        <DetailRow
-          tileId="t12"
-          label="Now"
-          value={workLine(data.now, false)}
-          detail={data.now?.location}
-          editLabel={data.now ? "Edit" : "Add"}
-          editor={(close) => <WorkEditor slot="now" job={data.now} close={close} />}
-        />
-        <DetailRow
-          tileId="t15"
-          label="Before that"
-          value={workLine(data.before, true)}
-          editLabel={data.before ? "Edit" : "Add"}
-          editor={(close) => <WorkEditor slot="before" job={data.before} close={close} />}
           last
         />
+        <WorkHistory data={data} />
         <DaliRecord data={data} />
       </div>
       <div className="flex items-center gap-2.5">
@@ -543,7 +550,18 @@ function AboutStep({
   const [linkedinUrl, setLinkedinUrl] = useState(data.linkedinUrl);
   const [personalSite, setPersonalSite] = useState(data.personalSite);
   const [birthday, setBirthday] = useState(data.birthday);
-  const [dietary, setDietary] = useState(data.dietaryRestrictions);
+  const initialDietary = parseDietary(data.dietaryRestrictions);
+  const [dietChips, setDietChips] = useState<string[]>(
+    data.dietaryRestrictions === "" && data.dietaryConfirmed ? ["None"] : initialDietary.chips,
+  );
+  const [dietOther, setDietOther] = useState(initialDietary.other);
+  const [linkedinError, setLinkedinError] = useState<string | null>(null);
+  const toggleDiet = (option: string) =>
+    setDietChips((cur) => {
+      if (option === "None") return cur.includes("None") ? [] : ["None"];
+      const rest = cur.filter((c) => c !== "None");
+      return rest.includes(option) ? rest.filter((c) => c !== option) : [...rest, option];
+    });
 
   const suggestions: string[] = [...ASK_ME_ABOUT_SUGGESTIONS];
   const chips = [...suggestions, ...topics.filter((t) => !suggestions.includes(t))];
@@ -583,16 +601,44 @@ function AboutStep({
         <div className="flex flex-col gap-2">
           <FieldLabel tileId="t9">Links</FieldLabel>
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            <FormField label="LinkedIn" labelHidden type="url" value={linkedinUrl} onChange={setLinkedinUrl} placeholder="LinkedIn URL" />
-            <FormField label="Personal site" labelHidden type="url" value={personalSite} onChange={setPersonalSite} placeholder="Personal site" />
+            <FormField
+              label="LinkedIn"
+              labelHidden
+              value={linkedinUrl}
+              onChange={(v) => {
+                setLinkedinUrl(v);
+                setLinkedinError(null);
+              }}
+              placeholder="linkedin.com/in/your-name"
+              autoComplete="off"
+              invalid={linkedinError !== null}
+              hint={linkedinError ?? undefined}
+              className="sm:min-w-[320px] sm:flex-[2]"
+            />
+            <FormField label="Personal site" labelHidden type="url" value={personalSite} onChange={setPersonalSite} placeholder="Personal site" autoComplete="off" />
           </div>
         </div>
         <div className="flex flex-col gap-2 border-t border-os-well pt-[18px]">
           <FieldLabel tileId="t8">For DALI events</FieldLabel>
           <div className="flex flex-col gap-2.5 sm:flex-row">
             <BirthdayField value={birthday} onChange={setBirthday} />
-            <FormField label="Dietary restrictions" labelHidden value={dietary} onChange={setDietary} placeholder="Dietary restrictions" />
           </div>
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Dietary restrictions">
+            {DIETARY_OPTIONS.map((option) => (
+              <ToggleChip key={option} on={dietChips.includes(option)} onToggle={() => toggleDiet(option)}>
+                {option}
+              </ToggleChip>
+            ))}
+          </div>
+          <FormField
+            label="Something else"
+            labelHidden
+            value={dietOther}
+            onChange={setDietOther}
+            placeholder="Something else, like a nut allergy"
+            autoComplete="off"
+            disabled={dietChips.includes("None")}
+          />
         </div>
       </div>
       {error ? (
@@ -603,7 +649,11 @@ function AboutStep({
       <div className="flex items-center gap-2.5">
         <Button
           disabled={saving}
-          onClick={() =>
+          onClick={() => {
+            if (normalizeLinkedinUrl(linkedinUrl) === null) {
+              setLinkedinError(LINKEDIN_SHAPE_HINT);
+              return;
+            }
             onNext({
               funFact,
               outsideOfWork: outside,
@@ -611,9 +661,9 @@ function AboutStep({
               linkedinUrl,
               personalSite,
               birthday,
-              dietaryRestrictions: dietary,
-            })
-          }
+              dietaryRestrictions: dietChips.includes("None") ? "" : joinDietary(dietChips, dietOther),
+            });
+          }}
         >
           Next
         </Button>
@@ -821,7 +871,8 @@ function StartStep({
   onForm: () => void;
   onLab: () => void;
 }) {
-  const labStarted = data.step === "lab";
+  const labStarted = data.labAnswered > 0 || data.hasAvatar;
+  const formStarted = data.step !== null && data.step !== "lab";
   return (
     <>
       <StepHeader
@@ -833,7 +884,7 @@ function StartStep({
         <PathCard
           title="Form"
           description="Your details, a few things about you and what you are open to."
-          time="About 3 minutes"
+          time={formStarted ? "In progress, pick up where you left off" : "About 3 minutes"}
           tiles={["t4", "t5", "t8"]}
           disabled={saving}
           onClick={onForm}
@@ -857,7 +908,51 @@ function StartStep({
   );
 }
 
+function scrollParents(from: HTMLElement | null): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  for (let el = from; el; el = el.parentElement) {
+    if (el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) out.push(el);
+  }
+  return out;
+}
+
+export function useStableScroll(ref: { current: HTMLElement | null }) {
+  useEffect(() => {
+    const root = ref.current;
+    if (!root) return;
+    let userScrolled = false;
+    const mark = () => {
+      userScrolled = true;
+    };
+    const freeze = () => {
+      userScrolled = false;
+      const targets = [...scrollParents(root).map((el) => ({ el, top: el.scrollTop })), { el: null, top: window.scrollY }];
+      const restore = () => {
+        if (userScrolled) return;
+        for (const t of targets) {
+          if (t.el) {
+            if (t.el.scrollTop !== t.top) t.el.scrollTop = t.top;
+          } else if (window.scrollY !== t.top) window.scrollTo({ top: t.top });
+        }
+      };
+      for (const delay of [0, 60, 200, 500]) window.setTimeout(restore, delay);
+    };
+    root.addEventListener("click", freeze, true);
+    root.addEventListener("submit", freeze, true);
+    window.addEventListener("wheel", mark, { passive: true });
+    window.addEventListener("touchmove", mark, { passive: true });
+    return () => {
+      root.removeEventListener("click", freeze, true);
+      root.removeEventListener("submit", freeze, true);
+      window.removeEventListener("wheel", mark);
+      window.removeEventListener("touchmove", mark);
+    };
+  }, [ref]);
+}
+
 export function AlumniOnboarding({ data }: { data: OnboardingView }) {
+  const stepRef = useRef<HTMLDivElement>(null);
+  useStableScroll(stepRef);
   const [screen, setScreen] = useState<OnboardingScreen>(() => screenForStep(data.step));
   const fetcher = useFetcher<ActionData>();
   const navigate = useNavigate();
@@ -897,12 +992,17 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
       wide
       hideLegal
     >
+      <div ref={stepRef}>
       {screen === "start" && (
         <StartStep
           data={data}
           saving={saving}
           error={error}
-          onForm={() => send({ intent: "choose-path", path: "form" }, () => setScreen("email"))}
+          onForm={() =>
+            send({ intent: "choose-path", path: "form" }, () =>
+              setScreen(data.step && data.step !== "lab" ? screenForStep(data.step) : "email"),
+            )
+          }
           onLab={() =>
             send({ intent: "choose-path", path: "lab" }, () =>
               navigate(withNext(data.hasAvatar ? "/alumni/lab" : "/alumni/welcome", data.next)),
@@ -962,6 +1062,7 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
         />
       )}
       {screen === "done" && <DoneStep data={data} />}
+      </div>
     </AuthShellV2>
   );
 }

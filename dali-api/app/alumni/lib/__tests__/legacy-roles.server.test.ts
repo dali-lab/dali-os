@@ -8,7 +8,16 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { emit } from "~/lib/events/emit.server";
 import { mockedPrisma } from "~/test-utils/prisma";
-import { listLegacyProjects, listRoleOptions, setLegacyRole } from "../legacy-roles.server";
+import {
+  listLegacyProjects,
+  listRoleOptions,
+  loadRolesRound,
+  loadRolesView,
+  saveOverallRoles,
+  setLegacyRole,
+  skipRole,
+  unsetLegacyRole,
+} from "../legacy-roles.server";
 
 const db = mockedPrisma();
 
@@ -16,7 +25,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.domain.findFirst.mockResolvedValue({ id: "d1" } as never);
+  db.projectAssignment.findMany.mockReset();
   db.projectAssignment.findMany.mockResolvedValue([] as never);
+  db.projectAssignment.count.mockResolvedValue(1 as never);
+  db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: [] } as never);
+  db.user.update.mockResolvedValue({} as never);
   db.projectAssignment.deleteMany.mockResolvedValue({ count: 0 } as never);
   db.projectAssignment.updateMany.mockResolvedValue({ count: 0 } as never);
 });
@@ -143,6 +156,7 @@ describe("setLegacyRole", () => {
   });
 
   it("rejects a project that has no Legacy row for this user and writes nothing", async () => {
+    db.projectAssignment.count.mockResolvedValue(0 as never);
     await expect(setLegacyRole("u1", "p1", "d1")).rejects.toMatchObject({ status: 400 });
     expect(db.projectAssignment.updateMany).not.toHaveBeenCalled();
     expect(db.projectAssignment.deleteMany).not.toHaveBeenCalled();
@@ -158,5 +172,213 @@ describe("setLegacyRole", () => {
       expect.objectContaining({ where: expect.objectContaining({ userId: "u9" }) }),
     );
     expect(db.projectAssignment.deleteMany).toHaveBeenCalledWith({ where: expect.objectContaining({ userId: "u9" }) });
+  });
+});
+
+describe("role tokens on the user", () => {
+  it("remembers the role it set on a project and the role as one of the alum's roles", async () => {
+    db.projectAssignment.findMany.mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never).mockResolvedValueOnce([] as never);
+    await setLegacyRole("u1", "p1", "d1");
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: ["legacyrole:p1:d1", "roleopt:d1"] },
+    });
+  });
+
+  it("changes a role picked earlier by moving its rows from the previous role, not only from Legacy", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["legacyrole:p1:d1", "roleopt:d1"] } as never);
+    db.projectAssignment.findMany.mockResolvedValue([{ id: "a1", termId: "t1" }] as never);
+    db.projectAssignment.findMany.mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never);
+    db.projectAssignment.findMany
+      .mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never)
+      .mockResolvedValueOnce([] as never);
+    await setLegacyRole("u1", "p1", "d2");
+    expect(db.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", projectId: "p1", domainId: "d1" } }),
+    );
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: ["roleopt:d1", "legacyrole:p1:d2", "roleopt:d2"] },
+    });
+  });
+
+  it("puts a project back on Legacy when its role is unset", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["legacyrole:p1:d1", "roleopt:d1"] } as never);
+    db.projectAssignment.findMany.mockResolvedValueOnce([{ id: "a1", termId: "t1" }] as never).mockResolvedValueOnce([] as never);
+    await unsetLegacyRole("u1", "p1");
+    expect(db.projectAssignment.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a1"] }, userId: "u1" },
+      data: { domainId: "domain_legacy" },
+    });
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: ["roleopt:d1"] } });
+  });
+
+  it("does nothing when the alum never set a role on the project", async () => {
+    await unsetLegacyRole("u1", "p1");
+    expect(db.projectAssignment.updateMany).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadRolesView", () => {
+  const setup = (tokens: string[]) => {
+    db.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "design" },
+      { id: "d2", displayName: "development" },
+      { id: "d3", displayName: "product" },
+    ] as never);
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: tokens } as never);
+    db.coreAssignment.findMany.mockResolvedValue([
+      { term: { code: "24S", sortKey: 10 } },
+      { term: { code: "24X", sortKey: 11 } },
+      { term: { code: "25S", sortKey: 13 } },
+    ] as never);
+    db.term.findMany.mockResolvedValue([10, 11, 12, 13].map((sortKey) => ({ sortKey })) as never);
+    db.projectAssignment.findMany.mockResolvedValue([
+      { domainId: "d1", project: { id: "p1", name: "Habitat" }, domain: { displayName: "design" }, term: { code: "22F", sortKey: 2 } },
+      { domainId: "domain_legacy", project: { id: "p2", name: "Hood AR" }, domain: { displayName: "Legacy" }, term: { code: "23W", sortKey: 3 } },
+      { domainId: "d2", project: { id: "p3", name: "Rauner" }, domain: { displayName: "development" }, term: { code: "23S", sortKey: 4 } },
+    ] as never);
+  };
+
+  it("starts with roles already on record selected and locked, plus the roles the alum added", async () => {
+    setup(["roleopt:d3", "legacyrole:p3:d2", "roleopt:d2"]);
+    const view = await loadRolesView("u1");
+    expect(view.fixed).toEqual(["d1"]);
+    expect(view.selected).toEqual(["d1", "d2", "d3"]);
+    expect(view.options.map((o) => o.label)).toEqual(["Design", "Development", "Product"]);
+  });
+
+  it("lists every project by term with title case roles, and only Legacy or alum picked rows are editable", async () => {
+    setup(["legacyrole:p3:d2", "roleopt:d2"]);
+    const { rows } = await loadRolesView("u1");
+    expect(rows).toEqual([
+      { projectId: "p1", name: "Habitat", terms: ["22F"], domainId: null, role: "Design", editable: false },
+      { projectId: "p2", name: "Hood AR", terms: ["23W"], domainId: null, role: null, editable: true },
+      { projectId: "p3", name: "Rauner", terms: ["23S"], domainId: "d2", role: "Development", editable: true },
+    ]);
+  });
+
+  it("groups consecutive Core terms into one line", async () => {
+    setup([]);
+    expect((await loadRolesView("u1")).coreLine).toBe("Core, 24S to 24X, 25S");
+  });
+
+  it("only reads Standard projects", async () => {
+    setup([]);
+    await loadRolesView("u1");
+    expect(db.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", project: { kind: "Standard" } } }),
+    );
+  });
+});
+
+describe("saveOverallRoles", () => {
+  const options = [
+    { id: "d1", displayName: "design" },
+    { id: "d2", displayName: "development" },
+  ];
+  beforeEach(() => {
+    db.domain.findMany.mockResolvedValue(options as never);
+    db.coreAssignment.findMany.mockResolvedValue([] as never);
+    db.term.findMany.mockResolvedValue([] as never);
+  });
+
+  it("rejects a role that is not offered", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: [] } as never);
+    await expect(saveOverallRoles("u1", ["dx"])).rejects.toMatchObject({ status: 400 });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("stores the roles and marks the question answered", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: [] } as never);
+    await saveOverallRoles("u1", ["d1", "d2"]);
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: ["roles", "roleopt:d1", "roleopt:d2"] },
+    });
+  });
+
+  it("gives every Legacy project the role without asking when only one role is picked", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: [] } as never);
+    db.projectAssignment.findMany.mockImplementation((async (args: { distinct?: string[]; where: { domainId?: unknown } }) => {
+      if (args.distinct) return [{ projectId: "p1" }, { projectId: "p2" }];
+      if (args.where.domainId === "domain_legacy") return [{ id: "a1", termId: "t1" }];
+      return [];
+    }) as never);
+    await saveOverallRoles("u1", ["d1"]);
+    const events = vi.mocked(emit).mock.calls.map((c) => (c[1] as { data: { projectId: string; domainId: string } }).data);
+    expect(events).toEqual([
+      expect.objectContaining({ projectId: "p1", domainId: "d1" }),
+      expect.objectContaining({ projectId: "p2", domainId: "d1" }),
+    ]);
+  });
+
+  it("sets a project back to unset when its role is removed from the overall list", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["roles", "roleopt:d1", "roleopt:d2", "legacyrole:p1:d2"] } as never);
+    db.projectAssignment.findMany.mockImplementation((async (args: { where: { domainId?: unknown } }) =>
+      args.where.domainId === "d2" ? [{ id: "a1", termId: "t1" }] : []) as never);
+    await saveOverallRoles("u1", ["d1"]);
+    expect(db.projectAssignment.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["a1"] }, userId: "u1" },
+      data: { domainId: "domain_legacy" },
+    });
+    const written = db.user.update.mock.calls.at(-1)![0].data.alumniConfirmedFields as string[];
+    expect(written).toContain("roleopt:d1");
+    expect(written).not.toContain("roleopt:d2");
+  });
+});
+
+describe("skipRole and the pending round", () => {
+  it("stores a skip on the avatar as role:<projectId>", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue({ userId: "u1" } as never);
+    db.pixelAvatar.updateMany.mockResolvedValue({ count: 1 } as never);
+    expect(await skipRole("u1", "p1")).toBe(true);
+    expect(db.pixelAvatar.updateMany).toHaveBeenCalledWith({
+      where: { userId: "u1", NOT: { skippedFields: { has: "role:p1" } } },
+      data: { skippedFields: { push: "role:p1" } },
+    });
+  });
+
+  it("refuses to store a skip without an avatar", async () => {
+    db.pixelAvatar.findUnique.mockResolvedValue(null as never);
+    expect(await skipRole("u1", "p1")).toBe(false);
+  });
+
+  const legacyRows = [
+    { project: { id: "p1", name: "Habitat" }, term: { code: "20F", sortKey: 1 } },
+    { project: { id: "p2", name: "Hood" }, term: { code: "21W", sortKey: 2 } },
+  ];
+  const prime = () => {
+    db.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "design" },
+      { id: "d2", displayName: "development" },
+    ] as never);
+    db.coreAssignment.findMany.mockResolvedValue([] as never);
+    db.term.findMany.mockResolvedValue([] as never);
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["roleopt:d1"] } as never);
+    db.projectAssignment.findMany.mockImplementation((async (args: { where: { domainId?: unknown } }) =>
+      args.where.domainId === "domain_legacy" ? legacyRows : []) as never);
+  };
+
+  it("has no round until the history list was reviewed", async () => {
+    prime();
+    expect(await loadRolesRound("u1", { tokens: [], skipped: [] })).toBeNull();
+  });
+
+  it("asks the overall roles first, then each project that is left, with the total", async () => {
+    prime();
+    const overall = await loadRolesRound("u1", { tokens: ["history-reviewed"], skipped: [] });
+    expect(overall).toMatchObject({ phase: "overall", selected: ["d1"] });
+    const project = await loadRolesRound("u1", { tokens: ["history-reviewed", "roles"], skipped: ["role:p1"] });
+    expect(project).toMatchObject({ phase: "project", total: 2 });
+    expect(project?.projects.map((p) => p.projectId)).toEqual(["p2"]);
+    expect(project && "options" in project && project.options.map((o) => o.id)).toEqual(["d1"]);
+  });
+
+  it("has no round once every project is skipped or the history is confirmed", async () => {
+    prime();
+    expect(await loadRolesRound("u1", { tokens: ["history-reviewed", "roles"], skipped: ["role:p1", "role:p2"] })).toBeNull();
+    expect(await loadRolesRound("u1", { tokens: ["history-reviewed", "history"], skipped: [] })).toBeNull();
   });
 });

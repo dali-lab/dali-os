@@ -1,5 +1,12 @@
 import { describe, it, expect } from "vitest";
-import { clampPanAxis } from "../scene";
+import { clampPanAxis, introPanX } from "../scene";
+
+describe("introPanX", () => {
+  it("centers the opening camera between the player and Tim", () => {
+    expect(introPanX(1280, 2429)).toBe(574.5);
+    expect(introPanX(1000, 1000)).toBe(0);
+  });
+});
 
 describe("clampPanAxis", () => {
   const world = 2560;

@@ -52,6 +52,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     playerName: auth.user.firstName ?? "",
     profile,
     questCtx: ctx,
+    questEnabled: roles.isAlumni,
+    userId,
     questAccepted: row.questAcceptedAt !== null,
     next,
     chatLog: chatLog.map((m) => ({ from: m.from as "tim" | "you", text: m.text })),
@@ -59,7 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function AlumniLab() {
-  const { avatar, playerName, profile, questCtx, questAccepted, chatLog, next } =
+  const { avatar, playerName, profile, questCtx, questAccepted, questEnabled, userId, chatLog, next } =
     useLoaderData<typeof loader>();
   return (
     <LabSceneView
@@ -68,6 +70,8 @@ export default function AlumniLab() {
       profile={profile}
       questCtx={questCtx}
       questAccepted={questAccepted}
+      questEnabled={questEnabled}
+      userId={userId}
       chatLog={chatLog}
       next={next}
     />

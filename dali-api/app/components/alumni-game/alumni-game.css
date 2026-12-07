@@ -418,6 +418,54 @@
   padding: 12px 14px;
 }
 
+.ag-phone-log {
+  padding-top: 34px;
+}
+
+.ag-msg-file {
+  font-family: var(--font-arcade);
+  font-size: 9px;
+}
+
+.ag-resume-bar {
+  flex: none;
+  height: 14px;
+  margin: 0 2px;
+  background: #0e0c15;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.ag-resume-bar > i {
+  display: block;
+  height: 100%;
+  background: #8ee6c2;
+  transition: width 400ms steps(8);
+}
+
+.ag-find-tim {
+  position: absolute;
+  top: 72px;
+  right: 24px;
+  max-width: 260px;
+  padding: 10px 14px;
+  font-family: var(--font-arcade);
+  font-size: 9px;
+  line-height: 1.6;
+  color: #efecf7;
+  background: #2a2540;
+  border: 2px solid #0e0c15;
+  border-radius: 8px;
+  pointer-events: none;
+}
+
+.ag-find-tim::after {
+  content: "▶";
+  display: block;
+  text-align: right;
+  color: #8ee6c2;
+}
+
 .ag-msg {
   max-width: 85%;
   font-family: var(--font-arcade);
@@ -518,8 +566,21 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 168px;
+}
+
+.ag-choices-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 34vh;
   overflow-y: auto;
+}
+
+.ag-choices-pinned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: none;
 }
 
 .ag-choices-column {

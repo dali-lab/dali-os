@@ -2,20 +2,29 @@ import { createWorkExperience } from "~/members/lib/work-experience-writes.serve
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
+import { BadRequestError } from "~/lib/http-error";
+import { getUserRoles } from "~/lib/roles";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import {
   toQuestProfile,
+  questRecord,
   questPercent,
   type QuestProfile,
   type QuestionContext,
 } from "~/alumni/lib/quest";
 import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
+import { loadRolesRound } from "~/alumni/lib/legacy-roles.server";
+import { titleCase } from "~/alumni/lib/alumni-onboarding";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
+function isoDay(date: Date | null): string | null {
+  return date ? date.toISOString().slice(0, 10) : null;
+}
+
 export async function loadQuestState(userId: string): Promise<QuestState> {
-  const [user, avatar, workCount, historyLines] = await Promise.all([
+  const [user, avatar, jobs, historyLines] = await Promise.all([
     prisma.user.findUniqueOrThrow({
       where: { id: userId },
       select: {
@@ -23,11 +32,12 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
         lastName: true,
         email: true,
         daliEmail: true,
-        dartmouthEmail: true,
         personalEmail: true,
-        preferredEmail: true,
         classYear: true,
         currentLocation: true,
+        currentLocationGeonameId: true,
+        currentLocationCity: true,
+        currentLocationRegion: true,
         hometown: true,
         birthday: true,
         majors: true,
@@ -38,55 +48,83 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
         dietaryRestrictions: true,
         linkedinUrl: true,
         personalSite: true,
+        alumniConfirmedFields: true,
+        openToCoffeeChats: true,
+        openToResumeReviews: true,
+        openToPortfolioReviews: true,
+        openToMentoring: true,
+        openToSpeaking: true,
       },
     }),
     prisma.pixelAvatar.findUnique({
       where: { userId },
       select: { confirmedFields: true, skippedFields: true },
     }),
-    prisma.workExperience.count({ where: { userId } }),
+    prisma.workExperience.findMany({
+      where: { userId },
+      orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: { sort: "desc", nulls: "last" } }],
+      select: { company: true, position: true, startDate: true, endDate: true },
+    }),
     loadDaliHistoryLines(userId),
   ]);
-  const confirmed = avatar?.confirmedFields ?? [];
-  const profile = toQuestProfile({
-    user: {
-      ...user,
-      birthday: user.birthday ? user.birthday.toISOString().slice(0, 10) : null,
-    },
-    confirmed,
-    skipped: avatar?.skippedFields ?? [],
-    workCount,
-  });
+  const confirmed = [...new Set([...user.alumniConfirmedFields, ...(avatar?.confirmedFields ?? [])])];
+  const skipped = avatar?.skippedFields ?? [];
+  const current = jobs.find((j) => j.endDate === null);
+  const past = jobs.find((j) => j.endDate !== null);
+  const line = (j: { company: string; position: string } | undefined, suffix = "") =>
+    j ? `${j.position} at ${j.company}${suffix}` : null;
+  const work = {
+    current: line(current),
+    past: line(past, past?.endDate ? `, until ${past.endDate.getUTCFullYear()}` : ""),
+  };
+  const questUser = { ...user, birthday: isoDay(user.birthday) };
+  const profile = toQuestProfile({ user: questUser, confirmed, skipped, work });
   const emails = [user.personalEmail, user.daliEmail].filter(
     (e): e is string => typeof e === "string" && e !== "" && !isStudentAddress(e),
   );
-  const current = typeof user.email === "string" ? normalizeEmailAddress(user.email) : null;
+  const currentEmail = typeof user.email === "string" ? normalizeEmailAddress(user.email) : null;
   const emailOptions = emails
-    .map((address) => ({ address, current: current !== null && normalizeEmailAddress(address) === current }))
+    .map((address) => ({
+      address,
+      current: currentEmail !== null && normalizeEmailAddress(address) === currentEmail,
+    }))
     .sort((a, b) => Number(b.current) - Number(a.current));
+  const rolesRound = await loadRolesRound(userId, { tokens: confirmed, skipped });
   const ctx: QuestionContext = {
     fullName: `${user.firstName} ${user.lastName}`.trim(),
     emails,
     emailOptions,
     historyLines,
+    record: questRecord(questUser, work),
+    placeOnRecord: user.currentLocationGeonameId != null,
+    rolesRound,
+    openTo: {
+      coffeeChats: user.openToCoffeeChats,
+      resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
+      mentoring: user.openToMentoring,
+      speaking: user.openToSpeaking,
+    },
+    jobs: jobs.map((j) => ({
+      company: j.company,
+      startMonth: j.startDate ? j.startDate.toISOString().slice(0, 7) : "",
+    })),
   };
   return { profile, ctx };
 }
 
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
-  const [assignments, coreRows, leadRows] = await Promise.all([
+  const [assignments, coreRows, leadRows, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
-      where: { userId, domainId: { not: LEGACY_DOMAIN_ID } },
+      where: { userId, domainId: { not: LEGACY_DOMAIN_ID }, project: { kind: "Standard" } },
       select: {
-        level: true,
         project: { select: { name: true } },
-        domain: { select: { name: true } },
+        domain: { select: { displayName: true } },
         term: { select: { code: true, sortKey: true } },
       },
     }),
     prisma.coreAssignment.findMany({
       where: { userId },
-      select: { leadTitle: true, term: { select: { code: true, sortKey: true } } },
+      select: { term: { select: { code: true, sortKey: true } } },
     }),
     prisma.domainLeadAssignment.findMany({
       where: { userId },
@@ -95,19 +133,27 @@ export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
         term: { select: { code: true, sortKey: true } },
       },
     }),
+    prisma.term.findMany({ select: { sortKey: true } }),
   ]);
+  const order = terms.map((t) => t.sortKey).sort((a, b) => a - b);
+  const coreRuns: { first: { code: string; sortKey: number }; last: { code: string; sortKey: number } }[] = [];
+  for (const c of [...coreRows].sort((a, b) => a.term.sortKey - b.term.sortKey)) {
+    const run = coreRuns[coreRuns.length - 1];
+    if (run && order.indexOf(c.term.sortKey) === order.indexOf(run.last.sortKey) + 1) run.last = c.term;
+    else coreRuns.push({ first: c.term, last: c.term });
+  }
   const rows = [
     ...assignments.map((a) => ({
       sortKey: a.term.sortKey,
-      line: `${a.term.code}: ${a.project.name} (${a.domain.name} ${a.level})`,
+      line: `${a.term.code}: ${a.project.name} (${titleCase(a.domain.displayName)})`,
     })),
-    ...coreRows.map((c) => ({
-      sortKey: c.term.sortKey,
-      line: `${c.term.code}: ${c.leadTitle ? `Core, ${c.leadTitle}` : "Core"}`,
+    ...coreRuns.map((r) => ({
+      sortKey: r.first.sortKey,
+      line: r.first.code === r.last.code ? `${r.first.code}: Core` : `${r.first.code} to ${r.last.code}: Core`,
     })),
     ...leadRows.map((d) => ({
       sortKey: d.term.sortKey,
-      line: `${d.term.code}: ${d.domain.displayName} Lead`,
+      line: `${d.term.code}: ${titleCase(d.domain.displayName)} Lead`,
     })),
   ];
   return rows.sort((a, b) => a.sortKey - b.sortKey).map((r) => r.line);
@@ -117,11 +163,19 @@ export async function loadQuestProfile(userId: string): Promise<QuestProfile> {
   return (await loadQuestState(userId)).profile;
 }
 
-export async function confirmQuestField(userId: string, key: string) {
-  await prisma.pixelAvatar.updateMany({
-    where: { userId, NOT: { confirmedFields: { has: key } } },
-    data: { confirmedFields: { push: key } },
+export async function confirmQuestFields(userId: string, keys: readonly string[]) {
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { alumniConfirmedFields: true } });
+  if (!row) return;
+  const missing = [...new Set(keys)].filter((k) => !row.alumniConfirmedFields.includes(k));
+  if (missing.length === 0) return;
+  await prisma.user.update({
+    where: { id: userId },
+    data: { alumniConfirmedFields: { push: missing } },
   });
+}
+
+export async function confirmQuestField(userId: string, key: string) {
+  await confirmQuestFields(userId, [key]);
 }
 
 export async function skipQuestField(userId: string, key: string): Promise<boolean> {
@@ -137,18 +191,12 @@ export async function skipQuestField(userId: string, key: string): Promise<boole
 export type PreferredEmailOutcome = "saved" | "code_sent";
 
 export async function setPreferredEmail(userId: string, email: string, request?: Request): Promise<PreferredEmailOutcome> {
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { id: userId },
-    select: { daliEmail: true, dartmouthEmail: true },
-  });
   const normalized = normalizeEmailAddress(email);
-  const own = [user.daliEmail, user.dartmouthEmail].filter((e): e is string => typeof e === "string").map(normalizeEmailAddress);
-  if (!own.includes(normalized)) {
-    const { status } = await chooseContactEmail({ userId, address: normalized, request });
-    if (status === "code_sent") return "code_sent";
+  if (isStudentAddress(normalized)) {
+    throw new BadRequestError("A student @dartmouth.edu address can't be used. Pick another address.");
   }
-  await prisma.user.update({ where: { id: userId }, data: { preferredEmail: normalized } });
-  return "saved";
+  const { status } = await chooseContactEmail({ userId, address: normalized, request });
+  return status === "code_sent" ? "code_sent" : "saved";
 }
 
 export async function addQuestWorkExperience(
@@ -156,11 +204,7 @@ export async function addQuestWorkExperience(
   company: string,
   position: string,
 ) {
-  const now = new Date();
-  await createWorkExperience({
-    userId,
-    data: { company, position, startDate: new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)) },
-  });
+  await createWorkExperience({ userId, data: { company, position, startDate: null, endDate: null } });
 }
 
 export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: EventTx) {
@@ -179,7 +223,7 @@ export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: 
 export async function questProgress(userId: string) {
   const { profile, ctx } = await loadQuestState(userId);
   const percent = questPercent(profile);
-  if (percent >= 100) {
+  if (percent >= 100 && (await getUserRoles(userId)).isAlumni) {
     const now = new Date();
     await Promise.all([
       prisma.pixelAvatar.updateMany({

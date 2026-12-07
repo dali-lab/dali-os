@@ -65,7 +65,6 @@ export const OPEN_TO_COLUMNS = {
   coffeeChats: "openToCoffeeChats",
   resumeReviews: "openToResumeReviews",
   portfolioReviews: "openToPortfolioReviews",
-  partnerReferrals: "openToPartnerReferrals",
   mentoring: "openToMentoring",
   speaking: "openToSpeaking",
 } as const;

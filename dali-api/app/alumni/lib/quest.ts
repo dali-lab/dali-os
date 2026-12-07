@@ -1,19 +1,10 @@
 // Tim's onboarding quest, mirroring the real alumni onboarding checklist.
-// Client-safe — the server route maps keys onto profile writes.
-//
-// Field kinds:
-//   text    — writes one User column through the shared profile updater
-//   name    — confirms (or corrects) the name on file
-//   email   — confirms the best email to reach them, saved as personalEmail
-//   list    — writes a list column (majors, minors, ask me about), split on commas
-//   work    — adds a WorkExperience row from what they describe
-//   pastWork — adds the job before that, with the year they left
-//   history — they review their DALI roles/projects and confirm
-//   openTo  — sets the open-to toggles, the same five the onboarding form shows
-// Non-text kinds count as filled once their key lands in
-// PixelAvatar.confirmedFields.
+// Client-safe: the server route maps keys onto profile writes.
+// Every field counts as done only once its key is confirmed or skipped, even
+// when the record already has a value.
 
-import { MONTH_NAMES } from "~/lib/birthday";
+import { MONTH_NAMES, isoToBirthdayText } from "~/lib/birthday";
+import type { LegacyProject, RoleOption } from "~/alumni/lib/legacy-roles.server";
 
 export const QUEST_FIELDS = [
   {
@@ -58,7 +49,8 @@ export const QUEST_FIELDS = [
     kind: "work",
     required: false,
     label: "Work",
-    question: "what are you up to for work?  something like 'designer at google' works!",
+    question:
+      "what are you up to for work?  something like 'designer at google' works, or I can read all your jobs from a resume or linkedin pdf",
     done: "aah that's awesome!!",
     placeholder: "Role at company",
   },
@@ -77,7 +69,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "DALI history",
     question:
-      "here's what I have from your DALI days:\n{history}\ndoes that look right?  if anything's off just tell me and I'll flag it for the team",
+      "here's what I have from your DALI days:\n{history}\ndoes that look right?  if anything's off, say so and I'll flag it for the team",
     done: "haha those were good times!",
     placeholder: "Looks right! / what's off",
   },
@@ -96,7 +88,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Ask me about",
     question:
-      "what could students ask you about?  stuff like breaking into a field, grad school, moving cities.  a few words each!",
+      "what could students ask you about?  the chips are common topics, and your own work too.",
     done: "super, students are gonna love that!",
     placeholder: "e.g. product design, grad school",
   },
@@ -161,7 +153,7 @@ export const QUEST_FIELDS = [
     label: "LinkedIn",
     question: "can you drop your linkedin so people can find you?",
     done: "super!",
-    placeholder: "https://linkedin.com/in/...",
+    placeholder: "linkedin.com/in/your-name",
   },
   {
     key: "personalSite",
@@ -178,7 +170,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Open to",
     question:
-      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, speaking at a DALI event, or pointing a partner our way.  any or all!",
+      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, or speaking at a DALI event.  any or all!",
     done: "that's everything!  thanks for all your efforts!!",
     placeholder: "e.g. coffee chats and mentoring",
   },
@@ -190,12 +182,51 @@ export type QuestFieldKind = QuestField["kind"];
 
 export type QuestProfile = Record<QuestFieldKey, string | null>;
 
+export type RolesRound =
+  | { phase: "overall"; options: RoleOption[]; selected: string[]; fixed: string[]; core: boolean; projects: LegacyProject[] }
+  | {
+      phase: "project";
+      options: RoleOption[];
+      allOptions: RoleOption[];
+      selected: string[];
+      core: boolean;
+      projects: LegacyProject[];
+      total: number;
+    };
+
 export type QuestionContext = {
   fullName?: string | null;
   emails?: string[];
   emailOptions?: { address: string; current: boolean }[];
   historyLines?: string[];
+  record?: Partial<Record<QuestFieldKey, string>>;
+  placeOnRecord?: boolean;
+  rolesRound?: RolesRound | null;
+  openTo?: Partial<Record<string, boolean>>;
+  jobs?: { company: string; startMonth: string }[];
 };
+
+export const RECORD_CONFIRM_KEYS = [
+  "classYear",
+  "currentLocation",
+  "hometown",
+  "majors",
+  "minors",
+  "birthday",
+  "dietaryRestrictions",
+  "askMeAbout",
+  "funFact",
+  "outsideOfWork",
+  "linkedinUrl",
+  "personalSite",
+  "work",
+  "pastWork",
+] as const satisfies readonly QuestFieldKey[];
+export type RecordConfirmKey = (typeof RECORD_CONFIRM_KEYS)[number];
+
+export function isRecordConfirmKey(value: unknown): value is RecordConfirmKey {
+  return (RECORD_CONFIRM_KEYS as readonly unknown[]).includes(value);
+}
 
 export function isQuestFieldKey(value: unknown): value is QuestFieldKey {
   return QUEST_FIELDS.some((f) => f.key === value);
@@ -230,70 +261,84 @@ export function splitAnswerList(value: string): string[] {
 
 export const SKIPPED_ANSWER = "skipped";
 
-// Maps the data the server gathers onto the quest's filled/value view. A text
-// field is filled when its column is; every other kind is filled once its key
-// was confirmed (work also counts an existing WorkExperience row).
-export function toQuestProfile(input: {
-  user: {
-    firstName: string;
-    lastName: string;
-    personalEmail: string | null;
-    preferredEmail: string | null;
-    classYear: number | null;
-    currentLocation: string | null;
-    hometown: string | null;
-    birthday: string | null;
-    majors: string[];
-    minors: string[];
-    askMeAbout: string[];
-    funFact: string | null;
-    outsideOfWork: string | null;
-    dietaryRestrictions: string | null;
-    linkedinUrl: string | null;
-    personalSite: string | null;
+type QuestUser = {
+  firstName: string;
+  lastName: string;
+  email: string | null;
+  classYear: number | null;
+  currentLocation: string | null;
+  currentLocationGeonameId?: number | null;
+  currentLocationCity?: string | null;
+  currentLocationRegion?: string | null;
+  hometown: string | null;
+  birthday: string | null;
+  majors: string[];
+  minors: string[];
+  askMeAbout: string[];
+  funFact: string | null;
+  outsideOfWork: string | null;
+  dietaryRestrictions: string | null;
+  linkedinUrl: string | null;
+  personalSite: string | null;
+};
+
+export type QuestWork = { current: string | null; past: string | null };
+
+const filled = (v: string | null | undefined): v is string => typeof v === "string" && v.trim() !== "";
+
+export function questRecord(user: QuestUser, work: QuestWork): Partial<Record<QuestFieldKey, string>> {
+  const record: Partial<Record<QuestFieldKey, string>> = {};
+  const place = [user.currentLocationCity, user.currentLocationRegion].filter(Boolean).join(", ") || user.currentLocation;
+  const set = (key: QuestFieldKey, value: string | null | undefined) => {
+    if (filled(value)) record[key] = value.trim();
   };
+  set("classYear", user.classYear === null ? null : String(user.classYear));
+  set("currentLocation", place);
+  set("hometown", user.hometown);
+  set("majors", user.majors.join(", "));
+  set("minors", user.minors.join(", "));
+  set("askMeAbout", user.askMeAbout.join(", "));
+  set("birthday", user.birthday ? isoToBirthdayText(user.birthday) : null);
+  set("dietaryRestrictions", user.dietaryRestrictions);
+  set("funFact", user.funFact);
+  set("outsideOfWork", user.outsideOfWork);
+  set("linkedinUrl", user.linkedinUrl);
+  set("personalSite", user.personalSite);
+  set("work", work.current);
+  set("pastWork", work.past);
+  return record;
+}
+
+// A field counts as answered only when its key was confirmed or skipped. A
+// value already on record does not count until the alum confirms it.
+export function toQuestProfile(input: {
+  user: QuestUser;
   confirmed: readonly string[];
   skipped?: readonly string[];
-  workCount: number;
+  work?: QuestWork;
 }): QuestProfile {
-  const { user, confirmed, workCount, skipped = [] } = input;
-  const has = (key: QuestFieldKey) => confirmed.includes(key);
+  const { user, confirmed, skipped = [] } = input;
+  const record = questRecord(user, input.work ?? { current: null, past: null });
   const profile = {} as QuestProfile;
   for (const f of QUEST_FIELDS) {
+    const done = confirmed.includes(f.key);
     switch (f.key) {
       case "name":
-        profile.name = has("name") ? `${user.firstName} ${user.lastName}`.trim() : null;
+        profile.name = done ? `${user.firstName} ${user.lastName}`.trim() : null;
         break;
       case "email":
-        profile.email = has("email")
-          ? (user.preferredEmail ?? user.personalEmail ?? "confirmed")
-          : null;
-        break;
-      case "classYear":
-        profile.classYear = user.classYear === null ? null : String(user.classYear);
-        break;
-      case "work":
-        profile.work = has("work") || workCount > 0 ? "on file" : null;
-        break;
-      case "pastWork":
-        profile.pastWork = has("pastWork") || workCount > 1 ? "on file" : null;
-        break;
-      case "majors":
-      case "minors":
-      case "askMeAbout":
-        profile[f.key] = user[f.key].length > 0 ? user[f.key].join(", ") : null;
+        profile.email = done ? (user.email ?? "confirmed") : null;
         break;
       case "history":
-        profile.history = has("history") ? "confirmed" : null;
-        break;
-      case "dietaryRestrictions":
-        profile.dietaryRestrictions = user.dietaryRestrictions || (has("dietaryRestrictions") ? "None" : null);
-        break;
       case "openTo":
-        profile.openTo = has("openTo") ? "confirmed" : null;
+        profile[f.key] = done ? "confirmed" : null;
+        break;
+      case "work":
+      case "pastWork":
+        profile[f.key] = done ? "on file" : null;
         break;
       default:
-        profile[f.key] = user[f.key] ?? null;
+        profile[f.key] = done ? (record[f.key] ?? "none") : null;
     }
     if (profile[f.key] === null && !f.required && skipped.includes(f.key)) profile[f.key] = SKIPPED_ANSWER;
   }
@@ -327,11 +372,20 @@ export const CHOICE_FIELD_KEYS = [
   "email",
   "classYear",
   "currentLocation",
+  "hometown",
   "history",
   "askMeAbout",
   "birthday",
   "dietaryRestrictions",
   "openTo",
+  "majors",
+  "minors",
+  "funFact",
+  "outsideOfWork",
+  "linkedinUrl",
+  "personalSite",
+  "work",
+  "pastWork",
 ] as const satisfies readonly QuestFieldKey[];
 export type ChoiceFieldKey = (typeof CHOICE_FIELD_KEYS)[number];
 
@@ -339,7 +393,7 @@ export function isChoiceFieldKey(value: unknown): value is ChoiceFieldKey {
   return (CHOICE_FIELD_KEYS as readonly unknown[]).includes(value);
 }
 
-export const DIETARY_CHOICES = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
+export { DIETARY_OPTIONS as DIETARY_CHOICES } from "~/alumni/lib/alumni-onboarding";
 
 export { MONTH_NAMES, birthdayFromParts } from "~/lib/birthday";
 
@@ -353,6 +407,7 @@ export function classYearChoices(now: Date = new Date()): number[] {
 export const ROLE_SKIP_LABEL = "not sure, skip";
 
 export function choiceLabel(field: ChoiceFieldKey, value: Record<string, unknown>, roleLabel?: string): string {
+  if (value.confirm === true) return "yep";
   switch (field) {
     case "name":
       return "yep";
@@ -361,22 +416,36 @@ export function choiceLabel(field: ChoiceFieldKey, value: Record<string, unknown
     case "classYear":
       return String(value.year ?? "");
     case "currentLocation":
+    case "hometown":
       return String(value.label ?? "");
     case "history":
       if (value.action === "role") return roleLabel ?? "";
-      return value.action === "role-skip" ? ROLE_SKIP_LABEL : "looks right";
+      if (value.action === "role-skip") return ROLE_SKIP_LABEL;
+      if (value.action === "roles-overall") return roleLabel ?? "";
+      return "looks right";
     case "askMeAbout":
       return Array.isArray(value.items) ? value.items.join(", ") : "";
     case "birthday": {
       const month = MONTH_NAMES[Number(value.month) - 1] ?? "";
       return [month, value.day, value.year].filter((p) => p !== undefined && p !== null && p !== "").join(" ");
     }
-    case "dietaryRestrictions":
-      return String(value.option ?? "");
+    case "dietaryRestrictions": {
+      const items = Array.isArray(value.items) ? value.items.filter((i): i is string => typeof i === "string") : [];
+      return items.length > 0 ? items.join(", ") : "none";
+    }
     case "openTo": {
       const on = OPEN_TO_LABELS.filter(([k]) => value[k] === true).map(([, l]) => l);
       return on.length > 0 ? on.join(", ") : "none right now";
     }
+    case "majors":
+    case "minors":
+    case "funFact":
+    case "outsideOfWork":
+    case "linkedinUrl":
+    case "personalSite":
+    case "work":
+    case "pastWork":
+      return "yep";
   }
 }
 
@@ -385,5 +454,4 @@ export const OPEN_TO_LABELS = [
   ["resumeReviews", "resume reviews"],
   ["mentoring", "mentoring"],
   ["speaking", "speaking"],
-  ["partnerReferrals", "partner referrals"],
 ] as const;

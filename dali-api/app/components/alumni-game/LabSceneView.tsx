@@ -23,6 +23,8 @@ export function LabSceneView({
   profile: initialProfile,
   questCtx,
   questAccepted: initiallyAccepted,
+  questEnabled = true,
+  userId,
   chatLog,
   next = null,
 }: {
@@ -31,6 +33,8 @@ export function LabSceneView({
   profile: QuestProfile;
   questCtx: QuestionContext;
   questAccepted: boolean;
+  questEnabled?: boolean;
+  userId: string;
   chatLog: { from: "tim" | "you"; text: string }[];
   next?: string | null;
 }) {
@@ -44,6 +48,7 @@ export function LabSceneView({
   const [profile, setProfile] = useState(initialProfile);
   const [sprite, setSprite] = useState<AvatarSprites | null>(null);
   const [dialogue, setDialogue] = useState<DialogueSpec | null>(null);
+  const [metTim, setMetTim] = useState(false);
   const [log, setLog] = useState(chatLog);
   const appendMessages = (ms: { from: "tim" | "you"; text: string }[]) =>
     setLog((prev) => [...prev, ...ms]);
@@ -78,6 +83,9 @@ export function LabSceneView({
   function timDialogue(): DialogueSpec {
     const portrait = ART["npc-tim.gif"];
     const first = playerName || "there";
+    if (!questEnabled) {
+      return { name: "Tim", portrait, lines: [`hi ${first}!  good to see you around the lab`] };
+    }
     if (questPercent(profileRef.current) >= 100) {
       return {
         name: "Tim",
@@ -156,6 +164,7 @@ export function LabSceneView({
         },
         onNpc: (id) => {
           if (id === "tim") {
+            setMetTim(true);
             setDialogue(timDialogue());
           } else {
             setDialogue({ name: "Lorie", portrait: ART["npc-lorie.gif"], lines: LORIE_LINES });
@@ -178,8 +187,8 @@ export function LabSceneView({
 
   // Tim carries the quest "?" until the player accepts.
   useEffect(() => {
-    sceneRef.current?.setMarker("tim", !accepted);
-  }, [accepted, sprite]);
+    sceneRef.current?.setMarker("tim", questEnabled && !accepted);
+  }, [accepted, sprite, questEnabled]);
 
   // Presence heartbeat: reports our position, learns everyone else's on this
   // server, and keeps the per-server head counts fresh.
@@ -286,7 +295,12 @@ export function LabSceneView({
       ) : hint && !phoneOpen && !dialogue ? (
         <div className="ag-lab-hint">{hint}</div>
       ) : null}
-      {accepted && percent < 100 ? (
+      {questEnabled && !accepted && !metTim && sprite ? (
+        <div className="ag-find-tim" role="status">
+          Tim has questions about your alumni profile.
+        </div>
+      ) : null}
+      {questEnabled && accepted && percent < 100 ? (
         <button type="button" className="ag-quest-tracker" onClick={() => setPhoneOpen(true)}>
           <span className="ag-quest-tracker-mark">?</span>
           <span className="ag-quest-tracker-label">
@@ -306,8 +320,9 @@ export function LabSceneView({
           }}
         />
       ) : null}
-      {phoneOpen ? (
+      {phoneOpen && questEnabled ? (
         <QuestPhone
+          userId={userId}
           profile={profile}
           ctx={questCtx}
           accepted={accepted}

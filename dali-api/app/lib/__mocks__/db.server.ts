@@ -379,6 +379,7 @@ export const prisma = {
     upsert: vi.fn(),
   },
   projectAssignment: {
+    count: vi.fn().mockResolvedValue(0),
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
@@ -957,6 +958,7 @@ export const prisma = {
   },
   workExperience: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn(),
     create: vi.fn(),
     count: vi.fn(),

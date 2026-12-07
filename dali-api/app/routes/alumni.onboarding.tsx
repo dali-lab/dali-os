@@ -17,11 +17,15 @@ import {
   saveBasedIn,
   saveHometown,
   saveStudy,
-  saveWorkSlot,
+  confirmDetails,
+  removeJob,
+  saveJob,
 } from "~/alumni/lib/alumni-onboarding.server";
 import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
-import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
-import { withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/alumni/lib/legacy-roles.server";
+import { confirmQuestFields } from "~/alumni/lib/alumni-game.server";
+import { importExperiences } from "~/members/lib/profile-page.server";
+import { isStudentAddress, withoutStudentAddresses } from "~/alumni/lib/alumni-onboarding";
 import { listContactEmailOptions, runContactEmailIntent } from "~/members/lib/contact-email.server";
 import { parseJsonList } from "~/members/lib/open-to";
 import { ProfileConflictError, ProfileValidationError } from "~/members/lib/profile-update.server";
@@ -59,9 +63,15 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const form = await request.formData();
+  if (text(form, "intent") === "choose-contact-email" && isStudentAddress(text(form, "address"))) {
+    return Response.json({ error: "A student @dartmouth.edu address can't be used. Pick another address." }, { status: 400 });
+  }
   const contact = await runContactEmailIntent(text(form, "intent"), form, userId, request);
   if (contact) {
-    if ("ok" in contact && contact.status !== "code_sent") await advanceOnboardingStep(userId, "details");
+    if ("ok" in contact && contact.status !== "code_sent") {
+      await confirmQuestFields(userId, ["email"]);
+      await advanceOnboardingStep(userId, "details");
+    }
     return Response.json(contact, { status: "error" in contact ? 400 : 200 });
   }
   try {
@@ -76,6 +86,7 @@ export async function action({ request }: Route.ActionArgs) {
         await backToStart(userId);
         break;
       case "advance":
+        await confirmDetails(userId);
         await advanceOnboardingStep(userId, "about");
         break;
       case "save-class":
@@ -95,24 +106,36 @@ export async function action({ request }: Route.ActionArgs) {
         if (text(form, "note").trim() === "") throw new BadRequestError("The note is empty.");
         await reportHistoryCorrection(userId, text(form, "note"));
         break;
-      case "set-role":
-        await setLegacyRole(userId, text(form, "projectId"), text(form, "domainId"));
+      case "set-role": {
+        const domainId = text(form, "domainId");
+        if (domainId === "") await unsetLegacyRole(userId, text(form, "projectId"));
+        else await setLegacyRole(userId, text(form, "projectId"), domainId);
+        break;
+      }
+      case "save-roles":
+        await saveOverallRoles(userId, parseJsonList(text(form, "domainIds")));
+        break;
+      case "import-experiences": {
+        const result = await importExperiences(form, userId, userId);
+        return Response.json(result ?? { ok: true }, { status: result && "error" in result ? 400 : 200 });
+      }
+      case "remove-work":
+        await removeJob(userId, text(form, "id"));
         break;
       case "save-hometown":
         await saveHometown(userId, text(form, "hometown"));
         break;
-      case "save-work": {
-        const slot = text(form, "slot");
-        if (slot !== "now" && slot !== "before") throw new BadRequestError("Unknown job.");
-        await saveWorkSlot(userId, {
-          slot,
-          id: text(form, "id"),
+      case "save-work":
+        await saveJob(userId, {
+          id: text(form, "id") || undefined,
           position: text(form, "position"),
           company: text(form, "company"),
-          year: text(form, "year"),
+          location: text(form, "location"),
+          current: on(form, "current"),
+          startYear: text(form, "startYear"),
+          endYear: text(form, "endYear"),
         });
         break;
-      }
       case "save-about":
         await saveAbout(userId, {
           funFact: text(form, "funFact"),
@@ -129,7 +152,6 @@ export async function action({ request }: Route.ActionArgs) {
         await finishOnboarding(userId, {
           coffeeChats: on(form, "coffeeChats"),
           resumeReviews: on(form, "resumeReviews"),
-          partnerReferrals: on(form, "partnerReferrals"),
           mentoring: on(form, "mentoring"),
           speaking: on(form, "speaking"),
         });
