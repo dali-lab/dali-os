@@ -28,7 +28,7 @@ The stage strip above the table shows how many alumni are in each stage. Selecti
 
 ### Work with selected rows
 
-Selecting rows opens a bar at the bottom of the table.
+Selecting rows opens a bar at the bottom of the table. Shift-click a second checkbox to select every row between it and the last one clicked. ⌘A (Ctrl+A on Windows and Linux) selects every row shown, and Esc clears the selection.
 
 - **Send invite** sends a first invite to selected alumni who have not been invited.
 - **Send new link** sends a fresh link to selected alumni whose link expired or who used a link but have not onboarded. A new link can't be sent again right after the last one.

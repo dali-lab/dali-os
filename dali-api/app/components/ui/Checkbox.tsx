@@ -34,6 +34,9 @@ export function Checkbox({ label, description, className, disabled, tone = "bran
   const statusTone = tone === "success" || tone === "warning";
   return (
     <label
+      onMouseDown={(e) => {
+        if (e.shiftKey) e.preventDefault();
+      }}
       className={cn(
         cn("inline-flex items-start", size === "lg" ? "gap-3" : "gap-2"),
         disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
