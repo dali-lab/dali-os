@@ -6,6 +6,7 @@ import { enrichLevelUpRows } from "./level-up-board.server";
 import { loadTermFormPage, loadTermFormsOverview, isRosterSlot } from "./term-forms.server";
 import { loadTermFormsNeedsCore } from "./term-forms-needs-core.server";
 import {
+  loadBidIntentView,
   loadMissingPeople,
   loadReuseSource,
   requireTermFormsAccess,
@@ -54,7 +55,7 @@ export async function loadTermFormBoardPage(request: Request, slotParam: string 
       loadReuseSource(slot),
       access.canManage ? listSelectableForms() : Promise.resolve([]),
     ]);
-    return { ...base, board: null, formMeta: null, missing: [], reuse, forms };
+    return { ...base, board: null, formMeta: null, missing: [], bids: null, reuse, forms };
   }
 
   const [board, form] = await Promise.all([
@@ -72,15 +73,27 @@ export async function loadTermFormBoardPage(request: Request, slotParam: string 
   ]);
   if (board instanceof Response) return board;
 
-  const missing =
+  const bindingRec = row.binding;
+  const bidIntent =
+    slot === "project-bids" && row.term
+      ? await loadBidIntentView({
+          cycleId: bindingRec.cycleId,
+          termId: row.term.id,
+          otherBidFormIds: bindingRec.otherBidFormIds,
+        })
+      : null;
+  const [missing, bidForms] = await Promise.all([
     isRosterSlot(slot) && row.counts?.missingUserIds.length
-      ? await loadMissingPeople(row.counts.missingUserIds)
-      : [];
+      ? loadMissingPeople(row.counts.missingUserIds, bidIntent?.intents)
+      : Promise.resolve([]),
+    bidIntent && access.canManage ? listSelectableForms() : Promise.resolve([]),
+  ]);
   return {
     ...base,
     board,
     formMeta: { lastRemindedAt: form?.lastRemindedAt?.toISOString() ?? null },
     missing,
+    bids: bidIntent ? { ...bidIntent.view, formOptions: bidForms.filter((f) => f.id !== bindingRec.formId) } : null,
     reuse: null,
     forms: [],
   };

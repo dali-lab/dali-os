@@ -5,10 +5,13 @@ export type TermFormActionResult<T = Record<string, unknown>> =
   | { ok: false; error: string };
 
 export async function postTermFormAction<T = Record<string, unknown>>(
-  fields: Record<string, string | undefined>,
+  fields: Record<string, string | string[] | undefined>,
 ): Promise<TermFormActionResult<T>> {
   const body = new FormData();
-  for (const [key, value] of Object.entries(fields)) if (value !== undefined) body.set(key, value);
+  for (const [key, value] of Object.entries(fields)) {
+    if (Array.isArray(value)) for (const v of value) body.append(key, v);
+    else if (value !== undefined) body.set(key, value);
+  }
   try {
     const res = await fetch(TERM_FORMS_ACTION_URL, { method: "POST", body, credentials: "include" });
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;

@@ -16,6 +16,15 @@ describe("postTermFormAction", () => {
     expect(body.has("formId")).toBe(false);
   });
 
+  it("posts a list as one field per value, and an empty list as nothing", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({}));
+    vi.stubGlobal("fetch", fetchMock);
+    await postTermFormAction({ intent: "other-bid-forms", formId: ["a", "b"] });
+    expect((fetchMock.mock.calls[0][1].body as FormData).getAll("formId")).toEqual(["a", "b"]);
+    await postTermFormAction({ intent: "other-bid-forms", formId: [] });
+    expect((fetchMock.mock.calls[1][1].body as FormData).has("formId")).toBe(false);
+  });
+
   it("returns the server's error text", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "A reminder went out in the last 24 hours." }, { status: 429 })));
     expect(await postTermFormAction({ intent: "remind" })).toEqual({ ok: false, error: "A reminder went out in the last 24 hours." });

@@ -179,6 +179,17 @@ describe("sendFormReminder", () => {
     expect(ids.sort()).toEqual(["ada", "bo", "cy"]);
   });
 
+  it("narrows the server-computed recipients with include, never adding anyone", async () => {
+    await send({ include: (id: string) => id === "bo" || id === "outsider" });
+    expect(vi.mocked(notify).mock.calls[0][0].recipients).toEqual([{ userId: "bo" }]);
+  });
+
+  it("refuses without claiming the slot when include leaves nobody", async () => {
+    expect(await send({ include: () => false })).toEqual({ error: "Nobody in this group is left to remind.", status: 409 });
+    expect(db.form.updateMany).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it("sends a link to the form, not a to-do, with the custom text and a dedupKey", async () => {
     await send();
     const { eventType, message, createdByUserId } = vi.mocked(notify).mock.calls[0][0];

@@ -222,6 +222,93 @@ describe("project bids", () => {
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Project bids board");
     expect(el.querySelectorAll("[role='radio']")).toHaveLength(2);
   });
+
+  const bidsData = (over: { hasIntent?: boolean; oddBidders?: unknown[]; otherBidForms?: unknown[] } = {}) => {
+    const d = data({
+      slot: "project-bids",
+      missing: [
+        { userId: "u1", name: "Ada Yes", email: "ada@dali.dev", intent: "yes" },
+        { userId: "u2", name: "Lin Unsure", email: null, intent: "unsure" },
+        { userId: "u3", name: "Ola Off", email: null, intent: "no" },
+        { userId: "u4", name: "Kim Yes", email: null, intent: "yes" },
+      ],
+      bids: { hasIntent: true, oddBidders: [], otherBidForms: [], formOptions: [], ...over },
+    } as never);
+    d.row.slot = "project-bids";
+    d.row.state = "open";
+    d.row.binding = binding({ published: true, closedAt: null, otherBidFormIds: [] }) as never;
+    return d;
+  };
+  const radio = (label: string) =>
+    [...document.querySelectorAll<HTMLElement>("[role='radio']")].find((r) => r.textContent?.startsWith(label))!;
+
+  it("starts the missing list on people who said yes, with a count per intent group", async () => {
+    const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
+    expect(el.textContent).toContain("Ada Yes");
+    expect(el.textContent).toContain("Kim Yes");
+    expect(el.textContent).not.toContain("Lin Unsure");
+    expect(el.textContent).not.toContain("Ola Off");
+    expect(radio("Said yes").getAttribute("aria-checked")).toBe("true");
+    expect(radio("Said yes").textContent).toContain("2");
+    expect(radio("Unsure").textContent).toContain("1");
+    expect(radio("Everyone").textContent).toContain("4");
+    expect(button("Remind 2 people")).toBeDefined();
+  });
+
+  it("shows each person's intent only under Everyone", async () => {
+    const el = await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
+    expect(el.textContent).not.toContain("Said no");
+    await act(async () => radio("Everyone").click());
+    expect(el.textContent).toContain("Ola Off");
+    expect(el.textContent).toContain("Said no");
+    expect(button("Remind 4 people")).toBeDefined();
+  });
+
+  it("says when everyone in the group has bid", async () => {
+    const d = bidsData();
+    d.missing = d.missing.filter((m) => m.intent !== "yes");
+    const el = await mount(d, "/core/term-forms/project-bids?term=t27w&view=missing");
+    expect(el.textContent).toContain("Everyone who said yes has bid.");
+  });
+
+  it("reminds only the chosen group and tells the server which one", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true, sent: 1 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await mount(bidsData(), "/core/term-forms/project-bids?term=t27w&view=missing");
+    await act(async () => radio("Unsure").click());
+    await act(async () => button("Remind 1 person")!.click());
+    expect(document.body.textContent).toContain("Lin Unsure");
+    await act(async () => button("Send reminder")!.click());
+    await flush();
+    const body = fetchMock.mock.calls[0][1].body as FormData;
+    expect(body.get("intentGroup")).toBe("unsure");
+    expect(body.get("slot")).toBe("project-bids");
+  });
+
+  it("lists people who bid without saying yes under the list", async () => {
+    const el = await mount(
+      bidsData({
+        oddBidders: [
+          { userId: "k", name: "Ken T", email: null, intent: "no" },
+          { userId: "d", name: "Dhruv M", email: null, intent: "none" },
+        ],
+      }),
+      "/core/term-forms/project-bids?term=t27w&view=missing",
+    );
+    expect(el.textContent).toContain("2 people bid without saying yes: Ken T (said no), Dhruv M (no intent response)");
+  });
+
+  it("names the other bid forms it counts", async () => {
+    const el = await mount(bidsData({ otherBidForms: [{ id: "engs", name: "ENGS 27W Project Bids" }] }));
+    expect(el.textContent).toContain("Also counting ENGS 27W Project Bids");
+  });
+
+  it("without intent answers, lists everyone missing with no intent filter", async () => {
+    const d = bidsData({ hasIntent: false });
+    const el = await mount(d, "/core/term-forms/project-bids?term=t27w&view=missing");
+    expect(el.textContent).toContain("Ola Off");
+    expect(radio("Said yes")).toBeUndefined();
+  });
 });
 
 describe("close", () => {
