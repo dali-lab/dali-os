@@ -1,16 +1,28 @@
 import { prisma } from "~/lib/db.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
 import {
   createGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
   patchGoogleCalendarEvent,
   type GoogleAttendee,
 } from "~/calendar/lib/google-calendar.server";
-import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
+import {
+  CONTINUATION_CUT_KEY,
+  CONTINUES_FROM_KEY,
+  readEventForLink,
+  type GoogleEventView,
+} from "~/calendar/lib/google-event-reads.server";
+import { createContinuationRow, meetingSelect } from "~/calendar/lib/google-reconcile-apply.server";
+import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
+import type { ContinuationSpec } from "~/calendar/lib/google-reconcile-plan";
 import { reconcileMeeting } from "~/calendar/lib/google-reconcile.server";
 import { googleAttendeesFor } from "~/calendar/lib/meeting-invites.server";
 import { followingRule, rruleWithUntil } from "~/calendar/lib/meeting-occurrences";
 import { trackedBlockedMessage, trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import type { UpdateScheduledMeetingInput } from "~/calendar/lib/scheduled-meeting.server";
+
+export const CONTINUATION_NEEDS_ORGANIZER =
+  "Changing this and following events needs the organizer's calendar. Change one occurrence or all of them instead.";
 
 type Failure = { ok: false; error: string; status: number };
 
@@ -66,11 +78,61 @@ async function openEditor(
   }
 }
 
-async function reconcileAfterWrite(meetingId: string) {
+async function reconcileAfterWrite(...meetingIds: string[]) {
+  for (const meetingId of meetingIds) {
+    try {
+      await reconcileMeeting(meetingId);
+    } catch (err) {
+      console.error(`meeting ${meetingId}: reconcile after tracked write failed`, err);
+    }
+  }
+}
+
+async function recordContinuation(args: {
+  meeting: TrackedUpdateMeeting;
+  actorUserId: string;
+  spec: ContinuationSpec;
+  cut: Date;
+  shiftMs: number;
+  parentRule: string;
+  overrides: { location?: string | null; description?: string | null; roomIds?: string[] };
+}): Promise<string | null> {
+  const { meeting, spec } = args;
+  const live = () =>
+    prisma.scheduledMeeting.findFirst({
+      where: { externalEventId: spec.externalEventId, status: { not: "Cancelled" } },
+      select: { id: true },
+    });
   try {
-    await reconcileMeeting(meetingId);
+    return await withEvents(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "ScheduledMeeting" WHERE "id" = ${meeting.id} FOR UPDATE`;
+      const taken = await tx.scheduledMeeting.findFirst({
+        where: { externalEventId: spec.externalEventId, status: { not: "Cancelled" } },
+        select: { id: true },
+      });
+      if (taken) return taken.id;
+      const parent = await tx.scheduledMeeting.findUnique({ where: { id: meeting.id }, select: meetingSelect });
+      if (!parent) return null;
+      const created = await createContinuationRow(tx, {
+        parentId: meeting.id,
+        parent,
+        spec,
+        cut: args.cut,
+        shiftMs: args.shiftMs,
+        parentRule: args.parentRule,
+        transferred: false,
+        fold: false,
+        now: new Date(),
+        actor: memberActor(args.actorUserId),
+        overrides: args.overrides,
+      });
+      return created.id;
+    });
   } catch (err) {
-    console.error(`meeting ${meetingId}: reconcile after tracked write failed`, err);
+    const winner = await live().catch(() => null);
+    if (winner) return winner.id;
+    console.error(`meeting ${meeting.id}: continuation row for ${spec.externalEventId} not saved; reconcile will adopt it`, err);
+    return null;
   }
 }
 
@@ -136,6 +198,11 @@ export async function updateTrackedMeeting(opts: {
     if (!input.occurrenceStart) {
       return { ok: false, error: "occurrenceStart is required for scope=following", status: 400 };
     }
+    const onOrganizerCalendar =
+      event.organizerSelf || editor.calendarId !== "primary" || event.organizerEmail === null;
+    if (!onOrganizerCalendar) {
+      return { ok: false, error: CONTINUATION_NEEDS_ORGANIZER, status: 409 };
+    }
     const cut = new Date(input.occurrenceStart);
     const truncated = rruleWithUntil(meeting.recurrenceRule!, new Date(cut.getTime() - 1000));
     const continued = followingRule(meeting.recurrenceRule!, meeting.selectedAt ?? meeting.createdAt, cut);
@@ -156,8 +223,9 @@ export async function updateTrackedMeeting(opts: {
     } catch (err) {
       return googleFailure(meeting, err);
     }
+    let created: { eventId: string; iCalUID: string | null };
     try {
-      await createGoogleCalendarEvent({
+      created = await createGoogleCalendarEvent({
         linkId: editor.linkId,
         calendarId: editor.calendarId,
         summary: input.title,
@@ -169,11 +237,39 @@ export async function updateTrackedMeeting(opts: {
         timeZone,
         attendees,
         sendUpdates: "all",
+        privateProperties: {
+          [CONTINUES_FROM_KEY]: meeting.externalEventId!,
+          [CONTINUATION_CUT_KEY]: cut.toISOString(),
+        },
       });
     } catch (err) {
       await patchGoogleCalendarEvent({ ...base, eventId: event.id, recurrenceRule: meeting.recurrenceRule }).catch(() => {});
       return googleFailure(meeting, err);
     }
+    const continuationId = await recordContinuation({
+      meeting,
+      actorUserId,
+      cut,
+      shiftMs: newStart.getTime() - cut.getTime(),
+      parentRule: truncated,
+      spec: {
+        externalEventId: created.eventId,
+        iCalUID: created.iCalUID,
+        selectedAt: newStart,
+        durationMinutes: input.durationMinutes,
+        recurrenceRule: continued,
+        title: input.title,
+        googleOrganizerEmail: event.organizerEmail,
+      },
+      overrides: {
+        ...(location !== undefined ? { location: location || null } : {}),
+        ...(description !== undefined ? { description: description || null } : {}),
+        ...(input.roomIds !== undefined ? { roomIds: input.roomIds } : {}),
+      },
+    });
+    if (continuationId) await Promise.all([syncMeetingShares(meeting.id), syncMeetingShares(continuationId)]);
+    await reconcileAfterWrite(meeting.id, ...(continuationId ? [continuationId] : []));
+    return { ok: true };
   } else {
     const anchor = input.occurrenceStart ? new Date(input.occurrenceStart) : meeting.selectedAt;
     let seriesStart = startDate;

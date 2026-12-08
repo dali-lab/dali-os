@@ -868,6 +868,8 @@ export type CreateGoogleEventInput = GoogleCalendarAuth & {
   sendUpdates?: "all" | "none";
   // false hides the guest list from the guests themselves (office hours).
   guestsCanSeeOtherGuests?: boolean;
+  // Private extended properties stored on the event, readable by anyone with edit access.
+  privateProperties?: Record<string, string>;
 };
 
 export async function createGoogleCalendarEvent(
@@ -895,6 +897,7 @@ export async function createGoogleCalendarEvent(
   }
   if (input.attendees.length > 0) body.attendees = input.attendees;
   if (input.guestsCanSeeOtherGuests !== undefined) body.guestsCanSeeOtherGuests = input.guestsCanSeeOtherGuests;
+  if (input.privateProperties) body.extendedProperties = { private: input.privateProperties };
   if (input.addMeet) {
     body.conferenceData = {
       createRequest: {

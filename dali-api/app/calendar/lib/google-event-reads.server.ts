@@ -31,6 +31,7 @@ export type GoogleEventView = {
   organizerSelf: boolean;
   creatorEmail: string | null;
   guestsCanModify: boolean;
+  continuation: { parentEventId: string; cut: Date } | null;
   attendeeEmails: string[] | null;
 };
 
@@ -49,12 +50,13 @@ type RawEvent = {
   organizer?: { email?: string; self?: boolean };
   creator?: { email?: string };
   guestsCanModify?: boolean;
+  extendedProperties?: { private?: Record<string, string> };
   attendees?: { email?: string }[];
   attendeesOmitted?: boolean;
 };
 
 const EVENT_FIELDS =
-  "id,iCalUID,etag,status,updated,summary,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,attendees(email),attendeesOmitted";
+  "id,iCalUID,etag,status,updated,summary,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,extendedProperties(private),attendees(email),attendeesOmitted";
 
 function parseWhen(w?: { dateTime?: string; date?: string }): { at: Date | null; allDay: boolean } {
   if (w?.dateTime) {
@@ -66,6 +68,15 @@ function parseWhen(w?: { dateTime?: string; date?: string }): { at: Date | null;
     return { at: Number.isNaN(d.getTime()) ? null : d, allDay: true };
   }
   return { at: null, allDay: false };
+}
+
+export const CONTINUES_FROM_KEY = "daliContinuesFrom";
+export const CONTINUATION_CUT_KEY = "daliCut";
+
+function continuationOf(props: Record<string, string> | undefined): GoogleEventView["continuation"] {
+  const parentEventId = props?.[CONTINUES_FROM_KEY];
+  const cut = props?.[CONTINUATION_CUT_KEY] ? new Date(props[CONTINUATION_CUT_KEY]!) : null;
+  return parentEventId && cut && !Number.isNaN(cut.getTime()) ? { parentEventId, cut } : null;
 }
 
 export function toGoogleEventView(raw: RawEvent): GoogleEventView {
@@ -93,6 +104,7 @@ export function toGoogleEventView(raw: RawEvent): GoogleEventView {
     organizerSelf: raw.organizer?.self === true,
     creatorEmail: raw.creator?.email?.trim().toLowerCase() || null,
     guestsCanModify: raw.guestsCanModify === true,
+    continuation: continuationOf(raw.extendedProperties?.private),
     attendeeEmails: raw.attendeesOmitted || raw.attendees === undefined ? null : emails,
   };
 }

@@ -195,7 +195,7 @@ export async function discoverCalendarChanges(now: Date, revoked: Set<string>): 
       const events = await readCalendarChanges({ linkId, calendarId, updatedMin });
       for (const e of events) {
         for (const id of [e.id, e.recurringEventId, e.iCalUID]) if (id) dirtyKeys.add(id);
-        if (/_R\d{8}(?:T\d{6}Z?)?$/.test(e.id) && e.status !== "cancelled") splits.push(e);
+        if ((/_R\d{8}(?:T\d{6}Z?)?$/.test(e.id) || e.continuation) && e.status !== "cancelled") splits.push(e);
       }
       done.push({ linkId, calendarId });
     } catch (err) {

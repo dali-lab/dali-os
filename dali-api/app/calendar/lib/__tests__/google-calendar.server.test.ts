@@ -849,6 +849,34 @@ describe("createGoogleCalendarEvent guest visibility", () => {
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).guestsCanSeeOtherGuests).toBe(false);
   });
+
+  it("stores private properties on the event, and sends none when not given", async () => {
+    const tokens = {
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    };
+    const base = {
+      linkId: "link1",
+      summary: "Sync",
+      startIso: "2026-08-12T18:00:00.000Z",
+      endIso: "2026-08-12T18:30:00.000Z",
+      attendees: [{ email: "a@example.edu" }],
+    };
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const withProps = mockFetchOnce({ id: "evt9" });
+    await createGoogleCalendarEvent({ ...base, privateProperties: { daliContinuesFrom: "evt1" } });
+    expect(JSON.parse(withProps.mock.calls[0][1].body as string).extendedProperties).toEqual({
+      private: { daliContinuesFrom: "evt1" },
+    });
+
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const without = mockFetchOnce({ id: "evt10" });
+    await createGoogleCalendarEvent(base);
+    expect(JSON.parse(without.mock.calls[0][1].body as string)).not.toHaveProperty("extendedProperties");
+  });
 });
 
 describe("respondToGoogleEventAsSelf", () => {

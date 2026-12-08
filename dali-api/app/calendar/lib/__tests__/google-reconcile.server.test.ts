@@ -334,6 +334,15 @@ describe("runGoogleMeetingSync", () => {
     expect(h.read.mock.calls[0]![1].splits).toEqual([split]);
   });
 
+  it("hands a discovered continuation to the row of the event it continues, so a lost DALI write is adopted", async () => {
+    const marked = { id: "evt-new", continuation: { parentEventId: "ea", cut: new Date("2026-10-20T14:00:00Z") } };
+    h.list.mockResolvedValue([meetingRow("a", "ea", 3), meetingRow("b", "eb", 3)]);
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [marked], commit: vi.fn() });
+    await runGoogleMeetingSync({ ...ctx, settings: { maxMeetings: 10 } });
+    expect(h.read.mock.calls).toHaveLength(1);
+    expect(h.read.mock.calls[0]![1].splits).toEqual([marked]);
+  });
+
   it("keeps going when one meeting throws, and shares the revoked set across meetings", async () => {
     h.list.mockResolvedValue([meetingRow("a", "ea", null), meetingRow("b", "eb", 60)]);
     h.read.mockRejectedValueOnce(new Error("kaput")).mockResolvedValueOnce({ ...okRead, revokedLinks: ["l1"] });

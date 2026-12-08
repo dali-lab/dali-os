@@ -1,9 +1,10 @@
 import { prisma } from "~/lib/db.server";
-import { SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { SYSTEM, withEvents, type ActorInput, type EventTx } from "~/lib/events/emit.server";
 import { recordMeetingCancelled, recordMeetingCreated, recordMeetingUpdated } from "~/calendar/lib/meeting-events.server";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import {
   planGoogleReconcile,
+  type ContinuationSpec,
   type GoogleReadResult,
   type PlanContext,
   type PlanMeeting,
@@ -33,7 +34,7 @@ export type AppliedReconcile = {
   meetingId: string;
 };
 
-const meetingSelect = {
+export const meetingSelect = {
   id: true,
   organizerId: true,
   title: true,
@@ -74,7 +75,7 @@ const meetingSelect = {
   exceptions: { select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true } },
 } satisfies Prisma.ScheduledMeetingSelect;
 
-type MeetingRow = Prisma.ScheduledMeetingGetPayload<{ select: typeof meetingSelect }>;
+export type MeetingRow = Prisma.ScheduledMeetingGetPayload<{ select: typeof meetingSelect }>;
 
 const asSnapshot = (v: unknown): Snapshot | null => (v && typeof v === "object" ? (v as Snapshot) : null);
 
@@ -171,6 +172,84 @@ export async function applyGoogleReconcile(args: {
     }
     return out;
   });
+}
+
+export async function createContinuationRow(
+  tx: EventTx,
+  args: {
+    parentId: string;
+    parent: MeetingRow;
+    spec: ContinuationSpec;
+    cut: Date;
+    shiftMs: number;
+    parentRule: string | null;
+    transferred: boolean;
+    fold: boolean;
+    now: Date;
+    actor: ActorInput;
+    overrides?: { location?: string | null; description?: string | null; roomIds?: string[] };
+  },
+): Promise<{ id: string }> {
+  const { parentId, parent, spec, cut, shiftMs, now, actor } = args;
+  const parentData: Prisma.ScheduledMeetingUpdateInput = {};
+  if (args.parentRule) parentData.recurrenceRule = args.parentRule;
+  if (args.transferred) parentData.externalEventId = null;
+  if (args.fold) {
+    parentData.status = "Cancelled";
+    parentData.cancelReason = "Folded";
+  }
+  if (Object.keys(parentData).length > 0) await tx.scheduledMeeting.update({ where: { id: parentId }, data: parentData });
+
+  const created = await tx.scheduledMeeting.create({
+    data: {
+      organizerId: parent.organizerId,
+      title: spec.title,
+      durationMinutes: spec.durationMinutes,
+      location: args.overrides && "location" in args.overrides ? args.overrides.location : parent.location,
+      description: args.overrides && "description" in args.overrides ? args.overrides.description : parent.description,
+      rooms: { connect: args.overrides?.roomIds ? args.overrides.roomIds.map((id) => ({ id })) : parent.rooms },
+      scopeType: parent.scopeType,
+      scopeId: parent.scopeId,
+      participantUserIds: parent.participantUserIds,
+      guestEmails: parent.guestEmails,
+      selectedAt: spec.selectedAt,
+      externalEventId: spec.externalEventId,
+      iCalUID: spec.iCalUID,
+      meetingUrl: parent.meetingUrl,
+      videoProvider: parent.videoProvider,
+      status: "Confirmed",
+      recurrenceRule: spec.recurrenceRule,
+      ownerCalendarEmail: parent.ownerCalendarEmail,
+      organizerCalendarLinkId: parent.organizerCalendarLinkId,
+      organizerCalendarId: parent.organizerCalendarId,
+      googleEventOrigin: parent.googleEventOrigin,
+      meetingType: parent.meetingType,
+      meetingTypeLabel: parent.meetingTypeLabel,
+      projectId: parent.projectId,
+      notebookId: parent.notebookId,
+      attendanceMode: parent.attendanceMode,
+      isCoreMeeting: parent.isCoreMeeting,
+      recordPrompt: parent.recordPrompt,
+      googleOrganizerEmail: spec.googleOrganizerEmail,
+      googleAddedUserIds: parent.googleAddedUserIds,
+      continuesFromId: parentId,
+      googleReadAt: now,
+      googleSnapshot:
+        parent.googleEventOrigin === "Tracked"
+          ? undefined
+          : ({ startIso: spec.selectedAt.toISOString(), durationMinutes: spec.durationMinutes, rule: spec.recurrenceRule, title: spec.title } satisfies Snapshot),
+    },
+    select: { id: true },
+  });
+  await rekeyOccurrences(parentId, { kind: "move", toMeetingId: created.id, fromKey: cut, shiftMs }, tx);
+  await recordMeetingCreated(tx, {
+    meetingId: created.id,
+    actor,
+    source: parent.googleEventOrigin === "Tracked" ? "tracked_external" : "manual",
+    recurring: true,
+    projectId: parent.projectId,
+  });
+  return created;
 }
 
 type Ctx = {
@@ -283,66 +362,18 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
       if (!parent) return false;
       const transferred = write.kind === "continue";
 
-      const parentData: Prisma.ScheduledMeetingUpdateInput = {};
-      if (write.parentRule) parentData.recurrenceRule = write.parentRule;
-      if (transferred) {
-        parentData.externalEventId = null;
-      }
-      if (write.kind === "adopt" && write.parentRule === null) {
-        parentData.status = "Cancelled";
-        parentData.cancelReason = "Folded";
-      }
-      if (Object.keys(parentData).length > 0) await tx.scheduledMeeting.update({ where: { id: parentId }, data: parentData });
-
       const spec = write.continuation;
-      const created = await tx.scheduledMeeting.create({
-        data: {
-          organizerId: parent.organizerId,
-          title: spec.title,
-          durationMinutes: spec.durationMinutes,
-          location: parent.location,
-          description: parent.description,
-          rooms: { connect: parent.rooms },
-          scopeType: parent.scopeType,
-          scopeId: parent.scopeId,
-          participantUserIds: parent.participantUserIds,
-          guestEmails: parent.guestEmails,
-          selectedAt: spec.selectedAt,
-          externalEventId: spec.externalEventId,
-          iCalUID: spec.iCalUID,
-          meetingUrl: parent.meetingUrl,
-          videoProvider: parent.videoProvider,
-          status: "Confirmed",
-          recurrenceRule: spec.recurrenceRule,
-          ownerCalendarEmail: parent.ownerCalendarEmail,
-          organizerCalendarLinkId: parent.organizerCalendarLinkId,
-          organizerCalendarId: parent.organizerCalendarId,
-          googleEventOrigin: parent.googleEventOrigin,
-          meetingType: parent.meetingType,
-          meetingTypeLabel: parent.meetingTypeLabel,
-          projectId: parent.projectId,
-          notebookId: parent.notebookId,
-          attendanceMode: parent.attendanceMode,
-          isCoreMeeting: parent.isCoreMeeting,
-          recordPrompt: parent.recordPrompt,
-          googleOrganizerEmail: spec.googleOrganizerEmail,
-          googleAddedUserIds: parent.googleAddedUserIds,
-          continuesFromId: parentId,
-          googleReadAt: c.now,
-          googleSnapshot:
-            parent.googleEventOrigin === "Tracked"
-              ? undefined
-              : ({ startIso: spec.selectedAt.toISOString(), durationMinutes: spec.durationMinutes, rule: spec.recurrenceRule, title: spec.title } satisfies Snapshot),
-        },
-        select: { id: true },
-      });
-      await rekeyOccurrences(parentId, { kind: "move", toMeetingId: created.id, fromKey: write.cut, shiftMs: write.shiftMs }, tx);
-      await recordMeetingCreated(tx, {
-        meetingId: created.id,
+      const created = await createContinuationRow(tx, {
+        parentId,
+        parent,
+        spec,
+        cut: write.cut,
+        shiftMs: write.shiftMs,
+        parentRule: write.parentRule,
+        transferred,
+        fold: write.kind === "adopt" && write.parentRule === null,
+        now: c.now,
         actor: SYSTEM,
-        source: parent.googleEventOrigin === "Tracked" ? "tracked_external" : "manual",
-        recurring: true,
-        projectId: parent.projectId,
       });
       c.rowIds.set(spec.externalEventId, created.id);
       if (transferred) {

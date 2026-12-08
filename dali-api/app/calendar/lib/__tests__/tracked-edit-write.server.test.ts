@@ -3,15 +3,32 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     meetingException: { findUnique: vi.fn() },
-    scheduledMeeting: { update: vi.fn() },
+    scheduledMeeting: { update: vi.fn(), findFirst: vi.fn() },
   },
 }));
+const tx = vi.hoisted(() => ({
+  $queryRaw: vi.fn(),
+  scheduledMeeting: { findFirst: vi.fn(), findUnique: vi.fn() },
+}));
+vi.mock("~/lib/events/emit.server", () => ({
+  withEvents: vi.fn(async (fn: (t: unknown) => unknown) => fn(tx)),
+  memberActor: (id: string) => ({ kind: "member", userId: id }),
+}));
+vi.mock("~/calendar/lib/google-reconcile-apply.server", () => ({
+  createContinuationRow: vi.fn(),
+  meetingSelect: { id: true },
+}));
+vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   createGoogleCalendarEvent: vi.fn(),
   patchGoogleCalendarEvent: vi.fn(),
   deleteGoogleCalendarEvent: vi.fn(),
 }));
-vi.mock("~/calendar/lib/google-event-reads.server", () => ({ readEventForLink: vi.fn() }));
+vi.mock("~/calendar/lib/google-event-reads.server", () => ({
+  readEventForLink: vi.fn(),
+  CONTINUES_FROM_KEY: "daliContinuesFrom",
+  CONTINUATION_CUT_KEY: "daliCut",
+}));
 vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileMeeting: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-invites.server", () => ({ googleAttendeesFor: vi.fn() }));
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({
@@ -27,9 +44,12 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 import { reconcileMeeting } from "~/calendar/lib/google-reconcile.server";
+import { createContinuationRow } from "~/calendar/lib/google-reconcile-apply.server";
+import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { googleAttendeesFor } from "~/calendar/lib/meeting-invites.server";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import {
+  CONTINUATION_NEEDS_ORGANIZER,
   cancelTrackedMeeting,
   updateTrackedMeeting,
   type TrackedUpdateMeeting,
@@ -37,12 +57,13 @@ import {
 
 const db = prisma as unknown as {
   meetingException: { findUnique: ReturnType<typeof vi.fn> };
-  scheduledMeeting: { update: ReturnType<typeof vi.fn> };
+  scheduledMeeting: { update: ReturnType<typeof vi.fn>; findFirst: ReturnType<typeof vi.fn> };
 };
 const patch = vi.mocked(patchGoogleCalendarEvent);
 const create = vi.mocked(createGoogleCalendarEvent);
 const del = vi.mocked(deleteGoogleCalendarEvent);
 const reconcile = vi.mocked(reconcileMeeting);
+const makeRow = vi.mocked(createContinuationRow);
 
 const SELECTED = new Date("2026-09-10T15:00:00.000Z");
 const CUT = "2026-09-17T15:00:00.000Z";
@@ -80,9 +101,10 @@ const event = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   timeZone: "America/New_York",
   originalStart: null,
   organizerEmail: "ada@example.edu",
-  organizerSelf: false,
+  organizerSelf: true,
   creatorEmail: null,
   guestsCanModify: false,
+  continuation: null,
   attendeeEmails: ["u2@example.edu", "outside@example.edu"],
   ...over,
 });
@@ -117,7 +139,11 @@ beforeEach(() => {
   reconcile.mockResolvedValue({ status: "applied", changes: 0 });
   patch.mockResolvedValue(undefined);
   del.mockResolvedValue(undefined);
-  create.mockResolvedValue({ eventId: "new", iCalUID: null, htmlLink: null, meetUrl: null });
+  create.mockResolvedValue({ eventId: "evt-new", iCalUID: "evt-new@google.com", htmlLink: null, meetUrl: null });
+  tx.scheduledMeeting.findFirst.mockResolvedValue(null);
+  tx.scheduledMeeting.findUnique.mockResolvedValue({ id: "m1" });
+  db.scheduledMeeting.findFirst.mockResolvedValue(null);
+  makeRow.mockResolvedValue({ id: "m-new" });
 });
 
 describe("updateTrackedMeeting", () => {
@@ -363,7 +389,7 @@ describe("updateTrackedMeeting", () => {
         guestEmails: [],
       });
 
-    it("cuts the old series in Google and starts the new one there, with no DALI row created", async () => {
+    it("cuts the old series in Google, inserts the new event marked with its parent, then records exactly one continuation", async () => {
       expect(await runFollowing()).toEqual({ ok: true });
 
       expect(patch).toHaveBeenCalledWith(
@@ -378,11 +404,92 @@ describe("updateTrackedMeeting", () => {
           endIso: "2026-09-17T17:00:00.000Z",
           recurrenceRule: expect.stringContaining("FREQ=WEEKLY"),
           attendees: [{ email: "u2@example.edu" }, { email: "outside@example.edu" }],
+          privateProperties: { daliContinuesFrom: "evt1", daliCut: CUT },
         }),
       );
       expect(patch.mock.invocationCallOrder[0]).toBeLessThan(create.mock.invocationCallOrder[0]!);
+      expect(create.mock.invocationCallOrder[0]).toBeLessThan(makeRow.mock.invocationCallOrder[0]!);
+      expect(makeRow).toHaveBeenCalledTimes(1);
+      expect(makeRow.mock.calls[0]![1]).toMatchObject({
+        parentId: "m1",
+        cut: new Date(CUT),
+        shiftMs: 3_600_000,
+        parentRule: expect.stringContaining("UNTIL=20260917T145959Z"),
+        transferred: false,
+        fold: false,
+        actor: { kind: "member", userId: "viewer" },
+        spec: {
+          externalEventId: "evt-new",
+          iCalUID: "evt-new@google.com",
+          selectedAt: new Date("2026-09-17T16:00:00.000Z"),
+          durationMinutes: 60,
+          title: "Later",
+          googleOrganizerEmail: "ada@example.edu",
+        },
+      });
+      expect(tx.$queryRaw).toHaveBeenCalled();
       expect(db.scheduledMeeting.update).not.toHaveBeenCalled();
-      expect(reconcile).toHaveBeenCalledWith("m1");
+    });
+
+    it("saves the edit's location, description and rooms on the continuation", async () => {
+      await runFollowing({ location: " Rm 2 ", description: "", roomIds: ["r1"] });
+
+      expect(makeRow.mock.calls[0]![1].overrides).toEqual({ location: "Rm 2", description: null, roomIds: ["r1"] });
+    });
+
+    it("leaves the parent's location, description and rooms to carry over when the edit sends none", async () => {
+      await runFollowing();
+
+      expect(makeRow.mock.calls[0]![1].overrides).toEqual({});
+    });
+
+    it("reconciles both rows and refreshes both rows' shares", async () => {
+      await runFollowing();
+
+      expect(reconcile.mock.calls.map((c) => c[0])).toEqual(["m1", "m-new"]);
+      expect(vi.mocked(syncMeetingShares).mock.calls.map((c) => c[0]).sort()).toEqual(["m-new", "m1"]);
+    });
+
+    it("never creates a second row when another writer already adopted the new event", async () => {
+      tx.scheduledMeeting.findFirst.mockResolvedValue({ id: "m-winner" });
+
+      expect(await runFollowing()).toEqual({ ok: true });
+
+      expect(tx.scheduledMeeting.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { externalEventId: "evt-new", status: { not: "Cancelled" } } }),
+      );
+      expect(makeRow).not.toHaveBeenCalled();
+      expect(reconcile.mock.calls.map((c) => c[0])).toEqual(["m1", "m-winner"]);
+    });
+
+    it("keeps the winner when the unique index rejects the insert after a racing adoption", async () => {
+      makeRow.mockRejectedValue(new Error("Unique constraint failed on externalEventId"));
+      db.scheduledMeeting.findFirst.mockResolvedValue({ id: "m-winner" });
+
+      expect(await runFollowing()).toEqual({ ok: true });
+
+      expect(reconcile.mock.calls.map((c) => c[0])).toEqual(["m1", "m-winner"]);
+    });
+
+    it("leaves the new event for reconcile to adopt when the DALI write fails, and still reports success", async () => {
+      makeRow.mockRejectedValue(new Error("db down"));
+
+      expect(await runFollowing()).toEqual({ ok: true });
+
+      expect(reconcile.mock.calls.map((c) => c[0])).toEqual(["m1"]);
+      expect(console.error).toHaveBeenCalled();
+      expect(create).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses when the viewer reached the event as a guest on their own calendar, writing nothing", async () => {
+      vi.mocked(readEventForLink).mockResolvedValue(event({ organizerSelf: false }));
+
+      const res = await runFollowing();
+
+      expect(res).toEqual({ ok: false, error: CONTINUATION_NEEDS_ORGANIZER, status: 409 });
+      expect(patch).not.toHaveBeenCalled();
+      expect(create).not.toHaveBeenCalled();
+      expect(makeRow).not.toHaveBeenCalled();
     });
 
     it("puts the original rule back when the new series can't be created", async () => {
@@ -392,6 +499,7 @@ describe("updateTrackedMeeting", () => {
 
       expect(res).toEqual({ ok: false, error: "BLOCKED", status: 409 });
       expect(patch).toHaveBeenLastCalledWith(expect.objectContaining({ recurrenceRule: "FREQ=WEEKLY;BYDAY=TH" }));
+      expect(makeRow).not.toHaveBeenCalled();
       expect(reconcile).not.toHaveBeenCalled();
     });
 

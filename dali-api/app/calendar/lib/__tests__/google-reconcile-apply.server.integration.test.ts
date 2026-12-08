@@ -30,6 +30,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     organizerSelf: true,
     creatorEmail: null,
     guestsCanModify: false,
+    continuation: null,
     attendeeEmails: ["lead@example.edu"],
     ...over,
   };

@@ -80,6 +80,41 @@ describe("lineageRowAt", () => {
   });
 });
 
+describe("a continuation inserted by a tracked following edit, which has its own iCalUID", () => {
+  const NEW_UID = "newevt@google.com";
+  const made = row({
+    id: "c-new",
+    continuesFromId: "p",
+    selectedAt: new Date("2026-10-20T16:00:00Z"),
+    iCalUID: NEW_UID,
+    externalEventId: "newevt",
+  });
+  const old = { ...parent, externalEventId: "evt1" };
+  const rows = [old, made];
+  const byICalUID = new Map([[UID, old], [NEW_UID, made]]);
+  const byExternalId = new Map([["evt1", old], ["newevt", made]]);
+
+  it("resolves a week before the cut, still on the old event, to the parent", () => {
+    const event = { eventId: "evt1_20261013T140000Z", recurringEventId: "evt1", iCalUID: UID };
+    expect(matchMeetingForInstance(event, new Date("2026-10-13T14:00:00Z"), byICalUID, byExternalId, rows)).toBe(old);
+  });
+
+  it("resolves a week from the cut on, on the new event, to the continuation", () => {
+    const event = { eventId: "newevt_20261027T160000Z", recurringEventId: "newevt", iCalUID: NEW_UID };
+    expect(matchMeetingForInstance(event, new Date("2026-10-27T16:00:00Z"), byICalUID, byExternalId, rows)).toBe(made);
+  });
+
+  it("resolves the new event's week by its id when Google's copy carries no iCalUID", () => {
+    const event = { eventId: "newevt_20261027T160000Z", recurringEventId: "newevt" };
+    expect(matchMeetingForInstance(event, new Date("2026-10-27T16:00:00Z"), byICalUID, byExternalId, rows)).toBe(made);
+  });
+
+  it("never mixes the two rows, since they don't share a uid", () => {
+    expect(lineageRowAt(old, rows, new Date("2026-10-27T16:00:00Z"))).toBe(old);
+    expect(lineageRowAt(made, rows, new Date("2026-10-13T14:00:00Z"))).toBe(made);
+  });
+});
+
 describe("matchMeetingForInstance", () => {
   const byICalUID = new Map([[UID, cont1]]);
   const byExternalId = new Map([["evt1", cont1]]);

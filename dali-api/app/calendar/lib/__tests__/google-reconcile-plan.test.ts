@@ -35,6 +35,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     organizerSelf: true,
     creatorEmail: "lead@dali.dartmouth.edu",
     guestsCanModify: false,
+    continuation: null,
     attendeeEmails: ["lead@dali.dartmouth.edu"],
     ...over,
   };
@@ -437,6 +438,41 @@ describe("new _R series", () => {
     expect(adopt.parentRule).toBe("FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z");
     expect(adopt.shiftMs).toBe(2 * 3_600_000);
     expect(adopt.continuation).toMatchObject({ externalEventId: "evt1_R20261020T140000", recurrenceRule: WEEKLY });
+  });
+
+  describe("a continuation inserted by a tracked following edit", () => {
+    const CUT = new Date("2026-10-20T14:00:00Z");
+    const inserted = (over: Partial<GoogleEventView> = {}) =>
+      view({
+        id: "newevt",
+        iCalUID: "newevt@google.com",
+        start: new Date("2026-10-20T16:00:00Z"),
+        end: new Date("2026-10-20T17:00:00Z"),
+        continuation: { parentEventId: "evt1", cut: CUT },
+        ...over,
+      });
+
+    it("is adopted under the parent it names, cut where the edit cut it, though its id carries no _R suffix", () => {
+      const plan = planGoogleReconcile(meeting(), read(view(), [], { splits: [inserted()] }), ctx(), NOW);
+      const adopt = find(plan, "adopt")!;
+      expect(adopt.parentExternalId).toBe("evt1");
+      expect(adopt.cut).toEqual(CUT);
+      expect(adopt.parentRule).toBe("FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z");
+      expect(adopt.shiftMs).toBe(2 * 3_600_000);
+      expect(adopt.continuation).toMatchObject({ externalEventId: "newevt", iCalUID: "newevt@google.com", recurrenceRule: WEEKLY });
+    });
+
+    it("is not adopted twice once a live row holds it, or when it was cancelled", () => {
+      const known = planGoogleReconcile(meeting(), read(view(), [], { splits: [inserted()] }), ctx({ knownExternalIds: new Set(["newevt"]) }), NOW);
+      const gone = planGoogleReconcile(meeting(), read(view(), [], { splits: [inserted({ status: "cancelled" })] }), ctx(), NOW);
+      expect(find(known, "adopt")).toBeUndefined();
+      expect(find(gone, "adopt")).toBeUndefined();
+    });
+
+    it("is ignored when it names a parent this meeting isn't", () => {
+      const stray = inserted({ continuation: { parentEventId: "other", cut: CUT } });
+      expect(find(planGoogleReconcile(meeting(), read(view(), [], { splits: [stray] }), ctx(), NOW), "adopt")).toBeUndefined();
+    });
   });
 
   it("skips a split a live row already holds, and a cancelled one", () => {

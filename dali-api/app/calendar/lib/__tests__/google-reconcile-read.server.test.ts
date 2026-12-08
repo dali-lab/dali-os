@@ -79,6 +79,7 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     organizerSelf: false,
     creatorEmail: null,
     guestsCanModify: false,
+    continuation: null,
     attendeeEmails: [],
     ...over,
   };
@@ -296,6 +297,16 @@ describe("discoverCalendarChanges", () => {
     expect(d.splits.map((s) => s.id)).toEqual(["evt1_R20261020T140000"]);
   });
 
+  it("collects a continuation inserted by a tracked edit even though its id has no _R suffix", async () => {
+    mockChanges.mockResolvedValue([
+      view({ id: "newevt", iCalUID: "newevt@google.com", continuation: { parentEventId: "evt1", cut: new Date("2026-10-20T14:00:00Z") } }),
+      view({ id: "gone", status: "cancelled", continuation: { parentEventId: "evt1", cut: new Date("2026-10-20T14:00:00Z") } }),
+    ]);
+    const d = await discoverCalendarChanges(NOW, new Set());
+    expect(d.splits.map((s) => s.id)).toEqual(["newevt"]);
+    expect(d.dirtyKeys.has("newevt")).toBe(true);
+  });
+
   it("moves the cursor only when asked to commit, and only for calendars it read", async () => {
     mockChanges.mockResolvedValue([]);
     const d = await discoverCalendarChanges(NOW, new Set());
@@ -341,6 +352,23 @@ describe("toGoogleEventView and classifyGoogleFailure", () => {
     expect(v.attendeeEmails).toEqual(["a@b.c"]);
     expect(v.organizerEmail).toBe("o@b.c");
     expect(v.organizerSelf).toBe(true);
+  });
+
+  it("reads the marker a tracked following edit leaves on the event it inserts", () => {
+    const v = toGoogleEventView({
+      id: "newevt",
+      extendedProperties: { private: { daliContinuesFrom: "evt1", daliCut: "2026-10-20T14:00:00.000Z" } },
+    });
+    expect(v.continuation).toEqual({ parentEventId: "evt1", cut: new Date("2026-10-20T14:00:00.000Z") });
+    expect(toGoogleEventView({ id: "x" }).continuation).toBeNull();
+    expect(
+      toGoogleEventView({ id: "x", extendedProperties: { private: { daliContinuesFrom: "evt1", daliCut: "nope" } } }).continuation,
+    ).toBeNull();
+  });
+
+  it("reads whether guests can modify the event", () => {
+    expect(toGoogleEventView({ id: "x", guestsCanModify: true }).guestsCanModify).toBe(true);
+    expect(toGoogleEventView({ id: "x" }).guestsCanModify).toBe(false);
   });
 
   it("sorts failures into not found, rate limited, forbidden and failed", async () => {

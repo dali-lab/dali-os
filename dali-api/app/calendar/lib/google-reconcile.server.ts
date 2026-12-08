@@ -355,7 +355,7 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
   const byExternal = new Map(live.filter((m) => m.externalEventId).map((m) => [m.externalEventId!, m.id]));
   const splitsFor = new Map<string, GoogleEventView[]>();
   for (const split of discovery.splits) {
-    const target = ancestorsOf(split.id).map((a) => byExternal.get(a)).find((id) => id !== undefined);
+    const target = [...(split.continuation ? [split.continuation.parentEventId] : []), ...ancestorsOf(split.id)].map((a) => byExternal.get(a)).find((id) => id !== undefined);
     if (!target) continue;
     splitsFor.set(target, [...(splitsFor.get(target) ?? []), split]);
   }

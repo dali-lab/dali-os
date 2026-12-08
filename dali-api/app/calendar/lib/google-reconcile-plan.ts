@@ -485,17 +485,18 @@ function planSplits(
   const ordered = [...read.splits].sort((a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id));
   let adopted = false;
   for (const split of ordered) {
-    const parentId = splitParentId(split.id);
+    const marked = split.continuation;
+    const parentId = marked?.parentEventId ?? splitParentId(split.id);
     const parent = parentId ? lineage.get(parentId) : undefined;
-    const stamp = splitStampDate(split.id);
+    const stamp = marked ? null : splitStampDate(split.id);
     const rule = rruleLine(split.recurrence);
-    if (!parentId || !parent || !stamp || !rule || !split.start) continue;
+    if (!parentId || !parent || (!stamp && !marked) || !rule || !split.start) continue;
     if (split.status === "cancelled" || ctx.knownExternalIds.has(split.id)) continue;
     if (unsupportedReason(split)) continue;
     const norm = normalizeGoogleRule(rule, split.start);
     const duration = durationOf(split);
     if (!norm || duration === null) continue;
-    const cut = cutForStamp(parent.rule, parent.start, stamp) ?? split.start;
+    const cut = marked ? marked.cut : (cutForStamp(parent.rule, parent.start, stamp!) ?? split.start);
     const parentEmpty = cut.getTime() <= parent.start.getTime();
     plan.writes.push({
       kind: "adopt",
