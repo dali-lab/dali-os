@@ -488,14 +488,14 @@ const NOT_RIGHT_REPLY = "no problem!  what should it say?";
 export function QuestChoices(props: QuestChoicesProps) {
   const { field, ctx, awaitingCode, round, onChoose, onConfirmCode, onTypeInstead, onNote, onSkip, onAttach } = props;
   const [editing, setEditing] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const [settled, setSettled] = useState(false);
   const setKey = [field, editing, awaitingCode, round?.phase, round?.projects[0]?.id].join("|");
   useEffect(() => {
-    setArmed(false);
-    const timer = setTimeout(() => setArmed(true), QUEST_CHOICE_ARM_MS);
+    setSettled(false);
+    const timer = setTimeout(() => setSettled(true), QUEST_CHOICE_ARM_MS);
     return () => clearTimeout(timer);
   }, [setKey]);
-  const busy = props.busy || !armed;
+  const busy = props.busy || !settled;
   if (!isChoiceFieldKey(field)) return null;
   const record = isRecordConfirmKey(field) ? ctx?.record?.[field] : undefined;
   const choose = (value: ChoiceValue, roleLabel?: string) => onChoose(field, value, roleLabel);
