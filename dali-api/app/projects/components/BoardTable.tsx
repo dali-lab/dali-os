@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useFetcher, useSearchParams } from "react-router";
+import { useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { ResponseEditor } from "~/forms/components/ResponseEditor";
 import {
   ResponseTable,
   type ColumnControls,
@@ -145,6 +146,8 @@ export function BoardTable<R extends BoardRow>({
   const [searchParams, setSearchParams] = useSearchParams();
   const edit = useColumnEdits();
   const [statusColumn, setStatusColumn] = useState<BoardColumn | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const revalidator = useRevalidator();
   const openId = searchParams.get(OPEN_PARAM);
   const open = rows.find((r) => r.userId === openId) ?? null;
   const setOpen = (userId: string | null) =>
@@ -219,11 +222,26 @@ export function BoardTable<R extends BoardRow>({
           open && (drawerFooter || canDelete) ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               {drawerFooter?.(open)}
+              {canDelete && (
+                <Button variant="primary" size="sm" onClick={() => setEditing(open.submissionId)}>
+                  Edit response
+                </Button>
+              )}
               {canDelete && <DeleteResponse row={open} />}
             </div>
           ) : undefined
         }
       />
+      {editing && (
+        <ResponseEditor
+          submissionId={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {statusColumn && (
         <StatusAnswersDialog
           column={statusColumn}

@@ -39,6 +39,7 @@ import { showIfProblems } from "~/forms/lib/form-logic";
 import { mappedQuestionFeatures } from "./mapped-questions.server";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
 import { parseResultColumns, type ResultColumnEntry } from "./response-columns";
+import { parseRankedBlocks, rankedBlocksProblem, type RankedBlock } from "./ranked-blocks";
 
 function prefillFits(q: Question): boolean {
   const key = q.data.prefill;
@@ -284,6 +285,7 @@ export type FormDetail = {
   workspaceType: string | null;
   iconEmoji: string | null;
   responseColumns: ResultColumnEntry[];
+  rankedChoiceBlocks: RankedBlock[];
 };
 
 // The full form + every version (newest last), for the dedicated editor page.
@@ -332,6 +334,7 @@ export async function loadFormForEdit(
     workspaceType: form.page?.workspaceType ?? null,
     iconEmoji: form.page?.iconEmoji ?? null,
     responseColumns: parseResultColumns(form.responseColumns),
+    rankedChoiceBlocks: parseRankedBlocks(form.rankedChoiceBlocks)?.blocks ?? [],
     versions: form.versions.map((v) => ({
       id: v.id,
       versionNumber: v.versionNumber,
@@ -472,6 +475,11 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     confirmationMessage: z.string().max(CONFIRMATION_MESSAGE_MAX).optional(), // block JSON; "" clears
     notifyOnSubmission: z.enum(["true", "false"]).optional(),
     listed: z.enum(["true", "false"]).optional(),
+  }),
+  z.object({
+    intent: z.literal("set-ranked-choices"),
+    id: z.string().min(1),
+    blocks: z.string().max(20_000), // JSON RankedBlock[]; "[]" clears
   }),
   z.object({
     intent: z.literal("update-form-audience"),
@@ -879,6 +887,31 @@ export async function runFormsAction(
         userId,
         { request },
       );
+      return { ok: true };
+    }
+    case "set-ranked-choices": {
+      let raw: unknown;
+      try {
+        raw = { version: 1, blocks: JSON.parse(input.blocks) };
+      } catch {
+        return { error: "Invalid ranked choices.", status: 400 };
+      }
+      const parsed = parseRankedBlocks(raw);
+      if (!parsed) return { error: "Invalid ranked choices.", status: 400 };
+      const latest = await prisma.formVersion.findFirst({
+        where: { formId: input.id },
+        orderBy: { versionNumber: "desc" },
+        select: { questions: true },
+      });
+      if (!latest) return { error: "Save a version before setting up ranked choices.", status: 400 };
+      if (parsed.blocks.length > 0) {
+        const problem = rankedBlocksProblem(parsed.blocks, (latest.questions as unknown as Question[]) ?? []);
+        if (problem) return { error: problem, status: 400 };
+      }
+      await prisma.form.update({
+        where: { id: input.id },
+        data: { rankedChoiceBlocks: parsed.blocks.length > 0 ? (parsed as object) : Prisma.DbNull },
+      });
       return { ok: true };
     }
     case "update-form-audience": {

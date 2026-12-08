@@ -320,6 +320,8 @@ model User {
   formSubmissions       FormSubmission[]
   formSubmissionsEntered FormSubmission[] @relation("FormSubmissionEnteredBy")
   formSubmissionsReviewed FormSubmission[] @relation("FormSubmissionReviewedBy")
+  formSubmissionsEdited FormSubmission[] @relation("FormSubmissionEditedBy")
+  formSubmissionRevisions FormSubmissionRevision[] @relation("FormSubmissionRevisionEditedBy")
   formBindingsSet       StaffingCycleFormBinding[]
 
   // ─── Phase 1: education back-relations ────────────────────────────────────
@@ -5668,6 +5670,11 @@ model Form {
   // Extra columns on the Results table, in order: ["member:hiredRoles", ...].
   responseColumns Json?
 
+  // Ranked choices a response editor can reorder as whole blocks, keyed by
+  // question key so every version that shares the keys uses them:
+  // { version: 1, blocks: [{ choiceKey, followUpKeys: [] }] }, rank = array order.
+  rankedChoiceBlocks Json?
+
   versions      FormVersion[]
   submissions   FormSubmission[]
   notifications Notification[]
@@ -5754,6 +5761,12 @@ model FormSubmission {
   enteredById String?
   enteredBy   User?   @relation("FormSubmissionEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
 
+  // Last manager edit of these answers in place. Null when never edited.
+  editedAt   DateTime?
+  editedById String?
+  editedBy   User?     @relation("FormSubmissionEditedBy", fields: [editedById], references: [id], onDelete: SetNull)
+  revisions  FormSubmissionRevision[]
+
   // Level up triage: set when Core dismisses the request. Null otherwise.
   reviewedAt   DateTime?
   reviewedById String?
@@ -5804,6 +5817,20 @@ model FormSubmission {
   @@index([formVersionId])
   @@index([staffingCycleId, slot])
   @@index([educationOfferingId, slot])
+}
+
+// The answers a response held before one manager edit, so an edit can be
+// reviewed and undone by hand.
+model FormSubmissionRevision {
+  id           String   @id @default(cuid())
+  createdAt    DateTime @default(now())
+  submissionId String
+  submission   FormSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  editedById   String?
+  editedBy     User?    @relation("FormSubmissionRevisionEditedBy", fields: [editedById], references: [id], onDelete: SetNull)
+  answers      Json
+
+  @@index([submissionId, createdAt])
 }
 
 // Binds a generic Form to a named "slot" within one staffing cycle, so an
