@@ -33,6 +33,7 @@ import { DocumentEditor } from "~/components/DocumentEditor";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
+import { RecordingDock, dockHasContent } from "~/components/meeting-recorder/RecordingDock";
 import { HereStrip } from "~/components/meeting/HereStrip";
 import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
 import { useAttendanceRows } from "~/components/meeting/attendance-rows";
@@ -50,7 +51,8 @@ import { EnhanceReviewContext } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
-import { NotebookRail, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { itemTrail, noteTabLabel, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
@@ -709,6 +711,11 @@ function DocumentPage() {
     if (!res?.ok) toast.error("Couldn't turn off the record prompt for this meeting.");
   }
 
+  // The rail and the button above the title that opens it share one state.
+  const notebookRail = useNotebookRailState();
+  // The recording toolbar floats at the foot of the note until it is put away.
+  const [dockHidden, setDockHidden] = useState(false);
+
   const { editorRef, onEditorReady, hookProps: recordingEditorProps } = useRecordingEditor({
     notePath: `/documents/${pageId}`,
   });
@@ -801,6 +808,16 @@ function DocumentPage() {
             onEditorReady={onEditorReady}
             onContainerWideChange={setContainerWide}
             belowTabs={rec ? <EnhanceBar rec={rec} /> : undefined}
+            dock={
+              attendance && !dockHidden && dockHasContent(rec) ? (
+                <RecordingDock rec={rec} onDismiss={() => setDockHidden(true)} />
+              ) : undefined
+            }
+            leadingTitle={
+              notebook && notebook.tabs.length > 1 && notebookRail.collapsed ? (
+                <NotebookRailToggle count={notebook.tabs.length} rail={notebookRail} />
+              ) : undefined
+            }
             belowTitle={
               attendance && att.rows.length > 0 ? (
                 <HereStrip
@@ -825,14 +842,15 @@ function DocumentPage() {
             }
             topBarActions={
               <>
-                <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />
+                {/* A meeting note's recording lives in its dock; the pill is for documents without one. */}
+                {!attendance && <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />}
                 {attendance?.whiteboardPageId && (
                   <WhiteboardLink pageId={attendance.whiteboardPageId} />
                 )}
                 {attendance && (
                   <NoteAttendanceButton rows={att.rows} rosterOpen={rosterOpen} onToggleRoster={toggleRoster} />
                 )}
-                {attendance && <NoteRecordButton rec={rec} />}
+                {attendance && <NoteRecordButton rec={rec} dockHidden={dockHidden} onShowDock={() => setDockHidden(false)} />}
               </>
             }
             flat={Boolean(attendance)}
@@ -887,7 +905,7 @@ function DocumentPage() {
               )}
               {notebook && notebook.tabs.length > 1 ? (
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-                  <NotebookRail notebook={notebook} currentId={pageId} />
+                  <NotebookRail notebook={notebook} currentId={pageId} rail={notebookRail} />
                   <div className="min-w-0 flex-1">
                     <TranscriptChipHoverLayer onChipClick={onChipClick} railOpen={Boolean(rec?.open)}>
                       {editor}

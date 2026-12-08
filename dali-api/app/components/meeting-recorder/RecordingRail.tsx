@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
-import { Check, Download, Mic, MonitorSpeaker, Square, Trash2, X } from "lucide-react";
+import { Check, Download, Mic, MonitorSpeaker, Pause, Play, Square, Trash2, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
@@ -11,6 +11,8 @@ import type { UseMeetingRecording } from "./use-meeting-recording";
 import type { Channel } from "./types";
 import { RecordingTranscript } from "./RecordingTranscript";
 import { LevelTrace } from "./LevelTrace";
+import { describeProcessing } from "./processing-progress";
+import { Spinner } from "~/components/ui/Spinner";
 import { CALL_AUDIO_OFF_DETAIL, micSilentDetail } from "./capture-warnings";
 
 export const ENHANCE_AGAIN_TIP = "Rebuilds the notes from the current text and the transcript.";
@@ -100,11 +102,13 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
 
   const following = Boolean(rec.remote && !rec.remote.ownerIsYou);
   const title = following ? `Recording · ${rec.remote!.ownerName}` : "Recording";
+  const busyLabel = busyLabelFor(rec, state);
 
   return (
-    <div ref={rootRef} role="complementary" aria-label="Recording" className="flex h-full min-h-0 flex-col gap-3 p-4">
+    <div ref={rootRef} role="complementary" aria-label="Recording" className="flex h-full min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
+        {/* The title, a pinging Live dot while it records, and Close. */}
+        <div className="flex h-9 shrink-0 items-center justify-between gap-2">
           <h2
             id={RECORDING_RAIL_TITLE_ID}
             ref={headerRef}
@@ -113,17 +117,19 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
           >
             <Mic className="h-4 w-4 text-os-grey" aria-hidden />
             {title}
+            {state === "recording" && (
+              <span className="flex items-center gap-1.5 text-xs font-medium text-os-red">
+                <span className="relative flex h-2 w-2" aria-hidden>
+                  <span className="absolute inset-0 animate-ping rounded-full bg-os-red opacity-60 motion-reduce:animate-none" />
+                  <span className="relative h-2 w-2 rounded-full bg-os-red" />
+                </span>
+                Live
+              </span>
+            )}
           </h2>
           <IconButton label="Close" icon={X} onClick={() => rec.setOpen(false)} />
         </div>
         <RailSteps state={state} />
-        {/* While this device records, the body carries the red label and the
-            big clock; the status line would say the same thing twice. */}
-        {!(state === "recording" && rec.drives) && (
-          <p aria-live="polite" className="text-sm text-muted-foreground">
-            {statusLineFor(rec, state)}
-          </p>
-        )}
         {/* "Kept N changes."/"Reverted N changes." — a dedicated live region
             so Keep all/Revert all announce that exact sentence (specs/
             meeting-recording-rail.md Step 2 Accessibility) separately from
@@ -131,11 +137,65 @@ export function RecordingRail({ rec }: { rec: UseMeetingRecording }) {
         <p aria-live="polite" className="sr-only">
           {rec.reviewAnnouncement}
         </p>
-        {state !== "recording" && <RailActions rec={rec} state={state} />}
+        {!busyLabel && (
+          <>
+            {/* While this device records, the body carries the red label and
+                the big clock; the status line would say the same thing twice. */}
+            {!(state === "recording" && rec.drives) && (
+              <p key={`status-${state}`} aria-live="polite" className="os-enter-rise text-sm text-muted-foreground">
+                {statusLineFor(rec, state)}
+              </p>
+            )}
+            {state !== "recording" && (
+              <div key={`actions-${state}`} className="os-enter-rise">
+                <RailActions rec={rec} state={state} />
+              </div>
+            )}
+          </>
+        )}
       </div>
-      <RailBody rec={rec} state={state} />
-      {state === "recording" && <RailActions rec={rec} state={state} />}
-      {rec.hasTranscript && <RecordingTranscript rec={rec} />}
+      {busyLabel ? (
+        // A wait is the whole panel: one large spinner where the content will
+        // be, with only the way out (Cancel, Discard) under it.
+        <div
+          key={`busy-${state}`}
+          className="os-enter-rise flex min-h-0 flex-1 flex-col items-center justify-center gap-5 pb-10 text-center"
+        >
+          <Spinner label={busyLabel} size="lg" />
+          {state === "processing" && <ProcessingProgress rec={rec} />}
+          {rec.remote && (
+            <p className="text-xs text-os-muted">{rec.remote.ownerIsYou ? "Another device" : rec.remote.ownerName}</p>
+          )}
+          <RailActions rec={rec} state={state} />
+        </div>
+      ) : (
+        <>
+          <div key={`body-${state}`} className="os-enter-rise flex flex-col gap-3 empty:hidden">
+            <RailBody rec={rec} state={state} />
+            {state === "recording" && <RailActions rec={rec} state={state} />}
+          </div>
+          {rec.hasTranscript && <RecordingTranscript rec={rec} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Where transcribing actually is: the stage, how far through the audio, and
+ *  a bar that only moves forward. */
+function ProcessingProgress({ rec }: { rec: UseMeetingRecording }) {
+  const d = describeProcessing(rec.processingStage ?? "starting", rec.progress);
+  return (
+    <div data-testid="processing-progress" className="flex w-full max-w-[16rem] flex-col items-center gap-2">
+      <p className="text-sm font-medium text-foreground">{d.title}</p>
+      <p className="text-xs tabular-nums text-muted-foreground">{d.detail}</p>
+      <div className="h-1 w-full overflow-hidden rounded-full bg-os-container" aria-hidden>
+        <div
+          className="h-full rounded-full bg-[var(--area)] transition-[width] duration-500 ease-out"
+          style={{ width: `${Math.round(d.fraction * 100)}%` }}
+        />
+      </div>
+      <p className="text-xs text-os-muted">You can leave this page. It usually takes a few minutes.</p>
     </div>
   );
 }
@@ -232,6 +292,25 @@ function startingStatus(rec: UseMeetingRecording): string {
   return "Starting…";
 }
 
+/** What a rail state is waiting for, or null when it is not a plain wait.
+ *  Waits take over the whole panel as a spinner instead of a status line. */
+export function busyLabelFor(rec: UseMeetingRecording, state: RailState): string | null {
+  switch (state) {
+    case "starting": {
+      const text = startingStatus(rec);
+      return text.endsWith("…") ? text.slice(0, -1) : null;
+    }
+    case "stopping":
+      return rec.stopStuck ? null : "Stopping";
+    case "processing":
+      return "Transcribing";
+    case "generating":
+      return "Reading your notes and the transcript";
+    default:
+      return null;
+  }
+}
+
 /** Exported for the top-bar narrow-canvas live Popover, which shows the same
  *  status line text beside its own meters + Stop. */
 export function statusLineFor(rec: UseMeetingRecording, state: RailState): ReactNode {
@@ -260,7 +339,7 @@ export function statusLineFor(rec: UseMeetingRecording, state: RailState): React
       text = rec.stopStuck ? "The DALI OS app hasn't confirmed the stop." : "Stopping…";
       break;
     case "review":
-      text = `${formatClock(rec.recordedSeconds)} recorded. Transcribing starts when you finish.`;
+      text = `Paused at ${formatClock(rec.recordedSeconds)}.`;
       break;
     case "processing":
       text = "Transcribing and labeling speakers. Usually a few minutes.";
@@ -310,8 +389,26 @@ export function statusLineFor(rec: UseMeetingRecording, state: RailState): React
     default:
       text = "";
   }
-  if (rec.remote) text += ` · ${rec.remote.ownerIsYou ? "another device" : rec.remote.ownerName}`;
-  return text;
+  const where = rec.remote ? (rec.remote.ownerIsYou ? "another device" : rec.remote.ownerName) : null;
+  // A wait is drawn as a spinner, not as a sentence ending in an ellipsis.
+  if (text.endsWith("…")) {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <Spinner label={text.slice(0, -1)} />
+        {where && <span>{where}</span>}
+      </span>
+    );
+  }
+  // Transcribing takes minutes, so its spinner keeps the sentence that says so.
+  if (state === "processing") {
+    return (
+      <span className="inline-flex items-start gap-2">
+        <Spinner label="Transcribing" />
+        <span>{text}{where ? ` · ${where}` : ""}</span>
+      </span>
+    );
+  }
+  return where ? `${text} · ${where}` : text;
 }
 
 /** "starting"/"recording" for a follower (not the owner's own device): Stop
@@ -371,13 +468,18 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
     case "recording":
       if (rec.drives) {
         return (
-          <button
-            type="button"
-            onClick={() => void rec.stop()}
-            className="flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
-          >
-            <Square className="h-3 w-3 fill-current" aria-hidden /> Stop
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void rec.stop()} className={cn(buttonClasses("secondary", "md"), "h-9 shrink-0")}>
+              <Pause className="h-3.5 w-3.5" aria-hidden /> Pause
+            </button>
+            <button
+              type="button"
+              onClick={() => void rec.stopAndTranscribe()}
+              className="flex h-9 flex-1 items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-[background-color,transform] duration-100 ease-out hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)] motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+            >
+              <Square className="h-3 w-3 fill-current" aria-hidden /> Stop
+            </button>
+          </div>
         );
       }
       return <FollowerLiveActions rec={rec} />;
@@ -411,11 +513,11 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
       return (
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => void rec.resume()} className={buttonClasses("secondary", "sm")}>
-            <Mic className="h-3.5 w-3.5" /> Continue
+            <Play className="h-3.5 w-3.5" aria-hidden /> Resume
           </button>
           <IconButton label="Discard recording" icon={Trash2} tone="destructive" onClick={() => void rec.discard()} />
           <button type="button" onClick={() => void rec.finishAndTranscribe()} className={buttonClasses("primary", "sm")}>
-            Transcribe
+            Stop and transcribe
           </button>
         </div>
       );
@@ -528,6 +630,19 @@ function RailActions({ rec, state }: { rec: UseMeetingRecording; state: RailStat
 }
 
 function RailBody({ rec, state }: { rec: UseMeetingRecording; state: RailState }) {
+  return (
+    <>
+      {rec.enhanceError && state !== "generating" && (
+        <p role="alert" className="text-sm text-destructive">
+          {rec.enhanceError}
+        </p>
+      )}
+      {railBodyFor(rec, state)}
+    </>
+  );
+}
+
+function railBodyFor(rec: UseMeetingRecording, state: RailState): ReactNode {
   switch (state) {
     case "starting":
       if (nativeStartStuck(rec)) {

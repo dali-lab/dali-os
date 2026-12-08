@@ -1,4 +1,4 @@
-import { Loader2, Mic, Sparkles, UserCheck } from "lucide-react";
+import { Mic, UserCheck } from "lucide-react";
 import { RecordStartSheet } from "~/components/meeting-recorder/RecordStartSheet";
 import type { UseMeetingRecording } from "~/components/meeting-recorder/use-meeting-recording";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
@@ -40,28 +40,29 @@ export function stripRecorderFor(rec: UseMeetingRecording | null): StripRecorder
   };
 }
 
-/** The recorder as page-bar icon buttons: Record, the live timer chip,
- *  Transcribing, then Transcript and Enhance. Carries the start sheet. */
-export function NoteRecordButton({ rec }: { rec: UseMeetingRecording | null }) {
+/** The recorder's way back into the page bar. The recording controls live in
+ *  the floating dock (RecordingDock); once it is put away this is how it comes
+ *  back: a microphone, or the live timer while a recording runs. It always
+ *  carries the start sheet, which the dock's Start opens too. */
+export function NoteRecordButton({
+  rec,
+  dockHidden,
+  onShowDock,
+}: {
+  rec: UseMeetingRecording | null;
+  dockHidden: boolean;
+  onShowDock: () => void;
+}) {
   const recorder = stripRecorderFor(rec);
-  if (!recorder) return null;
   return (
     <>
-      {recorder.phase === "before" && (
-        <Tooltip content="Record">
-          <button type="button" onClick={recorder.onRecord} aria-label="Record" className={PAGE_BAR_BUTTON}>
-            <Mic className="h-[18px] w-[18px]" aria-hidden />
-          </button>
-        </Tooltip>
-      )}
-      {recorder.phase === "recording" && (
-        <Tooltip content="Recording — open the panel">
+      {dockHidden && recorder?.phase === "recording" && (
+        <Tooltip content="Show recorder">
           <button
             type="button"
-            onClick={recorder.onToggleRail ?? recorder.onStop}
-            aria-pressed={recorder.railOpen}
-            aria-label="Recording"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] px-2.5 text-[13px] font-semibold text-os-red transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]"
+            onClick={onShowDock}
+            aria-label="Show recorder"
+            className="os-enter-rise inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] px-2.5 text-[13px] font-semibold text-os-red transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]"
           >
             <span className="h-2 w-2 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" aria-hidden />
             <span data-testid="meeting-strip-timer" className="tabular-nums">
@@ -70,41 +71,12 @@ export function NoteRecordButton({ rec }: { rec: UseMeetingRecording | null }) {
           </button>
         </Tooltip>
       )}
-      {recorder.phase === "processing" && (
-        <Tooltip content="Transcribing">
-          <button
-            type="button"
-            onClick={recorder.onOpen}
-            disabled={!recorder.onOpen}
-            aria-label="Transcribing"
-            className={PAGE_BAR_BUTTON}
-          >
-            <Loader2 aria-hidden className="h-[18px] w-[18px] animate-spin motion-reduce:animate-none" />
+      {dockHidden && recorder && recorder.phase !== "recording" && (
+        <Tooltip content="Show recorder">
+          <button type="button" onClick={onShowDock} aria-label="Show recorder" className={PAGE_BAR_BUTTON}>
+            <Mic className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </Tooltip>
-      )}
-      {recorder.phase === "after" && (
-        <>
-          {recorder.onTranscript && (
-            <Tooltip content="Transcript">
-              <button type="button" onClick={recorder.onTranscript} aria-label="Transcript" className={PAGE_BAR_BUTTON}>
-                <Mic className="h-[18px] w-[18px]" />
-              </button>
-            </Tooltip>
-          )}
-          {recorder.onEnhance && (
-            <Tooltip content="Enhance notes">
-              <button
-                type="button"
-                onClick={recorder.onEnhance}
-                aria-label="Enhance notes"
-                className={cn(PAGE_BAR_BUTTON, "text-os-accent hover:text-os-accent")}
-              >
-                <Sparkles className="h-[18px] w-[18px]" />
-              </button>
-            </Tooltip>
-          )}
-        </>
       )}
       {rec && <RecordStartSheet rec={rec} />}
     </>

@@ -54,14 +54,14 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
 
   it("starting (desktop, within 30s): status line only, Cancel secondary, no primary chrome", () => {
     const html = render(makeRec({ phase: "starting", captureMode: "desktop", appUnreachable: false }));
-    expect(html).toContain("Opening the DALI OS app…");
+    expect(html).toContain(">Opening the DALI OS app<");
     expect(html).toContain(">Cancel<");
     expect(html).not.toContain("Get the app");
   });
 
   it("starting in the Mac app: says Starting, never that it is opening the app", () => {
     const html = render(makeRec({ phase: "starting", captureMode: "desktop", useDesktopApp: true }));
-    expect(html).toContain("Starting…");
+    expect(html).toContain(">Starting<");
     expect(html).not.toContain("Opening the DALI OS app");
   });
 
@@ -80,13 +80,13 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
     const html = render(
       makeRec({ phase: "starting", captureMode: "desktop", useDesktopApp: true, appUnreachable: true, drives: false }),
     );
-    expect(html).toContain("Starting…");
+    expect(html).toContain(">Starting<");
     expect(html).not.toContain("Try again");
     expect(html).not.toContain("quit and reopen");
   });
 
   it("starting in the Windows or Linux app: browser capture says Starting", () => {
-    expect(render(makeRec({ phase: "starting", captureMode: "browser", desktopVer: "1.0.0" }))).toContain("Starting…");
+    expect(render(makeRec({ phase: "starting", captureMode: "browser", desktopVer: "1.0.0" }))).toContain(">Starting<");
   });
 
   it("starting (desktop, after 30s): app-didn't-respond copy, Record in this browser primary, Cancel + Get the app secondaries", () => {
@@ -110,7 +110,7 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
 
   it("stopping (not stuck): just the status line, no actions", () => {
     const html = render(makeRec({ phase: "stopping", stopStuck: false }));
-    expect(html).toContain("Stopping…");
+    expect(html).toContain(">Stopping<");
     expect(html).not.toContain("Transcribe anyway");
     expect(html).not.toContain("Discard recording");
   });
@@ -123,12 +123,12 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
     expect(html).toContain('aria-label="Discard recording"');
   });
 
-  it("review: recorded+transcribing-starts status, Continue + Discard secondaries, Transcribe primary", () => {
+  it("review: paused status, Resume + Discard secondaries, Stop and transcribe primary", () => {
     const html = render(makeRec({ phase: "review", recordedSeconds: 724 }));
-    expect(html).toContain("12:04 recorded. Transcribing starts when you finish.");
-    expect(html).toContain("Continue");
+    expect(html).toContain("Paused at 12:04.");
+    expect(html).toContain("Resume");
     expect(html).toContain('aria-label="Discard recording"');
-    expect(html).toContain(">Transcribe<");
+    expect(html).toContain("Stop and transcribe");
   });
 
   it("review (reload recovery): the recovery sentence shows as body", () => {
@@ -136,9 +136,9 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
     expect(html).toContain("Recording stopped when this page reloaded. Continue to pick it up.");
   });
 
-  it("processing: status line, Discard only, no primary", () => {
+  it("processing: progress panel, Discard only, no primary", () => {
     const html = render(makeRec({ phase: "processing" }));
-    expect(html).toContain("Transcribing and labeling speakers. Usually a few minutes.");
+    expect(html).toContain('data-testid="processing-progress"');
     expect(html).toContain('aria-label="Discard recording"');
     expect(html).not.toContain("Try again");
   });
@@ -205,7 +205,7 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
 
   it("generating: reading-notes status, Cancel secondary, no primary", () => {
     const html = render(makeRec({ phase: "done", enhanceBusy: true, enhanceNotes: null }));
-    expect(html).toContain("Reading your notes and the transcript…");
+    expect(html).toContain(">Reading your notes and the transcript<");
     expect(html).toContain(">Cancel<");
   });
 
@@ -592,5 +592,40 @@ describe("railStepAt", () => {
     expect(railStepAt("generating")).toBe(2);
     expect(railStepAt("enhanced")).toBe(3);
     expect(railStepAt("pendingReview")).toBe(3);
+  });
+});
+
+describe("RecordingRail waits and live header", () => {
+  it("a wait is one large labelled spinner filling the panel, not a status line", () => {
+    const html = render(makeRec({ phase: "stopping", stopStuck: false }));
+    expect(html).toContain('role="status"');
+    expect(html).toContain("h-9 w-9");
+    expect(html).toContain("justify-center");
+    expect(html).not.toContain("Stopping…");
+  });
+
+  it("keeps the explanation next to the transcribing spinner, since it takes minutes", () => {
+    const html = render(makeRec({ phase: "processing" }));
+    expect(html).toContain(">Transcribing<");
+    expect(html).toContain("You can leave this page. It usually takes a few minutes.");
+    expect(html).toContain("h-9 w-9");
+  });
+
+  it("hides the transcript while the panel is waiting", () => {
+    const html = render(makeRec({ phase: "done", enhanceBusy: true, enhanceNotes: null, hasTranscript: true }));
+    expect(html).toContain("h-9 w-9");
+    expect(html).not.toContain("Search transcript");
+  });
+
+  it("does not show the big spinner for settled states", () => {
+    const html = render(makeRec({ phase: "done", hasTranscript: true }));
+    expect(html).not.toContain("h-9 w-9");
+  });
+
+  it("marks a live recording with a pinging Live dot in the header bar", () => {
+    const live = render(makeRec({ phase: "recording", captureMode: "browser", channelsActive: ["mic"], elapsed: 5 }));
+    expect(live).toContain("animate-ping");
+    expect(live).toContain(">Live<");
+    expect(render(makeRec({ phase: "done", hasTranscript: true }))).not.toContain(">Live<");
   });
 });

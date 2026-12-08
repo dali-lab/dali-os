@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Outlet, createRoutesStub } from "react-router";
-import { NotebookRail, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
-import { NOTEBOOK_RAIL_COLLAPSED_KEY } from "~/components/notebooks/use-rail-collapsed";
+import { NOTEBOOK_RAIL_COLLAPSED_KEY, useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -384,45 +384,65 @@ describe("NotebookRail note date", () => {
 
 describe("NotebookRail collapse", () => {
   const strip = () => container.querySelector('[data-testid="notebook-rail-strip"]');
+  // The page mounts the rail and the button that opens it on one shared state.
+  const railPage = () =>
+    mount(() => {
+      const state = useNotebookRailState();
+      return createElement(
+        "div",
+        null,
+        createElement(NotebookRailToggle, { count: 3, rail: state }),
+        createElement(NotebookRail, { notebook, currentId: "nb1", rail: state }),
+      );
+    });
 
-  it("starts expanded with a Hide tabs button and no strip", async () => {
-    await rail();
+  it("starts expanded with a Hide tabs button and no button above the title", async () => {
+    await railPage();
     expect(strip()).toBeNull();
     expect(byLabel("Hide tabs")).toBeTruthy();
     expect(window.localStorage.getItem(NOTEBOOK_RAIL_COLLAPSED_KEY)).toBeNull();
   });
 
   it("only offers Hide tabs at lg and up", async () => {
-    await rail();
+    await railPage();
     expect(byLabel("Hide tabs")!.className).toContain("hidden");
     expect(byLabel("Hide tabs")!.className).toContain("lg:inline-flex");
   });
 
-  it("collapses to the strip and remembers it", async () => {
-    await rail();
+  it("collapses to the button, hides the rail at lg and up, and remembers it", async () => {
+    await railPage();
     await click(byLabel("Hide tabs")!);
     expect(strip()).toBeTruthy();
+    expect(nav().className).toContain("lg:hidden");
     expect(window.localStorage.getItem("dali:notebook-rail:collapsed")).toBe("1");
   });
 
-  it("expands again and clears the key", async () => {
+  it("expands again from the button, clears the key, and slides the card in", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
+    expect(nav().className).not.toContain("os-enter-slide-left");
     await click(byLabel("Show 3 tabs")!);
     expect(strip()).toBeNull();
     expect(window.localStorage.getItem(NOTEBOOK_RAIL_COLLAPSED_KEY)).toBeNull();
+    expect(nav().className).not.toContain("lg:hidden");
+    expect(nav().className).toContain("os-enter-slide-left");
   });
 
-  it("renders the strip on first load when the key is 1, with the tab count", async () => {
+  it("does not play the slide on a plain page load, expanded or not", async () => {
+    await railPage();
+    expect(nav().className).not.toContain("os-enter-slide-left");
+  });
+
+  it("renders the button on first load when the key is 1, with the tab count", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     expect(strip()).toBeTruthy();
     expect(container.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
   });
 
-  it("collapses to one flat pill holding the list glyph and the count, with no card around it", async () => {
+  it("is one flat pill holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     const pill = byLabel("Show 3 tabs")!;
     expect(pill.className).toContain("rounded-full");
     expect(pill.querySelector("svg.lucide-list")).toBeTruthy();
@@ -430,55 +450,45 @@ describe("NotebookRail collapse", () => {
     expect(strip()!.querySelectorAll("button")).toHaveLength(1);
     // One surface: nothing inside the pill paints its own background.
     for (const el of pill.querySelectorAll("*")) expect(el.className.toString()).not.toMatch(/\bbg-/);
-    expect(nav().className).toContain("lg:bg-transparent");
-    expect(nav().className).toContain("lg:border-0");
+    // It used to overflow a zero-width rail, where the article covered its right half.
+    expect(nav().contains(strip())).toBe(false);
+    expect(nav().className).not.toContain("lg:w-0");
   });
 
-  it("keeps the card while expanded", async () => {
-    await rail();
-    expect(nav().className).not.toContain("lg:bg-transparent");
-    expect(nav().className).toContain("bg-os-card");
-  });
-
-  it("drops the expanded card by the doc canvas's top padding so the two tops line up", async () => {
-    await rail();
-    expect(nav().className).toContain("lg:mt-4");
-  });
-
-  it("puts the collapsed pill where the open card's header row is: same top offset, and no column of its own", async () => {
+  it("is only a button at lg and up, where the rail is a column", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
-    expect(nav().className).toContain("lg:mt-4");
-    // Zero width: the pill overflows into the gutter, so folding frees the page's width.
-    expect(nav().className).toContain("lg:w-0");
-    expect(nav().className).not.toContain("lg:w-60");
-    expect(strip()!.className).toContain("pt-3");
+    await railPage();
+    expect(strip()!.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(strip()!.className).toContain("lg:flex");
   });
 
-  it("gives the open card the same top offset the collapsed pill uses", async () => {
-    window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "0");
-    await rail();
+  it("keeps the card while expanded, dropped by the canvas's top padding so the two tops line up", async () => {
+    await railPage();
+    expect(nav().className).toContain("bg-os-card");
     expect(nav().className).toContain("lg:mt-4");
     expect(nav().className).toContain("lg:w-60");
+    expect(nav().className).not.toContain("lg:hidden");
   });
 
   it("ignores any other stored value", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "0");
-    await rail();
+    await railPage();
     expect(strip()).toBeNull();
   });
 
-  it("keeps the tabs in the document below lg, hiding them only at lg and up", async () => {
+  it("keeps the tabs in the document below lg, hiding the rail only at lg and up", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     const list = nav().querySelector("ul")!;
     expect(list.querySelectorAll("a")).toHaveLength(3);
-    const wrapper = list.parentElement!;
-    expect(wrapper.className).toContain("contents");
-    expect(wrapper.className).toContain("lg:hidden");
-    expect(wrapper.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-    expect(strip()!.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(strip()!.className).toContain("lg:flex");
+    expect(nav().className).toContain("lg:hidden");
+    expect(nav().className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
+  it("still works on its own, keeping its own state, when nothing shares one", async () => {
+    await rail();
+    await click(byLabel("Hide tabs")!);
+    expect(nav().className).toContain("lg:hidden");
   });
 });
 
@@ -491,7 +501,9 @@ describe("NotebookRail tab list", () => {
     const [open, ...rest] = items().filter((li) => li.querySelector("a"));
     expect(linkOf(open).getAttribute("aria-current")).toBe("page");
     expect(open.className).toContain("rounded-os-item");
-    expect(open.className).toContain("bg-os-accent/25");
+    expect(open.getAttribute("data-current")).toBe("true");
+    expect(open.className).not.toContain("bg-os-accent/25");
+    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent/25");
     expect(linkOf(open).className).toContain("text-os-accent");
     expect(linkOf(open).querySelector("svg")).toBeNull();
     expect(rest).toHaveLength(2);

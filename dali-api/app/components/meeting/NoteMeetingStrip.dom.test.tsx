@@ -94,45 +94,40 @@ describe("NoteAttendanceButton", () => {
 });
 
 describe("NoteRecordButton", () => {
-  it("offers Record as a microphone icon button that opens the start sheet", async () => {
-    const rec = fakeRec();
-    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
+  const mountButton = (rec: ReturnType<typeof fakeRec> | null, dockHidden: boolean, onShowDock = vi.fn()) =>
+    mountNode(createElement(NoteRecordButton, { rec: rec as never, dockHidden, onShowDock }));
+
+  it("adds no buttons while the dock is showing, but still carries the start sheet", async () => {
+    await mountButton(fakeRec({ phase: "recording", elapsed: 5 }), false);
+    expect(buttons()).toHaveLength(0);
     expect(container.querySelector("[data-testid=start-sheet]")).not.toBeNull();
-    expect(byLabel("Record")!.querySelector("svg.lucide-mic")).not.toBeNull();
-    expect(byLabel("Record")!.querySelector(".bg-os-red")).toBeNull();
-    await act(async () => byLabel("Record")!.click());
-    expect(rec.setOpen).toHaveBeenCalledWith(true);
   });
 
-  it("shows the timer chip while recording, which opens the panel", async () => {
-    const rec = fakeRec({ phase: "recording", elapsed: 768 });
-    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
-    const chip = byLabel("Recording")!;
+  it("brings the dock back with a microphone once it is put away", async () => {
+    const onShowDock = vi.fn();
+    await mountButton(fakeRec(), true, onShowDock);
+    expect(byLabel("Show recorder")!.querySelector("svg.lucide-mic")).not.toBeNull();
+    await act(async () => byLabel("Show recorder")!.click());
+    expect(onShowDock).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the live timer in the page bar while the dock is away", async () => {
+    const onShowDock = vi.fn();
+    await mountButton(fakeRec({ phase: "recording", elapsed: 768 }), true, onShowDock);
+    const chip = byLabel("Show recorder")!;
     expect(chip.textContent).toContain("12:48");
     await act(async () => chip.click());
-    expect(rec.setOpen).toHaveBeenCalledWith(true);
-    expect(rec.stop).not.toHaveBeenCalled();
+    expect(onShowDock).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Transcribing while processing", async () => {
-    const rec = fakeRec({ phase: "processing" });
-    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
-    await act(async () => byLabel("Transcribing")!.click());
-    expect(rec.setOpen).toHaveBeenCalledWith(true);
-  });
-
-  it("offers Transcript and Enhance icons after a recording", async () => {
-    const rec = fakeRec({ phase: "done", hasTranscript: true, recordedSeconds: 2520 });
-    await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
-    await act(async () => byLabel("Enhance notes")!.click());
-    expect(rec.enhanceNow).toHaveBeenCalledTimes(1);
-    await act(async () => byLabel("Transcript")!.click());
-    expect(rec.setOpen).toHaveBeenCalledWith(true);
-  });
-
-  it("renders nothing without a recorder", async () => {
-    await mountNode(createElement(NoteRecordButton, { rec: null }));
+  it("renders nothing for someone who cannot record, and no start sheet without a recorder", async () => {
+    await mountButton(fakeRec({ canEdit: false }), true);
     expect(buttons()).toHaveLength(0);
+    act(() => root.unmount());
+    container.remove();
+    await mountButton(null, true);
+    expect(buttons()).toHaveLength(0);
+    expect(container.querySelector("[data-testid=start-sheet]")).toBeNull();
   });
 });
 
