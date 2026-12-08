@@ -279,6 +279,7 @@ describe("folding a continuation back into its parent", () => {
         durationMinutes: 60,
         scopeType: "UserList",
         participantUserIds: [],
+        ownerCalendarEmail: "lead@example.edu",
         selectedAt: OCT20,
         status: "Confirmed",
         recurrenceRule: WEEKLY,

@@ -2492,8 +2492,6 @@ describe("trackExternalEventAsMeeting", () => {
     id: "gcal-evt-1",
     iCalUID: "gcal-evt-1@google.com",
     summary: "  All-hands  ",
-    location: null,
-    description: null,
     recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"],
     startIso: "2026-09-15T18:00:00.000Z",
     startDate: null,
@@ -2515,6 +2513,8 @@ describe("trackExternalEventAsMeeting", () => {
     status: "confirmed",
     updated: null,
     summary: "All-hands",
+    location: null,
+    description: null,
     recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"],
     recurringEventId: null,
     start: new Date("2026-09-01T18:00:00.000Z"),
@@ -2836,7 +2836,7 @@ describe("trackExternalEventAsMeeting", () => {
       p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
       p.scheduledMeeting!.findFirst.mockResolvedValue(null);
       p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "someone-else", participantUserIds: ["core-1"] });
-      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont", holdMove: null });
 
       const res = await trackSplit();
 
@@ -2879,7 +2879,7 @@ describe("trackExternalEventAsMeeting", () => {
         }),
       ]);
       p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-sibling", organizerId: "core-1", participantUserIds: [] });
-      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont", holdMove: null });
 
       await trackSplit();
 
@@ -2890,7 +2890,7 @@ describe("trackExternalEventAsMeeting", () => {
       const p = arrange({ event: { iCalUID: SPLIT_UID }, master: splitMaster });
       p.scheduledMeeting!.findMany.mockResolvedValue([parentRow({ participantUserIds: [] })]);
       p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "someone-else", participantUserIds: [] });
-      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont", holdMove: null });
 
       await trackSplit();
 
@@ -2907,7 +2907,7 @@ describe("trackExternalEventAsMeeting", () => {
       });
       p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
       p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "core-1", participantUserIds: [] });
-      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont", holdMove: null });
       const created = vi.fn().mockResolvedValue({ count: 1 });
       (prisma as unknown as { meetingException: Record<string, unknown> }).meetingException.createMany = created;
 

@@ -145,7 +145,7 @@ beforeEach(() => {
   tx.scheduledMeeting.findFirst.mockResolvedValue(null);
   tx.scheduledMeeting.findUnique.mockResolvedValue({ id: "m1" });
   db.scheduledMeeting.findFirst.mockResolvedValue(null);
-  makeRow.mockResolvedValue({ id: "m-new" });
+  makeRow.mockResolvedValue({ id: "m-new", holdMove: null });
 });
 
 describe("updateTrackedMeeting", () => {
