@@ -1411,8 +1411,15 @@ describe("POST /portal/apply — form logic", () => {
 
   it("checks the format of a shown question, across the afterDomains split", async () => {
     stage();
-    const res = await submit({ returning: "No", why: "ok", cv: "k", mail: "not an email" });
+    const res = await submit({ returning: "No", why: "ok", cv: "uploads/applications/cv/0b4c-cv.pdf", mail: "not an email" });
     expect((res as any).error).toMatch(/valid email/i);
+  });
+
+  it("refuses a file that wasn't uploaded to its question", async () => {
+    stage();
+    const res = await submit({ returning: "No", why: "ok", cv: "uploads/drive-files/someone-else.pdf", mail: "ada@example.edu" });
+    expect((res as any).error).toBe(`"CV": a file didn't upload. Add it again.`);
+    expect(mockPrisma.application.update).not.toHaveBeenCalled();
   });
 
   it("applies rules to per-domain answers", async () => {
