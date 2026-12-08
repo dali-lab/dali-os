@@ -36,6 +36,7 @@ import { CheckInPanel } from "~/components/CheckInPanel";
 import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
 import { RecordingDock, dockHasContent } from "~/components/meeting-recorder/RecordingDock";
 import { HereStrip } from "~/components/meeting/HereStrip";
+import { CancelledMeetingBanner, type CancelledMeeting } from "~/components/meeting/CancelledMeetingBanner";
 import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
 import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
@@ -352,6 +353,15 @@ export async function loader({ request, params }: Route.LoaderArgs) {
               meetingTypeLabel: true,
               attendanceMode: true,
               durationMinutes: true,
+              status: true,
+              exceptions: {
+                where: {
+                  cancelled: true,
+                  ...(page.meetingOccurrenceStart ? { originalStart: page.meetingOccurrenceStart } : {}),
+                },
+                select: { id: true },
+                take: 1,
+              },
               recordPrompt: true,
               whiteboardPage: { select: { id: true } },
               project: { select: { recordingPolicy: true } },
@@ -407,7 +417,24 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         windowEndIso: string;
       }
     | null = null;
-  if (meeting) {
+  let cancelledMeeting: CancelledMeeting | null = null;
+  if (meeting && (meeting.status === "Cancelled" || meeting.exceptions.length > 0)) {
+    const cancelEvent =
+      meeting.status === "Cancelled"
+        ? await prisma.event.findFirst({
+            where: { type: "meeting.cancelled", entityId: meeting.id },
+            orderBy: { occurredAt: "desc" },
+            select: { occurredAt: true },
+          })
+        : null;
+    cancelledMeeting = {
+      meetingId: meeting.id,
+      meetingTitle: meeting.title,
+      occurrenceIso: (page.meetingOccurrenceStart ?? meeting.selectedAt ?? meeting.createdAt).toISOString(),
+      cancelledOnIso: cancelEvent?.occurredAt.toISOString() ?? null,
+    };
+  }
+  if (meeting && !cancelledMeeting) {
     const occurrenceStart = page.meetingOccurrenceStart ?? meeting.selectedAt ?? meeting.createdAt;
     await ensureOccurrenceRoster(meeting, occurrenceStart);
     const rows = await prisma.meetingAttendance.findMany({
@@ -524,6 +551,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     photoUrl: presenceUser?.photoUrl ?? null,
     subtitle: presenceUser?.subtitle ?? null,
     attendance,
+    cancelledMeeting,
     notebook,
     noteLocation,
     docLocation,
@@ -669,6 +697,7 @@ function DocumentPage() {
     typography,
     updatedAt,
     attendance,
+    cancelledMeeting,
     notebook,
     noteLocation,
     editViaMeeting,
@@ -695,7 +724,7 @@ function DocumentPage() {
   const recordingAllowed = attendance?.recordingPolicy !== "Disabled";
   const hasTranscriptParam = Boolean(searchParams.get("transcript"));
   const [recordAutoOpen, setRecordAutoOpen] = useState(searchParams.get("record") === "1");
-  const recordingMountEnabled = recordingAllowed && (canEdit || hasTranscriptParam);
+  const recordingMountEnabled = recordingAllowed && !cancelledMeeting && (canEdit || hasTranscriptParam);
   // DocumentEditor is the only component that measures the ≥ 1150px check;
   // the top-bar Record button needs it too, to answer a live recording with
   // a Popover instead of toggling the rail on a narrow canvas
@@ -833,7 +862,9 @@ function DocumentPage() {
               ) : undefined
             }
             belowTitle={
-              attendance && att.rows.length > 0 ? (
+              cancelledMeeting ? (
+                <CancelledMeetingBanner meeting={cancelledMeeting} />
+              ) : attendance && att.rows.length > 0 ? (
                 <HereStrip
                   rows={att.rows}
                   canMark={attendance.canMark}

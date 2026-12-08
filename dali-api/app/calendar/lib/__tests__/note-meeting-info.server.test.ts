@@ -59,7 +59,7 @@ describe("noteMeetingInfo", () => {
           { id: "u2", name: "Grace Hopper", photoUrl: null },
         ],
       },
-      rule: { ...rule, meetingId: "m1" },
+      rule: { meetingId: "m1", notebookTitle: "Weekly", setByName: null, setAt: null, canStop: true },
     });
   });
 

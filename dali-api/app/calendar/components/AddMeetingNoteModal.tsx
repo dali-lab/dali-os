@@ -69,17 +69,23 @@ export function OpenMeetingNoteButton({
   occurrenceStart,
   actionPath,
   className,
+  label,
 }: {
   meetingId: string;
   occurrenceStart: string;
   actionPath?: string;
   className?: string;
+  label?: string;
 }) {
   const note = useOpenMeetingNote({ meetingId, occurrenceStart, actionPath });
   return (
     <>
       <button type="button" className={className} disabled={note.pending} onClick={note.open}>
-        <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
+        {label ?? (
+          <>
+            <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
+          </>
+        )}
       </button>
       {note.error && <p className="w-full text-[12px] text-destructive">{note.error}</p>}
     </>
@@ -94,6 +100,7 @@ export function AddMeetingNoteButton({
   occurrenceStart,
   actionPath,
   className,
+  label,
 }: {
   meetingId: string;
   /** Seeds a new notebook's name. */
@@ -105,12 +112,17 @@ export function AddMeetingNoteButton({
   /** Route the action posts to; defaults to the current route. */
   actionPath?: string;
   className?: string;
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting note
+        {label ?? (
+          <>
+            <Plus className="h-3.5 w-3.5 text-os-grey" /> Add meeting note
+          </>
+        )}
       </button>
       {open && (
         <AddMeetingNoteModal
