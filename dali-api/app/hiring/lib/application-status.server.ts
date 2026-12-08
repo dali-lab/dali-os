@@ -1,4 +1,4 @@
-import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
@@ -10,8 +10,8 @@ export async function submitApplication(args: {
   userId: string;
   domainIds: string[];
   request?: Request;
-}): Promise<{ firstSubmission: boolean }> {
-  return withEvents(async (tx) => {
+}, outer?: EventTx): Promise<{ firstSubmission: boolean }> {
+  return withEventsTx(outer, async (tx) => {
     const existing = await tx.applicationStatusUpdate.findFirst({
       where: { applicationId: args.applicationId, newStatus: "Submitted" },
     });
