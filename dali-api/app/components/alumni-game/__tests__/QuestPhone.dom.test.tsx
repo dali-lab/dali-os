@@ -4,6 +4,7 @@ import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { QUEST_FIELDS, type QuestFieldKey, type QuestProfile, type QuestionContext } from "~/alumni/lib/quest";
 import { QuestPhone, type ChatMessage } from "../QuestPhone";
+import { QUEST_CHOICE_ARM_MS } from "../QuestChoices";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -41,14 +42,22 @@ function Harness({ asking, context = ctx }: { asking: QuestFieldKey; context?: Q
   });
 }
 
-function mount(asking: QuestFieldKey, context?: QuestionContext) {
+function mount(asking: QuestFieldKey, context?: QuestionContext, settle = true) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => root.render(createElement(Harness, { asking, context })));
+  if (settle) arm();
+}
+
+function arm() {
+  act(() => {
+    vi.advanceTimersByTime(QUEST_CHOICE_ARM_MS);
+  });
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   Element.prototype.scrollTo = () => {};
   posts = [];
   reply = () => ({ error: "unexpected" });
@@ -71,6 +80,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const buttons = () => [...container.querySelectorAll("button")].map((b) => b.textContent?.trim());
@@ -83,6 +93,7 @@ async function click(label: string) {
   await act(async () => {
     button(label).click();
   });
+  arm();
 }
 
 async function type(input: HTMLInputElement, value: string) {
@@ -178,12 +189,10 @@ describe("QuestPhone reply UI", () => {
     reply = () => okProfile();
     mount("currentLocation");
     expect(textBox()).toBeNull();
-    vi.useFakeTimers();
     await type(container.querySelector('input[aria-label="Search for a city"]') as HTMLInputElement, "Brook");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    vi.useRealTimers();
     await click("BrooklynNew York, United States");
     expect(posts).toEqual([
       {
@@ -322,12 +331,10 @@ describe("QuestPhone reply UI", () => {
   it("offers a city search for the hometown and posts the picked label", async () => {
     reply = () => okProfile();
     mount("hometown");
-    vi.useFakeTimers();
     await type(container.querySelector('input[aria-label="Search for your hometown"]') as HTMLInputElement, "Brook");
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    vi.useRealTimers();
     await click("BrooklynNew York, United States");
     expect(posts).toEqual([{ intent: "choose", field: "hometown", value: { label: "Brooklyn, New York, United States" } }]);
   });
@@ -360,7 +367,7 @@ describe("QuestPhone reply UI", () => {
     ]);
   });
 
-  it("takes the birthday as one MM/DD/YYYY box and waits for a real full date", async () => {
+  it("takes the birthday as one MM/DD/YYYY box and sends only a real full date", async () => {
     reply = () => okProfile();
     mount("birthday");
     const input = container.querySelector('input[aria-label="Birthday"]') as HTMLInputElement;
@@ -368,14 +375,43 @@ describe("QuestPhone reply UI", () => {
     expect(input.getAttribute("autocomplete")).toBe("bday");
     await type(input, "0605200");
     expect(input.value).toBe("06/05/200");
-    expect(send().disabled).toBe(true);
     await type(input, "02292001");
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(send().disabled).toBe(true);
     await type(input, "06052001");
     expect(input.value).toBe("06/05/2001");
     await click("Send");
     expect(posts).toEqual([{ intent: "choose", field: "birthday", value: { month: 6, day: 5, year: 2001 } }]);
+  });
+
+  it("has Tim ask again and keeps the birthday question open when the date is not real", async () => {
+    mount("birthday");
+    const input = container.querySelector('input[aria-label="Birthday"]') as HTMLInputElement;
+    await type(input, "02292001");
+    await click("Send");
+    expect(posts).toEqual([]);
+    expect(container.textContent).toContain("hmm, that date doesn't look right.  MM/DD/YYYY works, like 04/18/2001");
+    expect(container.querySelector('input[aria-label="Birthday"]')).not.toBeNull();
+  });
+
+  it("ignores a click on a newly shown set of replies until it has settled", async () => {
+    mount("classYear", { ...ctx, record: { classYear: "2020" } }, false);
+    expect(button("that's not right").disabled).toBe(true);
+    await act(async () => {
+      button("that's not right").click();
+    });
+    expect(container.querySelector('input[aria-label="Search for a city"]')).toBeNull();
+    expect(posts).toEqual([]);
+    arm();
+    expect(button("that's not right").disabled).toBe(false);
+    await click("that's not right");
+    expect(buttons()).not.toContain("that's not right");
+  });
+
+  it("echoes the confirm button text in the reply bubble", async () => {
+    reply = () => okProfile();
+    mount("classYear", { ...ctx, record: { classYear: "2020" } });
+    await click("yep, 2020");
+    expect(container.querySelectorAll('.ag-msg[data-from="you"]')[0]?.textContent).toBe("yep, 2020");
   });
 
   it("offers the dietary choices as chips, with the text box only after something else", async () => {
@@ -418,6 +454,15 @@ describe("QuestPhone reply UI", () => {
         value: { coffeeChats: true, resumeReviews: false, mentoring: true, speaking: true },
       },
     ]);
+  });
+
+  it("labels the open-to button none for now until something is on", async () => {
+    reply = () => okProfile();
+    mount("openTo", { ...ctx, openTo: { coffeeChats: false, resumeReviews: false, mentoring: false, speaking: false } });
+    expect(button("none for now")).toBeTruthy();
+    await click("Coffee chatsoff");
+    expect(button("done")).toBeTruthy();
+    expect(button("none for now")).toBeFalsy();
   });
 
   it("keeps a plain text box and no quick replies for free-text fields", () => {

@@ -313,7 +313,7 @@ describe("adding tasks", () => {
     const rec = recWith(ITEMS, { createTasksFromItems: vi.fn(() => new Promise<boolean>((r) => (finish = r))) });
     const { unmount } = mount(rec);
     click(addButton(ITEMS[0]!.text));
-    expect(button("Adding…").disabled).toBe(true);
+    expect(button("Adding").disabled).toBe(true);
     expect(addButton(ITEMS[1]!.text).disabled).toBe(true);
     click(addButton(ITEMS[1]!.text));
     expect(rec.createTasksFromItems).toHaveBeenCalledTimes(1);

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
@@ -12,7 +12,7 @@ import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
 import { useNoteTemplates } from "~/components/notebooks/use-note-templates";
-import { useRailCollapsed } from "~/components/notebooks/use-rail-collapsed";
+import { useNotebookRailState, type NotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import {
   detachRequest,
   notebookRequest,
@@ -582,40 +582,76 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
 // A notebook's notes as side tabs, the way a Google Doc lists its tabs: one
 // document in the Drive, one tab per meeting. Collapsing only applies at lg and
 // up, where the rail is a column; below that it stays a horizontal tab scroller.
-export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; currentId: string }) {
+type TabMark = { top: number; left: number; width: number; height: number };
+/** The open tab's last position per notebook, so the highlight slides from it
+ *  when opening another note remounts the rail. */
+const LAST_MARKS = new Map<string, TabMark>();
+
+export function NotebookRail({
+  notebook,
+  currentId,
+  rail,
+}: {
+  notebook: NotebookView;
+  currentId: string;
+  /** The page's shared rail state, when the button that opens the rail lives
+   *  elsewhere (above the note's title). Omitted, the rail keeps its own. */
+  rail?: NotebookRailState;
+}) {
   const { card } = useOsChrome();
-  const { collapsed, setCollapsed } = useRailCollapsed();
-  const count = notebook.tabs.length;
+  const own = useNotebookRailState();
+  const { collapsed, sliding, collapse } = rail ?? own;
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const remembered = LAST_MARKS.get(notebook.id) ?? null;
+  const [mark, setMark] = useState<TabMark | null>(remembered);
+  const [markReady, setMarkReady] = useState(Boolean(remembered));
+  const firstMeasure = useRef(true);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = list.querySelector<HTMLElement>('[data-current="true"]');
+      const next = el ? { top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight } : null;
+      const apply = () =>
+        setMark((prev) =>
+          prev && next && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+            ? prev
+            : next,
+        );
+      if (next) LAST_MARKS.set(notebook.id, next);
+      if (firstMeasure.current && remembered) {
+        firstMeasure.current = false;
+        requestAnimationFrame(apply);
+      } else {
+        firstMeasure.current = false;
+        apply();
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [currentId, notebook.tabs, notebook.id, collapsed]);
+  useEffect(() => {
+    if (mark && !markReady) setMarkReady(true);
+  }, [mark, markReady]);
   return (
     <nav
       aria-label={notebook.title}
       className={cn(
         "flex min-w-0 shrink-0 flex-col gap-3 lg:sticky lg:top-4",
-        // Collapsed, the pill stands on the page by itself: a card around it
-        // made a third nested surface.
-        // Expanded, mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
-        collapsed
-          ? cn(card, "p-3 lg:w-auto lg:items-start lg:border-0 lg:bg-transparent lg:p-0")
-          : cn(card, "p-3 lg:mt-4 lg:w-60"),
+        // Collapsed, the rail is gone at lg and up: the button above the
+        // note's title opens it, and the page keeps the width. Below lg it
+        // stays the horizontal tab scroller.
+        // mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
+        cn(card, "p-3 lg:mt-4 lg:w-60"),
+        collapsed && "lg:hidden",
+        // Opened from its button, the card slides in from the left edge.
+        sliding && !collapsed && "os-enter-slide-left",
       )}
     >
-      {/* pt-2 matches the doc top bar's py-2 so the pill centers on that row. */}
-      {collapsed && (
-        <div data-testid="notebook-rail-strip" className="hidden flex-col items-center pt-2 lg:flex">
-          <button
-            type="button"
-            aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
-            onClick={() => setCollapsed(false)}
-            className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-colors hover:bg-os-container-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
-          >
-            <List className="h-4 w-4" aria-hidden />
-            <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
-              {count}
-            </span>
-          </button>
-        </div>
-      )}
-      <div className={cn("contents", collapsed && "lg:hidden")}>
+      <div className="contents">
         {/* The name keeps most of the row (only the two quiet icons beside
             it); Add lives as its own row at the foot of the tab list. */}
         <div className="flex items-center gap-1">
@@ -625,10 +661,21 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
             label="Hide tabs"
             icon={PanelLeftClose}
             className="hidden shrink-0 lg:inline-flex"
-            onClick={() => setCollapsed(true)}
+            onClick={collapse}
           />
         </div>
-        <ul className="flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
+        <ul ref={listRef} className="relative flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-x-hidden lg:overflow-y-auto">
+          {mark && (
+            <span
+              aria-hidden
+              data-testid="notebook-rail-mark"
+              className={cn(
+                "pointer-events-none absolute rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
+                markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+              )}
+              style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
+            />
+          )}
           {notebook.tabs.map((tab, i) => {
             const current = tab.id === currentId;
             const newWeek = tab.week !== null && tab.week !== notebook.tabs[i - 1]?.week;
@@ -647,9 +694,10 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
                   </li>
                 )}
                 <li
+                  data-current={current ? "true" : undefined}
                   className={cn(
-                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-colors",
-                    current ? "bg-os-accent/25" : "hover:bg-os-container",
+                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] duration-100 motion-safe:active:scale-[0.985]",
+                    !current && "hover:bg-os-container",
                   )}
                 >
                   <Link
@@ -678,6 +726,28 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
         </ul>
       </div>
     </nav>
+  );
+}
+
+/** The folded rail as a button above the note's title: its tab count, and a
+ *  click that slides the tabs back in from the left. Only at lg and up, where
+ *  the rail is a column; renders nothing while the rail is open. */
+export function NotebookRailToggle({ count, rail }: { count: number; rail: NotebookRailState }) {
+  if (!rail.collapsed) return null;
+  return (
+    <div data-testid="notebook-rail-strip" className="hidden lg:flex">
+      <button
+        type="button"
+        aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
+        onClick={rail.expand}
+        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+      >
+        <List className="h-4 w-4" aria-hidden />
+        <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
+          {count}
+        </span>
+      </button>
+    </div>
   );
 }
 

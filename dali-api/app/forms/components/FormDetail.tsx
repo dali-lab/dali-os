@@ -524,6 +524,10 @@ export function FormDetail() {
         managing={managing}
         usages={usages}
         hiringLinks={hiringLinks}
+        rankedChoices={{
+          questions: form.versions[form.versions.length - 1]?.questions ?? [],
+          blocks: form.rankedChoiceBlocks,
+        }}
         formId={form.id}
         oneResponsePerMember={form.oneResponsePerMember}
         allowResponseEdit={form.allowResponseEdit}

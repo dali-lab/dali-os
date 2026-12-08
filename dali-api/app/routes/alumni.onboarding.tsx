@@ -145,6 +145,7 @@ export async function action({ request }: Route.ActionArgs) {
           personalSite: text(form, "personalSite"),
           birthday: text(form, "birthday"),
           dietaryRestrictions: text(form, "dietaryRestrictions"),
+          dietaryNone: on(form, "dietaryNone"),
         });
         await advanceOnboardingStep(userId, "openTo");
         break;

@@ -390,6 +390,7 @@ export default [
   route("forms/fill/:token", "routes/forms.fill.$token.tsx"),
   route("api/forms/fill/:token", "routes/api.forms.fill.$token.ts"),
   route("api/forms/fill/:token/upload", "routes/api.forms.fill.$token.upload.ts"),
+  route("api/forms/responses/:submissionId/edit", "forms/routes/api.forms.responses.$submissionId.edit.ts"),
 
   route("book/manage/:token", "booking/routes/book.manage.$token.tsx"),
   route("book/:handle", "booking/routes/book.$handle.tsx"),

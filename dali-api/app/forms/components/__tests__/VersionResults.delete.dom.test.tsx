@@ -21,6 +21,7 @@ vi.mock("~/components/Modal", () => ({
   Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? children : null),
   MODAL_TITLE_CLASS: "",
   ModalFooter: ({ children }: { children: React.ReactNode }) => children,
+  ModalHeader: ({ title }: { title: string }) => title,
 }));
 
 import { VersionResults } from "~/forms/components/VersionResults";
@@ -34,6 +35,7 @@ const response = (over: Record<string, unknown> = {}) => ({
   createdAt: "2026-05-20T10:00:00.000Z",
   edited: false,
   deleteBlocked: null,
+  editBlocked: null,
   deleteEffects: [],
   name: "Ada",
   email: "ada@example.edu",
@@ -116,5 +118,20 @@ describe("VersionResults delete and edited marker", () => {
   it("shows no marker on an untouched response", async () => {
     await open();
     expect(container.querySelector("tbody tr")!.textContent).not.toContain("Edited");
+  });
+
+  it("offers Edit response next to Delete, and opens the editor for that response", async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await open();
+    const edit = [...container.querySelectorAll("button")].find((b) => b.textContent === "Edit response")!;
+    await act(async () => edit.click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/forms/responses/s1/edit");
+    vi.unstubAllGlobals();
+  });
+
+  it("hides Edit response when the response fed an application", async () => {
+    await open({ editBlocked: "Linked to an application or survey." });
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit response")).toBe(false);
   });
 });

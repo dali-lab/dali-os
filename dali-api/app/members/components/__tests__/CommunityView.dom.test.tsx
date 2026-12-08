@@ -267,6 +267,18 @@ describe("filters button", () => {
     expect(names()).toHaveLength(5);
   });
 
+  it("opens filtered to the project named in the link, as Similar alumni sends it", async () => {
+    await mount(
+      { filterOptions: { classYears: [], roles: [], projects: [{ id: "pr1", name: "Maps", term: "21F", count: 1 }] } },
+      { entry: "/community?project=pr1" },
+    );
+    expect(filtersButton().textContent).toBe("Filters1");
+    expect(names()).toHaveLength(1);
+    await openFilters();
+    await click(button("Reset"));
+    expect(names()).toHaveLength(5);
+  });
+
   it("has its own event filters on the Events tab", async () => {
     await mount();
     await click(radio("Events"));

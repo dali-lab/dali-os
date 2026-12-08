@@ -208,10 +208,38 @@ describe("saveAbout", () => {
       where: { id: "u1" },
       data: {
         alumniConfirmedFields: {
-          push: ["funFact", "outsideOfWork", "askMeAbout", "linkedinUrl", "personalSite", "birthday", "dietaryRestrictions"],
+          push: ["funFact", "outsideOfWork", "askMeAbout", "linkedinUrl", "personalSite", "birthday"],
         },
       },
     });
+  });
+
+  it("confirms dietary restrictions only when a restriction or None was chosen", async () => {
+    const base = { funFact: "", outsideOfWork: "", askMeAbout: [] };
+    const pushed = () => (db.user.update.mock.calls.at(-1)![0] as { data: { alumniConfirmedFields: { push: string[] } } }).data.alumniConfirmedFields.push;
+    await saveAbout("u1", { ...base, dietaryRestrictions: "Vegan" });
+    expect(pushed()).toContain("dietaryRestrictions");
+    await saveAbout("u1", { ...base, dietaryRestrictions: "", dietaryNone: true });
+    expect(pushed()).toContain("dietaryRestrictions");
+    expect(updateProfileFields).toHaveBeenLastCalledWith("u1", { ...base, dietaryRestrictions: "", linkedinUrl: undefined }, { allowNetId: false });
+    await saveAbout("u1", { ...base, dietaryRestrictions: "" });
+    expect(pushed()).not.toContain("dietaryRestrictions");
+  });
+
+  it("clears an earlier None when the form comes back with nothing picked", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["funFact", "dietaryRestrictions"] } as never);
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], dietaryRestrictions: "" });
+    expect(db.user.update).toHaveBeenLastCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { set: ["funFact"] } },
+    });
+  });
+
+  it("keeps the diet confirmation when the save leaves diet out entirely", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["dietaryRestrictions"] } as never);
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [] });
+    const sets = db.user.update.mock.calls.filter((c) => "set" in ((c[0] as { data: { alumniConfirmedFields: object } }).data.alumniConfirmedFields));
+    expect(sets).toHaveLength(0);
   });
 
   it("normalizes a LinkedIn link and expands a bare handle", async () => {
@@ -358,7 +386,7 @@ describe("loadOnboarding", () => {
       nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
       worthALook: {
         connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
-        peers: { detail: "4 people who also worked on Habitat Map" },
+        peers: { detail: "4 people who also worked on Habitat Map", to: "/community?project=p1" },
       },
     });
   });
@@ -366,10 +394,30 @@ describe("loadOnboarding", () => {
   it("loads the same worth-a-look counts alone for Tim's wrap-up, with no alum block in the data", async () => {
     expect(await loadWorthALook("u1")).toEqual({
       connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
-      peers: { detail: "4 people who also worked on Habitat Map" },
+      peers: { detail: "4 people who also worked on Habitat Map", to: "/community?project=p1" },
     });
     db.user.count.mockResolvedValueOnce(31).mockResolvedValueOnce(4);
     expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
+  });
+
+  it("counts people on the named project only, not on every project", async () => {
+    db.user.count.mockReset();
+    db.user.count.mockResolvedValue(3 as never);
+    db.user.findUniqueOrThrow.mockResolvedValue({
+      ...user,
+      projectAssignments: [
+        { project: { id: "p2", name: "Hood AR" }, term: { id: "t2", sortKey: 2 }, domain: { displayName: "Design" } },
+        { project: { id: "p1", name: "Habitat Map" }, term: { id: "t1", sortKey: 1 }, domain: { displayName: "Development" } },
+      ],
+    } as never);
+    await loadOnboarding("u1");
+    expect(db.user.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ projectAssignments: { some: { projectId: "p1" } } }),
+    });
+  });
+
+  it("keeps the city title and nearby count when the alum has a city", async () => {
+    expect((await loadOnboarding("u1")).worthALook.connect).toEqual({ title: "Alumni in New York", detail: "31 nearby on Map" });
   });
 
   it("leaves Legacy out of the roles line", async () => {
@@ -395,7 +443,17 @@ describe("loadOnboarding", () => {
     });
   });
 
+  it("starts every open-to choice off until the alum has answered it, whatever the columns say", async () => {
+    expect((await loadOnboarding("u1")).openTo).toEqual({
+      coffeeChats: false,
+      resumeReviews: false,
+      mentoring: false,
+      speaking: false,
+    });
+  });
+
   it("reads resume reviews as on when either of the two columns is on", async () => {
+    db.user.findUniqueOrThrow.mockResolvedValue({ ...user, alumniConfirmedFields: ["openTo"] } as never);
     expect((await loadOnboarding("u1")).openTo).toEqual({
       coffeeChats: true,
       resumeReviews: true,
@@ -414,8 +472,8 @@ describe("loadOnboarding", () => {
     } as never);
     const data = await loadOnboarding("u1");
     expect(db.user.count).not.toHaveBeenCalled();
-    expect(data.worthALook.connect).toEqual({ title: "Alumni near you", detail: "See who is around on Map" });
-    expect(data.worthALook.peers.detail).toBe("Find people who worked on the same projects");
+    expect(data.worthALook.connect).toEqual({ title: "Alumni on the Map", detail: "See where DALI alumni live now" });
+    expect(data.worthALook.peers).toEqual({ detail: "Find people who worked on the same projects", to: "/community" });
     expect(data.jobs).toEqual([]);
     expect(data.nameTag.subtitle).toBeNull();
   });
