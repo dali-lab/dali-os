@@ -4,7 +4,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { meetingIsUpcoming, ownsGoogleEvent } from "~/calendar/lib/meeting-occurrences";
-import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
 import { loadParticipantOptions } from "~/calendar/lib/calendar-participants.server";
@@ -89,6 +89,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     }),
     meetingNotesPlace(params.id!, auth.user.sub, request),
   ]);
+  const access = ownsGoogleEvent(meeting) ? null : await trackedEditAccess(meeting.id, auth.user.sub);
   const { workingHours, hasPersisted } = assembleWorkingHours(whRows);
   const responsesByUserId: Record<string, "Accepted" | "Declined" | "Tentative"> = {};
   for (const r of rsvpRows) {
@@ -119,7 +120,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         // be added while one exists.
         googleSynced: meeting.externalEventId !== null,
         organizerId: meeting.organizerId,
-        editLockedReason: ownsGoogleEvent(meeting) ? null : trackedEditBlockedMessage(),
+        editLockedReason: access && !access.editable ? access.message : null,
+        savesToGoogle: access?.editable === true,
         // Inviting to a finished meeting adds to the roster without sending an
         // invite; the invite modal says so.
         upcoming: meetingIsUpcoming(meeting, new Date()),

@@ -24,6 +24,7 @@ vi.mock("~/rooms/lib/rooms.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/rooms/lib/rooms.server")>()),
   retimeEventRoomBookings: vi.fn(async () => ({ ok: true })),
 }));
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("~/calendar/lib/scheduled-meeting.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/calendar/lib/scheduled-meeting.server")>()),
   updateScheduledMeeting: vi.fn(),
@@ -34,6 +35,7 @@ import { requireAuth } from "~/lib/auth";
 import { patchGoogleCalendarEvent } from "~/calendar/lib/google-calendar.server";
 import { updateScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import { retimeEventRoomBookings } from "~/rooms/lib/rooms.server";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -116,16 +118,47 @@ describe("submitCalendarAction event-move", () => {
     });
   });
 
-  it("rejects a tracked meeting's move: no DALI write, no Google patch, no room retime", async () => {
+  it("rejects a tracked meeting's move the viewer can't make in Google: no DALI write, no Google patch, no room retime", async () => {
     mockPrisma.scheduledMeeting!.findMany!.mockResolvedValue([meeting({ googleEventOrigin: "Tracked" })]);
+    vi.mocked(trackedEditAccess).mockResolvedValue({
+      editable: false,
+      message: "Time, title and guests come from the DALI General Calendar.",
+    });
 
     const res = await submitCalendarAction(moveRequest());
 
     expect(res!.status).toBe(409);
-    expect(await res!.json()).toEqual({ error: "This event belongs to another Google Calendar. Change it there." });
+    expect(await res!.json()).toEqual({ error: "Time, title and guests come from the DALI General Calendar." });
+    expect(trackedEditAccess).toHaveBeenCalledWith("m1", "member-1");
     expect(mockUpdate).not.toHaveBeenCalled();
     expect(mockPatch).not.toHaveBeenCalled();
     expect(retimeEventRoomBookings).not.toHaveBeenCalled();
+  });
+
+  it("moves a tracked meeting's occurrence through the update path when the viewer can edit in Google", async () => {
+    mockPrisma.scheduledMeeting!.findMany!.mockResolvedValue([meeting({ googleEventOrigin: "Tracked" })]);
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+    const res = await submitCalendarAction(moveRequest());
+
+    expect(res).toBeNull();
+    expect(mockUpdate).toHaveBeenCalledWith(
+      "m1",
+      "member-1",
+      expect.objectContaining({ editScope: "this", startTime: START, occurrenceEventId: "master_20261019T130000Z" }),
+    );
+    expect(mockPatch).not.toHaveBeenCalled();
+  });
+
+  it("surfaces Google's refusal of a tracked move", async () => {
+    mockPrisma.scheduledMeeting!.findMany!.mockResolvedValue([meeting({ googleEventOrigin: "Tracked" })]);
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+    mockUpdate.mockResolvedValue({ ok: false, error: "refused", status: 409 });
+
+    const res = await submitCalendarAction(moveRequest());
+
+    expect(res!.status).toBe(409);
+    expect(await res!.json()).toEqual({ error: "refused" });
   });
 
   it("rejects a move that only matches the series by its _R base id, without writing", async () => {

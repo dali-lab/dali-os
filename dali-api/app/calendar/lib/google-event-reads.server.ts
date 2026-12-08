@@ -30,6 +30,7 @@ export type GoogleEventView = {
   organizerEmail: string | null;
   organizerSelf: boolean;
   creatorEmail: string | null;
+  guestsCanModify: boolean;
   attendeeEmails: string[] | null;
 };
 
@@ -47,12 +48,13 @@ type RawEvent = {
   end?: { dateTime?: string; date?: string; timeZone?: string };
   organizer?: { email?: string; self?: boolean };
   creator?: { email?: string };
+  guestsCanModify?: boolean;
   attendees?: { email?: string }[];
   attendeesOmitted?: boolean;
 };
 
 const EVENT_FIELDS =
-  "id,iCalUID,etag,status,updated,summary,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),attendees(email),attendeesOmitted";
+  "id,iCalUID,etag,status,updated,summary,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,attendees(email),attendeesOmitted";
 
 function parseWhen(w?: { dateTime?: string; date?: string }): { at: Date | null; allDay: boolean } {
   if (w?.dateTime) {
@@ -90,6 +92,7 @@ export function toGoogleEventView(raw: RawEvent): GoogleEventView {
     organizerEmail: raw.organizer?.email?.trim().toLowerCase() || null,
     organizerSelf: raw.organizer?.self === true,
     creatorEmail: raw.creator?.email?.trim().toLowerCase() || null,
+    guestsCanModify: raw.guestsCanModify === true,
     attendeeEmails: raw.attendeesOmitted || raw.attendees === undefined ? null : emails,
   };
 }
@@ -209,4 +212,13 @@ export async function readCalendarChanges(opts: {
   url.searchParams.set("maxResults", "250");
   url.searchParams.set("fields", `items(${EVENT_FIELDS}),nextPageToken`);
   return pagedEvents(url, token);
+}
+
+export async function readCalendarAccessRole(opts: { linkId: string; calendarId: string }): Promise<string | null> {
+  const token = await tokenFor(opts.linkId);
+  const data = await getJson<{ accessRole?: string }>(
+    `https://www.googleapis.com/calendar/v3/users/me/calendarList/${encodeURIComponent(opts.calendarId)}?fields=accessRole`,
+    token,
+  );
+  return data.accessRole ?? null;
 }

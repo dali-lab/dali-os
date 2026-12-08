@@ -25,6 +25,7 @@ import {
   isTrackedMeeting,
   STOP_TRACKING_DESCRIPTION,
   STOP_TRACKING_LABEL,
+  TRACKED_SAVES_TO_GOOGLE,
   trackedEditBlockedMessage,
 } from "~/calendar/lib/stop-tracking";
 import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
@@ -84,6 +85,10 @@ export function EventComposer({
   const meetingId = editing ? ev?.meeting?.meetingId ?? null : null;
   const canManageMeeting = Boolean(meetingId && ev?.meeting?.canInvite);
   const tracked = isTrackedMeeting(ev?.meeting);
+  const passThrough = tracked && Boolean(ev?.meeting?.trackedEdit?.passThrough);
+  const [access, setAccess] = useState<{ editable: boolean; message: string } | null>(null);
+  const trackedLocked = tracked && !(passThrough && access?.editable);
+  const trackedMessage = access?.message ?? ev?.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage();
 
   const [title, setTitle] = useState(base?.title ?? "");
   const [allDay, setAllDay] = useState(base?.allDay ?? false);
@@ -211,6 +216,23 @@ export function EventComposer({
     };
   }, [canManageMeeting, meetingId]);
 
+  useEffect(() => {
+    if (!passThrough || !meetingId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-access`, { credentials: "include" });
+        const json = (await res.json()) as { editable: boolean; message: string };
+        if (!cancelled && res.ok) setAccess(json);
+      } catch {
+        if (!cancelled) setAccess({ editable: false, message: trackedEditBlockedMessage() });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [passThrough, meetingId]);
+
   const guestUsersById = useMemo(
     () => new Map((guestCtx?.options.users ?? []).map((u) => [u.id, u])),
     [guestCtx],
@@ -280,16 +302,17 @@ export function EventComposer({
     (!canManageMeeting || guestCtx !== null);
   // A meeting the viewer manages is editable even when its Google copy isn't
   // theirs to write — the save routes through the DALI update path.
-  const canEdit = (Boolean(ev?.writable) || canManageMeeting) && !tracked;
+  const canEdit = (Boolean(ev?.writable) || canManageMeeting) && !trackedLocked;
   const submitting = fetcher.state !== "idle";
 
   // A recurring event's scope selector decides how much goes, so the confirm
   // restates it rather than leaving the reader to remember which radio is set.
-  async function confirmDeleteEvent() {
+  async function confirmDeleteEvent(stopOnly = false) {
     if (!ev?.eventId) return;
-    const effectiveScope = deleteScope(isRecurring && !tracked, scope);
+    const stops = tracked && (trackedLocked || stopOnly);
+    const effectiveScope = deleteScope(isRecurring && !stops, scope);
     setSteppedAside(true);
-    const deleteBody = tracked
+    const deleteBody = stops
         ? STOP_TRACKING_DESCRIPTION
         : !isRecurring
         ? canManageMeeting
@@ -300,11 +323,11 @@ export function EventComposer({
           : effectiveScope === "following"
             ? "This occurrence and every one after it are deleted. Earlier ones stay."
             : "Only this occurrence is deleted. The rest of the series stays.";
-    const notes = !tracked ? guestCtx?.notes : null;
+    const notes = !stops ? guestCtx?.notes : null;
     const ok = await dialog.confirm({
       title: title.trim()
-        ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : tracked
+        ? `${stops ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
+        : stops
           ? "Stop tracking this meeting?"
           : "Delete this event?",
       description: notes ? (
@@ -312,7 +335,7 @@ export function EventComposer({
       ) : (
         deleteBody
       ),
-      confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
+      confirmLabel: stops ? STOP_TRACKING_LABEL : "Delete",
       tone: "destructive",
     });
     if (!ok) {
@@ -327,6 +350,7 @@ export function EventComposer({
       recurringEventId: ev.recurringEventId ?? "",
       iCalUID: ev.iCalUID ?? "",
       originalStartIso: originalStartIso ?? "",
+      ...(stops ? { stopTracking: "1" } : {}),
     });
     onClose();
   }
@@ -596,7 +620,7 @@ export function EventComposer({
             </div>
 
             {/* Repeat */}
-            {isRecurring && !tracked ? (
+            {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
                 <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
@@ -665,11 +689,10 @@ export function EventComposer({
             ) : null}
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
-            {editing && !canEdit && (
-              <p className="text-xs text-os-grey">
-                {tracked ? trackedEditBlockedMessage(ev?.organizerName) : "This event is read-only."}
-              </p>
+            {editing && !canEdit && !(passThrough && access === null) && (
+              <p className="text-xs text-os-grey">{tracked ? trackedMessage : "This event is read-only."}</p>
             )}
+            {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
               <button
@@ -687,8 +710,18 @@ export function EventComposer({
                     onClick={() => void confirmDeleteEvent()}
                     className="rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
                   >
-                    {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                    {trackedLocked ? STOP_TRACKING_LABEL : "Delete"}
                   </button>
+                  {tracked && !trackedLocked && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void confirmDeleteEvent(true)}
+                      className="ml-2 rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                    >
+                      {STOP_TRACKING_LABEL}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

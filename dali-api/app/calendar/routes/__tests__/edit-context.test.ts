@@ -23,11 +23,13 @@ vi.mock("~/calendar/lib/calendar-participants.server", () => ({
   loadParticipantOptions: vi.fn(async () => ({ users: [], groups: [], mentorPairs: [] })),
 }));
 
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ meetingNotesPlace: vi.fn(async () => null) }));
 
 import { requireAuth } from "~/lib/auth";
 import { meetingNotesPlace } from "~/calendar/lib/meeting-notes-stream.server";
 import { prisma } from "~/lib/db.server";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { loader } from "~/calendar/routes/api.scheduled-meetings.$id.edit-context";
 
 const findMeeting = prisma.scheduledMeeting.findUnique as unknown as ReturnType<typeof vi.fn>;
@@ -131,19 +133,37 @@ describe("edit-context start time", () => {
 });
 
 describe("edit-context editLockedReason", () => {
-  const reason = async () => ((await load()) as unknown as { meeting: { editLockedReason: string | null } }).meeting.editLockedReason;
+  const field = async (name: "editLockedReason" | "savesToGoogle") =>
+    ((await load()) as unknown as { meeting: Record<string, unknown> }).meeting[name];
+  const BLOCKED = "Time, title and guests come from another Google Calendar.";
 
   it("is null for a meeting DALI created, including a legacy row with no origin", async () => {
     findMeeting.mockResolvedValue(meeting({ googleEventOrigin: "Created" }));
-    expect(await reason()).toBeNull();
+    expect(await field("editLockedReason")).toBeNull();
     findMeeting.mockResolvedValue(meeting({ googleEventOrigin: null }));
-    expect(await reason()).toBeNull();
+    expect(await field("editLockedReason")).toBeNull();
+    expect(await field("savesToGoogle")).toBe(false);
+    expect(trackedEditAccess).not.toHaveBeenCalled();
   });
 
-  it("says Google owns a tracked meeting, and a split series DALI never created", async () => {
+  it("carries the blocked copy for a tracked meeting the viewer can't edit in Google", async () => {
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: BLOCKED });
     findMeeting.mockResolvedValue(meeting({ googleEventOrigin: "Tracked" }));
-    expect(await reason()).toBe("This event belongs to another Google Calendar. Change it there.");
+    expect(await field("editLockedReason")).toBe(BLOCKED);
+    expect(await field("savesToGoogle")).toBe(false);
+    expect(trackedEditAccess).toHaveBeenCalledWith("m1", "org1");
+  });
+
+  it("applies to a split series DALI never created", async () => {
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: BLOCKED });
     findMeeting.mockResolvedValue(meeting({ googleEventOrigin: null, externalEventId: "gcal-1_R20260928T130000" }));
-    expect(await reason()).toBe("This event belongs to another Google Calendar. Change it there.");
+    expect(await field("editLockedReason")).toBe(BLOCKED);
+  });
+
+  it("is unlocked and says it saves to Google when the viewer's Google account can edit", async () => {
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l1", calendarId: "primary", stored: false });
+    findMeeting.mockResolvedValue(meeting({ googleEventOrigin: "Tracked" }));
+    expect(await field("editLockedReason")).toBeNull();
+    expect(await field("savesToGoogle")).toBe(true);
   });
 });

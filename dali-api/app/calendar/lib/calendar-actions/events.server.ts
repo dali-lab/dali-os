@@ -15,7 +15,8 @@ import {
   ownsGoogleEvent,
   rruleWithUntil,
 } from "~/calendar/lib/meeting-occurrences";
-import { UNLINKED_SERIES_MESSAGE, trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
+import { UNLINKED_SERIES_MESSAGE } from "~/calendar/lib/stop-tracking";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { bookRoomsForEvent, claimEventRoomBookings, releaseEventRoomBookings, releaseRoomBookings, retimeEventRoomBookings, truncateEventRoomBookings } from "~/rooms/lib/rooms.server";
 import { resolveEventWorkLog, retimeEventWorkLog, workLogShapeError, writeEventWorkLog } from "~/calendar/lib/calendar-actions/event-work-log.server";
 import { deleteTimeEntriesWhere } from "~/calendar/lib/time-entry-writes.server";
@@ -60,6 +61,8 @@ async function findMeetingForEvent(identity: EventIdentity) {
       externalEventId: true,
       iCalUID: true,
       googleEventOrigin: true,
+      organizerCalendarId: true,
+      googleOrganizerEmail: true,
     },
   });
   const byICalUID = new Map(candidates.filter((m) => m.iCalUID).map((m) => [m.iCalUID!, m]));
@@ -76,9 +79,11 @@ async function findMeetingForEvent(identity: EventIdentity) {
 
 type FoundMeeting = NonNullable<Awaited<ReturnType<typeof findMeetingForEvent>>>;
 
-function readOnlyReason({ meeting, exact }: FoundMeeting): string | null {
+async function readOnlyReason({ meeting, exact }: FoundMeeting, userId: string): Promise<string | null> {
   if (!exact) return UNLINKED_SERIES_MESSAGE;
-  return ownsGoogleEvent(meeting) ? null : trackedEditBlockedMessage();
+  if (ownsGoogleEvent(meeting)) return null;
+  const access = await trackedEditAccess(meeting.id, userId);
+  return access.editable ? null : access.message;
 }
 
 const RSVP_RESPONSES = ["accepted", "declined", "tentative"] as const;
@@ -190,7 +195,7 @@ async function maybeUpdateMeetingFromComposer(
   const recurringEventId = get("recurringEventId") || null;
   const found = await findMeetingForEvent(meetingEventIdentity(get));
   if (!found) return "passthrough";
-  const blocked = readOnlyReason(found);
+  const blocked = await readOnlyReason(found, userId);
   if (blocked) return Response.json({ error: blocked }, { status: 409 });
   const meeting = found.meeting;
 
@@ -308,7 +313,7 @@ async function moveMeetingOccurrence(
   if (!result.ok) {
     return result.status === 403 ? null : { error: result.error, status: result.status };
   }
-  return { googlePatched: ownsGoogleEvent(meeting) };
+  return { googlePatched: true };
 }
 
 async function maybeCancelMeetingFromComposer(
@@ -326,11 +331,14 @@ async function maybeCancelMeetingFromComposer(
   const deleteScope = recurringEventId ? ((get("scope") || "all") as "this" | "following" | "all") : "all";
   const occurrenceStart = originalOccurrenceStart(eventId, recurringEventId, get("originalStartIso"));
 
+  const inGoogle =
+    !ownsGoogleEvent(meeting) && get("stopTracking") !== "1" && (await trackedEditAccess(meeting.id, userId)).editable;
   const result = await cancelScheduledMeeting(meeting.id, userId, {
     allowCore: true,
     scope: deleteScope,
     occurrenceStart,
     occurrenceEventId: eventId,
+    ...(inGoogle ? { inGoogle: true } : {}),
   });
   if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
   return null;
@@ -416,7 +424,7 @@ export async function handleEventAction(
       if (!eventId) return Response.json({ error: "Missing event id" }, { status: 400 });
       const identity = meetingEventIdentity(get);
       const foundMeeting = allDay ? null : await findMeetingForEvent(identity);
-      const blocked = foundMeeting ? readOnlyReason(foundMeeting) : null;
+      const blocked = foundMeeting ? await readOnlyReason(foundMeeting, userId) : null;
       if (blocked) return Response.json({ error: blocked }, { status: 409 });
       // Rooms first: a taken room rejects the move before Google hears of it.
       const moved = await retimeEventRoomBookings({

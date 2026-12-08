@@ -12,6 +12,10 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
   isGeneralCalendarEvent: vi.fn(() => false),
 }));
 
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({
+  trackedBlockedMessages: vi.fn(async (ms: { id: string }[]) => new Map(ms.map((m) => [m.id, `blocked ${m.id}`]))),
+  trackedPassThroughEnabled: vi.fn(async () => true),
+}));
 vi.mock("~/calendar/lib/repeat-terms.server", () => ({
   repeatTermOptions: vi.fn(async () => [
     { code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" },
@@ -20,6 +24,7 @@ vi.mock("~/calendar/lib/repeat-terms.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
+import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
 import type { CalendarEvent } from "~/calendar/lib/google-calendar.server";
 
 const mockPrisma = prisma as unknown as {
@@ -66,6 +71,35 @@ function baseMeeting() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockPrisma.scheduledMeeting.update.mockResolvedValue({});
+});
+
+describe("meetingsForExternalEvents tracked edit state", () => {
+  it("carries the blocked copy and the pass-through flag for a tracked meeting", async () => {
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([{ ...baseMeeting(), participantUserIds: ["viewer-1"], googleEventOrigin: "Tracked" }]);
+
+    const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
+
+    expect(result.get("evt-1")!.trackedEdit).toEqual({ message: "blocked m1", passThrough: true });
+  });
+
+  it("reports pass-through off when the flag is off", async () => {
+    vi.mocked(trackedPassThroughEnabled).mockResolvedValueOnce(false);
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([{ ...baseMeeting(), participantUserIds: ["viewer-1"], googleEventOrigin: "Tracked" }]);
+
+    const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
+
+    expect(result.get("evt-1")!.trackedEdit).toEqual({ message: "blocked m1", passThrough: false });
+  });
+
+  it("adds nothing, and asks nothing, for a meeting DALI created", async () => {
+    mockPrisma.scheduledMeeting.findMany.mockResolvedValue([{ ...baseMeeting(), participantUserIds: ["viewer-1"], googleEventOrigin: "Created" }]);
+
+    const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
+
+    expect(result.get("evt-1")!.trackedEdit).toBeUndefined();
+    expect(trackedBlockedMessages).not.toHaveBeenCalled();
+    expect(trackedPassThroughEnabled).not.toHaveBeenCalled();
+  });
 });
 
 describe("meetingsForExternalEvents", () => {

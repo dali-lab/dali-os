@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TRACKED_SAVES_TO_GOOGLE } from "~/calendar/lib/stop-tracking";
 import { createPortal } from "react-dom";
 import { useRevalidator } from "react-router";
 import { AlignLeft, Clock, MapPin, UsersRound } from "lucide-react";
@@ -59,6 +60,7 @@ export type EditContext = {
     organizerId: string;
     upcoming: boolean;
     editLockedReason?: string | null;
+    savesToGoogle?: boolean;
   };
   options: {
     users: { id: string; firstName: string; lastName: string; daliEmail: string | null }[];
@@ -595,6 +597,10 @@ export function EditMeetingModal({
           {saveError && <p className="text-sm text-destructive">{saveError}</p>}
         </div>
         </div>
+      )}
+
+      {ctx && !loadError && ctx.meeting.savesToGoogle && (
+        <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>
       )}
 
       {ctx && !loadError && !ctx.meeting.editLockedReason && (

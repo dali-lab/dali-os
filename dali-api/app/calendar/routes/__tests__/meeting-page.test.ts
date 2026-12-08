@@ -25,12 +25,14 @@ vi.mock("~/lib/display-scan.server", () => ({
 vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ loadNotesStream: vi.fn() }));
 vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileForPageLoad: vi.fn(async () => {}) }));
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
@@ -105,6 +107,48 @@ describe("meeting page — Google refresh", () => {
     mockAuth.mockResolvedValue({ ok: false });
     await load().catch(() => {});
     expect(reconcileForPageLoad).not.toHaveBeenCalled();
+  });
+});
+
+describe("meeting page — tracked edits", () => {
+  const fields = async () =>
+    (await load()) as unknown as { editLockedReason: string | null; savesToGoogle: boolean };
+  const organizer = () => mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+
+  it("carries the blocked copy when the viewer can't edit the tracked event in Google", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: "Time, title and guests come from another Google Calendar." });
+
+    expect(await fields()).toMatchObject({
+      editLockedReason: "Time, title and guests come from another Google Calendar.",
+      savesToGoogle: false,
+    });
+    expect(trackedEditAccess).toHaveBeenCalledWith("m1", "organizer-1");
+  });
+
+  it("unlocks Edit and says it saves to Google when the viewer can edit", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l", calendarId: "primary", stored: false });
+
+    expect(await fields()).toMatchObject({ editLockedReason: null, savesToGoogle: true });
+  });
+
+  it("asks nothing of Google for a meeting DALI created", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Created", externalEventId: "g1" }));
+
+    expect(await fields()).toMatchObject({ editLockedReason: null, savesToGoogle: false });
+    expect(trackedEditAccess).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of Google for a viewer who can't edit the meeting anyway", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+
+    expect(await fields()).toMatchObject({ editLockedReason: null });
+    expect(trackedEditAccess).not.toHaveBeenCalled();
   });
 });
 

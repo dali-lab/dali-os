@@ -87,10 +87,13 @@ const context = (notes: unknown) => ({
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount(ev: unknown, notes: unknown) {
+async function mount(ev: unknown, notes: unknown, access: { editable: boolean; message: string } | null = null) {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => context(notes) })),
+    vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes("/edit-access") ? access : context(notes)),
+    })),
   );
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -234,11 +237,23 @@ describe("composer on a tracked Google meeting", () => {
       ...over,
     });
 
+  const passThrough = (over: Record<string, unknown> = {}) =>
+    tracked({
+      meeting: {
+        meetingId: "m1",
+        canInvite: true,
+        occurrenceStart: "2026-01-12T15:00:00.000Z",
+        googleEventOrigin: "Tracked",
+        trackedEdit: { message: "Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.", passThrough: true },
+      },
+      ...over,
+    });
+
   it("disables saving, says why, and hides the this/following/all choice", async () => {
     await mount(tracked(), null);
 
     expect(button("Save changes").disabled).toBe(true);
-    expect(container.textContent).toContain("This event belongs to another Google Calendar. Change it there.");
+    expect(container.textContent).toContain("Time, title and guests come from another Google Calendar.");
     expect(container.textContent).not.toContain("This & following");
   });
 
@@ -251,8 +266,60 @@ describe("composer on a tracked Google meeting", () => {
     expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "Stop tracking" }));
     expect(submitBackground).toHaveBeenCalledWith(
       "event-delete",
-      expect.objectContaining({ scope: "all", recurringEventId: "series1", iCalUID: "uid-1@google.com" }),
+      expect.objectContaining({ scope: "all", recurringEventId: "series1", iCalUID: "uid-1@google.com", stopTracking: "1" }),
     );
+  });
+
+  it("stays locked with the server's copy when passing through is on but the viewer can't edit in Google", async () => {
+    await mount(passThrough(), null, {
+      editable: false,
+      message: "Time, title and guests come from the DALI General Calendar.",
+    });
+
+    expect(button("Save changes").disabled).toBe(true);
+    expect(container.textContent).toContain("Time, title and guests come from the DALI General Calendar.");
+    expect(container.textContent).not.toContain("Changes save to Google Calendar.");
+    expect(container.textContent).not.toContain("This & following");
+    expect(button("Stop tracking")).toBeTruthy();
+  });
+
+  it("shows neither line while the viewer's Google access is still loading", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () =>
+      root.render(createElement(EventComposer, { data: data as never, state: { mode: "edit", event: passThrough() as never }, onClose: vi.fn() })),
+    );
+
+    expect(button("Save changes").disabled).toBe(true);
+    expect(container.textContent).not.toContain("Time, title and guests come from");
+    expect(container.textContent).not.toContain("Changes save to Google Calendar.");
+  });
+
+  it("unlocks editing with scopes and a muted save line when the viewer's Google account can edit", async () => {
+    await mount(passThrough(), null, { editable: true, message: "" });
+
+    expect(button("Save changes").disabled).toBe(false);
+    expect(container.textContent).toContain("Changes save to Google Calendar.");
+    expect(container.textContent).toContain("This & following");
+    expect(container.textContent).not.toContain("Time, title and guests come from");
+  });
+
+  it("deletes through the scope when editable, and keeps Stop tracking as its own button", async () => {
+    await mount(passThrough(), null, { editable: true, message: "" });
+
+    await act(async () => button("Delete").click());
+    expect(confirm.mock.calls[0]![0].confirmLabel).toBe("Delete");
+    const del = submitBackground.mock.calls[0]![1] as Record<string, string>;
+    expect(del.scope).toBe("this");
+    expect(del.stopTracking).toBeUndefined();
+
+    submitBackground.mockReset();
+    confirm.mockClear();
+    await act(async () => button("Stop tracking").click());
+    expect(confirm.mock.calls[0]![0].confirmLabel).toBe("Stop tracking");
+    expect(submitBackground).toHaveBeenCalledWith("event-delete", expect.objectContaining({ scope: "all", stopTracking: "1" }));
   });
 
   it("still saves a meeting DALI created", async () => {

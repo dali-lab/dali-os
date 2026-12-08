@@ -3,6 +3,7 @@ import {
   isTrackedMeeting,
   STOP_TRACKING_DESCRIPTION,
   STOP_TRACKING_LABEL,
+  TRACKED_SAVES_TO_GOOGLE,
   trackedEditBlockedMessage,
   UNLINKED_SERIES_MESSAGE,
 } from "~/calendar/lib/stop-tracking";
@@ -23,12 +24,35 @@ describe("stop tracking", () => {
     expect(STOP_TRACKING_DESCRIPTION).not.toContain("—");
   });
 
-  it("names the Google organizer when known and falls back to another calendar", () => {
-    expect(trackedEditBlockedMessage("Ada Lovelace")).toBe(
-      "This event belongs to Ada Lovelace's Google Calendar. Change it there.",
+  it("names the DALI General Calendar and never a person for an event on it", () => {
+    expect(trackedEditBlockedMessage({ general: true, organizer: "Ada Lovelace" })).toBe(
+      "Time, title and guests come from the DALI General Calendar.",
     );
-    expect(trackedEditBlockedMessage()).toBe("This event belongs to another Google Calendar. Change it there.");
-    expect(trackedEditBlockedMessage("  ")).toBe("This event belongs to another Google Calendar. Change it there.");
-    expect(UNLINKED_SERIES_MESSAGE).not.toContain("\u2014");
+  });
+
+  it("names the organizer's calendar and tells the viewer to ask them", () => {
+    expect(trackedEditBlockedMessage({ organizer: "Ada Lovelace" })).toBe(
+      "Time, title and guests come from Ada Lovelace's Google Calendar. Ask Ada Lovelace to change them.",
+    );
+  });
+
+  it("falls back to another calendar when the organizer is unknown", () => {
+    const other = "Time, title and guests come from another Google Calendar.";
+    expect(trackedEditBlockedMessage()).toBe(other);
+    expect(trackedEditBlockedMessage({ organizer: "  " })).toBe(other);
+    expect(trackedEditBlockedMessage({ organizer: null })).toBe(other);
+  });
+
+  it("uses copy with no em dashes", () => {
+    for (const m of [
+      trackedEditBlockedMessage({ general: true }),
+      trackedEditBlockedMessage({ organizer: "Ada" }),
+      trackedEditBlockedMessage(),
+      TRACKED_SAVES_TO_GOOGLE,
+      UNLINKED_SERIES_MESSAGE,
+    ]) {
+      expect(m).not.toContain("\u2014");
+    }
+    expect(TRACKED_SAVES_TO_GOOGLE).toBe("Changes save to Google Calendar.");
   });
 });

@@ -243,14 +243,50 @@ describe("buildExternalLayer", () => {
         {
           startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
           title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
-          writable: true, organizerName: "Ada Lovelace", meeting: { googleEventOrigin: "Tracked" },
+          writable: true, organizerName: "Ada Lovelace",
+          meeting: {
+            googleEventOrigin: "Tracked",
+            trackedEdit: { message: "Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.", passThrough: false },
+          },
         },
       ] as LoaderData["externalEvents"],
     });
     const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
-    expect(block.editLockedReason).toBe("This event belongs to Ada Lovelace's Google Calendar. Change it there.");
+    expect(block.editLockedReason).toBe("Time, title and guests come from Ada's Google Calendar. Ask Ada to change them.");
     expect(block.onMoveResize).toBeUndefined();
     expect(block.onDelete).toBeDefined();
+  });
+
+  it("falls back to the generic copy when a tracked meeting carries no message", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      externalEvents: [
+        {
+          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
+          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
+          writable: true, meeting: { googleEventOrigin: "Tracked" },
+        },
+      ] as LoaderData["externalEvents"],
+    });
+    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
+    expect(block.editLockedReason).toBe("Time, title and guests come from another Google Calendar.");
+  });
+
+  it("unlocks Edit and drag on a tracked meeting when edits pass through to Google", () => {
+    const days = buildGridDays(WEEK, 7);
+    const data = fixture({
+      externalEvents: [
+        {
+          startIso: "2026-08-16T09:00:00.000Z", endIso: "2026-08-16T10:00:00.000Z",
+          title: "Team sync", color: null, eventId: "ev1", linkId: "link1", calendarId: "cal-a",
+          writable: true,
+          meeting: { googleEventOrigin: "Tracked", trackedEdit: { message: "blocked", passThrough: true } },
+        },
+      ] as LoaderData["externalEvents"],
+    });
+    const block = buildExternalLayer(data, days, undefined, vi.fn(), vi.fn(), vi.fn(), vi.fn())[0][0];
+    expect(block.editLockedReason).toBeUndefined();
+    expect(block.onMoveResize).toBeDefined();
   });
 
   it("leaves a created meeting's block editable and draggable", () => {

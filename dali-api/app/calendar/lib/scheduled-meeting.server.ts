@@ -32,7 +32,8 @@ import {
   ownsGoogleEvent,
   buildRule,
 } from "~/calendar/lib/meeting-occurrences";
-import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
+import { cancelTrackedMeeting, updateTrackedMeeting } from "~/calendar/lib/tracked-edit-write.server";
+import { trackedBlockedMessage } from "~/calendar/lib/tracked-edit.server";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
@@ -466,6 +467,7 @@ async function cancelScheduledMeetingImpl(
     occurrenceStart?: string;
     occurrenceEventId?: string;
     sendUpdates?: "all" | "none";
+    inGoogle?: boolean;
   },
 ): Promise<CancelScheduledMeetingResult> {
   const meeting = await prisma.scheduledMeeting.findUnique({
@@ -484,6 +486,11 @@ async function cancelScheduledMeetingImpl(
       organizerCalendarLinkId: true,
       organizerCalendarId: true,
       googleEventOrigin: true,
+      createdAt: true,
+      iCalUID: true,
+      googleOrganizerEmail: true,
+      location: true,
+      description: true,
     },
   });
   if (!meeting) return { ok: false, error: "Not found", status: 404 };
@@ -493,9 +500,6 @@ async function cancelScheduledMeetingImpl(
   }
 
   const requestedCancelScope = isOneOff(meeting) ? "all" : (opts?.scope ?? "all");
-  if (!ownsGoogle && requestedCancelScope !== "all") {
-    return { ok: false, error: trackedEditBlockedMessage(), status: 409 };
-  }
   const startsAtFirstOccurrence =
     !!opts?.occurrenceStart &&
     !!meeting.selectedAt &&
@@ -504,6 +508,20 @@ async function cancelScheduledMeetingImpl(
     requestedCancelScope === "following" && (startsAtFirstOccurrence || !meeting.recurrenceRule)
       ? "all"
       : requestedCancelScope;
+  if (!ownsGoogle && opts?.inGoogle) {
+    const cancelled = await cancelTrackedMeeting({
+      meeting,
+      actorUserId,
+      scope: cancelScope,
+      occurrenceStart: opts.occurrenceStart,
+      occurrenceEventId: opts.occurrenceEventId,
+      sendUpdates: opts.sendUpdates,
+    });
+    return cancelled.ok ? { ok: true, alreadyCancelled: false } : cancelled;
+  }
+  if (!ownsGoogle && requestedCancelScope !== "all") {
+    return { ok: false, error: await trackedBlockedMessage(meeting), status: 409 };
+  }
 
   // ── "this" occurrence ────────────────────────────────────────────────────
   if (cancelScope === "this") {
@@ -765,6 +783,8 @@ async function updateScheduledMeetingImpl(
       projectId: true,
       location: true,
       description: true,
+      iCalUID: true,
+      googleOrganizerEmail: true,
       rooms: { select: { id: true } },
     },
   });
@@ -778,7 +798,19 @@ async function updateScheduledMeetingImpl(
   }
 
   if (!ownsGoogleEvent(meeting)) {
-    return { ok: false, error: trackedEditBlockedMessage(), status: 409 };
+    const requested = input.editScope ?? "all";
+    const { participantUserIds } = await resolveScope(input.scope);
+    const written = await updateTrackedMeeting({
+      meeting,
+      actorUserId,
+      input,
+      editScope: requested === "following" && !meeting.recurrenceRule ? "all" : requested,
+      participantUserIds,
+      guestEmails: input.guestEmails !== undefined ? normalizeGuestEmails(input.guestEmails) : meeting.guestEmails,
+    });
+    if (!written.ok) return written;
+    const refreshed = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId } });
+    return { ok: true, meeting: refreshed!, gcalError: null };
   }
 
   const requestedScope = input.editScope ?? "all";
@@ -1273,6 +1305,36 @@ export async function trackExternalEventAsMeeting(
       return { ok: true, meeting: { id: updated.id } };
     }
     return { ok: false, error: "This event is already tracked in DALI", status: 409 };
+  }
+
+  const stopped = await prisma.scheduledMeeting.findFirst({
+    where: {
+      status: "Cancelled",
+      cancelReason: "Stopped",
+      googleEventOrigin: "Tracked",
+      OR: [{ externalEventId }, ...(event.iCalUID ? [{ iCalUID: event.iCalUID }] : [])],
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, organizerId: true, participantUserIds: true },
+  });
+  if (stopped) {
+    const reopened = await prisma.scheduledMeeting.update({
+      where: { id: stopped.id },
+      data: {
+        status: "Confirmed",
+        cancelReason: null,
+        externalEventId,
+        organizerCalendarLinkId: link.id,
+        organizerCalendarId: input.calendarId,
+        ownerCalendarEmail: link.externalEmail,
+        ...(stopped.organizerId === input.actorId || stopped.participantUserIds.includes(input.actorId)
+          ? {}
+          : { participantUserIds: { push: input.actorId } }),
+      },
+    });
+    await ensureOccurrenceRoster(reopened, startDate);
+    await syncMeetingShares(reopened.id);
+    return { ok: true, meeting: { id: reopened.id } };
   }
 
   // The roster starts as Google's organizer plus guests, resolved to DALI
