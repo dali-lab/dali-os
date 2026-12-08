@@ -96,6 +96,13 @@ const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
+  (prisma as unknown as { meetingException: unknown }).meetingException = {
+    findMany: vi.fn().mockResolvedValue([]),
+    findUnique: vi.fn().mockResolvedValue(null),
+    findFirst: vi.fn().mockResolvedValue(null),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+    upsert: vi.fn().mockResolvedValue({}),
+  };
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
@@ -340,7 +347,7 @@ describe("cancelScheduledMeeting", () => {
     const mockLink = prisma as unknown as { userCalendarLink: { findUnique: ReturnType<typeof vi.fn> } };
     mockLink.userCalendarLink = { findUnique: vi.fn().mockResolvedValue({ id: "link-1", enabled: true }) };
     const mockExc = prisma as unknown as { meetingException: { upsert: ReturnType<typeof vi.fn> } };
-    mockExc.meetingException = { upsert: vi.fn().mockResolvedValue({}) };
+    mockExc.meetingException.upsert = vi.fn().mockResolvedValue({});
 
     const res = await cancelScheduledMeeting("m1", "org-1", {
       scope: "this",
@@ -388,7 +395,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
   beforeEach(() => {
     link.userCalendarLink = { findUnique: vi.fn().mockResolvedValue({ id: "link-1", enabled: true }) };
-    exc.meetingException = { upsert: vi.fn().mockResolvedValue({}) };
+    exc.meetingException.upsert = vi.fn().mockResolvedValue({});
     mockPrisma.scheduledMeeting.update.mockResolvedValue({});
   });
 
@@ -402,6 +409,42 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
     expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
     expect(mockNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["this", "following"] as const)(
+    "scope=%s on a one-off cancels the whole meeting, deletes the Google event and tells guests",
+    async (scope) => {
+      mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ recurrenceRule: null }));
+
+      const res = await cancelScheduledMeeting("m1", "org-1", {
+        scope,
+        occurrenceStart: "2026-09-10T15:00:00.000Z",
+        occurrenceEventId: "gcal-master",
+      });
+
+      expect(res).toEqual({ ok: true, alreadyCancelled: false });
+      expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+      expect(exc.meetingException.upsert).not.toHaveBeenCalled();
+      expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
+      expect(mockNotify).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("scope=this on a one-off that was dragged cancels it instead of writing an exception nothing matches", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ recurrenceRule: null }));
+
+    await cancelScheduledMeeting("m1", "org-1", { scope: "this", occurrenceStart: "2026-09-10T19:00:00.000Z" });
+
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+  });
+
+  it("scope=this on a tracked series with no rule still cancels only that occurrence", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ recurrenceRule: null, googleEventOrigin: "Tracked" }));
+
+    await cancelScheduledMeeting("m1", "org-1", { scope: "this", occurrenceStart: "2026-09-17T15:00:00.000Z" });
+
+    expect(exc.meetingException.upsert).toHaveBeenCalled();
+    expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
   });
 
   it("scope=all on a tracked meeting cancels in DALI only: no Google delete, no notices", async () => {
@@ -1231,6 +1274,9 @@ describe("createScheduledMeeting — location and description", () => {
   });
 });
 
+const FUTURE = new Date(Date.now() + 30 * 24 * 3_600_000);
+const PAST = new Date(Date.now() - 30 * 24 * 3_600_000);
+
 describe("updateScheduledMeeting", () => {
   const p = prisma as unknown as {
     scheduledMeeting: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
@@ -1280,9 +1326,9 @@ describe("updateScheduledMeeting", () => {
       }),
     );
     p.meetingAttendance.findMany.mockResolvedValue([
-      { userId: "org-1" },
-      { userId: "u2" },
-      { userId: "u3" },
+      { userId: "org-1", occurrenceStart: FUTURE },
+      { userId: "u2", occurrenceStart: FUTURE },
+      { userId: "u3", occurrenceStart: FUTURE },
     ]);
     p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", enabled: true });
     p.user.findMany.mockResolvedValue([
@@ -1311,7 +1357,7 @@ describe("updateScheduledMeeting", () => {
       skipDuplicates: true,
     });
     expect(p.meetingAttendance.deleteMany).toHaveBeenCalledWith({
-      where: { scheduledMeetingId: "m1", userId: { in: ["u3"] } },
+      where: { scheduledMeetingId: "m1", userId: { in: ["u3"] }, occurrenceStart: { gte: expect.any(Date) } },
     });
     expect(syncMeetingShares).toHaveBeenCalledWith("m1");
     expect(mockPatch).toHaveBeenCalledTimes(1);
@@ -1432,7 +1478,7 @@ describe("updateScheduledMeeting", () => {
     p.scheduledMeeting.findUnique.mockResolvedValue(
       meetingRow({ participantUserIds: [], notebookId: null, attendanceMode: "None" }),
     );
-    p.meetingAttendance.findMany.mockResolvedValue([{ userId: "org-1" }]);
+    p.meetingAttendance.findMany.mockResolvedValue([{ userId: "org-1", occurrenceStart: FUTURE }]);
 
     await updateScheduledMeeting("m1", "org-1", {
       title: "Solo",
@@ -1578,7 +1624,7 @@ describe("updateScheduledMeeting", () => {
     const mockP = p as unknown as {
       meetingException: { upsert: ReturnType<typeof vi.fn> };
     };
-    mockP.meetingException = { upsert: vi.fn().mockResolvedValue({}) };
+    mockP.meetingException.upsert = vi.fn().mockResolvedValue({});
 
     const res = await updateScheduledMeeting("m1", "org-1", {
       title: "This occurrence title",
@@ -1692,6 +1738,157 @@ describe("updateScheduledMeeting", () => {
     });
   });
 
+  describe("whole-series edits", () => {
+    const WEEK = 7 * 24 * 3_600_000;
+    const FIRST = new Date("2026-09-10T15:00:00Z");
+    const week5 = new Date(FIRST.getTime() + 5 * WEEK);
+    const series = (over: Record<string, unknown> = {}) =>
+      meetingRow({
+        recurrenceRule: "FREQ=WEEKLY;COUNT=12",
+        selectedAt: FIRST,
+        participantUserIds: ["u2"],
+        scopeType: "UserList",
+        scopeId: null,
+        ...over,
+      });
+    const edit = (over: Record<string, unknown> = {}) =>
+      updateScheduledMeeting("m1", "org-1", {
+        title: "Weekly",
+        durationMinutes: 30,
+        scope: { type: "UserList", participantUserIds: ["u2"] },
+        recurrenceRule: "FREQ=WEEKLY;COUNT=12",
+        startTime: week5.toISOString(),
+        occurrenceStart: week5.toISOString(),
+        ...over,
+      });
+    const rawCalls = () => vi.mocked(prisma.$executeRawUnsafe).mock.calls;
+
+    beforeEach(() => {
+      p.meetingAttendance.findMany.mockResolvedValue([]);
+    });
+
+    it("a title-only edit opened from week 5 leaves the series start and every key where they were", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series());
+
+      await edit();
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.selectedAt).toEqual(FIRST);
+      expect(rawCalls()).toHaveLength(0);
+    });
+
+    it("a title-only edit from week 5 pushes the series start, not the instance, to Google", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        series({ externalEventId: "gcal-1", organizerCalendarLinkId: "link-1", organizerCalendarId: "cal-1" }),
+      );
+      p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", enabled: true });
+      p.user.findMany.mockResolvedValue([]);
+      p.user.findUnique.mockResolvedValue({ timeZone: "America/New_York" });
+
+      await edit();
+
+      expect(mockPatch.mock.calls[0][0]).toMatchObject({
+        startIso: FIRST.toISOString(),
+        endIso: new Date(FIRST.getTime() + 30 * 60_000).toISOString(),
+      });
+    });
+
+    it("moving the instance an hour moves the series start and every key by that hour", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series());
+
+      await edit({ startTime: new Date(week5.getTime() + 3_600_000).toISOString() });
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.selectedAt).toEqual(new Date(FIRST.getTime() + 3_600_000));
+      expect(rawCalls().length).toBeGreaterThan(0);
+      expect(rawCalls().some(([, hop]) => hop === `${3_600_000 - 100 * 365 * 24 * 3_600_000} milliseconds`)).toBe(true);
+    });
+
+    it("measures the change from where an already-moved occurrence is shown, not from its original start", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series());
+      const shown = new Date(week5.getTime() + 2 * 3_600_000);
+      vi.mocked(prisma.meetingException.findUnique).mockResolvedValue({ overrideStart: shown } as never);
+
+      await edit({ startTime: shown.toISOString() });
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.selectedAt).toEqual(FIRST);
+      expect(rawCalls()).toHaveLength(0);
+    });
+
+    it("a one-off edited from the time it was dragged to takes that time and drops the stale exception", async () => {
+      const dragged = new Date(FIRST.getTime() + 4 * 3_600_000);
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ recurrenceRule: null }));
+
+      await edit({ recurrenceRule: null, occurrenceStart: undefined, startTime: dragged.toISOString() });
+
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.selectedAt).toEqual(dragged);
+      expect(prisma.meetingException.deleteMany).toHaveBeenCalledWith({ where: { scheduledMeetingId: "m1" } });
+    });
+
+    it("removing a guest deletes only their rows from now on", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ participantUserIds: ["u2", "u3"] }));
+      p.meetingAttendance.findMany.mockResolvedValue([
+        { userId: "org-1", occurrenceStart: FUTURE },
+        { userId: "u2", occurrenceStart: FUTURE },
+        { userId: "u3", occurrenceStart: PAST },
+        { userId: "u3", occurrenceStart: FUTURE },
+      ]);
+
+      await edit();
+
+      expect(p.meetingAttendance.deleteMany).toHaveBeenCalledWith({
+        where: { scheduledMeetingId: "m1", userId: { in: ["u3"] }, occurrenceStart: { gte: expect.any(Date) } },
+      });
+    });
+
+    it("keeps a walk-in's past check-ins: someone with only past rows is never deleted or told they were removed", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series());
+      p.meetingAttendance.findMany.mockResolvedValue([
+        { userId: "org-1", occurrenceStart: PAST },
+        { userId: "walk-in", occurrenceStart: PAST },
+      ]);
+
+      await edit();
+
+      expect(p.meetingAttendance.deleteMany).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it("still tells a removed invitee who had no rows yet", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ participantUserIds: ["u2", "u3"] }));
+      p.user.findMany.mockResolvedValue([]);
+
+      await edit();
+
+      expect(mockNotify.mock.calls.flatMap((c) => c[0].recipients.map((r: { userId: string }) => r.userId))).toEqual(["u3"]);
+    });
+
+    it("seeds an added guest on the next occurrence still ahead, not the first one", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ recurrenceRule: "FREQ=WEEKLY", participantUserIds: ["u2"] }));
+      p.user.findMany.mockResolvedValue([]);
+
+      await edit({
+        recurrenceRule: "FREQ=WEEKLY",
+        scope: { type: "UserList", participantUserIds: ["u2", "u4"] },
+        startTime: week5.toISOString(),
+      });
+
+      const seeded = p.meetingAttendance.createMany.mock.calls[0][0].data as { occurrenceStart: Date }[];
+      expect(seeded.length).toBeGreaterThan(0);
+      for (const row of seeded) {
+        expect(row.occurrenceStart.getTime()).toBeGreaterThan(Date.now());
+        expect(row.occurrenceStart.getTime()).toBeLessThan(Date.now() + WEEK + 24 * 3_600_000);
+      }
+    });
+
+    it("seeds nothing for an added guest once the series has ended", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(series({ recurrenceRule: "FREQ=WEEKLY;COUNT=3" }));
+      p.user.findMany.mockResolvedValue([]);
+
+      await edit({ scope: { type: "UserList", participantUserIds: ["u2", "u4"] }, recurrenceRule: "FREQ=WEEKLY;COUNT=3" });
+
+      expect(p.meetingAttendance.createMany).not.toHaveBeenCalled();
+    });
+  });
+
   describe("Google ownership", () => {
     const mockP = p as unknown as { meetingException: { upsert: ReturnType<typeof vi.fn> } };
     const owned = (over: Record<string, unknown> = {}) =>
@@ -1711,7 +1908,7 @@ describe("updateScheduledMeeting", () => {
       });
 
     beforeEach(() => {
-      mockP.meetingException = { upsert: vi.fn().mockResolvedValue({}) };
+      mockP.meetingException.upsert = vi.fn().mockResolvedValue({});
       p.userCalendarLink.findUnique.mockResolvedValue({
         id: "link-1",
         enabled: true,
@@ -1921,21 +2118,31 @@ describe("updateScheduledMeeting", () => {
       expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
     });
 
-    it("hands the cut occurrence's note to the new series so none is minted twice", async () => {
+    const raw = () => vi.mocked(prisma.$executeRawUnsafe).mock.calls;
+    const pageMove = () => raw().find(([sql]) => String(sql).includes('UPDATE "Page"'));
+
+    it("hands every occurrence row at and after the cut to the new series, so none is minted twice", async () => {
       vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
-      pg.page.updateMany.mockResolvedValueOnce({ count: 1 });
 
       await split();
 
-      expect(pg.page.updateMany).toHaveBeenCalledWith({
-        where: { meetingNoteId: "m1", meetingOccurrenceStart: new Date(cut), archivedAt: null },
-        data: { meetingNoteId: "m-new", meetingOccurrenceStart: new Date(cut) },
-      });
+      const moved = raw().map(([sql]) => String(sql).match(/UPDATE "(\w+)"/)![1]);
+      expect(moved).toEqual([
+        "MeetingAttendance",
+        "TimeEntry",
+        "MeetingRecording",
+        "MeetingReminderLog",
+        "Notification",
+        "DisplayScanSession",
+        "MeetingException",
+        "Page",
+      ]);
+      expect(pageMove()!.slice(1)).toEqual(["m-new", "0 milliseconds", "m1", cut]);
       expect(syncMeetingShares).toHaveBeenCalledWith("m1");
       expect(syncMeetingShares).toHaveBeenCalledWith("m-new");
     });
 
-    it("keys the handed-over note to the new series' first occurrence when the time moved", async () => {
+    it("starts the new series at the new time and keys the moved rows to its first occurrence", async () => {
       vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
       const moved = "2026-09-24T16:00:00.000Z";
 
@@ -1948,10 +2155,126 @@ describe("updateScheduledMeeting", () => {
         occurrenceStart: cut,
       });
 
-      expect(pg.page.updateMany.mock.calls[0][0]).toMatchObject({
-        where: { meetingOccurrenceStart: new Date(cut) },
-        data: { meetingOccurrenceStart: new Date(moved) },
+      expect((p as any).scheduledMeeting.create.mock.calls[0][0].data.selectedAt).toEqual(new Date(moved));
+      expect(pageMove()!.slice(1)).toEqual(["m-new", `${2 * 3_600_000} milliseconds`, "m1", cut]);
+    });
+
+    it("keeps the series pattern when the clicked occurrence was already moved and the time is left alone", async () => {
+      vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
+      const shown = "2026-09-24T18:00:00.000Z";
+      vi.mocked(prisma.meetingException.findUnique).mockResolvedValue({ overrideStart: new Date(shown) } as never);
+
+      await updateScheduledMeeting("m1", "org-1", {
+        title: "Sync",
+        durationMinutes: 60,
+        scope: { type: "UserList", participantUserIds: ["u2"] },
+        startTime: shown,
+        editScope: "following",
+        occurrenceStart: cut,
       });
+
+      expect((p as any).scheduledMeeting.create.mock.calls[0][0].data.selectedAt).toEqual(new Date(cut));
+      expect(pageMove()!.slice(1)).toEqual(["m-new", "0 milliseconds", "m1", cut]);
+    });
+
+    it("carries attendance mode, the record prompt opt-out and the Meet link to the new series", async () => {
+      vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        meetingRow({
+          recurrenceRule: "FREQ=WEEKLY;BYDAY=TH",
+          participantUserIds: ["org-1", "u2"],
+          attendanceMode: "SelfCheckIn",
+          recordPrompt: false,
+          videoProvider: "GoogleMeet",
+          meetingType: "Other",
+          meetingTypeLabel: "Sync",
+          notebookId: "nb-1",
+          rooms: [],
+        }),
+      );
+
+      await split();
+
+      const created = (p as any).scheduledMeeting.create.mock.calls[0][0].data;
+      expect(created).toMatchObject({ attendanceMode: "SelfCheckIn", recordPrompt: false });
+    });
+
+    it("asks Google for a Meet link on the new series when the old one had one", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        meetingRow({
+          externalEventId: "gcal-master",
+          organizerCalendarLinkId: "link-1",
+          organizerCalendarId: "cal-1",
+          recurrenceRule: "FREQ=WEEKLY;BYDAY=TH",
+          participantUserIds: ["org-1", "u2"],
+          videoProvider: "GoogleMeet",
+          rooms: [],
+        }),
+      );
+      p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", enabled: true, externalEmail: "org@test.com", userId: "org-1" });
+      p.user.findMany.mockResolvedValue([
+        { id: "org-1", firstName: "Org", lastName: "One", daliEmail: "org@test.com", dartmouthEmail: null },
+        { id: "u2", firstName: "U", lastName: "Two", daliEmail: "u2@test.com", dartmouthEmail: null },
+      ]);
+      p.user.findUnique.mockResolvedValue({ timeZone: "America/New_York" });
+      vi.mocked(createGoogleCalendarEvent).mockResolvedValue({ eventId: "gcal-new", iCalUID: "u", htmlLink: null, meetUrl: null });
+
+      await split();
+
+      expect(createGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ addMeet: true }));
+    });
+
+    it("leaves the old series untouched when the new one can't be created", async () => {
+      vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
+      (p as any).scheduledMeeting.create = vi.fn().mockRejectedValue(new Error("db down"));
+
+      await expect(split()).rejects.toThrow("db down");
+
+      expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+      expect(raw()).toHaveLength(0);
+      expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("creates the new series before it truncates the old one", async () => {
+      vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
+
+      await split();
+
+      expect((p as any).scheduledMeeting.create.mock.invocationCallOrder[0]).toBeLessThan(
+        p.scheduledMeeting.update.mock.invocationCallOrder[0],
+      );
+    });
+
+    it("cancels the new series and rethrows when the old one can't be truncated", async () => {
+      vi.mocked(loadEditableNotebook).mockResolvedValueOnce({ id: "nb-1" } as never);
+      p.scheduledMeeting.update.mockRejectedValueOnce(new Error("db down"));
+
+      await expect(split()).rejects.toThrow("db down");
+
+      expect(p.scheduledMeeting.update).toHaveBeenLastCalledWith({ where: { id: "m-new" }, data: { status: "Cancelled" } });
+    });
+
+    it("treats a split on a one-off as an edit of the whole meeting instead of inventing a weekly series", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow({ recurrenceRule: null, rooms: [] }));
+      p.meetingAttendance.findMany.mockResolvedValue([]);
+
+      const res = await split();
+
+      expect(res.ok).toBe(true);
+      expect((p as any).scheduledMeeting.create).not.toHaveBeenCalled();
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.recurrenceRule).toBeNull();
+      expect(p.scheduledMeeting.update.mock.calls[0][0].data.title).toBe("Sync");
+    });
+
+    it("refuses to split a rule it can't cut, before creating anything", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        meetingRow({ recurrenceRule: "BYDAY=TH", participantUserIds: ["org-1", "u2"], rooms: [] }),
+      );
+
+      const res = await split();
+
+      expect(res).toEqual({ ok: false, error: "This meeting's repeat rule can't be split", status: 400 });
+      expect((p as any).scheduledMeeting.create).not.toHaveBeenCalled();
     });
   });
 });

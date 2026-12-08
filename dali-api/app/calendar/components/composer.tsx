@@ -25,7 +25,7 @@ import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from
 import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations } from "~/calendar/lib/composer-fields";
+import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations, occurrenceKey, deleteScope } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 
@@ -89,6 +89,7 @@ export function EventComposer({
   const [repeat, setRepeat] = useState<RepeatSpec>(NO_REPEAT);
   // A recurring instance carries recurringEventId; editing it prompts for scope.
   const isRecurring = Boolean(ev?.recurringEventId);
+  const originalStartIso = occurrenceKey(ev);
   const [scope, setScope] = useState<"this" | "following" | "all">("this");
   // Saving a single event, one occurrence, or a new event changes nothing but
   // that block, so the form closes on submit and the grid draws the change
@@ -278,7 +279,7 @@ export function EventComposer({
   // restates it rather than leaving the reader to remember which radio is set.
   async function confirmDeleteEvent() {
     if (!ev?.eventId) return;
-    const effectiveScope = isRecurring ? scope : "this";
+    const effectiveScope = deleteScope(isRecurring, scope);
     setSteppedAside(true);
     const ok = await dialog.confirm({
       title: title.trim()
@@ -310,7 +311,7 @@ export function EventComposer({
       eventId: ev.eventId ?? "",
       scope: effectiveScope,
       recurringEventId: ev.recurringEventId ?? "",
-      originalStartIso: ev.startIso ?? "",
+      originalStartIso: originalStartIso ?? "",
     });
     onClose();
   }
@@ -392,7 +393,7 @@ export function EventComposer({
             {isRecurring && ev?.recurringEventId && (
               <input type="hidden" name="recurringEventId" value={ev.recurringEventId} />
             )}
-            {isRecurring && ev?.startIso && <input type="hidden" name="originalStartIso" value={ev.startIso} />}
+            {isRecurring && originalStartIso && <input type="hidden" name="originalStartIso" value={originalStartIso} />}
             {loggingWork && role && (
               <>
                 <input type="hidden" name="isWork" value="1" />

@@ -3907,7 +3907,7 @@ Mark a participant present or absent for a meeting, by userId or by scanning the
 | --- | --- | --- | --- |
 | `meetingId` | string | Yes | ScheduledMeeting.id. Minimum length 1. |
 | `memberToken` | string | No | Signed wallet-pass member token from the scanned barcode. Use this or userId. Minimum length 1. |
-| `occurrenceStart` | string | No | userId only: for a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence. |
+| `occurrenceStart` | string | No | For a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence; with memberToken, omitting it scans into the occurrence happening now. |
 | `present` | boolean | No | true = present, false = absent. Required with userId; with memberToken it is always present. |
 | `userId` | string | No | User.id of the participant to mark. Use this or memberToken. Minimum length 1. |
 

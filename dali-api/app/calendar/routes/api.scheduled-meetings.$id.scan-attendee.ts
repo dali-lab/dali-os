@@ -7,6 +7,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
+import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import {
   classifyWalletScanFailure,
   memberIdFromToken,
@@ -26,6 +27,7 @@ import {
 
 const BodySchema = z.object({
   memberToken: z.string().min(1),
+  occurrence: z.string().optional(),
 });
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -116,12 +118,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid or revoked pass" }, { status: 400 }));
   }
 
-  // A pass is scanned at the door, so it counts toward the occurrence
+  // The occurrence the scanner is showing counts; with none given, the one
   // happening now. At an event (SelfCheckIn), any DALI member who shows up
   // counts, invited or not; regular meetings stay roster-only.
-  const result = await markMeetingAttendance(meeting.id, scanned.id, true, auth.user.sub, new Date(), {
-    addIfMissing: meeting.attendanceMode === "SelfCheckIn" && !!scanned.daliEmail,
-  });
+  const result = await markMeetingAttendance(
+    meeting.id,
+    scanned.id,
+    true,
+    auth.user.sub,
+    parseOccurrenceParam(body.occurrence) ?? new Date(),
+    {
+      addIfMissing: meeting.attendanceMode === "SelfCheckIn" && !!scanned.daliEmail,
+      refuseCancelled: true,
+    },
+  );
   if (!result.ok) {
     // Most likely: the scanned member isn't on this meeting's roster.
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));
