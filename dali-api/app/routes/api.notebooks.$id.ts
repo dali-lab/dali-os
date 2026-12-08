@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
+import { seriesOfferAfterMove } from "~/calendar/lib/series-offer.server";
 import {
   addToNotebook,
   createBlankNote,
@@ -61,9 +62,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "set-template":
         await setNotebookTemplate(notebookId, body.templatePageId, actorId);
         return withCors(request, Response.json({ ok: true }));
-      case "add-page":
+      case "add-page": {
         await addToNotebook(body.pageId, notebookId, actorId);
-        return withCors(request, Response.json({ ok: true }));
+        const seriesOffer = await seriesOfferAfterMove(body.pageId, notebookId, actorId, request);
+        return withCors(request, Response.json({ ok: true, ...(seriesOffer ? { seriesOffer } : {}) }));
+      }
       case "merge-into": {
         const result = await mergeNotebooks(notebookId, body.targetId, actorId, request);
         return withCors(request, Response.json({ ok: true, ...result }));

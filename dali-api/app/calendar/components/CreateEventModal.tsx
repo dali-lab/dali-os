@@ -244,6 +244,11 @@ export function CreateEventModal({
     [resolvedParticipantIds.join("\0"), data.groups, data.mentorPairs, data.currentUserId, selectedGroupIds.join("\0"), scopeGroupId],
   );
 
+  const noteFaces = useMemo(
+    () => data.users.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim() || (u.daliEmail ?? "Member") })),
+    [data.users],
+  );
+
   // Send the invite from a specific calendar, not just an account — the same
   // sub-calendars the event destination offers. Starts on the event default
   // (last-used calendar) when it's in the list.
@@ -1010,6 +1015,8 @@ export function CreateEventModal({
                       labelClass={labelClass}
                       meetingTitle={title}
                       suggest={filingSuggestions}
+                      people={noteFaces}
+                      guestCount={allGuestEmails.length}
                     />
                   )}
                   {timesheetSection}

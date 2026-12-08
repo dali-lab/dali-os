@@ -15,6 +15,7 @@ vi.mock("~/calendar/lib/useSeriesNotebook", () => ({
 }));
 
 const { AddMeetingNoteButton } = await import("~/calendar/components/AddMeetingNoteModal");
+const { FeatureFlagsProvider } = await import("~/components/FeatureFlags");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -91,5 +92,46 @@ describe("AddMeetingNoteModal", () => {
     await mount(() => new Promise<never>(() => {}));
     expect(heading("Choose a notebook")).toBeTruthy();
     expect(button("New notebook…")).toBeTruthy();
+  });
+});
+
+describe("AddMeetingNoteModal with simple filing on", () => {
+  beforeEach(async () => {
+    act(() => root.unmount());
+    container.remove();
+    document.body.innerHTML = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({
+        ok: String(url).startsWith("/api/notebooks/default"),
+        json: async () => ({ kind: "new", notebook: null, newPath: "General ▸ Meetings" }),
+      })),
+    );
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() =>
+      root.render(
+        createElement(FeatureFlagsProvider, {
+          flags: { "meeting-notes-simple-filing": true },
+          children: createElement(AddMeetingNoteButton, { meetingId: "m1", meetingTitle: "Weekly sync" }),
+        }),
+      ),
+    );
+    await click(button("Add meeting note"));
+    await act(async () => {});
+  });
+
+  it("opens straight on the form: no chooser first", () => {
+    expect(heading("Add meeting note")).toBeTruthy();
+    expect(heading("Choose a notebook")).toBeUndefined();
+    expect(button("New notebook…")).toBeUndefined();
+  });
+
+  it("says who can open the notes and where they are saved, and can be added", () => {
+    expect(document.body.textContent).toContain("Only the people invited can open them.");
+    expect(document.body.textContent).toContain("Saved in General ▸ Meetings.");
+    expect(button("Change")).toBeTruthy();
+    expect(button("Add note")!.hasAttribute("disabled")).toBe(false);
   });
 });

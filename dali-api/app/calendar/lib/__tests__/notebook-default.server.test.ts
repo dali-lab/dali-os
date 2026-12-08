@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 
 vi.mock("~/lib/db.server", () => ({
   prisma: { scheduledMeeting: { findUnique: vi.fn(), findMany: vi.fn() }, page: { findUnique: vi.fn() } },
@@ -26,6 +27,7 @@ import { canManageSharing } from "~/lib/page-share-access.server";
 import { findReceiver, resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { notebookLocationParts } from "~/lib/note-path.server";
 import { resolveDefaultNotebook } from "~/calendar/lib/notebook-default.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { findMentorPair } from "~/mentorship/lib/pair-suggestion.server";
 
 const m = prisma as any;
@@ -286,5 +288,45 @@ describe("resolveDefaultNotebook: a mentor's pair notebook", () => {
   it("looks nothing up without a mentee", async () => {
     expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "UserList" })).kind).toBe("new");
     expect(findMentorPair).not.toHaveBeenCalled();
+  });
+});
+
+describe("resolveDefaultNotebook with simple filing on", () => {
+  beforeEach(() => {
+    vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
+  });
+
+  it("previews General ▸ Meetings for a new notebook even before that folder exists", async () => {
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None" })).newPath).toBe("General ▸ Meetings");
+  });
+
+  it("still previews project and Core spaces as before", async () => {
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", projectId: "p1" })).newPath).toBe("Projects");
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", isCoreMeeting: true })).newPath).toBe("Core");
+  });
+
+  it("does not guess from the group's history", async () => {
+    m.scheduledMeeting.findMany.mockResolvedValue([{ notebook: nb("h1") }]);
+
+    const out = await resolveDefaultNotebook({ actorId: "u1", scopeType: "Group", groupId: "g1" });
+
+    expect(out.kind).toBe("new");
+    expect(m.scheduledMeeting.findMany).not.toHaveBeenCalled();
+  });
+
+  it("does not default to a mentor pair notebook", async () => {
+    const out = await resolveDefaultNotebook({ actorId: "u1", scopeType: "UserList", pairMenteeId: "mentee" });
+
+    expect(out.kind).toBe("new");
+    expect(findMentorPair).not.toHaveBeenCalled();
+  });
+
+  it("still offers the series own notebook", async () => {
+    m.scheduledMeeting.findUnique.mockResolvedValue({ notebook: nb("s1") });
+
+    expect(await resolveDefaultNotebook({ actorId: "u1", meetingId: "m1", scopeType: "None" })).toMatchObject({
+      kind: "series",
+      notebook: { id: "s1" },
+    });
   });
 });

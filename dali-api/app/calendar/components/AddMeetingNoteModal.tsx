@@ -17,6 +17,7 @@ import { OPEN_NOTE_FETCHER_KEY } from "~/calendar/components/MeetingNoteOpenWatc
 import { suggestInputOfMeeting } from "~/calendar/lib/note-suggest-input";
 import type { EditContext } from "~/calendar/components/EditMeetingModal";
 import { Z } from "~/components/ui/z";
+import { useFeatureFlag } from "~/components/FeatureFlags";
 
 // Post-hoc counterpart to the create modal's meeting-note fields: adds a notes
 // doc to a meeting that was created without one. The note config (which
@@ -178,7 +179,8 @@ function AddMeetingNoteModal({
   // Until a notebook is chosen, the chooser IS the modal: the card's body
   // holds the picker and the form waits behind it, from the first paint.
   // Closing the chooser with nothing picked closes the whole modal.
-  const chooserOnly = note.state.place == null;
+  const simpleFiling = useFeatureFlag("meeting-notes-simple-filing");
+  const chooserOnly = !simpleFiling && note.state.place == null;
   const sidePanel = useMemo(
     () => ({ el: chooserOnly ? bodyPanelEl : sidePanelEl, setDismiss }),
     [chooserOnly, bodyPanelEl, sidePanelEl, setDismiss],

@@ -25,8 +25,11 @@ import {
   pickerSpaceOf,
   placeLine,
   spaceOfGroup,
+  withAudience,
   withDefault,
   withEnabled,
+  withNewForMeeting,
+  withSimpleDefault,
   withNewFolder,
   withNewNotebook,
   withPickedNotebook,
@@ -43,6 +46,9 @@ import { suggestFiling, suggestPairFiling, type PairSuggestion } from "~/calenda
 import type { PickerRows } from "~/components/drive/picker-rows";
 import type { GroupOption, MentorPairOption } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { SimpleMeetingNoteFields } from "~/calendar/components/SimpleMeetingNoteFields";
+import type { NoteFace } from "~/calendar/components/NoteFaces";
 
 export {
   type MeetingNoteState,
@@ -74,6 +80,10 @@ export function useMeetingNote() {
     prefillTitle: (title: string) => setState((s) => withPrefilledTitle(s, title)),
     setTemplatePageId: (templatePageId: string | null) => setState((s) => withTemplate(s, templatePageId)),
     applyDefault: (def: DefaultNotebookResult) => setState((s) => withDefault(s, def)),
+    applySimpleDefault: (def: DefaultNotebookResult, space: NoteSpace, title: string) =>
+      setState((s) => withSimpleDefault(s, def, space, title)),
+    startNewForMeeting: (space: NoteSpace, title: string) => setState((s) => withNewForMeeting(s, space, title)),
+    setAudience: (audience: "invitees" | "lab") => setState((s) => withAudience(s, audience)),
     clearPlace: () => setState(clearPlace),
     reset: () => setState(emptyMeetingNote),
   };
@@ -161,16 +171,7 @@ function initialDestOf(folder: PlaceFolder | undefined, rows: PickerRows): Desti
   return found ? { driveId: found.driveId, folderId: found.id } : undefined;
 }
 
-export function MeetingNoteFields({
-  note,
-  surface = "note",
-  fieldClass,
-  labelClass,
-  meetingTitle = "",
-  meetingId = null,
-  suggest,
-  onDefaultLoaded,
-}: {
+type MeetingNoteFieldsProps = {
   note: MeetingNoteController;
   /** "create" adds the Meeting notes and Whiteboard checkboxes; "note" always
    *  makes a note; "edit" changes the notebook an existing meeting files into. */
@@ -181,7 +182,41 @@ export function MeetingNoteFields({
   meetingId?: string | null;
   suggest?: FilingSuggestionInput;
   onDefaultLoaded?: (def: DefaultNotebookResult) => void;
-}) {
+  /** Simple filing: everyone the form can name, to draw faces for the invited. */
+  people?: NoteFace[];
+  /** Simple filing: invited guests who are not in DALI OS. */
+  guestCount?: number;
+};
+
+export function MeetingNoteFields(props: MeetingNoteFieldsProps) {
+  const simple = useFeatureFlag("meeting-notes-simple-filing");
+  const { surface = "note", people, guestCount, ...legacy } = props;
+  if (simple && surface !== "edit") {
+    return (
+      <SimpleMeetingNoteFields
+        note={props.note}
+        surface={surface}
+        meetingTitle={props.meetingTitle}
+        meetingId={props.meetingId}
+        suggest={props.suggest}
+        people={people}
+        guestCount={guestCount}
+      />
+    );
+  }
+  return <LegacyMeetingNoteFields {...legacy} surface={surface} />;
+}
+
+function LegacyMeetingNoteFields({
+  note,
+  surface = "note",
+  fieldClass,
+  labelClass,
+  meetingTitle = "",
+  meetingId = null,
+  suggest,
+  onDefaultLoaded,
+}: Omit<MeetingNoteFieldsProps, "people" | "guestCount">) {
   const { state } = note;
   const { place } = state;
   const canCreateNew = surface !== "edit";

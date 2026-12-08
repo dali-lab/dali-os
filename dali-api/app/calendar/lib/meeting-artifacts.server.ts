@@ -12,7 +12,8 @@ import {
   trashNotebookIfAbandoned,
   type MeetingNotebookDestination,
 } from "~/lib/pages.server";
-import { resolveFilingFolder, projectSlot, singletonSlot } from "~/drive/lib/drive-receivers.server";
+import { resolveFilingFolder, projectSlot, singletonSlot, ensureLabMeetingsReceiver } from "~/drive/lib/drive-receivers.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { meetingNotebookIdentity, meetingTypeForNotebook, termForDate } from "~/calendar/lib/meeting-notebook.server";
 import { termWindows } from "~/lib/terms";
 import { isCore, isProjectMember } from "~/lib/roles";
@@ -78,6 +79,8 @@ type ArtifactFilingInput = {
   meetingTypeLabel: string | null;
   projectId: string | null;
   isCoreMeeting: boolean;
+  /** With simple filing on: who can open a General notebook or board. Unset means only the people invited. */
+  labAudience?: "invitees" | "lab";
   /** Whiteboards only: file exactly here (beside the meeting's notebook) instead of by project, Core or the Lab. */
   fileAt?: Placement | null;
 };
@@ -181,7 +184,11 @@ async function resolveArtifactFiling(
   const file = (dest: MeetingNotebookDestination) => ({ dest, title });
 
   const beside = isBoard && input.fileAt ? destinationOf(input.fileAt) : null;
-  if (beside) return file(beside);
+  if (beside) {
+    const restrict =
+      beside.workspaceType === "Lab" && input.labAudience !== "lab" && (await simpleFilingEnabled(input.authorId));
+    return file(restrict ? { ...beside, restricted: true } : beside);
+  }
 
   if (input.projectId) {
     const { folderId: parentPageId } = await resolveFilingFolder(projectSlot(input.projectId), input.authorId);
@@ -196,6 +203,10 @@ async function resolveArtifactFiling(
     return file({ workspaceType: "Core", workspaceId: null, parentPageId: coreFolderId });
   }
 
+  if (await simpleFilingEnabled(input.authorId)) {
+    const parentPageId = await ensureLabMeetingsReceiver(input.authorId);
+    return file({ workspaceType: "Lab", workspaceId: null, parentPageId, restricted: input.labAudience !== "lab" });
+  }
   const { folderId: parentPageId } = await resolveFilingFolder(singletonSlot("Lab", "Meetings"), input.authorId);
   return file({ workspaceType: "Lab", workspaceId: null, parentPageId });
 }
@@ -299,9 +310,15 @@ export async function resolveNotebookChoice(
   const folderFiling = choice.folderPageId ? await resolveFolderFiling(choice.folderPageId, actorId, request) : null;
   const dest =
     folderFiling?.dest ??
-    (await resolveArtifactFiling(filingBySpace(filingFor(choice.title), choice.space), false, formatDateShort(new Date())))
-      .dest;
+    (
+      await resolveArtifactFiling(
+        { ...filingBySpace(filingFor(choice.title), choice.space), labAudience: choice.audience },
+        false,
+        formatDateShort(new Date()),
+      )
+    ).dest;
   const created = await createNotebook({
+    ...(dest.restricted ? { restricted: true } : {}),
     title: choice.title,
     workspaceType: dest.workspaceType,
     workspaceId: dest.workspaceType === "Project" ? dest.workspaceId : null,

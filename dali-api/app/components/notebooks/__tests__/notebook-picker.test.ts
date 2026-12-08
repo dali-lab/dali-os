@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { notebookQueryString, notebookStats } from "~/components/notebooks/notebook-picker";
+import { notebookQueryString, notebookStats, notebookWhoLabel } from "~/components/notebooks/notebook-picker";
 
 describe("notebookQueryString", () => {
   it("is empty with nothing to narrow by", () => {
@@ -44,5 +44,20 @@ describe("notebookStats", () => {
 
   it("leaves the date off a notebook with no dated note", () => {
     expect(notebookStats({ tabCount: 0, lastNoteAt: null })).toBe("0 notes");
+  });
+});
+
+describe("fileable notebooks", () => {
+  it("asks for only the notebooks the viewer could share", () => {
+    expect(new URLSearchParams(notebookQueryString("", { fileable: true })).get("fileable")).toBe("1");
+    expect(new URLSearchParams(notebookQueryString("", {})).has("fileable")).toBe(false);
+  });
+
+  it("says who can open each kind of notebook", () => {
+    expect(notebookWhoLabel("lab")).toBe("Everyone in the lab can open it");
+    expect(notebookWhoLabel("project")).toBe("The project team can open it");
+    expect(notebookWhoLabel("core")).toBe("Core can open it");
+    expect(notebookWhoLabel("invited")).toBe("Only people it is shared with can open it");
+    expect(notebookWhoLabel(undefined)).toBeNull();
   });
 });

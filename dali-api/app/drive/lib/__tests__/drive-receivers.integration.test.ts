@@ -3,6 +3,7 @@ import { prisma } from "~/lib/db.server";
 import {
   clearReceiver,
   clearTypeIfLeavingRoot,
+  ensureLabMeetingsReceiver,
   findReceiver,
   folderPath,
   isUnderRoot,
@@ -202,6 +203,41 @@ describe("resolveFilingFolder", () => {
     const a = await resolveFilingFolder(projectSlot(p1.id), u.id);
     const b = await resolveFilingFolder(projectSlot(p2.id), u.id);
     expect(a.folderId).not.toBe(b.folderId);
+  });
+});
+
+describe("ensureLabMeetingsReceiver", () => {
+  const labSlot = singletonSlot("Lab", "Meetings");
+
+  it("makes one open top-level Meetings folder even when called concurrently", async () => {
+    const u = await makeUser();
+    const ids = await Promise.all(Array.from({ length: 6 }, () => ensureLabMeetingsReceiver(u.id)));
+    expect(new Set(ids).size).toBe(1);
+    expect(await findReceiver(labSlot)).toBe(ids[0]);
+    const live = await prisma.page.findMany({ where: { folderType: "Meetings", processType: "Lab", archivedAt: null } });
+    expect(live).toHaveLength(1);
+    expect(live[0]).toMatchObject({
+      title: "Meetings",
+      workspaceType: "Lab",
+      parentPageId: null,
+      linkAccess: "LabMembers",
+      linkPermission: "Edit",
+    });
+  });
+
+  it("adopts a live top-level General folder titled Meetings and keeps its sharing", async () => {
+    const u = await makeUser();
+    const existing = await makePage(u.id, { title: "Meetings", kind: "Folder" });
+    await prisma.page.update({ where: { id: existing.id }, data: { linkAccess: "Restricted" } });
+    expect(await ensureLabMeetingsReceiver(u.id)).toBe(existing.id);
+    expect(await reload(existing.id)).toMatchObject({ folderType: "Meetings", processType: "Lab", linkAccess: "Restricted" });
+    expect(await prisma.page.count({ where: { title: "Meetings" } })).toBe(1);
+  });
+
+  it("returns the receiver it already marked", async () => {
+    const u = await makeUser();
+    const first = await ensureLabMeetingsReceiver(u.id);
+    expect(await ensureLabMeetingsReceiver(u.id)).toBe(first);
   });
 });
 

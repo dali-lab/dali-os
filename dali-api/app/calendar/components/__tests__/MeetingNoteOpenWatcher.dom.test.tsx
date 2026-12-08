@@ -88,4 +88,36 @@ describe("opening a meeting note", () => {
     expect(offerFutureFiling).toHaveBeenCalledTimes(1);
     expect(offerFutureFiling).toHaveBeenCalledWith("m1", { notebookId: "nb-new", seriesNotebookId: "nb-series" });
   });
+
+  it("names the notebook the note went to when the server gave its path", async () => {
+    offerFutureFiling.mockClear();
+    const Stub = createRoutesStub([
+      {
+        path: "/",
+        Component: Page,
+        loader: () => null,
+        action: async () => ({
+          ok: true,
+          notePageId: "note-9",
+          notebookId: "nb-new",
+          seriesNotebookId: "nb-series",
+          notePath: { label: "General ▸ Meetings ▸ Retro", href: "/documents/note-9" },
+        }),
+      },
+      { path: "/documents/:id", Component: () => createElement("p", null, "Document page") },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+
+    await act(async () => container.querySelector("button")!.click());
+    await act(async () => void (await new Promise((r) => setTimeout(r, 120))));
+
+    expect(offerFutureFiling).toHaveBeenCalledWith("m1", {
+      notebookId: "nb-new",
+      seriesNotebookId: "nb-series",
+      notebookTitle: "Retro",
+    });
+  });
 });

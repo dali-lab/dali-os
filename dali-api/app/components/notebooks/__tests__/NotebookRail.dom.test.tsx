@@ -676,6 +676,73 @@ describe("NotebookRail Move to notebook", () => {
   });
 });
 
+describe("NotebookRail keep future notes here", () => {
+  const offer = { meetingId: "m1", meetingTitle: "Weekly sync", notebookId: "nb2", notebookTitle: "Retro", occurrenceStart: "2026-10-13T15:00:00.000Z" };
+  const pickRetro = async () => {
+    await rail();
+    await menuItem("Options for Oct 13", "Move to notebook");
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    await click([...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Retro"))!);
+  };
+  const button = (label: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+
+  beforeEach(() => {
+    vi.mocked(fetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push({ url, body: JSON.parse(init.body as string) });
+        return new Response(JSON.stringify(url === "/api/notebooks/nb2" ? { ok: true, seriesOffer: offer } : { ok: true }));
+      }
+      return new Response(
+        JSON.stringify({
+          notebooks: [
+            { id: "nb2", title: "Retro", path: "Lab", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 1, lastNoteAt: null, suggested: false },
+          ],
+          templates: [],
+        }),
+      );
+    }) as never);
+  });
+
+  it("asks once the move answers with an offer", async () => {
+    await pickRetro();
+
+    const text = document.body.textContent!;
+    expect(text).toContain("Moved Oct 13, 2026 to Retro.");
+    expect(text).toContain("Keep future notes from Weekly sync here?");
+    expect(button("Just this page")).toBeTruthy();
+    expect(button("Keep here")).toBeTruthy();
+  });
+
+  it("Keep here points the series at the notebook for later meetings only", async () => {
+    await pickRetro();
+    await click(button("Keep here")!);
+
+    expect(posts).toContainEqual({
+      url: "/api/scheduled-meetings/m1/notebook",
+      body: { notebookId: "nb2", scope: "future" },
+    });
+  });
+
+  it("Just this page changes nothing", async () => {
+    await pickRetro();
+    await click(button("Just this page")!);
+
+    expect(posts.map((p) => p.url)).toEqual(["/api/notebooks/nb2"]);
+    expect(button("Keep here")).toBeUndefined();
+  });
+
+  it("asks nothing when the move answers with no offer", async () => {
+    vi.mocked(fetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return new Response(JSON.stringify({ ok: true }));
+      return new Response(JSON.stringify({ notebooks: [{ id: "nb2", title: "Retro", path: "Lab", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 1, lastNoteAt: null, suggested: false }], templates: [] }));
+    }) as never);
+    await pickRetro();
+
+    expect(document.body.textContent).toContain("Moved to Retro");
+    expect(document.body.textContent).not.toContain("Keep future notes");
+  });
+});
+
 describe("NotebookRail Rename", () => {
   const promptInput = () => document.body.querySelector('[role="dialog"] input') as HTMLInputElement;
   const confirmButton = () =>
@@ -846,6 +913,63 @@ describe("NoteLocationLine", () => {
     container.remove();
     await line({ showControls: false });
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(false);
+  });
+
+  describe("meeting info", () => {
+    const people = [
+      { id: "u1", name: "Ada Lovelace" },
+      { id: "u2", name: "Grace Hopper" },
+    ];
+    const withInfo = (meetingInfo: NotebookView["meetingInfo"]) => ({ notebook: { ...notebook, meetingInfo }, showControls: false });
+    const rule = { meetingId: "m1", notebookTitle: "Weekly sync", setByName: "Ada Lovelace", setAt: "2026-09-20T12:00:00.000Z", canStop: true };
+
+    it("shows the faces and a count for a notebook only the people invited can open", async () => {
+      await line(withInfo({ restricted: { total: 4, people }, rule: null }));
+
+      const restricted = container.querySelector('[data-testid="note-restricted"]')!;
+      expect(restricted.textContent).toContain("Only these 4 people can open it.");
+      expect(restricted.querySelectorAll("li").length).toBe(3);
+      expect(restricted.querySelector('[title="Grace Hopper"]')).toBeTruthy();
+    });
+
+    it("says where the meeting's new pages go, and who set that", async () => {
+      await line(withInfo({ restricted: null, rule }));
+
+      expect(container.querySelector('[data-testid="note-series-rule"]')!.textContent).toContain(
+        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20, 2026.",
+      );
+    });
+
+    it("offers Stop only to someone who may clear it", async () => {
+      await line(withInfo({ restricted: null, rule }));
+      const stop = () => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Stop");
+      expect(stop()).toBeTruthy();
+      act(() => root.unmount());
+      container.remove();
+      await line(withInfo({ restricted: null, rule: { ...rule, canStop: false } }));
+      expect(stop()).toBeUndefined();
+    });
+
+    it("Stop clears the series notebook after a confirm", async () => {
+      await line(withInfo({ restricted: null, rule }));
+      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+
+      await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Stop")!);
+      await click([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Unset")!);
+
+      const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).endsWith("/api/scheduled-meetings/m1/notebook"))!;
+      expect(JSON.parse(call[1]!.body as string)).toEqual({ notebookId: null, scope: "future" });
+    });
+
+    it("draws the line even without controls or a meeting edit tip", async () => {
+      await line(withInfo({ restricted: { total: 2, people }, rule: null }));
+      expect(el()).not.toBeNull();
+    });
+
+    it("draws nothing for a notebook open to everyone with no series rule", async () => {
+      await line(withInfo({ restricted: null, rule: null }));
+      expect(el()).toBeNull();
+    });
   });
 
   it("renders nothing when there is neither a tip nor a menu to show", async () => {

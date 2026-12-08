@@ -119,6 +119,13 @@ describe("GET /api/notebooks", () => {
     );
   });
 
+  it("asks for only notebooks the viewer can share when fileable=1", async () => {
+    await get("?fileable=1");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: true }));
+    await get("");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: false }));
+  });
+
   it("passes the workspace through", async () => {
     await get("?workspaceType=Project&workspaceId=p1");
 

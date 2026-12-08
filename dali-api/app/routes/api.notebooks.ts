@@ -41,6 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     q: params.get("q"),
     projectId: params.get("projectId"),
     meetingId: params.get("meetingId"),
+    fileable: params.get("fileable") === "1",
     request,
   });
   return withCors(request, Response.json({ notebooks }));

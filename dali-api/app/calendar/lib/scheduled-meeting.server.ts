@@ -353,6 +353,7 @@ async function createScheduledMeetingImpl(
       projectId: givenProjectId,
       isCoreMeeting: isCoreMeeting,
       startDate,
+      ...(newChoice?.audience ? { labAudience: newChoice.audience } : {}),
     };
     if (wantNote) {
       const note = await buildMeetingArtifactPage({

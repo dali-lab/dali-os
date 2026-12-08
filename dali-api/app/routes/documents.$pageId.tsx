@@ -11,6 +11,7 @@ import { Menu } from "~/components/ui/floating";
 import type { Route } from "./+types/documents.$pageId";
 import { prisma } from "~/lib/db.server";
 import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
+import { noteMeetingInfo } from "~/calendar/lib/note-meeting-info.server";
 import { ACTIVE_RECORDING_STATUSES, latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
 import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
@@ -273,8 +274,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       terms,
       APPLICATION_TZ,
     );
+    const meetingInfo = page.meetingNoteId
+      ? await noteMeetingInfo({
+          notebook: page.parent,
+          meetingId: page.meetingNoteId,
+          viewerId: auth.user.sub,
+          request,
+        })
+      : null;
     notebook = {
       ...notebookShell(page.parent, { canEdit: canEditNotebook, manager: notebookManager && !trashed, nextNotes }),
+      ...(meetingInfo ? { meetingInfo } : {}),
       tabs: visible.map((t, i) => {
         let date: string | null = null;
         if (t.meetingOccurrenceStart) {
