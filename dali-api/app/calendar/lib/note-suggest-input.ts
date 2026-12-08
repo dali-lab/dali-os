@@ -1,4 +1,6 @@
 import type { FilingSuggestionInput } from "~/calendar/components/MeetingNoteFields";
+import type { NoteFace } from "~/calendar/components/NoteFaces";
+import type { UserOption } from "~/calendar/lib/types";
 import type { EditContext } from "~/calendar/components/EditMeetingModal";
 
 /** The filing-suggestion input for a meeting that already exists, read from its edit context. */
@@ -14,4 +16,12 @@ export function suggestInputOfMeeting({ meeting, options, viewer }: EditContext)
     viewerId: viewer.userId,
     mentorPairs: options.mentorPairs ?? [],
   };
+}
+
+export function noteFacesOfUsers(users: UserOption[]): NoteFace[] {
+  return users.map((u) => ({
+    id: u.id,
+    name: `${u.firstName} ${u.lastName}`.trim() || (u.daliEmail ?? "Member"),
+    photoUrl: u.photoUrl ?? null,
+  }));
 }

@@ -25,6 +25,7 @@ interface BusyEvent {
   /** Google Meet (or other conferencing) join URL, when the event has one. */
   meetingUrl?: string;
   organizerName?: string;
+  organizerEmail?: string;
 }
 
 /** One invitee on an external event, as shown in the detail popover. */
@@ -461,6 +462,7 @@ async function fetchEventsForCalendar(
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
     });
   }
   return out;
@@ -602,6 +604,7 @@ export interface CalendarEvent {
   location?: string;
   attendees?: EventAttendee[];
   organizerName?: string;
+  organizerEmail?: string;
   htmlLink?: string;
   meetingUrl?: string;
   recurringEventId?: string;
@@ -694,6 +697,7 @@ async function fetchAllEventsForCalendar(
         optional: a.optional,
       })),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       recurringEventId: (ev as { recurringEventId?: string }).recurringEventId,

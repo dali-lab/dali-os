@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { listAllGroups } from "~/lib/groups.server";
 import { listMentorPairs } from "~/mentorship/lib/pair-suggestion.server";
 import { currentTermMemberWhere, isCore } from "~/lib/roles";
@@ -87,7 +88,7 @@ export async function loadParticipantOptions(
     ),
     prisma.user.findMany({
       where: memberWhere,
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     listMentorPairs(viewerId, request),
@@ -107,8 +108,15 @@ export async function loadParticipantOptions(
   const extraGroupMembers = missingMemberIds.length
     ? await prisma.user.findMany({
         where: { id: { in: missingMemberIds } },
-        select: { id: true, firstName: true, lastName: true, daliEmail: true },
+        select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
       })
     : [];
-  return { groups, users: [...users, ...extraGroupMembers], mentorPairs };
+  const photoUrls = new Map<string, string | null>();
+  const everyone = await Promise.all(
+    [...users, ...extraGroupMembers].map(async (u) => {
+      if (!photoUrls.has(u.id)) photoUrls.set(u.id, await resolvePhotoUrl(u.photoUrl));
+      return { ...u, photoUrl: photoUrls.get(u.id) ?? null };
+    }),
+  );
+  return { groups, users: everyone, mentorPairs };
 }
