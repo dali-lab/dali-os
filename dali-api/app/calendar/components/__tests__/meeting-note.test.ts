@@ -197,6 +197,39 @@ describe("invite helpers", () => {
     expect(CORE_SPACE.core).toBe(true);
   });
 
+  it("falls back to General when the viewer cannot file in Core", () => {
+    expect(inviteSpaceOf([{ projectId: null, systemKey: "core", name: "Core", canFile: false }])).toEqual(GENERAL_SPACE);
+    expect(
+      inviteSpaceOf([
+        { projectId: null, systemKey: "core", name: "Core", canFile: false },
+        { projectId: null, systemKey: null, name: "Everyone" },
+      ]),
+    ).toEqual(GENERAL_SPACE);
+  });
+
+  it("still names Core when another invited group is the one that is blocked", () => {
+    expect(
+      inviteSpaceOf([
+        { projectId: null, systemKey: "core", name: "Core" },
+        { projectId: "p2", systemKey: null, name: "Beta", canFile: false },
+      ]),
+    ).toEqual(CORE_SPACE);
+  });
+
+  it("falls back to General for a project the viewer is not on", () => {
+    expect(inviteSpaceOf([{ projectId: "p1", systemKey: null, name: "Atlas", canFile: false }])).toEqual(GENERAL_SPACE);
+  });
+
+  it("does not offer a blocked project as the invite's project", () => {
+    expect(inviteOf([{ projectId: "p1", systemKey: null, canFile: false }]).projectId).toBeNull();
+    expect(inviteOf([{ projectId: "p1", systemKey: null, canFile: true }]).projectId).toBe("p1");
+  });
+
+  it("gives no space for a group the viewer cannot file in", () => {
+    expect(spaceOfGroup({ projectId: "p1", systemKey: null, name: "Atlas", canFile: false })).toBeNull();
+    expect(spaceOfGroup({ projectId: null, systemKey: "core", name: "Core", canFile: false })).toBeNull();
+  });
+
   it("names General otherwise, never Lab", () => {
     expect(GENERAL_SPACE.label).toBe("General");
     expect(inviteSpaceOf([])).toEqual(lab);

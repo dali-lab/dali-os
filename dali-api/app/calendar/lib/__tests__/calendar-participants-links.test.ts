@@ -99,7 +99,7 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { currentTermMemberWhere } from "~/lib/roles";
+import { currentTermMemberWhere, isCore } from "~/lib/roles";
 import { listAllGroups } from "~/lib/groups.server";
 import { listMentorPairs } from "~/mentorship/lib/pair-suggestion.server";
 import { buildCalendarLinkDTO, loadParticipantOptions } from "~/calendar/lib/calendar-participants.server";
@@ -208,6 +208,8 @@ describe("loadParticipantOptions", () => {
     vi.mocked(currentTermMemberWhere).mockResolvedValue({ term: "t1" } as never);
     vi.mocked(listMentorPairs).mockResolvedValue([] as never);
     vi.mocked(listAllGroups).mockResolvedValue([] as never);
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([] as never);
     findUsers.mockResolvedValue([]);
   });
 
@@ -235,9 +237,39 @@ describe("loadParticipantOptions", () => {
     const r = await loadParticipantOptions(req, "viewer");
 
     expect(r.groups).toEqual([
-      { id: "b", name: "G", memberIds: [], projectId: "p7", systemKey: "core" },
+      { id: "b", name: "G", memberIds: [], projectId: "p7", systemKey: "core", canFile: false },
       { id: "c", name: "G", memberIds: [], projectId: null, systemKey: null },
     ]);
+  });
+
+  describe("canFile", () => {
+    const groups = () =>
+      vi.mocked(listAllGroups).mockResolvedValue([
+        group({ id: "core", systemKey: "core" }),
+        group({ id: "mine", dynamicQuery: "project:p1" }),
+        group({ id: "theirs", dynamicQuery: "project:p2" }),
+        group({ id: "plain" }),
+      ] as never);
+    const flags = async () =>
+      Object.fromEntries((await loadParticipantOptions(req, "viewer")).groups.map((g) => [g.id, g.canFile]));
+
+    it("blocks Core's group and projects the viewer is not on", async () => {
+      groups();
+      vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([{ projectId: "p1" }] as never);
+
+      expect(await flags()).toEqual({ core: false, mine: undefined, theirs: false, plain: undefined });
+      expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith({
+        where: { userId: "viewer" },
+        select: { projectId: true },
+      });
+    });
+
+    it("blocks nothing for Core", async () => {
+      groups();
+      vi.mocked(isCore).mockResolvedValue(true);
+
+      expect(await flags()).toEqual({ core: undefined, mine: undefined, theirs: undefined, plain: undefined });
+    });
   });
 
   it("fetches names only for group members outside the current-term set, once each", async () => {

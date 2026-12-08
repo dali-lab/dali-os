@@ -17,7 +17,7 @@ import { meetingNotebookIdentity, meetingTypeForNotebook, termForDate } from "~/
 import { termWindows } from "~/lib/terms";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { createNotebook, loadEditableNotebook, NotebookError } from "~/calendar/lib/notebooks.server";
+import { createNotebook, loadEditableNotebook, loadShareableNotebook, NotebookError } from "~/calendar/lib/notebooks.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { isExistingChoice, type NotebookChoice, type NotebookSpaceChoice } from "~/calendar/lib/notebook-choice";
 import { readDocAsBlocks } from "~/collab/read";
@@ -200,6 +200,14 @@ async function resolveArtifactFiling(
   return file({ workspaceType: "Lab", workspaceId: null, parentPageId });
 }
 
+/** The project when the actor may file meetings and notes under it: a member, or Core. */
+export function projectOpenTo(actorId: string, projectId: string, core: boolean) {
+  return prisma.project.findFirst({
+    where: { id: projectId, ...(core ? {} : { assignments: { some: { userId: actorId } } }) },
+    select: { id: true, name: true },
+  });
+}
+
 type Placement = { workspaceType: string; workspaceId: string | null; parentPageId: string | null };
 
 export type ResolvedNotebook = {
@@ -263,7 +271,7 @@ export async function resolveFolderFiling(
 }
 
 /**
- * The notebook a caller's choice names: an existing one the actor can edit, or
+ * The notebook a caller's choice names: an existing one the actor can share, or
  * a new one made at the chosen folder (else where the meeting's About files its
  * notes). Throws NotebookError for a notebook or folder the actor can't use.
  * `filingFor` supplies the default placement once the notebook's title is known.
@@ -273,9 +281,12 @@ export async function resolveNotebookChoice(
   actorId: string,
   filingFor: (title: string) => ArtifactFilingInput,
   request?: Request,
+  opts?: { inherited?: boolean },
 ): Promise<ResolvedNotebook> {
   if (isExistingChoice(choice)) {
-    const row = await loadEditableNotebook(choice.existingId, actorId);
+    const row = opts?.inherited
+      ? await loadEditableNotebook(choice.existingId, actorId)
+      : await loadShareableNotebook(choice.existingId, actorId);
     const own: Placement = { workspaceType: row.workspaceType, workspaceId: row.workspaceId, parentPageId: row.parentPageId };
     return {
       id: row.id,
@@ -535,13 +546,7 @@ export async function attachMeetingNote(
     // Filing under a project requires membership (or Core) — mirrors the note
     // destinations the create form offers via /api/move-destinations.
     if (input.projectId) {
-      const proj = await prisma.project.findFirst({
-        where: {
-          id: input.projectId,
-          ...(core ? {} : { assignments: { some: { userId: input.actorId } } }),
-        },
-        select: { id: true },
-      });
+      const proj = await projectOpenTo(input.actorId, input.projectId, core);
       if (!proj) return { ok: false, error: "You can't file a note under that project", status: 403 };
     }
   }
@@ -764,13 +769,7 @@ export async function attachMeetingWhiteboard(
     return { ok: false, error: "A project is required for Team and Partner meetings", status: 400 };
   }
   if (!useExisting && projectId) {
-    const proj = await prisma.project.findFirst({
-      where: {
-        id: projectId,
-        ...(core ? {} : { assignments: { some: { userId: input.actorId } } }),
-      },
-      select: { id: true },
-    });
+    const proj = await projectOpenTo(input.actorId, projectId, core);
     if (!proj) {
       return { ok: false, error: "You can't file a whiteboard under that project", status: 403 };
     }
@@ -805,6 +804,8 @@ export async function attachMeetingWhiteboard(
   await withEvents((tx) =>
     recordWhiteboardAttached(tx, { meetingId: meeting.id, pageId: whiteboardPageId, actorId: input.actorId }),
   );
+
+  await syncMeetingShares(meeting.id);
 
   // Backfill the attendance roster (idempotent — a note or SelfCheckIn meeting
   // may already have rows).
@@ -942,13 +943,7 @@ export async function setMeetingProject(
 
   // Filing under a project requires membership (or Core) — mirrors the project
   // set /api/move-destinations offers and attachMeetingNote's own check.
-  const proj = await prisma.project.findFirst({
-    where: {
-      id: input.projectId,
-      ...(core ? {} : { assignments: { some: { userId: input.actorId } } }),
-    },
-    select: { id: true, name: true },
-  });
+  const proj = await projectOpenTo(input.actorId, input.projectId, core);
   if (!proj) {
     return { ok: false, error: "You can't file this meeting under that project", status: 403 };
   }

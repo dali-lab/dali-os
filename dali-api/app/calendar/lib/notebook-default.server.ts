@@ -3,6 +3,7 @@ import { DRIVE_SPACES } from "~/drive/lib/drive-spaces";
 import { findReceiver, projectSlot, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { formatFiledPath, notebookLocationParts } from "~/lib/note-path.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { pairNotebookKey } from "~/mentorship/lib/pair-notebook.server";
 import { findMentorPair } from "~/mentorship/lib/pair-suggestion.server";
 
@@ -45,6 +46,14 @@ async function loadSeries(meetingId: string) {
 async function viewable<T extends NonNullable<NotebookRow>>(rows: T[], actorId: string, request?: Request) {
   const access = await getPageAccessBulk(actorId, rows, request);
   return rows.filter((r) => access.get(r.id)?.canView);
+}
+
+/** Notebooks a new meeting may point at: the actor can edit and share them (see loadShareableNotebook). */
+async function fileable<T extends NonNullable<NotebookRow>>(rows: T[], actorId: string, request?: Request) {
+  const access = await getPageAccessBulk(actorId, rows, request);
+  const editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  const shareable = await Promise.all(editable.map((r) => canManageSharing(r, actorId)));
+  return editable.filter((_, i) => shareable[i]);
 }
 
 async function describe(row: NonNullable<NotebookRow>, actorId: string, request?: Request) {
@@ -115,7 +124,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
       select: { notebook: { select: { ...notebookSelect, kind: true, archivedAt: true } } },
     });
     const rows = recent.flatMap((m) => (m.notebook ? [m.notebook] : []));
-    const seen = new Set((await viewable(rows, actorId, request)).map((r) => r.id));
+    const seen = new Set((await fileable(rows, actorId, request)).map((r) => r.id));
     const pick = rows.find((r) => seen.has(r.id));
     if (pick) {
       return { kind: "history", notebook: await describe(pick, actorId, request), newPath: await newPath() };
@@ -131,7 +140,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
         })
       : null;
     if (existing && existing.kind === "Notebook" && existing.archivedAt === null) {
-      if ((await viewable([existing], actorId, request)).length > 0) {
+      if ((await fileable([existing], actorId, request)).length > 0) {
         return { kind: "pair", notebook: await describe(existing, actorId, request), newPath: await newPath() };
       }
     }

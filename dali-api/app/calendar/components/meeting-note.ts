@@ -79,24 +79,27 @@ export type DefaultNotebookResult = {
 
 export type NoteInvite = { projectId: string | null; coreInvited: boolean };
 
-type InvitedGroup = Pick<GroupOption, "projectId" | "systemKey" | "name">;
+type InvitedGroup = Pick<GroupOption, "projectId" | "systemKey" | "name" | "canFile">;
 
-export function inviteOf(invited: Pick<GroupOption, "projectId" | "systemKey">[]): NoteInvite {
+export function inviteOf(invited: Pick<GroupOption, "projectId" | "systemKey" | "canFile">[]): NoteInvite {
   const only = invited.length === 1 ? invited[0]! : null;
   return {
-    projectId: only?.projectId ?? null,
+    projectId: only?.canFile === false ? null : (only?.projectId ?? null),
     coreInvited: invited.some((g) => g.systemKey === "core"),
   };
 }
 
 export function inviteSpaceOf(invited: InvitedGroup[]): NoteSpace {
   const only = invited.length === 1 ? invited[0]! : null;
-  if (only?.projectId) return { workspaceType: "Project", workspaceId: only.projectId, label: only.name };
-  if (invited.some((g) => g.systemKey === "core")) return CORE_SPACE;
+  if (only?.projectId && only.canFile !== false) {
+    return { workspaceType: "Project", workspaceId: only.projectId, label: only.name };
+  }
+  if (invited.some((g) => g.systemKey === "core" && g.canFile !== false)) return CORE_SPACE;
   return GENERAL_SPACE;
 }
 
 export function spaceOfGroup(g: InvitedGroup): NoteSpace | null {
+  if (g.canFile === false) return null;
   if (g.systemKey === "core") return CORE_SPACE;
   if (g.projectId) return { workspaceType: "Project", workspaceId: g.projectId, label: g.name };
   return null;
