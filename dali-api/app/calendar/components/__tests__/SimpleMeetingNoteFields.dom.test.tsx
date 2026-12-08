@@ -166,7 +166,7 @@ describe("the create form with the flag on", () => {
     expect(controller.state.place).toMatchObject({ kind: "new", title: "Weekly sync", space: { label: "General" } });
     expect(controller.state.audience).toBe("invitees");
     expect(text()).toContain("Only these 4 people can open them.");
-    expect(text()).toContain("Saved in General ▸ Meetings.");
+    expect(text()).toContain("Saved in General › Meetings.");
     expect(meetingNoteValid(controller.state)).toBe(true);
   });
 
@@ -199,6 +199,21 @@ describe("the create form with the flag on", () => {
     expect(defaultCalls()[0]![0]).toContain("projectId=p1");
   });
 
+  it("shows the project's own path, and Core's path, from the server's preview", async () => {
+    defaultResult = { kind: "new", notebook: null, newPath: "Projects ▸ Atlas ▸ Meetings" };
+    await mount({ suggest: suggestOf({ invitedGroups: [atlasGroup] }) });
+    await enable();
+    expect(text()).toContain("Saved in Atlas › Meetings.");
+    expect(text()).not.toContain("General");
+
+    act(() => root.unmount());
+    container.remove();
+    defaultResult = { kind: "new", notebook: null, newPath: "Core" };
+    await mount({ suggest: suggestOf({ invitedGroups: [coreGroup] }) });
+    await enable();
+    expect(text()).toContain("Saved in Core.");
+  });
+
   it("says Core can open them for a Core invite", async () => {
     await mount({ suggest: suggestOf({ invitedGroups: [coreGroup] }) });
     await enable();
@@ -223,7 +238,7 @@ describe("the create form with the flag on", () => {
     await enable();
 
     expect(controller.state.place).toMatchObject({ kind: "existing", notebook: { id: "nb1" } });
-    expect(text()).toContain("Saved in General ▸ Meetings ▸ Weekly.");
+    expect(text()).toContain("Saved in General › Meetings › Weekly.");
   });
 
   it("sends the audience with the new notebook, and nothing for a project", async () => {
@@ -252,9 +267,9 @@ describe("the create form with the flag on", () => {
 
   it("leaves the whiteboard text as it was", async () => {
     await mount({ suggest: suggestOf() });
-    expect(text()).toContain("Saved in General ▸ Meetings.");
+    expect(text()).toContain("Saved in General › Meetings.");
     await enable();
-    expect(text()).toContain("Saved next to the notes.");
+    expect(text()).toContain("Open to the same people as the notes.");
   });
 });
 
@@ -270,7 +285,7 @@ describe("Change", () => {
 
     expect(radio("A new notebook for this meeting")!.checked).toBe(true);
     expect(radio("Add to a notebook that already exists")!.checked).toBe(false);
-    expect(document.body.textContent).toContain("General ▸ Meetings");
+    expect(document.body.textContent).toContain("General › Meetings");
     expect(button("Only the people invited")).toBeTruthy();
     expect(document.body.textContent).toContain(
       "People added to the invite later can open it too. People removed can't open it any more.",
@@ -312,7 +327,7 @@ describe("Change", () => {
 
     expect(controller.state.place).toMatchObject({ kind: "existing", notebook: { id: "nb9", who: "lab" } });
     expect(text()).toContain("Everyone in the lab can open them.");
-    expect(text()).toContain("Saved in General ▸ Meetings.");
+    expect(text()).toContain("Saved in General › Meetings.");
     expect(meetingNotePayload(controller.state, inviteOf([])).notebook).toEqual({ existingId: "nb9" });
   });
 

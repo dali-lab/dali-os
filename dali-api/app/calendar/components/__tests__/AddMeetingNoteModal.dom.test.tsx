@@ -130,7 +130,7 @@ describe("AddMeetingNoteModal with simple filing on", () => {
 
   it("says who can open the notes and where they are saved, and can be added", () => {
     expect(document.body.textContent).toContain("Only the people invited can open them.");
-    expect(document.body.textContent).toContain("Saved in General ▸ Meetings.");
+    expect(document.body.textContent).toContain("Saved in General › Meetings.");
     expect(button("Change")).toBeTruthy();
     expect(button("Add note")!.hasAttribute("disabled")).toBe(false);
   });

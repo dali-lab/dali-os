@@ -86,13 +86,12 @@ export async function newNotebookPath(
   }
   if (!projectId && input.isCoreMeeting) return DRIVE_SPACES.find((s) => s.key === "core")?.label ?? "Core";
   if (!projectId && simple) return formatFiledPath(["General", "Meetings"]);
-  return formatFiledPath(
-    await notebookLocationParts(
-      { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
-      actorId,
-      request,
-    ),
+  const parts = await notebookLocationParts(
+    { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
+    actorId,
+    request,
   );
+  return formatFiledPath(projectId && simple ? [...parts, "Meetings"] : parts);
 }
 
 /**

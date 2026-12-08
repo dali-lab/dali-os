@@ -7,6 +7,7 @@ import {
   type NoteSpace,
 } from "~/calendar/components/meeting-note";
 import {
+  displayPath,
   invitedPersonIds,
   noteAudienceSentence,
   noteAudienceShowsFaces,
@@ -89,10 +90,20 @@ describe("noteAudienceShowsFaces", () => {
 
 describe("noteSavedIn", () => {
   it("prefers a chosen folder, then the server's path, then the space", () => {
-    expect(noteSavedIn(newIn(GENERAL_SPACE, { newPath: "General ▸ Meetings" }))).toBe("General ▸ Meetings");
+    expect(noteSavedIn(newIn(GENERAL_SPACE, { newPath: "General ▸ Meetings" }))).toBe("General › Meetings");
     expect(noteSavedIn(newIn(GENERAL_SPACE))).toBe("General");
-    expect(noteSavedIn(existing())).toBe("General ▸ Meetings");
+    expect(noteSavedIn(existing())).toBe("General › Meetings");
     expect(noteSavedIn(emptyMeetingNote)).toBeNull();
+  });
+
+  it("leads a project's path with the project, not the Projects space", () => {
+    expect(noteSavedIn(newIn(project, { newPath: "Projects ▸ Atlas ▸ Meetings" }))).toBe("Atlas › Meetings");
+    expect(displayPath("Projects ▸ Atlas ▸ Meetings ▸ Weekly")).toBe("Atlas › Meetings › Weekly");
+  });
+
+  it("shows the Core path as the server gave it", () => {
+    expect(noteSavedIn(newIn(CORE_SPACE, { newPath: "Core ▸ Meetings" }))).toBe("Core › Meetings");
+    expect(noteSavedIn(newIn(CORE_SPACE, { newPath: "Core" }))).toBe("Core");
   });
 });
 

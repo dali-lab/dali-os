@@ -300,8 +300,25 @@ describe("resolveDefaultNotebook with simple filing on", () => {
     expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None" })).newPath).toBe("General ▸ Meetings");
   });
 
+  it("previews a project's Meetings folder once a receiver exists", async () => {
+    vi.mocked(findReceiver).mockResolvedValue("recv-p1");
+    vi.mocked(notebookLocationParts).mockResolvedValue(["Projects", "Atlas", "Meetings"]);
+
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", projectId: "p1" })).newPath).toBe(
+      "Projects ▸ Atlas ▸ Meetings",
+    );
+  });
+
+  it("previews the project's Meetings folder before it exists, since filing makes it", async () => {
+    vi.mocked(notebookLocationParts).mockResolvedValue(["Projects", "Atlas"]);
+
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", projectId: "p1" })).newPath).toBe(
+      "Projects ▸ Atlas ▸ Meetings",
+    );
+  });
+
   it("still previews project and Core spaces as before", async () => {
-    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", projectId: "p1" })).newPath).toBe("Projects");
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", projectId: "p1" })).newPath).toBe("Projects ▸ Meetings");
     expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "None", isCoreMeeting: true })).newPath).toBe("Core");
   });
 

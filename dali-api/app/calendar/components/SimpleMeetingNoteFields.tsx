@@ -7,6 +7,7 @@ import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
 import { NoteFaces, type NoteFace } from "~/calendar/components/NoteFaces";
 import { fetchDefaultNotebook, inviteOf, inviteSpaceOf, type DefaultNotebookResult } from "~/calendar/components/meeting-note";
 import {
+  displayPath,
   invitedPersonIds,
   noteAudienceShowsFaces,
   noteAudienceSentence,
@@ -18,7 +19,7 @@ import type { NoteSpace } from "~/calendar/components/meeting-note";
 export const AUDIENCE_HELPER = "People added to the invite later can open it too. People removed can't open it any more.";
 
 export function whiteboardLine(notesOn: boolean, spaceLabel: string): string {
-  return notesOn ? "Saved next to the notes." : `Saved in ${spaceLabel} ▸ Meetings.`;
+  return notesOn ? "Open to the same people as the notes." : `Saved in ${spaceLabel} › Meetings.`;
 }
 
 type ChangeProps = {
@@ -37,7 +38,7 @@ function ChangeNotebook({ note, meetingId, meetingTitle, inviteSpace }: ChangePr
     <Popover
       ariaLabel="Where the notes are saved"
       trigger={
-        <button type="button" className="text-xs text-os-accent underline underline-offset-2 hover:text-os-accent-hover">
+        <button type="button" className="shrink-0 text-sm font-semibold text-os-accent hover:text-os-accent-hover">
           Change
         </button>
       }
@@ -54,7 +55,7 @@ function ChangeNotebook({ note, meetingId, meetingTitle, inviteSpace }: ChangePr
                 note.startNewForMeeting(inviteSpace, meetingTitle);
               }}
               label="A new notebook for this meeting"
-              description={newPath ?? inviteSpace.label}
+              description={displayPath(newPath ?? inviteSpace.label)}
             />
             <Radio
               name="meeting-note-where"
@@ -160,17 +161,15 @@ export function SimpleMeetingNoteFields({
   const saved = noteSavedIn(state);
 
   const block = state.enabled && (
-    <div className="mt-3 space-y-1.5 pl-6" data-testid="note-audience">
+    <div className="mt-2.5 space-y-2 rounded-os-item bg-os-card p-3" data-testid="note-audience">
       {sentence && (
         <>
-          {noteAudienceShowsFaces(state) && <NoteFaces people={faces} total={ids.length} />}
-          <p className="text-sm text-foreground">{sentence}</p>
-          {saved && (
-            <p className="text-xs text-muted-foreground">
-              Saved in {saved}.{" "}
-              <ChangeNotebook note={note} meetingId={meetingId} meetingTitle={title} inviteSpace={inviteSpace} />
-            </p>
-          )}
+          <div className="flex items-center gap-2.5">
+            {noteAudienceShowsFaces(state) && <NoteFaces people={faces} total={ids.length} />}
+            <p className="min-w-0 grow text-sm text-foreground">{sentence}</p>
+            <ChangeNotebook note={note} meetingId={meetingId} meetingTitle={title} inviteSpace={inviteSpace} />
+          </div>
+          {saved && <p className="text-xs text-os-grey">Saved in {saved}.</p>}
         </>
       )}
       {!sentence && !defaultError && <p className="text-xs text-muted-foreground">Finding where the notes go.</p>}
@@ -184,6 +183,7 @@ export function SimpleMeetingNoteFields({
     <div className="space-y-3">
       <div>
         <Checkbox
+          tone="os"
           checked={state.enabled}
           onChange={(e) => note.setEnabled(e.target.checked)}
           label="Meeting notes"
@@ -192,6 +192,7 @@ export function SimpleMeetingNoteFields({
         {block}
       </div>
       <Checkbox
+        tone="os"
         checked={state.whiteboard}
         onChange={(e) => note.setWhiteboard(e.target.checked)}
         label="Whiteboard"

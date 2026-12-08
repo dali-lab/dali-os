@@ -48,12 +48,17 @@ export function noteAudienceShowsFaces(state: MeetingNoteState): boolean {
   return !labWide;
 }
 
+/** A filed path as the create block shows it: the project's own name leads, and levels are joined with ›. */
+export function displayPath(path: string): string {
+  return path.replace(/^Projects ▸ /, "").split(" ▸ ").join(" › ");
+}
+
 /** Where the notes are saved, for the line under the audience. */
 export function noteSavedIn(state: MeetingNoteState): string | null {
   const place = state.place;
   if (!place) return null;
-  if (place.kind === "existing") return place.notebook.path;
-  return place.folder?.path ?? state.newPath ?? place.space.label;
+  if (place.kind === "existing") return displayPath(place.notebook.path);
+  return displayPath(place.folder?.path ?? state.newPath ?? place.space.label);
 }
 
 /** The distinct people invited, organizer first. */
