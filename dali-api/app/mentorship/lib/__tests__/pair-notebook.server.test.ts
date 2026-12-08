@@ -8,7 +8,8 @@ import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
-    page: { findUnique: vi.fn(), delete: vi.fn(), updateMany: vi.fn() },
+    page: { findUnique: vi.fn(), findMany: vi.fn(), delete: vi.fn(), updateMany: vi.fn() },
+    project: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     term: { findUnique: vi.fn() },
     groupDefinition: { findUnique: vi.fn() },
@@ -57,6 +58,8 @@ const BLOCKS = [{ type: "paragraph", content: "hello" }];
 beforeEach(() => {
   vi.resetAllMocks();
   m.page.findUnique.mockResolvedValue(null);
+  m.page.findMany.mockResolvedValue([]);
+  m.project.findUnique.mockResolvedValue({ name: "Ultrasound Education" });
   m.user.findUnique.mockImplementation(async ({ where }: any) =>
     where.id === PAIR.mentorId ? { firstName: "Mia", lastName: "Mentor" } : { firstName: "Eli", lastName: "Mentee" },
   );
@@ -117,6 +120,40 @@ describe("ensurePairNotebook", () => {
       parentPageId: "term_folder",
       restricted: true,
     });
+  });
+
+  it("adds the project to the title when the pair has another live notebook this term for a different project", async () => {
+    m.page.findMany.mockResolvedValue([{ notebookKey: "mentorship:u_mentor:u_mentee:p_other:t1:d1" }]);
+
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(vi.mocked(ensureMeetingNotebook).mock.calls[0][0].title).toBe("Eli Mentee with Mia Mentor · Ultrasound Education (26F)");
+  });
+
+  it("keeps the plain title when the other notebooks are another term or the same project", async () => {
+    m.page.findMany.mockResolvedValue([
+      { notebookKey: "mentorship:u_mentor:u_mentee:p_other:t_old:d1" },
+      { notebookKey: "mentorship:u_mentor:u_mentee:p1:t1:d2" },
+    ]);
+
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(vi.mocked(ensureMeetingNotebook).mock.calls[0][0].title).toBe("Eli Mentee with Mia Mentor (26F)");
+  });
+
+  it("only looks at live notebooks of this mentor and mentee", async () => {
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(m.page.findMany).toHaveBeenCalledWith({
+      where: { notebookKey: { startsWith: "mentorship:u_mentor:u_mentee:" }, archivedAt: null },
+      select: { notebookKey: true },
+    });
+  });
+
+  it("titles with the project when given one", () => {
+    expect(pairNotebookTitle("Eli Mentee", "Mia Mentor", "26F", "Connect Baltimore (pt. 2)")).toBe(
+      "Eli Mentee with Mia Mentor · Connect Baltimore (pt. 2) (26F)",
+    );
   });
 
   it("makes the term subfolder under the receiver, named by the pair's term code", async () => {

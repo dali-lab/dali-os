@@ -25,8 +25,23 @@ export function pairNotebookKey(pair: PairKey): string {
   return `mentorship:${pair.mentorId}:${pair.menteeId}:${pair.projectId}:${pair.termId}:${pair.domainId}`;
 }
 
-export function pairNotebookTitle(menteeName: string, mentorName: string, termCode: string): string {
-  return `${menteeName} with ${mentorName} (${termCode})`;
+export function pairNotebookTitle(menteeName: string, mentorName: string, termCode: string, projectName?: string): string {
+  return `${menteeName} with ${mentorName}${projectName ? ` · ${projectName}` : ""} (${termCode})`;
+}
+
+/** The project to name in the title: only when the pair already has a live notebook in this term for another project. */
+async function disambiguatingProject(input: PairKey): Promise<string | undefined> {
+  const others = await prisma.page.findMany({
+    where: { notebookKey: { startsWith: `mentorship:${input.mentorId}:${input.menteeId}:` }, archivedAt: null },
+    select: { notebookKey: true },
+  });
+  const sibling = others.some((o) => {
+    const [, , , projectId, termId] = (o.notebookKey ?? "").split(":");
+    return termId === input.termId && projectId !== input.projectId;
+  });
+  if (!sibling) return undefined;
+  const project = await prisma.project.findUnique({ where: { id: input.projectId }, select: { name: true } });
+  return project?.name;
 }
 
 export function weekTabTitle(weekOf: Date): string {
@@ -71,11 +86,12 @@ export async function ensurePairNotebook(input: PairKey & { actorId: string }): 
   });
   if (existing && existing.archivedAt === null) return { id: existing.id };
 
-  const [mentor, mentee, term, filing] = await Promise.all([
+  const [mentor, mentee, term, filing, projectName] = await Promise.all([
     prisma.user.findUnique({ where: { id: input.mentorId }, select: { firstName: true, lastName: true } }),
     prisma.user.findUnique({ where: { id: input.menteeId }, select: { firstName: true, lastName: true } }),
     prisma.term.findUnique({ where: { id: input.termId }, select: { code: true } }),
     resolveFilingFolder(singletonSlot("Mentorship", "MentorNotebooks"), input.actorId),
+    disambiguatingProject(input),
   ]);
 
   const termFolderId = filing.folderId && term ? await ensureSubfolder(filing.folderId, term.code, input.actorId) : filing.folderId;
@@ -86,6 +102,7 @@ export async function ensurePairNotebook(input: PairKey & { actorId: string }): 
       (mentee && fullName(mentee)) || "Unknown mentee",
       (mentor && fullName(mentor)) || "Unknown mentor",
       term?.code ?? "?",
+      projectName,
     ),
     createdById: input.actorId,
     workspaceType: "Lab",
