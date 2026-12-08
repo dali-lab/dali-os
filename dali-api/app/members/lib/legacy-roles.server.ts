@@ -241,8 +241,8 @@ export async function loadRolesView(userId: string): Promise<RolesView> {
       role: null,
       editable: false,
       sortKey: a.term.sortKey,
-      labels: [],
-      termKeys: new Map(),
+      labels: [] as string[],
+      termKeys: new Map<string, number>(),
     };
     row.termKeys.set(a.term.code, a.term.sortKey);
     row.sortKey = Math.min(row.sortKey, a.term.sortKey);
