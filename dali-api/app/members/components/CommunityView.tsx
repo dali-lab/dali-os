@@ -8,11 +8,11 @@ import { CommunityMap, type MapPlace } from "~/members/components/CommunityMap";
 import { EventPanel } from "~/members/components/EventPanel";
 import { HostEventModal } from "~/members/components/HostEventModal";
 import {
-  NO_PEOPLE_FILTERS,
   filterByBounds,
   filterEvents,
   filterPeople,
   groupByPlace,
+  peopleFiltersFromSearch,
   placesLabel,
   sortPeople,
   type MapBounds,
@@ -96,7 +96,9 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<CommunityTab>("people");
   const [query, setQuery] = useState("");
-  const [peopleFilters, setPeopleFilters] = useState<PeopleFilters>(NO_PEOPLE_FILTERS);
+  const [peopleFilters, setPeopleFilters] = useState<PeopleFilters>(() =>
+    peopleFiltersFromSearch(params, filterOptions.projects.map((p) => p.id)),
+  );
   const [eventFilters, setEventFilters] = useState(DEFAULT_EVENT_FILTERS);
   const [sort, setSort] = useState<PeopleSort>("match");
   const [selection, setSelection] = useState<{ keys: string[]; name: string | null } | null>(null);

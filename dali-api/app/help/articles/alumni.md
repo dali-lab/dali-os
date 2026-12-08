@@ -30,9 +30,9 @@ Set **Based in** on your profile to appear on the map. Others see **Active today
 Alumni get one flat list in the sidebar, with no section switcher:
 
 - **Currently at DALI**, with links to projects, stories and the gallery
+- **Pixel lab**
 - **Map**
-- **Opportunities**, when your workspace has the Community area
-- **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
+- **Opportunities**, when your workspace has the Community area. Its side panel links to **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
 
 Alumni don't see Calendar, Email, Mentorship, Attendance, Education, Rooms or Drive in the sidebar. Alumni have no continuing education credit requirement, and they can't add documents or files to the lab Drive.
 

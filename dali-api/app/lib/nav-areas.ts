@@ -694,8 +694,8 @@ const ALUMNI_AREAS: NavArea[] = [
         label: "Opportunities",
         href: "/community/opportunities",
         icon: Lightbulb,
+        claims: [REFER_NAV_ITEM.href],
       },
-      REFER_NAV_ITEM,
     ],
   },
 ];
@@ -744,11 +744,10 @@ export function areasForViewer(
     }));
   }
   if (!r?.isAlumni) return areasFor(flags);
-  const hidden = new Set<string>();
-  if (!flags["refer-a-partner"]) hidden.add(REFER_NAV_ITEM.href);
+  if (flags["refer-a-partner"]) return ALUMNI_AREAS;
   return ALUMNI_AREAS.map((a) => ({
     ...a,
-    subtabs: a.subtabs.filter((t) => !hidden.has(t.href)),
+    subtabs: a.subtabs.map((t) => (t.claims ? { ...t, claims: t.claims.filter((c) => c !== REFER_NAV_ITEM.href) } : t)),
   }));
 }
 

@@ -4,6 +4,7 @@ import {
   QUEST_FIELDS,
   birthdayFromParts,
   choiceLabel,
+  confirmLabel,
   isRecordConfirmKey,
   nextQuestField,
   renderQuestion,
@@ -63,7 +64,7 @@ const COMPLETE_LINE = TIM_WRAP_UP;
 
 function scriptedLine(asked: QuestField, profile: QuestProfile, ctx: QuestionContext, doneLine?: string): string {
   const next = nextQuestField(profile);
-  if (next) return `${doneLine ?? asked.done}  ${renderQuestion(next, ctx)}`;
+  if (next) return `${doneLine ?? asked.done}  ${renderQuestion(next, ctx, profile)}`;
   return COMPLETE_LINE;
 }
 
@@ -117,7 +118,7 @@ async function chooseHistory(userId: string, value: Record<string, unknown>): Pr
       return {
         label,
         saved: "history",
-        doneLine: settled ? `that settles it, so I put ${settled} on every project` : undefined,
+        doneLine: settled ? `that settles it, so I put ${settled} on every project.` : undefined,
       };
     }
     return { label, saved: null, say: (c) => projectQuestion(c.rolesRound ?? null, "got it!") };
@@ -144,7 +145,7 @@ async function confirmRecord(userId: string, field: ChoiceFieldKey): Promise<Ste
   const { ctx } = await loadQuestState(userId);
   if (!ctx.record?.[field]) throw new BadRequestError("Nothing on record to confirm.");
   if (field === "currentLocation" && !ctx.placeOnRecord) throw new BadRequestError("Pick a city from the list.");
-  return { label: "yep", saved: field };
+  return { label: confirmLabel(ctx.record[field]), saved: field };
 }
 
 function dietaryItems(value: unknown): string[] {

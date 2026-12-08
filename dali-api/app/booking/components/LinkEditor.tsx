@@ -336,7 +336,7 @@ export function LinkEditor(props: LinkEditorProps) {
     <div className="flex min-h-0 flex-1 flex-col">
     <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,36rem)_minmax(0,1fr)]">
       <form
-        className="os-form flex min-h-0 flex-col gap-7 overflow-y-auto px-4 pb-0 pt-6 md:px-8"
+        className="os-form flex min-h-0 flex-col gap-7 overflow-y-auto px-4 pb-0 pt-6"
         onSubmit={(e) => {
           e.preventDefault();
           void save();
@@ -367,9 +367,14 @@ export function LinkEditor(props: LinkEditorProps) {
                 )}
               </div>
             </div>
-            <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="shrink-0 text-sm font-semibold text-os-accent hover:underline">
-              See bookings
-            </Link>
+            <div className="flex shrink-0 items-center gap-3">
+              <Link to={`${BOOKING_LINKS_PATH}?link=${link.id}#bookings`} className="text-sm font-semibold text-os-accent hover:underline">
+                See bookings
+              </Link>
+              <Button variant="ghost" size="sm" onClick={() => actions.setPaused(link.id, !paused)}>
+                {paused ? "Resume link" : "Pause link"}
+              </Button>
+            </div>
           </div>
         )}
 
@@ -403,7 +408,7 @@ export function LinkEditor(props: LinkEditorProps) {
         </Section>
 
         <Section title="Basics">
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <FormField
                 label="Title"
@@ -436,7 +441,7 @@ export function LinkEditor(props: LinkEditorProps) {
                       setFailure(null);
                       setDraft((d) => ({ ...d, slug: e.target.value.toLowerCase(), slugTouched: true }));
                     }}
-                    className="flex-1"
+                    className="flex-1 py-2 pr-3 text-[13px]"
                   />
                 </span>
               </label>
@@ -618,7 +623,7 @@ export function LinkEditor(props: LinkEditorProps) {
           />
         </Section>
 
-        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-os-container bg-os-bg px-4 py-3 md:-mx-8 md:px-8">
+        <div className="sticky bottom-0 -mx-4 mt-auto flex items-center gap-3 border-t border-os-container bg-os-bg px-4 py-3">
           {link ? (
             <>
               <Button variant="ghost" onClick={() => actions.requestDelete(link)} className="text-destructive hover:text-destructive">
@@ -627,9 +632,6 @@ export function LinkEditor(props: LinkEditorProps) {
               <span className="ml-auto text-sm text-os-grey" aria-live="polite">
                 {changes > 0 ? `${changes} unsaved ${changes === 1 ? "change" : "changes"}` : ""}
               </span>
-              <Button variant="ghost" onClick={() => actions.setPaused(link.id, !paused)}>
-                {paused ? "Resume link" : "Pause link"}
-              </Button>
               <Button type="submit" disabled={saving || changes === 0}>
                 Save changes
               </Button>

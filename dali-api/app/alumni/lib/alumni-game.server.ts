@@ -16,6 +16,7 @@ import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 import { loadRolesRound } from "~/members/lib/legacy-roles.server";
 import { titleCase } from "~/alumni/lib/alumni-onboarding";
+import { onboardingOpenTo } from "~/members/lib/open-to";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
@@ -98,12 +99,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     record: questRecord(questUser, work),
     placeOnRecord: user.currentLocationGeonameId != null,
     rolesRound,
-    openTo: {
-      coffeeChats: user.openToCoffeeChats,
-      resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
-      mentoring: user.openToMentoring,
-      speaking: user.openToSpeaking,
-    },
+    openTo: onboardingOpenTo(user),
     jobs: jobs.map((j) => ({
       company: j.company,
       startMonth: j.startDate ? j.startDate.toISOString().slice(0, 7) : "",
@@ -115,9 +111,10 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const [assignments, coreRows, leadRows, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
-      where: { userId, domainId: { not: LEGACY_DOMAIN_ID }, project: { kind: "Standard" } },
+      where: { userId, project: { kind: "Standard" } },
       select: {
         project: { select: { name: true } },
+        domainId: true,
         domain: { select: { displayName: true } },
         term: { select: { code: true, sortKey: true } },
       },
@@ -145,7 +142,10 @@ export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const rows = [
     ...assignments.map((a) => ({
       sortKey: a.term.sortKey,
-      line: `${a.term.code}: ${a.project.name} (${titleCase(a.domain.displayName)})`,
+      line:
+        a.domainId === LEGACY_DOMAIN_ID
+          ? `${a.term.code}: ${a.project.name}`
+          : `${a.term.code}: ${a.project.name} (${titleCase(a.domain.displayName)})`,
     })),
     ...coreRuns.map((r) => ({
       sortKey: r.first.sortKey,
@@ -172,6 +172,14 @@ export async function confirmQuestFields(userId: string, keys: readonly string[]
     where: { id: userId },
     data: { alumniConfirmedFields: { push: missing } },
   });
+}
+
+export async function unconfirmQuestFields(userId: string, keys: readonly string[]) {
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { alumniConfirmedFields: true } });
+  if (!row) return;
+  const kept = row.alumniConfirmedFields.filter((k) => !keys.includes(k));
+  if (kept.length === row.alumniConfirmedFields.length) return;
+  await prisma.user.update({ where: { id: userId }, data: { alumniConfirmedFields: { set: kept } } });
 }
 
 export async function confirmQuestField(userId: string, key: string) {

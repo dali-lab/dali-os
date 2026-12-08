@@ -159,4 +159,9 @@ describe("worthALookItems", () => {
     expect(items.map((i) => i.to)).toEqual(["/community/opportunities", "/community", "/community"]);
     expect(PIXEL_LAB_ITEM.to).toBe("/alumni/welcome");
   });
+
+  it("sends Similar alumni to the Map filtered to the named project", () => {
+    const items = worthALookItems({ connect: { title: "x", detail: "x" }, peers: { detail: "x", to: "/community?project=p1" } });
+    expect(items[2].to).toBe("/community?project=p1");
+  });
 });

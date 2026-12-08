@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import Timeline from "../Timeline";
-import type { TimelineEvent, TimelineTerm } from "../term-timeline";
+import type { ProjectPeer, TimelineEvent, TimelineTerm } from "../term-timeline";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,10 +33,10 @@ const base: TimelineEvent = {
 };
 const term: TimelineTerm = { index: 7, term: "26F", startLabel: "Sep 14", projects: { count: 14, oldProject: null } };
 
-function mount(events: TimelineEvent[], t: TimelineTerm | null = term) {
+function mount(events: TimelineEvent[], t: TimelineTerm | null = term, peers: ProjectPeer[] = []) {
   const Stub = createRoutesStub([
     { path: "/", Component: () =>
-        createElement(ToastProvider, null, createElement(Timeline, { events, term: t, tz: "America/New_York" })) },
+        createElement(ToastProvider, null, createElement(Timeline, { events, term: t, peers, tz: "America/New_York" })) },
   ]);
   host = document.createElement("div");
   document.body.append(host);
@@ -62,11 +62,33 @@ describe("Timeline", () => {
     expect(el.querySelector('a[href="/calendar/meeting/m1"]')).not.toBeNull();
   });
 
-  it("explains an empty list and links to hosting in Map", async () => {
+  it("explains an empty list and who can add to it", async () => {
     const el = mount([]);
     await act(async () => {});
-    expect(el.textContent).toContain("Nothing is coming up yet.");
-    expect(el.textContent).toContain("Host an event in Map");
+    expect(el.textContent).toContain("No alumni events on the calendar");
+    expect(el.textContent).toContain("Any alum can host one, like drinks in their city.");
+    const host = [...el.querySelectorAll("a")].find((a) => a.textContent === "Host an event");
+    expect(host?.getAttribute("href")).toBe("/community");
+    expect(el.textContent).not.toContain("Host an event in Map");
+  });
+
+  it("lists people from the alum's projects, same term first in the data, each linking to their profile", async () => {
+    const el = mount([], null, [
+      { id: "p1", name: "Grace Hopper", classYear: 2021, city: null, project: "Habitat Map", term: "22S", sameTerm: true },
+      { id: "p2", name: "Alan Turing", classYear: 2022, city: "New York", project: "Habitat Map", term: "23W", sameTerm: false },
+    ]);
+    await act(async () => {});
+    const section = el.querySelector('[aria-label="From your projects"]')!;
+    expect(section.textContent).toContain("Grace Hopper '21");
+    expect(section.textContent).toContain("With you on Habitat Map, 22S");
+    expect(section.textContent).toContain("Also on Habitat Map, 23W · New York");
+    expect(section.querySelector('a[href="/members/p2"]')).not.toBeNull();
+  });
+
+  it("shows no people section without peers", async () => {
+    const el = mount([], null);
+    await act(async () => {});
+    expect(el.querySelector('[aria-label="From your projects"]')).toBeNull();
   });
 
   it("draws ten term weeks with the current one marked", async () => {
