@@ -139,7 +139,7 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
         <span className="flex shrink-0 -space-x-1.5">
           {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
             <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-os-card">
-              <Avatar name={a.name} size="xs" />
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
             </span>
           ))}
         </span>
@@ -158,14 +158,20 @@ export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] })
         <ul className="mb-1 mt-0.5 flex flex-col">
           {attendees.map((a, i) => (
             <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-[13px]">
-              <Avatar name={a.name} size="xs" />
-              <span
-                className={`min-w-0 flex-1 truncate ${a.status === "Declined" ? "text-os-muted line-through" : "text-foreground"}`}
-              >
-                {a.name}
-                {a.optional && <span className="ml-1.5 text-[11px] text-os-grey">optional</span>}
-              </span>
-              <span className="flex shrink-0 items-center gap-1.5">
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
+              <Tooltip content={a.email && a.email !== a.name ? `${a.name} · ${a.email}` : a.name}>
+                <span
+                  data-testid="guest-name"
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    a.status === "Declined" ? "text-os-muted line-through" : "text-foreground",
+                  )}
+                >
+                  {a.name}
+                </span>
+              </Tooltip>
+              <span className="flex shrink-0 items-center justify-end gap-1.5">
+                {a.optional && <span className="text-[11px] text-os-grey">optional</span>}
                 {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
                 <GuestStatusIcon status={a.status} />
               </span>
@@ -515,15 +521,15 @@ export function EventDetailBody({
     )}
     {footer}
     {(organizerName || footerEnd) && (
-      <div className="mt-3.5 flex min-h-7 items-center justify-between gap-3 border-t border-os-container pt-2">
-        <span className="truncate text-xs text-os-muted">
-          {organizerName && (
-            <>
+      <div className="mt-3.5 border-t border-os-container pt-2">
+        {organizerName && (
+          <Tooltip content={organizerName}>
+            <p data-testid="event-organizer" className="line-clamp-2 text-xs text-os-muted [overflow-wrap:anywhere]">
               Organized by <span className="font-medium text-os-grey">{organizerName}</span>
-            </>
-          )}
-        </span>
-        {footerEnd}
+            </p>
+          </Tooltip>
+        )}
+        {footerEnd && <div className={cn("flex min-h-7 items-center justify-end", organizerName && "mt-1.5")}>{footerEnd}</div>}
       </div>
     )}
     </>

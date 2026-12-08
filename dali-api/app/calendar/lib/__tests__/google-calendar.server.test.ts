@@ -783,6 +783,18 @@ describe("patchGoogleCalendarEvent", () => {
     expect(body.conferenceData.createRequest.requestId).toMatch(/^dali-/);
   });
 
+  it("sends null for a cleared location or description, the text for a set one, and nothing for one left out", async () => {
+    mockValidToken();
+    const cleared = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "", description: "  " });
+    expect(JSON.parse(cleared.mock.calls[0][1].body as string)).toEqual({ location: null, description: null });
+
+    mockValidToken();
+    const set = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "Room 1" });
+    expect(JSON.parse(set.mock.calls[0][1].body as string)).toEqual({ location: "Room 1" });
+  });
+
   it("sends no conference fields on a plain patch", async () => {
     mockValidToken();
     const fetchMock = mockFetchOnce({});

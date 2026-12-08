@@ -9,6 +9,8 @@ const { db } = vi.hoisted(() => ({
   },
 }));
 
+const access = vi.hoisted(() => vi.fn());
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: access }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/display", () => ({
   fullName: (u: { firstName: string; lastName: string }) => `${u.firstName} ${u.lastName}`,
@@ -141,6 +143,28 @@ describe("loadAttendanceFeed", () => {
     setup([meeting("m1", [attendanceRow(hoursAgo(2))], { recurrenceRule })], [], ["m1"]);
     const { items } = await loadAttendanceFeed(viewer, {});
     expect(items[0]!.recurring).toBe(recurring);
+  });
+
+  it("flags a tracked meeting and whether the organizer can cancel it in Google", async () => {
+    const tracked = { googleEventOrigin: "Tracked", externalEventId: "evt1" };
+    setup([meeting("m1", [attendanceRow(hoursAgo(2))], tracked)], [], ["m1"]);
+    access.mockResolvedValue({ editable: true });
+    const yes = await loadAttendanceFeed({ userId: "organizer", core: false }, {});
+    expect(yes.items[0]).toMatchObject({ tracked: true, savesToGoogle: true });
+
+    access.mockResolvedValue({ editable: false, message: "no" });
+    const no = await loadAttendanceFeed({ userId: "organizer", core: false }, {});
+    expect(no.items[0]).toMatchObject({ tracked: true, savesToGoogle: false });
+  });
+
+  it("never asks Google about a meeting DALI OS created or one the viewer cannot edit", async () => {
+    access.mockClear();
+    setup([meeting("m1", [attendanceRow(hoursAgo(2))], { googleEventOrigin: "Created", externalEventId: "evt1" })], [], ["m1"]);
+    const created = await loadAttendanceFeed({ userId: "organizer", core: false }, {});
+    expect(created.items[0]).toMatchObject({ tracked: false, savesToGoogle: false });
+    setup([meeting("m1", [attendanceRow(hoursAgo(2))], { googleEventOrigin: "Tracked", externalEventId: "evt1" })], [], ["m1"]);
+    await loadAttendanceFeed(viewer, {});
+    expect(access).not.toHaveBeenCalled();
   });
 
   it("withholds absence notes from a viewer who cannot manage the event", async () => {

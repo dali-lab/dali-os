@@ -20,6 +20,8 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     status: "confirmed",
     updated: "2026-10-01T00:00:00.000Z",
     summary: "Weekly sync",
+    location: null,
+    description: null,
     recurrence: [`RRULE:${WEEKLY}`],
     recurringEventId: null,
     start: START,
@@ -260,6 +262,95 @@ describe("applyGoogleReconcile", () => {
     const row = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
     expect(row.title).toBe("Weekly sync");
     expect(await prisma.meetingException.count({ where: { scheduledMeetingId: meeting.id } })).toBe(0);
+  });
+});
+
+describe("folding a continuation back into its parent", () => {
+  const TRUNCATED = "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z";
+  const OCT20 = new Date("2026-10-20T14:00:00Z");
+  const OCT27 = new Date("2026-10-27T14:00:00Z");
+
+  async function setup() {
+    const { organizer, meeting } = await makeMeeting({ recurrenceRule: TRUNCATED, googleEventOrigin: "Created" });
+    const child = await prisma.scheduledMeeting.create({
+      data: {
+        organizerId: organizer.id,
+        title: "Weekly sync",
+        durationMinutes: 60,
+        scopeType: "UserList",
+        participantUserIds: [],
+        ownerCalendarEmail: "lead@example.edu",
+        selectedAt: OCT20,
+        status: "Confirmed",
+        recurrenceRule: WEEKLY,
+        externalEventId: "evt1_R20261020T140000",
+        continuesFromId: meeting.id,
+        googleEventOrigin: "Created",
+      },
+    });
+    for (const occurrenceStart of [OCT20, OCT27]) {
+      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: child.id, userId: organizer.id, occurrenceStart } });
+      await prisma.page.create({
+        data: { workspaceType: "Lab", createdById: organizer.id, title: "Note", meetingNoteId: child.id, meetingOccurrenceStart: occurrenceStart },
+      });
+    }
+    const childCtx = (over: Partial<NonNullable<PlanContext["children"]>[number]> = {}) => ({
+      id: child.id,
+      externalEventId: child.externalEventId,
+      selectedAt: OCT20,
+      durationMinutes: 60,
+      recurrenceRule: WEEKLY,
+      googleGone: true,
+      hasLiveChild: false,
+      keys: [OCT20.getTime(), OCT27.getTime()],
+      ...over,
+    });
+    return { organizer, meeting, child, childCtx };
+  }
+
+  it("moves the keys to the parent, re-extends its rule, cancels the continuation as Folded and keeps the notes", async () => {
+    const { meeting, child, childCtx } = await setup();
+
+    const out = await apply(meeting.id, read(view()), ctx({ children: [childCtx()], ownKeys: new Set() }));
+
+    expect(out?.changes.map((c) => c.kind)).toContain("fold");
+    expect(await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: child.id } })).toMatchObject({ status: "Cancelled", cancelReason: "Folded" });
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).recurrenceRule).toBe(WEEKLY);
+    expect((await prisma.meetingAttendance.findMany({ where: { scheduledMeetingId: meeting.id }, orderBy: { occurrenceStart: "asc" } })).map((a) => a.occurrenceStart)).toEqual([OCT20, OCT27]);
+    expect(await prisma.meetingAttendance.count({ where: { scheduledMeetingId: child.id } })).toBe(0);
+    const pages = await prisma.page.findMany({ where: { meetingNoteId: meeting.id } });
+    expect(pages).toHaveLength(2);
+    expect(await prisma.page.count({ where: { title: "Note" } })).toBe(2);
+    expect(out?.holdMoves).toHaveLength(1);
+    expect(out?.holdMoves[0]).toMatchObject({ sourceEventId: "evt1_R20261020T140000", continuationEventId: "evt1" });
+  });
+
+  it("undoes a time shift on the way back", async () => {
+    const { organizer, meeting, child, childCtx } = await setup();
+    await prisma.meetingAttendance.deleteMany({ where: { scheduledMeetingId: child.id } });
+    const shifted = [OCT20, OCT27].map((d) => new Date(d.getTime() + 3_600_000));
+    for (const occurrenceStart of shifted) await prisma.meetingAttendance.create({ data: { scheduledMeetingId: child.id, userId: organizer.id, occurrenceStart } });
+    await prisma.scheduledMeeting.update({ where: { id: child.id }, data: { selectedAt: shifted[0]! } });
+
+    await apply(meeting.id, read(view()), ctx({ children: [childCtx({ selectedAt: shifted[0]!, keys: shifted.map((d) => d.getTime()) })], ownKeys: new Set() }));
+
+    expect((await prisma.meetingAttendance.findMany({ where: { scheduledMeetingId: meeting.id }, orderBy: { occurrenceStart: "asc" } })).map((a) => a.occurrenceStart)).toEqual([OCT20, OCT27]);
+  });
+
+  it("leaves everything alone and flags it when a key would collide", async () => {
+    const { meeting, child, childCtx } = await setup();
+
+    const out = await apply(meeting.id, read(view()), ctx({ children: [childCtx()], ownKeys: new Set([OCT27.getTime()]) }));
+
+    expect(out?.skipped).toContain("fold_collision");
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: child.id } })).status).toBe("Confirmed");
+    expect(await prisma.meetingAttendance.count({ where: { scheduledMeetingId: child.id } })).toBe(2);
+  });
+
+  it("does not fold a continuation that Google still has", async () => {
+    const { meeting, child, childCtx } = await setup();
+    await apply(meeting.id, read(view()), ctx({ children: [childCtx({ googleGone: false })], ownKeys: new Set() }));
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: child.id } })).status).toBe("Confirmed");
   });
 });
 

@@ -64,3 +64,53 @@ describe("EventGuestList", () => {
     expect(rows[3].textContent).toContain("optional");
   });
 });
+
+const LONG_EMAIL = "ada.lovelace.the.analytical.engine@dartmouth.edu";
+
+function showTooltip(el: Element) {
+  act(() => {
+    el.dispatchEvent(new FocusEvent("focus"));
+    el.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+  });
+  return document.body.querySelector("[role='tooltip']")?.textContent ?? null;
+}
+
+describe("EventGuestList people", () => {
+  it("draws a member's photo in the collapsed stack and the expanded list, and initials for others", () => {
+    mount([
+      { name: "Ada Lovelace", status: "Accepted", photoUrl: "https://img.test/ada.jpg" },
+      { name: "Bo Diddley", status: "Pending" },
+    ]);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://img.test/ada.jpg");
+    act(() => toggle().click());
+    expect(container.querySelectorAll("li img")).toHaveLength(1);
+    expect(container.querySelector("li")?.textContent).toContain("Ada Lovelace");
+  });
+
+  it("truncates an email-only guest on one line and shows the full address in a tooltip", () => {
+    mount([{ name: LONG_EMAIL, email: LONG_EMAIL, status: "Pending" }]);
+    act(() => toggle().click());
+    const name = container.querySelector<HTMLElement>('[data-testid="guest-name"]')!;
+    expect(name.textContent).toBe(LONG_EMAIL);
+    expect(name.className).toContain("truncate");
+    expect(name.className).toContain("min-w-0");
+    expect(showTooltip(name)).toBe(LONG_EMAIL);
+  });
+
+  it("shows a member's address next to their name in the tooltip", () => {
+    mount([{ name: "Ada Lovelace", email: "ada@example.edu", status: "Accepted" }]);
+    act(() => toggle().click());
+    expect(showTooltip(container.querySelector('[data-testid="guest-name"]')!)).toBe("Ada Lovelace · ada@example.edu");
+  });
+
+  it("keeps the labels and status icon in a slot that never shrinks, so a long name can't push them off", () => {
+    mount([{ name: LONG_EMAIL, email: LONG_EMAIL, status: "Accepted", organizer: true, optional: true }]);
+    act(() => toggle().click());
+    const row = container.querySelector("li")!;
+    const slot = row.querySelector('[role="img"]')!.parentElement!;
+    expect(slot.className).toContain("shrink-0");
+    expect(slot.textContent).toContain("optional");
+    expect(slot.textContent).toContain("organizer");
+  });
+});

@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
   userAvailabilitySettings: { findUnique: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findMany: vi.fn() },
+  userEmail: { findMany: vi.fn() },
   workingHoursDay: { findMany: vi.fn() },
   userCalendarLink: { findMany: vi.fn() },
   memberClass: { findMany: vi.fn() },
@@ -294,6 +295,59 @@ describe("loadCalendarData window and cookies", () => {
 
     expect(d.defaultEventDurationMin).toBe(60);
     expect(d.defaultEventDest).toBeNull();
+  });
+});
+
+describe("loadCalendarData guests", () => {
+  const guestEvent: Record<string, any> = event({
+    organizerName: "ada.lovelace@dartmouth.edu",
+    organizerEmail: "ada.lovelace@dartmouth.edu",
+    attendees: [
+      { name: "ada.lovelace@dartmouth.edu", email: "ada.lovelace@dartmouth.edu", responseStatus: "accepted", organizer: true },
+      { name: "Bo Diddley", email: "bo@example.com", responseStatus: "needsAction" },
+      { name: "cy@example.com", email: "cy@example.com", responseStatus: "tentative" },
+    ],
+  });
+
+  beforeEach(() => {
+    prisma.user.findMany.mockResolvedValue([
+      {
+        id: "m1",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        photoUrl: "https://img.test/ada.jpg",
+        daliEmail: null,
+        dartmouthEmail: "ada.lovelace@dartmouth.edu",
+        personalEmail: null,
+        email: "ada.lovelace@dartmouth.edu",
+      },
+    ]);
+    prisma.userEmail.findMany.mockResolvedValue([]);
+  });
+
+  it("names and pictures member guests and the organizer, and leaves non-members alone", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    const data = await run();
+    const [first] = data.externalEvents;
+    expect(first.organizerName).toBe("Ada Lovelace");
+    expect(first.attendees).toEqual([
+      expect.objectContaining({ name: "Ada Lovelace", photoUrl: "https://img.test/ada.jpg", email: "ada.lovelace@dartmouth.edu", organizer: true }),
+      expect.objectContaining({ name: "Bo Diddley", email: "bo@example.com", status: "Pending" }),
+      expect.objectContaining({ name: "cy@example.com", email: "cy@example.com", status: "Tentative" }),
+    ]);
+    expect(first.attendees[1]).not.toHaveProperty("photoUrl");
+  });
+
+  it("looks members up once for the whole window, not once per event", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    await run();
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.userEmail.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not query members when no event has guests", async () => {
+    await run();
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 });
 

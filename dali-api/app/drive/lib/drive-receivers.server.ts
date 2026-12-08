@@ -447,3 +447,43 @@ async function ensureProjectMeetingsReceiver(projectId: string, createdById: str
     return folder.id;
   });
 }
+
+/** A plain subfolder of `parentId` with the given title, made on first use. It sets no
+ *  access of its own, so it takes whatever the parent gives. */
+export async function ensureSubfolder(parentId: string, title: string, createdById: string): Promise<string> {
+  return withEvents(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subfolder:${parentId}:${title}`}))`;
+    const existing = await tx.page.findFirst({
+      where: { parentPageId: parentId, kind: "Folder", title, archivedAt: null, folderType: null },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+    const parent = await tx.page.findUniqueOrThrow({
+      where: { id: parentId },
+      select: { workspaceType: true, workspaceId: true },
+    });
+    const last = await tx.page.findFirst({
+      where: { parentPageId: parentId, archivedAt: null },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const folder = await createPage(
+      {
+        data: {
+          workspaceType: parent.workspaceType,
+          workspaceId: parent.workspaceId,
+          parentPageId: parentId,
+          title,
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          linkAccess: "Inherit",
+        },
+        actor: SYSTEM,
+      },
+      tx,
+    );
+    return folder.id;
+  });
+}

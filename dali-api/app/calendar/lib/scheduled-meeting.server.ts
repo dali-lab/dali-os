@@ -37,6 +37,9 @@ import {
 import { cancelTrackedMeeting, updateTrackedMeeting } from "~/calendar/lib/tracked-edit-write.server";
 import { trackedBlockedMessage } from "~/calendar/lib/tracked-edit.server";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
+import { planSeriesCut } from "~/calendar/lib/series-cut";
+import { splitSeriesInGoogle, type GoogleSplit } from "~/calendar/lib/series-cut.server";
+import { moveHoldsAfterCommit, type HoldMove } from "~/rooms/lib/continuation-holds.server";
 import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 import { adoptionFor, type AdoptWrite } from "~/calendar/lib/google-reconcile-plan";
 import { createContinuationRow, meetingSelect } from "~/calendar/lib/google-reconcile-apply.server";
@@ -1037,20 +1040,60 @@ async function updateScheduledMeetingImpl(
       ...meeting.participantUserIds.filter((id) => !keptIds.has(id) && id !== meeting.organizerId),
     ]),
   ];
-  const seedKey = seedOccurrence(input.recurrenceRule ?? null, seriesStart, meeting.createdAt, now);
+  const seriesCut = planSeriesCut({
+    rule: meeting.recurrenceRule,
+    selectedAt: meeting.selectedAt,
+    newRule: input.recurrenceRule ?? null,
+    seriesStart,
+    durationMinutes: meeting.durationMinutes,
+    newDurationMinutes: input.durationMinutes,
+    now,
+  });
+  const seedKey = seriesCut
+    ? seedOccurrence(seriesCut.continuedRule, seriesCut.newFirst, meeting.createdAt, now)
+    : seedOccurrence(input.recurrenceRule ?? null, seriesStart, meeting.createdAt, now);
 
+  let googleSplit: GoogleSplit | null = null;
+  if (seriesCut && meeting.externalEventId && meeting.organizerCalendarLinkId) {
+    const organizerUser = await prisma.user.findUnique({ where: { id: meeting.organizerId }, select: { timeZone: true } });
+    const split = await splitSeriesInGoogle({
+      meeting: {
+        externalEventId: meeting.externalEventId,
+        organizerCalendarLinkId: meeting.organizerCalendarLinkId,
+        organizerCalendarId: meeting.organizerCalendarId,
+        recurrenceRule: meeting.recurrenceRule!,
+        videoProvider: meeting.videoProvider,
+      },
+      cut: seriesCut,
+      title: input.title,
+      durationMinutes: input.durationMinutes,
+      location: input.location !== undefined ? input.location.trim() : undefined,
+      description: input.description !== undefined ? input.description.trim() : undefined,
+      attendees: await googleAttendeesFor(participantUserIds, guestEmails),
+      timeZone: resolveUserTimeZone(organizerUser),
+    });
+    if (!split.ok) return { ok: false, error: split.error, status: 502 };
+    googleSplit = split.split;
+  }
+
+  let continuationId: string | null = null;
+  let holdMove: HoldMove | null = null;
   const updated = await withEvents(async (tx) => {
     const row = await tx.scheduledMeeting.update({
       where: { id: meetingId },
       data: {
         title: input.title,
-        durationMinutes: input.durationMinutes,
         scopeType: input.scope.type,
         scopeId,
         participantUserIds,
         guestEmails,
-        recurrenceRule: input.recurrenceRule ?? null,
-        selectedAt: seriesStart,
+        ...(seriesCut
+          ? {}
+          : {
+              durationMinutes: input.durationMinutes,
+              recurrenceRule: input.recurrenceRule ?? null,
+              selectedAt: seriesStart,
+            }),
         status: startDate ? "Confirmed" : "Searching",
         ...(input.location !== undefined ? { location: input.location.trim() || null } : {}),
         ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
@@ -1060,29 +1103,66 @@ async function updateScheduledMeetingImpl(
     if (isOneOff(meeting) && startDate) {
       await tx.meetingException.deleteMany({ where: { scheduledMeetingId: meetingId } });
     }
-    await rekeyOccurrences(meetingId, { kind: "shift", ms: shiftMs }, tx);
+    if (seriesCut) {
+      const parent = await tx.scheduledMeeting.findUniqueOrThrow({ where: { id: meetingId }, select: meetingSelect });
+      const created = await createContinuationRow(tx, {
+        parentId: meetingId,
+        parent,
+        spec: {
+          externalEventId: googleSplit?.eventId ?? null,
+          iCalUID: googleSplit?.iCalUID ?? null,
+          selectedAt: seriesCut.newFirst,
+          durationMinutes: input.durationMinutes,
+          recurrenceRule: seriesCut.continuedRule,
+          title: input.title,
+          googleOrganizerEmail: meeting.googleOrganizerEmail,
+        },
+        cut: seriesCut.cut,
+        shiftMs: seriesCut.shiftMs,
+        parentRule: seriesCut.parentRule,
+        transferred: false,
+        fold: false,
+        now,
+        actor: memberActor(actorUserId),
+        ...(googleSplit?.meetUrl ? { overrides: { meetingUrl: googleSplit.meetUrl } } : {}),
+      });
+      continuationId = created.id;
+      holdMove = created.holdMove;
+    } else {
+      await rekeyOccurrences(meetingId, { kind: "shift", ms: shiftMs }, tx);
+    }
+    const rosterMeetingId = continuationId ?? meetingId;
     if (toAdd.length > 0 && seedKey) {
       await tx.meetingAttendance.createMany({
-        data: toAdd.map((userId) => ({ scheduledMeetingId: meetingId, occurrenceStart: seedKey, userId })),
+        data: toAdd.map((userId) => ({ scheduledMeetingId: rosterMeetingId, occurrenceStart: seedKey, userId })),
         skipDuplicates: true,
       });
     }
     if (toDeleteRows.length > 0) {
       await tx.meetingAttendance.deleteMany({
-        where: { scheduledMeetingId: meetingId, userId: { in: toDeleteRows }, occurrenceStart: { gte: now } },
+        where: { scheduledMeetingId: rosterMeetingId, userId: { in: toDeleteRows }, occurrenceStart: { gte: now } },
       });
     }
     await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
     return row;
   });
-  await syncMeetingShares(meetingId);
+  await Promise.all([syncMeetingShares(meetingId), ...(continuationId ? [syncMeetingShares(continuationId)] : [])]);
+  await moveHoldsAfterCommit([holdMove]);
+  if (seriesCut && googleSplit) {
+    await recordPushedSnapshot(meetingId, {
+      startIso: meeting.selectedAt?.toISOString() ?? null,
+      durationMinutes: meeting.durationMinutes,
+      rule: seriesCut.parentRule,
+      title: input.title,
+    }).catch(() => {});
+  }
 
   // Re-sync the Google event (title, time, guests, recurrence) when one exists.
   // Best-effort — the DALI-side edit already landed; a Google hiccup is surfaced
   // to the caller, not fatal. sendUpdates:"all" has Google email guests (added,
   // removed, and retained) about the change.
   let gcalError: string | null = null;
-  if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
+  if (meeting.externalEventId && meeting.organizerCalendarLinkId && !seriesCut) {
     try {
       const link = await prisma.userCalendarLink.findUnique({
         where: { id: meeting.organizerCalendarLinkId },
@@ -1182,7 +1262,8 @@ async function updateScheduledMeetingImpl(
     console.error(`meeting ${meetingId}: edit notify failed`, err);
   }
 
-  return { ok: true, meeting: updated, gcalError };
+  const result = continuationId ? await prisma.scheduledMeeting.findUnique({ where: { id: continuationId } }) : updated;
+  return { ok: true, meeting: result ?? updated, gcalError };
 }
 
 export type TrackExternalEventInput = {

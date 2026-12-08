@@ -75,7 +75,7 @@ beforeEach(() => {
 
 describe("createContinuationRow", () => {
   it("creates one row bound to the new event, sharing the parent's notebook, roster, scope, project and origin", async () => {
-    expect(await run()).toEqual({ id: "c1" });
+    expect(await run()).toMatchObject({ id: "c1" });
 
     expect(create).toHaveBeenCalledTimes(1);
     expect(create.mock.calls[0]![0].data).toMatchObject({

@@ -2,8 +2,9 @@ import type { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
 import { notesStayLine } from "~/calendar/lib/notes-audience";
+import { STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 
-export type CancelRequestBody = { scope: "this"; occurrenceStart: string } | null;
+export type CancelRequestBody = { scope: "this"; occurrenceStart: string } | { stopTracking: true } | null;
 
 export function attendanceCancelCopy(input: { title: string; recurring: boolean }): {
   title: string;
@@ -27,7 +28,12 @@ export function attendanceCancelCopy(input: { title: string; recurring: boolean 
   };
 }
 
-export function attendanceCancelBody(input: { recurring: boolean; occurrenceStart: string }): CancelRequestBody {
+export function attendanceCancelBody(input: {
+  recurring: boolean;
+  occurrenceStart: string;
+  stopTracking?: boolean;
+}): CancelRequestBody {
+  if (input.stopTracking) return { stopTracking: true };
   return input.recurring ? { scope: "this", occurrenceStart: input.occurrenceStart } : null;
 }
 
@@ -48,23 +54,33 @@ export function useCancelAttendanceEvent(
   fetcher: Pick<ReturnType<typeof useFetcher>, "submit">,
 ) {
   const dialog = useDialog();
-  return async function cancelEvent() {
-    const notes = await notesOf(event.meetingId);
+  return async function cancelEvent(opts?: { stopTracking?: boolean }) {
+    const stopTracking = opts?.stopTracking === true;
+    const notes = stopTracking ? null : await notesOf(event.meetingId);
     const copy = attendanceCancelCopy({ title: event.title, recurring: event.recurring });
-    const ok = await dialog.confirm({
-      title: copy.title,
-      description: notes ? (
-        <NotesConfirmBody body={copy.description} notes={[notesStayLine(notes.count, notes.path)]} />
-      ) : (
-        copy.description
-      ),
-      confirmLabel: copy.confirmLabel,
-      cancelLabel: copy.cancelLabel,
-      tone: "destructive",
-    });
+    const ok = await dialog.confirm(
+      stopTracking
+        ? {
+            title: `${STOP_TRACKING_LABEL} "${event.title}"?`,
+            description: STOP_TRACKING_DESCRIPTION,
+            confirmLabel: STOP_TRACKING_LABEL,
+            tone: "destructive",
+          }
+        : {
+            title: copy.title,
+            description: notes ? (
+              <NotesConfirmBody body={copy.description} notes={[notesStayLine(notes.count, notes.path)]} />
+            ) : (
+              copy.description
+            ),
+            confirmLabel: copy.confirmLabel,
+            cancelLabel: copy.cancelLabel,
+            tone: "destructive",
+          },
+    );
     if (!ok) return;
     const action = `/api/scheduled-meetings/${event.meetingId}/cancel`;
-    const body = attendanceCancelBody(event);
+    const body = attendanceCancelBody({ ...event, stopTracking });
     if (body) fetcher.submit(body, { method: "post", action, encType: "application/json" });
     else fetcher.submit(null, { method: "post", action });
   };

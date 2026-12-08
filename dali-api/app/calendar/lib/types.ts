@@ -78,6 +78,7 @@ export type UserOption = {
   firstName: string;
   lastName: string;
   daliEmail: string | null;
+  photoUrl?: string | null;
 };
 
 export type ProjectOption = { id: string; name: string };
@@ -178,6 +179,10 @@ export type EventAttendeeDTO = {
   status: RsvpStatus;
   organizer?: boolean;
   optional?: boolean;
+  /** The guest's address, when Google has one. */
+  email?: string;
+  /** Set when the guest is a DALI member; the name is then their full name. */
+  photoUrl?: string | null;
 };
 
 /** An outbound link on an event's detail popover. `kind` decides how it is

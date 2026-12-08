@@ -113,6 +113,7 @@ export const prisma = {
     deleteMany: vi.fn(),
   },
   intentToWork: {
+    findMany: vi.fn(),
     deleteMany: vi.fn(),
   },
   educationApplicationAnswer: {

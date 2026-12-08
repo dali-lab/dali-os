@@ -24,7 +24,7 @@ import type { DefaultNotebookResult } from "~/calendar/components/meeting-note";
 import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM, SERIES_UNSET_CONFIRM } from "~/calendar/lib/series-notebook";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
-import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
+import type { MentorPairOption, UserOption, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
@@ -63,7 +63,7 @@ export type EditContext = {
     savesToGoogle?: boolean;
   };
   options: {
-    users: { id: string; firstName: string; lastName: string; daliEmail: string | null }[];
+    users: UserOption[];
     groups: {
       id: string;
       name: string;

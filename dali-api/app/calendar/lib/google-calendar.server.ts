@@ -25,6 +25,7 @@ interface BusyEvent {
   /** Google Meet (or other conferencing) join URL, when the event has one. */
   meetingUrl?: string;
   organizerName?: string;
+  organizerEmail?: string;
 }
 
 /** One invitee on an external event, as shown in the detail popover. */
@@ -461,6 +462,7 @@ async function fetchEventsForCalendar(
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
     });
   }
   return out;
@@ -602,6 +604,7 @@ export interface CalendarEvent {
   location?: string;
   attendees?: EventAttendee[];
   organizerName?: string;
+  organizerEmail?: string;
   htmlLink?: string;
   meetingUrl?: string;
   recurringEventId?: string;
@@ -694,6 +697,7 @@ async function fetchAllEventsForCalendar(
         optional: a.optional,
       })),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       recurringEventId: (ev as { recurringEventId?: string }).recurringEventId,
@@ -972,8 +976,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
   summary?: string;
-  description?: string;
-  location?: string;
+  description?: string | null;
+  location?: string | null;
   startIso?: string;
   endIso?: string;
   allDay?: boolean;
@@ -994,8 +998,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   const timeZone = input.timeZone ?? APPLICATION_TZ;
   const body: Record<string, unknown> = {};
   if (input.summary !== undefined) body.summary = input.summary;
-  if (input.description !== undefined) body.description = input.description;
-  if (input.location !== undefined) body.location = input.location;
+  if (input.description !== undefined) body.description = input.description?.trim() ? input.description : null;
+  if (input.location !== undefined) body.location = input.location?.trim() ? input.location : null;
   if (input.startIso) body.start = input.allDay ? { date: input.startIso.slice(0, 10) } : { dateTime: input.startIso, timeZone };
   if (input.endIso) body.end = input.allDay ? { date: input.endIso.slice(0, 10) } : { dateTime: input.endIso, timeZone };
   if (input.attendees !== undefined) body.attendees = input.attendees;

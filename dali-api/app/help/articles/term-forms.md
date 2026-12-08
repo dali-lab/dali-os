@@ -4,7 +4,7 @@ summary: For Core and Admins, how to open, close and remind members about the in
 audience: [core, admin]
 flag: core-term-forms
 paths: [/core/term-forms, /core/term-forms/:slot, /core/agreements, /core/settings]
-keywords: [term forms, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, agreements, core settings]
+keywords: [term forms, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, intent vs bids, other bid forms, engineering bids, agreements, core settings]
 questions: ["How do I open a term form for members?","How do I see who has not responded?","How do I remind members to fill a form?"]
 ---
 
@@ -41,11 +41,19 @@ On a form's page, **Responded** shows the table, with search, domain and column 
 
 For a closed term, the totals come from who was expected when it closed. Terms closed before this page existed show how many responded, with no total.
 
+## Compare project bids with intent to work
+
+For project bids, **Missing** also includes anyone who said yes or unsure on intent to work for that term, even if they aren't on the active member list. Once anyone has answered intent to work for the term, the list starts on **Said yes**, the people who said they'll work this term and haven't bid. Switch to **Unsure**, **No intent response** or **Everyone** to see the rest. Under **Everyone**, each person shows what they answered.
+
+Below the list, a line names anyone who bid without saying yes, so you can check with them.
+
+If some projects collect bids on a separate form, such as an engineering bid form, choose **Other bid forms** in the page bar menu and pick it. Responses to those forms count as a bid for the term, so those people aren't listed as missing. You can't pick a form that's already a term form.
+
 ## Close, reopen and remind
 
 - **Close** stops new responses. Core can still add a response.
 - **Reopen** publishes it again with a new close date or none.
-- **Remind** (on the Missing tab) sends your message to everyone missing. You can send one reminder every 24 hours. It arrives as a notification, and by email or Slack for people who get those.
+- **Remind** (on the Missing tab) sends your message to everyone missing. On project bids it goes only to the group you're viewing, such as Said yes. You can send one reminder every 24 hours. It arrives as a notification, and by email or Slack for people who get those.
 
 ## Level up
 

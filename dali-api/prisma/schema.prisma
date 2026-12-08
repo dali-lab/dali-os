@@ -5936,6 +5936,8 @@ model StaffingCycleFormBinding {
   openedAt        DateTime?
   closedAt        DateTime?
   expectedUserIds String[]  @default([])
+  // Project bids only: other forms whose responses also count as a bid this term.
+  otherBidFormIds String[]  @default([])
 
   staffingCycle StaffingCycle @relation(fields: [staffingCycleId], references: [id], onDelete: Cascade)
   form          Form          @relation(fields: [formId], references: [id], onDelete: Cascade)

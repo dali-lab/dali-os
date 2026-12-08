@@ -196,6 +196,8 @@ export async function sendFormReminder(args: {
   message: string;
   request?: Request;
   now?: Date;
+  /** Narrows who is reminded, e.g. to one intent group on Project Bids. */
+  include?: (userId: string) => boolean;
 }): Promise<{ ok: true; sent: number } | Failure> {
   const now = args.now ?? new Date();
   const message = args.message.trim();
@@ -210,9 +212,11 @@ export async function sendFormReminder(args: {
   if (!form.published || !form.publicToken) {
     return { error: "This form isn't published, so a reminder would link to nothing.", status: 409 };
   }
-  const recipients = remindablePeople(tracked.people);
+  const recipients = remindablePeople(tracked.people).filter((p) => !args.include || args.include(p.userId));
   if (recipients.length === 0) {
-    return { error: "Everyone left dismissed the to-do, so there's nobody to remind.", status: 409 };
+    return args.include
+      ? { error: "Nobody in this group is left to remind.", status: 409 }
+      : { error: "Everyone left dismissed the to-do, so there's nobody to remind.", status: 409 };
   }
 
   const cutoff = new Date(now.getTime() - REMINDER_COOLDOWN_MS);

@@ -40,6 +40,7 @@ function binding(o: {
     openedAt: null,
     closedAt: o.closedAt ?? null,
     expectedUserIds: o.expected ?? [],
+    otherBidFormIds: [],
     columnMapping: o.mapping ?? null,
     staffingCycle: { term: o.term },
     form: {
@@ -55,13 +56,14 @@ function binding(o: {
 
 const subsFor = (map: Record<string, unknown[]>) =>
   db.formSubmission.findMany.mockImplementation(async ({ where }: any) => {
-    const cycle = where.staffingCycleId;
+    const cycle = where.staffingCycleId ?? where.OR[0].staffingCycleId;
     return map[typeof cycle === "string" ? cycle : cycle.in[0]] ?? [];
   });
 
 beforeEach(() => {
   vi.resetAllMocks();
   db.domainEligibility.findMany.mockResolvedValue([]);
+  db.intentToWork.findMany.mockResolvedValue([]);
   db.domain.findMany.mockImplementation(async ({ where }: any) => (where.id ? [{ id: "dom", displayName: "iOS" }] : []));
   db.user.findMany.mockResolvedValue([{ id: "ada" }, { id: "grace" }, { id: "alan" }]);
 });

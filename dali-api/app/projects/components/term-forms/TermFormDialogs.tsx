@@ -131,11 +131,12 @@ export type RemindDialogProps = {
   published: boolean;
   lastRemindedAt: string | null;
   names: string[];
+  intentGroup?: string;
   onClose: () => void;
   onDone: () => void;
 };
 
-export function RemindDialog({ slot, termId, formName, closesAt, published, lastRemindedAt, names, onClose, onDone }: RemindDialogProps) {
+export function RemindDialog({ slot, termId, formName, closesAt, published, lastRemindedAt, names, intentGroup, onClose, onDone }: RemindDialogProps) {
   const toast = useToast();
   const [message, setMessage] = useState(() => defaultReminderMessage(formName, closesAt ? new Date(closesAt) : null));
   const [pending, setPending] = useState(false);
@@ -147,7 +148,7 @@ export function RemindDialog({ slot, termId, formName, closesAt, published, last
   async function send() {
     setPending(true);
     setError(null);
-    const res = await postTermFormAction<{ sent?: number }>({ intent: "remind", slot, termId, message });
+    const res = await postTermFormAction<{ sent?: number }>({ intent: "remind", slot, termId, message, intentGroup });
     setPending(false);
     if (!res.ok) {
       setError(res.error);
