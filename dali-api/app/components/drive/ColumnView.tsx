@@ -198,7 +198,7 @@ export function ColumnItemRow({
               : "text-foreground hover:bg-os-hover"
       } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
     >
-      <ItemGlyphTip item={item} />
+      <ItemGlyphTip item={item} scopeId={scopeId} />
       <ItemTitle item={item} className="flex-1" />
       <ModifiedCaption item={item} />
       <BesideMark item={item} />

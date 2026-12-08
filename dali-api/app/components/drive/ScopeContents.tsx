@@ -292,7 +292,7 @@ export function ListRow({
       }`}
     >
       <span className="flex items-center gap-2 min-w-0">
-        <ItemGlyphTip item={item} />
+        <ItemGlyphTip item={item} scopeId={scopeId} />
         {spaces ? (
           <span className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2 min-w-0">{titleCluster}</span>
@@ -422,7 +422,7 @@ export function GridTile({
             </span>
           </Tooltip>
         )}
-      <ItemGlyphTip item={item} size="xl" />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="xl" />
       <ItemTitle item={item}>
         <Truncated
           text={item.title || "Untitled"}
@@ -518,7 +518,7 @@ export function FolderCard({
           onTogglePartnerVisible={onTogglePartnerVisible}
         />
       </div>
-      <ItemGlyphTip item={item} size="lg" />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="lg" />
       <div className="flex min-w-0 flex-col gap-1">
         <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">

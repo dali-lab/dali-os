@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { entryDisabledReason, menuEntries } from "~/components/drive/item-menu";
+import { canRenameInPlace, entryDisabledReason, menuEntries } from "~/components/drive/item-menu";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
 const at = new Date("2026-01-01T00:00:00Z");
@@ -125,5 +125,17 @@ describe("menuEntries: Copy to", () => {
     expect(menuEntries(item("doc", { isNotebook: true }), withCopy)).not.toContain("copy");
     for (const type of ["form", "agreement", "rubric"]) expect(menuEntries(item(type), withCopy)).not.toContain("copy");
     expect(menuEntries(item("folder", { system: true }), withCopy)).toEqual(["open"]);
+  });
+});
+
+describe("canRenameInPlace", () => {
+  const can = (edit: boolean) => ({ edit, organize: edit, delete: edit, share: edit });
+  it("never renames a project or course row, even for someone who can file into it", () => {
+    expect(canRenameInPlace(item("folder", { system: true, can: can(true) }))).toBe(false);
+  });
+  it("renames a folder or document the viewer can edit, and nothing they cannot", () => {
+    expect(canRenameInPlace(item("folder", { can: can(true) }))).toBe(true);
+    expect(canRenameInPlace(item("doc", { can: can(true) }))).toBe(true);
+    expect(canRenameInPlace(item("doc", { can: can(false) }))).toBe(false);
   });
 });

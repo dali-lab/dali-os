@@ -117,8 +117,9 @@ export function whoCanSeeLabel(
   return { text: base, limited: false };
 }
 
-export function isSpaceRow(item: { type: string; system?: boolean; parentFolderId?: string | null }, space?: SpaceKind): boolean {
-  return (space === "project" || space === "course") && item.type === "folder" && item.system === true && item.parentFolderId === null;
+export function spaceRowName(item: { type: string; system?: boolean; parentFolderId?: string | null }, space?: SpaceKind): "Project" | "Course" | null {
+  if (item.type !== "folder" || item.system !== true || item.parentFolderId !== null) return null;
+  return space === "project" ? "Project" : space === "course" ? "Course" : null;
 }
 
 export function itemSecondLine(
@@ -128,7 +129,7 @@ export function itemSecondLine(
 ): string {
   if (item.type === "folder") {
     const n = item.itemCount ?? 0;
-    const kind = isSpaceRow(item, space) ? (space === "course" ? "Course" : "Project") : "Folder";
+    const kind = spaceRowName(item, space) ?? "Folder";
     return `${kind} · ${n} ${n === 1 ? "item" : "items"}`;
   }
   if (item.type === "file") {

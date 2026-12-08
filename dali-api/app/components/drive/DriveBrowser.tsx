@@ -59,6 +59,7 @@ import { itemIcon } from "./item-icons";
 import { RenameContext, type RenameState } from "./inline-rename";
 import { useContentSearch } from "./use-content-search";
 import { canDo } from "~/drive/lib/item-can";
+import { canRenameInPlace } from "~/components/drive/item-menu";
 import type { RowHandlers, RowActions } from "./row-types";
 import { TextInput } from "~/components/ui/TextInput";
 export type { RowHandlers, RowActions } from "./row-types";
@@ -248,7 +249,7 @@ export function DriveBrowser({
     return {
       ...base,
       onRename: (item: DriveItem) => {
-        if (!canDo(item, "edit")) return;
+        if (!canRenameInPlace(item)) return;
         if (base.onRenameTo) setRenaming({ id: item.id, scopeId });
         else base.onRename(item);
       },
@@ -567,7 +568,7 @@ export function DriveBrowser({
     const onName = (e.target as Element).closest("[data-item-title]") !== null;
     if (entry && onName && clickTrail.current.id === id && clickTrail.current.wasSoleSelection) {
       const actions = getInternalScopeActions(entry.scopeId);
-      if (actions.onRenameTo && canDo(entry.item, "edit")) {
+      if (actions.onRenameTo && canRenameInPlace(entry.item)) {
         actions.onRename(entry.item);
         return;
       }
