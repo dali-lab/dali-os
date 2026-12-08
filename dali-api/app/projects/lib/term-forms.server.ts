@@ -132,15 +132,18 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
 /** The binding currently receiving fills for a slot: the newest whose pinned
  *  version is the form's latest (or unpinned). */
 export function pickCollecting(bindings: BindingRecord[], slot: string): BindingRecord | null {
-  return (
-    bindings
-      .filter(
-        (b) =>
-          b.slot === slot &&
-          (b.formVersionId == null || b.latestVersionId == null || b.formVersionId === b.latestVersionId),
-      )
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null
-  );
+  const byForm = new Map<string, BindingRecord[]>();
+  for (const b of bindings) {
+    if (b.slot === slot) byForm.set(b.formId, [...(byForm.get(b.formId) ?? []), b]);
+  }
+  const candidates = [...byForm.values()].flatMap((group) => {
+    const current = group.filter(
+      (b) => b.formVersionId == null || b.latestVersionId == null || b.formVersionId === b.latestVersionId,
+    );
+    // Editing a bound form makes versions no binding pins; fills then go to its latest term's binding.
+    return current.length > 0 ? current : [group.sort((a, b) => b.term.sortKey - a.term.sortKey)[0]];
+  });
+  return candidates.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null;
 }
 
 export function bindingState(b: BindingRecord, collecting: boolean, now: Date): TermFormState {
