@@ -29,6 +29,11 @@ vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileAfterResponse: vi.fn() }));
+vi.mock("~/calendar/lib/calendar-external.server", async (orig) => {
+  const actual = await orig<typeof import("~/calendar/lib/calendar-external.server")>();
+  return { ...actual, meetingsForExternalEvents: vi.fn(actual.meetingsForExternalEvents) };
+});
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchCalendarEvents: vi.fn(),
   getValidAccessTokenForLink: vi.fn(),
@@ -41,6 +46,8 @@ import { isLabMemberOrAlum, currentTerm, getUserRoleInstances, canViewForms, isC
 import { resolveTermFilter } from "~/lib/terms";
 import { fetchCalendarEvents, getValidAccessTokenForLink, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { invalidateExternalCache } from "~/calendar/lib/external-cache.server";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
+import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
@@ -141,6 +148,12 @@ describe("loadCalendarData", () => {
     expect(getUserRoleInstances).toHaveBeenCalledWith(USER, "t1", request);
     expect(data.repeatTerms).toEqual([{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]);
     expect(getUserRoles).not.toHaveBeenCalled();
+  });
+
+  it("hands the meetings behind the visible events to the Google reconcile, to run after the response", async () => {
+    vi.mocked(meetingsForExternalEvents).mockResolvedValueOnce(new Map([["ev1", { meetingId: "m7" }]]) as never);
+    await run();
+    expect(reconcileAfterResponse).toHaveBeenCalledWith(["m7"]);
   });
 
   it("reports a Google failure as ingestionError and still returns the rest of the page", async () => {

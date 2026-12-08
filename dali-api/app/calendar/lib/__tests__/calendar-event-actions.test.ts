@@ -106,8 +106,10 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
   truncateEventRoomBookings: vi.fn(),
 }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { deleteTimeEntriesWhere, updateTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { requireAuth } from "~/lib/auth";
 import { resolveRoleRef } from "~/lib/roles";
@@ -428,6 +430,35 @@ describe("event-delete", () => {
       expect(res!.status).toBe(409);
       expect(cancelScheduledMeeting).not.toHaveBeenCalled();
       expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    describe("on a tracked meeting", () => {
+      it("stops tracking when the viewer can't edit in Google", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: "blocked" });
+
+        await post({ ...del, scope: "all" });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).not.toHaveProperty("inGoogle");
+      });
+
+      it("cancels in Google when the viewer can edit there", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+        await post({ ...del, scope: "this", recurringEventId: "master", originalStartIso: START });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ scope: "this", inGoogle: true });
+      });
+
+      it("stops tracking, not Google, when the viewer asks for it even if they can edit", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+        await post({ ...del, scope: "all", stopTracking: "1" });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).not.toHaveProperty("inGoogle");
+      });
     });
 
     it("works without any calendar destination", async () => {
@@ -891,15 +922,57 @@ describe("event-update on a DALI meeting (composer)", () => {
   });
 
   describe("when Google owns the event", () => {
-    it("rejects an edit of a tracked meeting with a 409 and writes nothing", async () => {
+    const BLOCKED = "Time, title and guests come from another Google Calendar.";
+    const noAccess = () => vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: BLOCKED });
+    const access = () =>
+      vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+    it("rejects an edit of a tracked meeting the viewer can't edit in Google with a 409 and writes nothing", async () => {
       meetingRow({ googleEventOrigin: "Tracked" });
+      noAccess();
 
       const res = await post({ ...edit, scope: "following", recurringEventId: "master", originalStartIso: START });
 
       expect(res!.status).toBe(409);
-      expect(await res!.json()).toEqual({ error: "This event belongs to another Google Calendar. Change it there." });
+      expect(await res!.json()).toEqual({ error: BLOCKED });
+      expect(trackedEditAccess).toHaveBeenCalledWith("m1", "u1");
       expect(updateScheduledMeeting).not.toHaveBeenCalled();
       expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("hands a tracked edit to the update path when the viewer's Google account can edit", async () => {
+      meetingRow({ googleEventOrigin: "Tracked" });
+      access();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: true, meeting: {}, gcalError: null } as never);
+
+      expect(await post({ ...edit, scope: "this", recurringEventId: "master", originalStartIso: START })).toBeNull();
+
+      expect(updateScheduledMeeting).toHaveBeenCalledWith(
+        "m1",
+        "u1",
+        expect.objectContaining({ editScope: "this", occurrenceStart: START, occurrenceEventId: "ev1" }),
+      );
+      expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("returns the update path's 409 when Google refuses a tracked edit", async () => {
+      meetingRow({ googleEventOrigin: "Tracked" });
+      access();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: false, error: BLOCKED, status: 409 });
+
+      const res = await post(edit);
+
+      expect(res!.status).toBe(409);
+      expect(await res!.json()).toEqual({ error: BLOCKED });
+    });
+
+    it("never checks Google access for a meeting DALI created", async () => {
+      meetingRow();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: true, meeting: {}, gcalError: null } as never);
+
+      await post(edit);
+
+      expect(trackedEditAccess).not.toHaveBeenCalled();
     });
 
     it("rejects an edit that only matches by the _R base id, without a raw Google patch", async () => {

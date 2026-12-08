@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import { Link, useFetcher, useFetchers, useLoaderData } from "react-router";
 import QRCode from "qrcode";
 import {
@@ -34,7 +35,7 @@ import { useToast } from "~/components/ui/toast";
 import { fullName } from "~/lib/display";
 import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
 import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
-import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { Tooltip } from "~/components/ui/floating";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
@@ -87,6 +88,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const portalRedirect = await redirectNonMemberToPortal(auth, request);
   if (portalRedirect) return portalRedirect;
+
+  await reconcileForPageLoad(params.id);
 
   const [roles, meeting] = await Promise.all([
     getUserRoles(auth.user.sub, request),
@@ -214,6 +217,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // meeting's doc), and the same authority attachMeetingNote re-checks.
   const canAddNote = isOrganizerOrCore && !cancelled;
   const canEdit = canAddNote;
+  const trackedAccess = canEdit && !ownsGoogleEvent(meeting) ? await trackedEditAccess(meeting.id, auth.user.sub) : null;
   const canStartNote =
     !cancelled &&
     (canAddNote ||
@@ -323,7 +327,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Narrower than canManage: editing the event is the organizer's or Core's
     // call, as updateScheduledMeeting enforces.
     canInvite: canEdit,
-    editLockedReason: ownsGoogleEvent(meeting) ? null : trackedEditBlockedMessage(),
+    editLockedReason: trackedAccess && !trackedAccess.editable ? trackedAccess.message : null,
+    savesToGoogle: trackedAccess?.editable === true,
     ipadScan,
     selfCheckIn,
     // Switching an existing meeting to self check-in is the same authority as

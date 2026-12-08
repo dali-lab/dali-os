@@ -618,6 +618,7 @@ export default [
   route("api/scheduled-meetings", "calendar/routes/api.scheduled-meetings.ts"),
   route("api/scheduled-meetings/:id/update", "calendar/routes/api.scheduled-meetings.$id.update.ts"),
   route("api/scheduled-meetings/:id/edit-context", "calendar/routes/api.scheduled-meetings.$id.edit-context.ts"),
+  route("api/scheduled-meetings/:id/edit-access", "calendar/routes/api.scheduled-meetings.$id.edit-access.ts"),
   route("api/scheduled-meetings/:id/attendees", "calendar/routes/api.scheduled-meetings.$id.attendees.ts"),
   route("api/scheduled-meetings/:id/cancel", "calendar/routes/api.scheduled-meetings.$id.cancel.ts"),
   route("api/scheduled-meetings/:id/notes", "calendar/routes/api.scheduled-meetings.$id.notes.ts"),

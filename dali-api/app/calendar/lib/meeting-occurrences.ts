@@ -267,6 +267,52 @@ export function matchMeetingForEvent<M>(
   return null;
 }
 
+type LineageRow = { id: string; continuesFromId?: string | null; selectedAt: Date | null; iCalUID: string | null };
+
+const LINEAGE_SLACK_MS = 12 * 60 * 60_000;
+
+/**
+ * A series continued from one Google master (a time change) is several rows
+ * sharing its iCalUID: the parent holds the weeks before the cut, each
+ * continuation the weeks from its own start. Picks the row whose range holds an
+ * instance's original start. Rows that don't share the matched row's iCalUID,
+ * such as an `_R` split's own row, are never candidates.
+ */
+export function lineageRowAt<M extends LineageRow>(matched: M, rows: Iterable<M>, at: Date | null): M {
+  if (!matched.iCalUID) return matched;
+  const same = [...rows].filter((r) => r.iCalUID === matched.iCalUID);
+  const ids = new Set(same.map((r) => r.id));
+  const linked = same.filter(
+    (r) => (r.continuesFromId && ids.has(r.continuesFromId)) || same.some((o) => o.continuesFromId === r.id),
+  );
+  if (linked.length < 2 || !linked.some((r) => r.id === matched.id)) return matched;
+  const byId = new Map(linked.map((r) => [r.id, r]));
+  const depth = (r: M): number => {
+    let d = 0;
+    for (let c: M | undefined = r; c?.continuesFromId && byId.has(c.continuesFromId); c = byId.get(c.continuesFromId)) d += 1;
+    return d;
+  };
+  const ordered = [...linked].sort((a, b) => depth(a) - depth(b));
+  if (!at) return ordered[ordered.length - 1]!;
+  let pick = ordered[0]!;
+  for (const r of ordered) {
+    if (r.selectedAt && r.selectedAt.getTime() - LINEAGE_SLACK_MS <= at.getTime()) pick = r;
+  }
+  return pick;
+}
+
+/** matchMeetingForEvent, then the row of the lineage that owns the instance's original start. */
+export function matchMeetingForInstance<M extends LineageRow>(
+  event: { eventId?: string | null; recurringEventId?: string | null; iCalUID?: string | null },
+  at: Date | null,
+  byICalUID: Map<string, M>,
+  byExternalId: Map<string, M>,
+  rows: Iterable<M>,
+): M | null {
+  const matched = matchMeetingForEvent(event, byICalUID, byExternalId);
+  return matched ? lineageRowAt(matched, rows, at) : null;
+}
+
 /** The note among a meeting's notePages that belongs to one occurrence. */
 export function noteForOccurrence<T extends { meetingOccurrenceStart: Date | null }>(
   notes: T[],

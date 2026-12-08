@@ -226,6 +226,9 @@ export type EventMeetingDTO = {
   /** Whether DALI pushed the Google event or only tracked it. A tracked
    *  meeting's cancel reads "Stop tracking": the Google event isn't DALI's to delete. */
   googleEventOrigin: "Created" | "Tracked" | null;
+  /** A tracked meeting's blocked-edit copy, and whether edits can pass through
+   *  to Google for anyone whose own Google account can edit the event. */
+  trackedEdit?: { message: string; passThrough: boolean };
   /** Whether the viewer already has a TimeEntry for this meeting. */
   onTimesheet: boolean;
   isCoreMeeting: boolean;

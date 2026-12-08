@@ -3153,6 +3153,21 @@ model ScheduledMeeting {
 
   endNoticeSnoozedUntil DateTime?
 
+  googleOrganizerEmail String?
+  continuesFromId      String?
+  continuesFrom        ScheduledMeeting?  @relation("MeetingContinuation", fields: [continuesFromId], references: [id], onDelete: SetNull)
+  continuations        ScheduledMeeting[] @relation("MeetingContinuation")
+  cancelReason         MeetingCancelReason?
+  googleReadAt         DateTime?
+  googleReadError      String?
+  googleReadFailures   Int                @default(0)
+  googleUpdated        String?
+  googleEtag           String?
+  googleSnapshot       Json?
+  googlePushPending    Boolean            @default(false)
+  googleAddedUserIds   String[]           @default([])
+  googleReconcileLogs  GoogleReconcileLog[]
+
   exceptions            MeetingException[]
   notifications         Notification[]
   reminderLogs          MeetingReminderLog[]
@@ -3170,6 +3185,38 @@ model ScheduledMeeting {
   @@index([notebookId])
   @@index([organizerId])
   @@index([projectId])
+  @@index([googleReadAt])
+  @@index([continuesFromId])
+}
+
+enum MeetingCancelReason {
+  Stopped
+  Folded
+  DeletedInGoogle
+  CancelledInDali
+}
+
+model GoogleReconcileLog {
+  id                 String   @id @default(cuid())
+  scheduledMeetingId String
+  runId              String
+  kind               String
+  before             Json?
+  after              Json?
+  createdAt          DateTime @default(now())
+
+  meeting ScheduledMeeting @relation(fields: [scheduledMeetingId], references: [id], onDelete: Cascade)
+
+  @@index([scheduledMeetingId, createdAt])
+  @@index([createdAt])
+}
+
+model GoogleSyncCursor {
+  linkId       String
+  calendarId   String
+  discoveredAt DateTime
+
+  @@id([linkId, calendarId])
 }
 
 // A PageShare a meeting justifies on its notebook, so uninviting removes

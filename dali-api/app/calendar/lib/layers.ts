@@ -260,7 +260,7 @@ export function buildExternalLayer(
   for (const e of visibleExternalEvents(data.externalEvents, hiddenCalendarIds)) {
     if (e.allDay) continue; // all-day events render in the band, not the grid
     const editable = e.writable && Boolean(e.eventId);
-    const tracked = isTrackedMeeting(e.meeting);
+    const locked = isTrackedMeeting(e.meeting) && !e.meeting?.trackedEdit?.passThrough;
     placeBlock(
       days,
       data.timezone,
@@ -319,8 +319,8 @@ export function buildExternalLayer(
           onEdit && (editable || e.meeting?.canInvite)
             ? (anchor) => onEdit(e, anchor)
             : undefined,
-        editLockedReason: tracked ? trackedEditBlockedMessage(e.organizerName) : undefined,
-        onMoveResize: onMoveResize && editable && !tracked ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
+        editLockedReason: locked ? (e.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage()) : undefined,
+        onMoveResize: onMoveResize && editable && !locked ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
         onDuplicate: onDuplicate && editable ? (anchor) => onDuplicate(e, anchor) : undefined,
         onDelete: onDelete && editable ? () => onDelete(e) : undefined,
       },
