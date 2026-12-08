@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { ResponseEditor } from "~/forms/components/ResponseEditor";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
@@ -135,6 +136,8 @@ export function VersionResults({
   const slot = searchParams.get("slot") ?? "";
   const [query, setQuery] = useState(urlQuery);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const revalidator = useRevalidator();
   const answerFilters = useAnswerFilters(filterQuestions);
   const narrowed = Boolean(urlQuery || slot || answerFilters.active.length);
 
@@ -328,8 +331,29 @@ export function VersionResults({
         subtitle={selected ? responseSubtitle(selected) : undefined}
         fields={selected?.rows ?? []}
         lead={selected && <PartnerApplicationLink response={selected} />}
-        footer={selected && <ResponseDelete response={selected} />}
+        footer={
+          selected && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {!selected.editBlocked && (
+                <Button variant="primary" size="sm" onClick={() => setEditing(selected.id)}>
+                  Edit response
+                </Button>
+              )}
+              <ResponseDelete response={selected} />
+            </div>
+          )
+        }
       />
+      {editing && (
+        <ResponseEditor
+          submissionId={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            revalidator.revalidate();
+          }}
+        />
+      )}
     </div>
   );
 }

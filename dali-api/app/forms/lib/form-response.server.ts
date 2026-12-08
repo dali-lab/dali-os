@@ -229,13 +229,35 @@ export async function editOwnResponse(args: {
       where: { id: loaded.submission.id },
       data: { answers: merged as object },
     });
-    await emit(tx, {
-      type: "form.response_edited",
-      entityId: loaded.form.id,
-      actor: memberActor(args.userId!),
-      data: { submissionId: loaded.submission.id, formVersionId: loaded.version.id },
+    await emitResponseEdited(tx, {
+      formId: loaded.form.id,
+      actorId: args.userId!,
+      submissionId: loaded.submission.id,
+      formVersionId: loaded.version.id,
       request: args.request,
     });
   });
   return { ok: true };
+}
+
+/** The one place a response edit is recorded, for respondents and managers. */
+export async function emitResponseEdited(
+  tx: Parameters<typeof emit>[0],
+  args: {
+    formId: string;
+    actorId: string;
+    submissionId: string;
+    formVersionId: string;
+    auditMetadata?: Record<string, unknown>;
+    request?: Request;
+  },
+): Promise<void> {
+  await emit(tx, {
+    type: "form.response_edited",
+    entityId: args.formId,
+    actor: memberActor(args.actorId),
+    data: { submissionId: args.submissionId, formVersionId: args.formVersionId },
+    ...(args.auditMetadata ? { auditMetadata: args.auditMetadata as never } : {}),
+    request: args.request,
+  });
 }

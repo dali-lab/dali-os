@@ -57,6 +57,19 @@ export type ResponseDeletePlan =
   | { blocked: string }
   | { blocked: null; effects: string[] };
 
+/** Why a manager can't edit this response in place, or null when they can.
+ *  Staffing responses are editable; ones that fed an application or an
+ *  education record aren't. */
+export function responseEditBlocked(submission: ResponseLockFields): string | null {
+  if (submission.partnerApplication || submission.educationApplication || submission.partnerSurveyFor) {
+    return RESPONSE_LOCKED_APPLICATION;
+  }
+  if (submission.educationOfferingId || submission.educationSessionId) {
+    return "Part of an education record.";
+  }
+  return null;
+}
+
 /** What an owner delete also does, or why it's refused. The one rule shared by
  *  the delete action and the results UI. */
 export function responseDeletePlan(submission: ResponseLockFields): ResponseDeletePlan {
