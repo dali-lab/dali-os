@@ -6,14 +6,78 @@ import {
   cancelScheduledMeeting,
   updateScheduledMeeting,
 } from "~/calendar/lib/scheduled-meeting.server";
-import { ownsGoogleEvent } from "~/calendar/lib/meeting-occurrences";
-import { followingRule, googleInstanceOriginalStart, rruleWithUntil } from "~/calendar/lib/meeting-occurrences";
+import {
+  followingRule,
+  googleInstanceOriginalStart,
+  googleSeriesBase,
+  googleSeriesBaseUID,
+  matchMeetingForEvent,
+  ownsGoogleEvent,
+  rruleWithUntil,
+} from "~/calendar/lib/meeting-occurrences";
+import { UNLINKED_SERIES_MESSAGE, trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
 import { bookRoomsForEvent, claimEventRoomBookings, releaseEventRoomBookings, releaseRoomBookings, retimeEventRoomBookings, truncateEventRoomBookings } from "~/rooms/lib/rooms.server";
 import { resolveEventWorkLog, retimeEventWorkLog, workLogShapeError, writeEventWorkLog } from "~/calendar/lib/calendar-actions/event-work-log.server";
 import { deleteTimeEntriesWhere } from "~/calendar/lib/time-entry-writes.server";
 import { assertLinkOwned } from "~/calendar/lib/calendar-actions/shared.server";
 
 type EventScope = "this" | "following" | "all";
+
+type EventIdentity = { eventId: string; recurringEventId: string | null; iCalUID: string | null };
+
+const meetingEventIdentity = (get: (k: string) => string): EventIdentity => ({
+  eventId: get("eventId"),
+  recurringEventId: get("recurringEventId") || null,
+  iCalUID: get("iCalUID") || null,
+});
+
+const compact = (values: (string | null)[]): string[] => [...new Set(values.filter((v): v is string => !!v))];
+
+/**
+ * The DALI meeting behind a Google event, found the way the grid finds it
+ * (iCalUID, event id, series master, then the `_R` base id). `exact` is false
+ * when only the base id matched: an unadopted split of the meeting's series,
+ * which DALI must not write to.
+ */
+async function findMeetingForEvent(identity: EventIdentity) {
+  const seriesId = identity.recurringEventId ?? identity.eventId;
+  const baseId = googleSeriesBase(seriesId);
+  const baseUID = identity.iCalUID ? googleSeriesBaseUID(identity.iCalUID) : null;
+  const candidates = await prisma.scheduledMeeting.findMany({
+    where: {
+      status: { not: "Cancelled" },
+      OR: [
+        { externalEventId: { in: compact([identity.eventId, identity.recurringEventId, baseId]) } },
+        ...(identity.iCalUID ? [{ iCalUID: { in: compact([identity.iCalUID, baseUID]) } }] : []),
+      ],
+    },
+    select: {
+      id: true,
+      title: true,
+      selectedAt: true,
+      recurrenceRule: true,
+      externalEventId: true,
+      iCalUID: true,
+      googleEventOrigin: true,
+    },
+  });
+  const byICalUID = new Map(candidates.filter((m) => m.iCalUID).map((m) => [m.iCalUID!, m]));
+  const byExternalId = new Map(candidates.filter((m) => m.externalEventId).map((m) => [m.externalEventId!, m]));
+  const meeting = matchMeetingForEvent(identity, byICalUID, byExternalId);
+  if (!meeting) return null;
+  const exact =
+    (identity.iCalUID !== null && meeting.iCalUID === identity.iCalUID) ||
+    (meeting.externalEventId !== null &&
+      compact([identity.eventId, identity.recurringEventId]).includes(meeting.externalEventId));
+  return { meeting, exact };
+}
+
+type FoundMeeting = NonNullable<Awaited<ReturnType<typeof findMeetingForEvent>>>;
+
+function readOnlyReason({ meeting, exact }: FoundMeeting): string | null {
+  if (!exact) return UNLINKED_SERIES_MESSAGE;
+  return ownsGoogleEvent(meeting) ? null : trackedEditBlockedMessage();
+}
 
 const RSVP_RESPONSES = ["accepted", "declined", "tentative"] as const;
 type RsvpResponse = (typeof RSVP_RESPONSES)[number];
@@ -39,6 +103,7 @@ async function handleEventRsvp(opts: {
   calendarId?: string;
   eventId: string;
   recurringEventId: string | null;
+  iCalUID: string | null;
   response: string;
 }): Promise<Response | null> {
   const { userId, linkId, calendarId, eventId, recurringEventId } = opts;
@@ -57,12 +122,8 @@ async function handleEventRsvp(opts: {
   }
   // The series master is what a meeting records, so an instance answers for the
   // meeting it belongs to.
-  const meeting = await prisma.scheduledMeeting.findFirst({
-    where: {
-      externalEventId: { in: recurringEventId ? [eventId, recurringEventId] : [eventId] },
-    },
-    select: { id: true },
-  });
+  const found = await findMeetingForEvent({ eventId, recurringEventId, iCalUID: opts.iCalUID });
+  const meeting = found?.meeting;
   if (meeting) {
     const { count } = await prisma.notification.updateMany({
       where: { scheduledMeetingId: meeting.id, recipientUserId: userId },
@@ -125,12 +186,11 @@ async function maybeUpdateMeetingFromComposer(
   const eventId = get("eventId");
   if (!eventId) return "passthrough";
   const recurringEventId = get("recurringEventId") || null;
-  const externalIds = recurringEventId ? [eventId, recurringEventId] : [eventId];
-  const meeting = await prisma.scheduledMeeting.findFirst({
-    where: { externalEventId: { in: externalIds }, status: { not: "Cancelled" } },
-    select: { id: true, recurrenceRule: true },
-  });
-  if (!meeting) return "passthrough";
+  const found = await findMeetingForEvent(meetingEventIdentity(get));
+  if (!found) return "passthrough";
+  const blocked = readOnlyReason(found);
+  if (blocked) return Response.json({ error: blocked }, { status: 409 });
+  const meeting = found.meeting;
 
   const title = get("title").trim();
   if (!title) return Response.json({ error: "Give the event a title." }, { status: 400 });
@@ -216,16 +276,14 @@ async function maybeUpdateMeetingFromComposer(
  */
 async function moveMeetingOccurrence(
   userId: string,
-  input: { eventId: string; recurringEventId: string | null; startIso: string; endIso: string },
+  input: { startIso: string; endIso: string },
+  found: FoundMeeting | null,
+  identity: EventIdentity,
 ): Promise<{ googlePatched: boolean } | { error: string; status: number } | null> {
-  const externalIds = input.recurringEventId ? [input.eventId, input.recurringEventId] : [input.eventId];
-  const meeting = await prisma.scheduledMeeting.findFirst({
-    where: { externalEventId: { in: externalIds }, status: { not: "Cancelled" } },
-    select: { id: true, title: true, selectedAt: true, externalEventId: true, googleEventOrigin: true },
-  });
-  if (!meeting) return null;
+  if (!found) return null;
+  const { meeting } = found;
   const occurrenceStart =
-    googleInstanceOriginalStart(input.eventId, input.recurringEventId) ?? meeting.selectedAt;
+    googleInstanceOriginalStart(identity.eventId, identity.recurringEventId) ?? meeting.selectedAt;
   if (!occurrenceStart) return null;
   const durationMinutes = Math.round(
     (new Date(input.endIso).getTime() - new Date(input.startIso).getTime()) / 60_000,
@@ -243,7 +301,7 @@ async function moveMeetingOccurrence(
     startTime: input.startIso,
     editScope: "this",
     occurrenceStart: occurrenceStart.toISOString(),
-    occurrenceEventId: input.eventId,
+    occurrenceEventId: identity.eventId,
   });
   if (!result.ok) {
     return result.status === 403 ? null : { error: result.error, status: result.status };
@@ -258,14 +316,12 @@ async function maybeCancelMeetingFromComposer(
   const eventId = get("eventId");
   if (!eventId) return "passthrough";
   const recurringEventId = get("recurringEventId") || null;
-  const externalIds = recurringEventId ? [eventId, recurringEventId] : [eventId];
-  const meeting = await prisma.scheduledMeeting.findFirst({
-    where: { externalEventId: { in: externalIds }, status: { not: "Cancelled" } },
-    select: { id: true },
-  });
-  if (!meeting) return "passthrough";
+  const found = await findMeetingForEvent(meetingEventIdentity(get));
+  if (!found) return "passthrough";
+  if (!found.exact) return Response.json({ error: UNLINKED_SERIES_MESSAGE }, { status: 409 });
+  const meeting = found.meeting;
 
-  const deleteScope = (get("scope") || "all") as "this" | "following" | "all";
+  const deleteScope = recurringEventId ? ((get("scope") || "all") as "this" | "following" | "all") : "all";
   const occurrenceStart = originalOccurrenceStart(eventId, recurringEventId, get("originalStartIso"));
 
   const result = await cancelScheduledMeeting(meeting.id, userId, {
@@ -312,6 +368,7 @@ export async function handleEventAction(
         calendarId,
         eventId: get("eventId"),
         recurringEventId,
+        iCalUID: get("iCalUID") || null,
         response: get("response"),
       });
     }
@@ -355,6 +412,10 @@ export async function handleEventAction(
     if (intent === "event-move") {
       const eventId = get("eventId");
       if (!eventId) return Response.json({ error: "Missing event id" }, { status: 400 });
+      const identity = meetingEventIdentity(get);
+      const foundMeeting = allDay ? null : await findMeetingForEvent(identity);
+      const blocked = foundMeeting ? readOnlyReason(foundMeeting) : null;
+      if (blocked) return Response.json({ error: blocked }, { status: 409 });
       // Rooms first: a taken room rejects the move before Google hears of it.
       const moved = await retimeEventRoomBookings({
         userId,
@@ -365,7 +426,7 @@ export async function handleEventAction(
         occurrenceStart: googleInstanceOriginalStart(eventId, recurringEventId) ?? undefined,
       });
       if (!moved.ok) return Response.json({ error: moved.error }, { status: moved.status });
-      const meetingMove = allDay ? null : await moveMeetingOccurrence(userId, { eventId, recurringEventId, startIso, endIso });
+      const meetingMove = await moveMeetingOccurrence(userId, { startIso, endIso }, foundMeeting, identity);
       if (meetingMove && "error" in meetingMove) {
         return Response.json({ error: meetingMove.error }, { status: meetingMove.status });
       }

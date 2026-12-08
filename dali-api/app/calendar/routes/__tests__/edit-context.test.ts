@@ -129,3 +129,21 @@ describe("edit-context start time", () => {
     expect((await load()).meeting.startTime).toBe(SELECTED.toISOString());
   });
 });
+
+describe("edit-context editLockedReason", () => {
+  const reason = async () => ((await load()) as unknown as { meeting: { editLockedReason: string | null } }).meeting.editLockedReason;
+
+  it("is null for a meeting DALI created, including a legacy row with no origin", async () => {
+    findMeeting.mockResolvedValue(meeting({ googleEventOrigin: "Created" }));
+    expect(await reason()).toBeNull();
+    findMeeting.mockResolvedValue(meeting({ googleEventOrigin: null }));
+    expect(await reason()).toBeNull();
+  });
+
+  it("says Google owns a tracked meeting, and a split series DALI never created", async () => {
+    findMeeting.mockResolvedValue(meeting({ googleEventOrigin: "Tracked" }));
+    expect(await reason()).toBe("This event belongs to another Google Calendar. Change it there.");
+    findMeeting.mockResolvedValue(meeting({ googleEventOrigin: null, externalEventId: "gcal-1_R20260928T130000" }));
+    expect(await reason()).toBe("This event belongs to another Google Calendar. Change it there.");
+  });
+});

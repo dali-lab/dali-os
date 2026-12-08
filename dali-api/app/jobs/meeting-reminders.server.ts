@@ -12,6 +12,7 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { expandOccurrences } from "~/calendar/lib/meeting-occurrences";
+import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { APPLICATION_TZ, formatInstantWithZoneLabel, resolveUserTimeZone } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -26,8 +27,12 @@ const CAP = 200;
 
 export async function runMeetingReminders({ now, settings }: JobContext): Promise<JobResult> {
   const leadMs = settings.leadMinutes * MINUTE_MS;
-  const meetings = await prisma.scheduledMeeting.findMany({
-    where: { status: "Confirmed", selectedAt: { not: null } },
+  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
+  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
+  const leadEnd = now.getTime() + leadMs;
+  const meetings = await listMeetingsWithOccurrenceIn({
+    windowStart,
+    windowEnd,
     select: {
       id: true,
       title: true,
@@ -38,12 +43,7 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
       recurrenceRule: true,
       exceptions: true,
     },
-    take: 500,
   });
-
-  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
-  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
-  const leadEnd = now.getTime() + leadMs;
 
   let sent = 0;
   for (const meeting of meetings) {

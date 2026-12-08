@@ -307,3 +307,22 @@ describe("EditMeetingModal guest changes with notes", () => {
     expect(updateCall()).toBeTruthy();
   });
 });
+
+describe("EditMeetingModal on a Google-owned meeting", () => {
+  const REASON = "This event belongs to another Google Calendar. Change it there.";
+
+  it("shows why it can't be edited and offers no fields or save", async () => {
+    await openWith({ meeting: { ...editContext.meeting, editLockedReason: REASON } });
+
+    expect(document.body.textContent).toContain(REASON);
+    expect(button("Save changes")).toBeUndefined();
+    expect(document.body.querySelector("input")).toBeNull();
+    expect(updateCall()).toBeUndefined();
+  });
+
+  it("keeps the full form for a meeting DALI owns", async () => {
+    await openWith({ meeting: { ...editContext.meeting, editLockedReason: null } });
+
+    expect(button("Save changes")).toBeTruthy();
+  });
+});

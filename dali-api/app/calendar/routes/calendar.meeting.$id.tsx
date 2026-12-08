@@ -33,7 +33,9 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { fullName } from "~/lib/display";
 import { AttendanceChecklist, type AttendanceRow } from "~/components/AttendanceChecklist";
-import { expandOccurrences, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { expandOccurrences, noteForOccurrence, ownsGoogleEvent, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
+import { Tooltip } from "~/components/ui/floating";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { patchScheduledMeeting } from "~/calendar/lib/meeting-events.server";
 import { ensureOccurrenceRoster, seedMeetingRoster } from "~/calendar/lib/meeting-roster.server";
@@ -107,6 +109,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       recurrenceRule: true,
       recordPrompt: true,
       externalEventId: true,
+      googleEventOrigin: true,
       participantUserIds: true,
       location: true,
       description: true,
@@ -320,6 +323,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     // Narrower than canManage: editing the event is the organizer's or Core's
     // call, as updateScheduledMeeting enforces.
     canInvite: canEdit,
+    editLockedReason: ownsGoogleEvent(meeting) ? null : trackedEditBlockedMessage(),
     ipadScan,
     selfCheckIn,
     // Switching an existing meeting to self check-in is the same authority as
@@ -844,11 +848,20 @@ export default function CalendarMeetingPage() {
               <Plus className="h-4 w-4" /> Add a project
             </button>
           )}
-          {d.canInvite && (
-            <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
-              <Pencil className="h-4 w-4" /> Edit event
-            </button>
-          )}
+          {d.canInvite &&
+            (d.editLockedReason ? (
+              <Tooltip content={d.editLockedReason}>
+                <span className="inline-flex">
+                  <button type="button" disabled className={actionBtnClass}>
+                    <Pencil className="h-4 w-4" /> Edit event
+                  </button>
+                </span>
+              </Tooltip>
+            ) : (
+              <button type="button" onClick={() => setEditing(true)} className={actionBtnClass}>
+                <Pencil className="h-4 w-4" /> Edit event
+              </button>
+            ))}
         </div>
       </header>
 

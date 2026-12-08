@@ -63,6 +63,32 @@ describe("runMeetingReminders", () => {
     );
   });
 
+  it("scans only meetings that can occur in the look-ahead band, ordered, without a fixed row cap", async () => {
+    await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+    const scan = mockPrisma.scheduledMeeting.findMany.mock.calls[0]![0];
+    expect(scan).toMatchObject({
+      where: { status: "Confirmed", OR: expect.any(Array) },
+      orderBy: { id: "asc" },
+    });
+    expect(scan).not.toHaveProperty("take", 500);
+    expect(scan.where.OR[1]).toEqual({
+      recurrenceRule: { not: null },
+      selectedAt: { not: null, lte: new Date(NOW.getTime() + 16 * 3_600_000) },
+    });
+  });
+
+  it("never loads a series whose rule ended before the band", async () => {
+    mockPrisma.scheduledMeeting.findMany
+      .mockResolvedValueOnce([{ id: "old", recurrenceRule: "FREQ=WEEKLY;UNTIL=20260101T045959Z" }])
+      .mockResolvedValue([]);
+
+    const result = await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+    expect(result.items).toBe(0);
+    expect(mockPrisma.scheduledMeeting.findMany).toHaveBeenCalledTimes(1);
+  });
+
   it("ignores meetings starting beyond the lead window or already started", async () => {
     mockPrisma.scheduledMeeting.findMany.mockResolvedValue([
       meeting({ id: "far", selectedAt: new Date(NOW.getTime() + 60 * 60_000) }),

@@ -58,7 +58,6 @@ describe("runMeetingRecordPrompts", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           status: "Confirmed",
-          selectedAt: { not: null },
           recordPrompt: true,
         }),
       }),

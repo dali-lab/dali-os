@@ -3,6 +3,8 @@ import {
   isTrackedMeeting,
   STOP_TRACKING_DESCRIPTION,
   STOP_TRACKING_LABEL,
+  trackedEditBlockedMessage,
+  UNLINKED_SERIES_MESSAGE,
 } from "~/calendar/lib/stop-tracking";
 
 describe("stop tracking", () => {
@@ -19,5 +21,14 @@ describe("stop tracking", () => {
       "Stop tracking this meeting in DALI? The Google event stays on everyone's calendar. Notes and attendance stay in Drive.",
     );
     expect(STOP_TRACKING_DESCRIPTION).not.toContain("—");
+  });
+
+  it("names the Google organizer when known and falls back to another calendar", () => {
+    expect(trackedEditBlockedMessage("Ada Lovelace")).toBe(
+      "This event belongs to Ada Lovelace's Google Calendar. Change it there.",
+    );
+    expect(trackedEditBlockedMessage()).toBe("This event belongs to another Google Calendar. Change it there.");
+    expect(trackedEditBlockedMessage("  ")).toBe("This event belongs to another Google Calendar. Change it there.");
+    expect(UNLINKED_SERIES_MESSAGE).not.toContain("\u2014");
   });
 });

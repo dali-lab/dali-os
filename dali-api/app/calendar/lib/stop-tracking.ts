@@ -6,3 +6,9 @@ export const STOP_TRACKING_DESCRIPTION =
 
 export const isTrackedMeeting = (meeting: Pick<EventMeetingDTO, "googleEventOrigin"> | undefined): boolean =>
   meeting?.googleEventOrigin === "Tracked";
+
+export const trackedEditBlockedMessage = (organizer?: string | null): string =>
+  `This event belongs to ${organizer?.trim() ? `${organizer.trim()}'s` : "another"} Google Calendar. Change it there.`;
+
+export const UNLINKED_SERIES_MESSAGE =
+  "This part of the series isn't tracked in DALI yet. Change it in Google Calendar.";

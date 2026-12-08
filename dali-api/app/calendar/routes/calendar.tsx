@@ -431,6 +431,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
       destination: `${e.linkId}:${e.calendarId ?? "primary"}`,
       eventId: e.eventId,
       recurringEventId: e.recurringEventId ?? "",
+      iCalUID: e.iCalUID ?? "",
       startIso,
       endIso,
       timeZone: data.timezone,
@@ -454,6 +455,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
       eventId: e.eventId,
       scope: "this",
       recurringEventId: "",
+      iCalUID: e.iCalUID ?? "",
       originalStartIso: e.startIso ?? "",
     });
   };

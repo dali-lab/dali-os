@@ -21,7 +21,12 @@ import { cn } from "~/lib/cn";
 import { localDayTimeToIso } from "~/calendar/lib/event-block";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
-import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
+import {
+  isTrackedMeeting,
+  STOP_TRACKING_DESCRIPTION,
+  STOP_TRACKING_LABEL,
+  trackedEditBlockedMessage,
+} from "~/calendar/lib/stop-tracking";
 import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
@@ -275,14 +280,14 @@ export function EventComposer({
     (!canManageMeeting || guestCtx !== null);
   // A meeting the viewer manages is editable even when its Google copy isn't
   // theirs to write — the save routes through the DALI update path.
-  const canEdit = Boolean(ev?.writable) || canManageMeeting;
+  const canEdit = (Boolean(ev?.writable) || canManageMeeting) && !tracked;
   const submitting = fetcher.state !== "idle";
 
   // A recurring event's scope selector decides how much goes, so the confirm
   // restates it rather than leaving the reader to remember which radio is set.
   async function confirmDeleteEvent() {
     if (!ev?.eventId) return;
-    const effectiveScope = deleteScope(isRecurring, scope);
+    const effectiveScope = deleteScope(isRecurring && !tracked, scope);
     setSteppedAside(true);
     const deleteBody = tracked
         ? STOP_TRACKING_DESCRIPTION
@@ -320,6 +325,7 @@ export function EventComposer({
       eventId: ev.eventId ?? "",
       scope: effectiveScope,
       recurringEventId: ev.recurringEventId ?? "",
+      iCalUID: ev.iCalUID ?? "",
       originalStartIso: originalStartIso ?? "",
     });
     onClose();
@@ -416,6 +422,7 @@ export function EventComposer({
           >
             <input type="hidden" name="intent" value={editing ? "event-update" : "event-create"} />
             {editing && ev?.eventId && <input type="hidden" name="eventId" value={ev.eventId} />}
+            {editing && ev?.iCalUID && <input type="hidden" name="iCalUID" value={ev.iCalUID} />}
             {canManageMeeting && (
               <input type="hidden" name="meetingScope" value={JSON.stringify(meetingScope)} />
             )}
@@ -589,7 +596,7 @@ export function EventComposer({
             </div>
 
             {/* Repeat */}
-            {isRecurring ? (
+            {isRecurring && !tracked ? (
               <div className="flex items-start gap-3">
                 <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
@@ -659,7 +666,9 @@ export function EventComposer({
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
             {editing && !canEdit && (
-              <p className="text-xs text-os-grey">This event is read-only.</p>
+              <p className="text-xs text-os-grey">
+                {tracked ? trackedEditBlockedMessage(ev?.organizerName) : "This event is read-only."}
+              </p>
             )}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
