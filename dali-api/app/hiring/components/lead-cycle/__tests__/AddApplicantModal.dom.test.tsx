@@ -148,7 +148,7 @@ describe("AddApplicantModal", () => {
     expect(text()).toContain("They already have a DALI OS account.");
   });
 
-  it("keeps Review and accept off until every required answer and the note are in, then confirms and posts", async () => {
+  it("keeps Review and accept off until the note is in, then confirms and posts", async () => {
     stubFetch();
     const { onAccepted } = await mount();
     await enterPerson();
@@ -167,6 +167,7 @@ describe("AddApplicantModal", () => {
     expect(text()).toContain("They become a UI/UX Design member starting 26F.");
     expect(text()).toContain("The Accepted email goes to ada.park.30@dartmouth.edu with their sign-in details.");
     expect(text()).toContain("The cycle stays Completed.");
+    expect(text()).not.toContain("Left blank");
 
     click(getButton(document.body, "Accept and send"));
     await settle();
@@ -179,6 +180,33 @@ describe("AddApplicantModal", () => {
       note: "UI/UX was short.",
     });
     expect(onAccepted).toHaveBeenCalledWith("Ada Park");
+  });
+
+  it("lets required questions stay blank and lists them before accepting", async () => {
+    stubFetch(newPerson, {
+      ...FORM,
+      domains: [{ ...FORM.domains[0], challenges: [] }],
+      general: {
+        versionId: "fv-app-7",
+        questions: [
+          { key: "why", type: "textarea", required: true, data: { label: "Why DALI?", maxWords: 3 } },
+          { key: "skills", type: "skills_rating", required: true, data: { label: "Rate your skills", options: ["Figma"] } },
+          q("study", "What are you studying?"),
+        ],
+      },
+    });
+    await mount();
+    await enterPerson();
+    await pickDomain();
+    typeInto(fieldNamed("Why DALI?"), "I love rectangles and the teams that build with them.");
+    typeInto(fieldNamed("Why they're being accepted after the cycle"), "Short.");
+    expect(review().disabled).toBe(false);
+    click(review());
+    expect(text()).toContain("Left blank: Rate your skills, What are you studying?");
+    expect(text()).not.toContain("?.");
+    click(getButton(document.body, "Accept and send"));
+    await settle();
+    expect(posted?.answers).toEqual({ why: "I love rectangles and the teams that build with them." });
   });
 
   it("Back returns to the filled-in form", async () => {

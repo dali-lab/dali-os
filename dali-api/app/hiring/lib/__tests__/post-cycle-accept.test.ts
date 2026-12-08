@@ -4,7 +4,7 @@ import {
   checkAnswers,
   checkApplicant,
   isDartmouthEmail,
-  missingRequiredCount,
+  blankRequiredLabels,
   type ApplicantFacts,
   type ExistingDomainApplication,
 } from "~/hiring/lib/post-cycle-accept";
@@ -107,12 +107,29 @@ describe("checkAnswers", () => {
     expect(checkAnswers([short("a"), short("b", false)], { a: "yes" })).toEqual({ ok: true });
   });
 
-  it("counts unanswered required questions", () => {
-    expect(checkAnswers([short("a"), short("b")], { a: "yes" })).toEqual({
-      ok: false,
-      error: "Answer every required question (1 unanswered).",
-    });
-    expect(missingRequiredCount([short("a"), short("b")], {})).toBe(2);
+  it("lets required questions stay blank and lists them", () => {
+    const skills = { key: "skills", type: "skills_rating", required: true, data: { label: "Rate your skills", options: ["Figma"] } } as unknown as Question;
+    expect(checkAnswers([short("a"), skills], { a: "yes" })).toEqual({ ok: true });
+    expect(blankRequiredLabels([short("a"), skills, short("c", false)], { a: "yes" })).toEqual(["Rate your skills"]);
+  });
+
+  it("doesn't count a hidden required question as blank", () => {
+    const gate = { key: "gate", type: "radio", required: false, data: { label: "Gate", options: ["Yes", "No"] } } as unknown as Question;
+    const shown = short("followup", true, { showIf: { questionKey: "gate", op: "is", value: "Yes" } });
+    expect(blankRequiredLabels([gate, shown], { gate: "No" })).toEqual([]);
+    expect(blankRequiredLabels([gate, shown], { gate: "Yes" })).toEqual(["FOLLOWUP"]);
+  });
+
+  it("keeps an answer over its word limit as written", () => {
+    const essay = short("essay", true, { maxWords: 3 });
+    const answers = { essay: "one two three four five" };
+    expect(checkAnswers([essay], answers)).toEqual({ ok: true });
+    expect(answers.essay).toBe("one two three four five");
+  });
+
+  it("still checks formats", () => {
+    const mail = { key: "mail", type: "email", required: false, data: { label: "Email" } } as unknown as Question;
+    expect(checkAnswers([mail], { mail: "not an email" })).toMatchObject({ ok: false });
   });
 });
 
@@ -139,8 +156,8 @@ describe("checkAnswers with file questions", () => {
     expect(checkAnswers([resume], { resume: "uploads/older-scheme/cv.pdf" }, stored)).toEqual({ ok: true });
   });
 
-  it("still requires a required file", () => {
-    expect(checkAnswers([resume], {})).toMatchObject({ ok: false });
+  it("lets a required file question stay blank", () => {
+    expect(checkAnswers([resume], {})).toEqual({ ok: true });
   });
 });
 

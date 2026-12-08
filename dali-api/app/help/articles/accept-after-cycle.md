@@ -16,7 +16,7 @@ Sometimes a domain is short after the cycle and someone applies another way, suc
 2. Under **Accept after the cycle**, select **Add applicant**.
 3. Enter their Dartmouth email and name. If they already have a DALI OS account or started an application this cycle, the modal says so and fills in what they already wrote.
 4. Pick their domain, and their start term if the cycle offers a choice. If the domain has more than one challenge, pick the one they did.
-5. Paste their answers under the cycle's application questions and the domain's challenge questions. These are the same questions applicants answered in the portal, and required questions are still required. For a question that takes a file, such as a resume, upload the file they sent you.
+5. Paste their answers under the cycle's application questions and the domain's challenge questions. These are the same questions applicants answered in the portal. Paste their answers as they sent them, even past a word limit, and leave blank anything they didn't answer, such as a skills rating. The review step lists what's left blank. For a question that takes a file, such as a resume, upload the file they sent you.
 6. Write why they're being accepted after the cycle. The note is shown above their application.
 7. Select **Review and accept**, check what will happen, and preview the email if you like. Then select **Accept and send**.
 
