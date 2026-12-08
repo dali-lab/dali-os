@@ -11,6 +11,7 @@ const BodySchema = z.object({
   title: z.string().trim().min(1).max(200),
   kind: z.enum(["FreeForm", "Folder", "Whiteboard", "Slides"]).optional().default("FreeForm"),
   parentPageId: z.string().min(1).optional(),
+  space: z.enum(["Lab", "Core"]).optional().default("Lab"),
 });
 
 export async function action({ request }: Route.ActionArgs) {
@@ -30,7 +31,7 @@ export async function action({ request }: Route.ActionArgs) {
     kind: body.kind,
     title: body.title,
     folderId: body.parentPageId ?? null,
-    drive: body.parentPageId ? null : { workspaceType: "Lab", workspaceId: null },
+    drive: body.parentPageId ? null : { workspaceType: body.space, workspaceId: null },
     userId: gate.auth.user.sub,
     request,
   });

@@ -51,6 +51,20 @@ describe("POST /api/lab-documents", () => {
     });
   });
 
+  it("creates at the top of the Core drive when asked, leaving the Core check to the item service", async () => {
+    await post({ title: "Plans", space: "Core" });
+    expect(vi.mocked(createItem).mock.calls[0][0]).toMatchObject({
+      folderId: null,
+      drive: { workspaceType: "Core", workspaceId: null },
+    });
+  });
+
+  it("refuses an unknown space", async () => {
+    const res = await post({ title: "Plans", space: "Project" });
+    expect(res.status).toBe(400);
+    expect(createItem).not.toHaveBeenCalled();
+  });
+
   it("passes on a refusal, such as an alum, with its status", async () => {
     vi.mocked(createItem).mockResolvedValue({ ok: false, status: 403, error: "Alumni can't add to the lab Drive" });
     const res = await post({ title: "Plans" });

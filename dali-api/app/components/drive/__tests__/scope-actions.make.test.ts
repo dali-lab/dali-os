@@ -185,6 +185,16 @@ describe("creating without a naming step", () => {
     expect(onCreated).not.toHaveBeenCalled();
   });
 
+  it("creates a Core doc in the Core drive, inside its root folder", async () => {
+    created("c1");
+    const { actions } = actionsFor({ id: "core", rootFolderId: "core-root" });
+    await actions.createDoc();
+    expect(sent()).toEqual({
+      url: "/api/lab-documents",
+      body: { title: "Untitled", kind: "FreeForm", parentPageId: "core-root", space: "Core" },
+    });
+  });
+
   it("opens a whiteboard and a deck at their own addresses", async () => {
     created("w1");
     const board = actionsFor({ id: "lab" });
