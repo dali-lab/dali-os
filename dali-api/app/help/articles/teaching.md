@@ -11,7 +11,7 @@ Instructors and Core manage an offering from its **Manage** page. Core can manag
 
 ## Open the Manage page
 
-Go to [Offerings](/education/offerings) and open your offering, then click **Manage**. From the course hub you can also click **Manage**, and **Student view** shows the hub exactly as a student sees it. Managers also see their own draft and archived offerings in the Offerings list.
+Go to [Offerings](/education/offerings) and click **Manage** on your offering. Core sees **Manage** on every offering, and an instructor sees it on the offerings they teach. You can also open the offering and click **Manage** in its sign-up card, or click **Manage** from the course hub, where **Student view** shows the hub exactly as a student sees it. Drafts are on the Teaching page.
 
 The Manage page has tabs: **Details**, **Sessions**, **Applications**, **Roster**, **Materials**, **Assignments**, **Discussion** and **Feedback**.
 
@@ -23,7 +23,7 @@ A new offering is a draft and nobody sees it. Add sessions, then click **Publish
 
 ## Details
 
-On the **Details** tab you can edit the course details and description (**Save details**), set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
+On the **Details** tab you can edit the course details and description (**Save details**). Next to the title, click **Add cover** (or the pencil on an existing cover) to pick a pattern or upload an image; it shows on the offering's card and at the top of its page. Under the description, **Posters and photos** takes up to 20 images, which show in a gallery on the offering page and save as soon as you add or remove one. You can also set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
 
 ## Sessions
 
