@@ -22,6 +22,9 @@ vi.mock("~/calendar/lib/external-cache.server", () => ({
   markCalendarChanged: vi.fn(async () => {}),
 }));
 vi.mock("~/calendar/lib/sub-calendar.server", () => ({ setSubCalendarEnabled: vi.fn() }));
+vi.mock("~/lib/photo", () => ({
+  resolvePhotoUrl: vi.fn(async (v: string | null) => (v ? `https://cdn.test/${v}` : null)),
+}));
 vi.mock("~/lib/groups.server", () => ({ listAllGroups: vi.fn() }));
 vi.mock("~/mentorship/lib/pair-suggestion.server", () => ({ listMentorPairs: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
@@ -218,13 +221,27 @@ describe("loadParticipantOptions", () => {
 
     const r = await loadParticipantOptions(req, "viewer");
 
-    expect(r.users).toEqual([{ id: "u1" }]);
+    expect(r.users).toEqual([{ id: "u1", photoUrl: null }]);
     expect(findUsers).toHaveBeenCalledWith({
       where: { term: "t1" },
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     });
     expect(listMentorPairs).toHaveBeenCalledWith("viewer", req);
+  });
+
+  it("hands every member, including group members outside the term, a resolved photo", async () => {
+    findUsers.mockResolvedValueOnce([{ id: "u1", photoUrl: "uploads/u1.jpg" }] as never);
+    findUsers.mockResolvedValueOnce([{ id: "alum", photoUrl: null }] as never);
+    vi.mocked(listAllGroups).mockResolvedValue([group({ id: "a", memberIds: ["u1", "alum"] })] as never);
+
+    const r = await loadParticipantOptions(req, "viewer");
+
+    expect(r.users).toEqual([
+      { id: "u1", photoUrl: "https://cdn.test/uploads/u1.jpg" },
+      { id: "alum", photoUrl: null },
+    ]);
+    expect(findUsers.mock.calls[1][0]).toMatchObject({ select: { photoUrl: true } });
   });
 
   it("drops archived groups and exposes a project-backed group's project and system key", async () => {
@@ -284,9 +301,9 @@ describe("loadParticipantOptions", () => {
 
     expect(findUsers).toHaveBeenLastCalledWith({
       where: { id: { in: ["alum"] } },
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
     });
-    expect(r.users).toEqual([{ id: "u1" }, { id: "alum" }]);
+    expect(r.users).toEqual([{ id: "u1", photoUrl: null }, { id: "alum", photoUrl: null }]);
   });
 
   it("skips the extra lookup when every group member is already listed", async () => {

@@ -1,3 +1,4 @@
+import { noteFacesOfUsers } from "~/calendar/lib/note-suggest-input";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound, X } from "lucide-react";
@@ -244,10 +245,7 @@ export function CreateEventModal({
     [resolvedParticipantIds.join("\0"), data.groups, data.mentorPairs, data.currentUserId, selectedGroupIds.join("\0"), scopeGroupId],
   );
 
-  const noteFaces = useMemo(
-    () => data.users.map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}`.trim() || (u.daliEmail ?? "Member") })),
-    [data.users],
-  );
+  const noteFaces = useMemo(() => noteFacesOfUsers(data.users), [data.users]);
 
   // Send the invite from a specific calendar, not just an account — the same
   // sub-calendars the event destination offers. Starts on the event default

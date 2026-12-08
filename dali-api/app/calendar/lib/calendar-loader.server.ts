@@ -17,6 +17,7 @@ import { meetingLinkRedirect } from "~/calendar/lib/meeting-link.server";
 import { fetchWindow, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
 import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO } from "~/calendar/lib/types";
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
+import { eventPeopleEmails, loadAttendeePeople, organizerDisplayName } from "~/calendar/lib/attendee-people.server";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
@@ -264,7 +265,8 @@ export async function loadCalendarData(
         canMarkCoreMeeting,
         labMember,
       );
-      return { crudEvents, eventMeetings };
+      const attendeePeople = await loadAttendeePeople(eventPeopleEmails(crudEvents));
+      return { crudEvents, eventMeetings, attendeePeople };
     },
   );
 
@@ -280,7 +282,7 @@ export async function loadCalendarData(
     timeEntryRows,
     { weekStart, weekEnd, rangeStart, rangeEnd, view },
     { calendarLinks },
-    { crudEvents, eventMeetings },
+    { crudEvents, eventMeetings, attendeePeople },
   ] = await Promise.all([
     labMemberP,
     termP,
@@ -323,8 +325,8 @@ export async function loadCalendarData(
     iCalUID: e.iCalUID ?? null,
     description: e.description,
     location: e.location,
-    organizerName: e.organizerName,
-    attendees: externalAttendees(e.attendees),
+    organizerName: organizerDisplayName(e, attendeePeople),
+    attendees: externalAttendees(e.attendees, attendeePeople),
     links: externalLinks(e.meetingUrl, e.htmlLink),
     rsvp: e.responseStatus ? GOOGLE_RSVP_LABEL[e.responseStatus] : undefined,
     meeting: e.eventId ? eventMeetings.get(e.eventId) : undefined,

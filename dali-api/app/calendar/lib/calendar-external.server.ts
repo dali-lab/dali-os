@@ -5,6 +5,7 @@ import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
 import { isLabMember } from "~/lib/roles";
 import type { ScopeType } from "~/generated/prisma/client";
 import { type CalendarEvent, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
+import { type AttendeePeople, emailKey } from "~/calendar/lib/attendee-people.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForInstance, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
@@ -26,14 +27,20 @@ export const GOOGLE_RSVP_LABEL: Record<
 // Shared external-event → DTO mappers (both the busy read and the full
 // calendar-crud read produce the same attendee/link shapes).
 export function externalAttendees(
-  atts: { name: string; responseStatus: "accepted" | "declined" | "tentative" | "needsAction"; organizer?: boolean; optional?: boolean }[] | undefined,
+  atts: { name: string; email?: string; responseStatus: "accepted" | "declined" | "tentative" | "needsAction"; organizer?: boolean; optional?: boolean }[] | undefined,
+  people?: AttendeePeople,
 ): EventAttendeeDTO[] | undefined {
-  return atts?.map((a) => ({
-    name: a.name,
-    status: GOOGLE_RSVP_LABEL[a.responseStatus],
-    organizer: a.organizer,
-    optional: a.optional,
-  }));
+  return atts?.map((a) => {
+    const member = a.email ? people?.get(emailKey(a.email)) : undefined;
+    return {
+      name: member?.name ?? a.name,
+      status: GOOGLE_RSVP_LABEL[a.responseStatus],
+      organizer: a.organizer,
+      optional: a.optional,
+      ...(a.email ? { email: a.email } : {}),
+      ...(member ? { photoUrl: member.photoUrl } : {}),
+    };
+  });
 }
 export function externalLinks(meetingUrl?: string, htmlLink?: string): EventLinkDTO[] {
   return [

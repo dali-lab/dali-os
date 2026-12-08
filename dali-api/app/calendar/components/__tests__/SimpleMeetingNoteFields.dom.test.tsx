@@ -38,7 +38,7 @@ const suggestOf = (over: Partial<Suggest> = {}): Suggest => ({
 
 const people = [
   { id: "org", name: "Olive Organizer" },
-  { id: "a", name: "Ada Lovelace" },
+  { id: "a", name: "Ada Lovelace", photoUrl: "https://img.test/ada.jpg" },
   { id: "b", name: "Grace Hopper" },
 ];
 
@@ -188,6 +188,14 @@ describe("the create form with the flag on", () => {
       "Grace Hopper",
       "+1",
     ]);
+  });
+
+  it("draws a member's photo in their face and initials for the rest", async () => {
+    await mount({ suggest: suggestOf() });
+    await enable();
+
+    const faces = container.querySelector("ul[aria-label='People who can open the notes']")!;
+    expect(Array.from(faces.querySelectorAll("img")).map((i) => i.getAttribute("src"))).toEqual(["https://img.test/ada.jpg"]);
   });
 
   it("names the project team for a project invite, and files in that project", async () => {

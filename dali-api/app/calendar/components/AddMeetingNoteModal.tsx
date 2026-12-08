@@ -14,8 +14,9 @@ import {
 } from "~/calendar/components/MeetingNoteFields";
 import type { FiledNoteResponse } from "~/calendar/lib/filed-note";
 import { OPEN_NOTE_FETCHER_KEY } from "~/calendar/components/MeetingNoteOpenWatcher";
-import { suggestInputOfMeeting } from "~/calendar/lib/note-suggest-input";
+import { noteFacesOfUsers, suggestInputOfMeeting } from "~/calendar/lib/note-suggest-input";
 import type { EditContext } from "~/calendar/components/EditMeetingModal";
+import type { NoteFace } from "~/calendar/components/NoteFaces";
 import { Z } from "~/components/ui/z";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 
@@ -159,13 +160,16 @@ function AddMeetingNoteModal({
   // them and pick them up on arrival. A meeting the viewer can't read the
   // context of just gets no suggestions.
   const [suggest, setSuggest] = useState<FilingSuggestionInput | null | undefined>(undefined);
+  const [people, setPeople] = useState<NoteFace[]>([]);
   useEffect(() => {
     let cancelled = false;
     fetch(`/api/scheduled-meetings/${meetingId}/edit-context`, { credentials: "include" })
-      .then(async (res) => (res.ok ? suggestInputOfMeeting((await res.json()) as EditContext) : null))
+      .then(async (res) => (res.ok ? ((await res.json()) as EditContext) : null))
       .catch(() => null)
-      .then((input) => {
-        if (!cancelled) setSuggest(input);
+      .then((ctx) => {
+        if (cancelled) return;
+        setSuggest(ctx ? suggestInputOfMeeting(ctx) : null);
+        setPeople(ctx ? noteFacesOfUsers(ctx.options.users) : []);
       });
     return () => {
       cancelled = true;
@@ -318,6 +322,7 @@ function AddMeetingNoteModal({
               meetingTitle={meetingTitle}
               meetingId={meetingId}
               suggest={suggest ?? undefined}
+              people={people}
             />
             {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
           </div>
