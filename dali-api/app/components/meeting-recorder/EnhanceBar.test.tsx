@@ -48,159 +48,38 @@ const notes = (verified = { droppedBlocks: 0, droppedCites: 0, unmatchedOwners: 
   snapshot: [],
 });
 
-describe("EnhanceBar processing", () => {
-  it("starting", () => {
-    const { container, unmount } = mountBar(makeRec({ phase: "processing", processingStage: "starting" }));
-    expect(container.textContent).toContain("Starting up");
-    expect(container.textContent).toContain("Getting the transcriber ready");
-    expect(container.querySelectorAll("[data-bar]")).toHaveLength(60);
-    unmount();
-  });
-
-  it("fetching", () => {
-    const rec = makeRec({
-      phase: "processing",
-      processingStage: "fetching",
-      progress: progress({ stage: "fetching", completed: 2, total: 5 }),
-    });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Preparing audio");
-    expect(container.textContent).toContain("2 of 5 parts");
-    unmount();
-  });
-
-  it("transcribing counts minutes from completed windows", () => {
-    const rec = makeRec({ phase: "processing", processingStage: "transcribing", progress: progress({ completed: 6 }) });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Transcribing");
-    expect(container.textContent).toContain("29 of 58 min");
-    expect(container.querySelectorAll('[data-solid="true"]')).toHaveLength(24);
-    unmount();
-  });
-
-  it("labeling shows the percent and the sweep", () => {
-    const rec = makeRec({
-      phase: "processing",
-      processingStage: "labeling",
-      progress: progress({ stage: "labeling", completed: 4, total: 5 }),
-    });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Labeling speakers");
-    expect(container.textContent).toContain("Finding who spoke when · 80%");
-    expect(container.querySelector("[data-sweep]")).not.toBeNull();
-    unmount();
-  });
-
-  it("offers Discard to Core only", () => {
-    const withDiscard = mountBar(makeRec({ phase: "processing", processingStage: "starting", canDiscard: true }));
-    expect(withDiscard.container.querySelector('[aria-label="Discard recording"]')).not.toBeNull();
-    withDiscard.unmount();
-    const without = mountBar(makeRec({ phase: "processing", processingStage: "starting", canDiscard: false }));
-    expect(without.container.querySelector('[aria-label="Discard recording"]')).toBeNull();
-    without.unmount();
-  });
-
-  it("drops the owner suffix while processing", () => {
-    const rec = makeRec({
-      phase: "processing",
-      processingStage: "starting",
-      remote: { ownerName: "Priya", ownerIsYou: false },
-    });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).not.toContain("Priya");
-    expect(container.textContent).not.toContain("another device");
-    unmount();
-  });
-
-  it("names the channel on a two-channel recording", () => {
-    const rec = makeRec({
-      phase: "processing",
-      processingStage: "transcribing",
-      progress: progress({ channel: 2, channels: 2, completed: 6 }),
-    });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("29 of 58 min · channel 2 of 2");
-    unmount();
+describe("EnhanceBar leaves transcribing to the panel", () => {
+  it("renders nothing at any stage, so no second loading animation sits above the note", () => {
+    for (const [stage, extra] of [
+      ["starting", {}],
+      ["fetching", progress({ stage: "fetching", completed: 3 })],
+      ["transcribing", progress({ completed: 6 })],
+      ["labeling", progress({ stage: "labeling", completed: 4 })],
+    ] as const) {
+      const rec = makeRec({ phase: "processing", processingStage: stage, progress: stage === "starting" ? null : extra } as Partial<UseMeetingRecording>);
+      const { container, unmount } = mountBar(rec);
+      expect(container.textContent).toBe("");
+      expect(container.querySelector("svg, [data-dot]")).toBeNull();
+      unmount();
+    }
   });
 });
 
-describe("EnhanceBar ready", () => {
-  const ready = (extra: Partial<UseMeetingRecording> = {}) =>
-    makeRec({
-      phase: "done",
-      hasTranscript: true,
-      recordedSeconds: 3480,
-      speakerKeys: ["mic:1", "call:1", "call:2"],
-      speakers: { "mic:1": "u1" },
-      speakerNames: { "mic:1": "Kiran Jones" },
-      ...extra,
-    });
-
-  it("shows duration, speaker count and the avatar stack", () => {
-    const { container, unmount } = mountBar(ready());
-    expect(container.textContent).toContain("Transcript ready");
-    expect(container.textContent).toContain("58 min · 3 speakers");
-    expect(container.querySelectorAll("[aria-label='Kiran Jones']").length).toBeGreaterThan(0);
-    unmount();
-  });
-
-  it("Enhance notes calls enhanceNow; Insert transcript stays available", () => {
-    const rec = ready();
-    const { container, unmount } = mountBar(rec);
-    click(button(container, "Enhance notes"));
-    expect(rec.enhanceNow).toHaveBeenCalledTimes(1);
-    click(button(container, "Insert transcript"));
-    expect(rec.insert).toHaveBeenCalledWith(null);
-    unmount();
-  });
-
-  it("labels the primary Write notes on an untouched note", () => {
-    const { container, unmount } = mountBar(ready({ currentlyUntouched: vi.fn(() => true) }));
-    expect(button(container, "Write notes")).toBeTruthy();
-    unmount();
-  });
-
-  it("with AI off, Insert transcript is the only action", () => {
-    const rec = ready({ aiEnabled: false });
-    const { container, unmount } = mountBar(rec);
-    expect([...container.querySelectorAll("button")].filter((b) => b.textContent === "Insert transcript")).toHaveLength(1);
-    click(button(container, "Insert transcript"));
-    expect(rec.insert).toHaveBeenCalledWith(null);
-    expect(rec.enhanceNow).not.toHaveBeenCalled();
-    unmount();
-  });
-
-  it("disables Enhance while busy or without a transcript", () => {
-    const { container, unmount } = mountBar(ready({ busy: true }));
-    expect(button(container, "Enhance notes").disabled).toBe(true);
-    unmount();
-  });
-
-  it("renders nothing for a viewer who cannot edit", () => {
-    const { container, unmount } = mountBar(ready({ canEdit: false }));
-    expect(container.textContent).toBe("");
-    unmount();
-  });
-
-  it("inserted: offers Enhance notes only when AI is on", () => {
-    const on = mountBar(ready({ insertedAt: "2026-10-10T00:00:00Z" }));
-    expect(on.container.textContent).toContain("Transcript inserted");
-    expect(button(on.container, "Enhance notes")).toBeTruthy();
-    on.unmount();
-    const off = mountBar(ready({ insertedAt: "2026-10-10T00:00:00Z", aiEnabled: false }));
-    expect(off.container.textContent).toBe("");
-    off.unmount();
+describe("EnhanceBar leaves ready and inserted to the dock", () => {
+  it("renders nothing once the transcript is ready, whether or not AI is on, for editors and viewers", () => {
+    for (const extra of [{}, { aiEnabled: false }, { canEdit: false }, { insertedAt: "2026-10-10T00:00:00Z" }]) {
+      const { container, unmount } = mountBar(makeRec({ phase: "done", hasTranscript: true, ...extra } as Partial<UseMeetingRecording>));
+      expect(container.textContent).toBe("");
+      unmount();
+    }
   });
 });
 
 describe("EnhanceBar generating and stale", () => {
-  it("generating: copy and Cancel", () => {
-    const rec = makeRec({ phase: "done", enhanceBusy: true });
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Enhancing");
-    expect(container.textContent).toContain("Reading your notes and the transcript");
-    click(button(container, "Cancel"));
-    expect(rec.cancelEnhanceGenerating).toHaveBeenCalledTimes(1);
+  it("generating: the panel's spinner carries it, so the bar shows nothing", () => {
+    const { container, unmount } = mountBar(makeRec({ phase: "done", enhanceBusy: true }));
+    expect(container.textContent).toBe("");
+    expect(container.querySelector("[data-dot]")).toBeNull();
     unmount();
   });
 
@@ -351,30 +230,6 @@ describe("EnhanceBar other states", () => {
   });
 });
 
-describe("EnhanceBar avatar stack", () => {
-  it("renders whole initials at the compact size with a background ring and overlap", () => {
-    const rec = makeRec({
-      phase: "done",
-      hasTranscript: true,
-      speakerKeys: ["mic:1", "call:1"],
-      speakers: { "mic:1": "u1", "call:1": "u2" },
-      speakerNames: { "mic:1": "Kiran Jones", "call:1": "Maya Chen" },
-    });
-    const { container, unmount } = mountBar(rec);
-    const kiran = container.querySelector("[aria-label='Kiran Jones']")!;
-    const maya = container.querySelector("[aria-label='Maya Chen']")!;
-    expect(kiran.textContent).toBe("KJ");
-    expect(maya.textContent).toBe("MC");
-    for (const avatar of [kiran, maya]) {
-      expect(avatar.className).toContain("w-6");
-      expect(avatar.className).toContain("ring-2");
-      expect(avatar.className).toContain("ring-background");
-    }
-    expect(maya.parentElement!.className).toContain("-ml-1.5");
-    unmount();
-  });
-});
-
 describe("EnhanceBar failed", () => {
   const failed = (extra: Partial<UseMeetingRecording> = {}) => makeRec({ phase: "failed", ...extra });
 
@@ -435,12 +290,9 @@ describe("EnhanceBar after Enhance is undone", () => {
       ...extra,
     });
 
-  it("offers Enhance notes again when none of Enhance's lines remain and the note was never reviewed", () => {
-    const rec = enhanced();
-    const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Transcript ready");
-    click(button(container, "Enhance notes"));
-    expect(rec.enhanceNow).toHaveBeenCalledTimes(1);
+  it("leaves Enhance notes again to the dock when none of Enhance's lines remain and the note was never reviewed", () => {
+    const { container, unmount } = mountBar(enhanced());
+    expect(container.textContent).toBe("");
     unmount();
   });
 
@@ -489,12 +341,12 @@ describe("EnhanceBar after Enhance is undone", () => {
     unmount();
   });
 
-  it("offers Enhance again when the only matching line sits outside the Tasks section", () => {
+  it("shows no task bar when the only matching line sits outside the Tasks section", () => {
     const rec = enhanced({
       getNoteState: () => ({ blocks: [{ id: "c", type: "paragraph", text: "Send the catering quote" }], bodyText: "" }),
     });
     const { container, unmount } = mountBar(rec);
-    expect(container.textContent).toContain("Transcript ready");
+    expect(container.textContent).toBe("");
     unmount();
   });
 
@@ -547,12 +399,12 @@ describe("EnhanceBar review title and notes", () => {
     unmount();
   });
 
-  it("shows the enhance error in the review and generating bars", () => {
+  it("shows the enhance error in the review bar only (the panel shows it otherwise)", () => {
     const review = mountBar(withOrder(["b1", "b2", "b3"], { enhanceError: "Couldn't save." }));
     expect(review.container.textContent).toContain("Couldn't save.");
     review.unmount();
     const generating = mountBar(makeRec({ phase: "done", enhanceBusy: true, enhanceError: "Couldn't save." }));
-    expect(generating.container.textContent).toContain("Couldn't save.");
+    expect(generating.container.textContent).toBe("");
     generating.unmount();
     const quiet = mountBar(withOrder(["b1", "b2", "b3"]));
     expect(quiet.container.textContent).not.toContain("Couldn't save.");

@@ -105,7 +105,7 @@ afterEach(() => {
 
 describe("EditMeetingModal notebook", () => {
   it("shows the current notebook with its reason", () => {
-    expect(document.body.textContent).toContain("Meeting notes");
+    expect(document.body.textContent).toContain("Meeting note");
     expect(document.body.textContent).toContain("Weekly · Projects ▸ Atlas ▸ Meetings");
     expect(document.body.textContent).toContain("this meeting's notebook");
   });
@@ -113,7 +113,7 @@ describe("EditMeetingModal notebook", () => {
   it("offers only Remove on the notebook, then Search without a new-notebook row", async () => {
     expect(button("Change")).toBeUndefined();
     await removeNotebook();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     expect(pickerProps!.newRow).toBeUndefined();
   });
 
@@ -126,7 +126,7 @@ describe("EditMeetingModal notebook", () => {
 
   it("confirms, saves the meeting, then points future meetings at the new notebook", async () => {
     await removeNotebook();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     await pickNotebook("nb2");
     await click(button("Save changes"));
     expect(confirm).toHaveBeenCalledWith({
@@ -144,7 +144,7 @@ describe("EditMeetingModal notebook", () => {
   it("changes nothing when the question is declined", async () => {
     confirm.mockResolvedValue(false);
     await removeNotebook();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     await pickNotebook("nb2");
     await click(button("Save changes"));
     expect(updateCall()).toBeUndefined();
@@ -153,7 +153,7 @@ describe("EditMeetingModal notebook", () => {
 
   it("does not ask when the pick is the series' own notebook", async () => {
     await removeNotebook();
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     await pickNotebook("nb1");
     await click(button("Save changes"));
     expect(confirm).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ describe("EditMeetingModal notebook", () => {
     await act(async () => root.render(createElement(EditMeetingModal, { meetingId: "m1", onClose: vi.fn() })));
     await act(async () => {});
     expect(document.body.textContent).toContain("Pick where the notes go");
-    await click(button("Search notebooks"));
+    await click(button("Pick a notebook"));
     await pickNotebook("nb3");
     await click(button("Save changes"));
     expect(apply).toHaveBeenCalledWith("m1", "nb3", "future");

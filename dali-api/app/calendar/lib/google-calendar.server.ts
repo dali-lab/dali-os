@@ -4,7 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
-import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventById, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -1183,6 +1183,27 @@ export async function getGoogleEvent(opts: {
   status: string | null;
 }> {
   const token = await getValidAccessTokenForLink(opts.linkId);
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    const ev = fakeEventById(opts.calendarId ?? "primary", opts.eventId);
+    if (!ev) throw new Error(`Fake event not found: ${opts.eventId}`);
+    return {
+      id: ev.id,
+      iCalUID: ev.iCalUID ?? null,
+      recurrence: [],
+      startIso: ev.start.dateTime ?? null,
+      startDate: ev.start.date ?? null,
+      summary: ev.summary ?? null,
+      endIso: ev.end.dateTime ?? null,
+      endDate: ev.end.date ?? null,
+      location: ev.location ?? null,
+      description: ev.description ?? null,
+      attendeeEmails: (ev.attendees ?? []).map((a) => a.email).filter((e): e is string => Boolean(e)),
+      viewerInvited: Boolean(ev.organizer?.self || ev.attendees?.some((a) => a.self)),
+      organizerEmail: ev.organizer?.email ?? null,
+      creatorEmail: ev.organizer?.email ?? null,
+      status: ev.status ?? null,
+    };
+  }
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const params = new URLSearchParams({
     fields:
