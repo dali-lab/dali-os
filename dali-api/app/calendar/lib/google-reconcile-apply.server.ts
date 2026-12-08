@@ -287,7 +287,6 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
       if (write.parentRule) parentData.recurrenceRule = write.parentRule;
       if (transferred) {
         parentData.externalEventId = null;
-        parentData.iCalUID = null;
       }
       if (write.kind === "adopt" && write.parentRule === null) {
         parentData.status = "Cancelled";

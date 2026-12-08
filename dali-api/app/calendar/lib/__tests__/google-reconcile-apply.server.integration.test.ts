@@ -131,7 +131,7 @@ describe("applyGoogleReconcile", () => {
     expect(out?.changes.map((c) => c.kind)).toContain("continue");
     const parent = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
     const next = await prisma.scheduledMeeting.findFirstOrThrow({ where: { continuesFromId: meeting.id } });
-    expect(parent).toMatchObject({ externalEventId: null, iCalUID: null, recurrenceRule: "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z" });
+    expect(parent).toMatchObject({ externalEventId: null, iCalUID: "evt1@google.com", recurrenceRule: "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z" });
     expect(next).toMatchObject({ externalEventId: "evt1", googleEventOrigin: "Tracked", status: "Confirmed", organizerId: organizer.id });
     const onParent = await prisma.meetingAttendance.findMany({ where: { scheduledMeetingId: meeting.id } });
     const onNext = await prisma.meetingAttendance.findMany({ where: { scheduledMeetingId: next.id } });

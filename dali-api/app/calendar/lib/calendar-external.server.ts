@@ -6,7 +6,7 @@ import { isLabMember } from "~/lib/roles";
 import type { ScopeType } from "~/generated/prisma/client";
 import { type CalendarEvent, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
-import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForEvent, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForInstance, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
 import type { EventAttendeeDTO, EventLinkDTO, EventMeetingDTO, RsvpStatus } from "~/calendar/lib/types";
 
 // Google's responseStatus vocabulary → the labels the detail popover shows,
@@ -139,6 +139,7 @@ export async function meetingsForExternalEvents(
     },
     select: {
       id: true,
+      continuesFromId: true,
       organizerId: true,
       externalEventId: true,
       iCalUID: true,
@@ -211,9 +212,9 @@ export async function meetingsForExternalEvents(
   const now = new Date();
   for (const e of events) {
     if (!e.eventId) continue;
-    const m = matchMeetingForEvent(e, byICalUID, byExternalId);
-    if (!m) continue;
     const at = googleInstanceOriginalStart(e.eventId, e.recurringEventId) ?? new Date(e.startIso);
+    const m = matchMeetingForInstance(e, at, byICalUID, byExternalId, meetings);
+    if (!m) continue;
     const occurrence = resolveOccurrence(m, m.exceptions, at);
     const key = occurrence.originalStart.getTime();
     const isOrganizer = m.organizerId === userId;

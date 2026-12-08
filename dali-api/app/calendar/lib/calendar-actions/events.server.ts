@@ -11,7 +11,7 @@ import {
   googleInstanceOriginalStart,
   googleSeriesBase,
   googleSeriesBaseUID,
-  matchMeetingForEvent,
+  matchMeetingForInstance,
   ownsGoogleEvent,
   rruleWithUntil,
 } from "~/calendar/lib/meeting-occurrences";
@@ -53,6 +53,7 @@ async function findMeetingForEvent(identity: EventIdentity) {
     },
     select: {
       id: true,
+      continuesFromId: true,
       title: true,
       selectedAt: true,
       recurrenceRule: true,
@@ -63,7 +64,8 @@ async function findMeetingForEvent(identity: EventIdentity) {
   });
   const byICalUID = new Map(candidates.filter((m) => m.iCalUID).map((m) => [m.iCalUID!, m]));
   const byExternalId = new Map(candidates.filter((m) => m.externalEventId).map((m) => [m.externalEventId!, m]));
-  const meeting = matchMeetingForEvent(identity, byICalUID, byExternalId);
+  const at = googleInstanceOriginalStart(identity.eventId, identity.recurringEventId);
+  const meeting = matchMeetingForInstance(identity, at, byICalUID, byExternalId, candidates);
   if (!meeting) return null;
   const exact =
     (identity.iCalUID !== null && meeting.iCalUID === identity.iCalUID) ||
