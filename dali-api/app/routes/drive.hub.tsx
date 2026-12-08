@@ -833,6 +833,7 @@ export default function DriveHub() {
               onSpace={(target) => {
                 if (target.kind === "project") onNavigate("projects", target.id);
                 else if (target.kind === "course") onNavigate("education", target.id);
+                else if (target.kind === "all-courses") onNavigate("education", null);
                 else onNavigate(target.kind === "all-projects" ? ALL_PROJECTS_SPACE_KEY : target.kind, null);
               }}
             />

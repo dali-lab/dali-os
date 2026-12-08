@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { HardDrive, Lock, Shield, Users } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Popover } from "~/components/ui/floating";
+import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 import {
   fixedSpaceHeader,
@@ -47,7 +48,7 @@ function MembersChip({ facts }: { facts: SpaceFacts }) {
           {label}
         </button>
       }
-      panelClassName="w-64 p-2"
+      panelClassName={cn(OS_PANEL_CLASS, "w-64")}
     >
       <ul data-testid="space-members-list" className="flex max-h-72 flex-col gap-0.5 overflow-y-auto">
         {facts.members.map((m) => (

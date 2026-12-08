@@ -9,6 +9,7 @@ export type SpacesColumnData = {
   projects: SpaceLink[];
   allProjectsCount: number;
   courses: SpaceLink[];
+  allCoursesCount: number;
   pastCount: number;
 };
 
@@ -117,10 +118,20 @@ export function whoCanSeeLabel(
   return { text: base, limited: false };
 }
 
-export function itemSecondLine(item: { type: string; isNotebook?: boolean; isWhiteboard?: boolean; isSlides?: boolean; itemCount?: number; sizeBytes?: number | null }, formatSize: (bytes?: number | null) => string): string {
+export function spaceRowName(item: { type: string; system?: boolean; parentFolderId?: string | null }, space?: SpaceKind): "Project" | "Course" | null {
+  if (item.type !== "folder" || item.system !== true || item.parentFolderId !== null) return null;
+  return space === "project" ? "Project" : space === "course" ? "Course" : null;
+}
+
+export function itemSecondLine(
+  item: { type: string; system?: boolean; parentFolderId?: string | null; isNotebook?: boolean; isWhiteboard?: boolean; isSlides?: boolean; itemCount?: number; sizeBytes?: number | null },
+  formatSize: (bytes?: number | null) => string,
+  space?: SpaceKind,
+): string {
   if (item.type === "folder") {
     const n = item.itemCount ?? 0;
-    return `Folder · ${n} ${n === 1 ? "item" : "items"}`;
+    const kind = spaceRowName(item, space) ?? "Folder";
+    return `${kind} · ${n} ${n === 1 ? "item" : "items"}`;
   }
   if (item.type === "file") {
     const size = formatSize(item.sizeBytes);
@@ -148,6 +159,7 @@ export type HomeItem = {
   id: string;
   kind: HomeItemKind;
   title: string;
+  iconEmoji?: string | null;
   href: string;
   spaceLabel: string;
   at: string;

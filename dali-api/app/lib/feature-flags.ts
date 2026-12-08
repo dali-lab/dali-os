@@ -179,6 +179,12 @@ export const FEATURE_FLAGS = [
     description:
       "Alumni who have not finished onboarding land on the onboarding start screen, or the step they saved, right after signing in, with their requested page kept for Finish later. Ships off.",
   },
+  {
+    key: "accept-after-cycle",
+    label: "Accept after the cycle",
+    description:
+      "Core can add an applicant to a Students cycle that is under review or completed and accept them: their answers to the cycle's own application form are saved and they get the Accepted email with their DALI account. Ships off.",
+  },
 ] as const satisfies readonly FeatureFlagDef[];
 
 export type FeatureFlagKey = (typeof FEATURE_FLAGS)[number]["key"];

@@ -35,7 +35,7 @@ Use the **Search Drive** box in the toolbar to search across every drive you can
 
 Open a drive or folder, then click **New**.
 
-- **New document**, **New whiteboard** and **New slide deck** create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
+- **New document**, **New whiteboard** and **New slide deck** (then **Blank deck**) create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
 - **New folder** creates "New folder" and lets you type its name in the row.
 - **New notebook** and **New form** ask for a name first.
 - **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it. Both ask for a name, then create the item in the folder you are viewing and open it.

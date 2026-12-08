@@ -738,6 +738,26 @@ describe("loading one drive at a time", () => {
     expect(kindsLoaded()).toEqual(["EducationOffering:course1"]);
   });
 
+  it("dates a project's row by the newest change inside it, nested folders included", async () => {
+    vi.mocked(loadDriveScope).mockImplementation(async ({ scope }: any) =>
+      scope.kind === "Project"
+        ? [
+            { ...item("old"), updatedAt: new Date("2026-11-01T00:00:00Z") },
+            folder("sub", null),
+            { ...item("deep", "sub"), updatedAt: new Date("2026-12-05T00:00:00Z") },
+          ]
+        : [],
+    );
+    const [projects] = await loadDriveScopeContents(args(), ["projects"]);
+    expect(projects.items.find((i) => i.id === "mine1")?.updatedAt).toEqual(new Date("2026-12-05T00:00:00Z"));
+  });
+
+  it("gives an empty project's row no date", async () => {
+    vi.mocked(loadDriveScope).mockResolvedValue([]);
+    const [projects] = await loadDriveScopeContents(args(), ["projects"]);
+    expect(projects.items.find((i) => i.id === "mine1")?.updatedAt.getTime()).toBe(0);
+  });
+
   it("returns nothing for a drive the viewer does not have", async () => {
     vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canEdit: false, canComment: false });
     expect(await loadDriveScopeContents(args({ isCore: false }), ["core"])).toEqual([]);
