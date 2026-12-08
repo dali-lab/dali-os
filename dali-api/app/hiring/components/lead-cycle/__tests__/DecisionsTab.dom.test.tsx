@@ -10,6 +10,8 @@ import { act } from "react";
 import { renderDom, getButton } from "~/test-utils/render";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "../DecisionsTab";
 import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
+import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
+import { createRoutesStub } from "react-router";
 
 const decision = (id: string, over: Record<string, unknown> = {}) =>
   ({
@@ -249,10 +251,54 @@ describe("DecisionList", () => {
 });
 
 describe("DecisionsTab", () => {
-  function Tab({ cycleStatus, showFinalize }: { cycleStatus: string; showFinalize: boolean }) {
+  function Tab({
+    cycleStatus,
+    showFinalize,
+    acceptAfterCycle,
+    context = ctx(),
+  }: {
+    cycleStatus: string;
+    showFinalize: boolean;
+    acceptAfterCycle?: AddedAfterCycleRow[] | null;
+    context?: DecisionListContext;
+  }) {
     const decisions = usePendingDecisions([decision("f1"), decision("d1", { stage: "Draft" })]);
-    return <DecisionsTab cycleStatus={cycleStatus} showFinalize={showFinalize} decisions={decisions} ctx={ctx()} onComplete={vi.fn()} />;
+    return (
+      <DecisionsTab
+        cycleStatus={cycleStatus}
+        showFinalize={showFinalize}
+        decisions={decisions}
+        ctx={context}
+        onComplete={vi.fn()}
+        acceptAfterCycle={acceptAfterCycle}
+      />
+    );
   }
+
+  const added: AddedAfterCycleRow[] = [
+    { domainApplicationId: "da-9", name: "Ada Park", domain: "UI/UX Design", acceptedBy: "Grace Hopper", acceptedAt: "2027-01-14T15:00:00.000Z" },
+  ];
+
+  it("shows Accept after the cycle with the people already added, each linked to their application", () => {
+    const Stub = createRoutesStub([
+      { path: "/", Component: () => <Tab cycleStatus="Completed" showFinalize={false} acceptAfterCycle={added} /> },
+    ]);
+    const { container } = renderDom(<Stub />);
+    expect(container.querySelector("#accept-after-cycle")).not.toBeNull();
+    expect(getButton(container, "Add applicant")).toBeTruthy();
+    expect(container.textContent).toContain("Added after the cycle");
+    expect(container.textContent).toContain("Accepted Jan 14, 2027 by Grace Hopper");
+    expect(container.querySelector('a[href="/hiring/applications/da-9"]')?.textContent).toBe("View application");
+  });
+
+  it("hides Accept after the cycle when it isn't offered or the agreement isn't signed", () => {
+    const off = renderDom(<Tab cycleStatus="Completed" showFinalize={false} acceptAfterCycle={null} />);
+    expect(off.container.querySelector("#accept-after-cycle")).toBeNull();
+    const gated = renderDom(
+      <Tab cycleStatus="Completed" showFinalize={false} acceptAfterCycle={[]} context={ctx({ confidentialityRequired: "unsigned" as never })} />,
+    );
+    expect(gated.container.querySelector("#accept-after-cycle")).toBeNull();
+  });
 
   it("shows drafts, releases and the complete card for an under review cycle", () => {
     const { container } = renderDom(<Tab cycleStatus="UnderReview" showFinalize />);

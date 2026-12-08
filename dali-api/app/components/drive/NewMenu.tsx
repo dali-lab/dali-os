@@ -281,37 +281,23 @@ export function NewMenu({
         </CreateLabel>
       </Menu.Item>
       {slidesEnabled && (
-        <Menu.Item
-          icon={<Presentation className="w-3.5 h-3.5" />}
-          disabled={docBlock !== null}
-          onSelect={() => void actions.createSlides()}
-        >
-          <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
-            New slide deck
-          </CreateLabel>
-        </Menu.Item>
-      )}
-      {slidesEnabled && (
-        <Menu.Item
-          icon={<Presentation className="w-3.5 h-3.5" />}
-          disabled={docBlock !== null}
-          onSelect={() => pptxInput.current?.click()}
-        >
-          <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
-            New deck from PowerPoint
-          </CreateLabel>
-        </Menu.Item>
-      )}
-      {slidesEnabled && (
-        <Menu.Item
-          icon={<Presentation className="w-3.5 h-3.5" />}
-          disabled={docBlock !== null}
-          onSelect={() => setDeckTemplatesOpen(true)}
-        >
-          <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
-            New deck from template
-          </CreateLabel>
-        </Menu.Item>
+        <Menu.Sub label="New slide deck" icon={<Presentation className="w-3.5 h-3.5" />} disabled={docBlock !== null}>
+          <Menu.Item onSelect={() => void actions.createSlides()}>
+            <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
+              Blank deck
+            </CreateLabel>
+          </Menu.Item>
+          <Menu.Item onSelect={() => setDeckTemplatesOpen(true)}>
+            <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
+              From template
+            </CreateLabel>
+          </Menu.Item>
+          <Menu.Item onSelect={() => pptxInput.current?.click()}>
+            <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
+              From PowerPoint
+            </CreateLabel>
+          </Menu.Item>
+        </Menu.Sub>
       )}
       {notebook.kind !== "unavailable" && (
         <Menu.Item

@@ -94,14 +94,15 @@ export function glyphLabel(
     itemType?: string;
     /** The item's title; names a drive root's hover text. */
     title?: string;
+    spaceName?: string | null;
   } = {},
 ): string {
   const folder = (name: string) => (ctx.audienceLabel ? `${name} · ${ctx.audienceLabel}` : name);
   switch (glyph.kind) {
     case "emoji":
-      return ctx.itemType === "folder" ? folder("Folder") : "Document";
+      return ctx.itemType === "folder" ? folder(ctx.spaceName ?? "Folder") : "Document";
     case "folder":
-      return folder(systemFolderName(glyph, ctx.title));
+      return folder(ctx.spaceName ?? systemFolderName(glyph, ctx.title));
     case "notebook": {
       const tabs = ctx.tabCount ?? 0;
       return `Notebook · ${tabs < 1 ? "no tabs" : `${tabs} ${tabs === 1 ? "tab" : "tabs"}`}`;

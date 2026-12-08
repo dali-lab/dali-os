@@ -53,6 +53,7 @@ export const AUDIT_ACTIONS = [
   "application.submit",
   "application.withdraw",
   "application.start-term",
+  "application.accept-after-cycle",
   "cycle.status",
   "decision.create",
   "decision.finalize",

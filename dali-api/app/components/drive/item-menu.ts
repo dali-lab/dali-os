@@ -36,6 +36,10 @@ export function menuEntries(
   return entries;
 }
 
+export function canRenameInPlace(item: DriveItem): boolean {
+  return !(item.type === "folder" && item.system) && canDo(item, "edit");
+}
+
 /** Why a listed entry is switched off for this viewer, or null when it works. */
 export function entryDisabledReason(item: DriveItem, entry: MenuEntry): string | null {
   if (entry === "rename") return cannotRenameReason(item);

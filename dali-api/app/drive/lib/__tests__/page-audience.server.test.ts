@@ -169,6 +169,18 @@ describe("summarizeAudience: governing scope", () => {
     });
   });
 
+  it("a limited folder shared with one group names the group, for the folder and what is inside", async () => {
+    db.pageShare.findMany.mockResolvedValue([share("f", "Group", "grp_core", "Edit")]);
+    db.groupDefinition.findMany.mockResolvedValue([{ id: "grp_core", name: "Core" }]);
+    const folder = row({ id: "f", scopeKind: "Private", createdById: "other" });
+    const map = await summarizeAudience(VIEWER, [folder, row({ id: "c", parentPageId: "f" })], {
+      canManageSharing: () => false,
+    });
+    expect(map.get("f")).toMatchObject({ kind: "group", label: "Core", permission: "Edit" });
+    expect(map.get("f")?.limitedCount).toBeUndefined();
+    expect(map.get("c")).toMatchObject({ kind: "group", label: "Core", inheritedFrom: { id: "f", title: "f" } });
+  });
+
   it("an Inherit page shows the audience of the folder it follows", async () => {
     const top = row({ id: "top", linkAccess: "LabMembers", linkPermission: "Comment" });
     const mid = row({ id: "mid", parentPageId: "top", linkAccess: "Inherit" });

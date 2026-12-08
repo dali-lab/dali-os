@@ -12,14 +12,13 @@
 import { type ReactNode } from "react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { ContextMenu } from "~/components/ui/floating";
-import { relativeTime } from "~/lib/relative-time";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { ItemTitle } from "./inline-rename";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { RowTags } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { BesideMark } from "./beside";
-import type { SearchHit } from "./browser-items";
+import { modifiedLabel, type SearchHit } from "./browser-items";
 import { useDriveText } from "./drive-text";
 import { FLAT_LIST_GRID } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
@@ -102,7 +101,7 @@ export function SearchResults({
                 <LocationLink location={hit.location} onNavigate={onOpenLocation} />
               </span>
               <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
-                {relativeTime(hit.item.updatedAt as unknown as string)}
+                {modifiedLabel(hit.item.updatedAt)}
               </span>
               <span className="flex items-center justify-end">
                 <RowActionsMenu

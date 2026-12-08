@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  dropUntrustedFiles,
+  untrustedFileQuestion,
   MAX_FILES_PER_QUESTION,
   fileAnswerName,
   fileCountError,
@@ -455,5 +457,31 @@ describe("fileCountError", () => {
     ]);
     expect(validateAnswerFormats([q], { shots: ["a", "b", "c"] })).toEqual([]);
     expect(validateAnswerFormats([q], { shots: "" })).toEqual([]);
+  });
+});
+
+describe("untrusted file keys", () => {
+  const cv = { key: "cv", type: "file", required: false, data: { label: "CV" } } as unknown as Question;
+  const shots = { key: "shots", type: "file", required: false, data: { label: "Shots", maxFiles: 3 } } as unknown as Question;
+  const own = "uploads/applications/cv/0b4c-cv.pdf";
+
+  it("trusts a file uploaded to the question or already stored", () => {
+    expect(untrustedFileQuestion([cv], { cv: own })).toBeNull();
+    expect(untrustedFileQuestion([cv], { cv: "uploads/legacy/cv.pdf" }, { cv: "uploads/legacy/cv.pdf" })).toBeNull();
+    expect(untrustedFileQuestion([cv], { cv: "" })).toBeNull();
+  });
+
+  it("names the question holding a file from elsewhere", () => {
+    expect(untrustedFileQuestion([cv, shots], { cv: own, shots: JSON.stringify(["uploads/applications/cv/x.png"]) })).toBe(shots);
+  });
+
+  it("drops only the untrusted keys, keeping the answer's shape", () => {
+    const answers: Record<string, unknown> = {
+      cv: "uploads/drive-files/x.pdf",
+      shots: JSON.stringify(["uploads/applications/shots/a.png", "uploads/lab-files/b.png"]),
+      note: "kept",
+    };
+    dropUntrustedFiles([cv, shots], answers);
+    expect(answers).toEqual({ cv: "", shots: JSON.stringify(["uploads/applications/shots/a.png"]), note: "kept" });
   });
 });
