@@ -419,6 +419,15 @@ async function createScheduledMeetingImpl(
   };
 }
 
+export async function canCancelMeeting(
+  organizerId: string,
+  actorUserId: string,
+  allowCore?: boolean,
+): Promise<boolean> {
+  if (organizerId === actorUserId) return true;
+  return !!allowCore && (await isCore(actorUserId));
+}
+
 export type CancelScheduledMeetingResult =
   | { ok: true; alreadyCancelled: boolean }
   | { ok: false; error: string; status: number };
@@ -460,10 +469,8 @@ async function cancelScheduledMeetingImpl(
   });
   if (!meeting) return { ok: false, error: "Not found", status: 404 };
   const ownsGoogle = ownsGoogleEvent(meeting);
-  if (meeting.organizerId !== actorUserId) {
-    if (!opts?.allowCore || !(await isCore(actorUserId))) {
-      return { ok: false, error: "Only the organizer can cancel", status: 403 };
-    }
+  if (!(await canCancelMeeting(meeting.organizerId, actorUserId, opts?.allowCore))) {
+    return { ok: false, error: "Only the organizer can cancel", status: 403 };
   }
 
   const cancelScope = opts?.scope ?? "all";

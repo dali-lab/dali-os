@@ -811,6 +811,7 @@ export function CreateEventModal({
                     value={repeat}
                     onChange={setRepeat}
                     anchorLocal={repeatAnchorLocal}
+                    terms={data.repeatTerms}
                     labelClassName="sr-only"
                     fieldClassName={`${quietFieldClass} inline-flex items-center justify-between gap-1`}
                   />
@@ -927,6 +928,7 @@ export function CreateEventModal({
                 value={repeat}
                 onChange={setRepeat}
                 anchorLocal={selectedStartLocal}
+                terms={data.repeatTerms}
                 labelClassName={labelClass}
                 fieldClassName={fieldClass}
               />

@@ -579,6 +579,7 @@ export function EventComposer({
                     value={repeat}
                     onChange={setRepeat}
                     anchorLocal={allDay ? dStart : startLocalDT}
+                    terms={data.repeatTerms}
                     labelClassName="sr-only"
                     fieldClassName={cn(fieldCls, "w-full")}
                   />

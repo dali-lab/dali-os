@@ -22,6 +22,7 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { BookingDetailPopover, bookingWhen } from "~/rooms/components/BookingDetailPopover";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
 import {
   atTime,
@@ -53,15 +54,16 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (await isNonMember(auth, request)) throw redirect("/portal");
   if ((await readOnlyRoles(auth.user.sub, request)).isAlumni) throw redirect("/community");
 
-  const [rooms, core] = await Promise.all([
+  const [rooms, core, repeatTerms] = await Promise.all([
     prisma.room.findMany({
       where: { archivedAt: null },
       select: { id: true, name: true, description: true, capacity: true },
       orderBy: { name: "asc" },
     }),
     isCore(auth.user.sub),
+    repeatTermOptions(),
   ]);
-  return { rooms, userId: auth.user.sub, core };
+  return { rooms, userId: auth.user.sub, core, repeatTerms };
 }
 
 const HOUR_PX = 56;
@@ -83,7 +85,7 @@ const itemKey = (item: ScheduleItem) => `${item.kind}-${item.id}-${item.start}`;
 const organizerName = (item: ScheduleItem) => `${item.organizer.firstName} ${item.organizer.lastName}`;
 
 export default function RoomsPage() {
-  const { rooms, userId, core } = useLoaderData<typeof loader>();
+  const { rooms, userId, core, repeatTerms } = useLoaderData<typeof loader>();
   const chrome = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -283,6 +285,7 @@ export default function RoomsPage() {
 
       <BookingModal
         rooms={rooms}
+        terms={repeatTerms}
         initial={draft}
         onClose={() => setDraft(null)}
         onSaved={(date) => {
