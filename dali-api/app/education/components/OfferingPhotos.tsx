@@ -10,6 +10,20 @@ export type OfferingPhoto = { key: string; src: string };
 
 const MAX_PHOTOS = 20;
 
+const getSafeImageSrc = (src: string): string => {
+  if (!src) return "";
+  const trimmed = src.trim();
+  if (trimmed.startsWith("blob:")) return trimmed;
+  if (trimmed.startsWith("/")) return trimmed;
+  try {
+    const url = new URL(trimmed, window.location.origin);
+    if (url.protocol === "https:" || url.protocol === "http:") return url.toString();
+  } catch {
+    // Fall through to empty src for invalid URLs.
+  }
+  return "";
+};
+
 export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
   const fetcher = useFetcher<{ error?: string }>();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -58,7 +72,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
           {local.map((p) => (
             <li key={p.key} className="group relative overflow-hidden rounded-os-item bg-os-well">
-              <img src={p.src} alt="" className="h-28 w-full object-cover" />
+              <img src={getSafeImageSrc(p.src)} alt="" className="h-28 w-full object-cover" />
               <button
                 type="button"
                 aria-label="Remove photo"
