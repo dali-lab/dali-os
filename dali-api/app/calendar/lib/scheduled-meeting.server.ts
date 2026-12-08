@@ -31,6 +31,7 @@ import {
   ownsGoogleEvent,
   buildRule,
 } from "~/calendar/lib/meeting-occurrences";
+import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
@@ -483,7 +484,18 @@ async function cancelScheduledMeetingImpl(
     return { ok: false, error: "Only the organizer can cancel", status: 403 };
   }
 
-  const cancelScope = isOneOff(meeting) ? "all" : (opts?.scope ?? "all");
+  const requestedCancelScope = isOneOff(meeting) ? "all" : (opts?.scope ?? "all");
+  if (!ownsGoogle && requestedCancelScope !== "all") {
+    return { ok: false, error: trackedEditBlockedMessage(), status: 409 };
+  }
+  const startsAtFirstOccurrence =
+    !!opts?.occurrenceStart &&
+    !!meeting.selectedAt &&
+    new Date(opts.occurrenceStart).getTime() <= meeting.selectedAt.getTime();
+  const cancelScope =
+    requestedCancelScope === "following" && (startsAtFirstOccurrence || !meeting.recurrenceRule)
+      ? "all"
+      : requestedCancelScope;
 
   // ── "this" occurrence ────────────────────────────────────────────────────
   if (cancelScope === "this") {
@@ -513,7 +525,7 @@ async function cancelScheduledMeetingImpl(
         data: { scope: "this" },
       });
     });
-    if (ownsGoogle && opts?.occurrenceEventId && meeting.organizerCalendarLinkId) {
+    if (opts?.occurrenceEventId && meeting.organizerCalendarLinkId) {
       try {
         const link = await prisma.userCalendarLink.findUnique({
           where: { id: meeting.organizerCalendarLinkId },
@@ -558,7 +570,7 @@ async function cancelScheduledMeetingImpl(
       return { ok: false, error: "occurrenceStart is required for scope=following", status: 400 };
     }
     const untilDate = new Date(new Date(occurrenceStart).getTime() - 1000);
-    const truncatedRule = rruleWithUntil(meeting.recurrenceRule ?? "FREQ=WEEKLY", untilDate);
+    const truncatedRule = rruleWithUntil(meeting.recurrenceRule!, untilDate);
     if (truncatedRule) {
       await withEvents(async (tx) => {
         await tx.scheduledMeeting.update({
@@ -572,7 +584,7 @@ async function cancelScheduledMeetingImpl(
           data: { scope: "following" },
         });
       });
-      if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
+      if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
         try {
           const link = await prisma.userCalendarLink.findUnique({
             where: { id: meeting.organizerCalendarLinkId },
@@ -771,9 +783,12 @@ async function updateScheduledMeetingImpl(
     return { ok: false, error: "Only the organizer or Core can edit this meeting", status: 403 };
   }
 
+  if (!ownsGoogleEvent(meeting)) {
+    return { ok: false, error: trackedEditBlockedMessage(), status: 409 };
+  }
+
   const requestedScope = input.editScope ?? "all";
   const editScope = requestedScope === "following" && isOneOff(meeting) ? "all" : requestedScope;
-  const ownsGoogle = ownsGoogleEvent(meeting);
 
   // ── "this" occurrence ────────────────────────────────────────────────────
   if (editScope === "this") {
@@ -809,7 +824,7 @@ async function updateScheduledMeetingImpl(
     });
 
     let gcalError: string | null = null;
-    if (ownsGoogle && input.occurrenceEventId && meeting.organizerCalendarLinkId) {
+    if (input.occurrenceEventId && meeting.organizerCalendarLinkId) {
       try {
         const link = await prisma.userCalendarLink.findUnique({
           where: { id: meeting.organizerCalendarLinkId },
@@ -888,7 +903,6 @@ async function updateScheduledMeetingImpl(
       recurrenceRule: newRule,
       organizerCalendarLinkId: meeting.organizerCalendarLinkId,
       organizerCalendarId: meeting.organizerCalendarId,
-      skipGoogle: !ownsGoogle,
       meetingType: meeting.meetingType,
       meetingTypeLabel: meeting.meetingTypeLabel,
       projectId: meeting.projectId,
@@ -924,7 +938,7 @@ async function updateScheduledMeetingImpl(
       throw err;
     }
 
-    if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
+    if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
       try {
         const link = await prisma.userCalendarLink.findUnique({
           where: { id: meeting.organizerCalendarLinkId },
@@ -1036,7 +1050,7 @@ async function updateScheduledMeetingImpl(
   // to the caller, not fatal. sendUpdates:"all" has Google email guests (added,
   // removed, and retained) about the change.
   let gcalError: string | null = null;
-  if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
+  if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
     try {
       const link = await prisma.userCalendarLink.findUnique({
         where: { id: meeting.organizerCalendarLinkId },

@@ -58,6 +58,7 @@ export type EditContext = {
     googleSynced: boolean;
     organizerId: string;
     upcoming: boolean;
+    editLockedReason?: string | null;
   };
   options: {
     users: { id: string; firstName: string; lastName: string; daliEmail: string | null }[];
@@ -442,6 +443,8 @@ export function EditMeetingModal({
           <div className="h-10 rounded-[10px] bg-muted/40" />
           <div className="h-20 rounded-[10px] bg-muted/40" />
         </div>
+      ) : ctx.meeting.editLockedReason ? (
+        <p className="text-sm text-muted-foreground">{ctx.meeting.editLockedReason}</p>
       ) : (
         <div className="flex flex-col gap-6 sm:flex-row">
         {hasGuests && (
@@ -594,7 +597,7 @@ export function EditMeetingModal({
         </div>
       )}
 
-      {ctx && !loadError && (
+      {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
           <button
             type="button"

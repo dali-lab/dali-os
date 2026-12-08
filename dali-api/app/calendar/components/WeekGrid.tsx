@@ -234,6 +234,7 @@ export function EventRsvpControl({
           destination: `${rsvp.linkId}:${rsvp.calendarId ?? ""}`,
           eventId: rsvp.eventId,
           recurringEventId: rsvp.recurringEventId ?? "",
+          iCalUID: rsvp.iCalUID ?? "",
           response,
         },
         { method: "post" },
@@ -1231,7 +1232,14 @@ export function WeekGridEvent({
           headerActions={
             (e.onEdit || e.onDuplicate || e.onDelete) && (
               <span onPointerDown={(ev) => ev.stopPropagation()} className="flex items-center">
-                {e.onEdit && (
+                {e.onEdit && e.editLockedReason && (
+                  <Tooltip content={e.editLockedReason} placement="bottom">
+                    <span className="inline-flex">
+                      <IconButton label="Edit event" icon={Pencil} disabled />
+                    </span>
+                  </Tooltip>
+                )}
+                {e.onEdit && !e.editLockedReason && (
                   <IconButton
                     label="Edit event"
                     icon={Pencil}

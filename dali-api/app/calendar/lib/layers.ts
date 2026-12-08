@@ -12,6 +12,7 @@
 
 import { getZonedHourFraction, getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
 import type { EventBlock, ExternalEventDTO, LoaderData, TimeEntryDTO } from "./types";
+import { isTrackedMeeting, trackedEditBlockedMessage } from "./stop-tracking";
 import {
   EVENT_CORAL,
   UNASSIGNED_ROLE_KEY,
@@ -259,6 +260,7 @@ export function buildExternalLayer(
   for (const e of visibleExternalEvents(data.externalEvents, hiddenCalendarIds)) {
     if (e.allDay) continue; // all-day events render in the band, not the grid
     const editable = e.writable && Boolean(e.eventId);
+    const tracked = isTrackedMeeting(e.meeting);
     placeBlock(
       days,
       data.timezone,
@@ -299,6 +301,7 @@ export function buildExternalLayer(
                 linkId: e.linkId,
                 calendarId: e.calendarId ?? null,
                 recurringEventId: e.recurringEventId ?? null,
+                iCalUID: e.iCalUID ?? null,
               }
             : undefined,
         loggedAccent: e.eventId ? loggedAccents?.get(e.eventId) : undefined,
@@ -316,7 +319,8 @@ export function buildExternalLayer(
           onEdit && (editable || e.meeting?.canInvite)
             ? (anchor) => onEdit(e, anchor)
             : undefined,
-        onMoveResize: onMoveResize && editable ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
+        editLockedReason: tracked ? trackedEditBlockedMessage(e.organizerName) : undefined,
+        onMoveResize: onMoveResize && editable && !tracked ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
         onDuplicate: onDuplicate && editable ? (anchor) => onDuplicate(e, anchor) : undefined,
         onDelete: onDelete && editable ? () => onDelete(e) : undefined,
       },

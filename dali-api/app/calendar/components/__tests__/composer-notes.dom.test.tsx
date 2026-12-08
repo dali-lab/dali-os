@@ -224,3 +224,41 @@ describe("composer guest changes with notes", () => {
     view.done();
   });
 });
+
+describe("composer on a tracked Google meeting", () => {
+  const tracked = (over: Record<string, unknown> = {}) =>
+    event({
+      recurringEventId: "series1",
+      iCalUID: "uid-1@google.com",
+      meeting: { meetingId: "m1", canInvite: true, occurrenceStart: "2026-01-12T15:00:00.000Z", googleEventOrigin: "Tracked" },
+      ...over,
+    });
+
+  it("disables saving, says why, and hides the this/following/all choice", async () => {
+    await mount(tracked(), null);
+
+    expect(button("Save changes").disabled).toBe(true);
+    expect(container.textContent).toContain("This event belongs to another Google Calendar. Change it there.");
+    expect(container.textContent).not.toContain("This & following");
+  });
+
+  it("offers only Stop tracking, always for the whole series", async () => {
+    await mount(tracked(), null);
+    confirm.mockResolvedValue(true);
+
+    await act(async () => button("Stop tracking").click());
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "Stop tracking" }));
+    expect(submitBackground).toHaveBeenCalledWith(
+      "event-delete",
+      expect.objectContaining({ scope: "all", recurringEventId: "series1", iCalUID: "uid-1@google.com" }),
+    );
+  });
+
+  it("still saves a meeting DALI created", async () => {
+    await mount(tracked({ meeting: { meetingId: "m1", canInvite: true, occurrenceStart: "2026-01-12T15:00:00.000Z", googleEventOrigin: "Created" } }), null);
+
+    expect(button("Save changes").disabled).toBe(false);
+    expect(container.textContent).toContain("This & following");
+  });
+});

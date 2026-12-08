@@ -442,13 +442,53 @@ describe("cancelScheduledMeeting — Google ownership", () => {
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
   });
 
-  it("scope=this on a tracked series with no rule still cancels only that occurrence", async () => {
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ recurrenceRule: null, googleEventOrigin: "Tracked" }));
+  it.each(["this", "following"] as const)(
+    "scope=%s on a tracked meeting is refused: Google owns which occurrences exist",
+    async (scope) => {
+      for (const recurrenceRule of ["FREQ=WEEKLY;BYDAY=WE", null]) {
+        mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ googleEventOrigin: "Tracked", recurrenceRule }));
 
-    await cancelScheduledMeeting("m1", "org-1", { scope: "this", occurrenceStart: "2026-09-17T15:00:00.000Z" });
+        const res = await cancelScheduledMeeting("m1", "org-1", {
+          scope,
+          occurrenceStart: "2026-09-17T15:00:00.000Z",
+        });
 
-    expect(exc.meetingException.upsert).toHaveBeenCalled();
-    expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+        expect(res).toEqual({
+          ok: false,
+          error: "This event belongs to another Google Calendar. Change it there.",
+          status: 409,
+        });
+      }
+      expect(exc.meetingException.upsert).not.toHaveBeenCalled();
+      expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+      expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    },
+  );
+
+  it("scope=following at the first occurrence cancels the whole meeting and deletes the Google event", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row());
+
+    const res = await cancelScheduledMeeting("m1", "org-1", {
+      scope: "following",
+      occurrenceStart: "2026-09-10T15:00:00.000Z",
+    });
+
+    expect(res).toEqual({ ok: true, alreadyCancelled: false });
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+    expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
+    expect(mockNotify).toHaveBeenCalledTimes(1);
+  });
+
+  it("scope=following later in the series still truncates the rule and leaves the meeting open", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row());
+
+    await cancelScheduledMeeting("m1", "org-1", { scope: "following", occurrenceStart: "2026-09-17T15:00:00.000Z" });
+
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
+      where: { id: "m1" },
+      data: { recurrenceRule: expect.stringContaining("UNTIL=20260917T145959Z") },
+    });
   });
 
   it("scope=all on a tracked meeting cancels in DALI only: no Google delete, no notices", async () => {
@@ -474,37 +514,6 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
     expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
-  });
-
-  it("scope=this on a tracked meeting writes the exception but not to Google", async () => {
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ googleEventOrigin: "Tracked" }));
-
-    await cancelScheduledMeeting("m1", "org-1", {
-      scope: "this",
-      occurrenceStart: "2026-09-17T15:00:00.000Z",
-      occurrenceEventId: "gcal-instance-1",
-    });
-
-    expect(exc.meetingException.upsert).toHaveBeenCalled();
-    expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
-    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
-      type: "meeting.cancelled",
-      entityId: "m1",
-      actor: { kind: "member", userId: "org-1" },
-      data: { scope: "this" },
-    });
-  });
-
-  it("scope=following on a tracked meeting truncates the DALI rule but not the Google series", async () => {
-    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(row({ googleEventOrigin: "Tracked" }));
-
-    await cancelScheduledMeeting("m1", "org-1", { scope: "following", occurrenceStart: "2026-09-24T15:00:00.000Z" });
-
-    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { recurrenceRule: expect.stringContaining("UNTIL=") } }),
-    );
-    expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
-    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({ type: "meeting.cancelled", data: { scope: "following" } }));
   });
 
   it("scope=following on a created meeting still truncates the Google series", async () => {
@@ -1948,26 +1957,67 @@ describe("updateScheduledMeeting", () => {
       p.user.findUnique.mockResolvedValue({ timeZone: "America/New_York" });
     });
 
-    it.each([["Tracked", "gcal-master"], [null, "gcal-master_R20260928T130000"]])(
-      "scope=this writes the exception but not to Google (origin %s, id %s)",
-      async (googleEventOrigin, externalEventId) => {
-        const row = owned({ googleEventOrigin, externalEventId });
-        p.scheduledMeeting.findUnique.mockResolvedValueOnce(row).mockResolvedValueOnce(row);
+    it.each([
+      ["Tracked", "gcal-master"],
+      [null, "gcal-master_R20260928T130000"],
+    ])("rejects every edit scope with a 409 and writes nothing (origin %s, id %s)", async (googleEventOrigin, externalEventId) => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(
+        owned({ googleEventOrigin, externalEventId, participantUserIds: ["org-1", "u2"] }),
+      );
+      const mockCreate = p as unknown as { scheduledMeeting: { create: ReturnType<typeof vi.fn> } };
+      mockCreate.scheduledMeeting.create = vi.fn();
 
-        await updateScheduledMeeting("m1", "org-1", {
+      for (const editScope of ["this", "following", "all"] as const) {
+        const res = await updateScheduledMeeting("m1", "org-1", {
           title: "Moved",
           durationMinutes: 30,
           scope: { type: "UserList", participantUserIds: ["u2"] },
           startTime: "2026-09-17T16:00:00.000Z",
-          editScope: "this",
+          editScope,
           occurrenceStart: "2026-09-17T15:00:00.000Z",
           occurrenceEventId: "gcal-instance-1",
         });
+        expect(res).toEqual({
+          ok: false,
+          error: "This event belongs to another Google Calendar. Change it there.",
+          status: 409,
+        });
+      }
 
-        expect(mockP.meetingException.upsert).toHaveBeenCalled();
-        expect(mockPatch).not.toHaveBeenCalled();
-      },
-    );
+      expect(mockP.meetingException.upsert).not.toHaveBeenCalled();
+      expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+      expect(mockCreate.scheduledMeeting.create).not.toHaveBeenCalled();
+      expect(mockPatch).not.toHaveBeenCalled();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it("a tracked meeting with no rule gets the 409 for scope=following, not a 500 from the missing rule", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(owned({ googleEventOrigin: "Tracked", recurrenceRule: null }));
+
+      const res = await updateScheduledMeeting("m1", "org-1", {
+        title: "Moved",
+        durationMinutes: 30,
+        scope: { type: "UserList", participantUserIds: ["u2"] },
+        startTime: "2026-09-24T14:00:00.000Z",
+        editScope: "following",
+        occurrenceStart: "2026-09-24T14:00:00.000Z",
+      });
+
+      expect(res).toMatchObject({ ok: false, status: 409 });
+    });
+
+    it("lets a non-organizer hear 403 before the Google-owned 409", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(owned({ googleEventOrigin: "Tracked" }));
+
+      const res = await updateScheduledMeeting("m1", "someone-else", {
+        title: "Moved",
+        durationMinutes: 30,
+        scope: { type: "UserList", participantUserIds: ["u2"] },
+        startTime: "2026-09-24T14:00:00.000Z",
+      });
+
+      expect(res).toMatchObject({ ok: false, status: 403 });
+    });
 
     it("scope=this still patches Google for a legacy (null origin) row", async () => {
       const row = owned({ googleEventOrigin: null });
@@ -1986,21 +2036,6 @@ describe("updateScheduledMeeting", () => {
       expect(mockPatch).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-instance-1" }));
     });
 
-    it("scope=all on a tracked meeting saves in DALI without patching Google", async () => {
-      p.scheduledMeeting.findUnique.mockResolvedValue(owned({ googleEventOrigin: "Tracked" }));
-
-      const res = await updateScheduledMeeting("m1", "org-1", {
-        title: "Renamed",
-        durationMinutes: 30,
-        scope: { type: "UserList", participantUserIds: ["u2"] },
-        startTime: "2026-09-10T15:00:00.000Z",
-      });
-
-      expect(res).toMatchObject({ ok: true, gcalError: null });
-      expect(p.scheduledMeeting.update).toHaveBeenCalled();
-      expect(mockPatch).not.toHaveBeenCalled();
-    });
-
     it("scope=all on a created meeting still patches Google", async () => {
       p.scheduledMeeting.findUnique.mockResolvedValue(owned({ googleEventOrigin: "Created" }));
 
@@ -2014,32 +2049,6 @@ describe("updateScheduledMeeting", () => {
       expect(mockPatch).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
     });
 
-    it("scope=following on a tracked meeting pushes no Google event and truncates nothing there", async () => {
-      p.scheduledMeeting.findUnique.mockResolvedValue(owned({ googleEventOrigin: "Tracked", participantUserIds: ["org-1", "u2"] }));
-      p.user.findMany.mockResolvedValue([
-        { id: "org-1", firstName: "Org", lastName: "One", daliEmail: "org@test.com", dartmouthEmail: null },
-        { id: "u2", firstName: "U", lastName: "Two", daliEmail: "u2@test.com", dartmouthEmail: null },
-      ]);
-      const mockCreate = p as unknown as { scheduledMeeting: { create: ReturnType<typeof vi.fn> } };
-      mockCreate.scheduledMeeting.create = vi.fn().mockResolvedValue({ id: "m-new", ownerCalendarEmail: "org@test.com" });
-      p.meetingAttendance.createMany.mockResolvedValue({});
-
-      const res = await updateScheduledMeeting("m1", "org-1", {
-        title: "New series",
-        durationMinutes: 60,
-        scope: { type: "UserList", participantUserIds: ["u2"] },
-        startTime: "2026-09-24T14:00:00.000Z",
-        editScope: "following",
-        occurrenceStart: "2026-09-24T14:00:00.000Z",
-      });
-
-      expect(res.ok).toBe(true);
-      expect(p.scheduledMeeting.update).toHaveBeenCalledWith(
-        expect.objectContaining({ data: { recurrenceRule: expect.stringContaining("UNTIL=") } }),
-      );
-      expect(mockPatch).not.toHaveBeenCalled();
-      expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
-    });
   });
 
   it("scope=following keeps filing into the master's notebook and mints no note at the cut", async () => {

@@ -319,6 +319,7 @@ export async function loadCalendarData(
     allDay: e.allDay,
     writable: e.writable,
     recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
     description: e.description,
     location: e.location,
     organizerName: e.organizerName,

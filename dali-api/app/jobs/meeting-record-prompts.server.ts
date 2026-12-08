@@ -11,6 +11,7 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { expandOccurrences, noteForOccurrence, rruleUntilBasic } from "~/calendar/lib/meeting-occurrences";
+import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { isGoogleEventCancelled } from "~/calendar/lib/google-calendar.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -56,8 +57,13 @@ async function cancelledOnGoogle(meeting: GoogleBacked, originalStart: Date): Pr
 
 export async function runMeetingRecordPrompts({ now, settings }: JobContext): Promise<JobResult> {
   const leadMs = settings.leadMinutes * MINUTE_MS;
-  const meetings = await prisma.scheduledMeeting.findMany({
-    where: { status: "Confirmed", selectedAt: { not: null }, recordPrompt: true },
+  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
+  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
+  const leadEnd = now.getTime() + leadMs;
+  const meetings = await listMeetingsWithOccurrenceIn({
+    windowStart,
+    windowEnd,
+    where: { recordPrompt: true },
     select: {
       id: true,
       title: true,
@@ -74,12 +80,7 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
       notePages: { select: { id: true, meetingOccurrenceStart: true } },
       project: { select: { recordingPolicy: true } },
     },
-    take: 500,
   });
-
-  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
-  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
-  const leadEnd = now.getTime() + leadMs;
 
   let sent = 0;
   for (const meeting of meetings) {

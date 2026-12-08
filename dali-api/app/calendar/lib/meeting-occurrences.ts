@@ -413,6 +413,14 @@ export function ownsGoogleEvent(meeting: {
   return !(meeting.externalEventId && googleSeriesBase(meeting.externalEventId) !== meeting.externalEventId);
 }
 
+/** True when the rule's UNTIL falls before `instant`, so the series has nothing left from then on. */
+export function ruleEndedBefore(rule: string, instant: Date): boolean {
+  const m = /(?:^|[;:])UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?(?:;|$)/i.exec(rule);
+  if (!m) return false;
+  const until = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +(m[4] ?? 23), +(m[5] ?? 59), +(m[6] ?? 59));
+  return until < instant.getTime();
+}
+
 /** Whether a meeting still has an occurrence ahead of `now`. A series is treated
  *  as ongoing; an unscheduled (Searching) meeting hasn't happened yet. */
 export function meetingIsUpcoming(
