@@ -756,6 +756,7 @@ function DocumentPage() {
                     canMark={attendance.canMark}
                     canScan={attendance.walletConfigured && attendance.canMark}
                     meetingId={attendance.meetingId}
+                    occurrenceStart={attendance.occurrenceStart}
                     pendingIds={att.pendingIds}
                     checkInQrSvg={attendance.checkInQrSvg}
                     onToggle={(id, next) => void att.toggle(id, next)}

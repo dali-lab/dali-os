@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDaysToDate, isoToDateInput, isoToZonedFields } from "../composer-fields";
+import { addDaysToDate, deleteScope, isoToDateInput, isoToZonedFields, occurrenceKey } from "../composer-fields";
 
 describe("isoToZonedFields", () => {
   it("reads wall-clock fields in the given zone", () => {
@@ -48,5 +48,29 @@ describe("addDaysToDate", () => {
 describe("isoToDateInput", () => {
   it("takes the UTC date of an all-day instant", () => {
     expect(isoToDateInput("2026-05-04T00:00:00.000Z")).toBe("2026-05-04");
+  });
+});
+
+describe("occurrenceKey", () => {
+  it("is the original start of a moved occurrence, not where it is shown", () => {
+    expect(
+      occurrenceKey({ startIso: "2026-09-17T19:00:00.000Z", meeting: { occurrenceStart: "2026-09-17T15:00:00.000Z" } }),
+    ).toBe("2026-09-17T15:00:00.000Z");
+  });
+
+  it("falls back to the start for an event that isn't a meeting", () => {
+    expect(occurrenceKey({ startIso: "2026-09-17T19:00:00.000Z", meeting: null })).toBe("2026-09-17T19:00:00.000Z");
+    expect(occurrenceKey(null)).toBeUndefined();
+  });
+});
+
+describe("deleteScope", () => {
+  it("deletes a one-off as a whole, whatever scope the picker last held", () => {
+    expect(deleteScope(false, "this")).toBe("all");
+  });
+
+  it("keeps the scope picked for a repeating event", () => {
+    expect(deleteScope(true, "following")).toBe("following");
+    expect(deleteScope(true, "this")).toBe("this");
   });
 });

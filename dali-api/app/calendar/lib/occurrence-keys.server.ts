@@ -1,0 +1,48 @@
+import type { EventTx } from "~/lib/events/emit.server";
+
+export const OCCURRENCE_KEYED = [
+  { model: "MeetingAttendance", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "TimeEntry", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "MeetingRecording", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "MeetingReminderLog", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "Notification", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "DisplayScanSession", keyColumn: "occurrenceStart", meetingColumn: "scheduledMeetingId" },
+  { model: "MeetingException", keyColumn: "originalStart", meetingColumn: "scheduledMeetingId" },
+  { model: "Page", keyColumn: "meetingOccurrenceStart", meetingColumn: "meetingNoteId" },
+] as const;
+
+export type RekeyOp =
+  | { kind: "shift"; ms: number }
+  | { kind: "move"; toMeetingId: string; fromKey: Date; shiftMs?: number };
+
+const PARK_MS = 100 * 365 * 24 * 60 * 60_000;
+
+const interval = (ms: number) => `${ms} milliseconds`;
+
+// A shift runs in two hops because the unique keys are checked row by row:
+// moving a weekly meeting a week later would land week 1 on week 2 before
+// week 2 had moved. The first hop parks every key far past anything real.
+export async function rekeyOccurrences(meetingId: string, op: RekeyOp, tx: EventTx): Promise<void> {
+  if (op.kind === "shift") {
+    if (op.ms === 0) return;
+    for (const hop of [interval(PARK_MS), interval(op.ms - PARK_MS)]) {
+      for (const { model, keyColumn, meetingColumn } of OCCURRENCE_KEYED) {
+        await tx.$executeRawUnsafe(
+          `UPDATE "${model}" SET "${keyColumn}" = "${keyColumn}" + $1::interval WHERE "${meetingColumn}" = $2`,
+          hop,
+          meetingId,
+        );
+      }
+    }
+    return;
+  }
+  for (const { model, keyColumn, meetingColumn } of OCCURRENCE_KEYED) {
+    await tx.$executeRawUnsafe(
+      `UPDATE "${model}" SET "${meetingColumn}" = $1, "${keyColumn}" = "${keyColumn}" + $2::interval WHERE "${meetingColumn}" = $3 AND "${keyColumn}" >= $4::timestamp`,
+      op.toMeetingId,
+      interval(op.shiftMs ?? 0),
+      meetingId,
+      op.fromKey.toISOString(),
+    );
+  }
+}

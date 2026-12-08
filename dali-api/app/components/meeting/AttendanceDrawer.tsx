@@ -17,6 +17,7 @@ export function AttendanceDrawer({
   canMark,
   canScan = false,
   meetingId,
+  occurrenceStart,
   pendingIds,
   checkInQrSvg,
   onToggle,
@@ -28,6 +29,7 @@ export function AttendanceDrawer({
   /** Offer the wallet-pass scanner (wallet configured and viewer may mark). */
   canScan?: boolean;
   meetingId: string;
+  occurrenceStart?: string;
   pendingIds?: Set<string>;
   /** The meeting's check-in QR, when the viewer may show it at the event. */
   checkInQrSvg?: string | null;
@@ -95,7 +97,7 @@ export function AttendanceDrawer({
       )}
       {scanning && (
         <div className="shrink-0 border-t border-os-container px-4 py-3">
-          <AttendeeScanner meetingId={meetingId} onMarked={onMarkScanned} />
+          <AttendeeScanner meetingId={meetingId} occurrenceStart={occurrenceStart} onMarked={onMarkScanned} />
         </div>
       )}
 

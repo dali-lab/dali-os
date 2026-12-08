@@ -349,6 +349,26 @@ describe("event-delete", () => {
       expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
     });
 
+    it("takes the occurrence from the instance id, not from what the browser sent", async () => {
+      await post({
+        ...del,
+        eventId: "master_20261109T140000Z",
+        recurringEventId: "master",
+        scope: "this",
+        originalStartIso: "2026-11-09T18:00:00.000Z",
+      });
+
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ occurrenceStart: START });
+    });
+
+    it("falls back to the browser's occurrence for an id that carries none, and drops one that isn't a date", async () => {
+      await post({ ...del, eventId: "detached", recurringEventId: "master", scope: "this", originalStartIso: START });
+      await post({ ...del, eventId: "detached", recurringEventId: "master", scope: "this", originalStartIso: "soon" });
+
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ occurrenceStart: START });
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[1]![2]).toMatchObject({ occurrenceStart: undefined });
+    });
+
     it("defaults to cancelling the whole meeting", async () => {
       await post(del);
 
@@ -837,6 +857,21 @@ describe("event-update on a DALI meeting (composer)", () => {
       "u1",
       expect.objectContaining({ recurrenceRule: undefined, editScope: "this", occurrenceStart: START }),
     );
+  });
+
+  it("keys an edit of a moved occurrence by the original start in its instance id", async () => {
+    await post({
+      ...edit,
+      eventId: "master_20261109T140000Z",
+      recurringEventId: "master",
+      scope: "following",
+      originalStartIso: "2026-11-09T18:00:00.000Z",
+    });
+
+    expect(vi.mocked(updateScheduledMeeting).mock.calls[0]![2]).toMatchObject({
+      editScope: "following",
+      occurrenceStart: START,
+    });
   });
 
   it("normalises the guest scope from the wire and drops junk", async () => {

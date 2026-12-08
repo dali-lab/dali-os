@@ -5648,7 +5648,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "occurrenceStart": {
         "type": "string",
-        "description": "userId only: for a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence."
+        "description": "For a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence; with memberToken, omitting it scans into the occurrence happening now."
       }
     },
     "required": [

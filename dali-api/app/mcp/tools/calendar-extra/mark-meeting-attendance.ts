@@ -40,7 +40,7 @@ export const MARK_MEETING_ATTENDANCE_DEF = {
       occurrenceStart: {
         type: "string",
         description:
-          "userId only: for a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence.",
+          "For a recurring meeting, when the occurrence to mark starts (ISO 8601). Omit for a one-off meeting or its first occurrence; with memberToken, omitting it scans into the occurrence happening now.",
       },
     },
     required: ["meetingId"],
@@ -97,7 +97,9 @@ export async function runMarkMeetingAttendance(callerId: string, input: Input): 
   const canEdit = callerId === meeting.organizerId || core || member;
   if (!canEdit) throw new McpForbiddenError();
 
-  if (input.memberToken) return scanAttendee(callerId, meeting.id, input.memberToken);
+  if (input.memberToken) {
+    return scanAttendee(callerId, meeting.id, input.memberToken, parseOccurrenceParam(input.occurrenceStart));
+  }
 
   const result = await markMeetingAttendance(
     meeting.id,
@@ -118,7 +120,12 @@ function throwOnFailure(result: { ok: boolean; status?: number; error?: string }
   throw new McpInvalidError(result.error ?? fallback);
 }
 
-async function scanAttendee(callerId: string, meetingId: string, memberToken: string): Promise<MarkResult> {
+async function scanAttendee(
+  callerId: string,
+  meetingId: string,
+  memberToken: string,
+  occurrence: Date | null,
+): Promise<MarkResult> {
   const scannedId = memberIdFromToken(memberToken);
   const scanned = scannedId
     ? await prisma.user.findUnique({
@@ -147,7 +154,9 @@ async function scanAttendee(callerId: string, meetingId: string, memberToken: st
     throw new McpInvalidError("Invalid or revoked pass");
   }
 
-  const result = await markMeetingAttendance(meetingId, scanned.id, true, callerId, new Date());
+  const result = await markMeetingAttendance(meetingId, scanned.id, true, callerId, occurrence ?? new Date(), {
+    refuseCancelled: true,
+  });
   throwOnFailure(result, "Scan check-in failed");
 
   return {

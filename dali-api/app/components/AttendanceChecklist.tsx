@@ -203,7 +203,7 @@ export function AttendanceChecklist({
         (scanning ? (
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)]">
             <div className="lg:order-2">
-              <AttendeeScanner meetingId={meetingId} onMarked={markScanned} />
+              <AttendeeScanner meetingId={meetingId} occurrenceStart={occurrenceStart} onMarked={markScanned} />
             </div>
             <div className="min-w-0 lg:order-1">{roster}</div>
           </div>
