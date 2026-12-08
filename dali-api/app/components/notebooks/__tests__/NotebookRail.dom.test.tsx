@@ -988,15 +988,45 @@ describe("NoteLocationLine", () => {
       return [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim());
     };
 
-    it("carries the note's own menu for a manager", async () => {
+    it("carries one menu for a manager, with the note and notebook actions in order", async () => {
       await line({ notebook: lone });
+      expect(byLabel("Notebook options")).toBeNull();
       expect(await items()).toEqual([
         "Rename…",
-        "Detach from meeting",
         "Move to notebook…",
-        "Remove from notebook",
+        "Detach from meeting",
+        "Set template…",
         "Move to Trash",
       ]);
+    });
+
+    it("offers the date, not Detach, on a note that is not a meeting note", async () => {
+      const plain = { ...lone, tabs: [{ ...notebook.tabs[2]! }] };
+      await line({ notebook: plain });
+      await click(byLabel("Options for Agenda")!);
+      const labels = [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim());
+      expect(labels).toEqual(["Rename…", "Set date…", "Move to notebook…", "Set template…", "Move to Trash"]);
+    });
+
+    it("opens the template dialog from the menu", async () => {
+      await line({ notebook: lone });
+      await menuItem("Options for Oct 6", "Set template…");
+      expect(document.body.textContent).toContain("Notebook template");
+    });
+
+    it("keeps the Add menu beside it", async () => {
+      await line({ notebook: lone });
+      expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
+    });
+
+    it("trashes the note and leaves for the Drive, as the server trashes the empty notebook with it", async () => {
+      await line({ notebook: lone });
+      await menuItem("Options for Oct 6", "Move to Trash");
+      await click([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (b) => b.textContent?.trim() === "Move to Trash",
+      )!);
+      expect(posts).toEqual([{ url: "/api/notebooks/nb1", body: { intent: "trash-note", pageId: "nb1" } }]);
+      expect(container.textContent).toContain("drive");
     });
 
     it("asks before detaching, then sends the detach", async () => {
