@@ -3,6 +3,7 @@
 // two routes stay byte-for-byte equivalent except for which user id they
 // resolve.
 
+import { myCeStatus } from "~/education/lib/ce-credits.server";
 import {
   createWorkExperience,
   deleteWorkExperience,
@@ -195,7 +196,7 @@ export type ProfilePageData = {
   compliance: {
     /** Null when the member isn't staffed this term: the credit is a
      *  requirement of being hired, so there's nothing to be compliant with. */
-    ce: { termCode: string; credits: number; compliant: boolean } | null;
+    ce: { termCode: string; credits: number; compliant: boolean; reflected: boolean } | null;
     agreements: {
       signatureId: string;
       bindingId: string;
@@ -393,12 +394,11 @@ async function loadCompliance(
   // line even when staffed.
   const ce =
     term && staffedThisTerm && !isStaff
-      ? await (async () => {
-          const credits = await prisma.cECredit.count({
-            where: { userId: targetId, termId: term.id },
-          });
-          return { termCode: term.code, credits, compliant: credits >= 1 };
-        })()
+      ? await myCeStatus(targetId, term.id).then((row) =>
+          row
+            ? { termCode: term.code, credits: row.credits, compliant: row.compliant, reflected: row.reflection !== null }
+            : null,
+        )
       : null;
   return {
     ce,

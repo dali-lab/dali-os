@@ -35,6 +35,13 @@ describe("Checkbox / Radio / Toggle", () => {
     expect((container.querySelector("input[name='opt']") as HTMLInputElement).checked).toBe(false);
   });
 
+  it("Checkbox fills with the status color for success and warning tones", () => {
+    mount(createElement(Checkbox, { name: "a", checked: true, onChange: () => {}, tone: "success" }));
+    expect(container.querySelector(".dali-check")!.className).toContain("peer-checked:bg-os-green");
+    act(() => root.render(createElement(Checkbox, { name: "a", checked: true, onChange: () => {}, tone: "warning" })));
+    expect(container.querySelector(".dali-check")!.className).toContain("peer-checked:bg-os-amber");
+  });
+
   it("Toggle renders a native switch input with name", () => {
     mount(createElement(Toggle, { name: "sw", checked: true, onChange: () => {}, label: "On" }));
     const input = container.querySelector("input[type='checkbox'][role='switch'][name='sw']") as HTMLInputElement;

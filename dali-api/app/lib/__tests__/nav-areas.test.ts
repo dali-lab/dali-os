@@ -831,14 +831,20 @@ describe("education taskboard tab", () => {
     expect(tabsFor({}, NOBODY)).not.toContain("/education/taskboard");
   });
 
-  it("leaves the existing education tabs alone", () => {
+  it("puts Taskboard first, ahead of the Hub and the other education tabs", () => {
     expect(tabsFor({}, CORE)).toEqual([
+      "/education/taskboard",
       "/education",
       "/education/offerings",
       "/education/teaching",
       "/education/compliance",
-      "/education/taskboard",
     ]);
+  });
+
+  it("uses the same icon as the Core taskboard", () => {
+    const edu = areasFor({}).find((a) => a.key === "education")!;
+    const board = edu.subtabs.find((t) => t.href === "/education/taskboard");
+    expect(board?.icon).toBe(iconForHref("/core"));
   });
 });
 

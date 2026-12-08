@@ -19,3 +19,6 @@ __pycache__/
 /ds-bundle/
 /dali-api/.ds-build/
 /dali-api/test-results/
+
+# Local database dumps and backups
+.local-backups/

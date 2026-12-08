@@ -270,7 +270,7 @@ export function makeScopeActions({
       });
       return createdPage(res);
     }
-    const url = kind === "lab" ? "/api/lab-documents" : `/api/projects/${scope.id}/documents`;
+    const url = kind === "lab" || kind === "core" ? "/api/lab-documents" : `/api/projects/${scope.id}/documents`;
     const res = await fetch(url, {
       method: "POST",
       credentials: "include",
