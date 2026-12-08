@@ -22,7 +22,7 @@ import { trackedBlockedMessage, trackedEditAccess } from "~/calendar/lib/tracked
 import type { UpdateScheduledMeetingInput } from "~/calendar/lib/scheduled-meeting.server";
 
 export const CONTINUATION_NEEDS_ORGANIZER =
-  "Changing this and following events needs the organizer's calendar. Change one occurrence or all of them instead.";
+  "Only the organizer can change this and following events. One occurrence or the whole series can still be changed here.";
 
 type Failure = { ok: false; error: string; status: number };
 
