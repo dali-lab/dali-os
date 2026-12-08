@@ -34,6 +34,7 @@ import {
   clearReceiver,
   clearTypeIfLeavingRoot,
   ensureLabMeetingsReceiver,
+  ensureSubfolder,
   findReceiver,
   isUnderRoot,
   projectSlot,
@@ -560,6 +561,72 @@ describe("resolveFilingFolder", () => {
     it("locks the project row before deciding", async () => {
       await resolveFilingFolder(projectSlot("p1"), "u1");
       expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe("ensureSubfolder", () => {
+  const tx = { $executeRaw: vi.fn(), page: { findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn() } };
+
+  beforeEach(() => {
+    tx.$executeRaw.mockReset().mockResolvedValue(1);
+    tx.page.findFirst.mockReset().mockResolvedValue(null);
+    tx.page.findUniqueOrThrow.mockReset().mockResolvedValue({ workspaceType: "Lab", workspaceId: null });
+    tx.page.create.mockReset().mockResolvedValue({ id: "made" });
+    m.$transaction.mockImplementation(async (fn: unknown) => (typeof fn === "function" ? fn(tx) : Promise.all(fn as Promise<unknown>[])));
+  });
+
+  it("makes a plain folder that inherits access and sets no scope or receiver marks", async () => {
+    tx.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ position: 3 });
+
+    expect(await ensureSubfolder("recv", "26F", "u1")).toBe("made");
+
+    expect(tx.page.create).toHaveBeenCalledWith({
+      data: {
+        workspaceType: "Lab",
+        workspaceId: null,
+        parentPageId: "recv",
+        title: "26F",
+        kind: "Folder",
+        position: 4,
+        createdById: "u1",
+        linkAccess: "Inherit",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("reuses a live unmarked folder with that title under the parent", async () => {
+    tx.page.findFirst.mockResolvedValueOnce({ id: "have" });
+
+    expect(await ensureSubfolder("recv", "26F", "u1")).toBe("have");
+
+    expect(tx.page.create).not.toHaveBeenCalled();
+    expect(tx.page.findFirst.mock.calls[0]![0].where).toEqual({
+      parentPageId: "recv",
+      kind: "Folder",
+      title: "26F",
+      archivedAt: null,
+      folderType: null,
+    });
+  });
+
+  it("takes a lock keyed on the parent and title before looking", async () => {
+    await ensureSubfolder("recv", "26F", "u1");
+
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw.mock.calls[0]!.slice(1)).toEqual(["subfolder:recv:26F"]);
+  });
+
+  it("starts at position 0 in an empty parent and follows the parent's workspace", async () => {
+    tx.page.findUniqueOrThrow.mockResolvedValue({ workspaceType: "Project", workspaceId: "p1" });
+
+    await ensureSubfolder("recv", "26X", "u1");
+
+    expect(tx.page.create.mock.calls[0]![0].data).toMatchObject({
+      workspaceType: "Project",
+      workspaceId: "p1",
+      position: 0,
     });
   });
 });

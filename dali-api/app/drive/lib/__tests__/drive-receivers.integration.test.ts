@@ -4,6 +4,7 @@ import {
   clearReceiver,
   clearTypeIfLeavingRoot,
   ensureLabMeetingsReceiver,
+  ensureSubfolder,
   findReceiver,
   folderPath,
   isUnderRoot,
@@ -254,5 +255,26 @@ describe("folderPath and isUnderRoot", () => {
     ]);
     expect(await isUnderRoot(leaf.id, { processType: "Core", processId: "core" })).toBe(true);
     expect(await isUnderRoot(leaf.id, { processType: "HiringCycle", processId: "hiring" })).toBe(false);
+  });
+});
+
+describe("ensureSubfolder", () => {
+  it("makes one inheriting folder even when called concurrently, and reuses it later", async () => {
+    const u = await makeUser();
+    const parent = await folder(u.id, null, "Mentorship");
+    const ids = await Promise.all(Array.from({ length: 6 }, () => ensureSubfolder(parent.id, "26F", u.id)));
+    expect(new Set(ids).size).toBe(1);
+    expect(await ensureSubfolder(parent.id, "26F", u.id)).toBe(ids[0]);
+    const live = await prisma.page.findMany({ where: { parentPageId: parent.id, archivedAt: null } });
+    expect(live).toHaveLength(1);
+    expect(live[0]).toMatchObject({ title: "26F", kind: "Folder", linkAccess: "Inherit", scopeKind: null, folderType: null });
+  });
+
+  it("makes a separate folder per title", async () => {
+    const u = await makeUser();
+    const parent = await folder(u.id, null, "Mentorship");
+    const a = await ensureSubfolder(parent.id, "26F", u.id);
+    const b = await ensureSubfolder(parent.id, "26X", u.id);
+    expect(a).not.toBe(b);
   });
 });
