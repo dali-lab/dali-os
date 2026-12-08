@@ -26,6 +26,9 @@ import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-subm
 import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -38,6 +41,7 @@ export type EditContext = {
   };
   // Per-guest RSVP (userId → response), from the meeting's invite notifications.
   responsesByUserId?: Record<string, "Accepted" | "Declined" | "Tentative">;
+  notes?: { count: number; path: string } | null;
   meeting: {
     id: string;
     title: string;
@@ -319,8 +323,32 @@ export function EditMeetingModal({
     durationMinutes > 0 &&
     !saving;
 
+  const rescheduled =
+    !!ctx?.meeting.startTime &&
+    date !== "" &&
+    startTime !== "" &&
+    (Date.parse(`${date}T${startTime}`) !== Date.parse(ctx.meeting.startTime) ||
+      durationMinutes !== ctx.meeting.durationMinutes);
+
   async function save() {
     if (!canSave) return;
+    if (ctx?.notes) {
+      const { added, removed } = guestChanges(ctx.meeting.participantUserIds, resolvedParticipantIds);
+      if (added.length > 0 || removed.length > 0) {
+        const nameOf = (id: string) => {
+          const u = usersById.get(id);
+          return (u && (fullName(u) || u.daliEmail)) || "Someone";
+        };
+        const ok = await confirmGuestChange(dialog, {
+          added: added.map(nameOf),
+          removed: removed.map(nameOf),
+          meetingTitle: eventTitleOrDefault(title),
+          everyWeek: !!ctx.meeting.recurrenceRule,
+          rescheduled,
+        });
+        if (!ok) return;
+      }
+    }
     const newNotebook = changedSeriesNotebook(note.state.place, note.state.auto, seriesNotebookId.current);
     if (newNotebook && !(await dialog.confirm({ ...SERIES_CHANGE_CONFIRM }))) return;
     setSaving(true);
@@ -504,6 +532,9 @@ export function EditMeetingModal({
               <p className="mt-1.5 text-xs text-muted-foreground">
                 This event repeats — changes apply to the whole series.
               </p>
+            )}
+            {rescheduled && ctx.notes && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
             )}
           </div>
 

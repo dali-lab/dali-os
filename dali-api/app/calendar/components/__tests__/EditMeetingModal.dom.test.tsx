@@ -12,9 +12,14 @@ vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: toastError }
 vi.mock("react-router", () => ({ useRevalidator: () => ({ revalidate: vi.fn() }) }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 vi.mock("~/calendar/lib/useSeriesNotebook", () => ({ useSeriesNotebook: () => ({ apply }) }));
+type ParticipantProps = { onChangeUsers: (ids: string[]) => void; onChangeGroups: (ids: string[]) => void };
+let participantProps: ParticipantProps | null = null;
 vi.mock("~/calendar/components/scheduling", () => ({
   ScheduleWeekGrid: () => null,
-  ParticipantPicker: () => null,
+  ParticipantPicker: (props: ParticipantProps) => {
+    participantProps = props;
+    return null;
+  },
   OptimalTimePills: () => null,
 }));
 vi.mock("~/rooms/components/RoomLocationField", () => ({ RoomLocationField: () => null }));
@@ -65,6 +70,7 @@ const SERIES = {
 let container: HTMLDivElement;
 let root: Root;
 let defaultResult: unknown;
+let contextExtra: Record<string, unknown> = {};
 const fetchMock = vi.fn();
 
 const updateCall = () => fetchMock.mock.calls.find((c) => String(c[0]) === "/api/scheduled-meetings/m1/update");
@@ -77,7 +83,19 @@ const pickNotebook = (id: string) =>
     pickerProps!.onPick({ id, title: id, path: "General", workspaceType: "Lab", workspaceId: null, parentPageId: null }),
   );
 
+async function openWith(extra: Record<string, unknown>) {
+  act(() => root.unmount());
+  container.remove();
+  contextExtra = extra;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(EditMeetingModal, { meetingId: "m1", onClose: vi.fn() })));
+  await act(async () => {});
+}
+
 beforeEach(async () => {
+  contextExtra = {};
   pickerProps = null;
   defaultResult = SERIES;
   confirm.mockReset().mockResolvedValue(true);
@@ -86,7 +104,7 @@ beforeEach(async () => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (url: string) => {
     const u = String(url);
-    if (u.endsWith("/edit-context")) return { ok: true, json: async () => editContext };
+    if (u.endsWith("/edit-context")) return { ok: true, json: async () => ({ ...editContext, ...contextExtra }) };
     if (u.startsWith("/api/notebooks/default")) return { ok: true, json: async () => defaultResult };
     return { ok: true, json: async () => ({ ok: true }) };
   });
@@ -204,5 +222,54 @@ describe("EditMeetingModal save", () => {
     await act(async () => root.render(createElement(EditMeetingModal, { meetingId: "m1", onClose: vi.fn() })));
     expect(document.body.querySelector("[role='status'][aria-label='Loading meeting']")).toBeTruthy();
     expect(document.body.textContent).not.toContain("Loading…");
+  });
+});
+
+describe("EditMeetingModal guest changes with notes", () => {
+  const notes = { count: 6, path: "General › Meetings" };
+  const people = [
+    { id: "u1", firstName: "Lin", lastName: "Wu", daliEmail: null },
+    { id: "u2", firstName: "Mei", lastName: "Chen", daliEmail: null },
+  ];
+  const withNotes = (over: Record<string, unknown> = {}) =>
+    openWith({ notes, options: { ...editContext.options, users: people }, ...over });
+
+  it("asks what happens to the notes before saving a guest change", async () => {
+    await withNotes();
+    await act(async () => participantProps!.onChangeUsers(["u2"]));
+    await act(async () => participantProps!.onChangeGroups([]));
+    await click(button("Save changes"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    const arg = confirm.mock.calls[0]![0];
+    expect(arg).toMatchObject({ title: "Save guest changes?", confirmLabel: "Save", cancelLabel: "Keep guests" });
+    const body = createElement("div", null, arg.description);
+    await act(async () => root.render(body));
+    expect(container.textContent).toContain("Adds Mei Chen and removes Lin Wu from every week of Weekly sync.");
+    expect(container.textContent).toContain(
+      "Mei Chen can open the notes, earlier pages included. Lin Wu can't open them through this meeting any more.",
+    );
+  });
+
+  it("saves nothing when the question is declined", async () => {
+    await withNotes();
+    await act(async () => participantProps!.onChangeUsers(["u2"]));
+    confirm.mockResolvedValue(false);
+    await click(button("Save changes"));
+    expect(updateCall()).toBeUndefined();
+  });
+
+  it("does not ask when the meeting has no notes", async () => {
+    await withNotes({ notes: null });
+    await act(async () => participantProps!.onChangeUsers(["u2"]));
+    await click(button("Save changes"));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(updateCall()).toBeTruthy();
+  });
+
+  it("does not ask when the guests did not change", async () => {
+    await withNotes();
+    await click(button("Save changes"));
+    expect(confirm).not.toHaveBeenCalled();
+    expect(updateCall()).toBeTruthy();
   });
 });

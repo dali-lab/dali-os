@@ -45,7 +45,7 @@ export type ListedNotebook = {
 
 export type NotebookWho = "lab" | "project" | "core" | "invited";
 
-async function whoCanOpen(page: Parameters<typeof resolvePageGeneralAccess>[0]): Promise<NotebookWho> {
+export async function whoCanOpen(page: Parameters<typeof resolvePageGeneralAccess>[0]): Promise<NotebookWho> {
   if (page.workspaceType === "Project") return "project";
   if (page.workspaceType === "Core") return "core";
   return (await resolvePageGeneralAccess(page)).linkAccess === "LabMembers" ? "lab" : "invited";

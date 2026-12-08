@@ -1,0 +1,226 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, createElement, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const confirm = vi.fn();
+const submitBackground = vi.fn();
+const fetcherSubmit = vi.fn();
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
+vi.mock("~/calendar/lib/background-submissions", () => ({ useSubmitBackground: () => submitBackground }));
+vi.mock("react-router", () => ({
+  useFetcher: () => ({
+    state: "idle",
+    data: null,
+    submit: fetcherSubmit,
+    Form: ({ children, ...props }: { children: ReactNode } & Record<string, unknown>) =>
+      createElement("form", props, children),
+  }),
+}));
+vi.mock("~/components/ui/floating/AnchoredCard", () => ({
+  AnchoredCard: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+}));
+vi.mock("~/components/ui/DateField", () => ({ DateField: () => null }));
+vi.mock("~/components/ui/TimeField", () => ({ TimeField: () => null }));
+vi.mock("~/components/ui/floating", () => ({ Select: () => null }));
+
+type PickerProps = { onChangeUsers: (ids: string[]) => void };
+let picker: PickerProps | null = null;
+vi.mock("~/calendar/components/scheduling", () => ({
+  ParticipantPicker: (props: PickerProps) => {
+    picker = props;
+    return null;
+  },
+}));
+
+const { EventComposer } = await import("~/calendar/components/composer");
+
+const data = {
+  timezone: "America/New_York",
+  myRoles: [],
+  timeEntries: [],
+  defaultEventDest: null,
+  repeatTerms: [],
+  calendarLinks: [
+    {
+      id: "l1",
+      provider: "Google",
+      externalEmail: "a@example.edu",
+      displayName: null,
+      subCalendars: [{ id: "c1", summary: "Work", primary: true, writable: true }],
+    },
+  ],
+};
+
+const event = (over: Record<string, unknown> = {}) => ({
+  startIso: "2026-01-12T15:00:00.000Z",
+  endIso: "2026-01-12T15:30:00.000Z",
+  title: "Onboarding check-in",
+  eventId: "e1",
+  linkId: "l1",
+  calendarId: "c1",
+  writable: true,
+  meeting: { meetingId: "m1", canInvite: true, occurrenceStart: "2026-01-12T15:00:00.000Z" },
+  ...over,
+});
+
+const context = (notes: unknown) => ({
+  notes,
+  meeting: {
+    scopeType: "UserList",
+    groupId: null,
+    participantUserIds: ["u1"],
+    guestEmails: [],
+    googleSynced: false,
+  },
+  options: {
+    users: [
+      { id: "u1", firstName: "Lin", lastName: "Wu", daliEmail: null },
+      { id: "u2", firstName: "Mei", lastName: "Chen", daliEmail: null },
+    ],
+    groups: [],
+  },
+});
+
+let container: HTMLDivElement;
+let root: Root;
+
+async function mount(ev: unknown, notes: unknown) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => context(notes) })),
+  );
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () =>
+    root.render(
+      createElement(EventComposer, {
+        data: data as never,
+        state: { mode: "edit", event: ev as never },
+        onClose: vi.fn(),
+      }),
+    ),
+  );
+  await act(async () => {});
+}
+
+const button = (text: string) =>
+  Array.from(container.querySelectorAll("button")).find((b) => b.textContent === text) as HTMLButtonElement;
+const render = (node: ReactNode) => {
+  const holder = document.createElement("div");
+  document.body.appendChild(holder);
+  const r = createRoot(holder);
+  act(() => r.render(node));
+  return { text: () => holder.textContent ?? "", done: () => act(() => r.unmount()) };
+};
+
+beforeEach(() => {
+  confirm.mockReset().mockResolvedValue(true);
+  submitBackground.mockReset();
+  fetcherSubmit.mockReset();
+  picker = null;
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  vi.unstubAllGlobals();
+});
+
+describe("composer delete with notes", () => {
+  const notes = { count: 6, path: "General › Meetings" };
+
+  it("adds where the notes stay when a one-off meeting is cancelled", async () => {
+    await mount(event(), notes);
+    await act(async () => button("Delete").click());
+    const arg = confirm.mock.calls[0]![0];
+    const view = render(arg.description);
+    expect(view.text()).toContain("The meeting is cancelled and guests are told. This can't be undone.");
+    expect(view.text()).toContain("The 6 pages of notes stay in General › Meetings, open to the same people.");
+    view.done();
+    expect(submitBackground).toHaveBeenCalledWith("event-delete", expect.objectContaining({ scope: "all" }));
+  });
+
+  it("adds it to the series scopes too", async () => {
+    await mount(event({ recurringEventId: "series1" }), notes);
+    await act(async () => button("Delete").click());
+    const view = render(confirm.mock.calls[0]![0].description);
+    expect(view.text()).toContain("Only this occurrence is deleted. The rest of the series stays.");
+    expect(view.text()).toContain("pages of notes stay in General › Meetings");
+    view.done();
+  });
+
+  it("keeps the plain sentence when the meeting has no notes", async () => {
+    await mount(event(), null);
+    await act(async () => button("Delete").click());
+    expect(confirm.mock.calls[0]![0].description).toBe(
+      "The meeting is cancelled and guests are told. This can't be undone.",
+    );
+  });
+
+  it("does not delete when the question is declined", async () => {
+    confirm.mockResolvedValue(false);
+    await mount(event(), notes);
+    await act(async () => button("Delete").click());
+    expect(submitBackground).not.toHaveBeenCalled();
+  });
+});
+
+describe("composer guest changes with notes", () => {
+  const notes = { count: 6, path: "General › Meetings" };
+  const submit = () =>
+    act(async () => {
+      container.querySelector("form")!.requestSubmit();
+    });
+
+  it("asks before saving a guest change on a meeting with notes", async () => {
+    await mount(event({ recurringEventId: "series1" }), notes);
+    await act(async () => picker!.onChangeUsers(["u2"]));
+    await submit();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0]![0].title).toBe("Save guest changes?");
+    const view = render(confirm.mock.calls[0]![0].description);
+    expect(view.text()).toContain("Adds Mei Chen and removes Lin Wu from Onboarding check-in.");
+    view.done();
+    expect(submitBackground).toHaveBeenCalledWith("event-update", expect.any(FormData));
+  });
+
+  it("saves nothing when declined", async () => {
+    confirm.mockResolvedValue(false);
+    await mount(event({ recurringEventId: "series1" }), notes);
+    await act(async () => picker!.onChangeUsers(["u2"]));
+    await submit();
+    expect(submitBackground).not.toHaveBeenCalled();
+    expect(fetcherSubmit).not.toHaveBeenCalled();
+  });
+
+  it("does not ask when the guests are unchanged", async () => {
+    await mount(event({ recurringEventId: "series1" }), notes);
+    await submit();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(submitBackground).toHaveBeenCalledWith("event-update", expect.any(FormData));
+  });
+
+  it("does not ask when the meeting has no notes", async () => {
+    await mount(event({ recurringEventId: "series1" }), null);
+    await act(async () => picker!.onChangeUsers(["u2"]));
+    await submit();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(submitBackground).toHaveBeenCalled();
+  });
+
+  it("sends a whole-series edit through the form after the question", async () => {
+    await mount(event({ recurringEventId: "series1" }), notes);
+    await act(async () => button("All events").click());
+    await act(async () => picker!.onChangeUsers(["u2"]));
+    await submit();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(fetcherSubmit).toHaveBeenCalledWith(expect.any(FormData), { method: "post" });
+    expect(submitBackground).not.toHaveBeenCalled();
+    const view = render(confirm.mock.calls[0]![0].description);
+    expect(view.text()).toContain("from every week of Onboarding check-in.");
+    view.done();
+  });
+});

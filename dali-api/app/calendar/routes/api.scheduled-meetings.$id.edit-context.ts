@@ -7,6 +7,7 @@ import { meetingIsUpcoming } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
 import { loadParticipantOptions } from "~/calendar/lib/calendar-participants.server";
+import { meetingNotesPlace } from "~/calendar/lib/meeting-notes-stream.server";
 
 // Everything the Edit-meeting and Invite-people modals need, fetched on demand
 // when one opens — the meeting's current fields plus the member/group directory
@@ -65,7 +66,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The viewer's timezone + working hours feed the availability grid the
   // editor draws when the meeting has guests (same inputs the calendar loader
   // gives the create modal).
-  const [{ users, groups, mentorPairs }, rsvpRows, viewerRow, whRows] = await Promise.all([
+  const [{ users, groups, mentorPairs }, rsvpRows, viewerRow, whRows, notesPlace] = await Promise.all([
     loadParticipantOptions(request, auth.user.sub),
     prisma.notification.findMany({
       where: { scheduledMeetingId: params.id!, rsvp: { not: null } },
@@ -84,6 +85,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         enabled: true,
       },
     }),
+    meetingNotesPlace(params.id!, auth.user.sub, request),
   ]);
   const { workingHours, hasPersisted } = assembleWorkingHours(whRows);
   const responsesByUserId: Record<string, "Accepted" | "Declined" | "Tentative"> = {};
@@ -97,6 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     request,
     Response.json({
       responsesByUserId,
+      notes: notesPlace ? { count: notesPlace.count, path: notesPlace.folderPath || notesPlace.path } : null,
       meeting: {
         id: meeting.id,
         title: meeting.title,
