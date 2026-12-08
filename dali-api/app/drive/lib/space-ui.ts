@@ -9,6 +9,7 @@ export type SpacesColumnData = {
   projects: SpaceLink[];
   allProjectsCount: number;
   courses: SpaceLink[];
+  allCoursesCount: number;
   pastCount: number;
 };
 
@@ -158,6 +159,7 @@ export type HomeItem = {
   id: string;
   kind: HomeItemKind;
   title: string;
+  iconEmoji?: string | null;
   href: string;
   spaceLabel: string;
   at: string;

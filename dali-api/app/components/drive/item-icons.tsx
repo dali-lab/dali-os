@@ -18,7 +18,7 @@ import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { Tooltip } from "~/components/ui/floating";
 import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 import { scopeIconFor } from "~/components/drive/scope-icon";
-import { spaceRowName } from "~/drive/lib/space-ui";
+import { spaceRowName, type HomeItem } from "~/drive/lib/space-ui";
 import { spaceKindForScope } from "~/components/drive/spaces/spaces-layout";
 import { driveScopeLabel } from "~/components/drive/location";
 import { CORAL_FOLDER, glyphLabel, pickGlyph, type ItemGlyph } from "~/components/drive/glyphs";
@@ -29,6 +29,18 @@ export type IconSize = "sm" | "lg" | "xl";
 
 export function itemIcon(item: DriveItem, size: IconSize = "sm") {
   return glyphIcon(pickGlyph(item), item, size);
+}
+
+export function homeItemIcon(item: HomeItem): ReactNode {
+  const type = item.kind === "whiteboard" || item.kind === "slides" ? "doc" : item.kind;
+  const glyph = pickGlyph({
+    type,
+    iconEmoji: item.iconEmoji,
+    isWhiteboard: item.kind === "whiteboard",
+    isSlides: item.kind === "slides",
+    isNotebook: item.notebook,
+  });
+  return glyphIcon(glyph, { type, title: item.title } as DriveItem, "sm");
 }
 
 export function glyphIcon(glyph: ItemGlyph, item: DriveItem, size: IconSize): ReactNode {

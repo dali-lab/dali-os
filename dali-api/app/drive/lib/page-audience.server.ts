@@ -95,27 +95,23 @@ export async function summarizeAudience(
   const titleById = new Map(rows.map((r) => [r.id, r.title]));
   const rowsById = new Map(rows.map((r) => [r.id, r]));
 
-  const groupScopeIds = [
-    ...new Set(
-      rows.flatMap((r) => {
+  const shareRows = (await prisma.pageShare.findMany({
+    where: { pageId: { in: rows.map((r) => r.id) } },
+    select: { pageId: true, principalType: true, principalId: true, permission: true },
+  })) as ShareRow[];
+
+  const groupIds = [
+    ...new Set([
+      ...rows.flatMap((r) => {
         const g = governingOf.get(r.id);
         return g?.scopeKind === "Group" && g.scopeGroupId ? [g.scopeGroupId] : [];
       }),
-    ),
+      ...shareRows.filter((s) => s.principalType === "Group").map((s) => s.principalId),
+    ]),
   ];
-
-  const [shareRows, groups] = await Promise.all([
-    prisma.pageShare.findMany({
-      where: { pageId: { in: rows.map((r) => r.id) } },
-      select: { pageId: true, principalType: true, principalId: true, permission: true },
-    }) as Promise<ShareRow[]>,
-    groupScopeIds.length
-      ? prisma.groupDefinition.findMany({
-          where: { id: { in: groupScopeIds } },
-          select: { id: true, name: true },
-        })
-      : Promise.resolve([] as { id: string; name: string }[]),
-  ]);
+  const groups = groupIds.length
+    ? await prisma.groupDefinition.findMany({ where: { id: { in: groupIds } }, select: { id: true, name: true } })
+    : [];
 
   const meetingEditors = await countMeetingEditors(rows.map((r) => r.id));
 
@@ -246,6 +242,14 @@ function summarizeOne(
           viaScope: true,
         };
       default:
+        if (governingShares.length === 1 && governingShares[0].principalType === "Group") {
+          return {
+            kind: "group",
+            label: groupName.get(governingShares[0].principalId) || "A group",
+            permission: governingShares[0].permission,
+            viaScope: true,
+          };
+        }
         if (governingShares.length > 0) {
           return {
             kind: "people",
