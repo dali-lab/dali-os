@@ -456,6 +456,15 @@ describe("QuestPhone reply UI", () => {
     ]);
   });
 
+  it("labels the open-to button none for now until something is on", async () => {
+    reply = () => okProfile();
+    mount("openTo", { ...ctx, openTo: { coffeeChats: false, resumeReviews: false, mentoring: false, speaking: false } });
+    expect(button("none for now")).toBeTruthy();
+    await click("Coffee chatsoff");
+    expect(button("done")).toBeTruthy();
+    expect(button("none for now")).toBeFalsy();
+  });
+
   it("keeps a plain text box and no quick replies for free-text fields", () => {
     mount("funFact");
     expect(textBox()).not.toBeNull();

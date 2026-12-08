@@ -39,3 +39,24 @@ export function openToPatch(choices: OpenToChoices) {
     speaking: choices.speaking,
   };
 }
+
+export const NOTHING_OPEN: OpenToChoices = { coffeeChats: false, resumeReviews: false, mentoring: false, speaking: false };
+
+export function onboardingOpenTo(
+  user: {
+    openToCoffeeChats: boolean;
+    openToResumeReviews: boolean;
+    openToPortfolioReviews: boolean;
+    openToMentoring: boolean;
+    openToSpeaking: boolean;
+    alumniConfirmedFields: readonly string[];
+  },
+): OpenToChoices {
+  if (!user.alumniConfirmedFields.includes("openTo")) return NOTHING_OPEN;
+  return {
+    coffeeChats: user.openToCoffeeChats,
+    resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
+    mentoring: user.openToMentoring,
+    speaking: user.openToSpeaking,
+  };
+}

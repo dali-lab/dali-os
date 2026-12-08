@@ -182,7 +182,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Open to",
     question:
-      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, or speaking at a DALI event.  any or all!",
+      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, or speaking at a DALI event.  any or all, or none for now!",
     done: "that's everything!  thanks for all your efforts!!",
     placeholder: "e.g. coffee chats and mentoring",
   },

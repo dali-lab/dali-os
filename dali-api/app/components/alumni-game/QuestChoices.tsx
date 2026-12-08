@@ -314,7 +314,7 @@ function OpenToPicker({
       </div>
       <div className="ag-choices-pinned">
         <Choice primary disabled={busy} onClick={() => onDone({ ...on })}>
-          done
+          {Object.values(on).some(Boolean) ? "done" : "none for now"}
         </Choice>
       </div>
     </>
@@ -489,7 +489,7 @@ export function QuestChoices(props: QuestChoicesProps) {
   const { field, ctx, awaitingCode, round, onChoose, onConfirmCode, onTypeInstead, onNote, onSkip, onAttach } = props;
   const [editing, setEditing] = useState(false);
   const [settled, setSettled] = useState(false);
-  const setKey = [field, editing, awaitingCode, round?.phase, round?.projects[0]?.id].join("|");
+  const setKey = [field, editing, awaitingCode, round?.phase, round?.projects[0]?.projectId].join("|");
   useEffect(() => {
     setSettled(false);
     const timer = setTimeout(() => setSettled(true), QUEST_CHOICE_ARM_MS);

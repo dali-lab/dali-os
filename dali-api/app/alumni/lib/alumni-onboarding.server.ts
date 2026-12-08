@@ -26,7 +26,7 @@ import {
   type FormStep,
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
-import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
+import { onboardingOpenTo, openToPatch, type OpenToChoices } from "~/members/lib/open-to";
 import { loadRolesView, type RolesView } from "~/members/lib/legacy-roles.server";
 
 export async function advanceOnboardingStep(userId: string, step: FormStep) {
@@ -294,12 +294,7 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
     funFact: user.funFact ?? "",
     outsideOfWork: user.outsideOfWork ?? "",
     askMeAbout: user.askMeAbout,
-    openTo: {
-      coffeeChats: user.openToCoffeeChats,
-      resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
-      mentoring: user.openToMentoring,
-      speaking: user.openToSpeaking,
-    },
+    openTo: onboardingOpenTo(user),
     photoUrl,
     nameTag: {
       name: classTag(fullName, user.classYear),

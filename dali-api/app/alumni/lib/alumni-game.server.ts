@@ -16,6 +16,7 @@ import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 import { loadRolesRound } from "~/members/lib/legacy-roles.server";
 import { titleCase } from "~/alumni/lib/alumni-onboarding";
+import { onboardingOpenTo } from "~/members/lib/open-to";
 
 export type QuestState = { profile: QuestProfile; ctx: QuestionContext };
 
@@ -98,12 +99,7 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
     record: questRecord(questUser, work),
     placeOnRecord: user.currentLocationGeonameId != null,
     rolesRound,
-    openTo: {
-      coffeeChats: user.openToCoffeeChats,
-      resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
-      mentoring: user.openToMentoring,
-      speaking: user.openToSpeaking,
-    },
+    openTo: onboardingOpenTo(user),
     jobs: jobs.map((j) => ({
       company: j.company,
       startMonth: j.startDate ? j.startDate.toISOString().slice(0, 7) : "",

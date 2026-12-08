@@ -427,7 +427,17 @@ describe("loadOnboarding", () => {
     });
   });
 
+  it("starts every open-to choice off until the alum has answered it, whatever the columns say", async () => {
+    expect((await loadOnboarding("u1")).openTo).toEqual({
+      coffeeChats: false,
+      resumeReviews: false,
+      mentoring: false,
+      speaking: false,
+    });
+  });
+
   it("reads resume reviews as on when either of the two columns is on", async () => {
+    db.user.findUniqueOrThrow.mockResolvedValue({ ...user, alumniConfirmedFields: ["openTo"] } as never);
     expect((await loadOnboarding("u1")).openTo).toEqual({
       coffeeChats: true,
       resumeReviews: true,

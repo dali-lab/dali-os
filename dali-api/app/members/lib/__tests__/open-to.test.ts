@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { OPEN_TO_CHOICES, openToPatch, parseJsonList } from "../open-to";
+import { NOTHING_OPEN, OPEN_TO_CHOICES, onboardingOpenTo, openToPatch, parseJsonList } from "../open-to";
 
 describe("open-to choices", () => {
   it("lists the four tiles, without Partner referrals in order", () => {
@@ -34,6 +34,29 @@ describe("openToPatch", () => {
     expect(openToPatch({ ...choices, resumeReviews: false })).toMatchObject({
       resumeReviews: false,
       portfolioReviews: false,
+    });
+  });
+});
+
+describe("onboardingOpenTo", () => {
+  const columns = {
+    openToCoffeeChats: true,
+    openToResumeReviews: false,
+    openToPortfolioReviews: true,
+    openToMentoring: false,
+    openToSpeaking: true,
+  };
+
+  it("offers nothing on before the alum answers, even with Coffee chats on by default", () => {
+    expect(onboardingOpenTo({ ...columns, alumniConfirmedFields: ["funFact"] })).toEqual(NOTHING_OPEN);
+  });
+
+  it("keeps what the alum chose once they answered", () => {
+    expect(onboardingOpenTo({ ...columns, alumniConfirmedFields: ["openTo"] })).toEqual({
+      coffeeChats: true,
+      resumeReviews: true,
+      mentoring: false,
+      speaking: true,
     });
   });
 });
