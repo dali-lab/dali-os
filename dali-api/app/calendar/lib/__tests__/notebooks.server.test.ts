@@ -24,6 +24,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
@@ -47,6 +48,7 @@ import { prisma } from "~/lib/db.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import {
   collectSubtree,
   createLabPage,
@@ -154,6 +156,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
+  vi.mocked(canManageSharing).mockResolvedValue(true);
   vi.mocked(pageDepth).mockResolvedValue(0);
   vi.mocked(createLabPage).mockResolvedValue({ id: "new-nb" });
   vi.mocked(createProjectPage).mockResolvedValue({ id: "new-nb" });
@@ -788,6 +791,23 @@ describe("setSeriesNotebook", () => {
     });
     expect(m.page.findMany).not.toHaveBeenCalled();
     expect(moveIntoNotebook).not.toHaveBeenCalled();
+  });
+
+  it("needs share rights on the notebook, not just edit", async () => {
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    expect((await rejection(setSeriesNotebook("m1", "nb1", { scope: "future" }, "org1"))).status).toBe(403);
+    expect(canManageSharing).toHaveBeenCalledWith(expect.objectContaining({ id: "nb1" }), "org1");
+    expect(m.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(syncMeetingShares).not.toHaveBeenCalled();
+  });
+
+  it("does not check share rights when unsetting the notebook", async () => {
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    await setSeriesNotebook("m1", null, { scope: "future" }, "org1");
+
+    expect(canManageSharing).not.toHaveBeenCalled();
   });
 
   it("syncs the meeting's shares for a new notebook and for unsetting it", async () => {

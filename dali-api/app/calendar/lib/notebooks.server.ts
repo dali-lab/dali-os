@@ -32,6 +32,7 @@ import {
   canManageNotebook,
   loadEditableNotebook,
   loadManageableNotebook,
+  loadShareableNotebook,
   NotebookError,
   notebookRowSelect,
 } from "~/drive/lib/notebook-access.server";
@@ -40,6 +41,7 @@ export {
   canManageNotebook,
   loadEditableNotebook,
   loadManageableNotebook,
+  loadShareableNotebook,
   NotebookError,
   notebookErrorResponse,
 } from "~/drive/lib/notebook-access.server";
@@ -436,7 +438,7 @@ export async function setSeriesNotebook(
   });
   if (!meeting || meeting.status === "Cancelled") throw new NotebookError("Meeting not found", 404);
   await assertOrganizerOrCore(meeting.organizerId, actorId, "change a meeting's notebook");
-  if (notebookId) await loadEditableNotebook(notebookId, actorId);
+  if (notebookId) await loadShareableNotebook(notebookId, actorId);
 
   await withEvents(async (tx) => {
     await tx.scheduledMeeting.update({ where: { id: meeting.id }, data: { notebookId } });

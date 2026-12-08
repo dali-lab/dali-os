@@ -36,6 +36,7 @@ import { buildPerRecipientIcs, googleAttendeesFor, sendMeetingInvites } from "~/
 import {
   buildMeetingArtifactPage,
   type ResolvedNotebook,
+  projectOpenTo,
   resolveFolderFiling,
   resolveNotebookChoice,
   typeForNotebookFiling,
@@ -103,6 +104,8 @@ export type CreateScheduledMeetingInput = {
    *  When set without a meetingType, the type is derived from it. */
   notebook?: NotebookChoice | null;
   request?: Request;
+  /** A split carrying its master's project and notebook, which the organizer already holds. */
+  inherited?: boolean;
   // Roster (default): organizer/Core check attendees off by hand (needs a
   // meeting note for the checklist UI). SelfCheckIn: attendees mark themselves
   // present via the check-in route — works with or without a meeting note (QR
@@ -195,6 +198,12 @@ async function createScheduledMeetingImpl(
   }
   const chosenSpace = folderSpace ?? newChoice?.space;
   const givenProjectId = chosenSpace?.kind === "project" ? chosenSpace.projectId : (input.projectId ?? null);
+  if (givenProjectId && !input.inherited) {
+    const core = await isCore(input.organizerId, input.request);
+    if (!(await projectOpenTo(input.organizerId, givenProjectId, core))) {
+      return { ok: false, error: "You can't schedule a meeting under that project" };
+    }
+  }
   const isCoreMeeting = (input.isCoreMeeting ?? false) || folderSpace?.kind === "core";
   if (chosenSpace?.kind === "core" && !isCoreMeeting) {
     return { ok: false, error: "Only Core can start a notebook in Core" };
@@ -212,6 +221,7 @@ async function createScheduledMeetingImpl(
           isCoreMeeting: isCoreMeeting,
         }),
         input.request,
+        { inherited: input.inherited },
       );
     } catch (err) {
       if (err instanceof NotebookError) return { ok: false, error: err.message };
@@ -263,8 +273,6 @@ async function createScheduledMeetingImpl(
     },
     input.source ?? "manual",
   );
-  if (notebookPlan) await syncMeetingShares(meeting.id, input.request);
-
   let externalEventId: string | null = null;
   let meetingUrl: string | null = null;
   let gcalError: string | null = null;
@@ -366,6 +374,8 @@ async function createScheduledMeetingImpl(
       ).id;
     }
   }
+
+  if (notebookPlan || notePageId || whiteboardPageId) await syncMeetingShares(meeting.id, input.request);
 
   if (recorded || attendanceMode === "SelfCheckIn" || participantUserIds.length > 0) {
     await seedMeetingRoster({
@@ -895,6 +905,7 @@ async function updateScheduledMeetingImpl(
       guestEmails: input.guestEmails ?? meeting.guestEmails,
       notebook,
       createNote: false,
+      inherited: true,
     });
 
     if (!newMeetingResult.ok) {

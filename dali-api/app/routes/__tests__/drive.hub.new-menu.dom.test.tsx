@@ -404,6 +404,29 @@ describe("New menu: agreements and rubrics", () => {
   });
 });
 
+const deckSub = () => [...document.querySelectorAll<HTMLElement>('[aria-haspopup="menu"]')].find((b) => b.textContent?.includes("New slide deck")) ?? null;
+const openDecks = async () => {
+  await act(async () => deckSub()!.click());
+};
+
+describe("New menu: New slide deck submenu", () => {
+  it("groups blank, template and PowerPoint decks under one entry", async () => {
+    flags.on.add("drive-slides");
+    await mountMenu(scope({ id: "lab" }));
+    expect(document.querySelector('[data-testid="drive-new-slides-lab"]')).toBeNull();
+    await openDecks();
+    const sub = document.querySelector<HTMLElement>('[data-menu-sub]')!;
+    expect([...sub.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim())).toEqual(["Blank deck", "From template", "From PowerPoint"]);
+    const top = [...document.querySelectorAll('[role="menuitem"]')].filter((el) => !el.closest("[data-menu-sub]")).map((el) => el.textContent ?? "");
+    expect(top.filter((t) => /deck/i.test(t))).toEqual(["New slide deck"]);
+  });
+
+  it("is not offered when slides are off", async () => {
+    await mountMenu(scope({ id: "lab" }));
+    expect(deckSub()).toBeNull();
+  });
+});
+
 describe("New menu: New deck from PowerPoint", () => {
   const item = (id = "lab") => document.querySelector(`[data-testid="drive-new-slides-pptx-${id}"]`);
   const pick = async (file: File) => {
@@ -428,6 +451,7 @@ describe("New menu: New deck from PowerPoint", () => {
   ] as const)("flags %j: offered is %s", async (on, offered) => {
     for (const f of on) flags.on.add(f);
     await mountMenu(scope({ id: "lab" }));
+    if (deckSub()) await openDecks();
     expect(item() !== null).toBe(offered);
   });
 

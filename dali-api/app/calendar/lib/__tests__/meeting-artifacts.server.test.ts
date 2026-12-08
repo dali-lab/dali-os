@@ -48,7 +48,7 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
       super(message);
     }
   }
-  return { NotebookError, createNotebook: vi.fn(), loadEditableNotebook: vi.fn() };
+  return { NotebookError, createNotebook: vi.fn(), loadShareableNotebook: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
@@ -79,7 +79,7 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
-import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
+import { NotebookError, createNotebook, loadShareableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
@@ -802,7 +802,7 @@ describe("attachMeetingNote — notebooks", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     p.scheduledMeeting.update.mockResolvedValue({});
     p.meetingAttendance.createMany.mockResolvedValue({ count: 0 });
-    vi.mocked(loadEditableNotebook).mockResolvedValue({ id: "nb-x", title: "Other notebook", templatePageId: null } as never);
+    vi.mocked(loadShareableNotebook).mockResolvedValue({ id: "nb-x", title: "Other notebook", templatePageId: null } as never);
     vi.mocked(createNotebook).mockResolvedValue({ id: "nb-new" });
   });
 
@@ -992,11 +992,11 @@ describe("attachMeetingNote — notebooks", () => {
 
   it("passes a notebook the actor can't edit back as its own error", async () => {
     p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
-    vi.mocked(loadEditableNotebook).mockRejectedValue(new NotebookError("You can't edit this notebook", 403));
+    vi.mocked(loadShareableNotebook).mockRejectedValue(new NotebookError("You can't share this notebook", 403));
 
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1", notebook: { existingId: "nb-x" } });
 
-    expect(res).toEqual({ ok: false, error: "You can't edit this notebook", status: 403 });
+    expect(res).toEqual({ ok: false, error: "You can't share this notebook", status: 403 });
     expect(createNotebookTab).not.toHaveBeenCalled();
   });
 
@@ -1076,7 +1076,7 @@ describe("where a whiteboard is filed", () => {
     });
 
     it("beside an existing notebook, wherever it lives", async () => {
-      vi.mocked(loadEditableNotebook).mockResolvedValue({
+      vi.mocked(loadShareableNotebook).mockResolvedValue({
         id: "nb-9",
         title: "Weekly",
         templatePageId: null,
@@ -1156,6 +1156,14 @@ describe("where a whiteboard is filed", () => {
         actor: { kind: "member", userId: "org-1" },
         data: { pageId: "page-project" },
       });
+    });
+
+    it("shares the new board with the meeting's attendees", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+
+      await attachMeetingWhiteboard({ meetingId: "m1", actorId: "org-1" });
+
+      expect(syncMeetingShares).toHaveBeenCalledWith("m1");
     });
 
     it("prefers the notebook's place over where the first note sits", async () => {

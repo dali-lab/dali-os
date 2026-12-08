@@ -34,6 +34,7 @@ describe("describeSpace", () => {
   it("titles the group listings and other drives by their own label", () => {
     expect(describeSpace(projects, null)).toMatchObject({ title: "Your projects", subtitle: "Project members" });
     expect(describeSpace({ ...projects, id: "projects-all" }, null)).toMatchObject({ title: "All projects" });
+    expect(describeSpace(education, null)).toMatchObject({ title: "All courses" });
     expect(describeSpace({ id: "shared", label: "Shared with me", iconEmoji: null, items: [], scopeAudience: "Shared with you" }, null)).toMatchObject({ title: "Shared with me", subtitle: "Shared with you" });
   });
 
@@ -49,6 +50,7 @@ describe("activeSpaceFor", () => {
     expect(activeSpaceFor(projects, "sub")).toEqual({ kind: "project", id: "p1" });
     expect(activeSpaceFor(education, "c1")).toEqual({ kind: "course", id: "c1" });
     expect(activeSpaceFor({ ...projects, id: "projects-all" }, null)).toEqual({ kind: "all-projects" });
+    expect(activeSpaceFor(education, null)).toEqual({ kind: "all-courses" });
   });
 
   it("lights nothing for a drive the column does not list", () => {

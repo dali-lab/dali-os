@@ -66,7 +66,7 @@ beforeEach(() => {
 });
 
 describe("drive hub loader: Drive spaces flag", () => {
-  const COLUMN = { showCore: false, projects: [], allProjectsCount: 0, courses: [], pastCount: 0 };
+  const COLUMN = { showCore: false, projects: [], allProjectsCount: 0, courses: [], allCoursesCount: 0, pastCount: 0 };
 
   it("sends no spaces column and no owner names with the flag off, as before", async () => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(false);

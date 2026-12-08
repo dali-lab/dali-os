@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Star } from "lucide-react";
 import { Select } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { EmptyState } from "~/components/ui/EmptyState";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
@@ -15,6 +15,7 @@ import {
   type HomeSearchFilters,
   type SpaceLink,
 } from "~/drive/lib/space-ui";
+import { homeItemIcon } from "~/components/drive/item-icons";
 import { RecentPreview } from "./RecentPreview";
 import { SpaceTile } from "./SpaceTile";
 import { useFetchedJson } from "./use-fetched-json";
@@ -196,7 +197,9 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Recent" testid="home-recents">
           {data.recents.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">Documents and files you open or edit show up here.</p>
+            <EmptyState art="recent" title="Nothing opened yet" className="rounded-xl border border-border">
+              Documents and files you open or edit show up here.
+            </EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {data.recents.map((item) => (
@@ -209,7 +212,9 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Starred" testid="home-starred">
           {data.starred.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">Star a document to keep it here.</p>
+            <EmptyState art="starred" title="Nothing starred yet" className="rounded-xl border border-border">
+              Documents you star from their top bar or the Drive menu show up here.
+            </EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-border/50">
               {data.starred.map((item) => (
@@ -220,7 +225,9 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
                     onClick={() => onOpen(item.href)}
                     className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-[13px] hover:bg-os-hover"
                   >
-                    <Star className="h-3.5 w-3.5 shrink-0 fill-current text-os-accent" />
+                    <span aria-hidden data-testid="home-starred-icon" className="inline-flex shrink-0">
+                      {homeItemIcon(item)}
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-foreground">{item.title || "Untitled"}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {item.spaceLabel} · {relativeTime(item.at)}
