@@ -582,6 +582,11 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
 // A notebook's notes as side tabs, the way a Google Doc lists its tabs: one
 // document in the Drive, one tab per meeting. Collapsing only applies at lg and
 // up, where the rail is a column; below that it stays a horizontal tab scroller.
+type TabMark = { top: number; left: number; width: number; height: number };
+/** The open tab's last position per notebook, so the highlight slides from it
+ *  when opening another note remounts the rail. */
+const LAST_MARKS = new Map<string, TabMark>();
+
 export function NotebookRail({
   notebook,
   currentId,
@@ -597,26 +602,37 @@ export function NotebookRail({
   const own = useNotebookRailState();
   const { collapsed, sliding, collapse } = rail ?? own;
   const listRef = useRef<HTMLUListElement | null>(null);
-  const [mark, setMark] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
-  const [markReady, setMarkReady] = useState(false);
+  const remembered = LAST_MARKS.get(notebook.id) ?? null;
+  const [mark, setMark] = useState<TabMark | null>(remembered);
+  const [markReady, setMarkReady] = useState(Boolean(remembered));
+  const firstMeasure = useRef(true);
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list) return;
     const measure = () => {
       const el = list.querySelector<HTMLElement>('[data-current="true"]');
       const next = el ? { top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight } : null;
-      setMark((prev) =>
-        prev && next && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
-          ? prev
-          : next,
-      );
+      const apply = () =>
+        setMark((prev) =>
+          prev && next && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+            ? prev
+            : next,
+        );
+      if (next) LAST_MARKS.set(notebook.id, next);
+      if (firstMeasure.current && remembered) {
+        firstMeasure.current = false;
+        requestAnimationFrame(apply);
+      } else {
+        firstMeasure.current = false;
+        apply();
+      }
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(measure);
     ro.observe(list);
     return () => ro.disconnect();
-  }, [currentId, notebook.tabs, collapsed]);
+  }, [currentId, notebook.tabs, notebook.id, collapsed]);
   useEffect(() => {
     if (mark && !markReady) setMarkReady(true);
   }, [mark, markReady]);
@@ -648,16 +664,16 @@ export function NotebookRail({
             onClick={collapse}
           />
         </div>
-        <ul ref={listRef} className="relative flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
+        <ul ref={listRef} className="relative flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-x-hidden lg:overflow-y-auto">
           {mark && (
             <span
               aria-hidden
               data-testid="notebook-rail-mark"
               className={cn(
-                "pointer-events-none absolute left-0 top-0 rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
-                markReady && "transition-[transform,width,height] duration-250 ease-out",
+                "pointer-events-none absolute rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
+                markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
               )}
-              style={{ transform: `translate(${mark.left}px, ${mark.top}px)`, width: mark.width, height: mark.height }}
+              style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
             />
           )}
           {notebook.tabs.map((tab, i) => {
