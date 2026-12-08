@@ -8,6 +8,7 @@ import {
   readInstancesForLink,
   type GoogleEventView,
 } from "~/calendar/lib/google-event-reads.server";
+import { tagRevokedLinks } from "~/calendar/lib/google-read-error";
 import { rruleLine, type CopyRead, type GoogleReadResult } from "~/calendar/lib/google-reconcile-plan";
 
 export const WINDOW_BEFORE_MS = 24 * 3_600_000;
@@ -110,14 +111,18 @@ export async function readGoogleForMeeting(
   const windowStart = new Date(opts.now.getTime() - WINDOW_BEFORE_MS);
   const windowEnd = new Date(opts.now.getTime() + WINDOW_AFTER_MS);
   const revokedLinks: string[] = [];
-  const fail = (error: string): ReadOutcome => ({ result: { ok: false, error }, error, revokedLinks });
+  let skippedRevoked: string[] = [];
+  const tagged = (error: string) => tagRevokedLinks(error, [...revokedLinks, ...skippedRevoked]);
+  const fail = (error: string): ReadOutcome => ({ result: { ok: false, error }, error: tagged(error), revokedLinks });
   if (fakeGcalEnabled()) return fail("fake calendar");
   if (!meeting.externalEventId) return fail("no Google event");
 
   const general = generalCalendarId();
   const links = await loadLinks(meeting);
   const generalLinks = isGeneralCalendarEvent(meeting.organizerCalendarId) && general ? await loadGeneralLinks(general) : [];
-  const candidates = orderReaderCandidates(meeting, links, generalLinks, general).filter((c) => !opts.revoked.has(c.linkId));
+  const ordered = orderReaderCandidates(meeting, links, generalLinks, general);
+  skippedRevoked = ordered.filter((c) => opts.revoked.has(c.linkId)).map((c) => c.linkId);
+  const candidates = ordered.filter((c) => !opts.revoked.has(c.linkId));
   if (candidates.length === 0) return fail("No calendar link can read this event");
 
   let organizerCopy: CopyRead | null = null;
@@ -158,11 +163,11 @@ export async function readGoogleForMeeting(
   }
 
   if (!organizerCopy && otherCopies.length === 0 && organizerState !== "not_found") {
-    return { result: { ok: false, error: lastError ?? "unreadable" }, error: lastError ?? "unreadable", revokedLinks };
+    return fail(lastError ?? "unreadable");
   }
   return {
     result: { ok: true, organizerCopy, otherCopies, organizerState, splits: opts.splits, windowStart, windowEnd },
-    error: organizerCopy ? null : (lastError ?? "Only a guest's copy could be read"),
+    error: organizerCopy ? null : tagged(lastError ?? "Only a guest's copy could be read"),
     revokedLinks,
   };
 }

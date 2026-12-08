@@ -1,3 +1,4 @@
+import { revokedLinkIds } from "~/calendar/lib/google-read-error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
@@ -232,6 +233,27 @@ describe("readGoogleForMeeting", () => {
     mockEvent.mockResolvedValue(view({ organizerSelf: true }));
     await readGoogleForMeeting(meeting(), { now: NOW, splits: [], revoked: new Set(["tracker", "lead", "ada"]) });
     expect(mockEvent).not.toHaveBeenCalled();
+  });
+
+  it("names the revoked links in the recorded error, including ones skipped earlier in the tick", async () => {
+    mockEvent.mockRejectedValue(new GoogleReadError("revoked", "Google token refresh failed (400)"));
+    const first = await readGoogleForMeeting(meeting(), opts());
+    expect(first.result.ok).toBe(false);
+    expect(revokedLinkIds(first.error)).toEqual(expect.arrayContaining(["tracker"]));
+    expect(first.error).toContain("|Google token refresh failed (400)");
+
+    mockEvent.mockClear();
+    const later = await readGoogleForMeeting(meeting(), opts(["tracker", "lead", "ada"]));
+    expect(mockEvent).not.toHaveBeenCalled();
+    expect(revokedLinkIds(later.error)).toEqual(["tracker", "lead", "ada"]);
+    expect(later.error).toContain("|No calendar link can read this event");
+  });
+
+  it("leaves the error plain when no link was revoked", async () => {
+    mockEvent.mockRejectedValue(new GoogleReadError("failed", "boom", 500));
+    const out = await readGoogleForMeeting(meeting(), opts());
+    expect(revokedLinkIds(out.error)).toEqual([]);
+    expect(out.error).toBe("boom");
   });
 
   it("treats a rate limit as unreadable and stops reading", async () => {

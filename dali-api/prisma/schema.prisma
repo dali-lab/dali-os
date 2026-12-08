@@ -3161,6 +3161,8 @@ model ScheduledMeeting {
   googleReadAt         DateTime?
   googleReadError      String?
   googleReadFailures   Int                @default(0)
+  googleMaybeDeletedAt          DateTime?
+  googleMaybeDeletedDismissedAt DateTime?
   googleUpdated        String?
   googleEtag           String?
   googleSnapshot       Json?

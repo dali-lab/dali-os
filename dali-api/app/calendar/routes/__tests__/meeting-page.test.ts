@@ -25,6 +25,11 @@ vi.mock("~/lib/display-scan.server", () => ({
 vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ loadNotesStream: vi.fn() }));
 vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileForPageLoad: vi.fn(async () => {}) }));
+vi.mock("~/calendar/lib/google-sync-state.server", () => ({
+  loadGoogleSyncState: vi.fn(async () => null),
+  keepMaybeDeletedMeeting: vi.fn(),
+  cancelMaybeDeletedMeeting: vi.fn(),
+}));
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
@@ -32,6 +37,11 @@ import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
+import {
+  cancelMaybeDeletedMeeting,
+  keepMaybeDeletedMeeting,
+  loadGoogleSyncState,
+} from "~/calendar/lib/google-sync-state.server";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
@@ -618,5 +628,49 @@ describe("meeting page — access gate", () => {
     const d = (await load()) as unknown as { liveRecordingName: string | null; activeRecording: { id: string } | null };
     expect(d.liveRecordingName).toBe("Ada Lovelace");
     expect(d.activeRecording).toEqual({ id: "rec1", userId: "u9" });
+  });
+});
+
+describe("meeting page — Google sync rows", () => {
+  const post = (intent: string) => {
+    const body = new FormData();
+    body.set("intent", intent);
+    return action({
+      request: new Request("http://localhost/calendar/meeting/m1", { method: "POST", body }),
+      params: { id: "m1" },
+      context: {},
+    } as never) as Promise<Response>;
+  };
+
+  it("loads the sync state for the viewer, with Core passed through", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true });
+    const state = { updated: null, continuation: null, unreachable: null, maybeDeleted: { text: "x" } };
+    vi.mocked(loadGoogleSyncState).mockResolvedValueOnce(state);
+    expect(await load()).toMatchObject({ googleSync: state });
+    expect(loadGoogleSyncState).toHaveBeenCalledWith({ meetingId: "m1", viewerId: "organizer-1", isCore: true });
+  });
+
+  it("keeps a maybe-deleted meeting for the signed-in viewer", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(keepMaybeDeletedMeeting).mockResolvedValue({ ok: true });
+    expect((await post("keep-maybe-deleted")).status).toBe(200);
+    expect(keepMaybeDeletedMeeting).toHaveBeenCalledWith("m1", "organizer-1");
+    expect(cancelMaybeDeletedMeeting).not.toHaveBeenCalled();
+  });
+
+  it("cancels a maybe-deleted meeting for the signed-in viewer", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(cancelMaybeDeletedMeeting).mockResolvedValue({ ok: true });
+    expect((await post("cancel-maybe-deleted")).status).toBe(200);
+    expect(cancelMaybeDeletedMeeting).toHaveBeenCalledWith("m1", "organizer-1");
+  });
+
+  it("returns the refusal from the action", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    vi.mocked(cancelMaybeDeletedMeeting).mockResolvedValue({ ok: false, error: "Forbidden", status: 403 });
+    const res = await post("cancel-maybe-deleted");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Forbidden" });
   });
 });

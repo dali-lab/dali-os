@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { SYSTEM, withEvents, type ActorInput, type EventTx } from "~/lib/events/emit.server";
 import { recordMeetingCancelled, recordMeetingCreated, recordMeetingUpdated } from "~/calendar/lib/meeting-events.server";
+import { maybeDeletedUpdate } from "~/calendar/lib/google-sync-ux";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import {
   planGoogleReconcile,
@@ -54,6 +55,7 @@ export const meetingSelect = {
   googleUpdated: true,
   googleEtag: true,
   googleReadFailures: true,
+  googleMaybeDeletedAt: true,
   guestEmails: true,
   location: true,
   description: true,
@@ -165,6 +167,7 @@ export async function applyGoogleReconcile(args: {
         googleReadAt: now,
         googleReadError: readStatus.error,
         googleReadFailures: readStatus.error ? { increment: 1 } : 0,
+        ...maybeDeletedUpdate(row.googleMaybeDeletedAt, read.ok, plan.notices.includes("delete_unconfirmed"), now),
       },
     });
     if (meetingTouched) {

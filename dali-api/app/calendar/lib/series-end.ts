@@ -82,18 +82,29 @@ export const ruleHasEnd = (rule: string): boolean => {
 
 export type Cadence = { label: string; phrase: string };
 
+function weeklyDayNames(parts: Map<string, string>, start: Date): string[] {
+  const startDay = new Date(`${ymdFromDate(start, APPLICATION_TZ)}T12:00:00Z`).getUTCDay();
+  const days = (parts.get("BYDAY") ?? "")
+    .split(",")
+    .map((d) => RRULE_DAY_INDEX[d.replace(/^[+-]?\d+/, "").toUpperCase()])
+    .filter((d): d is number => d !== undefined)
+    .sort((a, b) => a - b);
+  return (days.length > 0 ? days : [startDay]).map((d) => WEEKDAYS[d]!);
+}
+
+export function weeklyMeetingDays(rule: string, start: Date): string[] | null {
+  const parts = ruleParts(rule);
+  const interval = Math.max(1, Number(parts.get("INTERVAL") ?? "1") || 1);
+  if ((parts.get("FREQ")?.toUpperCase() ?? "WEEKLY") !== "WEEKLY" || interval !== 1) return null;
+  return weeklyDayNames(parts, start);
+}
+
 export function describeCadence(rule: string, start: Date): Cadence {
   const parts = ruleParts(rule);
   const freq = parts.get("FREQ")?.toUpperCase() ?? "WEEKLY";
   const interval = Math.max(1, Number(parts.get("INTERVAL") ?? "1") || 1);
   if (freq === "WEEKLY") {
-    const startDay = new Date(`${ymdFromDate(start, APPLICATION_TZ)}T12:00:00Z`).getUTCDay();
-    const days = (parts.get("BYDAY") ?? "")
-      .split(",")
-      .map((d) => RRULE_DAY_INDEX[d.replace(/^[+-]?\d+/, "").toUpperCase()])
-      .filter((d): d is number => d !== undefined)
-      .sort((a, b) => a - b);
-    const names = joinList((days.length > 0 ? days : [startDay]).map((d) => WEEKDAYS[d]!));
+    const names = joinList(weeklyDayNames(parts, start));
     return interval === 1
       ? { label: `Weekly on ${names}`, phrase: `every ${names}` }
       : { label: `Every ${interval} weeks on ${names}`, phrase: `every ${interval} weeks on ${names}` };
