@@ -13,13 +13,14 @@ import { visibleQuestions } from "~/forms/lib/form-logic";
 import { decisionSlot } from "~/hiring/lib/email-variables";
 import { effectiveStartTermId } from "~/hiring/lib/start-terms";
 import { HIRING_NOTE_MAX } from "~/hiring/lib/hiring-note";
-import { checkApplicant, isDartmouthEmail, missingRequiredCount } from "~/hiring/lib/post-cycle-accept";
+import { blankRequiredLabels, checkApplicant, isDartmouthEmail } from "~/hiring/lib/post-cycle-accept";
 import type { AcceptFormData, ApplicantLookup } from "~/hiring/lib/post-cycle-accept.server";
 import { DecisionEmailPreviewModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import type { DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
 
 const STATUS_LABEL: Record<string, string> = { UnderReview: "Under review", Completed: "Completed" };
 const ACCEPTED_SLOT = decisionSlot("Accepted");
+const sentence = (text: string) => (/[.?!]$/.test(text) ? text : `${text}.`);
 
 export function AddApplicantModal({
   ctx,
@@ -108,9 +109,10 @@ export function AddApplicantModal({
   );
 
   const needsStartTerm = (form?.startTerms.length ?? 0) > 0;
-  const missing =
-    missingRequiredCount(generalQuestions, answers) +
-    (challenge ? missingRequiredCount(challenge.questions, challengeAnswers) : 0);
+  const blanks = [
+    ...blankRequiredLabels(generalQuestions, answers),
+    ...(challenge ? blankRequiredLabels(challenge.questions, challengeAnswers) : []),
+  ];
   const reasons: string[] = [];
   if (form?.emailProblem) reasons.push(form.emailProblem);
   if (!isDartmouthEmail(email)) reasons.push("Enter their @dartmouth.edu email.");
@@ -118,7 +120,6 @@ export function AddApplicantModal({
   if (!domain) reasons.push("Pick a domain.");
   if (domain && domain.challenges.length > 0 && !challenge) reasons.push("Pick which challenge they did.");
   if (needsStartTerm && !startTermId) reasons.push("Pick the term they start in.");
-  if (missing > 0) reasons.push(`Answer every required question (${missing} unanswered).`);
   if (!note.trim()) reasons.push("Say why they're being accepted after the cycle.");
   const blocked = check?.blocked ?? null;
   const ready = !!form && !blocked && !lookingUp && reasons.length === 0;
@@ -271,7 +272,7 @@ export function AddApplicantModal({
 
               <ModalSection title="Application" className="gap-4">
                 <p className="text-sm text-muted-foreground">
-                  This cycle's application form. Paste each answer under its question.
+                  This cycle's application form. Paste each answer under its question as they sent it, and leave blank anything they didn't answer.
                 </p>
                 <FormFieldList
                   questions={shownGeneral}
@@ -331,6 +332,7 @@ export function AddApplicantModal({
               {check?.notes.some((n) => n.startsWith("Accepting closes")) && (
                 <li>Their other open applications this cycle are closed.</li>
               )}
+              {blanks.length > 0 && <li>{sentence(`Left blank: ${blanks.join(", ")}`)}</li>}
               <li>The cycle stays {STATUS_LABEL[form?.cycle.status ?? ""] ?? form?.cycle.status}.</li>
             </ul>
             <button
