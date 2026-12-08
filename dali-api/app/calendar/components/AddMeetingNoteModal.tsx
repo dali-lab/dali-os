@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Modal } from "~/components/Modal";
 import { ModalSidePanelContext } from "~/components/ModalSidePanel";
 import { cn } from "~/lib/cn";
-import { useFetcher, useNavigate } from "react-router";
+import { useFetcher } from "react-router";
 import { FileText, Plus, X } from "lucide-react";
 import {
   useMeetingNote,
@@ -12,10 +12,8 @@ import {
   MeetingNoteFields,
   type FilingSuggestionInput,
 } from "~/calendar/components/MeetingNoteFields";
-import { filedNoteFrom, type FiledNoteResponse } from "~/calendar/lib/filed-note";
-import { useFiledNoteToast } from "~/calendar/lib/useFiledNoteToast";
+import type { FiledNoteResponse } from "~/calendar/lib/filed-note";
 import { OPEN_NOTE_FETCHER_KEY } from "~/calendar/components/MeetingNoteOpenWatcher";
-import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { suggestInputOfMeeting } from "~/calendar/lib/note-suggest-input";
 import type { EditContext } from "~/calendar/components/EditMeetingModal";
 import { Z } from "~/components/ui/z";
@@ -142,10 +140,7 @@ function AddMeetingNoteModal({
   const titleId = useId();
   const contentRef = useRef<HTMLDivElement>(null);
   const note = useMeetingNote();
-  const fetcher = useFetcher<FiledNoteResponse & { seriesNotebookId?: string | null }>();
-  const navigate = useNavigate();
-  const showFiledNote = useFiledNoteToast();
-  const { offerFutureFiling } = useSeriesNotebook();
+  const fetcher = useFetcher<FiledNoteResponse>({ key: OPEN_NOTE_FETCHER_KEY });
 
   // The guests decide which notebooks are suggested; the fields render without
   // them and pick them up on arrival. A meeting the viewer can't read the
@@ -239,22 +234,16 @@ function AddMeetingNoteModal({
   // freshly reopened modal before this one has submitted anything.
   const submittedRef = useRef(false);
   // Closes as soon as the action result arrives rather than waiting for the
-  // loader revalidation that follows to finish — the popover picks up the new
-  // note link on its own once that lands.
+  // loader revalidation that follows to finish. Landing on the note, the filed
+  // toast and the series question belong to MeetingNoteOpenWatcher, which
+  // holds this same keyed fetcher at the app root and so still runs if this
+  // modal's popover is gone by the time the server answers.
   useEffect(() => {
     if (submittedRef.current && fetcher.state !== "submitting" && fetcher.data?.ok) {
       submittedRef.current = false;
-      const filed = filedNoteFrom(fetcher.data);
-      if (filed) showFiledNote(filed);
       onClose();
-      void offerFutureFiling(meetingId, {
-        notebookId: fetcher.data.notebookId ?? null,
-        seriesNotebookId: fetcher.data.seriesNotebookId ?? null,
-      });
-      // The note was the point: land on it.
-      if (fetcher.data.notePageId) void navigate(`/documents/${fetcher.data.notePageId}`);
     }
-  }, [fetcher.state, fetcher.data, onClose, showFiledNote, offerFutureFiling, meetingId, navigate]);
+  }, [fetcher.state, fetcher.data, onClose]);
 
   const valid = meetingNoteValid(note.state);
 
