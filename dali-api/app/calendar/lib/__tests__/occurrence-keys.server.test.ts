@@ -87,4 +87,16 @@ describe("rekeyOccurrences", () => {
     expect(sql).toContain('"meetingOccurrenceStart" >= $4::timestamp');
     expect([to, interval, from, at]).toEqual(["m2", "7200000 milliseconds", "m1", cut.toISOString()]);
   });
+
+  it("snaps one key to another on every registered table, for that meeting only", async () => {
+    const from = new Date("2026-10-02T19:00:00.000Z");
+    const to = new Date("2026-10-01T19:00:00.000Z");
+    await rekeyOccurrences("m1", { kind: "snap", from, to }, tx);
+
+    expect(exec).toHaveBeenCalledTimes(OCCURRENCE_KEYED.length);
+    const [sql, newKey, meeting, oldKey] = exec.mock.calls.find((c) => (c as unknown as [string])[0].includes('UPDATE "TimeEntry"')) as unknown as string[];
+    expect(sql).toContain('"occurrenceStart" = $3::timestamp');
+    expect(sql).not.toContain(">=");
+    expect([newKey, meeting, oldKey]).toEqual([to.toISOString(), "m1", from.toISOString()]);
+  });
 });

@@ -11,6 +11,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: vi.f
 vi.mock("~/calendar/lib/fake-gcal.server", () => ({ fakeGcalEnabled: () => false, FAKE_GCAL_TOKEN: "fake" }));
 vi.mock("~/calendar/lib/general-calendar", () => ({
   generalCalendarId: vi.fn(),
+  generalCalendarName: vi.fn(() => "the Lab Calendar"),
   isGeneralCalendarEvent: vi.fn(),
 }));
 vi.mock("~/calendar/lib/google-event-reads.server", async () => {
@@ -196,7 +197,7 @@ describe("trackedEditAccess", () => {
 
     expect(await trackedEditAccess("m1", "viewer")).toEqual({
       editable: false,
-      message: "Time, title and guests come from the DALI General Calendar.",
+      message: "Time, title and guests come from the Lab Calendar.",
     });
   });
 

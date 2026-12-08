@@ -24,9 +24,9 @@ describe("stop tracking", () => {
     expect(STOP_TRACKING_DESCRIPTION).not.toContain("—");
   });
 
-  it("names the DALI General Calendar and never a person for an event on it", () => {
-    expect(trackedEditBlockedMessage({ general: true, organizer: "Ada Lovelace" })).toBe(
-      "Time, title and guests come from the DALI General Calendar.",
+  it("names the calendar it is given and never a person for an event on it", () => {
+    expect(trackedEditBlockedMessage({ general: "the Lab Calendar", organizer: "Ada Lovelace" })).toBe(
+      "Time, title and guests come from the Lab Calendar.",
     );
   });
 
@@ -45,7 +45,7 @@ describe("stop tracking", () => {
 
   it("uses copy with no em dashes", () => {
     for (const m of [
-      trackedEditBlockedMessage({ general: true }),
+      trackedEditBlockedMessage({ general: "the lab calendar" }),
       trackedEditBlockedMessage({ organizer: "Ada" }),
       trackedEditBlockedMessage(),
       TRACKED_SAVES_TO_GOOGLE,

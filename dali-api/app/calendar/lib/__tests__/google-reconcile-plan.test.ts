@@ -440,6 +440,13 @@ describe("new _R series", () => {
     expect(adopt.continuation).toMatchObject({ externalEventId: "evt1_R20261020T140000", recurrenceRule: WEEKLY });
   });
 
+  it("leaves a parent rule alone when it already ended before the cut", () => {
+    const ended = `${WEEKLY};UNTIL=20261006T235959Z`;
+    const master = view({ recurrence: [`RRULE:${ended}`] });
+    const plan = planGoogleReconcile(meeting({ recurrenceRule: ended }), read(master, [], { splits: [split()] }), ctx(), NOW);
+    expect(find(plan, "adopt")!.parentRule).toBe(ended);
+  });
+
   describe("a continuation inserted by a tracked following edit", () => {
     const CUT = new Date("2026-10-20T14:00:00Z");
     const inserted = (over: Partial<GoogleEventView> = {}) =>

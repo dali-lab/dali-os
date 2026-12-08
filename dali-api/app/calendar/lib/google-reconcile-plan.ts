@@ -172,7 +172,7 @@ function timeKey(rule: string | null, start: Date | null, durationMinutes: numbe
   return `S|${seriesShape(rule, start, durationMinutes)}|${last ? last.getTime() : "forever"}`;
 }
 
-const durationOf = (e: GoogleEventView): number | null =>
+export const durationOf = (e: GoogleEventView): number | null =>
   e.start && e.end && e.end > e.start ? Math.round((e.end.getTime() - e.start.getTime()) / MIN) : null;
 
 function sameInstant(a: Date, b: Date, tolerance = 0) {
@@ -198,7 +198,7 @@ function trustedCopy(read: Extract<GoogleReadResult, { ok: true }>): { copy: Cop
   return null;
 }
 
-function unsupportedReason(master: GoogleEventView): string | null {
+export function unsupportedReason(master: GoogleEventView): string | null {
   if (master.allDay) return "all_day";
   if (hasRdate(master.recurrence)) return "rdate";
   if (rruleLine(master.recurrence) && !(master.timeZone && EASTERN_ZONES.has(master.timeZone))) return "time_zone";
@@ -472,6 +472,44 @@ function planSeriesChange(
   return true;
 }
 
+export type AdoptWrite = Extract<ReconcileWrite, { kind: "adopt" }>;
+
+export function adoptionFor(
+  parentExternalId: string,
+  parent: { rule: string; start: Date },
+  split: GoogleEventView,
+  fallbackTitle: string,
+): AdoptWrite | null {
+  const marked = split.continuation;
+  const stamp = marked ? null : splitStampDate(split.id);
+  const rule = rruleLine(split.recurrence);
+  if ((!stamp && !marked) || !rule || !split.start) return null;
+  if (unsupportedReason(split)) return null;
+  const norm = normalizeGoogleRule(rule, split.start);
+  const duration = durationOf(split);
+  if (!norm || duration === null) return null;
+  const cut = marked ? marked.cut : (cutForStamp(parent.rule, parent.start, stamp!) ?? split.start);
+  const parentEmpty = cut.getTime() <= parent.start.getTime();
+  const parentEnd = lastOccurrence(parent.rule, parent.start);
+  const parentEnded = parentEnd !== null && parentEnd.getTime() < cut.getTime();
+  return {
+    kind: "adopt",
+    parentExternalId,
+    cut,
+    parentRule: parentEmpty ? null : parentEnded ? parent.rule : rruleWithUntil(parent.rule, new Date(cut.getTime() - 1000)),
+    continuation: {
+      externalEventId: split.id,
+      iCalUID: split.iCalUID,
+      selectedAt: split.start,
+      durationMinutes: duration,
+      recurrenceRule: norm.rule,
+      title: split.summary?.trim() || fallbackTitle,
+      googleOrganizerEmail: split.organizerEmail,
+    },
+    shiftMs: split.start.getTime() - cut.getTime(),
+  };
+}
+
 function planSplits(
   meeting: PlanMeeting,
   read: Extract<GoogleReadResult, { ok: true }>,
@@ -485,36 +523,15 @@ function planSplits(
   const ordered = [...read.splits].sort((a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id));
   let adopted = false;
   for (const split of ordered) {
-    const marked = split.continuation;
-    const parentId = marked?.parentEventId ?? splitParentId(split.id);
+    const parentId = split.continuation?.parentEventId ?? splitParentId(split.id);
     const parent = parentId ? lineage.get(parentId) : undefined;
-    const stamp = marked ? null : splitStampDate(split.id);
-    const rule = rruleLine(split.recurrence);
-    if (!parentId || !parent || (!stamp && !marked) || !rule || !split.start) continue;
+    if (!parentId || !parent) continue;
     if (split.status === "cancelled" || ctx.knownExternalIds.has(split.id)) continue;
-    if (unsupportedReason(split)) continue;
-    const norm = normalizeGoogleRule(rule, split.start);
-    const duration = durationOf(split);
-    if (!norm || duration === null) continue;
-    const cut = marked ? marked.cut : (cutForStamp(parent.rule, parent.start, stamp!) ?? split.start);
-    const parentEmpty = cut.getTime() <= parent.start.getTime();
-    plan.writes.push({
-      kind: "adopt",
-      parentExternalId: parentId,
-      cut,
-      parentRule: parentEmpty ? null : rruleWithUntil(parent.rule, new Date(cut.getTime() - 1000)),
-      continuation: {
-        externalEventId: split.id,
-        iCalUID: split.iCalUID,
-        selectedAt: split.start,
-        durationMinutes: duration,
-        recurrenceRule: norm.rule,
-        title: split.summary?.trim() || meeting.title,
-        googleOrganizerEmail: split.organizerEmail,
-      },
-      shiftMs: split.start.getTime() - cut.getTime(),
-    });
-    lineage.set(split.id, { rule: norm.rule, start: split.start, durationMinutes: duration });
+    const write = adoptionFor(parentId, parent, split, meeting.title);
+    if (!write) continue;
+    plan.writes.push(write);
+    const spec = write.continuation;
+    lineage.set(split.id, { rule: spec.recurrenceRule, start: spec.selectedAt, durationMinutes: spec.durationMinutes });
     adopted = true;
   }
   return adopted;

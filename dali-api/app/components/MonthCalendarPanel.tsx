@@ -53,7 +53,7 @@ export function MonthCalendarPanel({
   monthLabel,
   timeZone,
   basePath = "/",
-  sourceLabel = "DALI General Calendar",
+  sourceLabel,
 }: {
   days: MonthDayDTO[];
   events: MonthEvent[];
@@ -62,7 +62,7 @@ export function MonthCalendarPanel({
   timeZone: string;
   /** Route the month paging and day links point at. */
   basePath?: string;
-  sourceLabel?: string;
+  sourceLabel: string;
 }) {
   // basePath may already carry a query (the project page's `?tab=meetings`),
   // so the month param joins with & rather than always starting a new query.

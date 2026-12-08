@@ -7,10 +7,10 @@ export const STOP_TRACKING_DESCRIPTION =
 export const isTrackedMeeting = (meeting: Pick<EventMeetingDTO, "googleEventOrigin"> | undefined): boolean =>
   meeting?.googleEventOrigin === "Tracked";
 
-export type TrackedSource = { general?: boolean; organizer?: string | null };
+export type TrackedSource = { general?: string | null; organizer?: string | null };
 
 export const trackedEditBlockedMessage = (source?: TrackedSource): string => {
-  if (source?.general) return "Time, title and guests come from the DALI General Calendar.";
+  if (source?.general) return `Time, title and guests come from ${source.general}.`;
   const name = source?.organizer?.trim();
   return name
     ? `Time, title and guests come from ${name}'s Google Calendar. Ask ${name} to change them.`

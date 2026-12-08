@@ -10,7 +10,7 @@ import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMemberOrA
 import { resolveTermFilter } from "~/lib/terms";
 import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
-import { generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { generalCalendarName, generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { meetingLinkRedirect } from "~/calendar/lib/meeting-link.server";
@@ -359,6 +359,7 @@ export async function loadCalendarData(
     hasPersistedWorkingHours: hasAnyPersisted,
     calendarLinks,
     generalCalendar,
+    generalCalendarName: generalCalendarName(),
     weekStartIso: weekStart.toISOString(),
     weekEndIso: weekEnd.toISOString(),
     view,

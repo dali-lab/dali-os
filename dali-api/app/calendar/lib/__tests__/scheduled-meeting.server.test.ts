@@ -36,6 +36,8 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   getGoogleEvent: vi.fn(),
   deleteGoogleCalendarEvent: vi.fn(),
 }));
+vi.mock("~/calendar/lib/google-event-reads.server", () => ({ readEventForLink: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile-apply.server", () => ({ createContinuationRow: vi.fn(), meetingSelect: {} }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
 vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
@@ -92,6 +94,8 @@ import {
   updateScheduledMeeting,
 } from "~/calendar/lib/scheduled-meeting.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
+import { createContinuationRow } from "~/calendar/lib/google-reconcile-apply.server";
 
 const mockPrisma = prisma as unknown as {
   scheduledMeeting: {
@@ -2502,9 +2506,38 @@ describe("trackExternalEventAsMeeting", () => {
     status: "confirmed" as string | null,
   };
 
+  const masterView = (id: string, over: Partial<GoogleEventView> = {}): GoogleEventView => ({
+    id,
+    iCalUID: GOOGLE_EVENT.iCalUID,
+    etag: null,
+    status: "confirmed",
+    updated: null,
+    summary: "All-hands",
+    recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"],
+    recurringEventId: null,
+    start: new Date("2026-09-01T18:00:00.000Z"),
+    end: new Date("2026-09-01T19:30:00.000Z"),
+    allDay: false,
+    timeZone: "America/New_York",
+    originalStart: null,
+    organizerEmail: "boss@example.edu",
+    organizerSelf: false,
+    creatorEmail: null,
+    guestsCanModify: false,
+    continuation: null,
+    attendeeEmails: null,
+    ...over,
+  });
+
   function arrange(
-    over: { core?: boolean; general?: boolean; event?: Partial<typeof GOOGLE_EVENT> } = {},
+    over: {
+      core?: boolean;
+      general?: boolean;
+      event?: Partial<typeof GOOGLE_EVENT>;
+      master?: Partial<GoogleEventView>;
+    } = {},
   ) {
+    vi.mocked(readEventForLink).mockImplementation(async (o) => masterView(o.eventId ?? "gcal-evt-1", over.master));
     vi.mocked(isCore).mockResolvedValue(over.core ?? true);
     vi.mocked(isGeneralCalendarEvent).mockReturnValue(over.general ?? true);
     vi.mocked(getGoogleEvent).mockResolvedValue({ ...GOOGLE_EVENT, ...over.event });
@@ -2574,6 +2607,167 @@ describe("trackExternalEventAsMeeting", () => {
     });
   });
 
+  describe("storing the real series", () => {
+    it("reads the master and stores its start, duration, rule, uid and organizer", async () => {
+      const p = arrange({ master: { iCalUID: "master@google.com" } });
+
+      await trackExternalEventAsMeeting({
+        ...input,
+        eventId: "gcal-master_20260922T180000Z",
+        recurringEventId: "gcal-master",
+      });
+
+      expect(readEventForLink).toHaveBeenCalledWith({
+        linkId: "link-1",
+        calendarId: "dali@dartmouth.edu",
+        eventId: "gcal-master",
+        iCalUID: "gcal-evt-1@google.com",
+      });
+      expect(p.scheduledMeeting!.create.mock.calls[0][0].data).toMatchObject({
+        externalEventId: "gcal-master",
+        iCalUID: "master@google.com",
+        selectedAt: new Date("2026-09-01T18:00:00.000Z"),
+        durationMinutes: 90,
+        recurrenceRule: "FREQ=WEEKLY;BYDAY=TU",
+        googleOrganizerEmail: "boss@example.edu",
+        googleEventOrigin: "Tracked",
+        organizerId: "core-1",
+      });
+    });
+
+    it("takes the RRULE line when an EXDATE line comes first and stores EXDATEs as cancelled exceptions", async () => {
+      const p = arrange({
+        master: {
+          recurrence: ["EXDATE;TZID=America/New_York:20260915T140000", "RRULE:FREQ=WEEKLY;BYDAY=TU"],
+        },
+      });
+
+      await trackExternalEventAsMeeting({ ...input, recurringEventId: "gcal-master" });
+
+      const data = p.scheduledMeeting!.create.mock.calls[0][0].data;
+      expect(data.recurrenceRule).toBe("FREQ=WEEKLY;BYDAY=TU");
+      expect(data.exceptions).toEqual({
+        create: [{ originalStart: new Date("2026-09-15T18:00:00.000Z"), cancelled: true }],
+      });
+    });
+
+    it("writes no exceptions when the master has no EXDATEs", async () => {
+      const p = arrange();
+
+      await trackExternalEventAsMeeting({ ...input, recurringEventId: "gcal-master" });
+
+      expect(p.scheduledMeeting!.create.mock.calls[0][0].data.exceptions).toBeUndefined();
+    });
+
+    it("seeds attendance at the occurrence the viewer opened", async () => {
+      const p = arrange();
+
+      await trackExternalEventAsMeeting({
+        ...input,
+        eventId: "gcal-master_20260915T180000Z",
+        recurringEventId: "gcal-master",
+      });
+
+      expect(p.meetingAttendance!.createMany.mock.calls[0][0].data[0].occurrenceStart).toEqual(
+        new Date("2026-09-15T18:00:00.000Z"),
+      );
+    });
+
+    it.each([
+      ["an all-day series", { allDay: true }],
+      ["an RDATE series", { recurrence: ["RRULE:FREQ=WEEKLY", "RDATE:20261201T190000Z"] }],
+      ["a series outside Eastern time", { timeZone: "America/Los_Angeles" }],
+    ])("keeps %s as a one-off keyed to the opened occurrence", async (_, master) => {
+      const p = arrange({ master });
+
+      await trackExternalEventAsMeeting({ ...input, recurringEventId: "gcal-master" });
+
+      expect(p.scheduledMeeting!.create.mock.calls[0][0].data).toMatchObject({
+        externalEventId: "gcal-master",
+        recurrenceRule: null,
+        selectedAt: new Date("2026-09-15T18:00:00.000Z"),
+        durationMinutes: 90,
+        googleOrganizerEmail: "boss@example.edu",
+      });
+    });
+
+    it("does not read a master for an event that does not repeat", async () => {
+      const p = arrange({ event: { recurrence: [] } });
+
+      await trackExternalEventAsMeeting(input);
+
+      expect(readEventForLink).not.toHaveBeenCalled();
+      expect(p.scheduledMeeting!.create.mock.calls[0][0].data).toMatchObject({
+        recurrenceRule: null,
+        googleOrganizerEmail: null,
+      });
+    });
+
+    it("fails without a row when the series master can't be read", async () => {
+      const p = arrange();
+      vi.mocked(readEventForLink).mockRejectedValue(new Error("boom"));
+
+      expect(await trackExternalEventAsMeeting({ ...input, recurringEventId: "gcal-master" })).toEqual({
+        ok: false,
+        error: "Couldn't read that event from Google",
+        status: 502,
+      });
+      expect(p.scheduledMeeting!.create).not.toHaveBeenCalled();
+    });
+
+    it("resolves a second track of the same series to the existing row", async () => {
+      const p = arrange();
+      p.scheduledMeeting!.findMany.mockResolvedValue([
+        {
+          id: "m-live",
+          organizerId: "core-1",
+          participantUserIds: [],
+          externalEventId: "gcal-master",
+          iCalUID: "gcal-evt-1@google.com",
+          continuesFromId: null,
+          selectedAt: new Date("2026-09-01T18:00:00.000Z"),
+          recurrenceRule: "FREQ=WEEKLY;BYDAY=TU",
+        },
+      ]);
+
+      const res = await trackExternalEventAsMeeting({
+        ...input,
+        eventId: "gcal-master_20261013T180000Z",
+        recurringEventId: "gcal-master",
+      });
+
+      expect(res).toEqual({ ok: true, meeting: { id: "m-live" } });
+      expect(p.scheduledMeeting!.create).not.toHaveBeenCalled();
+      expect(createContinuationRow).not.toHaveBeenCalled();
+    });
+
+    it("resolves an occurrence to the continuation row that owns it", async () => {
+      const p = arrange();
+      const row = (id: string, selectedAt: string, continuesFromId: string | null) => ({
+        id,
+        organizerId: "core-1",
+        participantUserIds: [],
+        externalEventId: id === "m-old" ? null : "gcal-master",
+        iCalUID: "gcal-evt-1@google.com",
+        continuesFromId,
+        selectedAt: new Date(selectedAt),
+        recurrenceRule: "FREQ=WEEKLY;BYDAY=TU",
+      });
+      p.scheduledMeeting!.findMany.mockResolvedValue([
+        row("m-old", "2026-09-01T18:00:00.000Z", null),
+        row("m-new", "2026-10-06T17:00:00.000Z", "m-old"),
+      ]);
+
+      const res = await trackExternalEventAsMeeting({
+        ...input,
+        eventId: "gcal-master_20260915T180000Z",
+        recurringEventId: "gcal-master",
+      });
+
+      expect(res).toEqual({ ok: true, meeting: { id: "m-old" } });
+    });
+  });
+
   it("stores the event's iCalUID, so the grid matches it by the stable key", async () => {
     const p = arrange();
 
@@ -2596,35 +2790,191 @@ describe("trackExternalEventAsMeeting", () => {
   describe("split series lineage", () => {
     const BASE = "6b1uc1q7omn5duodshtuoohpts";
     const SPLIT = `${BASE}_R20260928T130000`;
+    const SPLIT_UID = `${SPLIT}@google.com`;
+    const parentRow = (over: Record<string, unknown> = {}) => ({
+      id: "m-parent",
+      organizerId: "someone-else",
+      participantUserIds: ["core-1"],
+      externalEventId: BASE,
+      iCalUID: `${BASE}@google.com`,
+      continuesFromId: null,
+      selectedAt: new Date("2026-09-14T13:00:00.000Z"),
+      recurrenceRule: "FREQ=WEEKLY;BYDAY=MO",
+      ...over,
+    });
+    const splitMaster = {
+      iCalUID: SPLIT_UID,
+      recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"],
+      start: new Date("2026-09-28T13:00:00.000Z"),
+      end: new Date("2026-09-28T14:00:00.000Z"),
+    };
+    const trackSplit = () =>
+      trackExternalEventAsMeeting({ ...input, eventId: `${SPLIT}_20261019T130000Z`, recurringEventId: SPLIT });
 
-    it("also looks for the base event id and base iCalUID of a split", async () => {
-      const p = arrange({ event: { id: `${BASE}_20261019T130000Z`, iCalUID: `${SPLIT}@google.com` } });
+    it("also looks for the base, the parent's siblings and the base iCalUID of a split", async () => {
+      const p = arrange({ event: { id: `${BASE}_20261019T130000Z`, iCalUID: SPLIT_UID }, master: splitMaster });
 
-      await trackExternalEventAsMeeting({ ...input, eventId: `${BASE}_20261019T130000Z`, recurringEventId: SPLIT });
+      await trackSplit();
 
       expect(p.scheduledMeeting!.findMany.mock.calls[0][0].where).toEqual({
         status: { not: "Cancelled" },
         OR: [
           { externalEventId: SPLIT },
           { externalEventId: BASE },
-          { iCalUID: `${SPLIT}@google.com` },
+          { externalEventId: { startsWith: `${BASE}_R` } },
+          { iCalUID: SPLIT_UID },
           { iCalUID: `${BASE}@google.com` },
+          { iCalUID: { startsWith: `${BASE}_R` } },
         ],
       });
     });
 
-    it("returns the parent lineage instead of minting a sibling for a split", async () => {
-      const p = arrange({ event: { iCalUID: `${SPLIT}@google.com`, viewerInvited: true } });
-      p.scheduledMeeting!.findMany.mockResolvedValue([{
-        id: "m-parent",
-        organizerId: "someone-else",
-        participantUserIds: ["core-1"],
-      }]);
+    it("joins the parent's lineage as a continuation instead of minting a sibling", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID, viewerInvited: true }, master: splitMaster });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
+      p.scheduledMeeting!.findFirst.mockResolvedValue(null);
+      p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "someone-else", participantUserIds: ["core-1"] });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
 
-      const res = await trackExternalEventAsMeeting({ ...input, recurringEventId: SPLIT });
+      const res = await trackSplit();
+
+      expect(res).toEqual({ ok: true, meeting: { id: "m-cont" } });
+      expect(p.scheduledMeeting!.create).not.toHaveBeenCalled();
+      expect(createContinuationRow).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          parentId: "m-parent",
+          cut: new Date("2026-09-28T13:00:00.000Z"),
+          shiftMs: 0,
+          parentRule: expect.stringContaining("FREQ=WEEKLY;BYDAY=MO;UNTIL=20260928T125959Z"),
+          transferred: false,
+          fold: false,
+          actor: { kind: "member", userId: "core-1" },
+          spec: expect.objectContaining({
+            externalEventId: SPLIT,
+            iCalUID: SPLIT_UID,
+            selectedAt: new Date("2026-09-28T13:00:00.000Z"),
+            durationMinutes: 60,
+            recurrenceRule: "FREQ=WEEKLY;BYDAY=MO",
+            googleOrganizerEmail: "boss@example.edu",
+          }),
+        }),
+      );
+    });
+
+    it("joins through a sibling split when the parent is further back", async () => {
+      const p = arrange({
+        event: { iCalUID: SPLIT_UID },
+        master: { ...splitMaster, start: new Date("2026-10-12T13:00:00.000Z"), end: new Date("2026-10-12T14:00:00.000Z") },
+      });
+      p.scheduledMeeting!.findMany.mockResolvedValue([
+        parentRow(),
+        parentRow({
+          id: "m-sibling",
+          externalEventId: `${BASE}_R20260928T130000`.replace("0928", "0921"),
+          iCalUID: `${BASE}_R20260921T130000@google.com`,
+          selectedAt: new Date("2026-09-21T13:00:00.000Z"),
+        }),
+      ]);
+      p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-sibling", organizerId: "core-1", participantUserIds: [] });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+
+      await trackSplit();
+
+      expect(createContinuationRow).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ parentId: "m-sibling" }));
+    });
+
+    it("adds the actor to the continuation when the lineage did not have them", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID }, master: splitMaster });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow({ participantUserIds: [] })]);
+      p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "someone-else", participantUserIds: [] });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+
+      await trackSplit();
+
+      expect(p.scheduledMeeting!.update).toHaveBeenCalledWith({
+        where: { id: "m-cont" },
+        data: { participantUserIds: { push: "core-1" } },
+      });
+    });
+
+    it("stores the split's EXDATEs on the continuation", async () => {
+      const p = arrange({
+        event: { iCalUID: SPLIT_UID },
+        master: { ...splitMaster, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO", "EXDATE;TZID=America/New_York:20261012T090000"] },
+      });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
+      p.scheduledMeeting!.findUnique.mockResolvedValue({ id: "m-parent", organizerId: "core-1", participantUserIds: [] });
+      vi.mocked(createContinuationRow).mockResolvedValue({ id: "m-cont" });
+      const created = vi.fn().mockResolvedValue({ count: 1 });
+      (prisma as unknown as { meetingException: Record<string, unknown> }).meetingException.createMany = created;
+
+      await trackSplit();
+
+      expect(created).toHaveBeenCalledWith({
+        data: [{ scheduledMeetingId: "m-cont", originalStart: new Date("2026-10-12T13:00:00.000Z"), cancelled: true }],
+        skipDuplicates: true,
+      });
+    });
+
+    it("resolves to the live row when another request already adopted the split", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID }, master: splitMaster });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
+      p.scheduledMeeting!.findFirst.mockResolvedValue({ id: "m-raced" });
+
+      const res = await trackSplit();
+
+      expect(res).toEqual({ ok: true, meeting: { id: "m-raced" } });
+      expect(createContinuationRow).not.toHaveBeenCalled();
+    });
+
+    it("returns the parent lineage when it has no rule to cut", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID, viewerInvited: true }, master: splitMaster });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow({ recurrenceRule: null })]);
+
+      const res = await trackSplit();
 
       expect(res).toMatchObject({ ok: true, meeting: { id: "m-parent" } });
       expect(p.scheduledMeeting!.create).not.toHaveBeenCalled();
+      expect(createContinuationRow).not.toHaveBeenCalled();
+    });
+
+    it("returns the lineage when the split is a kind that stays one-off", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID }, master: { ...splitMaster, timeZone: "America/Los_Angeles" } });
+      p.scheduledMeeting!.findMany.mockResolvedValue([parentRow()]);
+
+      const res = await trackSplit();
+
+      expect(res).toMatchObject({ ok: true, meeting: { id: "m-parent" } });
+      expect(createContinuationRow).not.toHaveBeenCalled();
+    });
+
+    it("prefers the row bound to the split itself over joining the lineage", async () => {
+      const p = arrange({ event: { iCalUID: SPLIT_UID }, master: splitMaster });
+      p.scheduledMeeting!.findMany.mockResolvedValue([
+        parentRow({ organizerId: "core-1" }),
+        parentRow({ id: "m-split", organizerId: "core-1", externalEventId: SPLIT, iCalUID: SPLIT_UID }),
+      ]);
+
+      const res = await trackSplit();
+
+      expect(res).toMatchObject({ ok: true, meeting: { id: "m-split" } });
+      expect(createContinuationRow).not.toHaveBeenCalled();
+    });
+
+    it("does not treat a sibling split as the row for the parent series itself", async () => {
+      const p = arrange({
+        event: { id: `${BASE}_20260921T130000Z`, iCalUID: `${BASE}@google.com` },
+        master: { iCalUID: `${BASE}@google.com` },
+      });
+      p.scheduledMeeting!.findMany.mockResolvedValue([]);
+
+      await trackExternalEventAsMeeting({ ...input, eventId: `${BASE}_20260921T130000Z`, recurringEventId: BASE });
+
+      expect(p.scheduledMeeting!.findMany.mock.calls[0][0].where.OR).toEqual([
+        { externalEventId: BASE },
+        { iCalUID: `${BASE}@google.com` },
+      ]);
     });
   });
 
@@ -2701,7 +3051,7 @@ describe("trackExternalEventAsMeeting", () => {
   });
 
   it("matches by event id alone when Google returns no iCalUID", async () => {
-    const p = arrange({ event: { iCalUID: null as unknown as string } });
+    const p = arrange({ event: { iCalUID: null as unknown as string }, master: { iCalUID: null } });
 
     await trackExternalEventAsMeeting(input);
 

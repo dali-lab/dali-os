@@ -13,7 +13,8 @@ export const OCCURRENCE_KEYED = [
 
 export type RekeyOp =
   | { kind: "shift"; ms: number; from?: Date }
-  | { kind: "move"; toMeetingId: string; fromKey: Date; shiftMs?: number };
+  | { kind: "move"; toMeetingId: string; fromKey: Date; shiftMs?: number }
+  | { kind: "snap"; from: Date; to: Date };
 
 const PARK_MS = 100 * 365 * 24 * 60 * 60_000;
 
@@ -39,6 +40,17 @@ export async function rekeyOccurrences(meetingId: string, op: RekeyOp, tx: Event
           hop.floor,
         );
       }
+    }
+    return;
+  }
+  if (op.kind === "snap") {
+    for (const { model, keyColumn, meetingColumn } of OCCURRENCE_KEYED) {
+      await tx.$executeRawUnsafe(
+        `UPDATE "${model}" SET "${keyColumn}" = $1::timestamp WHERE "${meetingColumn}" = $2 AND "${keyColumn}" = $3::timestamp`,
+        op.to.toISOString(),
+        meetingId,
+        op.from.toISOString(),
+      );
     }
     return;
   }

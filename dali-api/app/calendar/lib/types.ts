@@ -352,6 +352,7 @@ export type LoaderData = {
   hasPersistedWorkingHours: boolean;
   calendarLinks: CalendarLinkDTO[];
   generalCalendar: GeneralCalendarState;
+  generalCalendarName: string;
   weekStartIso: string;
   weekEndIso: string;
   // The unified screen's active view + the exact range the loader fetched for
