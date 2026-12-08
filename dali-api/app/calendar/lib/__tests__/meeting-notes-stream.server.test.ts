@@ -21,12 +21,12 @@ vi.mock("~/lib/note-path.server", () => ({
 }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: vi.fn(async () => []) }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
-vi.mock("~/calendar/lib/notebook-listing.server", () => ({ whoCanOpen: vi.fn() }));
+vi.mock("~/drive/lib/notebook-who.server", () => ({ whoCanOpen: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { notebookLocationPartsBulk } from "~/lib/note-path.server";
-import { whoCanOpen } from "~/calendar/lib/notebook-listing.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
 import { loadNotesStream, meetingNotesPlace } from "~/calendar/lib/meeting-notes-stream.server";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;

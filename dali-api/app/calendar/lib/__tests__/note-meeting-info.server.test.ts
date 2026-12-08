@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { scheduledMeeting: { findUnique: vi.fn() }, user: { findMany: vi.fn() } },
+  prisma: { scheduledMeeting: { findUnique: vi.fn() }, pageShare: { findMany: vi.fn() }, user: { findMany: vi.fn() } },
 }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => (v ? `https://img/${v}` : null)) }));
@@ -27,6 +27,7 @@ beforeEach(() => {
   vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
   vi.mocked(resolvePageGeneralAccess).mockResolvedValue({ linkAccess: "Restricted", linkPermission: "View" });
   vi.mocked(seriesRuleOf).mockResolvedValue(rule);
+  m.pageShare.findMany.mockResolvedValue([]);
   m.scheduledMeeting.findUnique.mockResolvedValue({
     organizerId: "u1",
     participantUserIds: ["u2", "u1"],
@@ -49,16 +50,28 @@ describe("noteMeetingInfo", () => {
     expect(m.scheduledMeeting.findUnique).not.toHaveBeenCalled();
   });
 
-  it("lists the people invited, with guests counted, for a restricted General notebook", async () => {
+  it("lists the people invited, without email guests, for a restricted General notebook", async () => {
     expect(await info()).toEqual({
       restricted: {
-        total: 3,
+        total: 2,
         people: [
           { id: "u1", name: "Ada Lovelace", photoUrl: "https://img/a.png" },
           { id: "u2", name: "Grace Hopper", photoUrl: null },
         ],
       },
       rule: { meetingId: "m1", notebookTitle: "Weekly", setByName: null, setAt: null, canStop: true },
+    });
+  });
+
+  it("counts people the notebook is shared with by name, once", async () => {
+    m.pageShare.findMany.mockResolvedValue([{ principalId: "u2" }, { principalId: "u9" }]);
+
+    const out = await info();
+
+    expect(out?.restricted?.total).toBe(3);
+    expect(m.pageShare.findMany).toHaveBeenCalledWith({
+      where: { pageId: "nb1", principalType: "User" },
+      select: { principalId: true },
     });
   });
 

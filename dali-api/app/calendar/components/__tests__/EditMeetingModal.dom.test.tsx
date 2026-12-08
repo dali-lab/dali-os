@@ -178,6 +178,40 @@ describe("EditMeetingModal notebook", () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it("unsets the series notebook when the X is used and the save is confirmed", async () => {
+    await removeNotebook();
+    await click(button("Save changes"));
+    expect(confirm).toHaveBeenCalledWith({
+      title: "Stop filing this meeting in a notebook?",
+      description: "Notes already taken stay in it. Later meetings file by their usual rules.",
+      confirmLabel: "Unset",
+    });
+    expect(apply).toHaveBeenCalledWith("m1", null, "future");
+  });
+
+  it("keeps the notebook when the unset question is declined", async () => {
+    confirm.mockResolvedValue(false);
+    await removeNotebook();
+    await click(button("Save changes"));
+    expect(updateCall()).toBeUndefined();
+    expect(apply).not.toHaveBeenCalled();
+  });
+
+  it("does not show a guessed notebook as the meeting's own", async () => {
+    act(() => root.unmount());
+    container.remove();
+    defaultResult = { kind: "history", notebook: { id: "nb9", title: "Guess", path: "General" }, newPath: "General" };
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(EditMeetingModal, { meetingId: "m1", onClose: vi.fn() })));
+    await act(async () => {});
+    expect(document.body.textContent).not.toContain("Guess");
+    expect(document.body.textContent).toContain("Pick where the notes go");
+    await click(button("Save changes"));
+    expect(apply).not.toHaveBeenCalled();
+  });
+
   it("sets the notebook for a meeting that had none", async () => {
     act(() => root.unmount());
     container.remove();

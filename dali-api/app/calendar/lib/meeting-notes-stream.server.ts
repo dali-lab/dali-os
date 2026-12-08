@@ -5,7 +5,7 @@ import { resolveGroupMembers } from "~/lib/groups.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT, type PageShape } from "~/lib/pageAccess.server";
 import { formatFiledPath, notebookLocationPartsBulk } from "~/lib/note-path.server";
 import { pageDocName } from "~/collab/roomName";
-import { whoCanOpen } from "~/calendar/lib/notebook-listing.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
 import { displayPath } from "~/calendar/components/note-audience";
 import type { NoteFace } from "~/calendar/components/NoteFaces";
 import { notesAudienceSentence } from "~/calendar/lib/notes-audience";

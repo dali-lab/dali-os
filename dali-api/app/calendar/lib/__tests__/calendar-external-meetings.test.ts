@@ -108,6 +108,35 @@ describe("meetingsForExternalEvents", () => {
     expect(result.get("evt-1")).toMatchObject({ isCoreMeeting });
   });
 
+  describe("note links", () => {
+    const open = async (over: Record<string, unknown>) => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([
+        { ...baseMeeting(), organizerId: "viewer-1", meetingType: null, notePages: [], ...over },
+      ]);
+      return (await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false)).get("evt-1");
+    };
+
+    it("asks for live notes only", async () => {
+      await open({});
+
+      const select = mockPrisma.scheduledMeeting.findMany.mock.calls.at(-1)![0].select;
+      expect(select.notePages.where).toEqual({ archivedAt: null });
+      expect(select.notebook).toEqual({ select: { archivedAt: true } });
+    });
+
+    it("opens a note through a live series notebook", async () => {
+      expect((await open({ notebook: { archivedAt: null } }))?.canOpenNote).toBe(true);
+    });
+
+    it("does not offer a note through a trashed series notebook", async () => {
+      expect((await open({ notebook: { archivedAt: new Date() } }))?.canOpenNote).toBe(false);
+    });
+
+    it("does not offer a note for a meeting with no notebook and no notes", async () => {
+      expect((await open({ notebook: null }))?.canOpenNote).toBe(false);
+    });
+  });
+
   describe("series end notice", () => {
     const weekly = (over: Record<string, unknown> = {}) => ({
       ...baseMeeting(),

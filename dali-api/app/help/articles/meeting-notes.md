@@ -20,9 +20,17 @@ Under **Meeting notes** you choose where the notes go:
 
 For a repeating meeting, every occurrence adds its own note to the same notebook.
 
-If a meeting has no note yet, the organizer or Core can click **Add meeting note** on the meeting's calendar popover or the meeting page. It opens on a list of notebooks: pick one, or choose **New notebook** and name it. Then click **Add note**, and you land on the new note. Once a meeting keeps notes, an occurrence without a note shows a **Meeting note** button that creates it. The organizer or Core can change a meeting's notebook later with the pencil next to **Notebook** on the meeting page, or clear it with the **X**.
+If a meeting has no note yet, the organizer or Core can click **Add meeting note** on the meeting's calendar popover or the meeting page. It opens on a list of notebooks: pick one, or choose **New notebook** and name it. Then click **Add note**, and you land on the new note. Once a meeting keeps notes, an occurrence without a note shows a **Meeting note** button that creates it. The organizer or Core can change a meeting's notebook later with the pencil next to **Notebook** on the meeting page, or clear it with the **X**. The same works in **Edit event**: change the notebook under **Meeting note**, or click the **X** and save to stop filing the meeting in a notebook. Notes already taken stay where they are. **Edit event** shows only the notebook the meeting really files in, never a guess.
 
-To find a note, open the meeting from [Calendar](/calendar) and click **Open meeting note**, or look in the notebook in Drive.
+To find a note, click the meeting on [Calendar](/calendar) and choose **Meeting note**, open the meeting and click **Open meeting note**, or look in the notebook in Drive.
+
+## Move or detach a note
+
+A notebook with several notes lists them as tabs. Each tab has a menu with **Detach from meeting**, **Move to notebook…** and **Remove from notebook**. A notebook with a single note has no tabs, so the same menu sits under the note's title. You need to be able to manage the notebook to use it.
+
+- **Detach from meeting** turns the note into a plain document in the folder the notebook is in. It is no longer the meeting's note.
+- **Remove from notebook** moves the note to the folder the notebook is in.
+- **Move to notebook…** lists every notebook you can edit, in General, in a project or in Core. If the notebook you pick is open to different people, you are asked first: **Who can open it changes** names who will be able to open the note there. A meeting note can only leave its space for a notebook you could also share.
 
 ## Record a meeting
 

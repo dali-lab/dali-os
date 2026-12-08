@@ -145,7 +145,7 @@ export async function meetingsForExternalEvents(
       googleEventOrigin: true,
       isCoreMeeting: true,
       meetingType: true,
-      notebookId: true,
+      notebook: { select: { archivedAt: true } },
       participantUserIds: true,
       selectedAt: true,
       createdAt: true,
@@ -155,7 +155,7 @@ export async function meetingsForExternalEvents(
       exceptions: {
         select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
       },
-      notePages: { select: { id: true, meetingOccurrenceStart: true } },
+      notePages: { where: { archivedAt: null }, select: { id: true, meetingOccurrenceStart: true } },
       whiteboardPage: { select: { id: true } },
       timeEntries: { where: { userId }, select: { occurrenceStart: true } },
       bookings: {
@@ -253,7 +253,7 @@ export async function meetingsForExternalEvents(
       // Once the meeting has notes, anyone in it opens the next occurrence's.
       canAddNote: isOrganizer || canMarkCoreMeeting,
       canOpenNote:
-        ((m.meetingType != null && m.notePages.length > 0) || !!m.notebookId) &&
+        ((m.meetingType != null && m.notePages.length > 0) || m.notebook?.archivedAt === null) &&
         (isOrganizer ||
           canMarkCoreMeeting ||
           m.participantUserIds.includes(userId) ||
