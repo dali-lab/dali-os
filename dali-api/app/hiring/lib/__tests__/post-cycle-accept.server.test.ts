@@ -247,12 +247,26 @@ describe("acceptAfterCycle", () => {
     ["a missing last name", { lastName: " " }, "Enter their first and last name."],
     ["a blank note", { note: "  " }, "Say why they're being accepted after the cycle."],
     ["a domain the cycle didn't hire for", { domainId: "dom-other" }, "Pick a domain this cycle hired for."],
-    ["a missing required answer", { answers: { study: "CS" } }, "Answer every required question (1 unanswered)."],
-    ["a missing challenge answer", { challengeAnswers: {} }, "Answer every required question (1 unanswered)."],
   ])("rejects %s", async (_label, over, error) => {
     setup();
     expect(await acceptAfterCycle(input(over), "core-1", request)).toEqual({ ok: false, status: 400, error });
     nothingWritten();
+  });
+
+  it("saves blank required answers and over-limit answers as given", async () => {
+    setup();
+    db.formVersion.findFirst.mockResolvedValue({
+      id: "fv-app-7",
+      questions: [
+        { key: "why", type: "textarea", required: true, data: { label: "Why DALI?", maxWords: 3 } },
+        { key: "skills", type: "skills_rating", required: true, data: { label: "Rate your skills", options: ["Figma"] } },
+      ],
+    });
+    const why = "I love rectangles and the teams that build with them.";
+    const result = await acceptAfterCycle(input({ answers: { why }, challengeAnswers: {} }), "core-1", request);
+    expect(result).toMatchObject({ ok: true });
+    expect(tx.application.create.mock.calls[0][0].data.answers).toEqual({ why });
+    expect(vi.mocked(createDomainApplication).mock.calls[0][0].data.answers).toEqual({});
   });
 
   it("requires a start term when the cycle offers a choice, and records the one picked", async () => {
@@ -346,8 +360,6 @@ describe("acceptAfterCycle", () => {
       user: { id: "user-1", firstName: "Ada", lastName: "Park", daliMember: null },
       application: existingApplication(),
     });
-    expect(await acceptAfterCycle(input(), "core-1", request)).toMatchObject({ ok: false, status: 400 });
-
     const result = await acceptAfterCycle(input({ answers: { "study-old": "CS" } }), "core-1", request);
     expect(result).toMatchObject({ ok: true, applicationId: "app-existing", userCreated: false });
     expect(tx.user.create).not.toHaveBeenCalled();

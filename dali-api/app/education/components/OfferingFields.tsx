@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
-import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { OfferingCoverField } from "~/education/components/OfferingCover";
 
 import { Select, type SelectOption, Tooltip, InfoTip } from "~/components/ui/floating";
 import { APPLICATION_TZ, getZonedParts } from "~/lib/timezone";
@@ -24,7 +24,8 @@ const COMPLETION_MODE_OPTIONS: SelectOption<CompletionMode>[] = [
 type Values = {
   type?: OfferingType;
   title?: string;
-  iconEmoji?: string | null;
+  coverUrl?: string | null;
+  coverSrc?: string | null;
   capacity?: number;
   registrationOpensAt?: string | Date;
   registrationClosesAt?: string | Date;
@@ -71,9 +72,6 @@ export function OfferingFields({
     values.type ?? "Workshop",
   );
   const multiSession = isMultiSession(selectedType);
-  // The catalog-card icon. Held in state and posted as a hidden field, since
-  // ProjectIconPicker is a controlled popover (no native input of its own).
-  const [iconEmoji, setIconEmoji] = useState<string | null>(values.iconEmoji ?? null);
   const [completionMode, setCompletionMode] = useState<CompletionMode>(
     values.completionMinSessions != null ? "sessions" : "percent",
   );
@@ -86,76 +84,80 @@ export function OfferingFields({
           down the column. Title leads because it's the field you came to fill;
           everything else is a pair, and full-width items span both. */}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <span className={LABEL}>Title</span>
-          {/* The icon sits with the title rather than under a caption of its
-              own: it's the same thing being named, and a lone picker in a
-              column of text fields read as an orphaned field. */}
-          <span className="mt-1.5 flex items-center gap-3">
-            <ProjectIconPicker iconEmoji={iconEmoji} editing onChange={setIconEmoji} />
-            <TextInput
-              name="title"
-              required
-              defaultValue={values.title ?? ""}
-              placeholder="e.g. Full-Stack Miniseries 26F"
+        <div className="grid gap-5 sm:col-span-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="block sm:col-span-2">
+              <span className={LABEL}>Title</span>
+              <TextInput
+                name="title"
+                required
+                defaultValue={values.title ?? ""}
+                placeholder="e.g. Full-Stack Miniseries 26F"
+                className={INPUT}
+              />
+            </label>
+            <label className="block">
+              <span className={LABEL}>
+                <span className="inline-flex items-center gap-1">
+                  Type
+                  <InfoTip
+                    content={
+                      // One block per type, rather than the three run together in
+                      // a paragraph nobody could pick a type out of.
+                      <dl className="flex flex-col gap-2">
+                        {OFFERING_TYPES.map((t) => (
+                          <div key={t}>
+                            <dt className="font-semibold">{t}</dt>
+                            <dd>{OFFERING_TYPE_DESCRIPTIONS[t]}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    }
+                  />
+                </span>
+              </span>
+              <Tooltip
+                content={typeLocked ? "Type can't be changed after an offering is created. It sets how sessions, attendance and applications work." : null}
+                variant="rich"
+                placement="top"
+              >
+                <span className="block">
+                  <Select
+                    name="type"
+                    defaultValue={values.type ?? "Workshop"}
+                    disabled={typeLocked}
+                    onChange={(v) => setSelectedType(v as OfferingType)}
+                    options={[
+                      { value: "Workshop", label: "Workshop (single session, RSVP)" },
+                      { value: "Miniseries", label: "Miniseries (multi-session, reviewed)" },
+                      { value: "Fellowship", label: "Fellowship (multi-term, reviewed)" },
+                    ]}
+                    buttonClassName={INPUT}
+                  />
+                </span>
+              </Tooltip>
+            </label>
+
+            <label className="block">
+              <span className={LABEL}>Capacity</span>
+              <TextInput
+                type="number"
+                name="capacity"
+                min={1}
+                required
+                defaultValue={values.capacity ?? 20}
+                className="mt-1.5"
+              />
+            </label>
+          </div>
+          <div className="flex flex-col">
+            <span className={LABEL}>Cover</span>
+            <OfferingCoverField
+              initialCover={values.coverUrl ?? null}
+              initialSrc={values.coverSrc ?? null}
             />
-          </span>
-          <input type="hidden" name="iconEmoji" value={iconEmoji ?? ""} />
-        </label>
-
-        <label className="block">
-          <span className={LABEL}>
-            <span className="inline-flex items-center gap-1">
-              Type
-              <InfoTip
-                content={
-                  // One block per type, rather than the three run together in
-                  // a paragraph nobody could pick a type out of.
-                  <dl className="flex flex-col gap-2">
-                    {OFFERING_TYPES.map((t) => (
-                      <div key={t}>
-                        <dt className="font-semibold">{t}</dt>
-                        <dd>{OFFERING_TYPE_DESCRIPTIONS[t]}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                }
-              />
-            </span>
-          </span>
-          <Tooltip
-            content={typeLocked ? "Type can't be changed after an offering is created. It sets how sessions, attendance and applications work." : null}
-            variant="rich"
-            placement="top"
-          >
-            <span className="block">
-              <Select
-                name="type"
-                defaultValue={values.type ?? "Workshop"}
-                disabled={typeLocked}
-                onChange={(v) => setSelectedType(v as OfferingType)}
-                options={[
-                  { value: "Workshop", label: "Workshop (single session, RSVP)" },
-                  { value: "Miniseries", label: "Miniseries (multi-session, reviewed)" },
-                  { value: "Fellowship", label: "Fellowship (multi-term, reviewed)" },
-                ]}
-                buttonClassName={INPUT}
-              />
-            </span>
-          </Tooltip>
-        </label>
-
-        <label className="block">
-          <span className={LABEL}>Capacity</span>
-          <TextInput
-            type="number"
-            name="capacity"
-            min={1}
-            required
-            defaultValue={values.capacity ?? 20}
-            className="mt-1.5"
-          />
-        </label>
+          </div>
+        </div>
 
         <label className="block">
           <span className={LABEL}>Registration opens</span>

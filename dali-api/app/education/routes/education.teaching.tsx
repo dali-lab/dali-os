@@ -6,7 +6,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { listTeaching } from "~/education/lib/offerings.server";
 import { OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
-import { OfferingTypeTile } from "~/education/components/OfferingCatalog";
+import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { TypeBadge } from "~/education/components/OfferingCard";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatDateShort } from "~/lib/display";
