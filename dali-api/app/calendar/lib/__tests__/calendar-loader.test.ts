@@ -25,6 +25,7 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(async () => [{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]) }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
@@ -138,6 +139,7 @@ describe("loadCalendarData", () => {
     expect(data.hasDirectory).toBe(true);
     expect(data.classTerm).toEqual({ id: "t1", code: "26F" });
     expect(getUserRoleInstances).toHaveBeenCalledWith(USER, "t1", request);
+    expect(data.repeatTerms).toEqual([{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]);
     expect(getUserRoles).not.toHaveBeenCalled();
   });
 

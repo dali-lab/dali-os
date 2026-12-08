@@ -12,6 +12,12 @@ vi.mock("~/calendar/lib/general-calendar", () => ({
   isGeneralCalendarEvent: vi.fn(() => false),
 }));
 
+vi.mock("~/calendar/lib/repeat-terms.server", () => ({
+  repeatTermOptions: vi.fn(async () => [
+    { code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" },
+  ]),
+}));
+
 import { prisma } from "~/lib/db.server";
 import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
 import type { CalendarEvent } from "~/calendar/lib/google-calendar.server";
@@ -100,6 +106,55 @@ describe("meetingsForExternalEvents", () => {
     const result = await meetingsForExternalEvents([baseEvent()], "viewer-1", false, false);
 
     expect(result.get("evt-1")).toMatchObject({ isCoreMeeting });
+  });
+
+  describe("series end notice", () => {
+    const weekly = (over: Record<string, unknown> = {}) => ({
+      ...baseMeeting(),
+      organizerId: "viewer-1",
+      selectedAt: new Date("2026-09-24T15:00:00.000Z"),
+      recurrenceRule: "FREQ=WEEKLY;BYDAY=TH",
+      endNoticeSnoozedUntil: null,
+      ...over,
+    });
+    const noticeFor = async (meeting: object, canMarkCore = false, viewer = "viewer-1") => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting]);
+      return (await meetingsForExternalEvents([baseEvent()], viewer, canMarkCore, false)).get("evt-1");
+    };
+
+    it("tells the organizer when an open-ended series outlived its term", async () => {
+      const dto = await noticeFor(weekly());
+
+      expect(dto?.repeatLine).toBe("Weekly on Thursday · no end date");
+      expect(dto?.endNotice?.message).toBe(
+        "26F ended Nov 25, and this series is still on everyone's calendar every Thursday.",
+      );
+    });
+
+    it("lets Core see it on someone else's meeting", async () => {
+      expect((await noticeFor(weekly({ organizerId: "someone-else" }), true))?.endNotice).toBeDefined();
+    });
+
+    it("shows a guest the repeat line but no notice", async () => {
+      const dto = await noticeFor(weekly({ organizerId: "someone-else", participantUserIds: ["viewer-1"] }));
+
+      expect(dto?.repeatLine).toBe("Weekly on Thursday · no end date");
+      expect(dto?.endNotice).toBeUndefined();
+    });
+
+    it("hides the notice while snoozed and when the rule has an end date", async () => {
+      expect((await noticeFor(weekly({ endNoticeSnoozedUntil: new Date("2999-01-01T00:00:00Z") })))?.endNotice).toBeUndefined();
+      const ended = await noticeFor(weekly({ recurrenceRule: "FREQ=WEEKLY;BYDAY=TH;UNTIL=20261119T235959Z" }));
+      expect(ended?.endNotice).toBeUndefined();
+      expect(ended?.repeatLine).toBe("Weekly on Thursday · until Nov 19");
+    });
+
+    it("adds nothing for a meeting that does not repeat", async () => {
+      const dto = await noticeFor(baseMeeting());
+
+      expect(dto?.repeatLine).toBeUndefined();
+      expect(dto?.endNotice).toBeUndefined();
+    });
   });
 
   describe("split series", () => {

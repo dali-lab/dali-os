@@ -26,6 +26,7 @@ import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhit
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
 import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
+import { SeriesEndNotice } from "~/calendar/components/SeriesEndNotice";
 import { LinkArtIcon } from "~/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
@@ -1276,6 +1277,7 @@ export function WeekGridEvent({
           footer={
             <>
               <BookingPopoverInfo bookings={e.meeting?.bookings} />
+              {e.meeting && <SeriesEndNotice meeting={e.meeting} />}
               {e.meeting && (
                 <div
                   className="mt-3 border-t border-os-container pt-2"

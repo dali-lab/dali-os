@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
 import { isImpersonating, redirectNonMemberToPortal, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -389,6 +390,7 @@ export async function loadCalendarData(
       startTime: t.startTime ? t.startTime.toISOString() : null,
       endTime: t.endTime ? t.endTime.toISOString() : null,
     })),
+    repeatTerms: await repeatTermOptions(),
     classTerm: term ? { id: term.id, code: term.code } : null,
     classTerms,
     memberClasses,
