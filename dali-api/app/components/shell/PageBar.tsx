@@ -21,7 +21,7 @@ import { RecordingPill } from '~/components/meeting-recorder/RecordingPill'
 import { useIsMobile } from '~/hooks/useIsMobile'
 
 export const PAGE_BAR_BUTTON =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground disabled:opacity-40'
+  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-[background-color,color,transform] duration-100 hover:bg-os-hover hover:text-foreground motion-safe:active:scale-[0.94] disabled:opacity-40'
 
 export type PageStar = {
   favorited: boolean

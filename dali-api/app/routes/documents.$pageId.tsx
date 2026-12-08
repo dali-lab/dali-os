@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, redirect, useLoaderData, useSearchParams } from "react-router";
 import QRCode from "qrcode";
 import { pageOpenHref } from "~/drive/lib/page-href";
@@ -32,7 +32,11 @@ import type { ItemLocation } from "~/components/drive/location";
 import { DocumentEditor } from "~/components/DocumentEditor";
 import type { AttendanceRow } from "~/components/AttendanceChecklist";
 import { CheckInPanel } from "~/components/CheckInPanel";
-import { NoteMeetingStrip } from "~/components/meeting/NoteMeetingStrip";
+import { NoteAttendanceButton, NoteRecordButton } from "~/components/meeting/NoteMeetingStrip";
+import { RecordingDock, dockHasContent } from "~/components/meeting-recorder/RecordingDock";
+import { HereStrip } from "~/components/meeting/HereStrip";
+import { AttendanceDrawer } from "~/components/meeting/AttendanceDrawer";
+import { useAttendanceRows } from "~/components/meeting/attendance-rows";
 import { RecordingPresencePill } from "~/components/RecordingPresencePill";
 import { RecordPromptBanner } from "~/components/RecordPromptBanner";
 import { TranscriptChipHoverLayer } from "~/components/meeting-recorder/TranscriptChipHoverLayer";
@@ -47,7 +51,8 @@ import { EnhanceReviewContext } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
-import { NotebookRail, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { itemTrail, noteTabLabel, noteTrail, tabWeekLabels, withLeafEmoji } from "~/components/notebooks/note-trail";
 import { termWindows } from "~/lib/terms";
 import { APPLICATION_TZ, getZonedYMD } from "~/lib/timezone";
@@ -397,7 +402,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       select: {
         userId: true,
         present: true,
-        user: { select: { firstName: true, lastName: true, daliEmail: true } },
+        user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
       },
     });
     const label =
@@ -436,6 +441,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         userId: a.userId,
         name: fullName(a.user) || a.user.daliEmail || a.userId,
         present: a.present,
+        photoUrl: a.user.photoUrl,
       })),
       selfCheckIn,
       viewerInvited: viewerRow !== undefined,
@@ -610,6 +616,17 @@ function WhiteboardLink({ pageId }: { pageId: string }) {
   );
 }
 
+/** The recording panel and the attendance panel share the rail, so when one
+ *  opens the other closes. */
+function CloseWhen({ when, close }: { when: boolean; close: () => void }) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (when) closeRef.current();
+  }, [when]);
+  return null;
+}
+
 export default function DocumentRoute() {
   const { emptyNotebook } = useLoaderData() as { emptyNotebook?: NotebookView };
   if (emptyNotebook) return <EmptyNotebook notebook={emptyNotebook} />;
@@ -673,6 +690,15 @@ function DocumentPage() {
   const [containerWide, setContainerWide] = useState(false);
   const toast = useToast();
 
+  // One live roster for every attendance surface on the page: the strip's
+  // count, the here strip, and the side panel all mark through it.
+  const att = useAttendanceRows({
+    meetingId: attendance?.meetingId ?? "",
+    occurrenceStart: attendance?.occurrenceStart ?? "",
+    initial: attendance?.rows ?? [],
+  });
+  const [rosterOpen, setRosterOpen] = useState(false);
+
   async function dontSuggestRecording() {
     if (!attendance) return;
     const fd = new FormData();
@@ -684,6 +710,11 @@ function DocumentPage() {
     }).catch(() => null);
     if (!res?.ok) toast.error("Couldn't turn off the record prompt for this meeting.");
   }
+
+  // The rail and the button above the title that opens it share one state.
+  const notebookRail = useNotebookRailState();
+  // The recording toolbar floats at the foot of the note until it is put away.
+  const [dockHidden, setDockHidden] = useState(false);
 
   const { editorRef, onEditorReady, hookProps: recordingEditorProps } = useRecordingEditor({
     notePath: `/documents/${pageId}`,
@@ -708,6 +739,35 @@ function DocumentPage() {
     >
       {(rec) => {
         const recordingLive = rec ? rec.phase === "recording" || rec.phase === "starting" || rec.phase === "stopping" : false;
+
+        // One side panel at a time, in the document's rail: attendance or the
+        // recording. Opening one closes the other.
+        const openRoster = () => {
+          rec?.setOpen(false);
+          setRosterOpen(true);
+        };
+        const toggleRoster = () => (rosterOpen ? setRosterOpen(false) : openRoster());
+        const attendanceRail =
+          attendance && rosterOpen
+            ? {
+                node: (
+                  <AttendanceDrawer
+                    rows={att.rows}
+                    canMark={attendance.canMark}
+                    canScan={attendance.walletConfigured && attendance.canMark}
+                    meetingId={attendance.meetingId}
+                    pendingIds={att.pendingIds}
+                    checkInQrSvg={attendance.checkInQrSvg}
+                    onToggle={(id, next) => void att.toggle(id, next)}
+                    onMarkScanned={att.markScanned}
+                    onClose={() => setRosterOpen(false)}
+                  />
+                ),
+                open: true,
+                onClose: () => setRosterOpen(false),
+                label: "Attendance",
+              }
+            : null;
 
         function onChipClick(recordingId: string, at: number): boolean {
           if (!rec || rec.recordingId !== recordingId) return false;
@@ -748,34 +808,52 @@ function DocumentPage() {
             onEditorReady={onEditorReady}
             onContainerWideChange={setContainerWide}
             belowTabs={rec ? <EnhanceBar rec={rec} /> : undefined}
+            dock={
+              attendance && !dockHidden && dockHasContent(rec) ? (
+                <RecordingDock rec={rec} onDismiss={() => setDockHidden(true)} />
+              ) : undefined
+            }
+            leadingTitle={
+              notebook && notebook.tabs.length > 1 && notebookRail.collapsed ? (
+                <NotebookRailToggle count={notebook.tabs.length} rail={notebookRail} />
+              ) : undefined
+            }
+            belowTitle={
+              attendance && att.rows.length > 0 ? (
+                <HereStrip
+                  rows={att.rows}
+                  canMark={attendance.canMark}
+                  pendingIds={att.pendingIds}
+                  onToggle={(id, next) => void att.toggle(id, next)}
+                  onOpenRoster={openRoster}
+                />
+              ) : undefined
+            }
             rail={
-              rec
+              attendanceRail ??
+              (rec
                 ? {
                     node: <RecordingRail rec={rec} />,
                     open: rec.open && rec.phase !== "idle",
                     onClose: () => rec.setOpen(false),
                     live: recordingLive,
                   }
-                : undefined
+                : undefined)
             }
             topBarActions={
               <>
-                <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />
+                {/* A meeting note's recording lives in its dock; the pill is for documents without one. */}
+                {!attendance && <RecordingPresencePill documentName={pageDocName(pageId)} collabToken={collabToken} />}
                 {attendance?.whiteboardPageId && (
                   <WhiteboardLink pageId={attendance.whiteboardPageId} />
                 )}
+                {attendance && (
+                  <NoteAttendanceButton rows={att.rows} rosterOpen={rosterOpen} onToggleRoster={toggleRoster} />
+                )}
+                {attendance && <NoteRecordButton rec={rec} dockHidden={dockHidden} onShowDock={() => setDockHidden(false)} />}
               </>
             }
-            meetingStrip={
-              attendance ? (
-                <NoteMeetingStrip
-                  title={attendance.meetingTitle}
-                  source={{ startIso: attendance.startIso, location: attendance.location, roomNames: attendance.roomNames }}
-                  attendance={attendance}
-                  rec={rec}
-                />
-              ) : undefined
-            }
+            flat={Boolean(attendance)}
           />
         );
 
@@ -817,6 +895,7 @@ function DocumentPage() {
                   checkInQrSvg={attendance.checkInQrSvg}
                 />
               )}
+              <CloseWhen when={Boolean(rec?.open && rosterOpen)} close={() => setRosterOpen(false)} />
               {notebook && (
                 <NoteLocationLine
                   notebook={notebook}
@@ -826,7 +905,7 @@ function DocumentPage() {
               )}
               {notebook && notebook.tabs.length > 1 ? (
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-                  <NotebookRail notebook={notebook} currentId={pageId} />
+                  <NotebookRail notebook={notebook} currentId={pageId} rail={notebookRail} />
                   <div className="min-w-0 flex-1">
                     <TranscriptChipHoverLayer onChipClick={onChipClick} railOpen={Boolean(rec?.open)}>
                       {editor}

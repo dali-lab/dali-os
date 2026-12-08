@@ -32,6 +32,7 @@ import { relativeTime } from "~/lib/relative-time";
 import { Menu, Select, Tooltip } from "~/components/ui/floating";
 import { revealInDriveHref } from "~/drive/lib/drive-crumbs";
 import { useOsChrome } from "~/components/os-chrome";
+import { Spinner } from "~/components/ui/Spinner";
 import { cn } from "~/lib/cn";
 import { ShareDialog } from "~/components/sharing/ShareDialog";
 import { FolderPicker } from "~/components/drive/FolderPicker";
@@ -118,10 +119,13 @@ export function DocumentEditor({
   workspaceId = null,
   onEditorReady,
   topBarActions,
-  meetingStrip,
   meetingNoteTemplateAction = null,
   rail,
   belowTabs,
+  belowTitle,
+  leadingTitle,
+  dock,
+  flat = false,
   onContainerWideChange,
   notebookConversion = null,
   chrome = "inline",
@@ -168,7 +172,6 @@ export function DocumentEditor({
   // that write into the doc (meeting recording).
   onEditorReady?: (editor: DocEditorInstance) => void;
   topBarActions?: ReactNode;
-  meetingStrip?: ReactNode;
   // When this page is a template page and the viewer may bind it, the ⋯ menu
   // offers the matching meeting-note-template action (specs/meeting-notes-model.md
   // §1). Null/undefined = viewer has neither right, so the action is hidden.
@@ -181,9 +184,20 @@ export function DocumentEditor({
   // (or pass open: false) when there's nothing to show. `live` suppresses
   // the Drawer on a narrow canvas — recording/stopping never render in a
   // blocking surface, since people type notes while they run.
-  rail?: { node: ReactNode; open: boolean; onClose: () => void; live?: boolean };
+  rail?: { node: ReactNode; open: boolean; onClose: () => void; live?: boolean; label?: string };
   // Sticks to the top of the paper card, above the cover and title.
   belowTabs?: ReactNode;
+  // Renders inside the article between the title and the body — the meeting
+  // note's who's-here strip.
+  belowTitle?: ReactNode;
+  // Renders in the title's row, to the left of the title, which shifts right
+  // to make room — the notebook rail's open button.
+  leadingTitle?: ReactNode;
+  // A floating toolbar at the foot of the note — the meeting recorder's dock.
+  dock?: ReactNode;
+  // The meeting-note surface: no paper card, left-aligned article, panels
+  // that push instead of cover.
+  flat?: boolean;
   // Reports the ≥ 1150px check back to the host — DocumentEditor is the only
   // component that measures it, but the route's top-bar Record button needs
   // to know too (narrow canvases answer a live recording with a Popover
@@ -273,6 +287,10 @@ export function DocumentEditor({
   // corners, 14px glyphs and a coral "on" state — beside os pages that had all
   // moved to the design's roomier pills and its accent.
   const { actionBtn: pillBtn, actionIcon, popover, pageTitle, bodyText } = useOsChrome();
+  // A box exactly as tall as the title's first line (same type classes, one of
+  // its own line heights: 1lh), so what sits beside the title stays centered
+  // on line one even when the title wraps, whatever the typography setting.
+  const titleLineBox = cn(pageTitle, "doc-title flex h-[1lh] shrink-0 items-center leading-tight");
   const actionBtn = (active = false) => (docked ? pageBarTextButton(active) : pillBtn(active));
   // Page style (the ⋯ menu's last section): per-page font / small-text /
   // full-width, persisted on Page.typography via the API route.
@@ -350,22 +368,42 @@ export function DocumentEditor({
   const canvasContainerRef = useRef<HTMLDivElement | null>(null);
   // paperCardRef: the bg-card paper element (also used as the rail's canvasRef).
   const paperCardRef = useRef<HTMLDivElement | null>(null);
+  const [dockSpan, setDockSpan] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => {
+    const el = paperCardRef.current;
+    if (!dock || !el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      setDockSpan((prev) => (prev && prev.left === r.left && prev.width === r.width ? prev : { left: r.left, width: r.width }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [dock]);
 
-  // Whether the container is wide enough for the rail (≥ 1150px).
+
+  // Whether the container is wide enough for the rail (≥ 1150px; a flat
+  // meeting note gives up width sooner so the panel pushes, not covers).
   const [containerWide, setContainerWide] = useState(false);
+  const wideAt = flat ? 760 : 1150;
 
   useEffect(() => {
     const el = canvasContainerRef.current;
     if (!el) return;
     const ro = new ResizeObserver((entries) => {
       const w = entries[0]?.contentRect.width ?? el.offsetWidth;
-      setContainerWide(w >= 1150);
+      setContainerWide(w >= wideAt);
     });
     ro.observe(el);
     // Seed immediately without waiting for a resize event.
-    setContainerWide(el.offsetWidth >= 1150);
+    setContainerWide(el.offsetWidth >= wideAt);
     return () => ro.disconnect();
-  }, []);
+  }, [wideAt]);
 
   useEffect(() => {
     onContainerWideChange?.(containerWide);
@@ -832,7 +870,7 @@ export function DocumentEditor({
       {editedLabel && (
         <span className="shrink-0 hidden sm:inline">{editedLabel}</span>
       )}
-      {savingTitle && <span className="shrink-0 italic">Saving…</span>}
+      {savingTitle && <Spinner label="Saving" size="sm" />}
       {syncState && docked && (
         <Tooltip content={SYNC_LABELS[syncState]}>
           <span
@@ -1006,23 +1044,35 @@ export function DocumentEditor({
   const canvas = (
     <div
       ref={canvasContainerRef}
-      className={cn("doc-canvas-outer flex justify-center gap-6 pb-12 pt-4", !inPanel && "bg-page")}
+      className={cn(
+        "doc-canvas-outer flex pb-12",
+        flat ? "gap-4 pt-2" : "gap-6 pt-4",
+        // A flat meeting note hugs the left and keeps its panel beside the
+        // article instead of parking it at the far edge of a wide screen.
+        flat ? "justify-start" : "justify-center",
+        !inPanel && "bg-page",
+      )}
     >
       {/* Paper card — shrinks to make room for the rail when wide */}
       <div
         ref={paperCardRef}
-        className={`doc-canvas ${inPanel ? "" : "rounded-xl border border-border bg-card"} ${
-          showColumn
-            ? "flex-1 min-w-0"
-            : typo.fullWidth
-              ? "w-full"
-              : "w-full max-w-[1400px]"
+        className={`doc-canvas ${inPanel || flat ? "" : "rounded-xl border border-border bg-card"} ${
+          flat
+            ? "min-w-0 w-full max-w-[1000px]"
+            : showColumn
+              ? "flex-1 min-w-0"
+              : typo.fullWidth
+                ? "w-full"
+                : "w-full max-w-[1400px]"
         }${typo.font !== "default" ? ` doc-canvas--${typo.font}` : ""}${
           typo.smallText ? " doc-canvas--small" : ""
         }${typo.nestingGuides ? " doc-canvas--guides" : ""}${inPanel ? " doc-canvas--panel" : ""}`}
       >
         {belowTabs && (
-          <div className="sticky z-10 overflow-hidden rounded-t-xl bg-card" style={{ top: stickyTop }}>
+          <div
+            className={cn("sticky z-10 overflow-hidden rounded-t-xl", flat ? "bg-[var(--color-page)]" : "bg-card")}
+            style={{ top: stickyTop }}
+          >
             {belowTabs}
           </div>
         )}
@@ -1040,7 +1090,10 @@ export function DocumentEditor({
           />
         )}
 
-        <div className={inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
+        {/* Chosen, not layered: cn doesn't resolve conflicting utilities, so
+            an override would lose to the sm: padding by stylesheet order.
+            A flat meeting note starts at the canvas edge with a short top. */}
+        <div className={inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
           {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
               The header/title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the
@@ -1053,7 +1106,7 @@ export function DocumentEditor({
                 The hover-reveal row is always reserved (h-6) so the title does
                 not shift when hovering; items appear with opacity transition. */}
             {canEdit && (
-              <div className="flex items-center gap-1 h-6 mb-2 opacity-0 transition-opacity duration-150 group-hover/header:opacity-100 touch:opacity-100">
+              <div className={cn("flex items-center gap-1 h-6 opacity-0 transition-opacity duration-150 group-hover/header:opacity-100 touch:opacity-100", flat ? "mb-4" : "mb-2")}>
                 {!iconEmoji && (
                   <PageIconPicker
                     iconEmoji={null}
@@ -1075,11 +1128,9 @@ export function DocumentEditor({
                 from state) so React never resets textContent mid-keystroke.
                 useLayoutEffect seeds DOM text on mount/pageId change. */}
             <div className="flex items-start gap-3">
+              {leadingTitle && <div className={cn(titleLineBox, "max-lg:hidden")}>{leadingTitle}</div>}
               {iconEmoji && (
-                // h-[50px] = the title's first-line height (40px × 1.25
-                // leading-tight), so the icon stays centered on line one even
-                // when the title wraps.
-                <div className="flex h-[50px] shrink-0 items-center">
+                <div className={titleLineBox}>
                   <PageIconPicker
                     iconEmoji={iconEmoji}
                     canEdit={canEdit}
@@ -1178,6 +1229,10 @@ export function DocumentEditor({
             }}
           />
 
+          {/* Between the title and the note body — the meeting note's
+              who's-here strip lives here, inside the article. */}
+          {belowTitle && <div className="mt-4 pl-3 sm:pl-[54px]">{belowTitle}</div>}
+
           {/* Body */}
           <div className="mt-4 relative" ref={bodyRef}>
             {/* Find & replace bar: floats at the top-right of the document area,
@@ -1223,7 +1278,7 @@ export function DocumentEditor({
                 onSyncStateChange={setSyncState}
                 onChange={() => setLocallyEdited(true)}
                 placeholder="Write something, or press '/' for commands"
-                className="min-h-[70vh]"
+                className={flat ? "min-h-[40vh]" : "min-h-[70vh]"}
               />
             ) : (
               <p className="text-sm text-muted-foreground italic">
@@ -1252,9 +1307,14 @@ export function DocumentEditor({
           <div
             className={cn(
               "dali-doc-rail-container",
-              showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width",
+              // A flex column, so the panel inside can fill the height it is given.
+              showRecordingInColumn && "dali-recording-rail-sticky dali-recording-rail-width flex flex-col",
+              showRecordingInColumn && flat &&
+                "dali-recording-rail-width-flat rounded-xl border border-os-container bg-os-card",
             )}
-            style={showRecordingInColumn ? { top: stickyTop, height: `calc(100vh - ${stickyTop})` } : undefined}
+            // A flat note starts partway down the page, so a full-viewport panel would
+            // run off the bottom and scroll the page; this leaves room for what sits above it.
+            style={showRecordingInColumn ? { top: stickyTop, height: flat ? `calc(100vh - ${stickyTop} - 7.5rem)` : `calc(100vh - ${stickyTop})` } : undefined}
           >
             {hasComments && commentsOpen && railOpen && (
               <div className="p-2">
@@ -1263,7 +1323,7 @@ export function DocumentEditor({
                   size="sm"
                   items={[
                     { label: "Comments", active: railTab === "comments", onClick: () => setRailTab("comments") },
-                    { label: "Recording", active: railTab === "recording", onClick: () => setRailTab("recording") },
+                    { label: rail?.label ?? "Recording", active: railTab === "recording", onClick: () => setRailTab("recording") },
                   ]}
                 />
               </div>
@@ -1316,8 +1376,17 @@ export function DocumentEditor({
     </Drawer>
   );
 
+  const dockLayer = dock && dockSpan && (
+    <div
+      className="pointer-events-none fixed bottom-5 z-30 flex justify-center px-4"
+      style={{ left: dockSpan.left, width: dockSpan.width }}
+    >
+      {dock}
+    </div>
+  );
+
   const body = (
-    <div ref={docSurfaceRef} className="doc-surface flex flex-col min-h-screen">
+    <div ref={docSurfaceRef} className={`doc-surface flex flex-col${flat ? "" : " min-h-screen"}`}>
       {inPageBar && (
         <PageBarTitle
           title={initialTitle}
@@ -1325,7 +1394,6 @@ export function DocumentEditor({
           emoji={iconEmoji}
         />
       )}
-      {inPageBar && meetingStrip}
       {inPanel ? <PageBarPortal slot="actions">{topBar}</PageBarPortal> : topBar}
       {docked && <PageBarMenuItems>{overflowRows}</PageBarMenuItems>}
       {tocDialog}
@@ -1361,6 +1429,7 @@ export function DocumentEditor({
           }
         />
       )}
+      {dockLayer}
     </div>
   );
 
