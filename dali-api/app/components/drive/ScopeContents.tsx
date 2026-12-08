@@ -14,7 +14,6 @@ import { ChevronDown, ChevronUp, Handshake } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { ContextMenu, Tooltip } from "~/components/ui/floating";
-import { relativeTime } from "~/lib/relative-time";
 import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { Truncated } from "~/components/ui/Truncated";
@@ -24,7 +23,7 @@ import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
 import { useBeside, BesideMark } from "./beside";
-import { formatSize, type SortKey, type SortDir } from "./browser-items";
+import { formatSize, modifiedLabel, type SortKey, type SortDir } from "./browser-items";
 import { spaceKindForScope, useSpacesLayout } from "./spaces/spaces-layout";
 import { itemSecondLine, whoCanSeeLabel } from "~/drive/lib/space-ui";
 import { useDriveText } from "./drive-text";
@@ -293,12 +292,12 @@ export function ListRow({
       }`}
     >
       <span className="flex items-center gap-2 min-w-0">
-        <ItemGlyphTip item={item} />
+        <ItemGlyphTip item={item} scopeId={scopeId} />
         {spaces ? (
           <span className="flex min-w-0 flex-col">
             <span className="flex items-center gap-2 min-w-0">{titleCluster}</span>
             <span data-testid="drive-item-second-line" className={`${t.meta} truncate text-muted-foreground`}>
-              {itemSecondLine(item, formatSize)}
+              {itemSecondLine(item, formatSize, spaceKindForScope(scopeId))}
             </span>
           </span>
         ) : (
@@ -319,7 +318,7 @@ export function ListRow({
           {who.text}
         </span>
       )}
-      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{relativeTime(item.updatedAt as unknown as string)}</span>
+      <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>{modifiedLabel(item.updatedAt)}</span>
       {!spaces && <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums text-right`}>{formatSize(item.sizeBytes)}</span>}
       <span className="flex items-center justify-end">
         <RowActionsMenu
@@ -423,7 +422,7 @@ export function GridTile({
             </span>
           </Tooltip>
         )}
-      <ItemGlyphTip item={item} size="xl" />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="xl" />
       <ItemTitle item={item}>
         <Truncated
           text={item.title || "Untitled"}
@@ -519,7 +518,7 @@ export function FolderCard({
           onTogglePartnerVisible={onTogglePartnerVisible}
         />
       </div>
-      <ItemGlyphTip item={item} size="lg" />
+      <ItemGlyphTip item={item} scopeId={scopeId} size="lg" />
       <div className="flex min-w-0 flex-col gap-1">
         <ItemTitle item={item} className={`${t.row} text-foreground`} />
         <span className="flex items-center gap-2">

@@ -52,6 +52,7 @@ const DATA: SpacesColumnData = {
   ],
   allProjectsCount: 11,
   courses: [{ id: "c1", name: "Intro to Design", iconEmoji: null }],
+  allCoursesCount: 7,
   pastCount: 5,
 };
 
@@ -60,7 +61,7 @@ function column(data: SpacesColumnData, active: ActiveSpace = { kind: "home" }, 
 }
 
 describe("SpacesColumn", () => {
-  it("lists Home, My Drive, Lab, Core, your projects, All projects with a count, your courses, Past with a count and Trash, in that order", async () => {
+  it("lists Home, My Drive, Lab, Core, projects, All projects with a count, courses, All courses with a count, Past with a count and Trash, in that order", async () => {
     await mount(column(DATA));
     const labels = all("nav button").map((b) => b.textContent!.replace(/\s+/g, " ").trim());
     expect(labels).toEqual([
@@ -72,11 +73,13 @@ describe("SpacesColumn", () => {
       "🗺Trail Maps",
       "All projects11",
       "IIntro to Design",
+      "All courses7",
       "Past5",
       "Trash",
     ]);
-    expect(container.textContent).toContain("Your projects");
-    expect(container.textContent).toContain("Your courses");
+    expect(container.textContent).toContain("Projects");
+    expect(container.textContent).toContain("Courses");
+    expect(container.textContent).not.toContain("Your projects");
   });
 
   it("hides the Core space from everyone but Core and Admin", async () => {
@@ -85,9 +88,15 @@ describe("SpacesColumn", () => {
     expect(container.textContent).not.toContain("Core only");
   });
 
-  it("leaves out the courses group when the viewer has no courses", async () => {
+  it("leaves out the courses group when the viewer has no courses and no All courses", async () => {
+    await mount(column({ ...DATA, courses: [], allCoursesCount: 0 }));
+    expect(container.textContent).not.toContain("Courses");
+    expect(q("drive-space-all-courses")).toBeNull();
+  });
+
+  it("keeps All courses for Core and Admin who teach nothing", async () => {
     await mount(column({ ...DATA, courses: [] }));
-    expect(container.textContent).not.toContain("Your courses");
+    expect(q("drive-space-all-courses")!.textContent).toContain("All courses");
   });
 
   it("lights the active row only and wears the area wash", async () => {
@@ -109,6 +118,7 @@ describe("SpacesColumn", () => {
     await click("drive-space-course-c1");
     await click("drive-space-core");
     await click("drive-space-all-projects");
+    await click("drive-space-all-courses");
     await click("drive-space-past");
     await click("drive-space-trash");
     await click("drive-space-home");
@@ -117,6 +127,7 @@ describe("SpacesColumn", () => {
       { kind: "course", id: "c1" },
       { kind: "core" },
       { kind: "all-projects" },
+      { kind: "all-courses" },
     ]);
     expect(onPast).toHaveBeenCalledTimes(1);
     expect(onTrash).toHaveBeenCalledTimes(1);
@@ -226,8 +237,12 @@ describe("HomePanel", () => {
 
   it("says what Recent and Starred are for when they are empty", async () => {
     await mountHome(home());
+    expect(q("home-recents")!.textContent).toContain("Nothing opened yet");
     expect(q("home-recents")!.textContent).toContain("Documents and files you open or edit show up here.");
-    expect(q("home-starred")!.textContent).toContain("Star a document to keep it here.");
+    expect(q("home-recents")!.querySelector('[data-empty-state-art="recent"]')).not.toBeNull();
+    expect(q("home-starred")!.textContent).toContain("Nothing starred yet");
+    expect(q("home-starred")!.textContent).toContain("Documents you star from their top bar or the Drive menu show up here.");
+    expect(q("home-starred")!.querySelector('[data-empty-state-art="starred"]')).not.toBeNull();
   });
 
   it("lists starred items with their space and date, and opens them", async () => {
@@ -238,6 +253,22 @@ describe("HomePanel", () => {
     expect(q("home-starred-s1")!.textContent).toContain("Lab");
     await act(async () => q("home-starred-s1")!.click());
     expect(onOpen).toHaveBeenCalledWith("/documents/s1");
+  });
+
+  it("marks a starred item with its own emoji, or its type icon, not a star", async () => {
+    stubFetch({
+      "/api/drive/home": home({
+        starred: [
+          { id: "s1", kind: "doc", title: "Handbook", iconEmoji: "📘", href: "/documents/s1", spaceLabel: "Lab", at: hoursAgo(48) },
+          { id: "s2", kind: "slides", title: "Deck", href: "/slides/s2", spaceLabel: "Lab", at: hoursAgo(48) },
+        ],
+      }),
+    });
+    await mount(createElement(HomePanel, { spaces: [], onOpen: vi.fn() }));
+    const icon = (id: string) => q(`home-starred-${id}`)!.querySelector("[data-testid='home-starred-icon']")!;
+    expect(icon("s1").textContent).toBe("📘");
+    expect(icon("s2").querySelector("svg")!.getAttribute("class")).toContain("lucide-presentation");
+    expect(q("home-starred")!.querySelector(".lucide-star")).toBeNull();
   });
 
   it("has no lab summaries or counts of other people's work", async () => {
@@ -336,6 +367,7 @@ describe("SpaceHeader", () => {
     expect(list.textContent).toContain("Ada Lovelace");
     expect(list.textContent).toContain("Di Fox");
     expect(list.textContent).toContain("and 2 more");
+    expect(list.parentElement!.className).toContain("bg-os-card");
   });
 
   it("says Read-only in place of the New menu for a space the viewer cannot change", async () => {

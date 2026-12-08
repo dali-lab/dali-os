@@ -12,6 +12,7 @@
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { matchesTypeFilter } from "~/components/drive/type-filter";
 import { categorize } from "~/lib/file-type";
+import { relativeTime } from "~/lib/relative-time";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { isVirtualSpace } from "~/drive/lib/drive-spaces";
 import { locationOf, type ItemLocation } from "~/components/drive/location";
@@ -34,6 +35,11 @@ export type DriveLocation = { scopeId: string | null; folderId: string | null };
 
 export function childrenAt(items: DriveItem[], folderId: string | null): DriveItem[] {
   return items.filter((it) => it.parentFolderId === folderId);
+}
+
+export function modifiedLabel(updatedAt: Date | string): string {
+  const t = new Date(updatedAt).getTime();
+  return t > 0 ? relativeTime(new Date(t).toISOString()) : "";
 }
 
 export function kindLabel(item: DriveItem): string {

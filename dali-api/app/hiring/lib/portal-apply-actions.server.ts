@@ -16,7 +16,7 @@ import type { SubmissionCheckResult } from "~/lib/submission-check";
 import { validateWordLimits } from "~/lib/word-count";
 import type { WordCountViolation } from "~/lib/word-count";
 import { dropHiddenAnswers } from "~/forms/lib/form-logic";
-import { isAnswered, normalizeAnswerFormats, validateAnswerFormats } from "~/forms/lib/form-answers";
+import { dropUntrustedFiles, isAnswered, normalizeAnswerFormats, untrustedFileQuestion, validateAnswerFormats } from "~/forms/lib/form-answers";
 import type { Question } from "~/types";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 
@@ -73,6 +73,34 @@ async function saveAnswers(args: {
   generalFrozen?: boolean;
 }) {
   const { applicationId, answers, domainAnswers, startTermId, continued, generalFrozen = false } = args;
+  const stored = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      answers: true,
+      applicationFormVersion: { select: { questions: true } },
+      domainApplications: {
+        select: { id: true, answers: true, continuedInterestAnswers: true, challengeFormVersion: { select: { questions: true } } },
+      },
+    },
+  });
+  const asRecord = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  if (answers && typeof answers === "object") {
+    dropUntrustedFiles(
+      ((stored?.applicationFormVersion?.questions ?? []) as unknown) as Question[],
+      answers as Record<string, unknown>,
+      asRecord(stored?.answers),
+    );
+  }
+  for (const da of domainAnswers) {
+    const row = stored?.domainApplications?.find(d => d.id === da.domainApplicationId);
+    if (continued.has(da.domainApplicationId)) {
+      if (da.continuedInterestAnswers) {
+        dropUntrustedFiles(continued.get(da.domainApplicationId)!, da.continuedInterestAnswers, asRecord(row?.continuedInterestAnswers));
+      }
+    } else if (da.answers) {
+      dropUntrustedFiles(((row?.challengeFormVersion?.questions ?? []) as unknown) as Question[], da.answers, asRecord(row?.answers));
+    }
+  }
   await prisma.application.update({
     where: { id: applicationId },
     data: {
@@ -344,6 +372,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     where: { id: applicationId },
     select: {
       applicationCycleId: true,
+      answers: true,
       applicationFormVersion: { select: { questions: true } },
     },
   });
@@ -457,8 +486,9 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     };
   }
 
-  const answerSets: { questions: Question[]; answers: Record<string, string> }[] = [
-    { questions: visibleGeneral, answers },
+  const storedOf = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const answerSets: { questions: Question[]; answers: Record<string, string>; stored: Record<string, unknown> }[] = [
+    { questions: visibleGeneral, answers, stored: storedOf(application.answers) },
   ];
   for (const domainId of selectedDomainIds) {
     if (closedDomainIds.has(domainId)) continue;
@@ -467,9 +497,12 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     answerSets.push({
       questions: visibleByDa.get(dbDa.id) ?? [],
       answers: postedAnswers(domainAnswers.find(da => da.domainApplicationId === dbDa.id)),
+      stored: storedOf(continued.has(dbDa.id) ? dbDa.continuedInterestAnswers : dbDa.answers),
     });
   }
   for (const set of answerSets) {
+    const badFile = untrustedFileQuestion(set.questions, set.answers, set.stored);
+    if (badFile) return { error: `"${badFile.data.label}": a file didn't upload. Add it again.` };
     const formatErrors = validateAnswerFormats(set.questions, set.answers);
     if (formatErrors.length > 0) return { error: formatErrors[0].message };
     normalizeAnswerFormats(set.questions, set.answers);

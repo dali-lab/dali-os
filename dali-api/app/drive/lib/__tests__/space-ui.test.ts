@@ -117,6 +117,21 @@ describe("item second line", () => {
   });
 });
 
+describe("itemSecondLine for a project or course row", () => {
+  const formatSize = () => "";
+  const row = { type: "folder", system: true, parentFolderId: null, itemCount: 14 };
+  it("names a project or course instead of a folder", () => {
+    expect(itemSecondLine(row, formatSize, "project")).toBe("Project · 14 items");
+    expect(itemSecondLine({ ...row, itemCount: 1 }, formatSize, "course")).toBe("Course · 1 item");
+  });
+  it("keeps Folder for real folders, nested system folders and other spaces", () => {
+    expect(itemSecondLine({ ...row, system: false }, formatSize, "project")).toBe("Folder · 14 items");
+    expect(itemSecondLine({ ...row, parentFolderId: "mine1" }, formatSize, "project")).toBe("Folder · 14 items");
+    expect(itemSecondLine(row, formatSize, "lab")).toBe("Folder · 14 items");
+    expect(itemSecondLine(row, formatSize)).toBe("Folder · 14 items");
+  });
+});
+
 describe("meetingWhen", () => {
   const now = new Date("2026-12-07T10:00:00");
   it("flags a meeting today so it can take the accent", () => {

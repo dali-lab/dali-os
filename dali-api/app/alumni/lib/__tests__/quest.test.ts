@@ -119,6 +119,42 @@ describe("renderQuestion", () => {
   });
 });
 
+describe("renderQuestion with a value on file", () => {
+  const field = (key: string) => QUEST_FIELDS.find((f) => f.key === key)!;
+
+  it("says the class year and place on file, the way the name question does", () => {
+    expect(renderQuestion(field("classYear"), { record: { classYear: "2020" } })).toBe("I have you down as class of 2020.  still right?");
+    expect(renderQuestion(field("currentLocation"), { record: { currentLocation: "New York City, New York" }, placeOnRecord: true })).toBe(
+      "last I heard you were in New York City, New York.  still there?",
+    );
+  });
+
+  it("asks the plain question when nothing is on file or no place can be confirmed", () => {
+    expect(renderQuestion(field("classYear"), {})).toBe(field("classYear").question);
+    expect(renderQuestion(field("currentLocation"), { record: { currentLocation: "Somewhere" }, placeOnRecord: false })).toBe(
+      field("currentLocation").question,
+    );
+  });
+
+  it("does not read a dollar sign in the value as a replacement pattern", () => {
+    expect(renderQuestion(field("hometown"), { record: { hometown: "Cash $& Town" } })).toContain("Cash $& Town");
+  });
+
+  it("drops 'and before that' when the current job question was skipped", () => {
+    const past = field("pastWork");
+    const profile = { work: SKIPPED_ANSWER } as QuestProfile;
+    expect(renderQuestion(past, {}, profile)).toBe("any past jobs?  where were you, and roughly when did you leave?");
+    expect(renderQuestion(past, {}, { work: "on file" } as QuestProfile)).toContain("and before that?");
+    expect(renderQuestion(past)).toContain("and before that?");
+  });
+});
+
+describe("done lines", () => {
+  it("all end in punctuation so the next question reads as its own sentence", () => {
+    for (const f of QUEST_FIELDS) expect(f.done, f.key).toMatch(/[.!?]$/);
+  });
+});
+
 describe("splitAnswerList", () => {
   it("splits on commas, semicolons and new lines and drops blanks", () => {
     expect(splitAnswerList(" Economics; Studio Art ,\nMath, ")).toEqual(["Economics", "Studio Art", "Math"]);
@@ -272,6 +308,7 @@ describe("choice fields", () => {
     expect(choiceLabel("openTo", { coffeeChats: true, mentoring: true })).toBe("coffee chats, mentoring");
     expect(choiceLabel("openTo", {})).toBe("none right now");
     expect(choiceLabel("classYear", { confirm: true })).toBe("yep");
+    expect(choiceLabel("classYear", { confirm: true }, undefined, "2020")).toBe("yep, 2020");
     expect(choiceLabel("hometown", { label: "Austin, Texas" })).toBe("Austin, Texas");
   });
 

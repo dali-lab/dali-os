@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  peopleFiltersFromSearch,
   HANOVER,
   DEFAULT_EVENT_WINDOW_DAYS,
   NO_PEOPLE_FILTERS,
@@ -490,5 +491,22 @@ describe("mergeEdgePins", () => {
     expect(rest).toEqual([]);
     expect(merged).toMatchObject({ key: "b", label: "Place b", count: 12, x: 780, y: 210 });
     expect(merged.keys.sort()).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("peopleFiltersFromSearch", () => {
+  it("filters to a project named in the link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams("project=p1"), ["p1", "p2"])).toEqual({
+      ...NO_PEOPLE_FILTERS,
+      projectIds: ["p1"],
+    });
+  });
+
+  it("ignores a project the Map doesn't know, so the list never comes up empty for a bad link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams("project=gone"), ["p1"])).toEqual(NO_PEOPLE_FILTERS);
+  });
+
+  it("starts unfiltered with no project in the link", () => {
+    expect(peopleFiltersFromSearch(new URLSearchParams(""), ["p1"])).toEqual(NO_PEOPLE_FILTERS);
   });
 });

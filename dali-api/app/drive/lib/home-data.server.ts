@@ -18,7 +18,7 @@ const MEETING_WINDOW_DAYS = 14;
 
 type PlacedRow = { workspaceType: string; workspaceId: string | null; projectId?: string | null };
 
-const PAGE_ROW = { ...PAGE_ACCESS_SELECT, title: true, kind: true, updatedAt: true } as const;
+const PAGE_ROW = { ...PAGE_ACCESS_SELECT, title: true, kind: true, iconEmoji: true, updatedAt: true } as const;
 
 function pageKind(kind: string): HomeItemKind {
   if (kind === "Whiteboard") return "whiteboard";
@@ -99,7 +99,7 @@ async function meetingsSection(userId: string, request: Request, now: Date): Pro
   });
 }
 
-type ItemPage = { id: string; title: string; kind: string; workspaceType: string; workspaceId: string | null };
+type ItemPage = { id: string; title: string; kind: string; iconEmoji?: string | null; workspaceType: string; workspaceId: string | null };
 
 async function itemsFor<P extends ItemPage>(userId: string, pages: P[], when: (p: P) => Date): Promise<HomeItem[]> {
   const label = await spaceLabels(pages, userId);
@@ -107,6 +107,7 @@ async function itemsFor<P extends ItemPage>(userId: string, pages: P[], when: (p
     id: p.id,
     kind: pageKind(p.kind),
     title: p.title,
+    iconEmoji: p.iconEmoji ?? null,
     href: pageHref(p.kind, p.id),
     spaceLabel: label(p).label,
     at: when(p).toISOString(),

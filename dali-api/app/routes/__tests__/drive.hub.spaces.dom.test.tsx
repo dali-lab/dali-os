@@ -42,6 +42,7 @@ const SPACES = {
   projects: [{ id: "p1", name: "Bike Share", iconEmoji: null }],
   allProjectsCount: 4,
   courses: [],
+  allCoursesCount: 0,
   pastCount: 2,
 };
 

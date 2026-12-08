@@ -26,7 +26,7 @@ Old .ppt files aren't supported. Save the file as .pptx in PowerPoint first.
 
 ## Start a new deck from a PowerPoint file
 
-In [Drive](/drive), click **New** and choose **New deck from PowerPoint**. The deck is named after the file and opens with the slides added.
+In [Drive](/drive), click **New**, choose **New slide deck**, then **From PowerPoint**. The deck is named after the file and opens with the slides added.
 
 ## Google Slides
 

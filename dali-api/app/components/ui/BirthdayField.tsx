@@ -7,6 +7,8 @@ export interface BirthdayFieldProps {
   value?: string;
   defaultValue?: string;
   onChange?: (iso: string) => void;
+  onInvalidChange?: (invalid: boolean) => void;
+  error?: string;
   name?: string;
   id?: string;
   ariaLabel?: string;
@@ -19,6 +21,8 @@ export function BirthdayField({
   value,
   defaultValue,
   onChange,
+  onInvalidChange,
+  error,
   name,
   id,
   ariaLabel = "Birthday",
@@ -35,7 +39,7 @@ export function BirthdayField({
 
   const iso = birthdayTextToIso(text);
   const complete = text.replace(/\D/g, "").length === 8;
-  const invalid = complete && !iso;
+  const invalid = (complete && !iso) || Boolean(error);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     inputRef.current?.setCustomValidity(text && !iso ? "A full date is needed, as MM/DD/YYYY." : "");
@@ -46,6 +50,7 @@ export function BirthdayField({
     const next = parsed ? isoToBirthdayText(parsed) : formatBirthdayDigits(raw);
     setText(next);
     onChange?.(birthdayTextToIso(next) ?? "");
+    onInvalidChange?.(next !== "" && !birthdayTextToIso(next));
   }
 
   return (
@@ -69,7 +74,7 @@ export function BirthdayField({
       {iso && <p className="text-[13px] text-os-grey">{birthdayLongLabel(iso)}</p>}
       {invalid && (
         <p role="alert" className="text-[13px] text-destructive">
-          Not a valid date.
+          {error ?? "Not a valid date."}
         </p>
       )}
     </div>
