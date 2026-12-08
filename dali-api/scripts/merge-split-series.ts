@@ -134,7 +134,7 @@ async function apply(p: PairPlan): Promise<void> {
         ...(p.participantUserIds ? { participantUserIds: p.participantUserIds } : {}),
       },
     });
-    await tx.scheduledMeeting.update({ where: { id: p.splitId }, data: { status: "Cancelled" } });
+    await tx.scheduledMeeting.update({ where: { id: p.splitId }, data: { status: "Cancelled", cancelReason: "Folded" } });
   });
 }
 

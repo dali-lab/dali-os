@@ -564,6 +564,7 @@ export const prisma = {
   },
   meetingReminderLog: {
     create: vi.fn(),
+    count: vi.fn(),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   gmailIntegration: {

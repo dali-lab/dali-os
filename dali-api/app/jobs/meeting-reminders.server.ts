@@ -12,6 +12,7 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { expandOccurrences } from "~/calendar/lib/meeting-occurrences";
+import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { APPLICATION_TZ, formatInstantWithZoneLabel, resolveUserTimeZone } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -42,19 +43,38 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
       durationMinutes: true,
       recurrenceRule: true,
       exceptions: true,
+      externalEventId: true,
     },
   });
 
   let sent = 0;
   for (const meeting of meetings) {
     if (sent >= CAP) break;
-    const occurrences = expandOccurrences(
+    let occurrences = expandOccurrences(
       meeting,
       meeting.exceptions,
       windowStart,
       windowEnd,
     ).filter((o) => o.start.getTime() >= now.getTime() && o.start.getTime() <= leadEnd);
     if (occurrences.length === 0) continue;
+
+    if (meeting.externalEventId) {
+      const claimed = await prisma.meetingReminderLog.count({
+        where: { scheduledMeetingId: meeting.id, occurrenceStart: { in: occurrences.map((o) => o.originalStart) } },
+      });
+      const everyone = new Set([meeting.organizerId, ...meeting.participantUserIds]).size;
+      if (claimed < everyone * occurrences.length && (await reconcileBeforeSend(meeting.id, true))) {
+        const fresh = await prisma.scheduledMeeting.findUnique({
+          where: { id: meeting.id },
+          select: { status: true, selectedAt: true, durationMinutes: true, recurrenceRule: true, exceptions: true },
+        });
+        if (!fresh || fresh.status !== "Confirmed") continue;
+        occurrences = expandOccurrences(fresh, fresh.exceptions, windowStart, windowEnd).filter(
+          (o) => o.start.getTime() >= now.getTime() && o.start.getTime() <= leadEnd,
+        );
+        if (occurrences.length === 0) continue;
+      }
+    }
 
     // A Declined RSVP (on the invite notification) mutes reminders for that
     // person; flipping back to Accepted/Tentative un-mutes.

@@ -12,7 +12,7 @@ export const OCCURRENCE_KEYED = [
 ] as const;
 
 export type RekeyOp =
-  | { kind: "shift"; ms: number }
+  | { kind: "shift"; ms: number; from?: Date }
   | { kind: "move"; toMeetingId: string; fromKey: Date; shiftMs?: number };
 
 const PARK_MS = 100 * 365 * 24 * 60 * 60_000;
@@ -25,12 +25,18 @@ const interval = (ms: number) => `${ms} milliseconds`;
 export async function rekeyOccurrences(meetingId: string, op: RekeyOp, tx: EventTx): Promise<void> {
   if (op.kind === "shift") {
     if (op.ms === 0) return;
-    for (const hop of [interval(PARK_MS), interval(op.ms - PARK_MS)]) {
+    const from = op.from?.toISOString() ?? null;
+    const hops = [
+      { shift: interval(PARK_MS), floor: from },
+      { shift: interval(op.ms - PARK_MS), floor: from && new Date(op.from!.getTime() + PARK_MS).toISOString() },
+    ];
+    for (const hop of hops) {
       for (const { model, keyColumn, meetingColumn } of OCCURRENCE_KEYED) {
         await tx.$executeRawUnsafe(
-          `UPDATE "${model}" SET "${keyColumn}" = "${keyColumn}" + $1::interval WHERE "${meetingColumn}" = $2`,
-          hop,
+          `UPDATE "${model}" SET "${keyColumn}" = "${keyColumn}" + $1::interval WHERE "${meetingColumn}" = $2 AND ($3::timestamp IS NULL OR "${keyColumn}" >= $3::timestamp)`,
+          hop.shift,
           meetingId,
+          hop.floor,
         );
       }
     }

@@ -50,6 +50,12 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
+    key: "google-reconcile",
+    label: "Google Calendar sync into meetings",
+    description:
+      "Every 15 minutes, and when a meeting opens, DALI reads each Google-backed meeting from Google Calendar and updates its time, cancelled and moved occurrences, title and guests to match. Only the whole-lab setting counts, because background jobs act for everyone. Turning it off stops new changes; the write log keeps the before and after of each one. Ships off.",
+  },
+  {
     key: "release-notes",
     label: "Release notes",
     description:

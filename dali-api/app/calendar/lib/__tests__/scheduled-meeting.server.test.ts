@@ -9,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ readBeforeWrite: vi.fn(async () => {}), recordPushedSnapshot: vi.fn(async () => {}), markPushPending: vi.fn(async () => {}) }));
 vi.mock("~/lib/pages.server", () => ({
   createProjectPage: vi.fn(async () => ({ id: "page-project" })),
   createLabMeetingPage: vi.fn(async () => ({ id: "page-lab" })),
@@ -77,6 +78,7 @@ import {
 import { copyPageBody } from "~/drive/lib/page-copy.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook, loadShareableNotebook } from "~/calendar/lib/notebooks.server";
+import { markPushPending, readBeforeWrite, recordPushedSnapshot } from "~/calendar/lib/google-reconcile.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
@@ -146,7 +148,7 @@ describe("cancelScheduledMeeting", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
-      data: { status: "Cancelled" },
+      data: { status: "Cancelled", cancelReason: "CancelledInDali" },
     });
     expect(mockNotify).toHaveBeenCalledTimes(1);
     const call = mockNotify.mock.calls[0][0];
@@ -273,7 +275,7 @@ describe("cancelScheduledMeeting", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
-      data: { status: "Cancelled" },
+      data: { status: "Cancelled", cancelReason: "CancelledInDali" },
     });
     expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
       type: "meeting.cancelled",
@@ -325,7 +327,7 @@ describe("cancelScheduledMeeting", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
-      data: { status: "Cancelled" },
+      data: { status: "Cancelled", cancelReason: "CancelledInDali" },
     });
     expect(mockDelete).toHaveBeenCalledWith(
       expect.objectContaining({ eventId: "gcal-evt-1" }),
@@ -427,7 +429,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
       });
 
       expect(res).toEqual({ ok: true, alreadyCancelled: false });
-      expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+      expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled", cancelReason: "CancelledInDali" } });
       expect(exc.meetingException.upsert).not.toHaveBeenCalled();
       expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
       expect(mockNotify).toHaveBeenCalledTimes(1);
@@ -439,7 +441,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
     await cancelScheduledMeeting("m1", "org-1", { scope: "this", occurrenceStart: "2026-09-10T19:00:00.000Z" });
 
-    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled", cancelReason: "CancelledInDali" } });
   });
 
   it.each(["this", "following"] as const)(
@@ -475,7 +477,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
     });
 
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
-    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled" } });
+    expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { status: "Cancelled", cancelReason: "CancelledInDali" } });
     expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith(expect.objectContaining({ eventId: "gcal-master" }));
     expect(mockNotify).toHaveBeenCalledTimes(1);
   });
@@ -499,7 +501,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
       where: { id: "m1" },
-      data: { status: "Cancelled" },
+      data: { status: "Cancelled", cancelReason: "Stopped" },
     });
     expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
@@ -1235,6 +1237,21 @@ describe("createScheduledMeeting — location and description", () => {
     );
   });
 
+  it("stores what it pushed as the last-synced snapshot", async () => {
+    p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", userId: "org-1", externalEmail: "org@dali.dartmouth.edu", enabled: true });
+    vi.mocked(createGoogleCalendarEvent).mockResolvedValue({ eventId: "gcal-1", iCalUID: "gcal-1@google.com", htmlLink: null, meetUrl: null });
+
+    await createScheduledMeeting({ ...base, organizerCalendarLinkId: "link-1", recurrenceRule: "FREQ=WEEKLY;BYDAY=TH" });
+
+    expect(p.scheduledMeeting.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          googleSnapshot: { startIso: "2026-09-22T17:00:00.000Z", durationMinutes: 45, rule: "FREQ=WEEKLY;BYDAY=TH", title: "Design review" },
+        }),
+      }),
+    );
+  });
+
   it("pushes nothing to Google when skipGoogle is set", async () => {
     p.userCalendarLink.findUnique.mockResolvedValue({
       id: "link-1",
@@ -1412,6 +1429,57 @@ describe("updateScheduledMeeting", () => {
     const events = mockNotify.mock.calls.map((c) => c[0].eventType);
     expect(events).toContain("meeting.invite");
     expect(events).toContain("meeting.cancelled");
+  });
+
+  describe("Google sync bookkeeping", () => {
+    const googleMeeting = () =>
+      meetingRow({ externalEventId: "gcal-1", organizerCalendarLinkId: "link-1", organizerCalendarId: "cal-1", recurrenceRule: null });
+    const edit = (over: Record<string, unknown> = {}) =>
+      updateScheduledMeeting("m1", "org-1", {
+        title: "New title",
+        durationMinutes: 45,
+        scope: { type: "UserList", participantUserIds: [] },
+        startTime: "2026-09-11T16:00:00.000Z",
+        ...over,
+      });
+
+    beforeEach(() => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(googleMeeting());
+      p.meetingAttendance.findMany.mockResolvedValue([]);
+      p.userCalendarLink.findUnique.mockResolvedValue({ id: "link-1", enabled: true });
+      p.user.findMany.mockResolvedValue([]);
+      p.user.findUnique.mockResolvedValue({ timeZone: "America/New_York" });
+      vi.mocked(readBeforeWrite).mockClear();
+      vi.mocked(recordPushedSnapshot).mockClear();
+      vi.mocked(markPushPending).mockClear();
+    });
+
+    it("reads Google before an all-occurrences edit, but not before a single-occurrence one", async () => {
+      await edit();
+      expect(readBeforeWrite).toHaveBeenCalledWith("m1");
+      vi.mocked(readBeforeWrite).mockClear();
+      await edit({ editScope: "this", occurrenceStart: "2026-09-10T15:00:00.000Z" });
+      expect(readBeforeWrite).not.toHaveBeenCalled();
+    });
+
+    it("records what it pushed so the next read can tell who changed what", async () => {
+      await edit();
+      expect(recordPushedSnapshot).toHaveBeenCalledWith("m1", {
+        startIso: "2026-09-11T16:00:00.000Z",
+        durationMinutes: 45,
+        rule: null,
+        title: "New title",
+      });
+      expect(markPushPending).not.toHaveBeenCalled();
+    });
+
+    it("marks the push pending when Google refuses it, so the job retries", async () => {
+      mockPatch.mockRejectedValueOnce(new Error("Google down"));
+      const res = await edit();
+      expect(res.ok && res.gcalError).toBe("Google down");
+      expect(markPushPending).toHaveBeenCalledWith("m1");
+      expect(recordPushedSnapshot).not.toHaveBeenCalled();
+    });
   });
 
   it("stores location and description and passes them through to the Google patch", async () => {
@@ -2288,7 +2356,7 @@ describe("updateScheduledMeeting", () => {
 
       await expect(split()).rejects.toThrow("db down");
 
-      expect(p.scheduledMeeting.update).toHaveBeenLastCalledWith({ where: { id: "m-new" }, data: { status: "Cancelled" } });
+      expect(p.scheduledMeeting.update).toHaveBeenLastCalledWith({ where: { id: "m-new" }, data: { status: "Cancelled", cancelReason: "CancelledInDali" } });
     });
 
     it("treats a split on a one-off as an edit of the whole meeting instead of inventing a weekly series", async () => {

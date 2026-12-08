@@ -74,6 +74,13 @@ function serializeStoredTokens(t: StoredTokens): string {
   return encrypt(JSON.stringify(t));
 }
 
+export class GoogleLinkRevokedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GoogleLinkRevokedError";
+  }
+}
+
 async function refreshAndPersist(linkId: string, refreshToken: string): Promise<string> {
   let data;
   try {
@@ -84,7 +91,9 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
     });
   } catch (err) {
     if (err instanceof GoogleOAuthError) {
-      throw new Error(`Google token refresh failed (${err.upstreamStatus ?? "?"})`);
+      const message = `Google token refresh failed (${err.upstreamStatus ?? "?"})`;
+      if (err.upstreamBody?.includes("invalid_grant")) throw new GoogleLinkRevokedError(message);
+      throw new Error(message);
     }
     throw err;
   }

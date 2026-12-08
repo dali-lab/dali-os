@@ -8,7 +8,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
-import { patchScheduledMeeting } from "../meeting-events.server";
+import { patchScheduledMeeting, recordMeetingCancelled, recordMeetingCreated } from "../meeting-events.server";
 
 const update = prisma.scheduledMeeting.update as unknown as ReturnType<typeof vi.fn>;
 
@@ -43,5 +43,20 @@ describe("patchScheduledMeeting", () => {
     update.mockRejectedValueOnce(new Error("db down"));
     await expect(patchScheduledMeeting("m1", { attendanceMode: "SelfCheckIn" }, "attendance_mode", "u1")).rejects.toThrow("db down");
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("recordMeetingCreated and recordMeetingCancelled", () => {
+  it("emit the meeting events with the data the registry expects", async () => {
+    const actor = { kind: "system" } as const;
+    await recordMeetingCreated(prisma as never, { meetingId: "m1", actor, source: "tracked_external", recurring: true, projectId: null });
+    await recordMeetingCancelled(prisma as never, { meetingId: "m1", actor, scope: "this" });
+    expect(emit).toHaveBeenNthCalledWith(1, prisma, {
+      type: "meeting.created",
+      entityId: "m1",
+      actor,
+      data: { source: "tracked_external", recurring: true, projectId: null },
+    });
+    expect(emit).toHaveBeenNthCalledWith(2, prisma, { type: "meeting.cancelled", entityId: "m1", actor, data: { scope: "this" } });
   });
 });

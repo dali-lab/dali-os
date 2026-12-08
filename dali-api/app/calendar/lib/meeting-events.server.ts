@@ -4,6 +4,36 @@ import { emit, memberActor, withEventsTx, type ActorInput, type EventTx } from "
 export type MeetingUpdateScope = "all" | "this" | "following" | "fields";
 export type MeetingUpdatedField = "record_prompt" | "attendance_mode" | "project" | "rooms";
 
+export function recordMeetingCreated(
+  tx: EventTx,
+  args: {
+    meetingId: string;
+    actor: ActorInput;
+    source: "manual" | "booking" | "partner" | "tracked_external";
+    recurring: boolean;
+    projectId: string | null;
+  },
+) {
+  return emit(tx, {
+    type: "meeting.created",
+    entityId: args.meetingId,
+    actor: args.actor,
+    data: { source: args.source, recurring: args.recurring, projectId: args.projectId },
+  });
+}
+
+export function recordMeetingCancelled(
+  tx: EventTx,
+  args: { meetingId: string; actor: ActorInput; scope: "all" | "this" | "following" },
+) {
+  return emit(tx, {
+    type: "meeting.cancelled",
+    entityId: args.meetingId,
+    actor: args.actor,
+    data: { scope: args.scope },
+  });
+}
+
 export function recordMeetingUpdated(
   tx: EventTx,
   args: {

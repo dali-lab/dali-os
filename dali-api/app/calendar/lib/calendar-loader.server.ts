@@ -1,4 +1,5 @@
 import { redirect } from "react-router";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
 import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
@@ -401,5 +402,6 @@ export async function loadCalendarData(
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
     ...(bookingLinks ? { bookingLinks } : {}),
   };
+  reconcileAfterResponse([...eventMeetings.values()].map((m) => m.meetingId));
   return data;
 }

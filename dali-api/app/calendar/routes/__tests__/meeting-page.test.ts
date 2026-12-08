@@ -24,12 +24,14 @@ vi.mock("~/lib/display-scan.server", () => ({
 }));
 vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ loadNotesStream: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileForPageLoad: vi.fn(async () => {}) }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
+import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
@@ -86,6 +88,24 @@ beforeEach(() => {
   mockPrisma.meetingAttendance.findMany.mockResolvedValue([
     { userId: "member-1", present: false, user: { firstName: "Bo", lastName: "Ng", daliEmail: null } },
   ]);
+});
+
+describe("meeting page — Google refresh", () => {
+  it("refreshes the meeting from Google before reading it, so the page shows Google's version", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const order: string[] = [];
+    vi.mocked(reconcileForPageLoad).mockImplementationOnce(async () => void order.push("reconcile"));
+    mockPrisma.scheduledMeeting.findUnique.mockImplementationOnce(async () => (order.push("read"), meeting()));
+    await load();
+    expect(reconcileForPageLoad).toHaveBeenCalledWith("m1");
+    expect(order).toEqual(["reconcile", "read"]);
+  });
+
+  it("does not refresh for a signed-out visitor", async () => {
+    mockAuth.mockResolvedValue({ ok: false });
+    await load().catch(() => {});
+    expect(reconcileForPageLoad).not.toHaveBeenCalled();
+  });
 });
 
 describe("meeting page — notes stream", () => {

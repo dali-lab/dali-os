@@ -55,6 +55,23 @@ describe("rekeyOccurrences", () => {
     }
   });
 
+  it("leaves keys before the bound alone, in both hops", async () => {
+    const from = new Date("2026-10-13T14:00:00.000Z");
+    await rekeyOccurrences("m1", { kind: "shift", ms: 3_600_000, from }, tx);
+
+    const parkMs = 100 * 365 * 24 * 3_600_000;
+    const floors = exec.mock.calls.map((c) => (c as unknown as [string, string, string, string | null])[3]);
+    expect(new Set(floors)).toEqual(new Set([from.toISOString(), new Date(from.getTime() + parkMs).toISOString()]));
+    for (const c of exec.mock.calls) {
+      expect((c as unknown as [string])[0]).toMatch(/"\w+" >= \$3::timestamp\)$/);
+    }
+  });
+
+  it("passes no floor for an unbounded shift", async () => {
+    await rekeyOccurrences("m1", { kind: "shift", ms: 3_600_000 }, tx);
+    expect(exec.mock.calls.every((c) => (c as unknown as [string, string, string, null])[3] === null)).toBe(true);
+  });
+
   it("does nothing for a zero shift", async () => {
     await rekeyOccurrences("m1", { kind: "shift", ms: 0 }, tx);
     expect(exec).not.toHaveBeenCalled();

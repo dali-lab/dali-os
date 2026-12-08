@@ -4,8 +4,8 @@
 // participant notification fan-out.
 
 import { prisma } from "~/lib/db.server";
-import { emit, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
-import { recordMeetingUpdated } from "~/calendar/lib/meeting-events.server";
+import { memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { recordMeetingCancelled, recordMeetingCreated, recordMeetingUpdated } from "~/calendar/lib/meeting-events.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { notify } from "~/lib/notify.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
@@ -22,6 +22,7 @@ import { loadEditableNotebook, NotebookError } from "~/calendar/lib/notebooks.se
 import { isExistingChoice, type NotebookChoice, type NotebookSpaceChoice } from "~/calendar/lib/notebook-choice";
 import { normalizeGuestEmails } from "~/calendar/lib/guest-emails";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
+import { markPushPending, readBeforeWrite, recordPushedSnapshot } from "~/calendar/lib/google-reconcile.server";
 import {
   googleSeriesBase,
   googleSeriesBaseUID,
@@ -149,11 +150,12 @@ export type CreateScheduledMeetingResult =
 async function insertMeeting(data: Prisma.ScheduledMeetingUncheckedCreateInput, source: MeetingSource) {
   return withEvents(async (tx) => {
     const created = await tx.scheduledMeeting.create({ data });
-    await emit(tx, {
-      type: "meeting.created",
-      entityId: created.id,
+    await recordMeetingCreated(tx, {
+      meetingId: created.id,
       actor: source === "booking" ? SYSTEM : memberActor(data.organizerId),
-      data: { source, recurring: Boolean(data.recurrenceRule), projectId: data.projectId ?? null },
+      source,
+      recurring: Boolean(data.recurrenceRule),
+      projectId: data.projectId ?? null,
     });
     return created;
   });
@@ -324,6 +326,12 @@ async function createScheduledMeetingImpl(
             // Stable RFC 5545 join key — see ScheduledMeeting.iCalUID. Captured
             // at push time so new meetings never depend on the mutable event id.
             iCalUID: result.iCalUID,
+            googleSnapshot: {
+              startIso: startDate?.toISOString() ?? null,
+              durationMinutes: input.durationMinutes,
+              rule: input.recurrenceRule ?? null,
+              title: input.title,
+            },
             // Google's own invite carries the join link; we store it too so the
             // meeting page can show a Join button and MCP can return it.
             ...(meetingUrl ? { meetingUrl, videoProvider: "GoogleMeet" as const } : {}),
@@ -518,12 +526,7 @@ async function cancelScheduledMeetingImpl(
         },
         update: { cancelled: true },
       });
-      await emit(tx, {
-        type: "meeting.cancelled",
-        entityId: meetingId,
-        actor: memberActor(actorUserId),
-        data: { scope: "this" },
-      });
+      await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "this" });
     });
     if (opts?.occurrenceEventId && meeting.organizerCalendarLinkId) {
       try {
@@ -577,12 +580,7 @@ async function cancelScheduledMeetingImpl(
           where: { id: meetingId },
           data: { recurrenceRule: truncatedRule },
         });
-        await emit(tx, {
-          type: "meeting.cancelled",
-          entityId: meetingId,
-          actor: memberActor(actorUserId),
-          data: { scope: "following" },
-        });
+        await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "following" });
       });
       if (meeting.externalEventId && meeting.organizerCalendarLinkId) {
         try {
@@ -613,14 +611,9 @@ async function cancelScheduledMeetingImpl(
   await withEvents(async (tx) => {
     await tx.scheduledMeeting.update({
       where: { id: meetingId },
-      data: { status: "Cancelled" },
+      data: { status: "Cancelled", cancelReason: ownsGoogle ? "CancelledInDali" : "Stopped" },
     });
-    await emit(tx, {
-      type: "meeting.cancelled",
-      entityId: meetingId,
-      actor: memberActor(actorUserId),
-      data: { scope: "all" },
-    });
+    await recordMeetingCancelled(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
   });
 
   // Google owns the invite and its cancellation notices for a tracked event.
@@ -741,6 +734,7 @@ async function updateScheduledMeetingImpl(
   actorUserId: string,
   input: UpdateScheduledMeetingInput,
 ): Promise<UpdateScheduledMeetingResult> {
+  if ((input.editScope ?? "all") === "all") await readBeforeWrite(meetingId);
   const meeting = await prisma.scheduledMeeting.findUnique({
     where: { id: meetingId },
     select: {
@@ -1080,9 +1074,16 @@ async function updateScheduledMeetingImpl(
           attendees,
           sendUpdates: "all",
         });
+        await recordPushedSnapshot(meetingId, {
+          startIso: seriesStart?.toISOString() ?? null,
+          durationMinutes: input.durationMinutes,
+          rule: input.recurrenceRule ?? null,
+          title: input.title,
+        });
       }
     } catch (err) {
       gcalError = err instanceof Error ? err.message : "Google Calendar update failed";
+      await markPushPending(meetingId).catch(() => {});
     }
   }
 

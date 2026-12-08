@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
 import { Link, useFetcher, useFetchers, useLoaderData } from "react-router";
 import QRCode from "qrcode";
 import {
@@ -87,6 +88,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const portalRedirect = await redirectNonMemberToPortal(auth, request);
   if (portalRedirect) return portalRedirect;
+
+  await reconcileForPageLoad(params.id);
 
   const [roles, meeting] = await Promise.all([
     getUserRoles(auth.user.sub, request),
