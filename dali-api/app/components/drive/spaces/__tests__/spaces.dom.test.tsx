@@ -237,8 +237,12 @@ describe("HomePanel", () => {
 
   it("says what Recent and Starred are for when they are empty", async () => {
     await mountHome(home());
+    expect(q("home-recents")!.textContent).toContain("Nothing opened yet");
     expect(q("home-recents")!.textContent).toContain("Documents and files you open or edit show up here.");
-    expect(q("home-starred")!.textContent).toContain("Starred documents show up here.");
+    expect(q("home-recents")!.querySelector('[data-empty-state-art="recent"]')).not.toBeNull();
+    expect(q("home-starred")!.textContent).toContain("Nothing starred yet");
+    expect(q("home-starred")!.textContent).toContain("Documents you star from their top bar or the Drive menu show up here.");
+    expect(q("home-starred")!.querySelector('[data-empty-state-art="starred"]')).not.toBeNull();
   });
 
   it("lists starred items with their space and date, and opens them", async () => {

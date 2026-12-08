@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { EmptyState } from "~/components/ui/EmptyState";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
@@ -196,7 +197,9 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Recent" testid="home-recents">
           {data.recents.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">Documents and files you open or edit show up here.</p>
+            <EmptyState art="recent" title="Nothing opened yet" className="rounded-xl border border-border">
+              Documents and files you open or edit show up here.
+            </EmptyState>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {data.recents.map((item) => (
@@ -209,7 +212,9 @@ export function HomePanel({ spaces, onOpen }: { spaces: SpaceLink[]; onOpen: (hr
       {data && (
         <Section title="Starred" testid="home-starred">
           {data.starred.length === 0 ? (
-            <p className="text-[13px] text-muted-foreground">Starred documents show up here.</p>
+            <EmptyState art="starred" title="Nothing starred yet" className="rounded-xl border border-border">
+              Documents you star from their top bar or the Drive menu show up here.
+            </EmptyState>
           ) : (
             <ul className="flex flex-col divide-y divide-border/50">
               {data.starred.map((item) => (
