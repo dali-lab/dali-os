@@ -254,6 +254,7 @@ model User {
   walletPassRegistrations       WalletPassRegistration[]
   applicationCycleStatusUpdates ApplicationCycleStatusUpdate[]
   applications                  Application[]
+  applicationsAdded             Application[]                 @relation("ApplicationAddedBy")
   applicationStatusUpdates      ApplicationStatusUpdate[]
   oauthSessions                 OAuthSession[]
   sessions                      Session[]
@@ -767,6 +768,11 @@ model Application {
   // Free-text note from Core or a domain lead, shown above the application
   // (e.g. why a late submission was accepted). Null means no note.
   hiringNote String?
+
+  // Set when Core entered the application after the cycle closed, instead of
+  // the applicant submitting it in the portal.
+  addedById String?
+  addedBy   User?   @relation("ApplicationAddedBy", fields: [addedById], references: [id], onDelete: SetNull)
 
   statusUpdates      ApplicationStatusUpdate[]
   domainApplications DomainApplication[]

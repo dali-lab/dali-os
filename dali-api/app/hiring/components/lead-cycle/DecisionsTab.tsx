@@ -12,7 +12,7 @@ import { SetupCard } from "~/hiring/components/cycle-setup/SetupCard";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { FilterSelect } from "~/hiring/components/lead-cycle/InterviewCoverage";
-import { DecisionEmailPreviewModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
+import { DecisionEmailPreviewModal, decisionPreviewRecipient } from "~/hiring/components/lead-cycle/LeadCycleModals";
 import { joinNames, acceptPreemptionWarning } from "~/hiring/components/lead-cycle/DomainOverridePanel";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
@@ -21,6 +21,8 @@ import type { PendingDecision } from "~/hiring/lib/lead-cycle-types";
 import type { LeadCycleData } from "~/hiring/lib/lead-cycle.server";
 import { effectiveStartTermId, eligibleStartTerms, type StartTermOption } from "~/hiring/lib/start-terms";
 import { extractPlaceholders } from "~/lib/template-variables";
+import { AcceptAfterCycleSection } from "~/hiring/components/lead-cycle/AcceptAfterCycleSection";
+import type { AddedAfterCycleRow } from "~/hiring/lib/post-cycle-accept.server";
 
 async function postRelease(id: string): Promise<string | null> {
   try {
@@ -386,7 +388,8 @@ export function DecisionList({ kind, decisions, ctx }: { kind: DecisionSlice; de
       </SetupCard>
       {previewed && (
         <DecisionEmailPreviewModal
-          decision={previewed}
+          recipient={decisionPreviewRecipient(previewed)}
+          type={previewed.type}
           email={ctx.hiringEmails[slotFor(previewed)] ?? null}
           slot={slotFor(previewed)}
           dates={{
@@ -435,12 +438,15 @@ export function DecisionsTab({
   decisions,
   ctx,
   onComplete,
+  acceptAfterCycle,
 }: {
   cycleStatus: string;
   showFinalize: boolean;
   decisions: PendingDecisionsState;
   ctx: DecisionListContext;
   onComplete: () => void;
+  /** Rows already added after the cycle; null hides the section. */
+  acceptAfterCycle?: AddedAfterCycleRow[] | null;
 }) {
   const os = useOsChrome();
   return (
@@ -466,6 +472,7 @@ export function DecisionsTab({
           </section>
         </NavSection>
       )}
+      {acceptAfterCycle && !ctx.confidentialityRequired && <AcceptAfterCycleSection ctx={ctx} added={acceptAfterCycle} />}
     </>
   );
 }

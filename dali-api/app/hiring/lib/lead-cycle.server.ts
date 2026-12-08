@@ -4,6 +4,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore, isCycleAdmin } from "~/lib/roles";
+import { listAddedAfterCycle } from "~/hiring/lib/post-cycle-accept.server";
 import { listHiringEvents, isEventCheckInOpen } from "~/hiring/lib/hiring-events.server";
 import { countAnnouncementRecipients } from "~/hiring/lib/hiring-event-notice";
 import { countDomainAddedRecipients } from "~/hiring/lib/domain-added-notice";
@@ -265,11 +266,12 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   if (continuedInterestEmail) hiringEmails[CONTINUED_INTEREST_SLOT] = continuedInterestEmail;
 
   const memberSetup = isMemberCycle ? await loadMemberCycleSetup(params.id) : null;
-  const [progress, termOptions, phaseStatusByDomain, startTermCandidates] = await Promise.all([
+  const [progress, termOptions, phaseStatusByDomain, startTermCandidates, addedAfterCycle] = await Promise.all([
     getCycleProgress(params.id),
     loadTermOptions(request),
     confidentialityRequired ? null : loadPhaseStatusByDomain(params.id),
     loadStartTermCandidates(),
+    confidentialityRequired ? [] : listAddedAfterCycle(params.id!),
   ]);
 
   // Application events (help hours, socials, info sessions). QR SVGs are built
@@ -318,6 +320,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
       allDomains,
       allForms,
       pendingDecisions: pendingDecisionsWithWarnings,
+      addedAfterCycle,
       rubricVersionOptions,
       cycleApplicationReviewCount,
       hiringEmails,
