@@ -149,11 +149,11 @@ export function projectsLine(names: readonly string[]): string {
 
 export type WorthALookItem = { tileId: string; title: string; detail: string; to: string };
 
-export function worthALookItems(w: { connect: { title: string; detail: string }; peers: { detail: string } }): WorthALookItem[] {
+export function worthALookItems(w: { connect: { title: string; detail: string }; peers: { detail: string; to?: string } }): WorthALookItem[] {
   return [
     { tileId: "t8", title: "Opportunities", detail: "Jobs and internships shared by the DALI community", to: "/community/opportunities" },
     { tileId: "t14", title: w.connect.title, detail: w.connect.detail, to: "/community" },
-    { tileId: "t16", title: "Similar alumni", detail: w.peers.detail, to: "/community" },
+    { tileId: "t16", title: "Similar alumni", detail: w.peers.detail, to: w.peers.to ?? "/community" },
   ];
 }
 

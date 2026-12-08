@@ -174,6 +174,14 @@ export async function confirmQuestFields(userId: string, keys: readonly string[]
   });
 }
 
+export async function unconfirmQuestFields(userId: string, keys: readonly string[]) {
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { alumniConfirmedFields: true } });
+  if (!row) return;
+  const kept = row.alumniConfirmedFields.filter((k) => !keys.includes(k));
+  if (kept.length === row.alumniConfirmedFields.length) return;
+  await prisma.user.update({ where: { id: userId }, data: { alumniConfirmedFields: { set: kept } } });
+}
+
 export async function confirmQuestField(userId: string, key: string) {
   await confirmQuestFields(userId, [key]);
 }

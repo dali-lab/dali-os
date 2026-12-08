@@ -44,7 +44,7 @@ const data: OnboardingView = {
   nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
   worthALook: {
     connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
-    peers: { detail: "4 people who also worked on Habitat Map" },
+    peers: { detail: "4 people who also worked on Habitat Map", to: "/community?project=p1" },
   },
   step: "email",
   labAnswered: 0,

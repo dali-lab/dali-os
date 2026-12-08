@@ -7,7 +7,7 @@ import { prisma } from "~/lib/db.server";
 import { BadRequestError } from "~/lib/http-error";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { confirmQuestFields, loadQuestState, markAlumniOnboarded } from "~/alumni/lib/alumni-game.server";
+import { confirmQuestFields, loadQuestState, markAlumniOnboarded, unconfirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { QUEST_FIELDS, filledCount } from "~/alumni/lib/quest";
 import { impersonationAllowsWrites, isImpersonating, requireAuth } from "~/lib/auth";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -131,7 +131,7 @@ export type OnboardingData = {
   openTo: OpenToChoices;
   photoUrl: string | null;
   nameTag: { name: string; subtitle: string | null };
-  worthALook: { connect: { title: string; detail: string }; peers: { detail: string } };
+  worthALook: { connect: { title: string; detail: string }; peers: { detail: string; to: string } };
 };
 
 function toJob(row: {
@@ -190,6 +190,7 @@ async function worthALookFor(
         peers > 0 && firstProject
           ? `${pluralize(peers, "person", "people")} who also worked on ${firstProject.name}`
           : "Find people who worked on the same projects",
+      to: firstProject ? `/community?project=${encodeURIComponent(firstProject.id)}` : "/community",
     },
   };
 }
@@ -354,6 +355,7 @@ export async function saveAbout(
     "birthday",
     ...(dietChosen ? ["dietaryRestrictions"] : []),
   ]);
+  if (!dietChosen && fields.dietaryRestrictions !== undefined) await unconfirmQuestFields(userId, ["dietaryRestrictions"]);
 }
 
 export async function saveStudy(

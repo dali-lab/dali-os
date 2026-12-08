@@ -226,6 +226,22 @@ describe("saveAbout", () => {
     expect(pushed()).not.toContain("dietaryRestrictions");
   });
 
+  it("clears an earlier None when the form comes back with nothing picked", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["funFact", "dietaryRestrictions"] } as never);
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], dietaryRestrictions: "" });
+    expect(db.user.update).toHaveBeenLastCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { set: ["funFact"] } },
+    });
+  });
+
+  it("keeps the diet confirmation when the save leaves diet out entirely", async () => {
+    db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: ["dietaryRestrictions"] } as never);
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [] });
+    const sets = db.user.update.mock.calls.filter((c) => "set" in ((c[0] as { data: { alumniConfirmedFields: object } }).data.alumniConfirmedFields));
+    expect(sets).toHaveLength(0);
+  });
+
   it("normalizes a LinkedIn link and expands a bare handle", async () => {
     await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], linkedinUrl: "linkedin.com/in/ada" });
     expect(vi.mocked(updateProfileFields).mock.calls[0]![1]).toMatchObject({ linkedinUrl: "https://www.linkedin.com/in/ada/" });
@@ -370,7 +386,7 @@ describe("loadOnboarding", () => {
       nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
       worthALook: {
         connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
-        peers: { detail: "4 people who also worked on Habitat Map" },
+        peers: { detail: "4 people who also worked on Habitat Map", to: "/community?project=p1" },
       },
     });
   });
@@ -378,7 +394,7 @@ describe("loadOnboarding", () => {
   it("loads the same worth-a-look counts alone for Tim's wrap-up, with no alum block in the data", async () => {
     expect(await loadWorthALook("u1")).toEqual({
       connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
-      peers: { detail: "4 people who also worked on Habitat Map" },
+      peers: { detail: "4 people who also worked on Habitat Map", to: "/community?project=p1" },
     });
     db.user.count.mockResolvedValueOnce(31).mockResolvedValueOnce(4);
     expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
@@ -457,7 +473,7 @@ describe("loadOnboarding", () => {
     const data = await loadOnboarding("u1");
     expect(db.user.count).not.toHaveBeenCalled();
     expect(data.worthALook.connect).toEqual({ title: "Alumni on the Map", detail: "See where DALI alumni live now" });
-    expect(data.worthALook.peers.detail).toBe("Find people who worked on the same projects");
+    expect(data.worthALook.peers).toEqual({ detail: "Find people who worked on the same projects", to: "/community" });
     expect(data.jobs).toEqual([]);
     expect(data.nameTag.subtitle).toBeNull();
   });
