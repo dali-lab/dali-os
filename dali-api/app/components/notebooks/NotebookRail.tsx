@@ -466,7 +466,17 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
   );
 }
 
-function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: NotebookTab; current: boolean }) {
+function TabMenu({
+  notebook,
+  tab,
+  current,
+  lone = false,
+}: {
+  notebook: NotebookView;
+  tab: NotebookTab;
+  current: boolean;
+  lone?: boolean;
+}) {
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
@@ -475,6 +485,7 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
   const { offerKeepHere } = useSeriesNotebook();
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState(false);
+  const [templating, setTemplating] = useState(false);
 
   async function rename() {
     const next = await dialog.prompt({
@@ -537,12 +548,12 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           <button
             type="button"
             aria-label={`Options for ${tab.label}`}
-            className={cn(
+            className={lone ? buttonClasses("ghost", "xs") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
               current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
-            <EllipsisVertical className="h-4 w-4" aria-hidden />
+            {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
           </button>
         }
       >
@@ -550,9 +561,14 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
         {!tab.isNote && (
           <Menu.Item onSelect={() => setDating(true)}>{tab.date ? "Change date…" : "Set date…"}</Menu.Item>
         )}
-        {tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {!lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
         <Menu.Item onSelect={() => setPicking(true)}>Move to notebook…</Menu.Item>
-        <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        {lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {lone ? (
+          <Menu.Item onSelect={() => setTemplating(true)}>Set template…</Menu.Item>
+        ) : (
+          <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        )}
         {notebook.canEdit && (
           <>
             <Menu.Separator />
@@ -562,6 +578,17 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           </>
         )}
       </Menu>
+      {templating && (
+        <SetTemplateModal
+          notebook={notebook}
+          onClose={() => setTemplating(false)}
+          onSaved={() => {
+            setTemplating(false);
+            toast.success("Template updated");
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {dating && (
         <SetNoteDateModal
           tab={tab}
@@ -800,8 +827,8 @@ export function NoteLocationLine({
         </span>
       )}
       {info?.rule && <SeriesRuleLine rule={info.rule} />}
-      {showControls && <NotebookControls notebook={notebook} />}
-      {lone && <TabMenu notebook={notebook} tab={lone} current />}
+      {showControls && <NotebookControls notebook={notebook} show={lone ? "add" : "all"} />}
+      {lone && <TabMenu notebook={notebook} tab={lone} current lone />}
     </div>
   );
 }

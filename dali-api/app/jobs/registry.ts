@@ -123,12 +123,6 @@ import {
   runDriveTrashPurge,
 } from "~/jobs/drive-trash-purge.server";
 
-import {
-  MEETING_NOTEBOOK_TIDY_JOB,
-  TIDY_BATCH_DEFAULT,
-  TIDY_BATCH_MAX,
-  runMeetingNotebookTidy,
-} from "~/jobs/meeting-notebook-tidy.server";
 
 export const JOBS: JobDefinition[] = [
   {
@@ -406,18 +400,6 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runDriveTrashPurge,
-  },
-  {
-    name: MEETING_NOTEBOOK_TIDY_JOB,
-    description:
-      "Moves meeting notebooks left at the top of General into the Meetings folder. Sharing is not changed. With Dry run on (the default) it only lists what it would move in the run result; set Dry run to 0 to move them.",
-    intervalMinutes: 60,
-    enabledByDefault: false,
-    settings: [
-      { key: "dryRun", label: "Dry run (1 = list only, 0 = move)", unit: "", min: 0, max: 1, default: 1 },
-      { key: "batchSize", label: "Notebooks per run", unit: "", min: 1, max: TIDY_BATCH_MAX, default: TIDY_BATCH_DEFAULT },
-    ],
-    handler: runMeetingNotebookTidy,
   },
   {
     name: "task-auto-archive",
