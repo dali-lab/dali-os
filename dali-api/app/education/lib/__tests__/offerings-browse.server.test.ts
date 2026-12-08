@@ -1,0 +1,112 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn(), termWindows: vi.fn() }));
+vi.mock("~/education/lib/offerings.server", () => ({
+  listCatalog: vi.fn(),
+  registrationOpen: vi.fn((o: { open: boolean }) => o.open),
+}));
+
+import { resolveTermFilter, termWindows } from "~/lib/terms";
+import { listCatalog } from "~/education/lib/offerings.server";
+import { browseOfferings } from "~/education/lib/offerings-browse.server";
+
+const fall = { id: "t-26F", code: "26F", startDate: new Date("2026-09-01"), endDate: new Date("2026-11-30") };
+const spring = { id: "t-26S", code: "26S", startDate: new Date("2026-03-25"), endDate: new Date("2026-06-10") };
+const terms = [
+  { id: "t-26F", code: "26F", isCurrent: true },
+  { id: "t-26S", code: "26S", isCurrent: false },
+];
+
+const row = (id: string, startsAt: string | null, over: Record<string, unknown> = {}) => ({
+  id,
+  title: id,
+  type: "Workshop",
+  coverSrc: null,
+  startsAt: startsAt ? new Date(startsAt) : null,
+  endsAt: null,
+  sessionCount: 1,
+  locations: [],
+  open: false,
+  myStatus: null,
+  instructors: [] as { userId: string }[],
+  ...over,
+});
+
+const req = new Request("http://x/education/offerings");
+
+function scope(termIds: string[] | null, selected = termIds?.[0] ?? "all") {
+  vi.mocked(resolveTermFilter).mockResolvedValue({
+    terms,
+    selected,
+    termId: termIds?.[0] ?? null,
+    termIds,
+    isAll: termIds === null,
+    isUpcoming: false,
+  });
+}
+
+beforeEach(() => {
+  vi.mocked(termWindows).mockResolvedValue([fall, spring]);
+  vi.mocked(listCatalog).mockResolvedValue([
+    row("fall-closed", "2026-09-10"),
+    row("fall-open", "2026-10-01", { open: true }),
+    row("spring", "2026-04-20"),
+    row("undated", null),
+  ] as never);
+});
+
+describe("browseOfferings", () => {
+  it("loads archived offerings and lists the selected term only, open sign-ups first", async () => {
+    scope(["t-26F"]);
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(listCatalog).toHaveBeenCalledWith("u1", { includeArchived: true });
+    expect(out.offerings.map((o) => o.id)).toEqual(["fall-open", "fall-closed"]);
+    expect(out.defaultTerm).toBe("t-26F");
+  });
+
+  it("shows a past term's offerings", async () => {
+    scope(["t-26S"]);
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(out.offerings.map((o) => o.id)).toEqual(["spring"]);
+  });
+
+  it("lists everything, undated last, for All terms", async () => {
+    scope(null, "all");
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(out.offerings.map((o) => o.id)).toEqual(["fall-open", "spring", "fall-closed", "undated"]);
+  });
+
+  it("lets Core manage everything and an instructor only their own", async () => {
+    scope(null, "all");
+    vi.mocked(listCatalog).mockResolvedValue([
+      row("mine", "2026-09-10", { instructors: [{ userId: "u1" }] }),
+      row("theirs", "2026-09-11"),
+    ] as never);
+    const core = await browseOfferings(req, { userId: "c1", isCore: true });
+    expect(core.offerings.every((o) => o.canManage)).toBe(true);
+    const instructor = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(instructor.offerings.map((o) => [o.id, o.canManage])).toEqual([
+      ["mine", true],
+      ["theirs", false],
+    ]);
+    const external = await browseOfferings(req, { userId: "u1", isCore: false, onlyManaged: true });
+    expect(external.offerings.map((o) => o.id)).toEqual(["mine"]);
+  });
+
+  it("marks signed up for submitted, approved and waitlisted only", async () => {
+    scope(null, "all");
+    vi.mocked(listCatalog).mockResolvedValue(
+      ["Submitted", "Approved", "Waitlisted", "Rejected", "Withdrawn"].map((s, i) =>
+        row(s, `2026-09-1${i}`, { myStatus: s }),
+      ) as never,
+    );
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(Object.fromEntries(out.offerings.map((o) => [o.id, o.signedUp]))).toEqual({
+      Submitted: true,
+      Approved: true,
+      Waitlisted: true,
+      Rejected: false,
+      Withdrawn: false,
+    });
+  });
+});

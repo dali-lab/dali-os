@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CoverStudio } from "~/components/cover/CoverStudio";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { parseCover } from "~/components/cover/CoverPattern";
-import { uploadCoverImage } from "~/components/cover/upload-cover-image";
+import { uploadOfferingImage } from "~/education/lib/upload-offering-image";
 import { IconButton } from "~/components/ui/IconButton";
 import { ImagePlus, Pencil } from "lucide-react";
 import { cn } from "~/lib/cn";
@@ -49,11 +49,11 @@ export function OfferingCoverField({
   const src = cover ? (previews.current.get(cover) ?? cover) : null;
 
   return (
-    <div className="relative mt-1.5 w-[160px]">
+    <div className="relative mt-1.5 min-h-[120px] w-full flex-1">
       <input type="hidden" name="coverUrl" value={cover ?? ""} />
       {cover ? (
         <>
-          <OfferingCoverArt src={src} className="h-[90px] w-full rounded-os-item border border-os-container" />
+          <OfferingCoverArt src={src} className="absolute inset-0 rounded-os-item border border-os-container" />
           <IconButton
             label="Edit cover"
             icon={Pencil}
@@ -65,7 +65,7 @@ export function OfferingCoverField({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-[90px] w-full flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-os-container text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-os-item border-2 border-dashed border-os-container text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground"
         >
           <ImagePlus className="h-4 w-4" aria-hidden />
           Add cover
@@ -80,7 +80,7 @@ export function OfferingCoverField({
           onClose={() => setOpen(false)}
           imageSrc={(value) => previews.current.get(value) ?? value}
           uploadImage={async (file) => {
-            const key = await uploadCoverImage("offering-covers", file);
+            const key = await uploadOfferingImage("offering-covers", file);
             previews.current.set(key, URL.createObjectURL(file));
             return key;
           }}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Check } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";
-import { OfferingTypeTile } from "~/education/components/OfferingCatalog";
+import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { FilterGroup, FilterPill, FiltersPopover } from "~/components/ui/filter-panel";
@@ -62,7 +62,9 @@ function SignUpChip({ open }: { open: boolean }) {
   );
 }
 
-function OfferingAction({ offering, block = false }: { offering: BrowseOffering; block?: boolean }) {
+type Base = "/education" | "/portal/education";
+
+function OfferingAction({ offering, base, block = false }: { offering: BrowseOffering; base: Base; block?: boolean }) {
   const width = block ? "w-full justify-center" : "";
   if (offering.canManage) {
     return (
@@ -81,13 +83,13 @@ function OfferingAction({ offering, block = false }: { offering: BrowseOffering;
   }
   if (offering.signUpsOpen) {
     return (
-      <Link to={`/education/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
+      <Link to={`${base}/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
         Sign up
       </Link>
     );
   }
   return (
-    <Link to={`/education/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
+    <Link to={`${base}/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
       View
     </Link>
   );
@@ -97,7 +99,7 @@ function sessionsLabel(n: number) {
   return `${n} session${n === 1 ? "" : "s"}`;
 }
 
-function OfferingCard({ offering }: { offering: BrowseOffering }) {
+function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   const tz = useUserTimeZone();
   return (
     <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card">
@@ -115,7 +117,7 @@ function OfferingCard({ offering }: { offering: BrowseOffering }) {
       <div className="flex flex-1 flex-col gap-3 p-[17px]">
         <div className="min-w-0">
           <Link
-            to={`/education/${offering.id}`}
+            to={`${base}/${offering.id}`}
             className="block truncate text-xl font-semibold text-foreground hover:underline"
           >
             {offering.title}
@@ -131,14 +133,14 @@ function OfferingCard({ offering }: { offering: BrowseOffering }) {
           ))}
         </div>
         <div className="mt-auto pt-1">
-          <OfferingAction offering={offering} block />
+          <OfferingAction offering={offering} base={base} block />
         </div>
       </div>
     </article>
   );
 }
 
-function OfferingsTable({ offerings }: { offerings: BrowseOffering[] }) {
+function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base: Base }) {
   const tz = useUserTimeZone();
   const navigate = useNavigate();
   return (
@@ -158,12 +160,12 @@ function OfferingsTable({ offerings }: { offerings: BrowseOffering[] }) {
           {offerings.map((o) => (
             <tr
               key={o.id}
-              onClick={() => navigate(`/education/${o.id}`)}
+              onClick={() => navigate(`${base}/${o.id}`)}
               className="cursor-pointer border-t border-border hover:bg-os-hover"
             >
               <td className="px-5 py-3">
                 <Link
-                  to={`/education/${o.id}`}
+                  to={`${base}/${o.id}`}
                   onClick={(e) => e.stopPropagation()}
                   className="font-semibold text-foreground hover:underline"
                 >
@@ -180,7 +182,7 @@ function OfferingsTable({ offerings }: { offerings: BrowseOffering[] }) {
                 </Pill>
               </td>
               <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                <OfferingAction offering={o} />
+                <OfferingAction offering={o} base={base} />
               </td>
             </tr>
           ))}
@@ -195,14 +197,18 @@ export function OfferingsBrowser({
   terms,
   selectedTerm,
   defaultTerm,
+  base,
+  title = "Offerings",
 }: {
   offerings: BrowseOffering[];
   terms: TermOption[];
   selectedTerm: string;
   defaultTerm: string;
+  base: Base;
+  title?: string | null;
 }) {
   const chrome = useOsChrome();
-  const [, setSearchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [types, setTypes] = useState<OfferingType[]>([]);
   const [view, setView] = useViewPreference("education.offerings.view", "card");
@@ -222,12 +228,16 @@ export function OfferingsBrowser({
   const clearAll = () => {
     setQuery("");
     setTypes([]);
-    if (termChanged) setSearchParams({}, { replace: true });
+    if (termChanged) {
+      const next = new URLSearchParams(searchParams);
+      next.delete("term");
+      setSearchParams(next, { replace: true });
+    }
   };
 
   return (
     <div className="flex flex-col gap-5">
-      <h1 className={chrome.pageTitle}>Offerings</h1>
+      {title && <h1 className={chrome.pageTitle}>{title}</h1>}
 
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput
@@ -277,11 +287,11 @@ export function OfferingsBrowser({
           </p>
         </div>
       ) : view === "list" ? (
-        <OfferingsTable offerings={shown} />
+        <OfferingsTable offerings={shown} base={base} />
       ) : (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
           {shown.map((o) => (
-            <OfferingCard key={o.id} offering={o} />
+            <OfferingCard key={o.id} offering={o} base={base} />
           ))}
         </div>
       )}

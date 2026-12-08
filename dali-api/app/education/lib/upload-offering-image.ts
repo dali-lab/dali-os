@@ -1,10 +1,10 @@
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, fileMatchesAccept } from "~/lib/file-validation";
 
-export const COVER_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
+export const OFFERING_IMAGE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
 
-export async function uploadCoverImage(keyPrefix: string, file: File): Promise<string> {
+export async function uploadOfferingImage(keyPrefix: string, file: File): Promise<string> {
   if (file.size > MAX_UPLOAD_BYTES) throw new Error(`Image too large (max ${MAX_UPLOAD_LABEL})`);
-  if (!fileMatchesAccept(file.name, file.type, COVER_IMAGE_ACCEPT)) throw new Error("Please choose an image.");
+  if (!fileMatchesAccept(file.name, file.type, OFFERING_IMAGE_ACCEPT)) throw new Error("Please choose an image.");
   const ext = file.type === "image/png" ? "png" : file.type === "image/gif" ? "gif" : file.type === "image/webp" ? "webp" : "jpg";
   const presign = await fetch("/api/upload/presign", {
     method: "POST",
@@ -14,7 +14,7 @@ export async function uploadCoverImage(keyPrefix: string, file: File): Promise<s
       key: `${keyPrefix}/${crypto.randomUUID()}.${ext}`,
       contentType: file.type,
       contentLength: file.size,
-      accept: COVER_IMAGE_ACCEPT,
+      accept: OFFERING_IMAGE_ACCEPT,
     }),
   });
   if (!presign.ok) throw new Error("Failed to get upload URL");

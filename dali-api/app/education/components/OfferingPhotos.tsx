@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { ImagePlus, X } from "lucide-react";
-import { uploadCoverImage, COVER_IMAGE_ACCEPT } from "~/components/cover/upload-cover-image";
+import { uploadOfferingImage, OFFERING_IMAGE_ACCEPT } from "~/education/lib/upload-offering-image";
 import { Button } from "~/components/ui/Button";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
@@ -35,7 +35,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
     try {
       const added: OfferingPhoto[] = [];
       for (const file of picked) {
-        const key = await uploadCoverImage("offering-photos", file);
+        const key = await uploadOfferingImage("offering-photos", file);
         added.push({ key, src: URL.createObjectURL(file) });
       }
       if (added.length > 0) save([...local, ...added]);
@@ -89,7 +89,7 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
       <input
         ref={fileRef}
         type="file"
-        accept={COVER_IMAGE_ACCEPT}
+        accept={OFFERING_IMAGE_ACCEPT}
         multiple
         hidden
         onChange={(e) => void add(e.target.files)}

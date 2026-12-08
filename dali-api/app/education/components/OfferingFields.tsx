@@ -84,18 +84,73 @@ export function OfferingFields({
           down the column. Title leads because it's the field you came to fill;
           everything else is a pair, and full-width items span both. */}
       <div className="grid gap-5 sm:grid-cols-2">
-        <div className="flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-start">
-          <label className="block min-w-0 flex-1">
-            <span className={LABEL}>Title</span>
-            <TextInput
-              name="title"
-              required
-              defaultValue={values.title ?? ""}
-              placeholder="e.g. Full-Stack Miniseries 26F"
-              className={INPUT}
-            />
-          </label>
-          <div className="shrink-0">
+        <div className="grid gap-5 sm:col-span-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <label className="block sm:col-span-2">
+              <span className={LABEL}>Title</span>
+              <TextInput
+                name="title"
+                required
+                defaultValue={values.title ?? ""}
+                placeholder="e.g. Full-Stack Miniseries 26F"
+                className={INPUT}
+              />
+            </label>
+            <label className="block">
+              <span className={LABEL}>
+                <span className="inline-flex items-center gap-1">
+                  Type
+                  <InfoTip
+                    content={
+                      // One block per type, rather than the three run together in
+                      // a paragraph nobody could pick a type out of.
+                      <dl className="flex flex-col gap-2">
+                        {OFFERING_TYPES.map((t) => (
+                          <div key={t}>
+                            <dt className="font-semibold">{t}</dt>
+                            <dd>{OFFERING_TYPE_DESCRIPTIONS[t]}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    }
+                  />
+                </span>
+              </span>
+              <Tooltip
+                content={typeLocked ? "Type can't be changed after an offering is created. It sets how sessions, attendance and applications work." : null}
+                variant="rich"
+                placement="top"
+              >
+                <span className="block">
+                  <Select
+                    name="type"
+                    defaultValue={values.type ?? "Workshop"}
+                    disabled={typeLocked}
+                    onChange={(v) => setSelectedType(v as OfferingType)}
+                    options={[
+                      { value: "Workshop", label: "Workshop (single session, RSVP)" },
+                      { value: "Miniseries", label: "Miniseries (multi-session, reviewed)" },
+                      { value: "Fellowship", label: "Fellowship (multi-term, reviewed)" },
+                    ]}
+                    buttonClassName={INPUT}
+                  />
+                </span>
+              </Tooltip>
+            </label>
+
+            <label className="block">
+              <span className={LABEL}>Capacity</span>
+              <TextInput
+                type="number"
+                name="capacity"
+                min={1}
+                required
+                defaultValue={values.capacity ?? 20}
+                className="mt-1.5"
+              />
+            </label>
+          </div>
+          <div className="flex flex-col">
             <span className={LABEL}>Cover</span>
             <OfferingCoverField
               initialCover={values.coverUrl ?? null}
@@ -103,60 +158,6 @@ export function OfferingFields({
             />
           </div>
         </div>
-
-        <label className="block">
-          <span className={LABEL}>
-            <span className="inline-flex items-center gap-1">
-              Type
-              <InfoTip
-                content={
-                  // One block per type, rather than the three run together in
-                  // a paragraph nobody could pick a type out of.
-                  <dl className="flex flex-col gap-2">
-                    {OFFERING_TYPES.map((t) => (
-                      <div key={t}>
-                        <dt className="font-semibold">{t}</dt>
-                        <dd>{OFFERING_TYPE_DESCRIPTIONS[t]}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                }
-              />
-            </span>
-          </span>
-          <Tooltip
-            content={typeLocked ? "Type can't be changed after an offering is created. It sets how sessions, attendance and applications work." : null}
-            variant="rich"
-            placement="top"
-          >
-            <span className="block">
-              <Select
-                name="type"
-                defaultValue={values.type ?? "Workshop"}
-                disabled={typeLocked}
-                onChange={(v) => setSelectedType(v as OfferingType)}
-                options={[
-                  { value: "Workshop", label: "Workshop (single session, RSVP)" },
-                  { value: "Miniseries", label: "Miniseries (multi-session, reviewed)" },
-                  { value: "Fellowship", label: "Fellowship (multi-term, reviewed)" },
-                ]}
-                buttonClassName={INPUT}
-              />
-            </span>
-          </Tooltip>
-        </label>
-
-        <label className="block">
-          <span className={LABEL}>Capacity</span>
-          <TextInput
-            type="number"
-            name="capacity"
-            min={1}
-            required
-            defaultValue={values.capacity ?? 20}
-            className="mt-1.5"
-          />
-        </label>
 
         <label className="block">
           <span className={LABEL}>Registration opens</span>

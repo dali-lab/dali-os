@@ -9,6 +9,7 @@ vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 vi.mock("~/collab/export", () => ({ collabDocToHtml: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/education/lib/offering-surface.server", () => ({ withdrawOfferingAction: vi.fn() }));
+vi.mock("~/education/lib/apply.server", () => ({ getMyApplication: vi.fn() }));
 vi.mock("~/education/lib/offerings.server", () => ({
   getOfferingDetail: vi.fn(),
   registrationOpen: vi.fn(),
@@ -18,7 +19,9 @@ import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
+import { getMyApplication } from "~/education/lib/apply.server";
 import { loader } from "../education.$offeringId";
+import { loader as portalLoader } from "~/routes/portal.education.$offeringId";
 
 const offering = (status: string) => ({
   id: "o1",
@@ -27,6 +30,12 @@ const offering = (status: string) => ({
   descriptionDocId: null,
   sessions: [],
 });
+
+const runPortal = () =>
+  portalLoader({
+    request: new Request("http://x/portal/education/o1"),
+    params: { offeringId: "o1" },
+  } as never) as Promise<any>;
 
 const run = () =>
   loader({
@@ -68,5 +77,48 @@ describe("offering page access", () => {
     vi.mocked(getOfferingDetail).mockResolvedValue(offering("Draft") as never);
     vi.mocked(isOfferingManager).mockResolvedValue(true);
     expect(await status(run())).toBe(200);
+  });
+});
+
+describe("offering page for Dartmouth sign-ins", () => {
+  it("sends someone who doesn't manage it to the portal copy of the same course", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "dartmouth" } } as never);
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    const res = (await run()) as Response;
+    expect(res.headers.get("Location")).toBe("/portal/education/o1");
+  });
+});
+
+describe("portal offering page", () => {
+  beforeEach(() => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "a1", type: "dartmouth" } } as never);
+    vi.mocked(getMyApplication).mockResolvedValue(null as never);
+  });
+
+  it("opens a past (archived) course for an applicant, with no sign-up", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Archived") as never);
+    const out = await runPortal();
+    expect(out.offering.id).toBe("o1");
+    expect(out.canApply).toBe(false);
+    expect(out.isManager).toBe(false);
+  });
+
+  it("hides a draft unless the applicant applied to it", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Draft") as never);
+    expect(await status(runPortal())).toBe(404);
+    vi.mocked(getMyApplication).mockResolvedValue({ status: "Submitted" } as never);
+    expect(await status(runPortal())).toBe(200);
+  });
+
+  it("lets an open, published course be signed up for", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(registrationOpen).mockReturnValue(true);
+    expect((await runPortal()).canApply).toBe(true);
+  });
+
+  it("sends lab members to the member page", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
+    const res = (await runPortal()) as Response;
+    expect(res.headers.get("Location")).toBe("/education/o1");
   });
 });
