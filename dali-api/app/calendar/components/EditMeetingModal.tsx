@@ -63,6 +63,7 @@ export type EditContext = {
       memberIds: string[];
       projectId: string | null;
       systemKey: string | null;
+      canFile?: boolean;
     }[];
     mentorPairs?: MentorPairOption[];
   };
