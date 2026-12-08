@@ -67,6 +67,8 @@ const view = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   status: "confirmed",
   updated: null,
   summary: "Sync",
+  location: null,
+  description: null,
   recurrence: [],
   recurringEventId: null,
   start: new Date("2026-09-01T14:00:00Z"),

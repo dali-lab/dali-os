@@ -8,6 +8,7 @@ import { expandOccurrences, googleSeriesBase } from "~/calendar/lib/meeting-occu
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { patchGoogleCalendarEvent } from "~/calendar/lib/google-calendar.server";
 import { releaseEventRoomBookings, retimeEventRoomBookings } from "~/rooms/lib/rooms.server";
+import { moveHoldsAfterCommit } from "~/rooms/lib/continuation-holds.server";
 import { applyGoogleReconcile, type AppliedReconcile } from "~/calendar/lib/google-reconcile-apply.server";
 import {
   discoverCalendarChanges,
@@ -17,7 +18,8 @@ import {
   type ReaderMeeting,
 } from "~/calendar/lib/google-reconcile-read.server";
 import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
-import type { GoogleReadResult, PlanContext, ReconcileNotice, Snapshot } from "~/calendar/lib/google-reconcile-plan";
+import { occurrenceKeysOf } from "~/calendar/lib/occurrence-keys.server";
+import type { FoldChild, GoogleReadResult, PlanContext, ReconcileNotice, Snapshot } from "~/calendar/lib/google-reconcile-plan";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const STALE_AFTER_MS = 5 * 60_000;
@@ -41,9 +43,15 @@ const readerSelect = {
   googleReadAt: true,
   status: true,
   cancelReason: true,
+  continuesFromId: true,
 } as const;
 
-async function buildContext(meetingId: string, read: GoogleReadResult, splits: GoogleEventView[]): Promise<PlanContext> {
+export function isGoogleGone(r: GoogleReadResult): boolean {
+  if (!r.ok) return false;
+  return r.organizerCopy ? r.organizerCopy.master.status === "cancelled" : r.organizerState === "not_found" && r.otherCopies.length === 0;
+}
+
+async function buildContext(meetingId: string, read: GoogleReadResult, splits: GoogleEventView[], now: Date): Promise<PlanContext> {
   const emails = new Set<string>();
   if (read.ok) {
     for (const c of [read.organizerCopy, ...read.otherCopies]) {
@@ -78,6 +86,27 @@ async function buildContext(meetingId: string, read: GoogleReadResult, splits: G
     if (r) dataKeys.add(r.getTime());
   }
 
+  const childRows = await prisma.scheduledMeeting.findMany({
+    where: { continuesFromId: meetingId, status: { not: "Cancelled" }, externalEventId: { not: null } },
+    select: { ...readerSelect, selectedAt: true, durationMinutes: true, recurrenceRule: true },
+  });
+  const children: FoldChild[] = [];
+  for (const child of childRows) {
+    const outcome = await readGoogleForMeeting(child, { now, splits: [], revoked: new Set() });
+    const googleGone = isGoogleGone(outcome.result);
+    children.push({
+      id: child.id,
+      externalEventId: child.externalEventId,
+      selectedAt: child.selectedAt,
+      durationMinutes: child.durationMinutes,
+      recurrenceRule: child.recurrenceRule,
+      googleGone,
+      hasLiveChild: (await prisma.scheduledMeeting.count({ where: { continuesFromId: child.id, status: { not: "Cancelled" } } })) > 0,
+      keys: googleGone ? await occurrenceKeysOf(child.id, prisma) : [],
+    });
+  }
+  const ownKeys = children.some((c) => c.googleGone) ? new Set(await occurrenceKeysOf(meetingId, prisma)) : new Set<number>();
+
   const splitIds = splits.map((s) => s.id);
   const known = splitIds.length
     ? await prisma.scheduledMeeting.findMany({
@@ -85,10 +114,11 @@ async function buildContext(meetingId: string, read: GoogleReadResult, splits: G
         select: { externalEventId: true },
       })
     : [];
-  return { usersByEmail, dataKeys, knownExternalIds: new Set(known.map((k) => k.externalEventId!)) };
+  return { usersByEmail, dataKeys, knownExternalIds: new Set(known.map((k) => k.externalEventId!)), children, ownKeys };
 }
 
 async function afterCommit(applied: AppliedReconcile, now: Date) {
+  await moveHoldsAfterCommit(applied.holdMoves);
   const ext = applied.externalEventId;
   if (ext && (applied.moved.length > 0 || applied.cancelledOccurrences.length > 0 || applied.seriesMoved)) {
     const holds = await prisma.roomBooking.findMany({
@@ -161,11 +191,11 @@ async function sendNotices(meetingId: string, title: string, organizerId: string
   }
 }
 
-export type ReconcileResult = { status: "applied" | "unreadable" | "skipped"; changes: number };
+export type ReconcileResult = { status: "applied" | "unreadable" | "skipped"; changes: number; foldFlagged?: boolean };
 
 export async function reconcileMeeting(
   meetingId: string,
-  opts: { now?: Date; splits?: GoogleEventView[]; revoked?: Set<string> } = {},
+  opts: { now?: Date; splits?: GoogleEventView[]; revoked?: Set<string>; fromChild?: boolean } = {},
 ): Promise<ReconcileResult> {
   const now = opts.now ?? new Date();
   const meeting = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId }, select: readerSelect });
@@ -178,8 +208,15 @@ export async function reconcileMeeting(
   const outcome = await readGoogleForMeeting(reader, { now, splits, revoked });
   for (const id of outcome.revokedLinks) revoked.add(id);
 
+  if (meeting.continuesFromId && !opts.fromChild && isGoogleGone(outcome.result)) {
+    const parent = await reconcileMeeting(meeting.continuesFromId, { now, revoked, fromChild: true });
+    const after = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId }, select: { status: true, cancelReason: true } });
+    if (after?.status === "Cancelled" && after.cancelReason === "Folded") return { status: "skipped", changes: 0 };
+    if (parent.foldFlagged) return { status: "skipped", changes: 0 };
+  }
+
   const runId = randomUUID();
-  const ctx = await buildContext(meetingId, outcome.result, splits);
+  const ctx = await buildContext(meetingId, outcome.result, splits, now);
   const applied = await applyGoogleReconcile({
     meetingId,
     runId,
@@ -190,9 +227,11 @@ export async function reconcileMeeting(
   });
   if (!applied) return { status: "skipped", changes: 0 };
 
+  const foldFlags = applied.skipped.filter((reason) => reason.startsWith("fold_"));
+  for (const reason of foldFlags) console.warn(`[google-reconcile] ${meetingId} not folded: ${reason}`);
   await afterCommit(applied, now);
   await sendNotices(meetingId, meeting.title, meeting.organizerId, applied.notices, runId, now);
-  return { status: outcome.result.ok ? "applied" : "unreadable", changes: applied.changes.length };
+  return { status: outcome.result.ok ? "applied" : "unreadable", changes: applied.changes.length, foldFlagged: foldFlags.length > 0 };
 }
 
 const isStale = (readAt: Date | null, now: Date, ms = STALE_AFTER_MS) => !readAt || now.getTime() - readAt.getTime() > ms;

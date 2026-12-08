@@ -93,6 +93,8 @@ const event = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   status: "confirmed",
   updated: null,
   summary: "Sync",
+  location: null,
+  description: null,
   recurrence: [],
   recurringEventId: null,
   start: SELECTED,
@@ -271,6 +273,23 @@ describe("updateTrackedMeeting", () => {
         where: { id: "m1" },
         data: { location: "Rm 2", description: "Agenda", rooms: { set: [{ id: "r1" }, { id: "r2" }] } },
       });
+    });
+
+    it("clears a location and description Google still holds, and leaves them out once they match", async () => {
+      vi.mocked(readEventForLink).mockResolvedValue(event({ location: "Rm 1", description: "Old" }));
+      await run({ location: "", description: "" });
+      expect(patch.mock.calls[0]![0]).toMatchObject({ location: "", description: "" });
+
+      patch.mockClear();
+      vi.mocked(readEventForLink).mockResolvedValue(event({ location: "Rm 2", description: "Agenda" }));
+      await run({ location: "Rm 2", description: "Agenda" });
+      expect(patch.mock.calls[0]![0]).not.toHaveProperty("location");
+      expect(patch.mock.calls[0]![0]).not.toHaveProperty("description");
+
+      patch.mockClear();
+      vi.mocked(readEventForLink).mockResolvedValue(event());
+      await run({ location: "", description: "" });
+      expect(patch.mock.calls[0]![0]).not.toHaveProperty("location");
     });
 
     it("clears location and description to null when emptied", async () => {

@@ -24,6 +24,8 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
     status: "confirmed",
     updated: "2026-10-01T00:00:00.000Z",
     summary: "Weekly sync",
+    location: null,
+    description: null,
     recurrence: [`RRULE:${WEEKLY}`],
     recurringEventId: null,
     start: START,
@@ -628,5 +630,78 @@ describe("created meetings: three-way compare with the last-synced snapshot", ()
     const plan = planGoogleReconcile(meeting(), read(view({ summary: "From Google" })), ctx(), NOW);
     expect(find(plan, "fields")?.data).toEqual({ title: "From Google" });
     expect(find(plan, "sync_state")?.snapshot).toBeNull();
+  });
+});
+
+describe("folding a continuation back after Google rejoins a split", () => {
+  const TRUNCATED = "FREQ=WEEKLY;BYDAY=TU;UNTIL=20261020T135959Z";
+  const parent = (over: Partial<PlanMeeting> = {}) => meeting({ recurrenceRule: TRUNCATED, ...over });
+  const at = (iso: string) => new Date(iso).getTime();
+  const child = (over: Partial<NonNullable<PlanContext["children"]>[number]> = {}) => ({
+    id: "k1",
+    externalEventId: "evt1_R20261020T140000",
+    selectedAt: new Date("2026-10-20T14:00:00Z"),
+    durationMinutes: 60,
+    recurrenceRule: WEEKLY,
+    googleGone: true,
+    hasLiveChild: false,
+    keys: [at("2026-10-20T14:00:00Z"), at("2026-10-27T14:00:00Z")],
+    ...over,
+  });
+  const run = (c: ReturnType<typeof child>, extra: Partial<PlanContext> = {}, m = parent()) =>
+    planGoogleReconcile(m, read(view()), ctx({ children: [c], ownKeys: new Set([at("2026-10-13T14:00:00Z")]), ...extra }), NOW);
+
+  it("moves the continuation's keys to the parent, re-extends the rule to Google's and folds it", () => {
+    const plan = run(child());
+    expect(find(plan, "fields")?.data).toEqual({ recurrenceRule: WEEKLY });
+    expect(find(plan, "fold")).toMatchObject({
+      childId: "k1",
+      unshiftMs: 0,
+      parentRule: WEEKLY,
+      childExternalId: "evt1_R20261020T140000",
+      start: new Date("2026-10-20T14:00:00Z"),
+      end: new Date("2026-10-20T15:00:00Z"),
+    });
+    expect(plan.skipped).toEqual([]);
+  });
+
+  it("undoes a time shift the split carried", () => {
+    const plan = run(child({ selectedAt: new Date("2026-10-20T15:00:00Z"), keys: [at("2026-10-20T15:00:00Z"), at("2026-10-27T15:00:00Z")] }));
+    expect(find(plan, "fold")).toMatchObject({ unshiftMs: -3_600_000, start: new Date("2026-10-20T14:00:00Z") });
+  });
+
+  it("does nothing while the continuation still exists in Google", () => {
+    expect(find(run(child({ googleGone: false })), "fold")).toBeUndefined();
+  });
+
+  it("flags instead of folding when a key would collide with one the parent already has", () => {
+    const plan = run(child(), { ownKeys: new Set([at("2026-10-27T14:00:00Z")]) });
+    expect(find(plan, "fold")).toBeUndefined();
+    expect(plan.skipped).toContain("fold_collision");
+  });
+
+  it("flags instead of folding when a key would land off the parent's rule", () => {
+    const plan = run(child({ keys: [at("2026-10-20T14:00:00Z"), at("2026-10-28T14:00:00Z")] }));
+    expect(find(plan, "fold")).toBeUndefined();
+    expect(plan.skipped).toContain("fold_off_rule");
+  });
+
+  it("flags instead of folding when Google's rule ends before the continuation does", () => {
+    const master = view({ recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20261101T000000Z"] });
+    const plan = planGoogleReconcile(parent(), read(master), ctx({ children: [child()], ownKeys: new Set() }), NOW);
+    expect(find(plan, "fold")).toBeUndefined();
+    expect(plan.skipped).toContain("fold_not_covered");
+  });
+
+  it("flags instead of folding when the parent's own shape changed or the continuation has a continuation", () => {
+    const moved = view({ start: new Date("2026-09-01T15:00:00Z"), end: new Date("2026-09-01T16:00:00Z") });
+    const changed = planGoogleReconcile(parent(), read(moved), ctx({ children: [child()], ownKeys: new Set() }), NOW);
+    expect(find(changed, "fold")).toBeUndefined();
+    expect(changed.skipped).toContain("fold_parent_changed");
+    expect(run(child({ hasLiveChild: true })).skipped).toContain("fold_not_ready");
+  });
+
+  it("folds a continuation with no keys", () => {
+    expect(find(run(child({ keys: [] })), "fold")).toBeDefined();
   });
 });

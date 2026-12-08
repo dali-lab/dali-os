@@ -28,6 +28,7 @@ import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Menu, Select } from "~/components/ui/floating";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
 import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
+import { STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { AbsenceNoteButton, ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
 import {
   attendeeSortOptions,
@@ -340,13 +341,24 @@ function EventCard({
                 Edit event
               </Menu.Item>
               <Menu.Separator />
-              <Menu.Item
-                icon={<Trash2 className="h-3.5 w-3.5" />}
-                onSelect={cancelEvent}
-                destructive
-              >
-                Cancel event
-              </Menu.Item>
+              {(!event.tracked || event.savesToGoogle) && (
+                <Menu.Item
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  onSelect={() => void cancelEvent()}
+                  destructive
+                >
+                  Cancel event
+                </Menu.Item>
+              )}
+              {event.tracked && (
+                <Menu.Item
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  onSelect={() => void cancelEvent({ stopTracking: true })}
+                  destructive
+                >
+                  {STOP_TRACKING_LABEL}
+                </Menu.Item>
+              )}
             </Menu>
           )}
         </div>

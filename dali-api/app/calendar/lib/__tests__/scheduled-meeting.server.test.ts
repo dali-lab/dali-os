@@ -2492,6 +2492,8 @@ describe("trackExternalEventAsMeeting", () => {
     id: "gcal-evt-1",
     iCalUID: "gcal-evt-1@google.com",
     summary: "  All-hands  ",
+    location: null,
+    description: null,
     recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TU"],
     startIso: "2026-09-15T18:00:00.000Z",
     startDate: null,

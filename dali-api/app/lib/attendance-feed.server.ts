@@ -1,6 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { decodeCursor, keysetPage } from "~/lib/pagination";
+import { ownsGoogleEvent } from "~/calendar/lib/meeting-occurrences";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 
 export const OLDER_PAGE_SIZE = 30;
 const CURRENT_WINDOW_MS = 24 * 60 * 60_000;
@@ -20,6 +22,8 @@ export interface AttendanceCard {
   viewerPresent: boolean;
   canManage: boolean;
   canEdit: boolean;
+  tracked: boolean;
+  savesToGoogle: boolean;
   recurring: boolean;
   attendees: {
     id: string;
@@ -82,6 +86,8 @@ async function buildCards(
         meetingTypeLabel: true,
         isCoreMeeting: true,
         organizerId: true,
+        externalEventId: true,
+        googleEventOrigin: true,
         project: { select: { id: true, name: true } },
         organizer: { select: { firstName: true, lastName: true, daliEmail: true } },
         exceptions: { select: { originalStart: true, overrideStart: true, cancelled: true } },
@@ -102,6 +108,15 @@ async function buildCards(
     prisma.projectAssignment.findMany({ where: { userId }, select: { projectId: true } }),
   ]);
   const memberProjectIds = new Set(assignments.map((a) => a.projectId));
+
+  const savesToGoogle = new Map<string, boolean>(
+    await Promise.all(
+      meetings.map(async (m): Promise<[string, boolean]> => [
+        m.id,
+        (m.organizerId === userId || core) && !ownsGoogleEvent(m) && (await trackedEditAccess(m.id, userId)).editable,
+      ]),
+    ),
+  );
 
   const now = Date.now();
   return meetings.flatMap((m) => {
@@ -140,6 +155,8 @@ async function buildCards(
           viewerPresent: rows.find((a) => a.userId === userId)?.present ?? false,
           canManage,
           canEdit,
+          tracked: !ownsGoogleEvent(m),
+          savesToGoogle: savesToGoogle.get(m.id) ?? false,
           recurring: m.recurrenceRule !== null,
           attendees: rows.map((a) => ({
             id: a.user.id,

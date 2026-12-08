@@ -213,6 +213,9 @@ export function googleInstanceOriginalStart(eventId: string, recurringEventId?: 
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export const googleInstanceId = (masterId: string, originalStart: Date): string =>
+  `${masterId}_${rruleUntilBasic(originalStart)}`;
+
 const SERIES_SPLIT_SUFFIX = /_R\d{8}(?:T\d{6}Z?)?$/;
 
 /** Google's "this and following" split ids append `_R<stamp>` to the original series id. */

@@ -17,6 +17,7 @@ import {
 } from "~/calendar/lib/meeting-occurrences";
 import { UNLINKED_SERIES_MESSAGE } from "~/calendar/lib/stop-tracking";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
+import { cancelsInGoogle } from "~/calendar/lib/tracked-cancel.server";
 import { bookRoomsForEvent, claimEventRoomBookings, releaseEventRoomBookings, releaseRoomBookings, retimeEventRoomBookings, truncateEventRoomBookings } from "~/rooms/lib/rooms.server";
 import { resolveEventWorkLog, retimeEventWorkLog, workLogShapeError, writeEventWorkLog } from "~/calendar/lib/calendar-actions/event-work-log.server";
 import { deleteTimeEntriesWhere } from "~/calendar/lib/time-entry-writes.server";
@@ -189,6 +190,7 @@ function originalOccurrenceStart(eventId: string, recurringEventId: string | nul
 async function maybeUpdateMeetingFromComposer(
   userId: string,
   get: (k: string) => string,
+  has: (k: string) => boolean,
 ): Promise<Response | null | "passthrough"> {
   const eventId = get("eventId");
   if (!eventId) return "passthrough";
@@ -241,8 +243,8 @@ async function maybeUpdateMeetingFromComposer(
     scope,
     startTime: startIso,
     recurrenceRule,
-    location: get("location").trim(),
-    description: get("description").trim(),
+    location: has("location") ? get("location").trim() : undefined,
+    description: has("description") ? get("description").trim() : undefined,
     guestEmails,
     editScope,
     occurrenceStart,
@@ -331,8 +333,7 @@ async function maybeCancelMeetingFromComposer(
   const deleteScope = recurringEventId ? ((get("scope") || "all") as "this" | "following" | "all") : "all";
   const occurrenceStart = originalOccurrenceStart(eventId, recurringEventId, get("originalStartIso"));
 
-  const inGoogle =
-    !ownsGoogleEvent(meeting) && get("stopTracking") !== "1" && (await trackedEditAccess(meeting.id, userId)).editable;
+  const inGoogle = await cancelsInGoogle(meeting, userId, get("stopTracking") === "1");
   const result = await cancelScheduledMeeting(meeting.id, userId, {
     allowCore: true,
     scope: deleteScope,
@@ -351,10 +352,11 @@ export async function handleEventAction(
   request: Request,
 ): Promise<Response | null> {
   const get = (k: string) => (typeof raw[k] === "string" ? (raw[k] as string) : "");
+  const has = (k: string) => typeof raw[k] === "string";
   // A meeting-backed event is edited through its own DALI update path (roster +
   // notifications + Google sync), before the link-ownership gate below.
   if (intent === "event-update") {
-    const handled = await maybeUpdateMeetingFromComposer(userId, get);
+    const handled = await maybeUpdateMeetingFromComposer(userId, get, has);
     if (handled !== "passthrough") return handled;
   }
   if (intent === "event-delete") {

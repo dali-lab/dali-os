@@ -1120,10 +1120,11 @@ export async function truncateEventRoomBookings(
   userId: string,
   sourceEventId: string,
   before: Date,
+  holdIds?: string[],
 ): Promise<RoomWriteResult<null>> {
   return withEvents(async (db) => {
     const holds = await db.roomBooking.findMany({
-      where: { userId, sourceEventId, cancelledAt: null },
+      where: { userId, sourceEventId, cancelledAt: null, ...(holdIds ? { id: { in: holdIds } } : {}) },
       include: { exceptions: exceptionSelect },
     });
     for (const hold of holds) {
