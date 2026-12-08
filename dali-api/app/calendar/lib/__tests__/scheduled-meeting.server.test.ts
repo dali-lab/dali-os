@@ -42,7 +42,7 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
       super(message);
     }
   }
-  return { NotebookError, createNotebook: vi.fn(), loadEditableNotebook: vi.fn() };
+  return { NotebookError, createNotebook: vi.fn(), loadEditableNotebook: vi.fn(), loadShareableNotebook: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
@@ -73,7 +73,7 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
-import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
+import { NotebookError, createNotebook, loadEditableNotebook, loadShareableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
@@ -99,6 +99,7 @@ beforeEach(() => {
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(prisma.project.findFirst).mockResolvedValue({ id: "proj-7", name: "Cortex" } as never);
   vi.mocked(resolveFilingFolder).mockImplementation(async (slot) => ({
     folderId:
       slot.processType === "Project" ? "folder-project" : slot.processType === "Core" ? "folder-core" : "folder-lab-notes",
@@ -2375,7 +2376,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   beforeEach(() => {
     mockPage.scheduledMeeting.create.mockResolvedValue({ id: "m1", ownerCalendarEmail: base.organizerEmail });
     mockPage.meetingAttendance.createMany.mockResolvedValue({});
-    vi.mocked(loadEditableNotebook).mockResolvedValue({ id: "nb-9", title: "Weekly", templatePageId: null } as never);
+    vi.mocked(loadShareableNotebook).mockResolvedValue({ id: "nb-9", title: "Weekly", templatePageId: null } as never);
     vi.mocked(createNotebook).mockResolvedValue({ id: "nb-new" });
   });
 
@@ -2383,7 +2384,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
     const res = await createScheduledMeeting({ ...base, notebook: { existingId: "nb-9" } });
 
     expect(res).toMatchObject({ ok: true, notePageId: "page-tab", notebookId: "nb-9", createdNotebook: false });
-    expect(loadEditableNotebook).toHaveBeenCalledWith("nb-9", "org-1");
+    expect(loadShareableNotebook).toHaveBeenCalledWith("nb-9", "org-1");
     expect(recorded()).toMatchObject({ notebookId: "nb-9", meetingType: "Other", meetingTypeLabel: "Weekly", projectId: null });
     expect(syncMeetingShares).toHaveBeenCalledWith("m1", undefined);
     expect(createNotebookTab).toHaveBeenCalledWith(expect.objectContaining({ notebookId: "nb-9", meetingNoteId: "m1" }));
@@ -2452,11 +2453,11 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   });
 
   it("refuses without creating the meeting when the notebook can't be used", async () => {
-    vi.mocked(loadEditableNotebook).mockRejectedValue(new NotebookError("You can't edit this notebook", 403));
+    vi.mocked(loadShareableNotebook).mockRejectedValue(new NotebookError("You can't share this notebook", 403));
 
     const res = await createScheduledMeeting({ ...base, notebook: { existingId: "nb-9" } });
 
-    expect(res).toEqual({ ok: false, error: "You can't edit this notebook" });
+    expect(res).toEqual({ ok: false, error: "You can't share this notebook" });
     expect(mockPage.scheduledMeeting.create).not.toHaveBeenCalled();
   });
 
