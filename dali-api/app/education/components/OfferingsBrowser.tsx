@@ -12,7 +12,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import type { TermOption } from "~/lib/terms.shared";
+import { UPCOMING, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
 
 export type BrowseOffering = {
@@ -260,7 +260,7 @@ export function OfferingsBrowser({
           </FilterGroup>
         </FiltersPopover>
         <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
-        <TermFilter terms={terms} selected={selectedTerm} replace />
+        <TermFilter terms={terms} selected={selectedTerm} includeUpcoming replace />
         {anyFilter && (
           <button
             type="button"
@@ -278,7 +278,11 @@ export function OfferingsBrowser({
       {shown.length === 0 ? (
         <div className={cn(chrome.panel, "p-8 text-center")}>
           <p className="font-semibold text-foreground">
-            {offerings.length === 0 ? "No offerings this term" : "No offerings match"}
+            {offerings.length === 0
+              ? selectedTerm === UPCOMING
+                ? "No upcoming offerings"
+                : "No offerings this term"
+              : "No offerings match"}
           </p>
           <p className="mt-1 text-sm text-os-grey">
             {offerings.length === 0

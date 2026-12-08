@@ -1,4 +1,5 @@
 import { resolveTermFilter, termWindows } from "~/lib/terms";
+import { UPCOMING } from "~/lib/terms.shared";
 import { listCatalog, registrationOpen } from "~/education/lib/offerings.server";
 import type { BrowseOffering } from "~/education/components/OfferingsBrowser";
 
@@ -9,15 +10,20 @@ export async function browseOfferings(
   viewer: { userId: string; isCore: boolean; onlyManaged?: boolean },
 ) {
   const [filter, windows, catalog] = await Promise.all([
-    resolveTermFilter(request),
+    resolveTermFilter(request, { default: "upcoming" }),
     termWindows(),
     listCatalog(viewer.userId, { includeArchived: true }),
   ]);
-  const defaultTerm = filter.terms.find((t) => t.isCurrent)?.id ?? filter.terms[0]?.id ?? "";
   const selected = filter.termIds ? windows.filter((w) => filter.termIds!.includes(w.id)) : null;
-  const inTerm = (startsAt: Date | null) =>
-    selected === null ||
-    (startsAt !== null && selected.some((w) => w.startDate <= startsAt && startsAt <= w.endDate));
+  const upcomingFrom =
+    filter.isUpcoming && selected?.length
+      ? new Date(Math.min(...selected.map((w) => w.startDate.getTime())))
+      : null;
+  const inTerm = (startsAt: Date | null) => {
+    if (selected === null) return true;
+    if (upcomingFrom) return startsAt === null || startsAt >= upcomingFrom;
+    return startsAt !== null && selected.some((w) => w.startDate <= startsAt && startsAt <= w.endDate);
+  };
 
   const now = new Date();
   const offerings: BrowseOffering[] = catalog
@@ -43,5 +49,5 @@ export async function browseOfferings(
           (b.startsAt ? new Date(b.startsAt).getTime() : Infinity),
     );
 
-  return { offerings, terms: filter.terms, selectedTerm: filter.selected, defaultTerm };
+  return { offerings, terms: filter.terms, selectedTerm: filter.selected, defaultTerm: UPCOMING };
 }

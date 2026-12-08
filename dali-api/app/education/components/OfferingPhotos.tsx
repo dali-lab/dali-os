@@ -10,49 +10,33 @@ export type OfferingPhoto = { key: string; src: string };
 
 const MAX_PHOTOS = 20;
 
-const getSafeImageSrc = (src: string): string => {
-  if (!src) return "";
-  const trimmed = src.trim();
-  if (trimmed.startsWith("blob:")) return trimmed;
-  if (trimmed.startsWith("/")) return trimmed;
-  try {
-    const url = new URL(trimmed, window.location.origin);
-    if (url.protocol === "https:" || url.protocol === "http:") return url.toString();
-  } catch {
-    // Fall through to empty src for invalid URLs.
-  }
-  return "";
-};
-
 export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
   const fetcher = useFetcher<{ error?: string }>();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [local, setLocal] = useState<OfferingPhoto[]>(photos);
+  const [keys, setKeys] = useState<string[]>(() => photos.map((p) => p.key));
+  const srcByKey = new Map(photos.map((p) => [p.key, p.src]));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const save = (next: OfferingPhoto[]) => {
-    setLocal(next);
+  const save = (next: string[]) => {
+    setKeys(next);
     const form = new FormData();
     form.set("intent", "set-photos");
-    for (const p of next) form.append("photoKey", p.key);
+    for (const key of next) form.append("photoKey", key);
     fetcher.submit(form, { method: "post" });
   };
 
   const add = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
     setError(null);
-    const room = MAX_PHOTOS - local.length;
+    const room = MAX_PHOTOS - keys.length;
     const picked = Array.from(files).slice(0, Math.max(0, room));
     if (picked.length < files.length) setError(`Up to ${MAX_PHOTOS} photos.`);
     setUploading(true);
     try {
-      const added: OfferingPhoto[] = [];
-      for (const file of picked) {
-        const key = await uploadOfferingImage("offering-photos", file);
-        added.push({ key, src: URL.createObjectURL(file) });
-      }
-      if (added.length > 0) save([...local, ...added]);
+      const added: string[] = [];
+      for (const file of picked) added.push(await uploadOfferingImage("offering-photos", file));
+      if (added.length > 0) save([...keys, ...added]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
@@ -68,21 +52,28 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
       <p className="text-sm text-os-grey">
         Posters and photos from this offering. They show on its sign-up page.
       </p>
-      {local.length > 0 && (
+      {keys.length > 0 && (
         <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
-          {local.map((p) => (
-            <li key={p.key} className="group relative overflow-hidden rounded-os-item bg-os-well">
-              <img src={getSafeImageSrc(p.src)} alt="" className="h-28 w-full object-cover" />
-              <button
-                type="button"
-                aria-label="Remove photo"
-                onClick={() => save(local.filter((x) => x.key !== p.key))}
-                className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-os-bg/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            </li>
-          ))}
+          {keys.map((key) => {
+            const src = srcByKey.get(key);
+            return (
+              <li key={key} className="group relative overflow-hidden rounded-os-item bg-os-well">
+                {src ? (
+                  <img src={src} alt="" className="h-28 w-full object-cover" />
+                ) : (
+                  <div aria-label="Loading photo" className="h-28 w-full animate-pulse" />
+                )}
+                <button
+                  type="button"
+                  aria-label="Remove photo"
+                  onClick={() => save(keys.filter((k) => k !== key))}
+                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-os-bg/85 text-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
       <div className="flex items-center gap-3">
@@ -90,14 +81,14 @@ export function OfferingPhotosField({ photos }: { photos: OfferingPhoto[] }) {
           type="button"
           variant="secondary"
           size="sm"
-          disabled={uploading || local.length >= MAX_PHOTOS}
+          disabled={uploading || keys.length >= MAX_PHOTOS}
           onClick={() => fileRef.current?.click()}
         >
           <ImagePlus className="h-3.5 w-3.5" aria-hidden />
           {uploading ? "Uploading" : "Add photos"}
         </Button>
         <span className="text-xs text-os-grey">
-          {local.length} of {MAX_PHOTOS}
+          {keys.length} of {MAX_PHOTOS}
         </span>
       </div>
       <input

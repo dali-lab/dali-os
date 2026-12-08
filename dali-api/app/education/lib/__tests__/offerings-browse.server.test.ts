@@ -34,14 +34,14 @@ const row = (id: string, startsAt: string | null, over: Record<string, unknown> 
 
 const req = new Request("http://x/education/offerings");
 
-function scope(termIds: string[] | null, selected = termIds?.[0] ?? "all") {
+function scope(termIds: string[] | null, selected = termIds?.[0] ?? "all", isUpcoming = false) {
   vi.mocked(resolveTermFilter).mockResolvedValue({
     terms,
     selected,
     termId: termIds?.[0] ?? null,
     termIds,
     isAll: termIds === null,
-    isUpcoming: false,
+    isUpcoming,
   });
 }
 
@@ -61,7 +61,25 @@ describe("browseOfferings", () => {
     const out = await browseOfferings(req, { userId: "u1", isCore: false });
     expect(listCatalog).toHaveBeenCalledWith("u1", { includeArchived: true });
     expect(out.offerings.map((o) => o.id)).toEqual(["fall-open", "fall-closed"]);
-    expect(out.defaultTerm).toBe("t-26F");
+    expect(out.defaultTerm).toBe("upcoming");
+  });
+
+  it("defaults to current and upcoming", async () => {
+    scope(["t-26F"], "upcoming", true);
+    await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(resolveTermFilter).toHaveBeenCalledWith(req, { default: "upcoming" });
+  });
+
+  it("shows the current term, later offerings past any seeded term, and undated ones for Current & upcoming", async () => {
+    scope(["t-26F"], "upcoming", true);
+    vi.mocked(listCatalog).mockResolvedValue([
+      row("spring", "2026-04-20"),
+      row("fall", "2026-10-01"),
+      row("next-year", "2027-06-02", { open: true }),
+      row("undated", null),
+    ] as never);
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(out.offerings.map((o) => o.id)).toEqual(["next-year", "fall", "undated"]);
   });
 
   it("shows a past term's offerings", async () => {

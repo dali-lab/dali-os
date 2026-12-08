@@ -33,12 +33,16 @@ const offering = (id: string, over: Partial<BrowseOffering> = {}): BrowseOfferin
   ...over,
 });
 
-function mount(offerings: BrowseOffering[], base: "/education" | "/portal/education" = "/education") {
+function mount(
+  offerings: BrowseOffering[],
+  base: "/education" | "/portal/education" = "/education",
+  selectedTerm = "t",
+) {
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: () =>
-        createElement(OfferingsBrowser, { offerings, terms: [], selectedTerm: "t", defaultTerm: "t", base }),
+        createElement(OfferingsBrowser, { offerings, terms: [], selectedTerm, defaultTerm: "upcoming", base }),
     },
   ]);
   container = document.createElement("div");
@@ -100,6 +104,11 @@ describe("OfferingsBrowser", () => {
   it("says when a term has no offerings", () => {
     mount([]);
     expect(container.textContent).toContain("No offerings this term");
+  });
+
+  it("says when nothing is coming up in the default view", () => {
+    mount([], "/education", "upcoming");
+    expect(container.textContent).toContain("No upcoming offerings");
   });
 });
 
