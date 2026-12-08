@@ -208,10 +208,22 @@ describe("saveAbout", () => {
       where: { id: "u1" },
       data: {
         alumniConfirmedFields: {
-          push: ["funFact", "outsideOfWork", "askMeAbout", "linkedinUrl", "personalSite", "birthday", "dietaryRestrictions"],
+          push: ["funFact", "outsideOfWork", "askMeAbout", "linkedinUrl", "personalSite", "birthday"],
         },
       },
     });
+  });
+
+  it("confirms dietary restrictions only when a restriction or None was chosen", async () => {
+    const base = { funFact: "", outsideOfWork: "", askMeAbout: [] };
+    const pushed = () => (db.user.update.mock.calls.at(-1)![0] as { data: { alumniConfirmedFields: { push: string[] } } }).data.alumniConfirmedFields.push;
+    await saveAbout("u1", { ...base, dietaryRestrictions: "Vegan" });
+    expect(pushed()).toContain("dietaryRestrictions");
+    await saveAbout("u1", { ...base, dietaryRestrictions: "", dietaryNone: true });
+    expect(pushed()).toContain("dietaryRestrictions");
+    expect(updateProfileFields).toHaveBeenLastCalledWith("u1", { ...base, dietaryRestrictions: "", linkedinUrl: undefined }, { allowNetId: false });
+    await saveAbout("u1", { ...base, dietaryRestrictions: "" });
+    expect(pushed()).not.toContain("dietaryRestrictions");
   });
 
   it("normalizes a LinkedIn link and expands a bare handle", async () => {
@@ -372,6 +384,26 @@ describe("loadOnboarding", () => {
     expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
   });
 
+  it("counts people on the named project only, not on every project", async () => {
+    db.user.count.mockReset();
+    db.user.count.mockResolvedValue(3 as never);
+    db.user.findUniqueOrThrow.mockResolvedValue({
+      ...user,
+      projectAssignments: [
+        { project: { id: "p2", name: "Hood AR" }, term: { id: "t2", sortKey: 2 }, domain: { displayName: "Design" } },
+        { project: { id: "p1", name: "Habitat Map" }, term: { id: "t1", sortKey: 1 }, domain: { displayName: "Development" } },
+      ],
+    } as never);
+    await loadOnboarding("u1");
+    expect(db.user.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ projectAssignments: { some: { projectId: "p1" } } }),
+    });
+  });
+
+  it("keeps the city title and nearby count when the alum has a city", async () => {
+    expect((await loadOnboarding("u1")).worthALook.connect).toEqual({ title: "Alumni in New York", detail: "31 nearby on Map" });
+  });
+
   it("leaves Legacy out of the roles line", async () => {
     db.user.findUniqueOrThrow.mockResolvedValue({
       ...user,
@@ -414,7 +446,7 @@ describe("loadOnboarding", () => {
     } as never);
     const data = await loadOnboarding("u1");
     expect(db.user.count).not.toHaveBeenCalled();
-    expect(data.worthALook.connect).toEqual({ title: "Alumni near you", detail: "See who is around on Map" });
+    expect(data.worthALook.connect).toEqual({ title: "Alumni on the Map", detail: "See where DALI alumni live now" });
     expect(data.worthALook.peers.detail).toBe("Find people who worked on the same projects");
     expect(data.jobs).toEqual([]);
     expect(data.nameTag.subtitle).toBeNull();

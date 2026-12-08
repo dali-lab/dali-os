@@ -228,6 +228,8 @@ export function normalizeLinkedinUrl(raw: string): string | null {
 
 export const LINKEDIN_SHAPE_HINT = "Use a LinkedIn profile link like linkedin.com/in/your-name.";
 
+export const BIRTHDAY_INVALID_HINT = "That date doesn't exist. Birthdays use MM/DD/YYYY.";
+
 export const DIETARY_OPTIONS = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
 
 export function parseDietary(value: string): { chips: string[]; other: string } {

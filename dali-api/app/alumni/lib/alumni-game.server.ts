@@ -115,9 +115,10 @@ export async function loadQuestState(userId: string): Promise<QuestState> {
 export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const [assignments, coreRows, leadRows, terms] = await Promise.all([
     prisma.projectAssignment.findMany({
-      where: { userId, domainId: { not: LEGACY_DOMAIN_ID }, project: { kind: "Standard" } },
+      where: { userId, project: { kind: "Standard" } },
       select: {
         project: { select: { name: true } },
+        domainId: true,
         domain: { select: { displayName: true } },
         term: { select: { code: true, sortKey: true } },
       },
@@ -145,7 +146,10 @@ export async function loadDaliHistoryLines(userId: string): Promise<string[]> {
   const rows = [
     ...assignments.map((a) => ({
       sortKey: a.term.sortKey,
-      line: `${a.term.code}: ${a.project.name} (${titleCase(a.domain.displayName)})`,
+      line:
+        a.domainId === LEGACY_DOMAIN_ID
+          ? `${a.term.code}: ${a.project.name}`
+          : `${a.term.code}: ${a.project.name} (${titleCase(a.domain.displayName)})`,
     })),
     ...coreRuns.map((r) => ({
       sortKey: r.first.sortKey,

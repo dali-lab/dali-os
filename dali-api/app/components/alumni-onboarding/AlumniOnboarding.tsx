@@ -20,6 +20,7 @@ import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition"
 import { ContactEmailPicker } from "~/components/contact-email/ContactEmailPicker";
 import {
   ASK_ME_ABOUT_SUGGESTIONS,
+  BIRTHDAY_INVALID_HINT,
   DIETARY_OPTIONS,
   LINKEDIN_SHAPE_HINT,
   PIXEL_LAB_ITEM,
@@ -535,6 +536,7 @@ export type AboutDraft = {
   personalSite: string;
   birthday: string;
   dietaryRestrictions: string;
+  dietaryNone: boolean;
 };
 
 function AboutStep({
@@ -557,6 +559,8 @@ function AboutStep({
   const [linkedinUrl, setLinkedinUrl] = useState(data.linkedinUrl);
   const [personalSite, setPersonalSite] = useState(data.personalSite);
   const [birthday, setBirthday] = useState(data.birthday);
+  const [birthdayInvalid, setBirthdayInvalid] = useState(false);
+  const [birthdayError, setBirthdayError] = useState<string | null>(null);
   const initialDietary = parseDietary(data.dietaryRestrictions);
   const [dietChips, setDietChips] = useState<string[]>(
     data.dietaryRestrictions === "" && data.dietaryConfirmed ? ["None"] : initialDietary.chips,
@@ -628,7 +632,21 @@ function AboutStep({
         <div className="flex flex-col gap-2 border-t border-os-well pt-[18px]">
           <FieldLabel tileId="t8">For DALI events</FieldLabel>
           <div className="flex flex-col gap-2.5 sm:flex-row">
-            <BirthdayField value={birthday} onChange={setBirthday} />
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor="alumni-birthday" className="text-sm font-semibold text-os-grey">
+                Birthday
+              </label>
+              <BirthdayField
+                id="alumni-birthday"
+                value={birthday}
+                onChange={(iso) => {
+                  setBirthday(iso);
+                  setBirthdayError(null);
+                }}
+                onInvalidChange={setBirthdayInvalid}
+                error={birthdayError ?? undefined}
+              />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Dietary restrictions">
             {DIETARY_OPTIONS.map((option) => (
@@ -658,6 +676,10 @@ function AboutStep({
           solid
           disabled={saving}
           onClick={() => {
+            if (birthdayInvalid) {
+              setBirthdayError(BIRTHDAY_INVALID_HINT);
+              return;
+            }
             if (normalizeLinkedinUrl(linkedinUrl) === null) {
               setLinkedinError(LINKEDIN_SHAPE_HINT);
               return;
@@ -670,6 +692,7 @@ function AboutStep({
               personalSite,
               birthday,
               dietaryRestrictions: dietChips.includes("None") ? "" : joinDietary(dietChips, dietOther),
+              dietaryNone: dietChips.includes("None"),
             });
           }}
         >
@@ -1066,6 +1089,7 @@ export function AlumniOnboarding({ data }: { data: OnboardingView }) {
                 personalSite: draft.personalSite,
                 birthday: draft.birthday,
                 dietaryRestrictions: draft.dietaryRestrictions,
+                ...(draft.dietaryNone ? { dietaryNone: "on" } : {}),
               },
               () => setScreen("openTo"),
             )

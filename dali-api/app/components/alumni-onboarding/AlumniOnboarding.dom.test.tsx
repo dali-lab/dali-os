@@ -237,6 +237,29 @@ describe("onboarding flow", () => {
     expect(posts[0]).toMatchObject({ intent: "save-about", birthday: "2003-04-11" });
   });
 
+  it("keeps the alum on step 2 with an inline message when the birthday is not a real date", async () => {
+    mount({ ...data, step: "about" });
+    const box = container.querySelector('input[aria-label="Birthday"]') as HTMLInputElement;
+    expect(container.querySelector('label[for="alumni-birthday"]')?.textContent).toBe("Birthday");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(box, "13452000");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    posts.length = 0;
+    await click("Next");
+    expect(posts).toHaveLength(0);
+    expect(container.textContent).toContain("Step 2 of 3");
+    expect(container.textContent).toContain("That date doesn't exist. Birthdays use MM/DD/YYYY.");
+    await act(async () => {
+      setter.call(box, "04112003");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(container.textContent).not.toContain("That date doesn't exist");
+    await click("Next");
+    expect(posts[0]).toMatchObject({ intent: "save-about", birthday: "2003-04-11" });
+  });
+
   it("stays on the step and shows the error when a save is rejected", async () => {
     mount(data, (f: Record<string, string>) => (f.intent === "save-about" ? { error: "Pick up to 10 topics, 40 characters each." } : { ok: true }));
     await toDetails();
@@ -726,6 +749,18 @@ describe("step 2 fields", () => {
     posts.length = 0;
     await click("Next");
     expect(posts[0]).toMatchObject({ intent: "save-about", dietaryRestrictions: "Vegan, Gluten-free" });
+  });
+
+  it("tells the server None was chosen only when the None chip is on", async () => {
+    mount({ ...data, step: "about" });
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).not.toHaveProperty("dietaryNone");
+    mount({ ...data, step: "about" });
+    await click("None");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ dietaryRestrictions: "", dietaryNone: "on" });
   });
 
   it("keeps None exclusive, so choosing it clears the other chips", async () => {

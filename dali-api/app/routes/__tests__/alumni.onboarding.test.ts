@@ -329,6 +329,7 @@ describe("action", () => {
       personalSite: "",
       birthday: "",
       dietaryRestrictions: "",
+      dietaryNone: false,
     });
     await post({
       intent: "save-about",
@@ -345,7 +346,10 @@ describe("action", () => {
       personalSite: "",
       birthday: "2001-06-05",
       dietaryRestrictions: "Vegetarian",
+      dietaryNone: false,
     });
+    await post({ intent: "save-about", dietaryNone: "on" });
+    expect(saveAbout).toHaveBeenLastCalledWith("u1", expect.objectContaining({ dietaryNone: true }));
   });
 
   it("finishes with only the switched-on tiles true", async () => {
