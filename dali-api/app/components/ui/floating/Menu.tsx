@@ -4,6 +4,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -110,6 +111,16 @@ function MenuRoot({
     role,
     listNav,
   ]);
+
+  useEffect(() => {
+    if (!open) return;
+    const top = () => {
+      if (refs.floating.current) refs.floating.current.scrollTop = 0;
+    };
+    top();
+    const raf = requestAnimationFrame(top);
+    return () => cancelAnimationFrame(raf);
+  }, [open, refs.floating]);
 
   const close = useCallback(() => setOpen(false), []);
   const menuValue = useMemo<MenuContextValue>(

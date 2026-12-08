@@ -435,7 +435,9 @@ describe("FormDetail", () => {
       });
     };
     const actions = () => container.querySelector("[data-testid=actions]")!;
-    const actionLabels = () => [...actions().querySelectorAll("button")].map((b) => b.textContent?.trim());
+    // Icon-only buttons (Share) are named by their aria-label.
+    const actionLabels = () =>
+      [...actions().querySelectorAll("button")].map((b) => b.textContent?.trim() || b.getAttribute("aria-label"));
     const status = () => container.querySelector("[data-testid=status]")!.textContent;
     const overflow = async () => {
       await click(container.querySelector("[aria-label='More actions']"));
@@ -569,7 +571,7 @@ describe("FormDetail", () => {
       await mount(data);
       expect(actionLabels()).toEqual(["Preview"]);
       expect(actions().textContent).toContain("Managed by Fall hiring");
-      expect(actions().textContent).not.toContain("Share");
+      expect(actions().querySelector("[aria-label='Share']")).toBeNull();
     });
 
     it("shows Publish for a managed form while drafting", async () => {

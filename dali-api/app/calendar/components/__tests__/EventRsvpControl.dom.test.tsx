@@ -54,8 +54,8 @@ describe("EventRsvpControl", () => {
     await mount();
 
     expect(button("Going").disabled).toBe(false);
-    expect(button("Can't make it").disabled).toBe(false);
-    await act(async () => button("Can't make it").click());
+    expect(button("Can't go").disabled).toBe(false);
+    await act(async () => button("Can't go").click());
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ intent: "event-rsvp", response: "declined" }), { method: "post" });
   });
 
@@ -65,8 +65,9 @@ describe("EventRsvpControl", () => {
     fetcherForm.set("response", "tentative");
     await mount();
 
-    expect(button("Maybe").className).toContain("border-os-accent");
-    expect(button("Going").className).not.toContain("border-os-accent");
+    expect(button("Maybe").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Maybe").className).toContain("bg-os-card");
+    expect(button("Going").getAttribute("aria-pressed")).toBe("false");
   });
 
   it("holds the buttons only while the request itself is going out", async () => {
