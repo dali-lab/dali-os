@@ -24,6 +24,32 @@ export type TimelineTerm = {
   projects: TimelineProjects;
 };
 
+export type TermGap = { next: string; nextStarts: string; last: string | null };
+
+export type ProjectPeer = {
+  id: string;
+  name: string;
+  classYear: number | null;
+  city: string | null;
+  project: string;
+  term: string;
+  sameTerm: boolean;
+};
+
+export function termGapLine(gap: TermGap): string {
+  const day = formatInTimeZone(gap.nextStarts, "UTC", { weekday: "long", month: "short", day: "numeric" });
+  return `Between terms. ${gap.next} starts ${day}.`;
+}
+
+export function peerLine(p: ProjectPeer): string {
+  const where = `${p.sameTerm ? "With you on" : "Also on"} ${p.project}, ${p.term}`;
+  return p.city ? `${where} · ${p.city}` : where;
+}
+
+export function peerName(p: ProjectPeer): string {
+  return p.classYear ? `${p.name} '${String(p.classYear).slice(-2)}` : p.name;
+}
+
 export type WeekState = "past" | "current" | "future" | "last";
 
 export function weekStates(index: number, total = TERM_WEEKS): WeekState[] {

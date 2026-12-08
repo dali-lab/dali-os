@@ -60,3 +60,16 @@ export function onboardingOpenTo(
     speaking: user.openToSpeaking,
   };
 }
+
+export function openToLine(choices: OpenToChoices): string | null {
+  const nouns: Record<keyof OpenToChoices, string> = {
+    coffeeChats: "coffee chats",
+    resumeReviews: "resume reviews",
+    mentoring: "mentoring",
+    speaking: "talks at lab events",
+  };
+  const on = OPEN_TO_CHOICES.filter((c) => choices[c.key]).map((c) => nouns[c.key]);
+  if (on.length === 0) return null;
+  const joined = on.length === 1 ? on[0] : `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}`;
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}
