@@ -11,6 +11,17 @@ export const OCCURRENCE_KEYED = [
   { model: "Page", keyColumn: "meetingOccurrenceStart", meetingColumn: "meetingNoteId" },
 ] as const;
 
+export async function occurrenceKeysOf(
+  meetingId: string,
+  db: { $queryRawUnsafe: <T>(query: string, ...values: unknown[]) => Promise<T> },
+): Promise<number[]> {
+  const sql = OCCURRENCE_KEYED.map(
+    ({ model, keyColumn, meetingColumn }) => `SELECT "${keyColumn}" AS "k" FROM "${model}" WHERE "${meetingColumn}" = $1 AND "${keyColumn}" IS NOT NULL`,
+  ).join(" UNION ");
+  const rows = await db.$queryRawUnsafe<{ k: Date }[]>(sql, meetingId);
+  return rows.map((r) => r.k.getTime());
+}
+
 export type RekeyOp =
   | { kind: "shift"; ms: number; from?: Date }
   | { kind: "move"; toMeetingId: string; fromKey: Date; shiftMs?: number }

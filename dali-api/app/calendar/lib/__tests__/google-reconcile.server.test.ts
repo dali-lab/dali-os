@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   prisma: {
-    scheduledMeeting: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
+    scheduledMeeting: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), count: vi.fn() },
     googleReconcileLog: { findFirst: vi.fn(), findMany: vi.fn(), create: vi.fn() },
     user: { findMany: vi.fn() },
     page: { findMany: vi.fn() },
@@ -33,6 +33,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster:
 vi.mock("~/calendar/lib/due-meetings.server", () => ({ listMeetingsWithOccurrenceIn: h.list }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({ patchGoogleCalendarEvent: h.patch }));
 vi.mock("~/rooms/lib/rooms.server", () => ({ retimeEventRoomBookings: h.retime, releaseEventRoomBookings: h.release }));
+vi.mock("~/rooms/lib/continuation-holds.server", () => ({ moveHoldsAfterCommit: vi.fn() }));
 vi.mock("~/calendar/lib/google-reconcile-apply.server", () => ({ applyGoogleReconcile: h.apply }));
 vi.mock("~/calendar/lib/google-reconcile-read.server", () => ({
   WINDOW_BEFORE_MS: 86_400_000,
@@ -83,6 +84,7 @@ const applied = (over: Record<string, unknown> = {}) => ({
   organizerId: "u-org",
   recurring: true,
   meetingId: "m1",
+  holdMoves: [],
   ...over,
 });
 
@@ -260,7 +262,7 @@ describe("reconcileAfterResponse", () => {
   const settle = () => new Promise((r) => setTimeout(r, 10));
 
   it("reads only the stale meetings, at most ten, without blocking the caller", async () => {
-    h.prisma.scheduledMeeting.findMany.mockResolvedValue([
+    h.prisma.scheduledMeeting.findMany.mockResolvedValueOnce([
       { id: "a", googleReadAt: null },
       { id: "b", googleReadAt: minutesAgo(1) },
     ]);

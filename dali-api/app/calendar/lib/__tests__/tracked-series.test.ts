@@ -9,6 +9,8 @@ const master = (over: Partial<GoogleEventView> = {}): GoogleEventView => ({
   status: "confirmed",
   updated: null,
   summary: "Team sync",
+  location: null,
+  description: null,
   recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=TH"],
   recurringEventId: null,
   start: new Date("2026-09-17T19:00:00Z"),

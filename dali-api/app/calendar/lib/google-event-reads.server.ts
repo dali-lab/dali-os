@@ -20,6 +20,8 @@ export type GoogleEventView = {
   status: "confirmed" | "tentative" | "cancelled";
   updated: string | null;
   summary: string | null;
+  location: string | null;
+  description: string | null;
   recurrence: string[];
   recurringEventId: string | null;
   start: Date | null;
@@ -42,6 +44,8 @@ type RawEvent = {
   status?: string;
   updated?: string;
   summary?: string;
+  location?: string;
+  description?: string;
   recurrence?: string[];
   recurringEventId?: string;
   originalStartTime?: { dateTime?: string; date?: string };
@@ -56,7 +60,7 @@ type RawEvent = {
 };
 
 const EVENT_FIELDS =
-  "id,iCalUID,etag,status,updated,summary,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,extendedProperties(private),attendees(email),attendeesOmitted";
+  "id,iCalUID,etag,status,updated,summary,location,description,recurrence,recurringEventId,originalStartTime(dateTime,date),start(dateTime,date,timeZone),end(dateTime,date,timeZone),organizer(email,self),creator(email),guestsCanModify,extendedProperties(private),attendees(email),attendeesOmitted";
 
 function parseWhen(w?: { dateTime?: string; date?: string }): { at: Date | null; allDay: boolean } {
   if (w?.dateTime) {
@@ -93,6 +97,8 @@ export function toGoogleEventView(raw: RawEvent): GoogleEventView {
     status,
     updated: raw.updated ?? null,
     summary: raw.summary ?? null,
+    location: raw.location ?? null,
+    description: raw.description ?? null,
     recurrence: raw.recurrence ?? [],
     recurringEventId: raw.recurringEventId ?? null,
     start: start.at,

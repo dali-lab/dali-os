@@ -13,6 +13,7 @@ import {
   type GoogleEventView,
 } from "~/calendar/lib/google-event-reads.server";
 import { createContinuationRow, meetingSelect } from "~/calendar/lib/google-reconcile-apply.server";
+import { moveHoldsAfterCommit, type HoldMove } from "~/rooms/lib/continuation-holds.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import type { ContinuationSpec } from "~/calendar/lib/google-reconcile-plan";
 import { reconcileMeeting } from "~/calendar/lib/google-reconcile.server";
@@ -98,6 +99,7 @@ async function recordContinuation(args: {
   overrides: { location?: string | null; description?: string | null; roomIds?: string[] };
 }): Promise<string | null> {
   const { meeting, spec } = args;
+  let holdMove: HoldMove | null = null;
   const live = () =>
     prisma.scheduledMeeting.findFirst({
       where: { externalEventId: spec.externalEventId, status: { not: "Cancelled" } },
@@ -126,7 +128,11 @@ async function recordContinuation(args: {
         actor: memberActor(args.actorUserId),
         overrides: args.overrides,
       });
+      holdMove = created.holdMove;
       return created.id;
+    }).then(async (id) => {
+      await moveHoldsAfterCommit([holdMove]);
+      return id;
     });
   } catch (err) {
     const winner = await live().catch(() => null);
@@ -293,8 +299,8 @@ export async function updateTrackedMeeting(opts: {
         ...(timeChanged
           ? { startIso: seriesStart!.toISOString(), endIso: new Date(seriesStart!.getTime() + durationMs).toISOString(), timeZone }
           : {}),
-        ...(location !== undefined ? { location } : {}),
-        ...(description !== undefined ? { description } : {}),
+        ...(location !== undefined && location !== (event.location ?? "") ? { location } : {}),
+        ...(description !== undefined && description !== (event.description ?? "") ? { description } : {}),
         ...(ruleChanged ? { recurrenceRule: input.recurrenceRule } : {}),
         ...(attendees ? { attendees } : {}),
       });

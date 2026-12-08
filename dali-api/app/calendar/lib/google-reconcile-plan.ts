@@ -31,10 +31,23 @@ export type PlanMeeting = {
   exceptions: OccurrenceException[];
 };
 
+export type FoldChild = {
+  id: string;
+  externalEventId: string | null;
+  selectedAt: Date | null;
+  durationMinutes: number;
+  recurrenceRule: string | null;
+  googleGone: boolean;
+  hasLiveChild: boolean;
+  keys: number[];
+};
+
 export type PlanContext = {
   usersByEmail: Map<string, string>;
   dataKeys: Set<number>;
   knownExternalIds: Set<string>;
+  children?: FoldChild[];
+  ownKeys?: Set<number>;
 };
 
 export type CopyRead = { linkId: string; master: GoogleEventView; instances: GoogleEventView[] };
@@ -68,6 +81,7 @@ export type ReconcileWrite =
   | { kind: "restart_in_place"; selectedAt: Date; durationMinutes: number; recurrenceRule: string; from: Date; shiftMs: number }
   | { kind: "continue"; cut: Date; parentRule: string | null; continuation: ContinuationSpec; shiftMs: number }
   | { kind: "adopt"; parentExternalId: string; cut: Date; parentRule: string | null; continuation: ContinuationSpec; shiftMs: number }
+  | { kind: "fold"; childId: string; unshiftMs: number; parentRule: string; childExternalId: string | null; start: Date; end: Date }
   | { kind: "guests"; add: string[]; remove: string[] }
   | { kind: "cancel"; reason: "DeletedInGoogle" }
   | { kind: "reopen" }
@@ -349,6 +363,7 @@ export function planGoogleReconcile(
   }
 
   const adopted = planSplits(meeting, read, ctx, plan);
+  if (!adopted && gNorm && gDuration !== null && master.start) planFolds(meeting, master.start, gNorm, gDuration, ctx, plan);
 
   if (!seriesChanged && !adopted) {
     planOccurrences(meeting, copy, master, ctx, now, plan, created, takeTime && oneOffCompare);
@@ -535,6 +550,69 @@ function planSplits(
     adopted = true;
   }
   return adopted;
+}
+
+const FOLD_MATCH_MS = 12 * 3_600_000;
+
+function planFolds(
+  meeting: PlanMeeting,
+  gStart: Date,
+  gNorm: { rule: string; last: Date | null },
+  gDuration: number,
+  ctx: PlanContext,
+  plan: ReconcilePlan,
+) {
+  const children = ctx.children?.filter((c) => c.googleGone) ?? [];
+  if (children.length === 0 || !meeting.recurrenceRule || !meeting.selectedAt) return;
+  if (seriesShape(meeting.recurrenceRule, meeting.selectedAt, meeting.durationMinutes) !== seriesShape(gNorm.rule, gStart, gDuration)) {
+    plan.skipped.push("fold_parent_changed");
+    return;
+  }
+  const rule = buildRule(gNorm.rule, meeting.selectedAt);
+  if (!rule) return;
+  const ownKeys = ctx.ownKeys ?? new Set<number>();
+  for (const child of children) {
+    if (child.hasLiveChild || !child.selectedAt || !child.recurrenceRule) {
+      plan.skipped.push("fold_not_ready");
+      continue;
+    }
+    const childLast = lastOccurrence(child.recurrenceRule, child.selectedAt);
+    if (gNorm.last !== null && (childLast === null || gNorm.last.getTime() < childLast.getTime())) {
+      plan.skipped.push("fold_not_covered");
+      continue;
+    }
+    const near = rule
+      .between(new Date(child.selectedAt.getTime() - FOLD_MATCH_MS), new Date(child.selectedAt.getTime() + FOLD_MATCH_MS), true)
+      .sort((a, b) => Math.abs(a.getTime() - child.selectedAt!.getTime()) - Math.abs(b.getTime() - child.selectedAt!.getTime()))[0];
+    if (!near) {
+      plan.skipped.push("fold_off_rule");
+      continue;
+    }
+    const unshiftMs = near.getTime() - child.selectedAt.getTime();
+    const mapped = child.keys.map((k) => k + unshiftMs);
+    if (mapped.some((k) => ownKeys.has(k))) {
+      plan.skipped.push("fold_collision");
+      continue;
+    }
+    if (mapped.length > 0) {
+      const lo = new Date(Math.min(...mapped) - DAY);
+      const hi = new Date(Math.max(...mapped) + DAY);
+      const onRule = new Set(rule.between(lo, hi, true).map((d) => d.getTime()));
+      if (mapped.some((k) => !onRule.has(k))) {
+        plan.skipped.push("fold_off_rule");
+        continue;
+      }
+    }
+    plan.writes.push({
+      kind: "fold",
+      childId: child.id,
+      unshiftMs,
+      parentRule: gNorm.rule,
+      childExternalId: child.externalEventId,
+      start: near,
+      end: new Date(near.getTime() + child.durationMinutes * MIN),
+    });
+  }
 }
 
 function planOccurrences(

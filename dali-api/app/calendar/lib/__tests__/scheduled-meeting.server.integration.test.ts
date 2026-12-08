@@ -12,7 +12,8 @@ vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.f
 import { prisma } from "~/lib/db.server";
 import { cancelScheduledMeeting, updateScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import { expandOccurrences } from "~/calendar/lib/meeting-occurrences";
-import { makeMeeting, makeUser } from "~/lib/__tests__/integration-fixtures.calendar";
+import { makeCalendarLink, makeMeeting, makeUser } from "~/lib/__tests__/integration-fixtures.calendar";
+import { createGoogleCalendarEvent, patchGoogleCalendarEvent } from "~/calendar/lib/google-calendar.server";
 
 const WEEK = 7 * 24 * 3_600_000;
 // Wed 2026-09-09 10:00 EDT; no clock change in the six weeks after it.
@@ -364,5 +365,111 @@ describe("cancelling a one-off from the composer", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: false });
     expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).status).toBe("Cancelled");
     expect(await prisma.meetingException.count()).toBe(0);
+  });
+});
+
+describe("a whole-series time change cuts a continuation at the first future occurrence", () => {
+  const RULE = "FREQ=WEEKLY";
+  const nowAt = (iso: string) => vi.useFakeTimers({ now: new Date(iso), toFake: ["Date"] });
+  const seed = async (opts: { google?: boolean } = {}) => {
+    const ada = await makeUser();
+    const grace = await makeUser("Grace", "Hopper");
+    const link = opts.google ? await makeCalendarLink(ada.id) : null;
+    const meeting = await makeMeeting(ada.id, {
+      selectedAt: FIRST,
+      recurrenceRule: RULE,
+      participantUserIds: [grace.id],
+      ...(link ? { externalEventId: "evt1", iCalUID: "evt1@google.com", googleEventOrigin: "Created", organizerCalendarLinkId: link.id } : {}),
+    });
+    for (const w of [0, 1, 2, 3]) {
+      await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: grace.id, occurrenceStart: at(w), present: w < 2 } });
+      await prisma.timeEntry.create({ data: { userId: grace.id, source: "Meeting", scheduledMeetingId: meeting.id, occurrenceStart: at(w), date: at(w), hours: 1 } });
+      await prisma.page.create({ data: { workspaceType: "Lab", createdById: ada.id, title: `Note ${w}`, meetingNoteId: meeting.id, meetingOccurrenceStart: at(w) } });
+    }
+    return { ada, grace, meeting };
+  };
+  const later = (grace: { id: string }) => ({ ...withGuest(grace), recurrenceRule: RULE, startTime: new Date(FIRST.getTime() + 3_600_000).toISOString() });
+
+  it("keeps past keys on the old row at their old time and moves the rest, shifted, to the continuation", async () => {
+    nowAt("2026-09-23T12:00:00Z");
+    const { ada, grace, meeting } = await seed();
+
+    const res = await updateScheduledMeeting(meeting.id, ada.id, later(grace));
+    vi.useRealTimers();
+
+    expect(res.ok).toBe(true);
+    const next = await prisma.scheduledMeeting.findFirstOrThrow({ where: { continuesFromId: meeting.id } });
+    expect(res.ok && res.meeting.id).toBe(next.id);
+    const parent = await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } });
+    expect(parent.recurrenceRule).toBe("FREQ=WEEKLY;UNTIL=20260923T135959Z");
+    expect(parent.selectedAt).toEqual(FIRST);
+    expect(next).toMatchObject({ selectedAt: new Date(at(2).getTime() + 3_600_000), recurrenceRule: RULE, organizerId: ada.id, status: "Confirmed" });
+    expect(await keys(meeting.id)).toEqual({ attendance: [at(0).getTime(), at(1).getTime()], entries: [at(0).getTime(), at(1).getTime()], pages: [at(0).getTime(), at(1).getTime()] });
+    const shifted = [2, 3].map((w) => at(w).getTime() + 3_600_000);
+    expect(await keys(next.id)).toEqual({ attendance: shifted, entries: shifted, pages: shifted });
+  });
+
+  it("gives the continuation the same notebook, roster and scope without sending an invite", async () => {
+    nowAt("2026-09-23T12:00:00Z");
+    const { ada, grace, meeting } = await seed();
+    await updateScheduledMeeting(meeting.id, ada.id, later(grace));
+    vi.useRealTimers();
+    const next = await prisma.scheduledMeeting.findFirstOrThrow({ where: { continuesFromId: meeting.id } });
+    expect(next).toMatchObject({ participantUserIds: [grace.id], scopeType: "UserList", notebookId: meeting.notebookId });
+    expect(await prisma.notification.count()).toBe(0);
+  });
+
+  it("edits in place when the series has not started yet", async () => {
+    nowAt("2026-09-01T12:00:00Z");
+    const { ada, grace, meeting } = await seed();
+    await updateScheduledMeeting(meeting.id, ada.id, later(grace));
+    vi.useRealTimers();
+    expect(await prisma.scheduledMeeting.count({ where: { continuesFromId: meeting.id } })).toBe(0);
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).selectedAt).toEqual(new Date(FIRST.getTime() + 3_600_000));
+  });
+
+  it("changes only the title in place, with no cut", async () => {
+    nowAt("2026-09-23T12:00:00Z");
+    const { ada, grace, meeting } = await seed();
+    await updateScheduledMeeting(meeting.id, ada.id, { ...withGuest(grace), title: "Renamed", recurrenceRule: RULE, startTime: FIRST.toISOString() });
+    vi.useRealTimers();
+    expect(await prisma.scheduledMeeting.count({ where: { continuesFromId: meeting.id } })).toBe(0);
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).title).toBe("Renamed");
+  });
+
+  it("splits the Google series the same way: truncates the master, inserts the continuation with the continuation markers", async () => {
+    nowAt("2026-09-23T12:00:00Z");
+    vi.mocked(createGoogleCalendarEvent).mockResolvedValue({ eventId: "evt2", iCalUID: "evt2@google.com", htmlLink: null, meetUrl: null });
+    vi.mocked(patchGoogleCalendarEvent).mockResolvedValue(undefined);
+    const { ada, grace, meeting } = await seed({ google: true });
+
+    await updateScheduledMeeting(meeting.id, ada.id, later(grace));
+    vi.useRealTimers();
+
+    expect(vi.mocked(patchGoogleCalendarEvent).mock.calls[0]![0]).toMatchObject({ eventId: "evt1", recurrenceRule: "FREQ=WEEKLY;UNTIL=20260923T135959Z" });
+    expect(vi.mocked(createGoogleCalendarEvent).mock.calls[0]![0]).toMatchObject({
+      recurrenceRule: RULE,
+      startIso: new Date(at(2).getTime() + 3_600_000).toISOString(),
+      privateProperties: { daliContinuesFrom: "evt1", daliCut: at(2).toISOString() },
+    });
+    const next = await prisma.scheduledMeeting.findFirstOrThrow({ where: { continuesFromId: meeting.id } });
+    expect(next).toMatchObject({ externalEventId: "evt2", iCalUID: "evt2@google.com", googleEventOrigin: "Created" });
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).externalEventId).toBe("evt1");
+  });
+
+  it("changes nothing when Google refuses, and puts the master's rule back if the insert fails", async () => {
+    nowAt("2026-09-23T12:00:00Z");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(patchGoogleCalendarEvent).mockResolvedValue(undefined);
+    vi.mocked(createGoogleCalendarEvent).mockRejectedValue(new Error("boom"));
+    const { ada, grace, meeting } = await seed({ google: true });
+
+    const res = await updateScheduledMeeting(meeting.id, ada.id, later(grace));
+    vi.useRealTimers();
+
+    expect(res).toMatchObject({ ok: false, status: 502 });
+    expect(vi.mocked(patchGoogleCalendarEvent).mock.calls.at(-1)![0]).toMatchObject({ eventId: "evt1", recurrenceRule: RULE });
+    expect(await prisma.scheduledMeeting.count({ where: { continuesFromId: meeting.id } })).toBe(0);
+    expect((await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).recurrenceRule).toBe(RULE);
   });
 });

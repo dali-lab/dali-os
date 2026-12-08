@@ -13,6 +13,7 @@ import {
   type ReconcileWrite,
   type Snapshot,
 } from "~/calendar/lib/google-reconcile-plan";
+import type { HoldMove } from "~/rooms/lib/continuation-holds.server";
 import type { Prisma } from "~/generated/prisma/client";
 
 export type ReadStatus = { error: string | null };
@@ -33,6 +34,13 @@ export type AppliedReconcile = {
   organizerId: string;
   recurring: boolean;
   meetingId: string;
+  holdMoves: HoldMove[];
+};
+
+export type ContinuationInput = Omit<ContinuationSpec, "externalEventId" | "iCalUID" | "googleOrganizerEmail"> & {
+  externalEventId: string | null;
+  iCalUID: string | null;
+  googleOrganizerEmail: string | null;
 };
 
 export const meetingSelect = {
@@ -139,6 +147,7 @@ export async function applyGoogleReconcile(args: {
       organizerId: row.organizerId,
       recurring: Boolean(row.recurrenceRule),
       meetingId: row.id,
+      holdMoves: [],
     };
     const log = async (kind: string, before: unknown, after: unknown) => {
       out.changes.push({ kind, before, after });
@@ -182,7 +191,7 @@ export async function createContinuationRow(
   args: {
     parentId: string;
     parent: MeetingRow;
-    spec: ContinuationSpec;
+    spec: ContinuationInput;
     cut: Date;
     shiftMs: number;
     parentRule: string | null;
@@ -190,9 +199,9 @@ export async function createContinuationRow(
     fold: boolean;
     now: Date;
     actor: ActorInput;
-    overrides?: { location?: string | null; description?: string | null; roomIds?: string[] };
+    overrides?: { location?: string | null; description?: string | null; roomIds?: string[]; meetingUrl?: string | null };
   },
-): Promise<{ id: string }> {
+): Promise<{ id: string; holdMove: HoldMove | null }> {
   const { parentId, parent, spec, cut, shiftMs, now, actor } = args;
   const parentData: Prisma.ScheduledMeetingUpdateInput = {};
   if (args.parentRule) parentData.recurrenceRule = args.parentRule;
@@ -218,7 +227,7 @@ export async function createContinuationRow(
       selectedAt: spec.selectedAt,
       externalEventId: spec.externalEventId,
       iCalUID: spec.iCalUID,
-      meetingUrl: parent.meetingUrl,
+      meetingUrl: args.overrides && "meetingUrl" in args.overrides ? args.overrides.meetingUrl : parent.meetingUrl,
       videoProvider: parent.videoProvider,
       status: "Confirmed",
       recurrenceRule: spec.recurrenceRule,
@@ -252,7 +261,19 @@ export async function createContinuationRow(
     recurring: true,
     projectId: parent.projectId,
   });
-  return created;
+  const holdMove: HoldMove | null =
+    parent.externalEventId && spec.externalEventId && parent.externalEventId !== spec.externalEventId
+      ? {
+          sourceEventId: parent.externalEventId,
+          continuationEventId: spec.externalEventId,
+          cut,
+          start: spec.selectedAt,
+          end: new Date(spec.selectedAt.getTime() + spec.durationMinutes * 60_000),
+          recurrenceRule: spec.recurrenceRule,
+          title: spec.title,
+        }
+      : null;
+  return { id: created.id, holdMove };
 }
 
 type Ctx = {
@@ -383,6 +404,7 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
         for (const [ext, id] of c.rowIds) if (id === parentId) c.rowIds.delete(ext);
         c.rowIds.set(spec.externalEventId, created.id);
       }
+      if (created.holdMove) c.out.holdMoves.push(created.holdMove);
       await c.log(
         write.kind,
         { parentId, recurrenceRule: parent.recurrenceRule, externalEventId: parent.externalEventId },
@@ -390,6 +412,36 @@ async function applyWrite(tx: EventTx, row: MeetingRow, write: ReconcileWrite, c
       );
       c.out.changedShares.push(parentId, created.id);
       if (transferred) c.out.seriesMoved = { start: spec.selectedAt, end: new Date(spec.selectedAt.getTime() + spec.durationMinutes * 60_000) };
+      return true;
+    }
+    case "fold": {
+      const child = await tx.scheduledMeeting.findUnique({
+        where: { id: write.childId },
+        select: { id: true, status: true, continuesFromId: true, externalEventId: true },
+      });
+      if (!child || child.status === "Cancelled" || child.continuesFromId !== meetingId) return false;
+      if ((await tx.scheduledMeeting.count({ where: { continuesFromId: child.id, status: { not: "Cancelled" } } })) > 0) return false;
+      await tx.$queryRaw`SELECT "id" FROM "ScheduledMeeting" WHERE "id" = ${child.id} FOR UPDATE`;
+      await rekeyOccurrences(child.id, { kind: "move", toMeetingId: meetingId, fromKey: new Date(0), shiftMs: write.unshiftMs }, tx);
+      await tx.scheduledMeeting.update({ where: { id: meetingId }, data: { recurrenceRule: write.parentRule } });
+      await tx.scheduledMeeting.update({ where: { id: child.id }, data: { status: "Cancelled", cancelReason: "Folded" } });
+      if (child.externalEventId && row.externalEventId && child.externalEventId !== row.externalEventId) {
+        c.out.holdMoves.push({
+          sourceEventId: child.externalEventId,
+          continuationEventId: row.externalEventId,
+          cut: new Date(0),
+          start: write.start,
+          end: write.end,
+          recurrenceRule: write.parentRule,
+          title: row.title,
+        });
+      }
+      await c.log(
+        "fold",
+        { childId: child.id, parentRule: row.recurrenceRule },
+        { childId: child.id, parentRule: write.parentRule, unshiftMs: write.unshiftMs },
+      );
+      c.out.changedShares.push(meetingId, child.id);
       return true;
     }
     case "guests": {

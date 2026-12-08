@@ -8,6 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 const confirm = vi.fn();
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 
+const { STOP_TRACKING_DESCRIPTION } = await import("~/calendar/lib/stop-tracking");
 const { attendanceCancelBody, attendanceCancelCopy, useCancelAttendanceEvent } = await import(
   "~/calendar/lib/attendance-cancel"
 );
@@ -22,19 +23,19 @@ const event = {
 let container: HTMLDivElement;
 let root: Root | undefined;
 const submit = vi.fn();
-let cancel: () => Promise<void>;
+let cancel: (opts?: { stopTracking?: boolean }) => Promise<void>;
 
 function Harness({ e }: { e: typeof event }) {
   cancel = useCancelAttendanceEvent(e, { submit } as never);
   return null;
 }
 
-async function run(e = event) {
+async function run(e = event, opts?: { stopTracking?: boolean }) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => root!.render(createElement(Harness, { e })));
-  await act(async () => cancel());
+  await act(async () => cancel(opts));
 }
 
 const show = (node: ReactNode) => {
@@ -88,6 +89,26 @@ describe("attendanceCancelBody", () => {
       scope: "this",
       occurrenceStart: "x",
     });
+  });
+});
+
+describe("stopping tracking from the cancel hook", () => {
+  it("asks with the popover's Stop tracking copy, skips the notes lookup and posts the stop flag", async () => {
+    await run({ ...event, recurring: true }, { stopTracking: true });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(confirm.mock.calls[0]![0]).toMatchObject({
+      title: 'Stop tracking "Onboarding check-in"?',
+      description: STOP_TRACKING_DESCRIPTION,
+      confirmLabel: "Stop tracking",
+    });
+    expect(submit).toHaveBeenCalledWith(
+      { stopTracking: true },
+      { method: "post", action: "/api/scheduled-meetings/m1/cancel", encType: "application/json" },
+    );
+  });
+
+  it("builds the stop body whatever the repeat", () => {
+    expect(attendanceCancelBody({ recurring: false, occurrenceStart: "x", stopTracking: true })).toEqual({ stopTracking: true });
   });
 });
 
