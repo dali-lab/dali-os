@@ -24,8 +24,10 @@ import {
 } from "~/projects/lib/term-forms-copy";
 import type { TermFormRow } from "~/projects/lib/term-forms.server";
 import type { SlotBoardLoad } from "~/projects/lib/slot-board-page.server";
-import type { ReuseSource, MissingPerson } from "~/projects/lib/term-forms-ui.server";
+import type { ReuseSource, MissingPerson, BidIntentView } from "~/projects/lib/term-forms-ui.server";
+import { defaultIntentFilter, type IntentFilter } from "~/projects/lib/bid-intent";
 import { MissingList } from "./MissingList";
+import { emptyIntentGroup, filterByIntent, IntentGroupBar, OddBidders, OtherBidFormsDialog } from "./BidIntent";
 import { OpenDialog, RemindDialog } from "./TermFormDialogs";
 import { TermPicker, type PickerData } from "./TermPicker";
 
@@ -37,15 +39,20 @@ export type TermFormPageData = {
   board: SlotBoardLoad | null;
   formMeta: { lastRemindedAt: string | null } | null;
   missing: MissingPerson[];
+  /** Project bids only: intent and other bid forms for the term. */
+  bids?: (BidIntentView & { formOptions: { id: string; name: string }[] }) | null;
   reuse: ReuseSource | null;
   forms: { id: string; name: string; published: boolean }[];
 };
 
-type DialogName = "open" | "reopen" | "remind" | null;
+type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | null;
 type View = "responded" | "missing";
 
 export function TermFormPage({ data }: { data: TermFormPageData }) {
   const { slot, row, picker, canManage, board, missing, reuse, forms } = data;
+  const bids = data.bids ?? null;
+  const [intentGroup, setIntentGroup] = useState<IntentFilter>(defaultIntentFilter(!!bids?.hasIntent));
+  const shownMissing = bids?.hasIntent ? filterByIntent(missing, intentGroup) : missing;
   const config = TERM_SLOT_CONFIG[slot];
   const [params, setParams] = useSearchParams();
   const revalidator = useRevalidator();
@@ -141,6 +148,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
       {binding && (
         <PageBarMenuItems>
           <Menu.LinkItem to={`/forms/edit/${binding.formId}`}>Open the form</Menu.LinkItem>
+          {bids && canManage && <Menu.Item onSelect={() => setDialog("other-bid-forms")}>Other bid forms</Menu.Item>}
         </PageBarMenuItems>
       )}
 
@@ -149,6 +157,11 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
         <Pill tone={chip.tone} size="sm">{chip.label}</Pill>
         {binding && (
           <span className="text-sm text-os-grey">{pageSubtitle(row, formName)}</span>
+        )}
+        {bids && bids.otherBidForms.length > 0 && (
+          <span className="text-sm text-os-grey">
+            Also counting {bids.otherBidForms.map((f) => f.name).join(", ")}
+          </span>
         )}
       </div>
 
@@ -215,13 +228,19 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
             />
           )}
           {view === "missing" && config.hasMissing ? (
-            <MissingList
-              people={missing}
-              canManage={canManage}
-              remindDisabledReason={remindBlocked}
-              onRemind={() => setDialog("remind")}
-              onAddResponse={() => setAdding(true)}
-            />
+            <>
+              {bids?.hasIntent && <IntentGroupBar people={missing} value={intentGroup} onChange={setIntentGroup} />}
+              <MissingList
+                people={shownMissing}
+                canManage={canManage}
+                remindDisabledReason={remindBlocked}
+                onRemind={() => setDialog("remind")}
+                onAddResponse={() => setAdding(true)}
+                emptyLabel={bids?.hasIntent ? emptyIntentGroup(intentGroup) : undefined}
+                showIntent={!!bids?.hasIntent && intentGroup === "all"}
+              />
+              {bids && <OddBidders people={bids.oddBidders} />}
+            </>
           ) : (
             <StaffingBoardPage
               data={board}
@@ -272,7 +291,17 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           closesAt={binding.closesAt}
           published={binding.published}
           lastRemindedAt={data.formMeta?.lastRemindedAt ?? null}
-          names={missing.map((m) => m.name)}
+          names={shownMissing.map((m) => m.name)}
+          intentGroup={bids?.hasIntent ? intentGroup : undefined}
+          onClose={() => setDialog(null)}
+          onDone={done}
+        />
+      )}
+      {dialog === "other-bid-forms" && term && bids && binding && (
+        <OtherBidFormsDialog
+          termId={term.id}
+          current={binding.otherBidFormIds}
+          options={bids.formOptions}
           onClose={() => setDialog(null)}
           onDone={done}
         />
