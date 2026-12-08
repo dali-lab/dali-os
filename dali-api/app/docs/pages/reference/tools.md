@@ -1616,7 +1616,7 @@ List imported statement charges on a card, newest first. state 'needs_receipt' i
 
 ### `list_ce_compliance`
 
-List per-member CE credit compliance for a term. Returns every current lab member with their credit count and whether they meet the ≥1 credit minimum. Full-time staff are excluded (they are exempt). Core only. Pass page.nextCursor as cursor to read the next page of members until page.hasMore is false. compliantCount and nonCompliantCount cover the whole roster, not just the page.
+List per-member CE credit compliance for a term. Returns every lab member on that term's roster with their credit count, whether they have a credit (a workshop or miniseries session, or an admin grant), whether they submitted a reflection, and their state (auto, override, marked_incomplete, reflection_due, credit_due). compliant means CE is complete. Full-time staff are excluded (they are exempt). Core only. Pass page.nextCursor as cursor to read the next page of members until page.hasMore is false. compliantCount and nonCompliantCount cover the whole roster, not just the page.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -4169,7 +4169,7 @@ Core-only. Email the people who still need to sign an agreement binding. Limited
 
 ### `remind_ce_noncompliant`
 
-Send an in-app (and email per preference) reminder to every lab member who hasn't yet earned a CE credit for the specified term. Returns the number of members reminded. Core only.
+Send an in-app (and email per preference) reminder to every lab member who hasn't finished CE credit for the specified term, naming the step each one is missing (attend a session or write a reflection). Returns the number of members reminded. Core only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members

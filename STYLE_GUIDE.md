@@ -10,16 +10,16 @@ A visual version for designers is `STYLE_GUIDE.html` at the repo root (open it i
 
 Where it lives:
 
-| File | What it holds |
-|---|---|
-| `dali-api/app/app.css` | The tokens (`--color-os-*`, `--radius-os-*`, `--font-os`), the light-mode palette, the accent, and the `.os-*` component rules |
-| `dali-api/app/components/os-chrome.ts` | `useOsChrome()`, the page dress as class strings, and `modalCardClass(size)` |
-| `dali-api/app/components/os-page.tsx` | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel` |
-| `dali-api/app/components/ui/floating/styles.ts` | Popover, menu, select and filter-pill dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`, `OS_FILTER_PILL_CLASS`) |
-| `dali-api/app/components/LayoutOS.tsx` | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent |
-| `dali-api/app/components/shell/` | `Rail`, `PageBar` (+ `page-bar-slot.tsx`), `AreaTile`, `RailEdgeHandle`, `rail-model.ts` |
-| `dali-api/app/lib/nav-areas.ts` | The nav sections and their area tones (`AREA_TONES`, `areaTint`, `areaInk`) |
-| `dali-api/app/components/ui/` | Shared primitives: `Button`, `IconButton`, `SearchInput`, `Checkbox`, `Radio`, `Toggle`, `DateField`, `TimeField`, `Segmented`, `dialog`, `toast`, `floating/*` |
+| File                                            | What it holds                                                                                                                                                   |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dali-api/app/app.css`                          | The tokens (`--color-os-*`, `--radius-os-*`, `--font-os`), the light-mode palette, the accent, and the `.os-*` component rules                                  |
+| `dali-api/app/components/os-chrome.ts`          | `useOsChrome()`, the page dress as class strings, and `modalCardClass(size)`                                                                                    |
+| `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel`                                             |
+| `dali-api/app/components/ui/floating/styles.ts` | Popover, menu, select and filter-pill dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`, `OS_FILTER_PILL_CLASS`)                                                      |
+| `dali-api/app/components/LayoutOS.tsx`          | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent                                                                            |
+| `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`), `AreaTile`, `RailEdgeHandle`, `rail-model.ts`                                                                        |
+| `dali-api/app/lib/nav-areas.ts`                 | The nav sections and their area tones (`AREA_TONES`, `areaTint`, `areaInk`)                                                                                     |
+| `dali-api/app/components/ui/`                   | Shared primitives: `Button`, `IconButton`, `SearchInput`, `Checkbox`, `Radio`, `Toggle`, `DateField`, `TimeField`, `Segmented`, `dialog`, `toast`, `floating/*` |
 
 `app.css` states each value once. The only `html:root` rules left are the
 utility patches at the end of the file (§2.3, §3); a test
@@ -70,13 +70,13 @@ and a card is a quiet cool step **darker** than it.
 
 ### 2.2 Ink and accent
 
-| Token | Light | Dark | Use |
-|---|---|---|---|
-| `os-fg` | `#13293a` | `#ffffff` | Primary text (navy in light) |
-| `os-grey` | `#4d5c69` | `#bababa` | Secondary text, labels, icons |
-| `os-muted` | `#78899a` | `#6a6a73` | Tertiary text, placeholders |
-| `os-green` | `#0f7a4d` | `#9fe0a8` | Success, active |
-| `os-amber` | `#8f5400` | `#f2b84b` | Warning, in progress |
+| Token             | Light     | Dark      | Use                                 |
+| ----------------- | --------- | --------- | ----------------------------------- |
+| `os-fg`           | `#13293a` | `#ffffff` | Primary text (navy in light)        |
+| `os-grey`         | `#4d5c69` | `#bababa` | Secondary text, labels, icons       |
+| `os-muted`        | `#78899a` | `#6a6a73` | Tertiary text, placeholders         |
+| `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
+| `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive |
 
 **The accent has two halves**, both keyed on the page's section. `LayoutOS`
@@ -84,10 +84,10 @@ sets `--mode-accent` (the area's tint) and `--mode-accent-ink` (its ink) from
 the page's own area, or from the rail's selected section on the shared pages
 (calendar, email, drive). Modeless pages (home) fall back to Lab blue.
 
-| Token | Value inside the shell | Use |
-|---|---|---|
-| `--color-os-accent` (`bg-os-accent`) | The area tint mixed 70% over white, in both modes | Fills: primary buttons, the pressed edit toggle, checked controls |
-| `--os-accent-ink` | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, focus, thin selection washes |
+| Token                                | Value inside the shell                                                        | Use                                                               |
+| ------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `--color-os-accent` (`bg-os-accent`) | The area tint mixed 70% over white, in both modes                             | Fills: primary buttons, the pressed edit toggle, checked controls |
+| `--os-accent-ink`                    | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, focus, thin selection washes                       |
 
 The fill is pastel in both modes, so a label on it is never `os-bg`: primary
 buttons print a near-black warmed by the area's hue. Pages outside the shell
@@ -150,14 +150,14 @@ Each nav section carries a two-half tone in `AREA_TONES`
 (`app/lib/nav-areas.ts`): a pale **tint** that reads on the dark nav, and a
 deep **ink** for light mode.
 
-| Area | Tint (dark) | Ink (light) |
-|---|---|---|
-| Projects | `#8FB6F2` | `#2F5FB5` |
-| Community | `#80D5CD` | `#0f6e7d` |
-| Education | `#FFD461` | `#8F6500` |
-| Hiring | `#C9B2F5` | `#6B4AC2` |
-| Core | `#FF8B81` | `#C13D33` |
-| Admin | `#9FB8D1` | `#46637F` |
+| Area      | Tint (dark) | Ink (light) |
+| --------- | ----------- | ----------- |
+| Projects  | `#8FB6F2`   | `#2F5FB5`   |
+| Community | `#80D5CD`   | `#0f6e7d`   |
+| Education | `#FFD461`   | `#8F6500`   |
+| Hiring    | `#C9B2F5`   | `#6B4AC2`   |
+| Core      | `#FF8B81`   | `#C13D33`   |
+| Admin     | `#9FB8D1`   | `#46637F`   |
 
 The shell sets both halves inline (`--area-tint` / `--area-ink`) and `app.css`
 resolves `--area` per mode, so anything inside the shell colors from
@@ -182,16 +182,16 @@ wordmark also uses Plus Jakarta Sans.
 
 Sizes below are rendered pixels at the 15px root.
 
-| Role | Class | Size / weight |
-|---|---|---|
-| Page title | `chrome.pageTitle` | `text-2xl` (22.5px), bold, Mulish |
-| Section title | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face |
-| Modal title | `.os-modal-title` | 20px, medium |
-| Panel eyebrow | `chrome.heading` | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
-| Section header in a dialog | `.os-section-header` | 12px, bold, uppercase |
-| Field caption | `.os-field-label` | 14px, semibold, sentence case, grey |
-| Body | `chrome.bodyText` | `text-sm` (13px), grey |
-| Controls, buttons, menus | | 13px (12px for `--sm`) |
+| Role                       | Class                 | Size / weight                                           |
+| -------------------------- | --------------------- | ------------------------------------------------------- |
+| Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish                       |
+| Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
+| Modal title                | `.os-modal-title`     | 20px, medium                                            |
+| Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
+| Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
+| Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey                     |
+| Body                       | `chrome.bodyText`     | `text-sm` (13px), grey                                  |
+| Controls, buttons, menus   |                       | 13px (12px for `--sm`)                                  |
 
 A section title and a panel eyebrow are different jobs: content pages title
 their sections, settings panels label theirs with the eyebrow.
@@ -204,14 +204,14 @@ section title above; use the `chrome` strings in new code.
 
 ## 4. Shape and spacing
 
-| Token | Value | Use |
-|---|---|---|
-| `rounded-os-card` | 12px | Cards, panels, dialogs, popovers and menus (`OS_SURFACE_CLASS`) |
-| `rounded-os-item` | 8px | Nested wells, icon buttons |
-| `rounded-lg` / 8px | 8px | Buttons, fields, item rows, filter pills, rail rows, page-bar buttons |
-| 10px | 10px | The island's track |
-| 6px | 6px | Type badges, label chips |
-| `rounded-full` | pill | Status pills, avatars, toggles, count badges |
+| Token              | Value | Use                                                                   |
+| ------------------ | ----- | --------------------------------------------------------------------- |
+| `rounded-os-card`  | 12px  | Cards, panels, dialogs, popovers and menus (`OS_SURFACE_CLASS`)       |
+| `rounded-os-item`  | 8px   | Nested wells, icon buttons                                            |
+| `rounded-lg` / 8px | 8px   | Buttons, fields, item rows, filter pills, rail rows, page-bar buttons |
+| 10px               | 10px  | The island's track                                                    |
+| 6px                | 6px   | Type badges, label chips                                              |
+| `rounded-full`     | pill  | Status pills, avatars, toggles, count badges                          |
 
 Padding: panels `p-5` (`chrome.panelPad`), smaller cards `p-4`
 (`chrome.cardPad`), dialogs 20px (built into `.os-modal-card`). Fields sit 20px
@@ -226,17 +226,17 @@ Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
 `Z` in `ui/z.ts` holds the stacking classes. Use it for anything that floats
 above the page instead of typing a `z-[NN]` value.
 
-| Key | Class | Use |
-|---|---|---|
-| `Z.sticky` | `z-10` | Sticky headers and in-flow lifts |
-| `Z.chrome` | `z-30` | Page chrome |
-| `Z.chromeTop` | `z-40` | Chrome that sits over other chrome |
-| `Z.takeover` | `z-[45]` | Full-screen editors that cover the shell |
-| `Z.takeoverTop` | `z-[46]` | A full-screen view opened over a takeover |
-| `Z.modal` | `z-50` | `Modal`, `Drawer`, toasts |
-| `Z.popover` | `z-[60]` | Floating panels (`OS_PANEL_CLASS`), date and time pickers, dialogs opened from a popover |
-| `Z.tooltip` | `z-[70]` | Tooltips and pickers that must clear a dialog |
-| `Z.top` | `z-[100]` | Navigation progress, the screenshot selector, lightboxes |
+| Key             | Class     | Use                                                                                      |
+| --------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `Z.sticky`      | `z-10`    | Sticky headers and in-flow lifts                                                         |
+| `Z.chrome`      | `z-30`    | Page chrome                                                                              |
+| `Z.chromeTop`   | `z-40`    | Chrome that sits over other chrome                                                       |
+| `Z.takeover`    | `z-[45]`  | Full-screen editors that cover the shell                                                 |
+| `Z.takeoverTop` | `z-[46]`  | A full-screen view opened over a takeover                                                |
+| `Z.modal`       | `z-50`    | `Modal`, `Drawer`, toasts                                                                |
+| `Z.popover`     | `z-[60]`  | Floating panels (`OS_PANEL_CLASS`), date and time pickers, dialogs opened from a popover |
+| `Z.tooltip`     | `z-[70]`  | Tooltips and pickers that must clear a dialog                                            |
+| `Z.top`         | `z-[100]` | Navigation progress, the screenshot selector, lightboxes                                 |
 
 ---
 
@@ -424,10 +424,11 @@ UI confirms first, with `tone: "destructive"`.** That covers deletes, removals
 from a roster or group, revoking a pass/session/invite, discarding unsaved or
 in-progress work, and clearing a configured binding.
 
-  Destructive tone is also right where an action can't be walked back and the
-  consequence lands outside the lab — exposing a document or project to the
-  public internet, putting an agreement in force, releasing a hiring decision.
-  Nothing is deleted, but the red button and the focus-on-Cancel are the point.
+Destructive tone is also right where an action can't be walked back and the
+consequence lands outside the lab — exposing a document or project to the
+public internet, putting an agreement in force, releasing a hiring decision.
+Nothing is deleted, but the red button and the focus-on-Cancel are the point.
+
 - Reversible state moves use the **default** tone: a status change, moving an
   item, unlink-and-relink, and archive **where an unarchive exists** (a room
   archives reversibly, so it's default; an agreement doesn't, so it's

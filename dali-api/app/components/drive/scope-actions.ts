@@ -270,18 +270,12 @@ export function makeScopeActions({
       });
       return createdPage(res);
     }
-    const shared = kind === "lab" || kind === "core";
-    const url = shared ? "/api/lab-documents" : `/api/projects/${scope.id}/documents`;
+    const url = kind === "lab" || kind === "core" ? "/api/lab-documents" : `/api/projects/${scope.id}/documents`;
     const res = await fetch(url, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title,
-        kind: pageKind,
-        ...(parentPageId ? { parentPageId } : {}),
-        ...(kind === "core" ? { space: "Core" } : {}),
-      }),
+      body: JSON.stringify({ title, kind: pageKind, ...(parentPageId ? { parentPageId } : {}) }),
     });
     return createdPage(res);
   }

@@ -872,6 +872,16 @@ export const prisma = {
     deleteMany: vi.fn(),
     count: vi.fn().mockResolvedValue(0),
     groupBy: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+  },
+  cEReflection: {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+  },
+  cETermOverride: {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+    deleteMany: vi.fn(),
   },
   projectTerm: {
     findMany: vi.fn().mockResolvedValue([]),

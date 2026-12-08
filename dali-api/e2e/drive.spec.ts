@@ -532,6 +532,7 @@ test.describe('Drive loads one drive at a time', () => {
   });
 
   test('(Q) The drive list loads no contents; opening a drive fetches only that drive', async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('dali_drive_view', 'columns'));
     const scopeRequests: string[] = [];
     page.on('request', (req) => {
       if (req.url().includes('/api/drive/scope')) scopeRequests.push(new URL(req.url()).searchParams.get('scope') ?? '');
@@ -543,12 +544,12 @@ test.describe('Drive loads one drive at a time', () => {
     expect(scopeRequests).toEqual([]);
 
     await page.getByTestId('drive-scope-lab').dblclick();
-    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
     await expect.poll(() => scopeRequests).toEqual(['lab']);
 
     await page.getByTestId('drive-title-root').click();
     await page.getByTestId('drive-scope-lab').dblclick();
-    await expect(page.getByTestId('drive-new-menu-lab')).toBeVisible();
+    await expect(page.getByTestId('drive-col-1')).toBeVisible();
     expect(scopeRequests).toEqual(['lab']);
   });
 
@@ -643,7 +644,7 @@ test.describe('Drive spaces (flag on)', () => {
   test('(S6) Home has search with filters, and personal sections only', async ({ page }) => {
     await page.goto('/drive');
     await expect(page.getByTestId('home-search')).toBeVisible();
-    await expect(page.getByTestId('home-filters').locator('button')).toHaveCount(4);
+    await expect(page.getByTestId('home-filters').getByRole('combobox')).toHaveCount(4);
     await expect(page.getByTestId('home-recents')).toBeVisible();
     await expect(page.getByTestId('home-starred')).toBeVisible();
   });
@@ -654,7 +655,7 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page).toHaveURL(/scope=past/);
     await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
     await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
-    await expect(page.getByTestId('past-filters').locator('button')).toHaveCount(3);
+    await expect(page.getByTestId('past-filters').getByRole('combobox')).toHaveCount(3);
   });
 
   test('Trash opens from the column', async ({ page }) => {
