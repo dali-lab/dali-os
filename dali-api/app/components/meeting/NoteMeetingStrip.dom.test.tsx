@@ -94,10 +94,12 @@ describe("NoteAttendanceButton", () => {
 });
 
 describe("NoteRecordButton", () => {
-  it("offers Record as an icon button that opens the start sheet", async () => {
+  it("offers Record as a microphone icon button that opens the start sheet", async () => {
     const rec = fakeRec();
     await mountNode(createElement(NoteRecordButton, { rec: rec as never }));
     expect(container.querySelector("[data-testid=start-sheet]")).not.toBeNull();
+    expect(byLabel("Record")!.querySelector("svg.lucide-mic")).not.toBeNull();
+    expect(byLabel("Record")!.querySelector(".bg-os-red")).toBeNull();
     await act(async () => byLabel("Record")!.click());
     expect(rec.setOpen).toHaveBeenCalledWith(true);
   });

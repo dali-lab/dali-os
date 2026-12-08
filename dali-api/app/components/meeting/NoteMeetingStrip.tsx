@@ -50,7 +50,7 @@ export function NoteRecordButton({ rec }: { rec: UseMeetingRecording | null }) {
       {recorder.phase === "before" && (
         <Tooltip content="Record">
           <button type="button" onClick={recorder.onRecord} aria-label="Record" className={PAGE_BAR_BUTTON}>
-            <span aria-hidden className="h-2.5 w-2.5 rounded-full bg-os-red" />
+            <Mic className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </Tooltip>
       )}
