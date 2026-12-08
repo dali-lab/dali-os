@@ -311,7 +311,7 @@ function scriptedSay(
 ): string {
   const doneLine = doneOverride ?? asked.done;
   const next = nextQuestField(profile);
-  if (next) return `${doneLine}  ${renderQuestion(next, ctx)}`;
+  if (next) return `${doneLine}  ${renderQuestion(next, ctx, profile)}`;
   return TIM_WRAP_UP;
 }
 
@@ -480,7 +480,7 @@ export async function acceptQuest(userId: string) {
   const first = nextQuestField(profile);
   const messages: ChatMessage[] = [
     { from: "tim", text: GREETING },
-    ...(first ? [{ from: "tim" as const, text: renderQuestion(first, ctx) }] : []),
+    ...(first ? [{ from: "tim" as const, text: renderQuestion(first, ctx, profile) }] : []),
   ];
   await saveMessages(userId, messages);
   return { profile, percent, messages };

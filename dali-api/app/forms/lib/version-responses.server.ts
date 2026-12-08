@@ -6,7 +6,7 @@ import {
   buildResponseGrid,
   type FormAnswerRow,
 } from "~/forms/lib/answer-rows.server";
-import { RESPONSE_LOCK_SELECT, responseDeletePlan } from "~/forms/lib/response-lock";
+import { RESPONSE_LOCK_SELECT, responseDeletePlan, responseEditBlocked } from "~/forms/lib/response-lock";
 import type { Question } from "~/types";
 import { filterableQuestions, type AnswerFilter } from "~/forms/lib/answer-filters";
 import {
@@ -97,6 +97,7 @@ export type ResponseRow = {
   createdAt: string;
   edited: boolean;
   deleteBlocked: string | null;
+  editBlocked: string | null;
   deleteEffects: string[];
   name: string;
   email: string | null;
@@ -209,6 +210,7 @@ export async function loadVersionResponses(
       createdAt: s.createdAt.toISOString(),
       edited: s.updatedAt > s.createdAt,
       deleteBlocked: plan.blocked,
+      editBlocked: responseEditBlocked(s),
       deleteEffects: "effects" in plan ? plan.effects : [],
       name:
         [s.user?.firstName, s.user?.lastName].filter(Boolean).join(" ") ||

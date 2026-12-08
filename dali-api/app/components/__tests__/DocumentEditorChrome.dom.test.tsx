@@ -126,16 +126,31 @@ describe.each(["pageBar", "panel"] as const)("DocumentEditor in the %s", (chrome
 });
 
 describe("DocumentEditor page bar slots", () => {
-  it("puts the meeting strip first in the body and renders the status in the status slot", async () => {
-    await mount("pageBar", { meetingStrip: createElement("div", { "data-testid": "meeting-strip" }), updatedAt: new Date(Date.now() - 3600_000).toISOString() });
-    expect(container.querySelector("[data-testid=meeting-strip]")).not.toBeNull();
+  it("renders the status in the status slot, not the actions", async () => {
+    await mount("pageBar", { updatedAt: new Date(Date.now() - 3600_000).toISOString() });
     expect(container.querySelector("[data-testid=status]")!.textContent).not.toBe("");
     expect(container.querySelector("[data-testid=actions]")!.textContent).not.toContain("Edited");
   });
 
-  it("does not render a meeting strip outside the page bar", async () => {
-    await mount("inline", { meetingStrip: createElement("div", { "data-testid": "meeting-strip" }) });
-    expect(container.querySelector("[data-testid=meeting-strip]")).toBeNull();
+  it("puts a belowTitle node inside the article, after the title and before the body", async () => {
+    await mount("pageBar", { belowTitle: createElement("div", { "data-testid": "below-title" }) });
+    const slot = container.querySelector("[data-testid=below-title]")!;
+    const title = container.querySelector("[aria-label='Document title']")!;
+    expect(slot).not.toBeNull();
+    expect(title.compareDocumentPosition(slot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("drops the paper card for a flat meeting note and keeps it otherwise", async () => {
+    await mount("pageBar", { flat: true });
+    const flat = container.querySelector(".doc-canvas")!;
+    expect(flat.className).not.toContain("border-border");
+    expect(flat.className).not.toContain("bg-card");
+    act(() => root.unmount());
+    container.remove();
+    await mount("pageBar");
+    const card = container.querySelector(".doc-canvas")!;
+    expect(card.className).toContain("border-border");
+    expect(card.className).toContain("bg-card");
   });
 });
 

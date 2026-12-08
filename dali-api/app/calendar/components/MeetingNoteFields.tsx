@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, Search, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { ChevronLeft, Plus, Search, X } from "lucide-react";
+import { useModalSidePanel } from "~/components/ModalSidePanel";
 import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Button } from "~/components/ui/Button";
@@ -100,7 +102,6 @@ function FilingOptions({
   onChip,
   onPair,
   onSearch,
-  onNew,
 }: {
   chips: GroupChip[];
   pairChip: PairSuggestion | null;
@@ -108,7 +109,6 @@ function FilingOptions({
   onChip: (space: NoteSpace) => void;
   onPair: (menteeId: string) => void;
   onSearch: () => void;
-  onNew?: () => void;
 }) {
   return (
     <div className="space-y-2">
@@ -135,17 +135,12 @@ function FilingOptions({
         </ul>
       )}
       {error && <p className="text-xs text-destructive">{error}</p>}
+      {/* One entry point: the picker pane, whose list leads with New notebook. */}
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onSearch}>
           <Search className="h-3.5 w-3.5" aria-hidden />
-          Search notebooks
+          Pick a notebook
         </Button>
-        {onNew && (
-          <Button variant="secondary" size="sm" onClick={onNew}>
-            <Plus className="h-3.5 w-3.5" aria-hidden />
-            New notebook
-          </Button>
-        )}
       </div>
     </div>
   );
@@ -206,6 +201,23 @@ export function MeetingNoteFields({
       setFolderOpen(false);
     },
   });
+
+  // Hosted in a modal that grows a side pane (AddMeetingNoteModal): the
+  // pickers render into that pane instead of stacking their own dialogs.
+  const sidePanel = useModalSidePanel();
+  const panelOpen = Boolean(picker) || folderOpen;
+  useEffect(() => {
+    if (!sidePanel) return;
+    sidePanel.setDismiss(
+      panelOpen
+        ? () => {
+            setPicker(null);
+            setFolderOpen(false);
+          }
+        : null,
+    );
+  }, [sidePanel, panelOpen]);
+  useEffect(() => () => sidePanel?.setDismiss(null), [sidePanel]);
 
   useEffect(() => {
     if (meetingTitle.trim()) note.prefillTitle(meetingTitle.trim());
@@ -272,6 +284,24 @@ export function MeetingNoteFields({
     }
   }
 
+  // In the side-pane modal, the flow starts as the chooser: the picker pane
+  // opens on mount, before the automatic pick resolves. Only once: closing
+  // the pane without picking is the way out.
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!sidePanel || !state.enabled || place || autoOpened.current) return;
+    autoOpened.current = true;
+    openPicker(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sidePanel, state.enabled, place]);
+
+  // When the automatic pick lands while that auto-opened chooser is still up,
+  // the chooser gives way to the form. A hand-picked notebook closes the
+  // picker in its own handler.
+  useEffect(() => {
+    if (sidePanel && picker && place && state.auto) setPicker(null);
+  }, [sidePanel, picker, place, state.auto]);
+
   function openPicker(space: NoteSpace | null) {
     setPicker({
       space,
@@ -280,13 +310,17 @@ export function MeetingNoteFields({
     });
   }
 
+  const pickerVariant = sidePanel ? ("panel" as const) : ("dialog" as const);
+  const renderPickers = (nodes: ReactNode) =>
+    sidePanel ? (sidePanel.el ? createPortal(nodes, sidePanel.el) : null) : nodes;
   const pickerModal = picker && (
     <NotebookPicker
+      variant={pickerVariant}
       open
       space={picker.space && pickerSpaceOf(picker.space)}
       preloaded={preloadedFor(picker.space && pickerSpaceOf(picker.space))}
       meetingId={meetingId}
-      heading={picker.space ? `Notebooks in ${picker.space.label}` : "Add to a notebook"}
+      heading={picker.space ? `Notebooks in ${picker.space.label}` : "Choose a notebook"}
       newRow={
         canCreateNew
           ? {
@@ -308,6 +342,7 @@ export function MeetingNoteFields({
 
   const folderPicker = folderOpen && destinations.status === "ready" && (
     <FolderPicker
+      variant={pickerVariant}
       open
       heading="File the notebook in"
       confirmLabel="File here"
@@ -331,13 +366,20 @@ export function MeetingNoteFields({
       onChip={openPicker}
       onPair={pickPair}
       onSearch={() => openPicker(null)}
-      onNew={canCreateNew ? () => note.startNew(inviteSpace, meetingTitle.trim()) : undefined}
     />
   );
 
   const placeRow = place ? (
     <div className="space-y-3">
-      <div className="flex items-start gap-2 rounded-md border border-border bg-background px-3 py-2">
+      <div className="flex min-h-[42px] items-center gap-2 rounded-[10px] border border-border bg-background py-1 pl-2 pr-2">
+        <IconButton
+          label="Back to notebooks"
+          icon={ChevronLeft}
+          onClick={() => {
+            note.clearPlace();
+            openPicker(null);
+          }}
+        />
         <div className="min-w-0 flex-1 text-sm">
           <p className="truncate text-foreground">{placeLine(place)}</p>
           {state.reason && <p className="truncate text-xs text-muted-foreground">{state.reason}</p>}
@@ -398,10 +440,14 @@ export function MeetingNoteFields({
   if (surface !== "create") {
     return (
       <div className="space-y-3">
-        {surface === "edit" && <span className={labelClass}>Meeting notes</span>}
+        {surface === "edit" && <span className={labelClass}>Meeting note</span>}
         {placeRow}
-        {pickerModal}
-        {folderPicker}
+        {renderPickers(
+          <>
+            {pickerModal}
+            {folderPicker}
+          </>,
+        )}
       </div>
     );
   }
@@ -412,7 +458,7 @@ export function MeetingNoteFields({
         <Checkbox
           checked={state.enabled}
           onChange={(e) => note.setEnabled(e.target.checked)}
-          label="Meeting notes"
+          label="Meeting note"
           description="One shared note per meeting, kept in a notebook."
         />
         {state.enabled && <div className="mt-3 pl-6">{placeRow}</div>}
@@ -423,8 +469,12 @@ export function MeetingNoteFields({
         label="Whiteboard"
         description={whiteboardCopy(state.enabled, inviteSpace.label)}
       />
-      {pickerModal}
-      {folderPicker}
+      {renderPickers(
+        <>
+          {pickerModal}
+          {folderPicker}
+        </>,
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLocation, useNavigate, useNavigationType } from "react-router";
+import { ChevronLeft, ChevronRight, RotateCw } from "lucide-react";
+import { useLocation, useNavigate, useNavigationType, useRevalidator } from "react-router";
 import {
   getSnapshot,
   observeNavigation,
@@ -118,6 +118,7 @@ export function TablessHistoryNav({ tabs }: { tabs: boolean }) {
 
 function HistoryNavButtons({ tabs }: { tabs: boolean }) {
   const { backStack, forwardStack, goBack, goForward, goHistory } = useTablessHistory(tabs);
+  const revalidator = useRevalidator();
   const [historyMenu, setHistoryMenu] = useState<{
     side: "back" | "forward";
     x: number;
@@ -150,6 +151,17 @@ function HistoryNavButtons({ tabs }: { tabs: boolean }) {
 
   return (
     <div className="flex flex-shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => void revalidator.revalidate()}
+        title="Refresh"
+        aria-label="Refresh"
+        className={navBtn(true)}
+      >
+        <RotateCw
+          className={`h-4 w-4 ${revalidator.state === "loading" ? "motion-safe:animate-spin" : ""}`}
+        />
+      </button>
       <button
         type="button"
         disabled={!canBack}

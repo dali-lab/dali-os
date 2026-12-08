@@ -66,20 +66,28 @@ export function RecordingTranscript({ rec }: { rec: UseMeetingRecording }) {
           <p className="text-muted-foreground">No lines match.</p>
         ) : (
           filtered.map((l, i) => (
-            <p
+            // Who and when over what was said; each line rises in, the first
+            // few staggered so a loaded transcript opens like a list, not a block.
+            <div
               key={i}
-              ref={l === highlightedLine ? rec.highlightLineRef : undefined}
+              data-testid="transcript-line"
+              style={{ animationDelay: `${Math.min(i, 8) * 25}ms` }}
               className={cn(
-                "scroll-mt-2 rounded px-1 -mx-1",
-                l === highlightedLine ? "bg-os-accent/15 text-foreground" : "text-foreground",
+                "os-enter-rise -mx-1 rounded px-1 py-1.5 text-foreground",
+                l === highlightedLine && "bg-os-accent/15",
               )}
             >
-              <span className="mr-2 font-mono text-[11px] text-muted-foreground">{formatClock(l.at)}</span>
-              <span className="mr-1 font-medium text-muted-foreground">
-                {speakerLabelFor(l, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames)}:
-              </span>
-              {l.text}
-            </p>
+              <p
+                ref={l === highlightedLine ? rec.highlightLineRef : undefined}
+                className="flex scroll-mt-2 items-baseline gap-2 text-xs"
+              >
+                <span className="font-semibold text-foreground">
+                  {speakerLabelFor(l, rec.speakerCounts, rec.speakers, rec.roster, rec.speakerNames)}
+                </span>
+                <span className="font-mono tabular-nums text-muted-foreground">{formatClock(l.at)}</span>
+              </p>
+              <p className="mt-0.5 text-sm leading-[21px]">{l.text}</p>
+            </div>
           ))
         )}
       </div>

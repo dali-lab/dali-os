@@ -29,7 +29,7 @@ beforeEach(() => {
   });
   db.alumniChatMessage.findMany.mockResolvedValue([]);
   vi.mocked(loadQuestState).mockResolvedValue({ profile: {}, ctx: {} } as never);
-  vi.mocked(loadWorthALook).mockResolvedValue({ connect: { title: "Alumni in Boston", detail: "x" }, peers: { detail: "y" } });
+  vi.mocked(loadWorthALook).mockResolvedValue({ connect: { title: "Alumni in Boston", detail: "x" }, peers: { detail: "y", to: "/community" } });
 });
 
 const load = () => loader({ request: new Request("https://os.example/alumni/lab") } as never) as Promise<any>;

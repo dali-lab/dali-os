@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { CalendarDays, FileText, Mic, Square, UserCheck } from "lucide-react";
+import { CalendarDays, FileText, Loader2, Mic, Square, UserCheck } from "lucide-react";
 import { AreaTile } from "~/components/shell/AreaTile";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -8,10 +8,19 @@ import { formatClock } from "~/components/meeting-recorder/transcript";
 
 export type StripRecorder =
   | { phase: "before"; onRecord: () => void }
-  | { phase: "recording"; elapsedSeconds: number; onStop?: () => void }
+  | {
+      phase: "recording";
+      elapsedSeconds: number;
+      onStop?: () => void;
+      /** When set, the live chip opens the recording panel instead of stopping;
+       *  Stop lives in the panel. */
+      onToggleRail?: () => void;
+      railOpen?: boolean;
+    }
+  | { phase: "processing"; onOpen?: () => void }
   | { phase: "after"; onTranscript?: () => void; onEnhance?: () => void };
 
-export type StripAttendance = { label: string; onClick?: () => void; to?: string };
+export type StripAttendance = { label: string; onClick?: () => void; to?: string; active?: boolean };
 
 const BTN = "h-[38px] rounded-lg px-3.5";
 
@@ -69,7 +78,16 @@ export function MeetingStrip({
               {attendanceContent}
             </Link>
           ) : (
-            <button type="button" onClick={attendance.onClick} className={secondary}>
+            <button
+              type="button"
+              onClick={attendance.onClick}
+              aria-pressed={attendance.active}
+              className={cn(
+                secondary,
+                attendance.active &&
+                  "border-[var(--area)] bg-[color-mix(in_srgb,var(--area)_12%,var(--color-os-card))]",
+              )}
+            >
               {attendanceContent}
             </button>
           ))}
@@ -79,21 +97,44 @@ export function MeetingStrip({
             <span>Record</span>
           </button>
         )}
-        {recorder?.phase === "recording" && (
-          <button
-            type="button"
-            onClick={recorder.onStop}
-            disabled={!recorder.onStop}
-            className={cn(
-              "inline-flex items-center justify-center gap-2 border border-os-red bg-os-red text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-70",
-              BTN,
-            )}
-          >
-            <Square aria-hidden className="h-3 w-3 fill-current" />
-            <span>Stop recording</span>
-            <span data-testid="meeting-strip-timer" className="tabular-nums">
-              {formatClock(recorder.elapsedSeconds)}
-            </span>
+        {recorder?.phase === "recording" &&
+          (recorder.onToggleRail ? (
+            <button
+              type="button"
+              onClick={recorder.onToggleRail}
+              aria-pressed={recorder.railOpen}
+              className={cn(
+                "inline-flex items-center justify-center gap-2 border border-[color-mix(in_srgb,var(--color-os-red)_55%,transparent)] bg-[color-mix(in_srgb,var(--color-os-red)_14%,transparent)] text-sm font-semibold text-os-red transition-colors hover:bg-[color-mix(in_srgb,var(--color-os-red)_22%,transparent)]",
+                BTN,
+              )}
+            >
+              <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-os-red motion-reduce:animate-none" />
+              <span className="sr-only">Recording</span>
+              <span data-testid="meeting-strip-timer" className="tabular-nums">
+                {formatClock(recorder.elapsedSeconds)}
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={recorder.onStop}
+              disabled={!recorder.onStop}
+              className={cn(
+                "inline-flex items-center justify-center gap-2 border border-os-red bg-os-red text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-70",
+                BTN,
+              )}
+            >
+              <Square aria-hidden className="h-3 w-3 fill-current" />
+              <span>Stop recording</span>
+              <span data-testid="meeting-strip-timer" className="tabular-nums">
+                {formatClock(recorder.elapsedSeconds)}
+              </span>
+            </button>
+          ))}
+        {recorder?.phase === "processing" && (
+          <button type="button" onClick={recorder.onOpen} disabled={!recorder.onOpen} className={secondary}>
+            <Loader2 aria-hidden className="h-4 w-4 animate-spin text-os-grey motion-reduce:animate-none" />
+            <span>Transcribing</span>
           </button>
         )}
         {recorder?.phase === "after" && (
