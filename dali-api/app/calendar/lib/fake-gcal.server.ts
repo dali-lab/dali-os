@@ -271,3 +271,12 @@ export function fakeEventPages(calendarId: string, params: URLSearchParams): Fak
     )
     .sort((a, b) => startMs(a) - startMs(b));
 }
+
+/** One fake event by its id, for the single-event reads (events.get) the
+ *  track-event path makes. The date inside the id names its generation day. */
+export function fakeEventById(calendarId: string, eventId: string): FakeGoogleEvent | null {
+  const m = eventId.match(/^fake-\d+-(\d{4})-(\d{2})-(\d{2})-/);
+  if (!m) return null;
+  const day = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return eventsForDay(calendarId, day).find((e) => e.id === eventId) ?? null;
+}

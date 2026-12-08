@@ -149,11 +149,11 @@ export function projectsLine(names: readonly string[]): string {
 
 export type WorthALookItem = { tileId: string; title: string; detail: string; to: string };
 
-export function worthALookItems(w: { connect: { title: string; detail: string }; peers: { detail: string } }): WorthALookItem[] {
+export function worthALookItems(w: { connect: { title: string; detail: string }; peers: { detail: string; to?: string } }): WorthALookItem[] {
   return [
     { tileId: "t8", title: "Opportunities", detail: "Jobs and internships shared by the DALI community", to: "/community/opportunities" },
     { tileId: "t14", title: w.connect.title, detail: w.connect.detail, to: "/community" },
-    { tileId: "t16", title: "Similar alumni", detail: w.peers.detail, to: "/community" },
+    { tileId: "t16", title: "Similar alumni", detail: w.peers.detail, to: w.peers.to ?? "/community" },
   ];
 }
 
@@ -227,6 +227,8 @@ export function normalizeLinkedinUrl(raw: string): string | null {
 }
 
 export const LINKEDIN_SHAPE_HINT = "Use a LinkedIn profile link like linkedin.com/in/your-name.";
+
+export const BIRTHDAY_INVALID_HINT = "That date doesn't exist. Birthdays use MM/DD/YYYY.";
 
 export const DIETARY_OPTIONS = ["None", "Vegetarian", "Vegan", "Gluten-free"] as const;
 

@@ -39,7 +39,7 @@ export function LabSceneView({
   userId: string;
   chatLog: { from: "tim" | "you"; text: string }[];
   next?: string | null;
-  worthALook?: { connect: { title: string; detail: string }; peers: { detail: string } } | null;
+  worthALook?: { connect: { title: string; detail: string }; peers: { detail: string; to?: string } } | null;
 }) {
   const pixelNavigate = usePixelNavigate();
   const worthItems: WorthALookItem[] = worthALook ? worthALookItems(worthALook) : [];

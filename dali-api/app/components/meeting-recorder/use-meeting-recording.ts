@@ -282,9 +282,6 @@ export function useMeetingRecording({
   useEffect(() => {
     if (autoOpen) setOpen(true);
   }, [autoOpen]);
-  useEffect(() => {
-    if (phase === "processing") setOpen(false);
-  }, [phase]);
   // `?transcript=<id>` opens an existing recording's Done view read-only for
   // anyone who can view the note (the GET route widens for them), even a
   // viewer this component otherwise wouldn't render anything for.
@@ -1015,6 +1012,27 @@ export function useMeetingRecording({
     setPhase("review");
   }
 
+  // Stop in the dock and panel means "I'm done": stop capturing, then go
+  // straight to transcribing. Pause is the plain stop above, which leaves the
+  // recording resumable (the review phase).
+  const finishAfterStop = useRef(false);
+  async function stopAndTranscribe() {
+    if (phase === "review") return finishAndTranscribe();
+    finishAfterStop.current = true;
+    await stop();
+  }
+  useEffect(() => {
+    if (phase === "review" && finishAfterStop.current) {
+      finishAfterStop.current = false;
+      void finishAndTranscribe();
+    } else if (phase !== "stopping") {
+      finishAfterStop.current = false;
+    }
+    // finishAndTranscribe is recreated each render and reads current state;
+    // only the phase moving to review should trigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
+
   async function finishAndTranscribe() {
     if (!recordingId) return;
     setBusy(true);
@@ -1547,6 +1565,7 @@ export function useMeetingRecording({
     startDesktop,
     startBrowser,
     stop,
+    stopAndTranscribe,
     finishAndTranscribe,
     retryProcessing,
     resume,

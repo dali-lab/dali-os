@@ -1,10 +1,13 @@
 import { Users } from "lucide-react";
+import { Tooltip } from "~/components/ui/floating";
+import { PAGE_BAR_BUTTON } from "~/components/shell/PageBar";
 
 export function PageBarShareButton({ onClick }: { onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label="Share" className="os-edit-btn os-edit-btn--strong h-8">
-      <Users className="h-4 w-4" />
-      <span className="hidden sm:inline">Share</span>
-    </button>
+    <Tooltip content="Share">
+      <button type="button" onClick={onClick} aria-label="Share" className={PAGE_BAR_BUTTON}>
+        <Users className="h-[18px] w-[18px]" />
+      </button>
+    </Tooltip>
   );
 }

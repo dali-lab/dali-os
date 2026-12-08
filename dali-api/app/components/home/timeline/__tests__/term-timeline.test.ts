@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventMeta, projectsLine, weekStates, type TimelineEvent } from "../term-timeline";
+import { eventMeta, peerLine, peerName, projectsLine, termGapLine, weekStates, type TimelineEvent } from "../term-timeline";
 
 const event: TimelineEvent = {
   id: "e1",
@@ -61,5 +61,27 @@ describe("projectsLine", () => {
 
   it("says nothing when there are no projects", () => {
     expect(projectsLine({ count: 0, oldProject: null })).toBeNull();
+  });
+});
+
+describe("termGapLine", () => {
+  it("names the next term and the day it starts", () => {
+    expect(termGapLine({ next: "27W", nextStarts: "2027-01-04T00:00:00.000Z", last: "26F" })).toBe(
+      "Between terms. 27W starts Monday, Jan 4.",
+    );
+  });
+});
+
+describe("peerLine and peerName", () => {
+  const p = { id: "p1", name: "Grace Hopper", classYear: 2021, city: null, project: "Habitat Map", term: "22S", sameTerm: true };
+
+  it("says With you for the same term and Also on for another", () => {
+    expect(peerLine(p)).toBe("With you on Habitat Map, 22S");
+    expect(peerLine({ ...p, sameTerm: false, term: "23W", city: "New York" })).toBe("Also on Habitat Map, 23W · New York");
+  });
+
+  it("adds the class year when there is one", () => {
+    expect(peerName(p)).toBe("Grace Hopper '21");
+    expect(peerName({ ...p, classYear: null })).toBe("Grace Hopper");
   });
 });
