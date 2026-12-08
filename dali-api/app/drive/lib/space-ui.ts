@@ -117,10 +117,19 @@ export function whoCanSeeLabel(
   return { text: base, limited: false };
 }
 
-export function itemSecondLine(item: { type: string; isNotebook?: boolean; isWhiteboard?: boolean; isSlides?: boolean; itemCount?: number; sizeBytes?: number | null }, formatSize: (bytes?: number | null) => string): string {
+export function isSpaceRow(item: { type: string; system?: boolean; parentFolderId?: string | null }, space?: SpaceKind): boolean {
+  return (space === "project" || space === "course") && item.type === "folder" && item.system === true && item.parentFolderId === null;
+}
+
+export function itemSecondLine(
+  item: { type: string; system?: boolean; parentFolderId?: string | null; isNotebook?: boolean; isWhiteboard?: boolean; isSlides?: boolean; itemCount?: number; sizeBytes?: number | null },
+  formatSize: (bytes?: number | null) => string,
+  space?: SpaceKind,
+): string {
   if (item.type === "folder") {
     const n = item.itemCount ?? 0;
-    return `Folder · ${n} ${n === 1 ? "item" : "items"}`;
+    const kind = isSpaceRow(item, space) ? (space === "course" ? "Course" : "Project") : "Folder";
+    return `${kind} · ${n} ${n === 1 ? "item" : "items"}`;
   }
   if (item.type === "file") {
     const size = formatSize(item.sizeBytes);

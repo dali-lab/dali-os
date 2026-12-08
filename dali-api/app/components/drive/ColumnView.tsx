@@ -15,7 +15,7 @@ import { Handshake } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { Tooltip } from "~/components/ui/floating";
-import { relativeTime } from "~/lib/relative-time";
+import { modifiedLabel } from "./browser-items";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { AudienceSignal } from "~/components/drive/AudienceSignal";
 import { TagDots } from "~/components/drive/TagDots";
@@ -251,7 +251,7 @@ export function ModifiedCaption({ item, className = "" }: { item: DriveItem; cla
   if (item.type === "folder" && item.system) return null;
   return (
     <span data-testid="item-modified" className={`shrink-0 ${t.meta} text-muted-foreground tabular-nums ${className}`}>
-      {relativeTime(item.updatedAt as unknown as string)}
+      {modifiedLabel(item.updatedAt)}
     </span>
   );
 }
