@@ -5,11 +5,11 @@
 // the reminder-log idempotency key) alongside the effective start/end after
 // any override.
 
-import rrulePkg from "rrule";
+import * as rruleNs from "rrule";
 import { APPLICATION_TZ, fromWallClock, toWallClock } from "~/lib/timezone";
 import type { MeetingType } from "~/generated/prisma/client";
 
-const { RRule, rrulestr } = rrulePkg as unknown as {
+const { RRule, rrulestr } = ((rruleNs as { default?: unknown }).default ?? rruleNs) as {
   RRule: typeof import("rrule").RRule;
   rrulestr: typeof import("rrule").rrulestr;
 };

@@ -7,6 +7,7 @@
 
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { canViewForms, isCore, currentTerm } from "~/lib/roles";
 import { resolveUserTimeZone } from "~/lib/timezone";
@@ -114,6 +115,7 @@ export async function loadSchedulingData(
     // falls back to the first invite destination, which is only read in
     // meeting mode anyway.
     defaultEventDest: null,
+    repeatTerms: await repeatTermOptions(),
   };
   return { ok: true, data };
 }

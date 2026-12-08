@@ -8,6 +8,7 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import { atTime, type ScheduleItem } from "~/rooms/lib/timeline";
+import type { RepeatTermDTO } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 
 export type BookingRoom = { id: string; name: string };
@@ -30,11 +31,13 @@ const HEADINGS = {
 
 export function BookingModal({
   rooms,
+  terms,
   initial,
   onClose,
   onSaved,
 }: {
   rooms: BookingRoom[];
+  terms?: RepeatTermDTO[];
   initial: BookingDraft | null;
   onClose: () => void;
   onSaved: (date: string) => void;
@@ -170,6 +173,7 @@ export function BookingModal({
               value={repeat}
               onChange={setRepeat}
               anchorLocal={`${date}T${start}`}
+              terms={terms}
               labelClassName="os-field-label"
               fieldClassName={chrome.formTrigger}
             />
