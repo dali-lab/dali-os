@@ -33,10 +33,13 @@ export async function noteMeetingInfo(input: {
 
   const restricted =
     notebook.workspaceType === "Lab" && (await resolvePageGeneralAccess(notebook)).linkAccess !== "LabMembers";
-  const [invited, rule] = await Promise.all([
+  const [invited, series] = await Promise.all([
     restricted ? invitedPeople(meeting) : null,
     meeting.notebookId === notebook.id ? seriesRuleOf(meetingId, viewerId, request) : null,
   ]);
+  const rule = series
+    ? { meetingId, notebookTitle: series.notebookTitle, setByName: series.setByName, setAt: series.setAt, canStop: series.canStop }
+    : null;
   return { restricted: invited, rule };
 }
 

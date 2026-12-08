@@ -44,7 +44,7 @@ import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
 import { walletTokensConfigured, memberIdFromToken, verifyWalletToken } from "~/wallet/lib/wallet-token.server";
 import { runMarkMeetingAttendance, MARK_MEETING_ATTENDANCE_DEF } from "~/mcp/tools/calendar-extra/mark-meeting-attendance";
 
-const runScanAttendee = (callerId: string, input: { meetingId: string; memberToken: string }) =>
+const runScanAttendee = (callerId: string, input: { meetingId: string; memberToken: string; occurrenceStart?: string }) =>
   runMarkMeetingAttendance(callerId, input);
 
 const mockPrisma = prisma as unknown as {
