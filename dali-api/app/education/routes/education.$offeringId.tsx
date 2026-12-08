@@ -9,27 +9,22 @@ import {
   registrationOpen,
 } from "~/education/lib/offerings.server";
 import { collabDocToHtml } from "~/collab/export";
-import {
-  TypeBadge,
-  StatusBadge,
-  MyStatusChip,
-  registrationMeta,
-} from "~/education/components/OfferingCard";
-import {
-  OfferingTypeTile,
-  runsValue,
-  seatsMeta,
-} from "~/education/components/OfferingCatalog";
-import { META_TONE_CLASS, type MetaTone } from "~/components/ui/MetaList";
+import { StatusBadge } from "~/education/components/OfferingCard";
+import { OfferingCoverArt } from "~/education/components/OfferingCover";
+import { OfferingPhotoGallery } from "~/education/components/OfferingPhotos";
 import { Avatar } from "~/components/ui/Avatar";
 import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
 import { useConfirmSubmit } from "~/components/ui/dialog";
+import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
-import { formatSessionWhen } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { isSessionPast } from "~/education/lib/session-time";
+import { scheduleSummary, sessionDay } from "~/education/lib/offering-schedule";
+import { CalendarDays, ChevronDown, ChevronLeft, Clock, MapPin } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.offering.title ?? "Offering"} · DALI OS` },
@@ -68,10 +63,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     select: { id: true, status: true },
   });
 
-  // Draft/Archived offerings are manager-only surfaces — except to someone who
-  // applied to this one. Close-out archives a course, so its own students would
-  // otherwise lose the page the day it finished.
-  if (offering.status !== "Published" && !isManager && !myApplication) {
+  if (offering.status === "Draft" && !isManager && !myApplication) {
     throw new Response("Not found", { status: 404 });
   }
 
@@ -97,6 +89,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     descriptionHtml,
     myStatus: myApplication?.status ?? null,
     isManager,
+    signUpsOpen: registrationOpen(offering),
     canApply:
       registrationOpen(offering) &&
       (!myApplication ||
@@ -107,101 +100,240 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
 export const action = withdrawOfferingAction;
 
-// One labelled fact in the header summary. Same tone vocabulary the catalog
-// cards use, so a closing deadline or a full offering reads the same here.
-function Fact({
-  label,
-  value,
-  tone = "default",
+const DAY_MS = 86_400_000;
+
+function FactCard({
+  icon: Icon,
+  title,
+  detail,
 }: {
-  label: string;
-  value: string;
-  tone?: MetaTone;
+  icon: typeof CalendarDays;
+  title: string;
+  detail?: string | null;
 }) {
   return (
-    <div>
-      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className={cn("mt-0.5 text-sm", META_TONE_CLASS[tone])}>{value}</dd>
+    <div className="flex items-center gap-3 rounded-os-card bg-os-card px-4 py-3">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-background text-[color:var(--os-accent-ink)]">
+        <Icon className="h-4 w-4" aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-semibold text-foreground">{title}</p>
+        {detail && <p className="truncate text-sm text-os-grey">{detail}</p>}
+      </div>
     </div>
   );
 }
 
+function About({ html }: { html: string }) {
+  const chrome = useOsChrome();
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = body.current;
+    if (el) setOverflows(el.scrollHeight > el.clientHeight + 1);
+  }, [html]);
+  if (!html) return null;
+  const clamped = !expanded && overflows;
+  return (
+    <section className={chrome.sectionShell}>
+      <h2 className={chrome.sectionTitle}>About</h2>
+      <div ref={body} className={cn("relative", !expanded && "max-h-56 overflow-hidden")}>
+        <div
+          className="prose prose-sm dark:prose-invert max-w-none"
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+        {clamped && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-background to-transparent" />
+        )}
+      </div>
+      {overflows && (
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex w-fit items-center gap-1 rounded-full border border-border px-3 py-1.5 text-sm font-medium text-foreground hover:bg-os-hover"
+        >
+          {expanded ? "Show less" : "Read more"}
+          <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", expanded && "rotate-180")} aria-hidden />
+        </button>
+      )}
+    </section>
+  );
+}
+
 export default function OfferingDetail() {
-  const { offering, descriptionHtml, myStatus, isManager, canApply } =
+  const { offering, descriptionHtml, myStatus, isManager, canApply, signUpsOpen } =
     useLoaderData<typeof loader>();
   const tz = useUserTimeZone();
   const confirmSubmit = useConfirmSubmit();
-  const reg = registrationMeta(offering, tz);
-  const seats = seatsMeta(offering);
-  const now = Date.now();
+  const chrome = useOsChrome();
+  const now = new Date();
+  const sessions = offering.sessions;
+  const n = sessions.length;
+  const multiSession = n > 1;
+  const schedule = scheduleSummary(sessions, tz);
+  const location = sessions.find((s) => s.location)?.location ?? null;
+  const closes = new Date(offering.registrationClosesAt);
+  const daysLeft = Math.max(0, Math.ceil((closes.getTime() - now.getTime()) / DAY_MS));
+  const closesLabel = new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: tz,
+  }).format(closes);
+  const signedUp = myStatus === "Submitted" || myStatus === "Approved" || myStatus === "Waitlisted";
+  const signUpLabel = multiSession ? `Sign up for all ${n} sessions` : "Sign up";
 
-  const withdrawable =
-    myStatus === "Submitted" || myStatus === "Approved" || myStatus === "Waitlisted";
+  const deadline = signUpsOpen && (
+    <div className="flex items-center justify-between gap-3 bg-[color:var(--os-accent-ink)] px-5 py-2.5 text-sm font-semibold text-background">
+      <span className="flex items-center gap-2">
+        <Clock className="h-4 w-4" aria-hidden />
+        {daysLeft === 0 ? "Last day to sign up" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left to sign up`}
+      </span>
+      <span>Closes {closesLabel}</span>
+    </div>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* The title stays on the page background, like any page header. The two
-          things that are objects rather than prose — the summary facts and the
-          schedule — sit on their own surfaces, so the page reads as header,
-          summary, then body instead of one continuous sheet. */}
-      <section className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-start gap-4">
-          <OfferingTypeTile
-            type={offering.type}
-            iconEmoji={offering.iconEmoji}
-            size="lg"
-          />
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-2xl font-bold text-foreground">
+    <div className="flex flex-col gap-5">
+      <Link
+        to="/education/offerings"
+        className="flex w-fit items-center gap-1 text-sm text-os-grey hover:text-foreground"
+      >
+        <ChevronLeft className="h-4 w-4" aria-hidden />
+        All workshops and miniseries
+      </Link>
+
+      {offering.coverSrc ? (
+        <div className="overflow-hidden rounded-os-card">
+          <OfferingCoverArt src={offering.coverSrc} className="h-[160px] sm:h-[200px]" />
+          {deadline}
+        </div>
+      ) : (
+        deadline && <div className="overflow-hidden rounded-os-card">{deadline}</div>
+      )}
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <header className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Pill size="sm" outline>
+                {offering.type} · {n} session{n === 1 ? "" : "s"}
+              </Pill>
+              {offering.status !== "Published" && <StatusBadge status={offering.status} />}
+            </div>
+            <h1 className={chrome.pageTitle}>
               {offering.title}
             </h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <TypeBadge type={offering.type} />
-              {offering.status !== "Published" && (
-                <StatusBadge status={offering.status} />
-              )}
-              <MyStatusChip status={myStatus} />
-              <span className="text-xs text-muted-foreground">
-                {offering.sessions.length} session
-                {offering.sessions.length === 1 ? "" : "s"}
-              </span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <FactCard icon={CalendarDays} title={schedule.range} detail={schedule.pattern} />
+              <FactCard icon={MapPin} title={location ?? "Location to be announced"} />
             </div>
+          </header>
+
+          <About html={descriptionHtml} />
+
+          <OfferingPhotoGallery photos={offering.photos} />
+
+          <section className={chrome.sectionShell}>
+            <h2 className={chrome.sectionTitle}>
+              {multiSession ? `${n} sessions, one sign-up` : "Session"}
+            </h2>
+            {n === 0 ? (
+              <p className="text-sm text-os-grey">Session times will be posted here.</p>
+            ) : (
+              <ol className="divide-y divide-border rounded-os-card bg-os-card px-4">
+                {sessions.map((s) => (
+                  <li
+                    key={s.id}
+                    className={cn("flex items-center gap-3 py-3", isSessionPast(s, now) && "opacity-60")}
+                  >
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-background text-[11px] font-semibold text-os-grey">
+                      {s.sequence}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+                      {s.title ?? `Session ${s.sequence}`}
+                    </span>
+                    <span className="shrink-0 text-sm text-os-grey">{sessionDay(s.datetime, tz)}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          {offering.instructors.length > 0 && (
+            <section className={chrome.sectionShell}>
+              <h2 className={chrome.sectionTitle}>Taught by</h2>
+              <div className="flex flex-wrap gap-2">
+                {offering.instructors.map((i) => (
+                  <span
+                    key={i.userId}
+                    className="flex items-center gap-2 rounded-full bg-os-card py-1.5 pl-1.5 pr-4"
+                  >
+                    <Avatar photoUrl={i.photoUrl} name={i.name} size="sm" />
+                    <span className="text-sm font-medium text-foreground">{i.name}</span>
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+
+        <aside className="flex flex-col gap-3 rounded-os-card bg-os-card p-4 lg:sticky lg:top-6">
+          <div>
+            <p className="font-semibold text-foreground">{schedule.range}</p>
+            <p className="text-sm text-os-grey">
+              {[schedule.pattern, location].filter(Boolean).join(" · ")}
+            </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {myStatus === "Approved" && (
-              <Link
-                to={`/education/${offering.id}/hub`}
-                className={buttonClasses("primary", "sm")}
-              >
-                Open course hub
-              </Link>
-            )}
-            {canApply && (
-              <Link
-                to={`/education/${offering.id}/apply`}
-                className={buttonClasses(
-                  myStatus === "Approved" ? "secondary" : "primary",
-                  "sm",
-                )}
-              >
-                {myStatus === "Submitted"
-                  ? "Edit application"
-                  : offering.requiresReview
-                    ? "Apply"
-                    : "RSVP"}
-              </Link>
-            )}
+          {n > 0 && (
+            <div className="flex items-center gap-3 rounded-os-item bg-background p-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-well font-semibold text-[color:var(--os-accent-ink)]">
+                {n}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">
+                  {n} session{n === 1 ? "" : "s"}
+                </p>
+                <p className="truncate text-xs text-os-grey">{schedule.patternWithRange}</p>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-2">
             {isManager && (
-              <Link
-                to={`/education/manage/${offering.id}`}
-                className={buttonClasses("secondary", "sm")}
-              >
+              <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "sm", "w-full justify-center")}>
                 Manage
               </Link>
             )}
-            {withdrawable && (
+            {myStatus === "Approved" && (
+              <Link to={`/education/${offering.id}/hub`} className={buttonClasses("primary", "sm", "w-full justify-center")}>
+                Open course hub
+              </Link>
+            )}
+            {signedUp && myStatus !== "Submitted" ? (
+              <span className={cn(buttonClasses("secondary", "sm", "w-full justify-center"), "pointer-events-none")} aria-disabled>
+                {myStatus === "Waitlisted" ? "On the waitlist" : "Signed up"}
+              </span>
+            ) : canApply ? (
+              <Link
+                to={`/education/${offering.id}/apply`}
+                className={buttonClasses(isManager ? "secondary" : "primary", "sm", "w-full justify-center")}
+              >
+                <CalendarDays className="h-4 w-4" aria-hidden />
+                {myStatus === "Submitted" ? "Edit sign-up" : signUpLabel}
+              </Link>
+            ) : (
+              !signedUp &&
+              !isManager && (
+                <span
+                  className={cn(buttonClasses("secondary", "sm", "w-full justify-center"), "pointer-events-none opacity-60")}
+                  aria-disabled
+                >
+                  Sign-ups closed
+                </span>
+              )
+            )}
+            {signedUp && (
               <Form
                 method="post"
                 onSubmit={confirmSubmit({
@@ -209,107 +341,19 @@ export default function OfferingDetail() {
                   description:
                     myStatus === "Approved"
                       ? "Your seat opens up for the next person on the waitlist."
-                      : "This removes your application. You can re-apply while registration is open.",
+                      : "This removes your sign-up. You can sign up again while sign-ups are open.",
                   confirmLabel: "Withdraw",
                   tone: "destructive",
                 })}
               >
                 <input type="hidden" name="intent" value="withdraw" />
-                <button type="submit" className={buttonClasses("ghost", "sm")}>
+                <button type="submit" className={buttonClasses("ghost", "sm", "w-full justify-center")}>
                   Withdraw
                 </button>
               </Form>
             )}
           </div>
-        </div>
-
-        <dl className="grid gap-4 rounded-os-card bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
-          <Fact label="Runs" value={runsValue(offering, tz)} />
-          <Fact label="Registration" value={reg.value} tone={reg.tone} />
-          <Fact label="Seats" value={seats.value} tone={seats.tone} />
-          <div>
-            <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Taught by
-            </dt>
-            <dd className="mt-1 flex flex-wrap items-center gap-2">
-              {offering.instructors.length === 0 ? (
-                <span className="text-sm text-muted-foreground">
-                  Not assigned yet
-                </span>
-              ) : (
-                offering.instructors.map((i) => (
-                  <span key={i.userId} className="flex items-center gap-1.5">
-                    <Avatar photoUrl={i.photoUrl} name={i.name} size="xs" />
-                    <span className="text-sm text-foreground">{i.name}</span>
-                  </span>
-                ))
-              )}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      {/* Reading column and schedule side by side once there's room; the
-          schedule takes the full width when there's no description to pair
-          it with. */}
-      <div
-        className={cn(
-          "grid gap-6 items-start",
-          descriptionHtml && "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
-        )}
-      >
-        {descriptionHtml && (
-          <section>
-            <h2 className="mb-3 font-heading text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-              About
-            </h2>
-            <div
-              className="prose prose-sm dark:prose-invert max-w-none"
-              dangerouslySetInnerHTML={{ __html: descriptionHtml }}
-            />
-          </section>
-        )}
-
-        <section className="rounded-os-card bg-card p-5">
-          <h2 className="mb-3 font-heading text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-            Schedule
-          </h2>
-          {offering.sessions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Session times will be posted here.
-            </p>
-          ) : (
-            <ol className="flex flex-col divide-y divide-border">
-              {offering.sessions.map((s) => {
-                // A session that has already run stays listed but steps back,
-                // so the next one is what the eye lands on.
-                const past = isSessionPast(s, new Date(now));
-                return (
-                  <li
-                    key={s.id}
-                    className={cn(
-                      "flex gap-3 py-2.5 first:pt-0 last:pb-0",
-                      past && "opacity-60",
-                    )}
-                  >
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground">
-                      {s.sequence}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground">
-                        {s.title ?? `Session ${s.sequence}`}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                        {s.location ? ` · ${s.location}` : ""}
-                      </p>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </section>
+        </aside>
       </div>
     </div>
   );

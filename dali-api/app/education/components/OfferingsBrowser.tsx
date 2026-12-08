@@ -1,0 +1,290 @@
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { Check } from "lucide-react";
+import type { OfferingType } from "~/education/lib/offering-type";
+import { OfferingTypeTile } from "~/education/components/OfferingCatalog";
+import { OfferingCoverArt } from "~/education/components/OfferingCover";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { FilterGroup, FilterPill, FiltersPopover } from "~/components/ui/filter-panel";
+import { TermFilter } from "~/components/TermFilter";
+import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
+import { buttonClasses } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { useOsChrome } from "~/components/os-chrome";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import type { TermOption } from "~/lib/terms.shared";
+import { cn } from "~/lib/cn";
+
+export type BrowseOffering = {
+  id: string;
+  title: string;
+  type: OfferingType;
+  coverSrc: string | null;
+  startsAt: string | Date | null;
+  endsAt: string | Date | null;
+  sessionCount: number;
+  locations: string[];
+  signUpsOpen: boolean;
+  signedUp: boolean;
+  canManage: boolean;
+};
+
+const TYPES: { value: OfferingType; label: string }[] = [
+  { value: "Miniseries", label: "Miniseries" },
+  { value: "Workshop", label: "Workshops" },
+  { value: "Fellowship", label: "Fellowships" },
+];
+
+const CHIP =
+  "inline-flex items-center gap-1.5 rounded-full bg-os-bg/85 px-3 py-[5px] text-xs font-semibold text-foreground";
+
+export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
+  if (!o.startsAt) return "Dates TBD";
+  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: tz });
+  const start = new Date(o.startsAt);
+  const end = o.endsAt ? new Date(o.endsAt) : start;
+  if (o.sessionCount <= 1 || day.format(start) === day.format(end)) {
+    const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
+    return `${day.format(start)} · ${time.format(start)}`;
+  }
+  return `${day.format(start)} to ${day.format(end)}`;
+}
+
+function SignUpChip({ open }: { open: boolean }) {
+  return (
+    <span className={CHIP}>
+      <span
+        aria-hidden
+        className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-os-green" : "bg-os-grey")}
+      />
+      {open ? "Sign-ups open" : "Sign-ups closed"}
+    </span>
+  );
+}
+
+function OfferingAction({ offering, block = false }: { offering: BrowseOffering; block?: boolean }) {
+  const width = block ? "w-full justify-center" : "";
+  if (offering.canManage) {
+    return (
+      <Link to={`/education/manage/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
+        Manage
+      </Link>
+    );
+  }
+  if (offering.signedUp) {
+    return (
+      <span className={cn(buttonClasses("secondary", "sm", width), "pointer-events-none")} aria-disabled>
+        <Check className="h-3.5 w-3.5" aria-hidden />
+        Signed up
+      </span>
+    );
+  }
+  if (offering.signUpsOpen) {
+    return (
+      <Link to={`/education/${offering.id}`} className={buttonClasses("primary", "sm", width)}>
+        Sign up
+      </Link>
+    );
+  }
+  return (
+    <Link to={`/education/${offering.id}`} className={buttonClasses("secondary", "sm", width)}>
+      View
+    </Link>
+  );
+}
+
+function sessionsLabel(n: number) {
+  return `${n} session${n === 1 ? "" : "s"}`;
+}
+
+function OfferingCard({ offering }: { offering: BrowseOffering }) {
+  const tz = useUserTimeZone();
+  return (
+    <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card">
+      <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
+        {!offering.coverSrc && (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <OfferingTypeTile type={offering.type} size="lg" />
+          </div>
+        )}
+        <div className="absolute left-3 top-3">
+          <SignUpChip open={offering.signUpsOpen} />
+        </div>
+        <span className={cn(CHIP, "absolute right-3 top-3")}>{offering.type}</span>
+      </OfferingCoverArt>
+      <div className="flex flex-1 flex-col gap-3 p-[17px]">
+        <div className="min-w-0">
+          <Link
+            to={`/education/${offering.id}`}
+            className="block truncate text-xl font-semibold text-foreground hover:underline"
+          >
+            {offering.title}
+          </Link>
+          <p className="mt-0.5 text-sm text-os-grey">{whenLabel(offering, tz)}</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <Pill size="sm">{sessionsLabel(offering.sessionCount)}</Pill>
+          {offering.locations.slice(0, 1).map((l) => (
+            <Pill key={l} size="sm">
+              {l}
+            </Pill>
+          ))}
+        </div>
+        <div className="mt-auto pt-1">
+          <OfferingAction offering={offering} block />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function OfferingsTable({ offerings }: { offerings: BrowseOffering[] }) {
+  const tz = useUserTimeZone();
+  const navigate = useNavigate();
+  return (
+    <div className="overflow-x-auto rounded-os-card bg-os-card">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead className="text-xs uppercase tracking-wide text-os-grey">
+          <tr>
+            <th className="px-5 py-3 text-left font-semibold">Course</th>
+            <th className="px-5 py-3 text-left font-semibold">When</th>
+            <th className="px-5 py-3 text-left font-semibold">Status</th>
+            <th className="px-5 py-3">
+              <span className="sr-only">Action</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {offerings.map((o) => (
+            <tr
+              key={o.id}
+              onClick={() => navigate(`/education/${o.id}`)}
+              className="cursor-pointer border-t border-border hover:bg-os-hover"
+            >
+              <td className="px-5 py-3">
+                <Link
+                  to={`/education/${o.id}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="font-semibold text-foreground hover:underline"
+                >
+                  {o.title}
+                </Link>
+                <p className="text-xs text-os-grey">
+                  {[o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].join(" · ")}
+                </p>
+              </td>
+              <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>
+              <td className="px-5 py-3">
+                <Pill size="sm" dot={o.signUpsOpen ? "success" : "neutral"}>
+                  {o.signUpsOpen ? "Sign-ups open" : "Sign-ups closed"}
+                </Pill>
+              </td>
+              <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                <OfferingAction offering={o} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function OfferingsBrowser({
+  offerings,
+  terms,
+  selectedTerm,
+  defaultTerm,
+}: {
+  offerings: BrowseOffering[];
+  terms: TermOption[];
+  selectedTerm: string;
+  defaultTerm: string;
+}) {
+  const chrome = useOsChrome();
+  const [, setSearchParams] = useSearchParams();
+  const [query, setQuery] = useState("");
+  const [types, setTypes] = useState<OfferingType[]>([]);
+  const [view, setView] = useViewPreference("education.offerings.view", "card");
+
+  const q = query.trim().toLowerCase();
+  const shown = offerings.filter(
+    (o) =>
+      (types.length === 0 || types.includes(o.type)) &&
+      (q === "" || o.title.toLowerCase().includes(q)),
+  );
+  const termChanged = selectedTerm !== defaultTerm;
+  const anyFilter = q !== "" || types.length > 0 || termChanged;
+
+  const toggleType = (t: OfferingType) =>
+    setTypes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
+
+  const clearAll = () => {
+    setQuery("");
+    setTypes([]);
+    if (termChanged) setSearchParams({}, { replace: true });
+  };
+
+  return (
+    <div className="flex flex-col gap-5">
+      <h1 className={chrome.pageTitle}>Offerings</h1>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by course name"
+          containerClassName="flex-1 min-w-[240px] max-w-[420px]"
+        />
+        <FiltersPopover count={types.length} onReset={() => setTypes([])} align="left">
+          <FilterGroup label="Type">
+            {TYPES.map((t) => (
+              <FilterPill
+                key={t.value}
+                selected={types.includes(t.value)}
+                onClick={() => toggleType(t.value)}
+              >
+                {t.label}
+              </FilterPill>
+            ))}
+          </FilterGroup>
+        </FiltersPopover>
+        <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
+        <TermFilter terms={terms} selected={selectedTerm} replace />
+        {anyFilter && (
+          <button
+            type="button"
+            onClick={clearAll}
+            className="text-sm font-medium text-os-grey hover:text-foreground"
+          >
+            Clear all
+          </button>
+        )}
+        <div className="ml-auto">
+          <ViewToggle value={view} onChange={setView} />
+        </div>
+      </div>
+
+      {shown.length === 0 ? (
+        <div className={cn(chrome.panel, "p-8 text-center")}>
+          <p className="font-semibold text-foreground">
+            {offerings.length === 0 ? "No offerings this term" : "No offerings match"}
+          </p>
+          <p className="mt-1 text-sm text-os-grey">
+            {offerings.length === 0
+              ? "Pick another term to see what ran then."
+              : "Try a different search or filter."}
+          </p>
+        </div>
+      ) : view === "list" ? (
+        <OfferingsTable offerings={shown} />
+      ) : (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
+          {shown.map((o) => (
+            <OfferingCard key={o.id} offering={o} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

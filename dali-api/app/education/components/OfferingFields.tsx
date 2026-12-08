@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { DateField } from "~/components/ui/DateField";
-import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { OfferingCoverField } from "~/education/components/OfferingCover";
 
 import { Select, type SelectOption, Tooltip, InfoTip } from "~/components/ui/floating";
 import { APPLICATION_TZ, getZonedParts } from "~/lib/timezone";
@@ -24,7 +24,8 @@ const COMPLETION_MODE_OPTIONS: SelectOption<CompletionMode>[] = [
 type Values = {
   type?: OfferingType;
   title?: string;
-  iconEmoji?: string | null;
+  coverUrl?: string | null;
+  coverSrc?: string | null;
   capacity?: number;
   registrationOpensAt?: string | Date;
   registrationClosesAt?: string | Date;
@@ -71,9 +72,6 @@ export function OfferingFields({
     values.type ?? "Workshop",
   );
   const multiSession = isMultiSession(selectedType);
-  // The catalog-card icon. Held in state and posted as a hidden field, since
-  // ProjectIconPicker is a controlled popover (no native input of its own).
-  const [iconEmoji, setIconEmoji] = useState<string | null>(values.iconEmoji ?? null);
   const [completionMode, setCompletionMode] = useState<CompletionMode>(
     values.completionMinSessions != null ? "sessions" : "percent",
   );
@@ -86,22 +84,25 @@ export function OfferingFields({
           down the column. Title leads because it's the field you came to fill;
           everything else is a pair, and full-width items span both. */}
       <div className="grid gap-5 sm:grid-cols-2">
-        <label className="block sm:col-span-2">
-          <span className={LABEL}>Title</span>
-          {/* The icon sits with the title rather than under a caption of its
-              own: it's the same thing being named, and a lone picker in a
-              column of text fields read as an orphaned field. */}
-          <span className="mt-1.5 flex items-center gap-3">
-            <ProjectIconPicker iconEmoji={iconEmoji} editing onChange={setIconEmoji} />
+        <div className="flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-start">
+          <label className="block min-w-0 flex-1">
+            <span className={LABEL}>Title</span>
             <TextInput
               name="title"
               required
               defaultValue={values.title ?? ""}
               placeholder="e.g. Full-Stack Miniseries 26F"
+              className={INPUT}
             />
-          </span>
-          <input type="hidden" name="iconEmoji" value={iconEmoji ?? ""} />
-        </label>
+          </label>
+          <div className="shrink-0">
+            <span className={LABEL}>Cover</span>
+            <OfferingCoverField
+              initialCover={values.coverUrl ?? null}
+              initialSrc={values.coverSrc ?? null}
+            />
+          </div>
+        </div>
 
         <label className="block">
           <span className={LABEL}>

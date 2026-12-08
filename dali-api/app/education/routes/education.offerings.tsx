@@ -1,66 +1,83 @@
-import { redirect, useLoaderData, Link } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/education.offerings";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { listCatalog } from "~/education/lib/offerings.server";
-import {
-  OfferingCatalog,
-  type CatalogOffering,
-} from "~/education/components/OfferingCatalog";
-import { buttonClasses } from "~/components/ui/Button";
+import { resolveTermFilter, termWindows } from "~/lib/terms";
+import { listCatalog, registrationOpen } from "~/education/lib/offerings.server";
+import { OfferingsBrowser, type BrowseOffering } from "~/education/components/OfferingsBrowser";
 
 export const meta: Route.MetaFunction = () => [{ title: "Offerings · DALI OS" }];
 
 export const handle = {
-  // Offering pages name themselves in their own headers, so the trail above
-  // them only repeated where you already are.
   hideBreadcrumbs: true,
 };
+
+const SIGNED_UP = new Set(["Submitted", "Approved", "Waitlisted"]);
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
 
   const roles = await getUserRoles(auth.user.sub, request);
-  // Every lab member browses here. An external instructor (no DALIMember row)
-  // reaches it too, for the offerings they teach — the layout keeps them in the
-  // instructor chrome. Anyone else belongs on the portal mirror.
-  const canManage = roles.isCore || roles.isInstructor;
-  if (!roles.isLabMemberOrAlum && !canManage) return redirect("/portal/education");
+  if (!roles.isLabMemberOrAlum && !roles.isCore && !roles.isInstructor) {
+    return redirect("/portal/education");
+  }
 
-  // Browse is the learner's lens: the published catalog only. Drafts, archived
-  // offerings and everything operational live on /education/teaching.
-  const catalog = roles.isLabMemberOrAlum ? await listCatalog(auth.user.sub) : [];
+  const [filter, windows, catalog] = await Promise.all([
+    resolveTermFilter(request),
+    termWindows(),
+    listCatalog(auth.user.sub, { includeArchived: true }),
+  ]);
+  const defaultTerm = filter.terms.find((t) => t.isCurrent)?.id ?? filter.terms[0]?.id ?? "";
+  const selectedWindows = filter.termIds
+    ? windows.filter((w) => filter.termIds!.includes(w.id))
+    : null;
+  const inTerm = (startsAt: Date | null) =>
+    selectedWindows === null ||
+    (startsAt !== null &&
+      selectedWindows.some((w) => w.startDate <= startsAt && startsAt <= w.endDate));
+
+  const now = new Date();
+  const offerings: BrowseOffering[] = catalog
+    .filter((o) => inTerm(o.startsAt))
+    .map((o) => ({
+      id: o.id,
+      title: o.title,
+      type: o.type,
+      coverSrc: o.coverSrc,
+      startsAt: o.startsAt,
+      endsAt: o.endsAt,
+      sessionCount: o.sessionCount,
+      locations: o.locations,
+      signUpsOpen: registrationOpen(o, now),
+      signedUp: o.myStatus != null && SIGNED_UP.has(o.myStatus),
+      canManage: roles.isCore || o.instructors.some((i) => i.userId === auth.user.sub),
+    }))
+    .filter((o) => roles.isLabMemberOrAlum || o.canManage)
+    .sort(
+      (a, b) =>
+        Number(b.signUpsOpen) - Number(a.signUpsOpen) ||
+        (a.startsAt ? new Date(a.startsAt).getTime() : Infinity) -
+          (b.startsAt ? new Date(b.startsAt).getTime() : Infinity),
+    );
+
   return {
-    offerings: catalog as CatalogOffering[],
-    canTeach: canManage,
+    offerings,
+    terms: filter.terms,
+    selectedTerm: filter.selected,
+    defaultTerm,
   };
 }
 
 export default function EducationOfferings() {
-  const { offerings, canTeach } = useLoaderData<typeof loader>();
-
+  const { offerings, terms, selectedTerm, defaultTerm } = useLoaderData<typeof loader>();
   return (
-    <div className="flex flex-col gap-6">
-      <header className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-2xl font-bold text-foreground">
-            Offerings
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Workshops, miniseries, and fellowships run by the lab. Open one to
-            apply or RSVP.
-          </p>
-        </div>
-        {canTeach && (
-          <Link to="/education/teaching" className={buttonClasses("secondary", "sm")}>
-            Teaching
-          </Link>
-        )}
-      </header>
-
-      <OfferingCatalog offerings={offerings} to={(id) => `/education/${id}`} />
-    </div>
+    <OfferingsBrowser
+      offerings={offerings}
+      terms={terms}
+      selectedTerm={selectedTerm}
+      defaultTerm={defaultTerm}
+    />
   );
 }

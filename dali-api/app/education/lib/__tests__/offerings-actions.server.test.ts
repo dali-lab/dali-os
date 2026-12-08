@@ -620,6 +620,8 @@ describe("reads", () => {
     type: "Miniseries",
     title: `T-${id}`,
     iconEmoji: null,
+    coverUrl: null,
+    photoKeys: [],
     status: "Published",
     capacity: 10,
     requiresReview: true,
@@ -646,6 +648,15 @@ describe("reads", () => {
       expect(out[0].instructors[0]).toEqual({ userId: "i1", name: "Grace Hopper", photoUrl: "resolved:k1" });
       expect(out[0].instructorNames).toEqual(["Grace Hopper"]);
       expect(appDb.findMany).not.toHaveBeenCalled();
+    });
+
+    it("adds archived offerings when asked, for the member catalog's Past section", async () => {
+      offeringDb.findMany.mockResolvedValue([]);
+      appDb.groupBy.mockResolvedValue([]);
+      await listCatalog(undefined, { includeArchived: true });
+      expect(offeringDb.findMany.mock.calls[0][0].where).toEqual({
+        status: { in: ["Published", "Archived"] },
+      });
     });
 
     it("counts only unsubmitted, not-yet-due assignments for offerings the user is Approved in", async () => {
