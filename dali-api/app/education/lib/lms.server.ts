@@ -621,7 +621,9 @@ export async function getHubData(args: {
   userId: string;
   applicationId: string | null;
   isManager: boolean;
+  viewer?: boolean;
 }) {
+  const viewer = args.viewer === true;
   const offering = await prisma.educationOffering.findUnique({
     where: { id: args.offeringId },
     select: { id: true, title: true, descriptionDocId: true },
@@ -639,7 +641,9 @@ export async function getHubData(args: {
         user: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
       },
     }),
-    prisma.educationApplication.findMany({
+    viewer
+      ? Promise.resolve([])
+      : prisma.educationApplication.findMany({
       where: { offeringId: args.offeringId, status: "Approved" },
       orderBy: { submittedAt: "asc" },
       select: {
@@ -669,12 +673,14 @@ export async function getHubData(args: {
     listMaterialPages(args.offeringId),
     listWorkspaceDocs(args.offeringId),
     listOfferingFiles(args.offeringId),
-    listAssignments(args.offeringId),
-    listThreads(args.offeringId, instructorIds),
-    prisma.educationSubmission.findMany({
-      where: { studentId: args.userId },
-      select: { assignmentId: true, submittedAt: true, grade: true, score: true, gradedAt: true },
-    }),
+    viewer ? Promise.resolve([]) : listAssignments(args.offeringId),
+    viewer ? Promise.resolve([]) : listThreads(args.offeringId, instructorIds),
+    viewer
+      ? Promise.resolve([])
+      : prisma.educationSubmission.findMany({
+          where: { studentId: args.userId },
+          select: { assignmentId: true, submittedAt: true, grade: true, score: true, gradedAt: true },
+        }),
     // Student-visible lane only — the safe reader by construction.
     args.applicationId
       ? studentVisibleFeedback(args.applicationId)
@@ -772,6 +778,7 @@ export async function getHubData(args: {
     myFeedback,
     myCertificateId: myCertificate?.id ?? null,
     isManager: args.isManager,
+    viewer,
     currentUserId: args.userId,
     currentUserName: me ? `${me.firstName} ${me.lastName}`.trim() : "Student",
   };

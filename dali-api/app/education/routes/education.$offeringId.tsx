@@ -9,6 +9,7 @@ import { offeringPageData } from "~/education/lib/offering-page.server";
 import { OfferingSignUpPage } from "~/education/components/OfferingSignUpPage";
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
+import { isLabMemberOrAlum } from "~/lib/roles";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data?.offering.title ?? "Offering"} · DALI OS` },
@@ -44,7 +45,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   }
 
   recordRouteVisit(auth.user.sub, `/education/${offering.id}`, offering.title, request);
-  return offeringPageData(offering, myApplication?.status ?? null, isManager);
+  const canViewMaterials =
+    !isManager &&
+    myApplication?.status !== "Approved" &&
+    offering.status !== "Draft" &&
+    auth.user.type === "member" &&
+    (await isLabMemberOrAlum(auth.user.sub, request));
+  return offeringPageData(offering, myApplication?.status ?? null, isManager, canViewMaterials);
 }
 
 export const action = withdrawOfferingAction;

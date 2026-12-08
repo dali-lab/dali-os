@@ -103,6 +103,7 @@ export function OfferingSignUpPage({
   canApply,
   signUpsOpen,
   base,
+  canViewMaterials = false,
 }: {
   offering: SignUpPageOffering;
   descriptionHtml: string;
@@ -111,6 +112,7 @@ export function OfferingSignUpPage({
   canApply: boolean;
   signUpsOpen: boolean;
   base: "/education" | "/portal/education";
+  canViewMaterials?: boolean;
 }) {
   const tz = useUserTimeZone();
   const confirmSubmit = useConfirmSubmit();
@@ -280,6 +282,14 @@ export function OfferingSignUpPage({
                   Sign-ups closed
                 </span>
               )
+            )}
+            {canViewMaterials && (
+              <Link
+                to={`${base}/${offering.id}/hub`}
+                className={buttonClasses("ghost", "sm", "w-full justify-center")}
+              >
+                View course materials
+              </Link>
             )}
             {signedUp && (
               <Form

@@ -69,6 +69,8 @@ export type HubData = {
   currentUserId: string;
   currentUserName: string;
   isManager: boolean;
+  /** A lab member looking in without being enrolled: read-only. */
+  viewer?: boolean;
 };
 
 type DiscussionPost = {
@@ -129,6 +131,12 @@ export function CourseHub({
 
   return (
     <div className="flex flex-col gap-5">
+      {data.viewer && (
+        <p className="rounded-os-item bg-os-card px-4 py-3 text-sm text-os-grey">
+          You're viewing this course as a lab member, so it's read-only. Enrolled students can
+          join the discussion and turn in work.
+        </p>
+      )}
       <nav className="flex overflow-x-auto">
         {TABS.map((t) => (
           <button
@@ -164,11 +172,16 @@ export function CourseHub({
           basePath={basePath}
           tz={tz}
           isManager={data.isManager}
+          viewer={data.viewer === true}
         />
       )}
 
       {tab === "people" && (
-        <PeopleTab instructors={data.instructors} classmates={data.classmates} />
+        <PeopleTab
+          instructors={data.instructors}
+          classmates={data.classmates}
+          showStudents={!data.viewer}
+        />
       )}
 
       {tab === "overview" && (
@@ -260,11 +273,17 @@ export function CourseHub({
               </ul>
             </section>
           )}
-          <DiscussionBoard
-            threads={data.threads}
-            currentUserId={data.currentUserId}
-            isManager={data.isManager}
-          />
+          {data.viewer ? (
+            data.announcements.length === 0 && (
+              <p className="text-sm italic text-os-grey">No announcements yet.</p>
+            )
+          ) : (
+            <DiscussionBoard
+              threads={data.threads}
+              currentUserId={data.currentUserId}
+              isManager={data.isManager}
+            />
+          )}
         </div>
       )}
     </div>
@@ -354,9 +373,11 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
 function PeopleTab({
   instructors,
   classmates,
+  showStudents,
 }: {
   instructors: HubData["instructors"];
   classmates: HubData["classmates"];
+  showStudents: boolean;
 }) {
   const Group = ({
     label,
@@ -394,7 +415,7 @@ function PeopleTab({
           people={instructors.map((i) => ({ ...i, role: "Instructor" }))}
         />
       )}
-      <Group label="Students" people={classmates} />
+      {showStudents && <Group label="Students" people={classmates} />}
     </div>
   );
 }
@@ -600,6 +621,7 @@ function SessionTimeline({
   basePath,
   tz,
   isManager,
+  viewer,
 }: {
   sessions: HubData["sessions"];
   materials: HubData["materials"];
@@ -610,6 +632,7 @@ function SessionTimeline({
   basePath: string;
   tz: string;
   isManager: boolean;
+  viewer: boolean;
 }) {
   const now = new Date();
   // Flatten the 2-level materials tree; folders themselves aren't openable.
@@ -655,14 +678,16 @@ function SessionTimeline({
       {/* Header strip: where the student stands + what's next. */}
       {sessions.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-os-card bg-os-card px-5 py-3.5 text-sm">
-          <span className="text-foreground">
-            <strong className="font-semibold">
-              {present}/{held}
-            </strong>{" "}
-            <span className="text-os-grey">
-              attended{held < sessions.length ? " so far" : ""}
+          {!viewer && (
+            <span className="text-foreground">
+              <strong className="font-semibold">
+                {present}/{held}
+              </strong>{" "}
+              <span className="text-os-grey">
+                attended{held < sessions.length ? " so far" : ""}
+              </span>
             </span>
-          </span>
+          )}
           {assignments.length > 0 && (
             <span className="text-foreground">
               <strong className="font-semibold">
@@ -710,7 +735,7 @@ function SessionTimeline({
                       >
                         {s.myAttendance}
                       </span>
-                    ) : !isManager && s.checkInOpen ? (
+                    ) : !isManager && !viewer && s.checkInOpen ? (
                       <SessionCheckInButton sessionId={s.id} initialPresent={false} />
                     ) : null}
                   </div>

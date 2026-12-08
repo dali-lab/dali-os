@@ -564,6 +564,19 @@ describe("getHubData", () => {
     expect(out.currentUserName).toBe("Student");
   });
 
+  it("gives a lab member viewer the course content but no students, assignments or threads", async () => {
+    const out = (await getHubData({ ...args, applicationId: null, viewer: true }))!;
+    expect(out.viewer).toBe(true);
+    expect(out.classmates).toEqual([]);
+    expect(out.assignments).toEqual([]);
+    expect(out.threads).toEqual([]);
+    expect(out.announcements).toEqual(["ann"]);
+    expect(out.instructors).toHaveLength(1);
+    expect(db.educationApplication.findMany).not.toHaveBeenCalled();
+    expect(db.educationSubmission.findMany).not.toHaveBeenCalled();
+    expect(listAssignments).not.toHaveBeenCalled();
+  });
+
   it("skips the description doc when there is none", async () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", descriptionDocId: null });
     expect((await getHubData(args))!.offering.descriptionHtml).toBe("");

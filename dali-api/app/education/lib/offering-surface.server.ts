@@ -205,6 +205,7 @@ export async function loadMaterialPage({ request, params }: PageArgs, surface: O
     request,
     params.offeringId!,
     surface.kind,
+    { allowLabViewer: true },
   );
   const page = await readMaterialPage(params.offeringId!, params.pageId!, { skipShared: true });
   if (!page) throw new Response("Not found", { status: 404 });
@@ -237,10 +238,11 @@ export async function loadMaterialPage({ request, params }: PageArgs, surface: O
 }
 
 export async function loadHub({ request, params }: OfferingArgs, surface: OfferingSurface) {
-  const { auth, applicationId, isManager } = await requireEnrollment(
+  const { auth, applicationId, isManager, isViewer } = await requireEnrollment(
     request,
     params.offeringId!,
     surface.kind,
+    { allowLabViewer: true },
   );
   const previewAsStudent =
     isManager && new URL(request.url).searchParams.get("as") === "student";
@@ -249,6 +251,7 @@ export async function loadHub({ request, params }: OfferingArgs, surface: Offeri
     userId: auth.user.sub,
     applicationId,
     isManager: isManager && !previewAsStudent,
+    viewer: isViewer,
   });
   if (!hub) throw new Response("Not found", { status: 404 });
   if (surface.kind === "member") {

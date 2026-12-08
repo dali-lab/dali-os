@@ -8,6 +8,7 @@ export async function offeringPageData(
   offering: Detail,
   myStatus: EduApplicationStatus | null,
   isManager: boolean,
+  canViewMaterials = false,
 ) {
   const open = registrationOpen(offering);
   return {
@@ -32,6 +33,7 @@ export async function offeringPageData(
     descriptionHtml: offering.descriptionDocId ? await collabDocToHtml(offering.descriptionDocId) : "",
     myStatus,
     isManager,
+    canViewMaterials,
     signUpsOpen: open,
     canApply: open && (myStatus === null || myStatus === "Withdrawn" || myStatus === "Submitted"),
   };

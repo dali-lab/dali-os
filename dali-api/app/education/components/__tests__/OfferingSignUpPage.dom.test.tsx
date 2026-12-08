@@ -109,4 +109,14 @@ describe("OfferingSignUpPage", () => {
     mount({ offering: { ...base, photos: [{ key: "k", src: "https://x/p.png" }] } });
     expect(container.textContent).toContain("Posters and photos");
   });
+
+  it("offers lab members the course materials without signing up", () => {
+    mount({ canViewMaterials: true, canApply: false, signUpsOpen: false });
+    expect(aside().querySelector('a[href="/education/o1/hub"]')?.textContent).toBe("View course materials");
+  });
+
+  it("doesn't offer materials when not allowed", () => {
+    mount();
+    expect(text()).not.toContain("View course materials");
+  });
 });

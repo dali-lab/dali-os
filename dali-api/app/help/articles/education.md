@@ -51,6 +51,10 @@ Once you are approved, click **Open course hub** on the offering page (or open t
 - **Discussions**: post a question or reply to the class, and read announcements from your instructors. Announcements also notify everyone enrolled, by email depending on their notification settings.
 - **People**: your instructors and classmates.
 
+## Look at a course you are not in
+
+Lab members can read any published or past course without signing up. Open the offering and click **View course materials** to open its hub read-only. You see the description, sessions, materials, slides, files and announcements. You cannot post in the discussion, turn in assignments, check in, or see who is enrolled. Drafts stay hidden. Dartmouth students on the portal need to be enrolled to open a course hub.
+
 ## Attendance
 
 An instructor marks each person **Present**, **Absent** or **Excused**. Instructors can also open self check-in for a session. While it is open, a **Check in** button appears on that session in your hub, and scanning the projected QR code takes you to a check-in page where you click **Check in**. You must be signed in and approved for the course. Check-in stays open until the instructor closes it, and automatically closes about 30 minutes after the session ends.

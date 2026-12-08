@@ -1,7 +1,7 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, type AuthSuccess } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 
@@ -58,6 +58,8 @@ export function redirectDartmouthToPortal(auth: AuthSuccess): Response | null {
 
 /**
  * Gate for course-hub routes: an Approved application, or manager preview.
+ * With `allowLabViewer`, a lab member who is neither gets in read-only
+ * (`isViewer`) on a non-draft offering.
  * Throws a redirect back to the offering detail page (member or portal
  * surface per `surface`) when neither holds. Every hub loader must call this
  * itself — React Router runs parent and child loaders in parallel, so a
@@ -67,10 +69,12 @@ export async function requireEnrollment(
   request: Request,
   offeringId: string,
   surface: "member" | "portal",
+  opts: { allowLabViewer?: boolean } = {},
 ): Promise<{
   auth: AuthSuccess;
   applicationId: string | null;
   isManager: boolean;
+  isViewer: boolean;
 }> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
@@ -100,6 +104,9 @@ export async function requireEnrollment(
   });
 
   const enrolled = application?.status === "Approved";
+  if (!enrolled && !isManager && opts.allowLabViewer && (await canViewAsLabMember(auth, offeringId, surface))) {
+    return { auth, applicationId: null, isManager: false, isViewer: true };
+  }
   if (!enrolled && !isManager) {
     throw redirect(
       surface === "member"
@@ -111,5 +118,16 @@ export async function requireEnrollment(
     auth,
     applicationId: enrolled ? application!.id : null,
     isManager,
+    isViewer: false,
   };
+}
+
+async function canViewAsLabMember(auth: AuthSuccess, offeringId: string, surface: "member" | "portal") {
+  if (surface !== "member" || auth.user.type !== "member") return false;
+  const offering = await prisma.educationOffering.findUnique({
+    where: { id: offeringId },
+    select: { status: true },
+  });
+  if (!offering || offering.status === "Draft") return false;
+  return isLabMemberOrAlum(auth.user.sub);
 }

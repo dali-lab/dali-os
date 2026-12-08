@@ -5,14 +5,14 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: () => new Response(null, { status: 302, headers: { Location: "/login" } }),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import {
   isOfferingManager,
   manageableOfferingIds,
@@ -194,5 +194,50 @@ describe("requireEnrollment", () => {
     const out = await requireEnrollment(req, "off1", "portal");
     expect(out.isManager).toBe(false);
     expect(isCore).not.toHaveBeenCalled();
+  });
+
+  describe("lab member viewer", () => {
+    const viewer = { allowLabViewer: true };
+    beforeEach(() => {
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      m.educationOffering.findUnique.mockResolvedValue({ status: "Published" });
+    });
+
+    it.each(["Published", "Archived"])("lets a lab member read a %s course they aren't in", async (status) => {
+      m.educationOffering.findUnique.mockResolvedValue({ status });
+      expect(await requireEnrollment(req, "off1", "member", viewer)).toMatchObject({
+        applicationId: null,
+        isManager: false,
+        isViewer: true,
+      });
+    });
+
+    it("keeps a draft closed to lab members", async () => {
+      m.educationOffering.findUnique.mockResolvedValue({ status: "Draft" });
+      expect(await redirectOf(requireEnrollment(req, "off1", "member", viewer))).toBe("/education/off1");
+    });
+
+    it("turns away someone who isn't a lab member", async () => {
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      expect(await redirectOf(requireEnrollment(req, "off1", "member", viewer))).toBe("/education/off1");
+    });
+
+    it("never makes an applicant on the portal a viewer", async () => {
+      authAs("dartmouth");
+      expect(await redirectOf(requireEnrollment(req, "off1", "portal", viewer))).toBe("/portal/education/off1");
+      expect(isLabMemberOrAlum).not.toHaveBeenCalled();
+    });
+
+    it("only applies where a route asks for it", async () => {
+      expect(await redirectOf(requireEnrollment(req, "off1", "member"))).toBe("/education/off1");
+    });
+
+    it("leaves enrolled students as students", async () => {
+      m.educationApplication.findUnique.mockResolvedValue(approved);
+      expect(await requireEnrollment(req, "off1", "member", viewer)).toMatchObject({
+        applicationId: "app1",
+        isViewer: false,
+      });
+    });
   });
 });

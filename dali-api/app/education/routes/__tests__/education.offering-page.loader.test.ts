@@ -6,6 +6,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: { educationApplication: { findUnique: vi.fn() } },
 }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
 vi.mock("~/collab/export", () => ({ collabDocToHtml: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/education/lib/offering-surface.server", () => ({ withdrawOfferingAction: vi.fn() }));
@@ -20,6 +21,7 @@ import { prisma } from "~/lib/db.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { getOfferingDetail, registrationOpen } from "~/education/lib/offerings.server";
 import { getMyApplication } from "~/education/lib/apply.server";
+import { isLabMemberOrAlum } from "~/lib/roles";
 import { loader } from "../education.$offeringId";
 import { loader as portalLoader } from "~/routes/portal.education.$offeringId";
 
@@ -120,5 +122,45 @@ describe("portal offering page", () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
     const res = (await runPortal()) as Response;
     expect(res.headers.get("Location")).toBe("/education/o1");
+  });
+});
+
+describe("course materials for lab members", () => {
+  beforeEach(() => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  });
+
+  it("offers them to a lab member who isn't enrolled, on a published or past course", async () => {
+    for (const s of ["Published", "Archived"]) {
+      vi.mocked(getOfferingDetail).mockResolvedValue(offering(s) as never);
+      expect((await run()).canViewMaterials).toBe(true);
+    }
+  });
+
+  it("doesn't, to an enrolled student, a manager, a non-lab member, or on a draft", async () => {
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    vi.mocked(prisma.educationApplication.findUnique).mockResolvedValue({ id: "a", status: "Approved" } as never);
+    expect((await run()).canViewMaterials).toBe(false);
+
+    vi.mocked(prisma.educationApplication.findUnique).mockResolvedValue(null as never);
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    expect((await run()).canViewMaterials).toBe(false);
+
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    expect((await run()).canViewMaterials).toBe(false);
+
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Draft") as never);
+    expect((await run()).canViewMaterials).toBe(false);
+  });
+
+  it("never offers them on the portal", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "a1", type: "dartmouth" } } as never);
+    vi.mocked(getMyApplication).mockResolvedValue(null as never);
+    vi.mocked(getOfferingDetail).mockResolvedValue(offering("Published") as never);
+    expect((await runPortal()).canViewMaterials).toBe(false);
   });
 });

@@ -130,11 +130,11 @@ describe("loadHub / hubAction", () => {
   it("gates with the surface kind and records the visit only on the member surface", async () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     await loadHub(args(), MEMBER_SURFACE);
-    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member", { allowLabViewer: true });
     expect(m.recordRouteVisit).toHaveBeenCalledWith("u1", "/education/o1/hub", "Intro", expect.any(Request));
     m.recordRouteVisit.mockClear();
     await loadHub(args(), PORTAL_SURFACE);
-    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal");
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal", { allowLabViewer: true });
     expect(m.recordRouteVisit).not.toHaveBeenCalled();
   });
 
@@ -151,6 +151,20 @@ describe("loadHub / hubAction", () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
     m.getHubData.mockResolvedValue(null);
     await expect(loadHub(args(), PORTAL_SURFACE)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("tells the hub data a lab member is only viewing", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: null, isManager: false, isViewer: true });
+    await loadHub(args(), MEMBER_SURFACE);
+    expect(m.getHubData).toHaveBeenLastCalledWith(
+      expect.objectContaining({ viewer: true, isManager: false, applicationId: null }),
+    );
+  });
+
+  it("never lets a viewer post to the discussion", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    await hubAction(args("http://x/hub", {}, { method: "POST", body: new FormData() }), MEMBER_SURFACE);
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
   });
 
   it("passes the manager flag to discussion actions", async () => {
@@ -170,7 +184,7 @@ describe("loadMaterialPage", () => {
     m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: true });
     m.readMaterialPage.mockResolvedValue(null);
     await expect(loadMaterialPage(args(), PORTAL_SURFACE)).rejects.toMatchObject({ status: 404 });
-    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal");
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "portal", { allowLabViewer: true });
     m.readMaterialPage.mockResolvedValue({ id: "p1", title: "Notes", studentEditable: false, content: null });
     const out = await loadMaterialPage(args(), MEMBER_SURFACE);
     expect(out).toMatchObject({ offeringTitle: "Intro", isManager: true, collabToken: null, userName: "Student" });
@@ -194,6 +208,16 @@ describe("assignments", () => {
     expect(await member.json()).toEqual({ error: "Manager preview can't submit assignments." });
     expect(await portal.json()).toEqual({ error: "Not enrolled." });
     expect(m.submitAssignment).not.toHaveBeenCalled();
+  });
+
+  it("keeps assignments and submissions closed to viewers", async () => {
+    m.requireEnrollment.mockResolvedValue({ auth: { user: { sub: "u1" } }, applicationId: "ap", isManager: false });
+    m.getAssignmentForStudent.mockResolvedValue(null);
+    await expect(loadAssignment(args(), MEMBER_SURFACE)).rejects.toMatchObject({ status: 404 });
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
+    m.submitAssignment.mockResolvedValue({ ok: true });
+    await submitAssignmentAction(args("http://x/a", {}, { method: "POST", body: new FormData() }), MEMBER_SURFACE);
+    expect(m.requireEnrollment).toHaveBeenLastCalledWith(expect.any(Request), "o1", "member");
   });
 
   it("submits for an enrolled student", async () => {
