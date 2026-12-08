@@ -1,7 +1,8 @@
 import type { DecisionType } from "~/generated/prisma/enums";
 import type { Question } from "~/types";
 import { countRequired, dropHiddenAnswers, visibleQuestions } from "~/forms/lib/form-logic";
-import { isAnswered, normalizeAnswerFormats, validateAnswerFormats } from "~/forms/lib/form-answers";
+import { isAnswered, normalizeAnswerFormats, parseFileAnswer, validateAnswerFormats } from "~/forms/lib/form-answers";
+import { isFormUploadKeyFor } from "~/lib/file-validation";
 import { validateWordLimits } from "~/lib/word-count";
 
 export const POST_CYCLE_ACCEPT_STATUSES = ["UnderReview", "Completed"] as const;
@@ -78,12 +79,20 @@ export function missingRequiredCount(questions: Question[], answers: Record<stri
   return required - answered;
 }
 
-/** Drops hidden answers, then checks word limits, required questions and formats, the same as a portal submit. */
+/** Drops hidden answers, then checks word limits, required questions, formats and uploaded files, the same as a portal submit. */
 export function checkAnswers(
   questions: Question[],
   answers: Record<string, string>,
+  stored: Record<string, unknown> = {},
 ): { ok: true } | { ok: false; error: string } {
   const visible = dropHiddenAnswers(questions, answers);
+  for (const q of visible) {
+    if (q.type !== "file") continue;
+    const kept = new Set(parseFileAnswer(stored[q.key]));
+    if (parseFileAnswer(answers[q.key]).some((k) => !kept.has(k) && !isFormUploadKeyFor(k, q.key))) {
+      return { ok: false, error: `"${q.data.label}": a file didn't upload. Add it again.` };
+    }
+  }
   const overLimit = Object.keys(validateWordLimits(visible, answers));
   if (overLimit.length > 0) {
     const q = visible.find((v) => v.key === overLimit[0]);

@@ -116,6 +116,18 @@ describe("AddApplicantModal", () => {
     expect(text()).toContain("Your mockups");
   });
 
+  it("offers an upload for a file question on the form", async () => {
+    stubFetch(newPerson, {
+      ...FORM,
+      general: { versionId: "fv-app-7", questions: [{ key: "resume", type: "file", required: true, data: { label: "Resume", accept: ".pdf" } }] },
+    });
+    await mount();
+    expect(text()).toContain("Resume");
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement | null;
+    expect(input).not.toBeNull();
+    expect(input!.accept).toBe(".pdf");
+  });
+
   it("switches to the form version a started application is pinned to, with its answers filled in", async () => {
     stubFetch({
       ...newPerson,

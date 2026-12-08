@@ -315,11 +315,11 @@ export async function acceptAfterCycle(
   }
 
   const answers = { ...input.answers };
-  const generalCheck = checkAnswers(general.questions, answers);
+  const generalCheck = checkAnswers(general.questions, answers, (existing?.answers as Record<string, unknown> | null) ?? {});
   if (!generalCheck.ok) return fail(400, generalCheck.error);
   const challengeAnswers = { ...input.challengeAnswers };
   if (challenge) {
-    const c = checkAnswers(challenge.questions, challengeAnswers);
+    const c = checkAnswers(challenge.questions, challengeAnswers, (existingDa?.answers as Record<string, unknown> | null) ?? {});
     if (!c.ok) return fail(400, c.error);
   }
 

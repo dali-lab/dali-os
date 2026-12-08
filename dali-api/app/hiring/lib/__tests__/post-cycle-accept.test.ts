@@ -116,6 +116,34 @@ describe("checkAnswers", () => {
   });
 });
 
+describe("checkAnswers with file questions", () => {
+  const resume = { key: "resume", type: "file", required: true, data: { label: "Resume" } } as unknown as Question;
+
+  it("accepts a file uploaded to the question", () => {
+    expect(checkAnswers([resume], { resume: "uploads/applications/resume/0b4c-cv.pdf" })).toEqual({ ok: true });
+  });
+
+  it.each([
+    ["another question's upload", "uploads/applications/portfolio/0b4c-cv.pdf"],
+    ["a Drive file", "uploads/drive-files/0b4c-cv.pdf"],
+    ["a path that climbs out", "uploads/applications/resume/../portfolio/cv.pdf"],
+  ])("rejects %s", (_label, key) => {
+    expect(checkAnswers([resume], { resume: key })).toEqual({
+      ok: false,
+      error: `"Resume": a file didn't upload. Add it again.`,
+    });
+  });
+
+  it("keeps a file already on their application", () => {
+    const stored = { resume: "uploads/older-scheme/cv.pdf" };
+    expect(checkAnswers([resume], { resume: "uploads/older-scheme/cv.pdf" }, stored)).toEqual({ ok: true });
+  });
+
+  it("still requires a required file", () => {
+    expect(checkAnswers([resume], {})).toMatchObject({ ok: false });
+  });
+});
+
 describe("isDartmouthEmail", () => {
   it.each([
     ["ada.park.30@dartmouth.edu", true],

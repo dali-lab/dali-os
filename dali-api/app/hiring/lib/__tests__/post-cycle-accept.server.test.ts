@@ -282,6 +282,20 @@ describe("acceptAfterCycle", () => {
     expect(vi.mocked(createDomainApplication).mock.calls[0][0].data.challengeFormVersionId).toBe("fv-alt");
   });
 
+  it("saves a PDF uploaded to a file question and refuses a key from elsewhere", async () => {
+    const resume = { key: "resume", type: "file", required: true, data: { label: "Resume" } };
+    setup();
+    db.formVersion.findFirst.mockResolvedValue({ id: "fv-app-7", questions: [resume] });
+    expect(
+      await acceptAfterCycle(input({ answers: { resume: "uploads/drive-files/someone-else.pdf" } }), "core-1", request),
+    ).toEqual({ ok: false, status: 400, error: `"Resume": a file didn't upload. Add it again.` });
+    nothingWritten();
+
+    const key = "uploads/applications/resume/7f3a-ada-park-resume.pdf";
+    await acceptAfterCycle(input({ answers: { resume: key } }), "core-1", request);
+    expect(tx.application.create.mock.calls[0][0].data.answers).toEqual({ resume: key });
+  });
+
   it("skips the challenge on a cycle without challenges", async () => {
     setup({ cycle: { hasChallenges: false } });
     await acceptAfterCycle(input({ challengeAnswers: {} }), "core-1", request);
