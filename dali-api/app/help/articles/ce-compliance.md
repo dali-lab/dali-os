@@ -13,7 +13,7 @@ For how members complete CE, see [Continuing education credits](/help/articles/c
 
 ## Read the table
 
-The page opens on the current term. Use the term picker at the top right to look at a past or future term. The list is that term's roster: members with a project or Core role that term. Full-time staff are left out because they are exempt.
+The page opens on the term that has most recently started, so between terms it shows the term that just ended. Use the term picker at the top right to look at a past or future term. The list is that term's roster: members with a project or Core role that term. Full-time staff are left out because they are exempt.
 
 The bar under the title shows how many members have completed CE. Search by name to narrow the table. It shows 8 members a page.
 

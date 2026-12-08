@@ -37,6 +37,16 @@ describe("resolveTermFilter default: started", () => {
     expect(r.termId).toBe("t-27W");
   });
 
+  it("keeps the ended term on the evening before the next term starts in lab time", async () => {
+    const r = await resolveTermFilter(req(), { default: "started", now: new Date("2027-01-05T01:00:00Z") });
+    expect(r.termId).toBe("t-26F");
+  });
+
+  it("switches to the new term at the start of its first day in lab time", async () => {
+    const r = await resolveTermFilter(req(), { default: "started", now: new Date("2027-01-05T05:00:00Z") });
+    expect(r.termId).toBe("t-27W");
+  });
+
   it("falls back to the current term when no term has started yet", async () => {
     const r = await resolveTermFilter(req(), { default: "started", now: new Date("2020-01-01T00:00:00Z") });
     expect(r.termId).toBe("t-27W");

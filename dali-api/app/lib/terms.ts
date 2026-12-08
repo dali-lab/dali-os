@@ -1,5 +1,6 @@
 import { currentTerm } from "~/lib/roles";
 import { cachedTerms } from "~/lib/reference-cache.server";
+import { APPLICATION_TZ, ymdFromDate } from "~/lib/timezone";
 
 // Re-exported for existing server-side importers. The definitions live in
 // terms.shared so client components (TermFilter) can import them without
@@ -11,9 +12,7 @@ import { ALL_TERMS, UPCOMING, type TermOption } from "~/lib/terms.shared";
  * Resolves the term-filter state for a loader from the `?term=` search param,
  * shared by every page with a TermFilter dropdown.
  *
- * - No param → the `opts.default` scope: "current" (default), "upcoming", or
- *   "started" (the newest term that has begun, so a break shows the term that
- *   just ended rather than the next one).
+ * - No param → the `opts.default` scope: "current" (default) or "upcoming".
  * - `?term=all` → the "All terms" view (termId/termIds null, isAll true).
  * - `?term=upcoming` → the current term plus every future term (isUpcoming,
  *   termIds is the id set to filter by, termId null).
@@ -90,9 +89,11 @@ export async function resolveTermFilter(
   if (opts?.default === "upcoming") {
     return upcoming();
   }
-  const now = opts?.now ?? new Date();
+  const today = ymdFromDate(opts?.now ?? new Date(), APPLICATION_TZ);
   const started =
-    opts?.default === "started" ? allTerms.find((t) => t.startDate <= now) : undefined;
+    opts?.default === "started"
+      ? allTerms.find((t) => ymdFromDate(t.startDate, "UTC") <= today)
+      : undefined;
   const defaultId = started?.id ?? current?.id ?? terms[0]?.id ?? null;
   return {
     terms,

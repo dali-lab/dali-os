@@ -116,6 +116,20 @@ describe("CE compliance page", () => {
       expect(data.rows.map((r) => r.photoUrl)).toEqual(["https://signed/uploads/ada.jpg", null]);
     });
 
+    it("resolves the photo for the member in the edit and response dialogs, even off the current page", async () => {
+      vi.mocked(complianceForTerm).mockResolvedValue([
+        row("u1", "Ada", "auto"),
+        { ...row("u2", "Bea", "auto"), photoUrl: "uploads/bea.jpg" },
+      ] as never);
+      vi.mocked(resolvePhotoUrl).mockImplementation(async (v) => (v ? `https://signed/${v}` : null));
+      const data = (await call(compliance.loader, `${URL_}?q=ada&member=u2&view=u2`)) as {
+        editing: { photoUrl: string | null } | null;
+        viewing: { photoUrl: string | null } | null;
+      };
+      expect(data.editing?.photoUrl).toBe("https://signed/uploads/bea.jpg");
+      expect(data.viewing?.photoUrl).toBe("https://signed/uploads/bea.jpg");
+    });
+
     it("counts completion across the roster and pages 8 rows at a time", async () => {
       const data = (await call(compliance.loader, `${URL_}?page=2`)) as Record<string, unknown>;
       expect(complianceForTerm).toHaveBeenCalledWith("t");
