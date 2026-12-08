@@ -146,7 +146,7 @@ export function QuestPhone({
     setAsking(next?.key ?? null);
     if (silent) return;
     if (next) {
-      tim(renderQuestion(next, ctx));
+      tim(renderQuestion(next, ctx, p));
     } else {
       tim(TIM_WRAP_UP);
     }
@@ -254,7 +254,7 @@ export function QuestPhone({
 
   async function choose(field: ChoiceFieldKey, value: ChoiceValue, roleLabel?: string) {
     if (busy) return;
-    appendMessages([{ from: "you", text: choiceLabel(field, value, roleLabel) }]);
+    appendMessages([{ from: "you", text: choiceLabel(field, value, roleLabel, ctx?.record?.[field as QuestFieldKey]) }]);
     setBusy(true);
     const res = await postQuest({ intent: "choose", field, value });
     setBusy(false);
@@ -542,6 +542,12 @@ export function QuestPhone({
               onChoose={choose}
               onConfirmCode={confirmCode}
               onTypeInstead={typeInstead}
+              onNote={(you, reply) =>
+                appendMessages([
+                  { from: "you", text: you },
+                  { from: "tim", text: reply },
+                ])
+              }
               onSkip={QUEST_FIELDS.find((f) => f.key === asking)?.required ? undefined : skip}
             />
           ) : null}

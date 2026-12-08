@@ -4,13 +4,14 @@ const db = vi.hoisted(() => ({
   communityEvent: { findMany: vi.fn() },
   user: { findUnique: vi.fn() },
   projectTerm: { count: vi.fn() },
-  projectAssignment: { findFirst: vi.fn() },
+  projectAssignment: { findFirst: vi.fn(), findMany: vi.fn() },
+  term: { findFirst: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 const meetings = vi.hoisted(() => ({ listUpcomingMeetings: vi.fn() }));
 vi.mock("~/calendar/lib/upcoming-meetings-list.server", () => meetings);
 
-import { loadHomeEvents, loadTermProjects } from "../home-timeline.server";
+import { loadHomeEvents, loadOpenTo, loadProjectPeers, loadTermGap, loadTermProjects } from "../home-timeline.server";
 
 const now = new Date("2026-11-17T12:00:00Z");
 const row = (id: string, startsAt: string, rsvps: { userId: string; user: { classYear: number | null } }[] = []) => ({
@@ -106,5 +107,71 @@ describe("loadTermProjects", () => {
     db.projectTerm.count.mockResolvedValue(3);
     db.projectAssignment.findFirst.mockResolvedValue(null);
     expect(await loadTermProjects("u1", "t1")).toEqual({ count: 3, oldProject: null });
+  });
+});
+
+describe("loadTermGap", () => {
+  it("names the next term, when it starts, and the term that just ended", async () => {
+    db.term.findFirst
+      .mockResolvedValueOnce({ code: "27W", startDate: new Date(Date.UTC(2027, 0, 4)) })
+      .mockResolvedValueOnce({ code: "26F" });
+    expect(await loadTermGap(now)).toEqual({ next: "27W", nextStarts: "2027-01-04T00:00:00.000Z", last: "26F" });
+    expect(db.term.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { startDate: { gt: now } } }));
+  });
+
+  it("is null when no next term is on the calendar", async () => {
+    db.term.findFirst.mockResolvedValue(null);
+    expect(await loadTermGap(now)).toBeNull();
+  });
+});
+
+describe("loadProjectPeers", () => {
+  const peer = (id: string, projectId: string, termId: string, termCode: string, city: string | null = null) => ({
+    projectId,
+    termId,
+    project: { name: projectId === "p1" ? "Habitat Map" : "Seabird" },
+    term: { code: termCode },
+    user: { id, firstName: id, lastName: "Example", classYear: 2022, currentLocationCity: city },
+  });
+
+  it("puts people from the same project and term first, one row each, capped at three", async () => {
+    db.projectAssignment.findMany
+      .mockResolvedValueOnce([{ projectId: "p1", termId: "t22S" }, { projectId: "p2", termId: "t20F" }])
+      .mockResolvedValueOnce([
+        peer("Ada", "p1", "t23W", "23W", "New York"),
+        peer("Grace", "p1", "t22S", "22S"),
+        peer("Grace", "p1", "t22X", "22X"),
+        peer("Alan", "p2", "t20F", "20F"),
+        peer("Kat", "p2", "t21W", "21W"),
+      ]);
+    const peers = await loadProjectPeers("u1");
+    expect(peers.map((p) => [p.id, p.term, p.sameTerm])).toEqual([
+      ["Grace", "22S", true],
+      ["Alan", "20F", true],
+      ["Ada", "23W", false],
+    ]);
+    expect(peers[2]).toMatchObject({ name: "Ada Example", project: "Habitat Map", city: "New York" });
+    expect(db.projectAssignment.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ userId: { not: "u1" }, projectId: { in: ["p1", "p2"] } }) }),
+    );
+  });
+
+  it("returns nobody for an alum with no projects, without a second query", async () => {
+    db.projectAssignment.findMany.mockResolvedValueOnce([]);
+    expect(await loadProjectPeers("u1")).toEqual([]);
+    expect(db.projectAssignment.findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("loadOpenTo", () => {
+  it("reads resume reviews as on when either column is on", async () => {
+    db.user.findUnique.mockResolvedValueOnce({
+      openToCoffeeChats: false,
+      openToResumeReviews: false,
+      openToPortfolioReviews: true,
+      openToMentoring: false,
+      openToSpeaking: true,
+    });
+    expect(await loadOpenTo("u1")).toEqual({ coffeeChats: false, resumeReviews: true, mentoring: false, speaking: true });
   });
 });

@@ -466,10 +466,17 @@ describe("refer-a-partner flag", () => {
   const labHrefs = (r: RoleFlags, flags: object) =>
     visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
 
-  it("shows Refer a partner under Lab for members and alumni while the flag is on", () => {
+  it("shows Refer a partner under Lab for members while the flag is on", () => {
     for (const flags of [REFER, { ...COMMUNITY, ...REFER }]) {
       expect(labHrefs(NOBODY, flags)).toContain("/refer");
-      expect(labHrefs(ALUM, flags)).toContain("/refer");
+    }
+  });
+
+  it("keeps Refer a partner out of the alumni sidebar and files it under Opportunities", () => {
+    for (const flags of [REFER, { ...COMMUNITY, ...REFER }]) {
+      expect(labHrefs(ALUM, flags)).not.toContain("/refer");
+      expect(areaForPath("/refer", flags, ALUM)?.key).toBe("projects");
+      expect(activeSubtabHref(areaForPath("/refer", flags, ALUM)!, "/refer")).toBe("/community/opportunities");
     }
   });
 
@@ -512,7 +519,6 @@ describe("alumni nav", () => {
       "/alumni/lab",
       "/community",
       "/community/opportunities",
-      "/refer",
     ]);
   });
 
@@ -784,9 +790,10 @@ describe("paperwork flag", () => {
     expect(activeSubtabHref(lab(NOBODY, ON), "/paperwork")).toBe("/paperwork");
   });
 
-  it("leaves alumni with Refer a partner and no Paperwork", () => {
+  it("gives alumni no Paperwork and files referrals under Opportunities", () => {
     const hrefs = labHrefs(ALUM, ON);
-    expect(hrefs).toContain("/refer");
+    expect(hrefs).not.toContain("/refer");
+    expect(activeSubtabHref(lab(ALUM, ON), "/refer")).toBe("/community/opportunities");
     expect(hrefs).not.toContain("/paperwork");
   });
 });

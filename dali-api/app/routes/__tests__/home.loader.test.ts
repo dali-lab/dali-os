@@ -21,6 +21,9 @@ vi.mock("~/components/CommandPalette", () => ({ resultIcon: vi.fn() }));
 vi.mock("~/members/lib/home-timeline.server", () => ({
   loadHomeEvents: vi.fn(async () => [{ id: "e1" }]),
   loadTermProjects: vi.fn(async () => ({ count: 4, oldProject: null })),
+  loadTermGap: vi.fn(async () => ({ next: "27W", nextStarts: "2027-01-04T00:00:00.000Z", last: "26F" })),
+  loadProjectPeers: vi.fn(async () => []),
+  loadOpenTo: vi.fn(async () => ({ coffeeChats: false, resumeReviews: true, mentoring: false, speaking: false })),
 }));
 
 import { requireAuth } from "~/lib/auth";
@@ -61,6 +64,31 @@ describe("home loader", () => {
     const off = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     vi.mocked(currentTermStrict).mockResolvedValue(null);
     expect(off).toMatchObject({ timeline: null });
+  });
+
+  it("loads the gap to the next term and the project peers when no term is running", async () => {
+    vi.mocked(currentTermStrict).mockResolvedValue(null);
+    const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+    expect(res).toMatchObject({
+      timeline: { term: null, gap: { next: "27W", last: "26F" }, peers: [] },
+    });
+  });
+
+  it("greets alumni by the Hanover clock the hero shows, not their saved zone", async () => {
+    vi.mocked(loadShellUser).mockResolvedValueOnce({
+      timeZone: "Asia/Kolkata",
+      birthday: null,
+      alumniOnboardedAt: null,
+      alumniOnboardingStep: null,
+    } as never);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-08T01:44:00Z"));
+    try {
+      const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+      expect(res).toMatchObject({ greeting: "Good evening" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("never shows the Baker tower home to members", async () => {
@@ -156,9 +184,16 @@ describe("home loader alumni profile", () => {
     expect(res.alumniProfile).toEqual({ step: "lab", labAnswered: 5, labTotal: 18 });
   });
 
-  it("is null once onboarded", async () => {
+  it("is null once onboarded, and the Open to strip takes its place", async () => {
     shellUser({ alumniOnboardedAt: new Date(), alumniOnboardingStep: "openTo" });
-    expect(await run()).toMatchObject({ alumniProfile: null });
+    expect(await run()).toMatchObject({
+      alumniProfile: null,
+      openTo: { coffeeChats: false, resumeReviews: true, mentoring: false, speaking: false },
+    });
+  });
+
+  it("leaves out the Open to strip while onboarding is unfinished", async () => {
+    expect(await run()).toMatchObject({ openTo: null });
   });
 
   it("is null for someone who is not an alum", async () => {

@@ -32,7 +32,8 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Class year",
     question: "what class year are you?  four digits, like 2019",
-    done: "a fine vintage haha",
+    known: "I have you down as class of {value}.  still right?",
+    done: "a fine vintage haha.",
     placeholder: "2019",
   },
   {
@@ -41,7 +42,8 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Based in",
     question: "where in the world are you based these days?",
-    done: "super!  pinned you on the community map",
+    known: "last I heard you were in {value}.  still there?",
+    done: "super!  pinned you on the community map.",
     placeholder: "City, state or country",
   },
   {
@@ -51,6 +53,7 @@ export const QUEST_FIELDS = [
     label: "Work",
     question:
       "what are you up to for work?  something like 'designer at google' works, or I can read all your jobs from a resume or linkedin pdf",
+    known: "I have your current work down as {value}.  still right?",
     done: "aah that's awesome!!",
     placeholder: "Role at company",
   },
@@ -60,6 +63,8 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Before that",
     question: "and before that?  where were you, and roughly when did you leave?",
+    questionAfterSkip: "any past jobs?  where were you, and roughly when did you leave?",
+    known: "before that, I have {value} down.  still right?",
     done: "love that path!",
     placeholder: "Role at company, 2023",
   },
@@ -79,6 +84,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Fun fact",
     question: "give me a fun fact about you!",
+    known: "here's the fun fact I have: {value}.  still the one?",
     done: "haha I love that!!",
     placeholder: "Fun fact",
   },
@@ -98,6 +104,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Outside of work",
     question: "and outside of work?  what are you into these days?",
+    known: "outside of work, I have you down for {value}.  still right?",
     done: "haha amazing!",
     placeholder: "Climbing, film photography",
   },
@@ -107,6 +114,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Majors",
     question: "what did you major in?  if you double majored, tell me both!",
+    known: "I have your major down as {value}.  still right?",
     done: "aah interesting!",
     placeholder: "Major",
   },
@@ -116,6 +124,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Minors",
     question: "any minors?",
+    known: "I have your minor down as {value}.  still right?",
     done: "nice!",
     placeholder: "Minor(s)",
   },
@@ -125,6 +134,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Hometown",
     question: "and where's home originally?",
+    known: "I have your hometown as {value}.  still right?",
     done: "nice!",
     placeholder: "Hometown",
   },
@@ -152,6 +162,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "LinkedIn",
     question: "can you drop your linkedin so people can find you?",
+    known: "I have your linkedin as {value}.  still right?",
     done: "super!",
     placeholder: "linkedin.com/in/your-name",
   },
@@ -161,6 +172,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Personal site",
     question: "got a personal site or portfolio?  would love to see it",
+    known: "I have your site as {value}.  still right?",
     done: "nice, added it!",
     placeholder: "https://...",
   },
@@ -170,7 +182,7 @@ export const QUEST_FIELDS = [
     required: false,
     label: "Open to",
     question:
-      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, or speaking at a DALI event.  any or all!",
+      "last one!  what are you up for?  coffee chats, resume or portfolio reviews, mentoring a student project, or speaking at a DALI event.  any or all, or none for now!",
     done: "that's everything!  thanks for all your efforts!!",
     placeholder: "e.g. coffee chats and mentoring",
   },
@@ -232,8 +244,24 @@ export function isQuestFieldKey(value: unknown): value is QuestFieldKey {
   return QUEST_FIELDS.some((f) => f.key === value);
 }
 
-export function renderQuestion(field: QuestField, ctx: QuestionContext = {}): string {
-  return field.question
+export const CONFIRM_LABEL_MAX = 60;
+
+export function confirmLabel(value: string): string {
+  return `yep, ${value.length > CONFIRM_LABEL_MAX ? `${value.slice(0, CONFIRM_LABEL_MAX - 3)}...` : value}`;
+}
+
+function knownQuestion(field: QuestField, ctx: QuestionContext): string | null {
+  if (!("known" in field)) return null;
+  const record = ctx.record?.[field.key];
+  if (!record || (field.key === "currentLocation" && !ctx.placeOnRecord)) return null;
+  return field.known.replace("{value}", () => record);
+}
+
+export function renderQuestion(field: QuestField, ctx: QuestionContext = {}, profile?: QuestProfile): string {
+  const skippedWork = field.key === "pastWork" && profile?.work === SKIPPED_ANSWER;
+  const template =
+    knownQuestion(field, ctx) ?? (skippedWork && "questionAfterSkip" in field ? field.questionAfterSkip : field.question);
+  return template
     .replace("{name}", ctx.fullName?.trim() || "what we have on file")
     .replace(
       "{emails}",
@@ -406,8 +434,13 @@ export function classYearChoices(now: Date = new Date()): number[] {
 
 export const ROLE_SKIP_LABEL = "not sure, skip";
 
-export function choiceLabel(field: ChoiceFieldKey, value: Record<string, unknown>, roleLabel?: string): string {
-  if (value.confirm === true) return "yep";
+export function choiceLabel(
+  field: ChoiceFieldKey,
+  value: Record<string, unknown>,
+  roleLabel?: string,
+  recordValue?: string,
+): string {
+  if (value.confirm === true) return recordValue ? confirmLabel(recordValue) : "yep";
   switch (field) {
     case "name":
       return "yep";

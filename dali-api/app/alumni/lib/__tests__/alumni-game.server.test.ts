@@ -74,15 +74,6 @@ describe("loadQuestState", () => {
       { address: "ada@example.com", current: false },
     ]);
   });
-
-  it("leaves Legacy roles out of Tim's history lines", async () => {
-    await loadQuestState("u1");
-    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ userId: "u1", domainId: { not: "domain_legacy" } }),
-      }),
-    );
-  });
 });
 
 describe("markAlumniOnboarded", () => {
@@ -195,6 +186,19 @@ describe("loadDaliHistoryLines", () => {
     ] as never);
     vi.mocked(prisma.term.findMany).mockResolvedValue([{ sortKey: 3 }, { sortKey: 10 }, { sortKey: 11 }, { sortKey: 12 }] as never);
     expect(await loadDaliHistoryLines("u1")).toEqual(["22F: Habitat (Digital Arts Design)", "24S to 25W: Core"]);
+  });
+
+  it("keeps projects with unrecorded roles, listed without a role in term order", async () => {
+    vi.mocked(prisma.projectAssignment.findMany).mockResolvedValue([
+      { project: { name: "Habitat" }, domainId: "d1", domain: { displayName: "design" }, term: { code: "22F", sortKey: 3 } },
+      { project: { name: "Seabird" }, domainId: "domain_legacy", domain: { displayName: "Legacy" }, term: { code: "22S", sortKey: 2 } },
+    ] as never);
+    vi.mocked(prisma.coreAssignment.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.term.findMany).mockResolvedValue([]);
+    expect(await loadDaliHistoryLines("u1")).toEqual(["22S: Seabird", "22F: Habitat (Design)"]);
+    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", project: { kind: "Standard" } } }),
+    );
   });
 
   it("only reads Standard projects so non-project assignments are left out", async () => {
