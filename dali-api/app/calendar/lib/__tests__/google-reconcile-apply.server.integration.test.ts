@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "~/lib/db.server";
+import { maybeDeletedVisible } from "~/calendar/lib/google-sync-ux";
 import { applyGoogleReconcile } from "~/calendar/lib/google-reconcile-apply.server";
 import type { CopyRead, GoogleReadResult, PlanContext } from "~/calendar/lib/google-reconcile-plan";
 import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
@@ -295,5 +296,73 @@ describe("rekeyOccurrences with a from bound", () => {
     await prisma.meetingAttendance.create({ data: { scheduledMeetingId: meeting.id, userId: organizer.id, occurrenceStart: new Date("2026-10-06T14:00:00Z") } });
     await withEvents((tx) => rekeyOccurrences(meeting.id, { kind: "shift", ms: 3_600_000 }, tx));
     expect((await prisma.meetingAttendance.findFirstOrThrow({ where: { scheduledMeetingId: meeting.id } })).occurrenceStart).toEqual(new Date("2026-10-06T15:00:00Z"));
+  });
+});
+
+describe("the maybe-deleted flag", () => {
+  const goneRead = (): GoogleReadResult => ({
+    ok: true,
+    organizerCopy: null,
+    otherCopies: [],
+    organizerState: "not_found",
+    splits: [],
+    windowStart: new Date(NOW.getTime() - 86_400_000),
+    windowEnd: new Date(NOW.getTime() + 21 * 86_400_000),
+  });
+  const failedRead = (): GoogleReadResult => ({ ok: false, error: "slow down" });
+  const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
+  const applyAt = (id: string, r: GoogleReadResult, now: Date) =>
+    applyGoogleReconcile({ meetingId: id, runId: "run1", read: r, ctx: ctx(), now, readStatus: { error: r.ok ? null : r.error } });
+  const flags = async (id: string) =>
+    prisma.scheduledMeeting.findUniqueOrThrow({ where: { id }, select: { status: true, googleMaybeDeletedAt: true, googleMaybeDeletedDismissedAt: true } });
+  const visible = async (id: string) => {
+    const row = await flags(id);
+    return maybeDeletedVisible({ isOrganizer: true, status: row.status, flaggedAt: row.googleMaybeDeletedAt, dismissedAt: row.googleMaybeDeletedDismissedAt });
+  };
+
+  it("stamps the flag on a delete-unconfirmed result and leaves the meeting alone", async () => {
+    const { meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    const out = await applyAt(meeting.id, goneRead(), NOW);
+    expect(out?.notices).toEqual(["delete_unconfirmed"]);
+    const row = await flags(meeting.id);
+    expect(row.status).toBe("Confirmed");
+    expect(row.googleMaybeDeletedAt).toEqual(NOW);
+  });
+
+  it("keeps the first stamp while it stays flagged", async () => {
+    const { meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    await applyAt(meeting.id, goneRead(), NOW);
+    await applyAt(meeting.id, goneRead(), at(30));
+    expect((await flags(meeting.id)).googleMaybeDeletedAt).toEqual(NOW);
+  });
+
+  it("clears the flag on a good read that no longer raises it", async () => {
+    const { meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    await applyAt(meeting.id, goneRead(), NOW);
+    await applyAt(meeting.id, read(view()), at(30));
+    expect((await flags(meeting.id)).googleMaybeDeletedAt).toBeNull();
+  });
+
+  it("leaves the flag alone on a failed read", async () => {
+    const { meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    await applyAt(meeting.id, goneRead(), NOW);
+    await applyAt(meeting.id, failedRead(), at(30));
+    expect((await flags(meeting.id)).googleMaybeDeletedAt).toEqual(NOW);
+  });
+
+  it("hides the row after a dismissal until the flag is stamped again", async () => {
+    const { meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    await applyAt(meeting.id, goneRead(), NOW);
+    expect(await visible(meeting.id)).toBe(true);
+
+    await prisma.scheduledMeeting.update({ where: { id: meeting.id }, data: { googleMaybeDeletedDismissedAt: at(10) } });
+    expect(await visible(meeting.id)).toBe(false);
+
+    await applyAt(meeting.id, goneRead(), at(20));
+    expect(await visible(meeting.id)).toBe(false);
+
+    await applyAt(meeting.id, read(view()), at(30));
+    await applyAt(meeting.id, goneRead(), at(40));
+    expect(await visible(meeting.id)).toBe(true);
   });
 });

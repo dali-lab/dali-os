@@ -79,7 +79,7 @@ export function GoogleSyncRows({ meetingId, state }: { meetingId: string; state:
               >
                 Keep meeting
               </Button>
-              <Button variant="destructive" size="sm" disabled={busy} onClick={() => void cancelInDali()}>
+              <Button variant="secondary" tone="danger" size="sm" disabled={busy} onClick={() => void cancelInDali()}>
                 Cancel in DALI OS
               </Button>
             </div>

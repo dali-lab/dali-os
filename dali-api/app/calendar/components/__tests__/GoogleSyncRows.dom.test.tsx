@@ -91,6 +91,15 @@ describe("GoogleSyncRows", () => {
       expect(submit).toHaveBeenCalledWith({ intent: "keep-maybe-deleted" }, { method: "post", action: "/calendar/meeting/m1" });
     });
 
+    it("draws both buttons quiet, with danger ink only on Cancel", async () => {
+      await flagged();
+      expect(button("Keep meeting").className).toContain("dali-btn--secondary");
+      expect(button("Keep meeting").className).not.toContain("dali-btn--danger");
+      expect(button("Cancel in DALI OS").className).toContain("dali-btn--secondary");
+      expect(button("Cancel in DALI OS").className).toContain("dali-btn--danger");
+      expect(button("Cancel in DALI OS").className).not.toContain("dali-btn--destructive");
+    });
+
     it("cancels only after the confirm", async () => {
       confirm.mockResolvedValueOnce(true);
       await flagged();
