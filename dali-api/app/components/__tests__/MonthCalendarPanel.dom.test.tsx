@@ -19,7 +19,7 @@ describe("MonthCalendarPanel", () => {
   it("titles a meeting chip with its note link and no dash", () => {
     const { container } = renderDom(
       <MemoryRouter>
-        <MonthCalendarPanel days={days} events={events} monthOffset={0} monthLabel="October 2026" timeZone="UTC" />
+        <MonthCalendarPanel days={days} events={events} monthOffset={0} monthLabel="October 2026" timeZone="UTC" sourceLabel="Lab feed" />
       </MemoryRouter>,
     );
 
@@ -27,5 +27,16 @@ describe("MonthCalendarPanel", () => {
 
     expect(link.getAttribute("title")).toMatch(/, open notes$/);
     expect(link.getAttribute("title")).not.toContain("—");
+  });
+
+  it("shows the source label it is given", () => {
+    const { container } = renderDom(
+      <MemoryRouter>
+        <MonthCalendarPanel days={days} events={events} monthOffset={0} monthLabel="October 2026" timeZone="UTC" sourceLabel="Lab feed" />
+      </MemoryRouter>,
+    );
+
+    expect(container.textContent).toContain("Lab feed");
+    expect(container.textContent).not.toContain("General Calendar");
   });
 });

@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { fullName } from "~/lib/display";
-import { generalCalendarId, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { generalCalendarId, generalCalendarName, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { trackedEditBlockedMessage } from "~/calendar/lib/stop-tracking";
 import { readCalendarAccessRole, readEventForLink } from "~/calendar/lib/google-event-reads.server";
 import {
@@ -62,7 +62,7 @@ export async function trackedBlockedMessages(
       return [
         m.id,
         trackedEditBlockedMessage({
-          general: isGeneralSource(m),
+          general: isGeneralSource(m) ? generalCalendarName() : null,
           organizer: email ? (names.get(email) ?? email) : null,
         }),
       ];

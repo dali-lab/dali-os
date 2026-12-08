@@ -510,7 +510,7 @@ function CalendarSidebarContent({
               while the state still says they need it. */}
           {data.generalCalendar === "missing" && (
             <div className="px-1 pt-1">
-              <GeneralCalendarPrompt links={data.calendarLinks} />
+              <GeneralCalendarPrompt links={data.calendarLinks} calendarName={data.generalCalendarName} />
             </div>
           )}
         </div>

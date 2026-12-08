@@ -26,6 +26,8 @@ import { markPushPending, readBeforeWrite, recordPushedSnapshot } from "~/calend
 import {
   googleSeriesBase,
   googleSeriesBaseUID,
+  googleInstanceOriginalStart,
+  lineageRowAt,
   rruleWithUntil,
   followingRule,
   tracksAttendance,
@@ -35,6 +37,10 @@ import {
 import { cancelTrackedMeeting, updateTrackedMeeting } from "~/calendar/lib/tracked-edit-write.server";
 import { trackedBlockedMessage } from "~/calendar/lib/tracked-edit.server";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
+import { readEventForLink, type GoogleEventView } from "~/calendar/lib/google-event-reads.server";
+import { adoptionFor, type AdoptWrite } from "~/calendar/lib/google-reconcile-plan";
+import { createContinuationRow, meetingSelect } from "~/calendar/lib/google-reconcile-apply.server";
+import { trackedSeriesFromMaster } from "~/calendar/lib/tracked-series";
 import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { buildPerRecipientIcs, googleAttendeesFor, sendMeetingInvites } from "~/calendar/lib/meeting-invites.server";
@@ -1251,9 +1257,28 @@ export async function trackExternalEventAsMeeting(
     return { ok: false, error: "Only someone on this event can track it in DALI", status: 403 };
   }
 
-  const externalEventId = input.recurringEventId || event.id;
+  const seriesId = input.recurringEventId || (event.recurrence.length > 0 ? event.id : null);
+  let master: GoogleEventView | null = null;
+  if (seriesId) {
+    try {
+      master = await readEventForLink({
+        linkId: link.id,
+        calendarId: input.calendarId,
+        eventId: seriesId,
+        iCalUID: event.iCalUID,
+      });
+    } catch {
+      return { ok: false, error: "Couldn't read that event from Google", status: 502 };
+    }
+  }
+  const seriesRead = master ? trackedSeriesFromMaster(master) : null;
+  const series = seriesRead?.ok ? seriesRead.series : null;
 
-  const startDate = event.startIso
+  const externalEventId = master?.id ?? (input.recurringEventId || event.id);
+  const iCalUID = master?.iCalUID ?? event.iCalUID;
+  const googleOrganizerEmail = (master?.organizerEmail ?? event.organizerEmail)?.toLowerCase() ?? null;
+
+  const clickedStart = event.startIso
     ? new Date(event.startIso)
     : event.startDate
       ? new Date(`${event.startDate}T00:00:00Z`)
@@ -1263,34 +1288,72 @@ export async function trackExternalEventAsMeeting(
     : event.endDate
       ? new Date(`${event.endDate}T00:00:00Z`)
       : null;
-  if (!startDate || Number.isNaN(startDate.getTime())) {
+  if (!clickedStart || Number.isNaN(clickedStart.getTime())) {
     return { ok: false, error: "That event has no start time", status: 400 };
   }
-  const durationMinutes =
-    endDate && endDate > startDate
-      ? Math.round((endDate.getTime() - startDate.getTime()) / 60_000)
+  const clickedDuration =
+    endDate && endDate > clickedStart
+      ? Math.round((endDate.getTime() - clickedStart.getTime()) / 60_000)
       : 60;
+  const instanceAt = googleInstanceOriginalStart(input.eventId, input.recurringEventId) ?? clickedStart;
+  const startDate = series?.start ?? clickedStart;
+  const durationMinutes = series?.durationMinutes ?? clickedDuration;
 
   const baseEventId = googleSeriesBase(externalEventId);
-  const baseUID = event.iCalUID ? googleSeriesBaseUID(event.iCalUID) : null;
+  const baseUID = iCalUID ? googleSeriesBaseUID(iCalUID) : null;
+  const isSplit = baseEventId !== externalEventId;
   const candidates = await prisma.scheduledMeeting.findMany({
     where: {
       status: { not: "Cancelled" },
       OR: [
         { externalEventId },
-        ...(baseEventId !== externalEventId ? [{ externalEventId: baseEventId }] : []),
-        ...(event.iCalUID ? [{ iCalUID: event.iCalUID }] : []),
-        ...(baseUID && baseUID !== event.iCalUID ? [{ iCalUID: baseUID }] : []),
+        ...(isSplit ? [{ externalEventId: baseEventId }, { externalEventId: { startsWith: `${baseEventId}_R` } }] : []),
+        ...(iCalUID ? [{ iCalUID }] : []),
+        ...(baseUID && baseUID !== iCalUID ? [{ iCalUID: baseUID }] : []),
+        ...(isSplit ? [{ iCalUID: { startsWith: `${baseEventId}_R` } }] : []),
       ],
     },
-    select: { id: true, organizerId: true, participantUserIds: true, externalEventId: true, iCalUID: true },
+    select: {
+      id: true,
+      organizerId: true,
+      participantUserIds: true,
+      externalEventId: true,
+      iCalUID: true,
+      continuesFromId: true,
+      selectedAt: true,
+      recurrenceRule: true,
+    },
   });
-  const existing =
-    candidates.find(
-      (m) => m.externalEventId === externalEventId || (event.iCalUID != null && m.iCalUID === event.iCalUID),
-    ) ??
-    candidates[0] ??
-    null;
+  const exact = candidates.filter(
+    (m) => m.externalEventId === externalEventId || (iCalUID != null && m.iCalUID === iCalUID),
+  );
+  let existing = exact[0] ? lineageRowAt(exact[0], candidates, instanceAt) : null;
+
+  if (!existing && isSplit && candidates.length > 0) {
+    const parentRow = candidates
+      .filter((m) => m.recurrenceRule && m.selectedAt && series && m.selectedAt <= series.start)
+      .sort((a, b) => b.selectedAt!.getTime() - a.selectedAt!.getTime())[0];
+    const adoption =
+      parentRow && master
+        ? adoptionFor(
+            parentRow.externalEventId ?? baseEventId,
+            { rule: parentRow.recurrenceRule!, start: parentRow.selectedAt! },
+            master,
+            event.summary?.trim() || "Untitled event",
+          )
+        : null;
+    if (parentRow && adoption && series) {
+      const joined = await joinSplitLineage({
+        parentId: parentRow.id,
+        adoption,
+        actorId: input.actorId,
+        exceptions: series.cancelledOccurrences,
+        instanceAt,
+      });
+      if (joined) return { ok: true, meeting: { id: joined } };
+    }
+  }
+  existing ??= candidates[0] ?? null;
   if (existing) {
     if (existing.organizerId === input.actorId || existing.participantUserIds.includes(input.actorId)) {
       return { ok: true, meeting: { id: existing.id } };
@@ -1300,7 +1363,7 @@ export async function trackExternalEventAsMeeting(
         where: { id: existing.id },
         data: { participantUserIds: { push: input.actorId } },
       });
-      await ensureOccurrenceRoster(updated, startDate);
+      await ensureOccurrenceRoster(updated, instanceAt);
       await syncMeetingShares(updated.id);
       return { ok: true, meeting: { id: updated.id } };
     }
@@ -1312,7 +1375,7 @@ export async function trackExternalEventAsMeeting(
       status: "Cancelled",
       cancelReason: "Stopped",
       googleEventOrigin: "Tracked",
-      OR: [{ externalEventId }, ...(event.iCalUID ? [{ iCalUID: event.iCalUID }] : [])],
+      OR: [{ externalEventId }, ...(iCalUID ? [{ iCalUID }] : [])],
     },
     orderBy: { createdAt: "desc" },
     select: { id: true, organizerId: true, participantUserIds: true },
@@ -1332,7 +1395,7 @@ export async function trackExternalEventAsMeeting(
           : { participantUserIds: { push: input.actorId } }),
       },
     });
-    await ensureOccurrenceRoster(reopened, startDate);
+    await ensureOccurrenceRoster(reopened, instanceAt);
     await syncMeetingShares(reopened.id);
     return { ok: true, meeting: { id: reopened.id } };
   }
@@ -1389,9 +1452,13 @@ export async function trackExternalEventAsMeeting(
       selectedAt: startDate,
       status: "Confirmed",
       externalEventId,
-      iCalUID: event.iCalUID,
+      iCalUID,
       googleEventOrigin: "Tracked",
-      recurrenceRule: event.recurrence[0]?.replace(/^RRULE:/, "") ?? null,
+      googleOrganizerEmail,
+      recurrenceRule: series?.rule ?? null,
+      ...(series && series.cancelledOccurrences.length > 0
+        ? { exceptions: { create: series.cancelledOccurrences.map((originalStart) => ({ originalStart, cancelled: true })) } }
+        : {}),
       ownerCalendarEmail: link.externalEmail,
       organizerCalendarLinkId: link.id,
       organizerCalendarId: input.calendarId,
@@ -1401,15 +1468,71 @@ export async function trackExternalEventAsMeeting(
 
   // The roster the attendance checklist reads. The actor is always present on
   // it so the meeting page is never an empty shell.
-  await seedMeetingRoster({
-    id: meeting.id,
-    organizerId: input.actorId,
-    participantUserIds,
-    selectedAt: startDate,
-    createdAt: meeting.createdAt,
-  });
+  await seedMeetingRoster(
+    {
+      id: meeting.id,
+      organizerId: input.actorId,
+      participantUserIds,
+      selectedAt: startDate,
+      createdAt: meeting.createdAt,
+    },
+    instanceAt,
+  );
 
   return { ok: true, meeting };
+}
+
+async function joinSplitLineage(args: {
+  parentId: string;
+  adoption: AdoptWrite;
+  actorId: string;
+  exceptions: Date[];
+  instanceAt: Date;
+}): Promise<string | null> {
+  const { parentId, adoption, actorId } = args;
+  const spec = adoption.continuation;
+  const now = new Date();
+  const result = await withEvents(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "ScheduledMeeting" WHERE "id" = ${parentId} FOR UPDATE`;
+    const taken = await tx.scheduledMeeting.findFirst({
+      where: { externalEventId: spec.externalEventId, status: { not: "Cancelled" } },
+      select: { id: true },
+    });
+    if (taken) return { id: taken.id, created: false };
+    const parent = await tx.scheduledMeeting.findUnique({ where: { id: parentId }, select: meetingSelect });
+    if (!parent) return null;
+    const created = await createContinuationRow(tx, {
+      parentId,
+      parent,
+      spec,
+      cut: adoption.cut,
+      shiftMs: adoption.shiftMs,
+      parentRule: adoption.parentRule,
+      transferred: false,
+      fold: adoption.parentRule === null,
+      now,
+      actor: memberActor(actorId),
+    });
+    if (parent.organizerId !== actorId && !parent.participantUserIds.includes(actorId)) {
+      await tx.scheduledMeeting.update({ where: { id: created.id }, data: { participantUserIds: { push: actorId } } });
+    }
+    if (args.exceptions.length > 0) {
+      await tx.meetingException.createMany({
+        data: args.exceptions.map((originalStart) => ({ scheduledMeetingId: created.id, originalStart, cancelled: true })),
+        skipDuplicates: true,
+      });
+    }
+    return { id: created.id, created: true };
+  });
+  if (!result) return null;
+  const row = await prisma.scheduledMeeting.findUnique({
+    where: { id: result.id },
+    select: { id: true, organizerId: true, participantUserIds: true, selectedAt: true, createdAt: true },
+  });
+  if (row) await ensureOccurrenceRoster(row, args.instanceAt);
+  await syncMeetingShares(result.id);
+  if (result.created) await syncMeetingShares(parentId);
+  return result.id;
 }
 
 /**
