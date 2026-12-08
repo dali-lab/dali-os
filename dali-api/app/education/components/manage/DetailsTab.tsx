@@ -9,6 +9,7 @@ import { Button } from "~/components/ui/Button";
 import { Avatar } from "~/components/ui/Avatar";
 import { X } from "lucide-react";
 import { OfferingFields } from "~/education/components/OfferingFields";
+import { OfferingPhotosField } from "~/education/components/OfferingPhotos";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { formatDateShort } from "~/lib/display";
@@ -100,6 +101,10 @@ export function OverviewTab({
         ) : (
           <p className="text-sm italic text-os-grey">Sign in again to edit the description.</p>
         )}
+      </ManageSection>
+
+      <ManageSection title="Posters and photos">
+        <OfferingPhotosField photos={offering.photos} />
       </ManageSection>
 
       {core && (

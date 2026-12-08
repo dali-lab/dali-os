@@ -4977,6 +4977,9 @@ model EducationOffering {
   // Notion-style catalog icon: a single emoji shown on the offering's catalog
   // card cover. Null → a neutral first-letter fallback. Mirrors Project.iconEmoji.
   iconEmoji             String?
+  // Card cover: a "pattern:" cover string or an uploaded image key, like Project.imageUrl.
+  coverUrl              String?
+  photoKeys             String[]  @default([])
   descriptionDocId      String?
   capacity              Int
   registrationOpensAt   DateTime

@@ -1,8 +1,7 @@
 import type { DecisionType } from "~/generated/prisma/enums";
 import type { Question } from "~/types";
-import { countRequired, dropHiddenAnswers, visibleQuestions } from "~/forms/lib/form-logic";
+import { dropHiddenAnswers, visibleQuestions } from "~/forms/lib/form-logic";
 import { isAnswered, normalizeAnswerFormats, untrustedFileQuestion, validateAnswerFormats } from "~/forms/lib/form-answers";
-import { validateWordLimits } from "~/lib/word-count";
 
 export const POST_CYCLE_ACCEPT_STATUSES = ["UnderReview", "Completed"] as const;
 
@@ -73,12 +72,18 @@ export function checkApplicant(facts: ApplicantFacts, domainId: string | null): 
   return { blocked: null, notes };
 }
 
-export function missingRequiredCount(questions: Question[], answers: Record<string, string>): number {
-  const { required, answered } = countRequired(visibleQuestions(questions, answers), answers);
-  return required - answered;
+/** Labels of the shown required questions left blank, which the confirm step lists. */
+export function blankRequiredLabels(questions: Question[], answers: Record<string, string>): string[] {
+  return visibleQuestions(questions, answers)
+    .filter((q) => q.required && !isAnswered(answers[q.key], q))
+    .map((q) => q.data.label || q.key);
 }
 
-/** Drops hidden answers, then checks word limits, required questions, formats and uploaded files, the same as a portal submit. */
+/**
+ * Drops hidden answers, then checks uploaded files and formats. Unlike a
+ * portal submit, word limits and required questions aren't enforced: Core
+ * enters the applicant's own words as sent, and leaves blank what they didn't send.
+ */
 export function checkAnswers(
   questions: Question[],
   answers: Record<string, string>,
@@ -87,15 +92,6 @@ export function checkAnswers(
   const visible = dropHiddenAnswers(questions, answers);
   const badFile = untrustedFileQuestion(visible, answers, stored);
   if (badFile) return { ok: false, error: `"${badFile.data.label}": a file didn't upload. Add it again.` };
-  const overLimit = Object.keys(validateWordLimits(visible, answers));
-  if (overLimit.length > 0) {
-    const q = visible.find((v) => v.key === overLimit[0]);
-    return { ok: false, error: `"${q?.data.label || overLimit[0]}" is over its word limit.` };
-  }
-  const missing = visible.filter((q) => q.required && !isAnswered(answers[q.key], q));
-  if (missing.length > 0) {
-    return { ok: false, error: `Answer every required question (${missing.length} unanswered).` };
-  }
   const formatErrors = validateAnswerFormats(visible, answers);
   if (formatErrors.length > 0) return { ok: false, error: formatErrors[0].message };
   normalizeAnswerFormats(visible, answers);

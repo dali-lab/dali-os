@@ -4,6 +4,7 @@ import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, typ
 import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
+import { resolveProjectCover } from "~/projects/lib/project-cover.server";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import { manageableOfferingIds, isOfferingManager } from "./access.server";
 import { notifyExternalInstructorInvite } from "./notifications.server";
@@ -24,7 +25,7 @@ const offeringListInclude = {
   },
   sessions: {
     orderBy: { sequence: "asc" as const },
-    select: { id: true, datetime: true },
+    select: { id: true, datetime: true, location: true },
   },
 };
 
@@ -34,9 +35,11 @@ export type CatalogOffering = Awaited<ReturnType<typeof listCatalog>>[number];
  * Published offerings for the catalog, plus per-offering approved counts and
  * (when `userId` is given) the caller's own application status.
  */
-export async function listCatalog(userId?: string) {
+export async function listCatalog(userId?: string, opts: { includeArchived?: boolean } = {}) {
   const offerings = await prisma.educationOffering.findMany({
-    where: { status: "Published" },
+    where: opts.includeArchived
+      ? { status: { in: ["Published", "Archived"] } }
+      : { status: "Published" },
     include: offeringListInclude,
     orderBy: { startsAt: { sort: "asc", nulls: "last" } },
   });
@@ -91,12 +94,17 @@ export async function listCatalog(userId?: string) {
     }
   }
 
+  const coverSrcs = await Promise.all(offerings.map((o) => resolveProjectCover(o.coverUrl)));
   return resolveInstructorPhotos(
-    offerings.map((o) => ({
+    offerings.map((o, i) => ({
       ...shapeOffering(o),
+      coverSrc: coverSrcs[i] ?? null,
       approvedCount: counts.get(o.id) ?? 0,
       myStatus: mineByOffering.get(o.id) ?? null,
       openAssignments: openByOffering.get(o.id) ?? 0,
+      locations: [
+        ...new Set(o.sessions.map((s) => s.location?.trim()).filter((l): l is string => !!l)),
+      ],
     })),
   );
 }
@@ -212,6 +220,12 @@ export async function getOfferingDetail(offeringId: string) {
   );
   return {
     ...offering,
+    coverSrc: await resolveProjectCover(offering.coverUrl),
+    photos: (
+      await Promise.all(
+        offering.photoKeys.map(async (key) => ({ key, src: await resolvePhotoUrl(key) })),
+      )
+    ).filter((p): p is { key: string; src: string } => p.src !== null),
     approvedCount: counts.get(offering.id) ?? 0,
     instructors,
   };
@@ -232,6 +246,7 @@ function shapeOffering(o: {
   type: OfferingType;
   title: string;
   iconEmoji: string | null;
+  coverUrl: string | null;
   status: OfferingStatus;
   capacity: number;
   requiresReview: boolean;
@@ -252,6 +267,7 @@ function shapeOffering(o: {
     type: o.type,
     title: o.title,
     iconEmoji: o.iconEmoji,
+    coverUrl: o.coverUrl,
     status: o.status,
     capacity: o.capacity,
     requiresReview: o.requiresReview,
@@ -398,6 +414,17 @@ export function registrationOpen(
 
 // ─── Mutations (form-intent dispatch, mirrors forms-data.ts) ────────────────
 
+export const OFFERING_COVER_PREFIX = "uploads/offering-covers/";
+export const OFFERING_PHOTO_PREFIX = "uploads/offering-photos/";
+export const MAX_OFFERING_PHOTOS = 20;
+
+function parseCoverUrl(formData: FormData): string | null | false {
+  const value = String(formData.get("coverUrl") ?? "").trim();
+  if (!value) return null;
+  if (value.startsWith("pattern:") || value.startsWith(OFFERING_COVER_PREFIX)) return value;
+  return false;
+}
+
 type ActionResult = { ok: true; id?: string } | { error: string; status: number };
 
 const bad = (error: string, status = 400): ActionResult => ({ error, status });
@@ -485,6 +512,8 @@ export async function runOfferingAction(
     const dateError = validateRegistrationWindow({ registrationOpensAt, registrationClosesAt });
     if (dateError) return bad(dateError);
 
+    const coverUrl = parseCoverUrl(formData);
+    if (coverUrl === false) return bad("Invalid cover");
     const createCompletionRule = isMultiSession(type) ? parseCompletionRule(formData) : {};
 
     const offering = await withEvents(async (db) => {
@@ -493,6 +522,7 @@ export async function runOfferingAction(
         type,
         title,
         iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
+        coverUrl,
         capacity,
         registrationOpensAt,
         registrationClosesAt,
@@ -634,6 +664,17 @@ export async function runOfferingAction(
       await recomputeOfferingDates(created.id);
       return { ok: true, id: created.id };
     }
+    case "set-photos": {
+      const keys = formData.getAll("photoKey").map((k) => String(k));
+      if (keys.length > MAX_OFFERING_PHOTOS) return bad(`Up to ${MAX_OFFERING_PHOTOS} photos`);
+      if (keys.some((k) => !k.startsWith(OFFERING_PHOTO_PREFIX))) return bad("Invalid photo");
+      await withEvents(async (db) => {
+        await db.educationOffering.update({ where: { id: offeringId }, data: { photoKeys: keys } });
+        await emitOfferingUpdated(db, { offeringId, fields: ["photoKeys"], actorId, request });
+      });
+      return { ok: true, id: offeringId };
+    }
+
     case "update-offering": {
       const title = String(formData.get("title") ?? "").trim();
       if (!title) return bad("Title is required");
@@ -651,10 +692,15 @@ export async function runOfferingAction(
       if (dateError) return bad(dateError);
 
       const completionRule = isMultiSession(offering.type) ? parseCompletionRule(formData) : {};
+      const coverUrl = parseCoverUrl(formData);
+      if (coverUrl === false) return bad("Invalid cover");
 
       const data = {
         title,
-        iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
+        ...(formData.has("iconEmoji")
+          ? { iconEmoji: String(formData.get("iconEmoji")).trim() || null }
+          : {}),
+        ...(formData.has("coverUrl") ? { coverUrl } : {}),
         capacity,
         registrationOpensAt,
         registrationClosesAt,

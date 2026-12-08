@@ -101,6 +101,15 @@ function parseMeetingScope(raw: string): ScheduledMeetingScope {
   return { type: "None" };
 }
 
+// Google's instance id carries the occurrence's original start, so it wins
+// over what the client says; the client value covers ids that don't.
+function originalOccurrenceStart(eventId: string, recurringEventId: string | null, clientValue: string): string | undefined {
+  const fromId = googleInstanceOriginalStart(eventId, recurringEventId);
+  if (fromId) return fromId.toISOString();
+  const parsed = clientValue ? new Date(clientValue) : null;
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed.toISOString() : undefined;
+}
+
 /**
  * When the event being edited from the composer is a DALI meeting, edit it
  * through updateScheduledMeeting instead of a raw Google patch: that reconciles
@@ -152,7 +161,7 @@ async function maybeUpdateMeetingFromComposer(
   }
 
   const editScope = (get("scope") || "all") as "this" | "following" | "all";
-  const occurrenceStart = get("originalStartIso") || undefined;
+  const occurrenceStart = originalOccurrenceStart(eventId, recurringEventId, get("originalStartIso"));
   const occurrenceEventId = get("eventId") || undefined;
 
   // For "all" we pass the recurrenceRule from the master (cadence unchanged).
@@ -257,7 +266,7 @@ async function maybeCancelMeetingFromComposer(
   if (!meeting) return "passthrough";
 
   const deleteScope = (get("scope") || "all") as "this" | "following" | "all";
-  const occurrenceStart = get("originalStartIso") || undefined;
+  const occurrenceStart = originalOccurrenceStart(eventId, recurringEventId, get("originalStartIso"));
 
   const result = await cancelScheduledMeeting(meeting.id, userId, {
     allowCore: true,

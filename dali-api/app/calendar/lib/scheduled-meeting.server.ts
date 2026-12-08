@@ -29,7 +29,9 @@ import {
   followingRule,
   tracksAttendance,
   ownsGoogleEvent,
+  buildRule,
 } from "~/calendar/lib/meeting-occurrences";
+import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import type { Prisma, ScheduledMeeting, MeetingType, AttendanceMode } from "~/generated/prisma/client";
 import { seedMeetingRoster, ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { buildPerRecipientIcs, googleAttendeesFor, sendMeetingInvites } from "~/calendar/lib/meeting-invites.server";
@@ -111,6 +113,7 @@ export type CreateScheduledMeetingInput = {
   // present via the check-in route — works with or without a meeting note (QR
   // lives on the note when present, otherwise on /calendar/check-in/:id).
   attendanceMode?: AttendanceMode;
+  recordPrompt?: boolean;
   // Core marker — see ScheduledMeeting.isCoreMeeting. Callers are responsible
   // for checking the setter is Core; this layer just persists the flag. It also
   // decides where a project-less note is filed: Core's own meeting-notes folder
@@ -238,7 +241,7 @@ async function createScheduledMeetingImpl(
   // workshop) is exactly the "too many people to usefully record" case the
   // record prompt isn't built for — default its three surfaces off rather
   // than make the organizer turn it off after the fact.
-  const recordPrompt = !(attendanceMode === "SelfCheckIn" && participantUserIds.length > 30);
+  const recordPrompt = input.recordPrompt ?? !(attendanceMode === "SelfCheckIn" && participantUserIds.length > 30);
 
   // Blank is the same as unset here: an untouched field shouldn't persist as "".
   const location = input.location?.trim() || null;
@@ -429,6 +432,12 @@ export async function canCancelMeeting(
   return !!allowCore && (await isCore(actorUserId));
 }
 
+// A tracked Google series can arrive without an RRULE, so it may still have
+// occurrences of its own to cancel or edit.
+function isOneOff(meeting: { recurrenceRule: string | null; googleEventOrigin: "Created" | "Tracked" | null }): boolean {
+  return !meeting.recurrenceRule && meeting.googleEventOrigin !== "Tracked";
+}
+
 export type CancelScheduledMeetingResult =
   | { ok: true; alreadyCancelled: boolean }
   | { ok: false; error: string; status: number };
@@ -474,7 +483,7 @@ async function cancelScheduledMeetingImpl(
     return { ok: false, error: "Only the organizer can cancel", status: 403 };
   }
 
-  const cancelScope = opts?.scope ?? "all";
+  const cancelScope = isOneOff(meeting) ? "all" : (opts?.scope ?? "all");
 
   // ── "this" occurrence ────────────────────────────────────────────────────
   if (cancelScope === "this") {
@@ -693,21 +702,12 @@ export type UpdateScheduledMeetingInput = {
   occurrenceEventId?: string; // Google instance event id (for "this" patch)
 };
 
-// Slide every occurrence key a meeting has — attendance rows, meeting hours,
-// note pages — by the same amount, for a whole-meeting reschedule. The key is an
-// occurrence's original start, so moving the meeting has to move the keys too.
-//
-// Two hops, because the unique keys are checked row by row: moving a weekly
-// meeting a week later would land week 1 on week 2 before week 2 had moved. The
-// first hop parks every key far past anything real; the second brings them in.
-const PARK_MS = 100 * 365 * 24 * 60 * 60_000;
-async function shiftOccurrenceKeys(meetingId: string, shiftMs: number, tx: EventTx): Promise<void> {
-  const hops = [`${PARK_MS} milliseconds`, `${shiftMs - PARK_MS} milliseconds`];
-  for (const interval of hops) {
-    await tx.$executeRaw`UPDATE "MeetingAttendance" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`;
-    await tx.$executeRaw`UPDATE "TimeEntry" SET "occurrenceStart" = "occurrenceStart" + ${interval}::interval WHERE "scheduledMeetingId" = ${meetingId}`;
-    await tx.$executeRaw`UPDATE "Page" SET "meetingOccurrenceStart" = "meetingOccurrenceStart" + ${interval}::interval WHERE "meetingNoteId" = ${meetingId}`;
-  }
+// The occurrence a guest added by an edit is put on: the next one still ahead
+// of a series, or the only one of a one-off. A series that has ended has none.
+function seedOccurrence(rule: string | null, start: Date | null, createdAt: Date, now: Date): Date | null {
+  if (!rule || !start) return start ?? createdAt;
+  const horizon = new Date(now.getTime() + 400 * 24 * 60 * 60_000);
+  return buildRule(rule, start)?.between(now, horizon, true)[0] ?? null;
 }
 
 export type UpdateScheduledMeetingResult =
@@ -749,6 +749,8 @@ async function updateScheduledMeetingImpl(
       meetingType: true,
       notebookId: true,
       attendanceMode: true,
+      recordPrompt: true,
+      videoProvider: true,
       recurrenceRule: true,
       scopeType: true,
       scopeId: true,
@@ -769,7 +771,8 @@ async function updateScheduledMeetingImpl(
     return { ok: false, error: "Only the organizer or Core can edit this meeting", status: 403 };
   }
 
-  const editScope = input.editScope ?? "all";
+  const requestedScope = input.editScope ?? "all";
+  const editScope = requestedScope === "following" && isOneOff(meeting) ? "all" : requestedScope;
   const ownsGoogle = ownsGoogleEvent(meeting);
 
   // ── "this" occurrence ────────────────────────────────────────────────────
@@ -851,37 +854,20 @@ async function updateScheduledMeetingImpl(
       }
     }
 
-    const untilDate = new Date(new Date(occurrenceStart).getTime() - 1000);
-    const truncatedRule = rruleWithUntil(meeting.recurrenceRule ?? "FREQ=WEEKLY", untilDate);
-    if (truncatedRule) {
-      await withEvents(async (tx) => {
-        await tx.scheduledMeeting.update({
-          where: { id: meetingId },
-          data: { recurrenceRule: truncatedRule },
-        });
-        await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "following" });
-      });
-      if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
-        try {
-          const link = await prisma.userCalendarLink.findUnique({
-            where: { id: meeting.organizerCalendarLinkId },
-            select: { id: true, enabled: true },
-          });
-          if (link?.enabled) {
-            await patchGoogleCalendarEvent({
-              linkId: link.id,
-              calendarId: meeting.organizerCalendarId ?? undefined,
-              eventId: meeting.externalEventId,
-              recurrenceRule: truncatedRule,
-            });
-          }
-        } catch {
-          // Best-effort; the DALI truncation already landed.
-        }
-      }
+    const cut = new Date(occurrenceStart);
+    const truncatedRule = rruleWithUntil(meeting.recurrenceRule!, new Date(cut.getTime() - 1000));
+    if (!truncatedRule) {
+      return { ok: false, error: "This meeting's repeat rule can't be split", status: 400 };
     }
+    const newRule = followingRule(meeting.recurrenceRule!, meeting.selectedAt ?? meeting.createdAt, cut);
 
-    const newRule = followingRule(meeting.recurrenceRule ?? "FREQ=WEEKLY", meeting.selectedAt ?? meeting.createdAt, new Date(occurrenceStart));
+    const cutException = await prisma.meetingException.findUnique({
+      where: { scheduledMeetingId_originalStart: { scheduledMeetingId: meetingId, originalStart: cut } },
+      select: { overrideStart: true },
+    });
+    const shownAt = cutException?.overrideStart ?? cut;
+    const shiftMs = input.startTime ? new Date(input.startTime).getTime() - shownAt.getTime() : 0;
+    const newStart = new Date(cut.getTime() + shiftMs);
 
     const ownerLink = meeting.organizerCalendarLinkId
       ? await prisma.userCalendarLink.findUnique({
@@ -898,7 +884,7 @@ async function updateScheduledMeetingImpl(
       // The new series carries the edit's guest list (the composer's picker),
       // not the master's — a "this and following" edit applies guest changes too.
       scope: input.scope,
-      startTime: occurrenceStart,
+      startTime: newStart.toISOString(),
       recurrenceRule: newRule,
       organizerCalendarLinkId: meeting.organizerCalendarLinkId,
       organizerCalendarId: meeting.organizerCalendarId,
@@ -907,6 +893,9 @@ async function updateScheduledMeetingImpl(
       meetingTypeLabel: meeting.meetingTypeLabel,
       projectId: meeting.projectId,
       isCoreMeeting: meeting.isCoreMeeting,
+      attendanceMode: meeting.attendanceMode,
+      recordPrompt: meeting.recordPrompt,
+      addMeet: meeting.videoProvider === "GoogleMeet",
       location: input.location ?? meeting.location,
       description: input.description ?? meeting.description,
       roomIds: input.roomIds ?? meeting.rooms.map((r) => r.id),
@@ -919,17 +908,41 @@ async function updateScheduledMeetingImpl(
     if (!newMeetingResult.ok) {
       return { ok: false, error: newMeetingResult.error, status: 500 };
     }
+    const newMeetingId = newMeetingResult.meeting.id;
 
-    const cutNote = await prisma.page.updateMany({
-      where: { meetingNoteId: meetingId, meetingOccurrenceStart: new Date(occurrenceStart), archivedAt: null },
-      data: {
-        meetingNoteId: newMeetingResult.meeting.id,
-        meetingOccurrenceStart: input.startTime ? new Date(input.startTime) : new Date(occurrenceStart),
-      },
-    });
-    if (cutNote.count > 0) {
-      await Promise.all([syncMeetingShares(meetingId), syncMeetingShares(newMeetingResult.meeting.id)]);
+    try {
+      await withEvents(async (tx) => {
+        await tx.scheduledMeeting.update({
+          where: { id: meetingId },
+          data: { recurrenceRule: truncatedRule },
+        });
+        await rekeyOccurrences(meetingId, { kind: "move", toMeetingId: newMeetingId, fromKey: cut, shiftMs }, tx);
+        await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "following" });
+      });
+    } catch (err) {
+      await cancelScheduledMeetingImpl(newMeetingId, actorUserId, { allowCore: true }).catch(() => {});
+      throw err;
     }
+
+    if (ownsGoogle && meeting.externalEventId && meeting.organizerCalendarLinkId) {
+      try {
+        const link = await prisma.userCalendarLink.findUnique({
+          where: { id: meeting.organizerCalendarLinkId },
+          select: { id: true, enabled: true },
+        });
+        if (link?.enabled) {
+          await patchGoogleCalendarEvent({
+            linkId: link.id,
+            calendarId: meeting.organizerCalendarId ?? undefined,
+            eventId: meeting.externalEventId,
+            recurrenceRule: truncatedRule,
+          });
+        }
+      } catch {
+        // Best-effort; the DALI truncation already landed.
+      }
+    }
+    await Promise.all([syncMeetingShares(meetingId), syncMeetingShares(newMeetingId)]);
     return { ok: true, meeting: newMeetingResult.meeting, gcalError: newMeetingResult.gcalError };
   }
 
@@ -939,22 +952,46 @@ async function updateScheduledMeetingImpl(
     input.guestEmails !== undefined ? normalizeGuestEmails(input.guestEmails) : meeting.guestEmails;
 
   const startDate = input.startTime ? new Date(input.startTime) : null;
+  const now = new Date();
+
+  // The time on screen is the occurrence's override when it was moved, so an
+  // unchanged time is a zero shift and the series keeps its own start.
+  let seriesStart = startDate;
+  if (startDate && meeting.selectedAt && !isOneOff(meeting)) {
+    const anchor = input.occurrenceStart ? new Date(input.occurrenceStart) : meeting.selectedAt;
+    const moved = await prisma.meetingException.findUnique({
+      where: { scheduledMeetingId_originalStart: { scheduledMeetingId: meetingId, originalStart: anchor } },
+      select: { overrideStart: true },
+    });
+    const shown = moved?.overrideStart ?? anchor;
+    seriesStart = new Date(meeting.selectedAt.getTime() + (startDate.getTime() - shown.getTime()));
+  }
+  const shiftMs = meeting.selectedAt && seriesStart ? seriesStart.getTime() - meeting.selectedAt.getTime() : 0;
 
   const desiredIds = tracksAttendance({ ...meeting, participantUserIds })
     ? new Set([...participantUserIds, meeting.organizerId])
     : new Set<string>();
   const existingRows = await prisma.meetingAttendance.findMany({
     where: { scheduledMeetingId: meetingId },
-    select: { userId: true },
+    select: { userId: true, occurrenceStart: true },
   });
   const existingIds = new Set(existingRows.map((r) => r.userId));
   const toAdd = [...desiredIds].filter((id) => !existingIds.has(id));
-  const toRemove = [...existingIds].filter((id) => !desiredIds.has(id));
-  const oldBase = meeting.selectedAt ?? meeting.createdAt;
-  const newBase = startDate ?? meeting.createdAt;
-  const movedFrom =
-    meeting.selectedAt && input.occurrenceStart ? new Date(input.occurrenceStart) : oldBase;
-  const shiftMs = newBase.getTime() - movedFrom.getTime();
+  const toDeleteRows = [
+    ...new Set(
+      existingRows
+        .filter((r) => !desiredIds.has(r.userId) && r.occurrenceStart >= now)
+        .map((r) => r.userId),
+    ),
+  ];
+  const keptIds = new Set(participantUserIds);
+  const toRemove = [
+    ...new Set([
+      ...toDeleteRows,
+      ...meeting.participantUserIds.filter((id) => !keptIds.has(id) && id !== meeting.organizerId),
+    ]),
+  ];
+  const seedKey = seedOccurrence(input.recurrenceRule ?? null, seriesStart, meeting.createdAt, now);
 
   const updated = await withEvents(async (tx) => {
     const row = await tx.scheduledMeeting.update({
@@ -967,23 +1004,26 @@ async function updateScheduledMeetingImpl(
         participantUserIds,
         guestEmails,
         recurrenceRule: input.recurrenceRule ?? null,
-        selectedAt: startDate,
+        selectedAt: seriesStart,
         status: startDate ? "Confirmed" : "Searching",
         ...(input.location !== undefined ? { location: input.location.trim() || null } : {}),
         ...(input.description !== undefined ? { description: input.description.trim() || null } : {}),
         ...(input.roomIds !== undefined ? { rooms: { set: input.roomIds.map((id) => ({ id })) } } : {}),
       },
     });
-    if (shiftMs !== 0) await shiftOccurrenceKeys(meetingId, shiftMs, tx);
-    if (toAdd.length > 0) {
+    if (isOneOff(meeting) && startDate) {
+      await tx.meetingException.deleteMany({ where: { scheduledMeetingId: meetingId } });
+    }
+    await rekeyOccurrences(meetingId, { kind: "shift", ms: shiftMs }, tx);
+    if (toAdd.length > 0 && seedKey) {
       await tx.meetingAttendance.createMany({
-        data: toAdd.map((userId) => ({ scheduledMeetingId: meetingId, occurrenceStart: newBase, userId })),
+        data: toAdd.map((userId) => ({ scheduledMeetingId: meetingId, occurrenceStart: seedKey, userId })),
         skipDuplicates: true,
       });
     }
-    if (toRemove.length > 0) {
+    if (toDeleteRows.length > 0) {
       await tx.meetingAttendance.deleteMany({
-        where: { scheduledMeetingId: meetingId, userId: { in: toRemove } },
+        where: { scheduledMeetingId: meetingId, userId: { in: toDeleteRows }, occurrenceStart: { gte: now } },
       });
     }
     await recordMeetingUpdated(tx, { meetingId, actor: memberActor(actorUserId), scope: "all" });
@@ -1008,16 +1048,16 @@ async function updateScheduledMeetingImpl(
           where: { id: meeting.organizerId },
           select: { timeZone: true },
         });
-        const endDate = startDate
-          ? new Date(startDate.getTime() + input.durationMinutes * 60_000)
+        const endDate = seriesStart
+          ? new Date(seriesStart.getTime() + input.durationMinutes * 60_000)
           : null;
         await patchGoogleCalendarEvent({
           linkId: link.id,
           calendarId: meeting.organizerCalendarId ?? undefined,
           eventId: meeting.externalEventId,
           summary: input.title,
-          ...(startDate && endDate
-            ? { startIso: startDate.toISOString(), endIso: endDate.toISOString() }
+          ...(seriesStart && endDate
+            ? { startIso: seriesStart.toISOString(), endIso: endDate.toISOString() }
             : {}),
           ...(input.location !== undefined ? { location: input.location } : {}),
           ...(input.description !== undefined ? { description: input.description } : {}),
@@ -1037,8 +1077,9 @@ async function updateScheduledMeetingImpl(
   // above (or, for a non-Google meeting, left as-is — an in-app time change is
   // visible on their calendar). An ICS is attached only when we manage the invite
   // ourselves, i.e. there's no Google event mirroring it.
-  const selfManaged = !meeting.externalEventId && startDate !== null;
-  const addedRecipients = toAdd.filter((id) => id !== meeting.organizerId);
+  const selfManaged = !meeting.externalEventId && seriesStart !== null;
+  const previouslyInvited = new Set(meeting.participantUserIds);
+  const addedRecipients = participantUserIds.filter((id) => id !== meeting.organizerId && !previouslyInvited.has(id));
   const removedRecipients = toRemove.filter((id) => id !== meeting.organizerId);
   try {
     if (addedRecipients.length > 0) {
@@ -1046,7 +1087,7 @@ async function updateScheduledMeetingImpl(
         meetingId: updated.id,
         actorUserId,
         title: input.title,
-        startDate,
+        startDate: seriesStart,
         durationMinutes: input.durationMinutes,
         recurrenceRule: input.recurrenceRule ?? null,
         ownerCalendarEmail: meeting.ownerCalendarEmail,
@@ -1063,7 +1104,7 @@ async function updateScheduledMeetingImpl(
             meetingId: updated.id,
             method: "CANCEL",
             title: input.title,
-            startTime: startDate!,
+            startTime: seriesStart!,
             durationMinutes: input.durationMinutes,
             organizerEmail: meeting.ownerCalendarEmail,
             recurrenceRule: input.recurrenceRule ?? null,

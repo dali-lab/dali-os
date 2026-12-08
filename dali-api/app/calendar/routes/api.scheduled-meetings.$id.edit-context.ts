@@ -46,6 +46,20 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     return forbidden(request);
   }
 
+  // A one-off dragged on the grid keeps its original start as the key and the
+  // new time on an exception, so Edit must open on the moved time.
+  const moved =
+    !meeting.recurrenceRule && meeting.selectedAt
+      ? await prisma.meetingException.findUnique({
+          where: {
+            scheduledMeetingId_originalStart: { scheduledMeetingId: meeting.id, originalStart: meeting.selectedAt },
+          },
+          select: { overrideStart: true, overrideDurationMin: true, cancelled: true },
+        })
+      : null;
+  const shownStart = moved && !moved.cancelled ? (moved.overrideStart ?? meeting.selectedAt) : meeting.selectedAt;
+  const shownDuration = moved && !moved.cancelled ? (moved.overrideDurationMin ?? meeting.durationMinutes) : meeting.durationMinutes;
+
   // Per-guest RSVP, from this meeting's invite notifications — shown as a dot on
   // each chip in the editor's guest picker. Latest response per user wins.
   // The viewer's timezone + working hours feed the availability grid the
@@ -86,8 +100,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       meeting: {
         id: meeting.id,
         title: meeting.title,
-        startTime: meeting.selectedAt?.toISOString() ?? null,
-        durationMinutes: meeting.durationMinutes,
+        startTime: shownStart?.toISOString() ?? null,
+        durationMinutes: shownDuration,
         recurrenceRule: meeting.recurrenceRule,
         location: meeting.location,
         description: meeting.description,
