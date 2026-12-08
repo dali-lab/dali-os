@@ -119,7 +119,7 @@ describe("splitFeed", () => {
       ],
       [
         notif({ id: "n1", eventType: "meeting.cancelled" }),
-        notif({ id: "n2", eventType: "project.sprint_closed", link: "/projects/p1" }),
+        notif({ id: "n2", eventType: "task.github_update", link: "/projects/p1" }),
       ],
       [],
     );
@@ -230,7 +230,7 @@ describe("generalTaskCount", () => {
         { eventType: null },
         { eventType: undefined },
         { eventType: "task.due_reminder" },
-        { eventType: "project.sprint_closed" },
+        { eventType: "task.github_update" },
       ]),
     ).toBe(3);
   });

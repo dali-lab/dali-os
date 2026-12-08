@@ -142,6 +142,10 @@ function expectedWhere(userId: string) {
             { eventType: "meeting.cancelled", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.time_proposed", createdAt: { lte: expect.any(Date) } },
             { eventType: "meeting.record_prompt", createdAt: { lte: expect.any(Date) } },
+            { eventType: "meeting.transcript_ready", createdAt: { lte: expect.any(Date) } },
+            { eventType: "task.status_changed", createdAt: { lte: expect.any(Date) } },
+            { eventType: "blog.reaction", createdAt: { lte: expect.any(Date) } },
+            { eventType: "gallery.reaction", createdAt: { lte: expect.any(Date) } },
           ],
         },
       },
@@ -368,6 +372,10 @@ describe("resolveNotificationState", () => {
     ["meeting.cancelled", 3 * 24],
     ["meeting.time_proposed", 7 * 24],
     ["meeting.record_prompt", 3],
+    ["meeting.transcript_ready", 7 * 24],
+    ["task.status_changed", 7 * 24],
+    ["blog.reaction", 7 * 24],
+    ["gallery.reaction", 7 * 24],
   ])("unread %s goes Expired once it is %i hours old", (eventType, hours) => {
     const at = (h: number) => new Date(now.getTime() - h * 3_600_000);
     expect(resolveNotificationState(liveness({ eventType, createdAt: at(hours - 0.1) }), now)).toBe("Open");
@@ -623,7 +631,6 @@ describe("countOpenGeneralTasks", () => {
     expect(where.AND[0]).toEqual(expectedWhere("user-1"));
     expect([...where.AND[1].eventType.notIn].sort()).toEqual([
       "alumni.outreach_no_reply",
-      "project.sprint_closed",
       "task.assigned",
       "task.comment",
       "task.due_reminder",

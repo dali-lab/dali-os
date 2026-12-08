@@ -253,14 +253,6 @@ export const NOTIFICATION_COPY = {
     subject: "Task due now: {{itemTitle}}",
     body: "Due {{when}}.",
   },
-  "project.sprint_closed": {
-    eventType: "project.sprint_closed",
-    label: "Sprint wrapped up",
-    description: "Sent to a project's members when a sprint ends.",
-    variables: ["itemTitle", "contextName", "itemDetail"],
-    subject: "{{itemTitle}} wrapped up",
-    body: "{{contextName}} — {{itemDetail}}",
-  },
 
   // ── Documents and files ──────────────────────────────────────────────────
   "collab.comment_reply": {
