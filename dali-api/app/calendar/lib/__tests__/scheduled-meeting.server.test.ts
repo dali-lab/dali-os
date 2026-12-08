@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({
@@ -18,6 +19,7 @@ vi.mock("~/lib/pages.server", () => ({
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
+  ensureLabMeetingsReceiver: vi.fn(),
   projectSlot: (projectId: string) => ({ processType: "Project", processId: projectId, folderType: "Meetings" }),
   singletonSlot: (processType: string, folderType: string) => ({ processType, processId: processType.toLowerCase(), folderType }),
 }));
@@ -55,7 +57,8 @@ import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { notify } from "~/lib/notify.server";
 import { isCore } from "~/lib/roles";
-import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
+import { resolveFilingFolder, ensureLabMeetingsReceiver } from "~/drive/lib/drive-receivers.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import {
   createProjectPage,
@@ -106,6 +109,7 @@ beforeEach(() => {
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(simpleFilingEnabled).mockResolvedValue(false);
   vi.mocked(prisma.project.findFirst).mockResolvedValue({ id: "proj-7", name: "Cortex" } as never);
   vi.mocked(resolveFilingFolder).mockImplementation(async (slot) => ({
     folderId:
@@ -735,6 +739,30 @@ describe("createScheduledMeeting — where a note is filed through receiver fold
     await createScheduledMeeting({ ...base, isCoreMeeting: false });
 
     expect(notebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: null }));
+  });
+
+  describe("with simple filing on", () => {
+    beforeEach(() => {
+      vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
+      vi.mocked(ensureLabMeetingsReceiver).mockResolvedValue("lab-meetings");
+    });
+
+    it("files a General meeting in the Lab Meetings folder, made if it does not exist", async () => {
+      await createScheduledMeeting({ ...base, isCoreMeeting: false });
+
+      expect(ensureLabMeetingsReceiver).toHaveBeenCalledWith("org-1");
+      expect(resolve).not.toHaveBeenCalledWith(expect.objectContaining({ processType: "Lab" }), expect.anything());
+      expect(notebook).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceType: "Lab", parentPageId: "lab-meetings", restricted: true }),
+      );
+    });
+
+    it("leaves project and Core filing as they were", async () => {
+      await createScheduledMeeting({ ...base, projectId: "proj-7" });
+      expect(ensureLabMeetingsReceiver).not.toHaveBeenCalled();
+      expect(notebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Project" }));
+      expect(notebook).not.toHaveBeenCalledWith(expect.objectContaining({ restricted: true }));
+    });
   });
 });
 
@@ -2746,6 +2774,52 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
     await createScheduledMeeting({ ...base, notebook: { title: "Standup" } });
 
     expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "folder-lab-notes" }));
+  });
+
+  describe("with simple filing on", () => {
+    beforeEach(() => {
+      vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
+      vi.mocked(ensureLabMeetingsReceiver).mockResolvedValue("lab-meetings");
+    });
+
+    it("creates a General notebook in Meetings that only the invitees can open", async () => {
+      await createScheduledMeeting({ ...base, notebook: { title: "Standup" } });
+
+      expect(createNotebook).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceType: "Lab", parentPageId: "lab-meetings", restricted: true }),
+      );
+    });
+
+    it("leaves a General notebook open to the lab when the organizer chose that", async () => {
+      await createScheduledMeeting({ ...base, notebook: { title: "Standup", audience: "lab" } });
+
+      expect(createNotebook).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceType: "Lab", parentPageId: "lab-meetings" }),
+      );
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    });
+
+    it("restricts a General whiteboard", async () => {
+      await createScheduledMeeting({ ...base, createNote: false, createWhiteboard: true, projectId: null, meetingType: "Other", meetingTypeLabel: "Sync" });
+
+      expect(createLabMeetingPage).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: "Whiteboard", parentPageId: "lab-meetings", restricted: true }),
+      );
+    });
+
+    it("ignores the audience for a project notebook", async () => {
+      await createScheduledMeeting({ ...base, projectId: "proj-7", notebook: { title: "Team sync", audience: "invitees" } });
+
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+      expect(ensureLabMeetingsReceiver).not.toHaveBeenCalled();
+    });
+  });
+
+  it("ignores an audience while simple filing is off", async () => {
+    await createScheduledMeeting({ ...base, notebook: { title: "Standup", audience: "invitees" } });
+
+    expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    expect(ensureLabMeetingsReceiver).not.toHaveBeenCalled();
   });
 
   it("puts a Core meeting's new notebook in Core's folder by default", async () => {

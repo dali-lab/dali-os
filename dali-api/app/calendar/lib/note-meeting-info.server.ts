@@ -1,0 +1,72 @@
+import { prisma } from "~/lib/db.server";
+import { resolveGroupMembers } from "~/lib/groups.server";
+import { fullName } from "~/lib/display";
+import { resolvePhotoUrl } from "~/lib/photo";
+import { resolvePageGeneralAccess, type PageShape } from "~/lib/pageAccess.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
+import { seriesRuleOf } from "~/calendar/lib/series-offer.server";
+import type { NoteMeetingInfo } from "~/components/notebooks/note-meeting-info";
+
+const FACES = 6;
+
+/** What a meeting note page says about its notebook: who can open it when only the people invited can, and where the meeting's new pages go. Null with the flag off. */
+export async function noteMeetingInfo(input: {
+  notebook: PageShape;
+  meetingId: string;
+  viewerId: string;
+  request?: Request;
+}): Promise<NoteMeetingInfo | null> {
+  const { notebook, meetingId, viewerId, request } = input;
+  if (!(await simpleFilingEnabled(viewerId, request))) return null;
+  const meeting = await prisma.scheduledMeeting.findUnique({
+    where: { id: meetingId },
+    select: {
+      organizerId: true,
+      participantUserIds: true,
+      guestEmails: true,
+      scopeType: true,
+      scopeId: true,
+      notebookId: true,
+    },
+  });
+  if (!meeting) return null;
+
+  const restricted =
+    notebook.workspaceType === "Lab" && (await resolvePageGeneralAccess(notebook)).linkAccess !== "LabMembers";
+  const [invited, rule] = await Promise.all([
+    restricted ? invitedPeople(meeting) : null,
+    meeting.notebookId === notebook.id ? seriesRuleOf(meetingId, viewerId, request) : null,
+  ]);
+  return { restricted: invited, rule };
+}
+
+async function invitedPeople(meeting: {
+  organizerId: string;
+  participantUserIds: string[];
+  guestEmails: string[];
+  scopeType: string;
+  scopeId: string | null;
+}): Promise<NonNullable<NoteMeetingInfo["restricted"]>> {
+  const members = meeting.scopeType === "Group" && meeting.scopeId ? await resolveGroupMembers(meeting.scopeId) : [];
+  const ids = [...new Set([meeting.organizerId, ...meeting.participantUserIds, ...members])];
+  const users = await prisma.user.findMany({
+    where: { id: { in: ids.slice(0, FACES) } },
+    select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
+  });
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const people = await Promise.all(
+    ids.slice(0, FACES).flatMap((id) => {
+      const u = byId.get(id);
+      return u
+        ? [
+            (async () => ({
+              id,
+              name: fullName(u) || u.daliEmail || id,
+              photoUrl: await resolvePhotoUrl(u.photoUrl),
+            }))(),
+          ]
+        : [];
+    }),
+  );
+  return { total: ids.length + meeting.guestEmails.length, people };
+}

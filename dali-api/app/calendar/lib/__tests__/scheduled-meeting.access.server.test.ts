@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/events/emit.server", async (orig) => ({

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -24,6 +25,7 @@ vi.mock("~/lib/pages.server", () => ({
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
+  ensureLabMeetingsReceiver: vi.fn(),
   projectSlot: (projectId: string) => ({ processType: "Project", processId: projectId, folderType: "Meetings" }),
   singletonSlot: (processType: string, folderType: string) => ({ processType, processId: processType.toLowerCase(), folderType }),
 }));
@@ -61,7 +63,8 @@ import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { notify } from "~/lib/notify.server";
 import { isCore } from "~/lib/roles";
-import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
+import { resolveFilingFolder, ensureLabMeetingsReceiver } from "~/drive/lib/drive-receivers.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import {
   createProjectPage,
@@ -99,6 +102,7 @@ beforeEach(() => {
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(simpleFilingEnabled).mockResolvedValue(false);
   vi.mocked(resolveFilingFolder).mockImplementation(async (slot) => ({
     folderId:
       slot.processType === "Project" ? "folder-project" : slot.processType === "Core" ? "folder-core" : "folder-lab-notes",
@@ -933,6 +937,46 @@ describe("attachMeetingNote — notebooks", () => {
       expect.objectContaining({ title: "Retro", workspaceType: "Lab", parentPageId: "folder-lab-notes", actorId: "org-1" }),
     );
     expect(res).toMatchObject({ ok: true, notebookId: "nb-new", createdNotebook: true, seriesNotebookId: "nb-new" });
+  });
+
+  describe("with simple filing on", () => {
+    beforeEach(() => {
+      vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
+      vi.mocked(ensureLabMeetingsReceiver).mockResolvedValue("lab-meetings");
+      p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    });
+
+    it("starts a General notebook in Meetings, private to the people invited", async () => {
+      await attachMeetingNote({ meetingId: "m1", actorId: "org-1", projectId: null, notebook: { title: "Retro" } });
+
+      expect(createNotebook).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceType: "Lab", parentPageId: "lab-meetings", restricted: true }),
+      );
+    });
+
+    it("leaves it open to the lab when the organizer chose that", async () => {
+      await attachMeetingNote({
+        meetingId: "m1",
+        actorId: "org-1",
+        projectId: null,
+        notebook: { title: "Retro", audience: "lab" },
+      });
+
+      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ parentPageId: "lab-meetings" }));
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    });
+
+    it("does not touch the Lab folder for a project notebook", async () => {
+      await attachMeetingNote({
+        meetingId: "m1",
+        actorId: "org-1",
+        projectId: "proj-7",
+        notebook: { title: "Retro", audience: "invitees" },
+      });
+
+      expect(ensureLabMeetingsReceiver).not.toHaveBeenCalled();
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    });
   });
 
   it("files a new notebook in the chosen folder", async () => {

@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { DRIVE_SPACES } from "~/drive/lib/drive-spaces";
 import { findReceiver, projectSlot, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { formatFiledPath, notebookLocationParts } from "~/lib/note-path.server";
@@ -67,6 +68,7 @@ export async function newNotebookPath(
   input: Pick<DefaultNotebookInput, "actorId" | "projectId" | "isCoreMeeting" | "request">,
 ): Promise<string> {
   const { actorId, projectId, request } = input;
+  const simple = await simpleFilingEnabled(actorId, request);
   const space = projectId
     ? { slot: projectSlot(projectId), workspaceType: "Project", workspaceId: projectId }
     : input.isCoreMeeting
@@ -83,13 +85,13 @@ export async function newNotebookPath(
     );
   }
   if (!projectId && input.isCoreMeeting) return DRIVE_SPACES.find((s) => s.key === "core")?.label ?? "Core";
-  return formatFiledPath(
-    await notebookLocationParts(
-      { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
-      actorId,
-      request,
-    ),
+  if (!projectId && simple) return formatFiledPath(["General", "Meetings"]);
+  const parts = await notebookLocationParts(
+    { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
+    actorId,
+    request,
   );
+  return formatFiledPath(projectId && simple ? [...parts, "Meetings"] : parts);
 }
 
 /**
@@ -100,6 +102,7 @@ export async function newNotebookPath(
 export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promise<DefaultNotebook> {
   const { actorId, request } = input;
   const newPath = () => newNotebookPath(input);
+  const simple = await simpleFilingEnabled(actorId, request);
 
   if (input.meetingId) {
     const series = await loadSeries(input.meetingId);
@@ -111,7 +114,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
   // Only a single-group invite stores its group, so a UserList invite has no
   // history. The spec keyed history on the set of invited groups; this is the
   // deliberate first cut until that key is stored.
-  if (input.scopeType === "Group" && input.groupId) {
+  if (!simple && input.scopeType === "Group" && input.groupId) {
     const recent = await prisma.scheduledMeeting.findMany({
       where: {
         scopeType: "Group",
@@ -131,7 +134,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
     }
   }
 
-  if (input.pairMenteeId) {
+  if (!simple && input.pairMenteeId) {
     const pair = await findMentorPair(actorId, input.pairMenteeId, request);
     const existing = pair
       ? await prisma.page.findUnique({

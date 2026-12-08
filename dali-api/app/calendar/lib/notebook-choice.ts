@@ -16,6 +16,7 @@ export const newNotebookSchema = z.object({
   templatePageId: z.string().min(1).nullable().optional(),
   space: notebookSpaceSchema.optional(),
   folderPageId: z.string().min(1).optional(),
+  audience: z.enum(["invitees", "lab"]).optional(),
 });
 
 /** Which notebook a meeting's note files into: one that exists, or one to make. */

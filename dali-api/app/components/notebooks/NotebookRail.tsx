@@ -24,6 +24,9 @@ import {
 } from "~/components/notebooks/notebook-requests";
 import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
+import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
+import { restrictedLine, ruleLine, seriesOfferOf, type NoteMeetingInfo } from "~/components/notebooks/note-meeting-info";
+import { NoteFaces } from "~/calendar/components/NoteFaces";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { TextInput } from "~/components/ui/TextInput";
@@ -52,6 +55,8 @@ export type NotebookView = {
   /** The next meeting occurrence without a note, for the series that files here. */
   nextNotes: Array<{ meetingId: string; meetingTitle: string; occurrenceStart: string }>;
   tabs: NotebookTab[];
+  /** Simple filing: who can open the notebook and where the meeting's new pages go. */
+  meetingInfo?: NoteMeetingInfo | null;
 };
 
 /** Runs a notebook request, then toasts any failure or hands back to `onDone`. */
@@ -459,6 +464,7 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const run = useNotebookRequest();
+  const { offerKeepHere } = useSeriesNotebook();
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState(false);
 
@@ -568,9 +574,11 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           onClose={() => setPicking(false)}
           onPick={async (target) => {
             setPicking(false);
-            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), () => {
+            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), (data) => {
               toast.success(`Moved to ${target.title}`);
               navigate(`/documents/${tab.id}`);
+              const offer = seriesOfferOf(data);
+              if (offer) offerKeepHere(offer);
             });
           }}
         />
@@ -763,11 +771,37 @@ export function NoteLocationLine({
   editViaMeeting: boolean;
   showControls: boolean;
 }) {
-  if (!editViaMeeting && !(showControls && notebook.canEdit)) return null;
+  const info = notebook.meetingInfo ?? null;
+  if (!editViaMeeting && !(showControls && notebook.canEdit) && !info?.restricted && !info?.rule) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
+      {info?.restricted && (
+        <span className="inline-flex items-center gap-2" data-testid="note-restricted">
+          <NoteFaces people={info.restricted.people} total={info.restricted.total} />
+          <span>{restrictedLine(info.restricted.total)}</span>
+        </span>
+      )}
+      {info?.rule && <SeriesRuleLine rule={info.rule} />}
       {showControls && <NotebookControls notebook={notebook} />}
     </div>
+  );
+}
+
+function SeriesRuleLine({ rule }: { rule: NonNullable<NoteMeetingInfo["rule"]> }) {
+  const { unsetNotebook } = useSeriesNotebook();
+  return (
+    <span className="inline-flex items-center gap-2" data-testid="note-series-rule">
+      <span>{ruleLine(rule)}</span>
+      {rule.canStop && (
+        <button
+          type="button"
+          onClick={() => void unsetNotebook(rule.meetingId)}
+          className="text-os-accent underline underline-offset-2 hover:text-os-accent-hover"
+        >
+          Stop
+        </button>
+      )}
+    </span>
   );
 }
