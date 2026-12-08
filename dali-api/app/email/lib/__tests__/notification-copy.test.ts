@@ -191,4 +191,13 @@ describe("coffee chat and resume review copy", () => {
       expect(def.body).toBe("{{itemDetail}}");
     }
   });
+
+  it("calls the product DALI OS in the Google sync notices and sends the organizer to the meeting page", () => {
+    for (const key of ["meeting.cancelled_in_google", "meeting.google_conflict", "meeting.google_delete_unconfirmed"] as const) {
+      const text = JSON.stringify(NOTIFICATION_COPY[key]) + JSON.stringify(EVENT_TYPES[key]);
+      expect(text.replace(/DALI OS/g, "")).not.toMatch(/\bDALI\b/);
+    }
+    expect(NOTIFICATION_COPY["meeting.google_delete_unconfirmed"].body).not.toContain("Check Google Calendar");
+    expect(NOTIFICATION_COPY["meeting.google_delete_unconfirmed"].body).toContain("meeting page");
+  });
 });

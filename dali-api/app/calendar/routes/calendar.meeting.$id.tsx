@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
+import {
+  cancelMaybeDeletedMeeting,
+  keepMaybeDeletedMeeting,
+  loadGoogleSyncState,
+} from "~/calendar/lib/google-sync-state.server";
+import { GoogleSyncRows, GoogleUpdatedLine } from "~/calendar/components/GoogleSyncRows";
 import { Link, useFetcher, useFetchers, useLoaderData } from "react-router";
 import QRCode from "qrcode";
 import {
@@ -218,6 +224,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canAddNote = isOrganizerOrCore && !cancelled;
   const canEdit = canAddNote;
   const trackedAccess = canEdit && !ownsGoogleEvent(meeting) ? await trackedEditAccess(meeting.id, auth.user.sub) : null;
+  const googleSync = await loadGoogleSyncState({ meetingId: meeting.id, viewerId: auth.user.sub, isCore: roles.isCore });
   const canStartNote =
     !cancelled &&
     (canAddNote ||
@@ -286,6 +293,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
     cancelled,
+    googleSync,
     notesStream,
     earlierSearch: `?${earlierParams}`,
     meetingId: meeting.id,
@@ -380,6 +388,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   // "Don't suggest recording this meeting" (RecordPromptBanner's overflow):
   // organizer or Core silences the prompt for the whole series.
+  if (intent === "keep-maybe-deleted" || intent === "cancel-maybe-deleted") {
+    const result =
+      intent === "keep-maybe-deleted"
+        ? await keepMaybeDeletedMeeting(params.id, auth.user.sub)
+        : await cancelMaybeDeletedMeeting(params.id, auth.user.sub);
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true });
+  }
   if (intent === "recordPrompt") {
     const meeting = await prisma.scheduledMeeting.findUnique({
       where: { id: params.id },
@@ -667,11 +683,12 @@ function MeetingProjectModal({
   );
 }
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ label, children, note }: { label: string; children: ReactNode; note?: ReactNode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <span className="os-field-label">{label}</span>
       <div className="flex min-w-0 items-center gap-2 text-base text-foreground">{children}</div>
+      {note}
     </div>
   );
 }
@@ -871,7 +888,7 @@ export default function CalendarMeetingPage() {
       </header>
 
       <div className="-mt-4 rounded-os-card bg-os-container/40 grid gap-6 p-6 sm:grid-cols-2 lg:grid-cols-4">
-        <Fact label="When">
+        <Fact label="When" note={<GoogleUpdatedLine updated={d.googleSync?.updated ?? null} />}>
           {d.prevOccurrence && (
             <Link
               to={meetingOccurrenceHref(d.meetingId, d.prevOccurrence.start)}
@@ -931,6 +948,8 @@ export default function CalendarMeetingPage() {
           </Fact>
         )}
       </div>
+
+      {d.googleSync && <GoogleSyncRows meetingId={d.meetingId} state={d.googleSync} />}
 
       {d.notesStream && (d.notesStream.rows.length > 0 || d.notesStream.notebook) && (
         <MeetingNotesCard
