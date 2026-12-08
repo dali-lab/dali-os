@@ -15,6 +15,7 @@ import type { Route } from "./+types/education.compliance";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
+import { resolvePhotoUrl } from "~/lib/photo";
 import {
   ceOfferingsForTerm,
   complianceForTerm,
@@ -60,7 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!(await isCore(auth.user.sub))) return redirect("/education");
 
   const url = new URL(request.url);
-  const { terms, selected, termId } = await resolveTermFilter(request);
+  const { terms, selected, termId } = await resolveTermFilter(request, { default: "started" });
   const effectiveTermId = termId ?? terms[0]?.id ?? null;
   const [all, offerings] = effectiveTermId
     ? await Promise.all([complianceForTerm(effectiveTermId), ceOfferingsForTerm(effectiveTermId)])
@@ -72,7 +73,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     : all;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(pageCount, Math.max(1, Number(url.searchParams.get("page")) || 1));
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const rows = await Promise.all(
+    filtered
+      .slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+      .map(async (r) => ({ ...r, photoUrl: await resolvePhotoUrl(r.photoUrl) })),
+  );
 
   const find = (param: string) => {
     const id = url.searchParams.get(param);
