@@ -103,7 +103,8 @@ describe("RecordingRail per state (specs/archive/meeting-recording-rail.md state
     expect(html).toContain("12:04");
     expect(html).toContain("Microphone");
     expect(html).toContain("Call audio");
-    expect(html).toContain("Type rough notes in the note; Enhance fills them in after you stop.");
+    expect(html).not.toContain("Type rough notes");
+    expect(html).toContain('data-testid="level-trace"');
     expect(html).toContain("Stop</button>");
   });
 

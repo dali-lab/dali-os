@@ -1061,14 +1061,10 @@ export function DocumentEditor({
           />
         )}
 
-        <div
-          className={cn(
-            inPanel ? "px-1 pt-6 pb-6" : "px-4 sm:px-7 pt-12 pb-6",
-            // The note's article: left-aligned and roomy, with the meeting row
-            // reclaiming the page-wide strip's job.
-            flat && "w-full pt-2",
-          )}
-        >
+        {/* Chosen, not layered: cn doesn't resolve conflicting utilities, so
+            an override would lose to the sm: padding by stylesheet order.
+            A flat meeting note starts at the canvas edge with a short top. */}
+        <div className={inPanel ? "px-1 pt-6 pb-6" : flat ? "w-full px-0 pt-2 pb-6" : "px-4 sm:px-7 pt-12 pb-6"}>
           {/* Hover-reveal row: icon · Add icon · Add cover · Add tag
               The header/title block's left padding matches the .bn-editor
               drag-handle gutter (54px in BlockNote's core CSS, 28px in the

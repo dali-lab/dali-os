@@ -592,16 +592,19 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
       className={cn(
         "flex min-w-0 shrink-0 flex-col gap-3 lg:sticky lg:top-4",
         // Collapsed, the pill stands on the page by itself: a card around it
-        // made a third nested surface.
-        // Expanded, mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
+        // made a third nested surface. It takes no column (w-0): the pill
+        // overflows into the empty gutter left of the article, so folding the
+        // rail gives the page back its width.
+        // Both states share mt-4, the pt-4 DocumentEditor puts above the doc
+        // card, so the pill and the open card's header row sit in one place.
         collapsed
-          ? cn(card, "p-3 lg:w-auto lg:items-start lg:border-0 lg:bg-transparent lg:p-0")
+          ? cn(card, "p-3 lg:mt-4 lg:w-0 lg:items-start lg:overflow-visible lg:border-0 lg:bg-transparent lg:p-0")
           : cn(card, "p-3 lg:mt-4 lg:w-60"),
       )}
     >
-      {/* pt-2 matches the doc top bar's py-2 so the pill centers on that row. */}
+      {/* pt-3 is the open card's padding, so the pill centers on the row its Hide tabs button sits in. */}
       {collapsed && (
-        <div data-testid="notebook-rail-strip" className="hidden flex-col items-center pt-2 lg:flex">
+        <div data-testid="notebook-rail-strip" className="hidden flex-col items-start pt-3 lg:flex">
           <button
             type="button"
             aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}

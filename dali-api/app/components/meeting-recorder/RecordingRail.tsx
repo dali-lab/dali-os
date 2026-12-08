@@ -10,6 +10,7 @@ import { formatDateTime } from "./use-meeting-recording";
 import type { UseMeetingRecording } from "./use-meeting-recording";
 import type { Channel } from "./types";
 import { RecordingTranscript } from "./RecordingTranscript";
+import { LevelTrace } from "./LevelTrace";
 import { CALL_AUDIO_OFF_DETAIL, micSilentDetail } from "./capture-warnings";
 
 export const ENHANCE_AGAIN_TIP = "Rebuilds the notes from the current text and the transcript.";
@@ -607,18 +608,7 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
                 <li key={ch} className="flex items-center gap-2.5">
                   <meta.icon className="h-4 w-4 shrink-0 text-os-grey" aria-hidden />
                   <span className="w-[76px] shrink-0 text-xs text-os-grey">{meta.label}</span>
-                  <span className="flex h-3 min-w-0 flex-1 items-end gap-[2px]" aria-hidden>
-                    {Array.from({ length: 20 }).map((_, i) => (
-                      <span
-                        key={i}
-                        className={cn(
-                          "flex-1 rounded-[1px] transition-colors duration-100",
-                          i / 20 < (rec.levels[ch] ?? 0) ? "bg-os-accent" : "bg-os-container",
-                        )}
-                        style={{ height: `${40 + (i % 5) * 15}%` }}
-                      />
-                    ))}
-                  </span>
+                  <LevelTrace level={rec.levels[ch] ?? 0} />
                   {rec.stalled[ch] && <span className="shrink-0 text-xs text-destructive">Upload stalled</span>}
                 </li>
               );
@@ -628,9 +618,6 @@ export function RecordingBody({ rec }: { rec: UseMeetingRecording }) {
       ) : (
         <p className="text-sm text-foreground">Recording via the DALI OS app.</p>
       )}
-      <p className="rounded-lg bg-os-well px-3 py-2.5 text-xs leading-5 text-muted-foreground">
-        Type rough notes in the note; Enhance fills them in after you stop.
-      </p>
     </div>
   );
 }

@@ -445,10 +445,21 @@ describe("NotebookRail collapse", () => {
     expect(nav().className).toContain("lg:mt-4");
   });
 
-  it("leaves the collapsed pill where it was", async () => {
+  it("puts the collapsed pill where the open card's header row is: same top offset, and no column of its own", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
     await rail();
-    expect(nav().className).not.toContain("lg:mt-4");
+    expect(nav().className).toContain("lg:mt-4");
+    // Zero width: the pill overflows into the gutter, so folding frees the page's width.
+    expect(nav().className).toContain("lg:w-0");
+    expect(nav().className).not.toContain("lg:w-60");
+    expect(strip()!.className).toContain("pt-3");
+  });
+
+  it("gives the open card the same top offset the collapsed pill uses", async () => {
+    window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "0");
+    await rail();
+    expect(nav().className).toContain("lg:mt-4");
+    expect(nav().className).toContain("lg:w-60");
   });
 
   it("ignores any other stored value", async () => {
