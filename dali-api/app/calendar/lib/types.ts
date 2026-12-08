@@ -65,6 +65,9 @@ export type GroupOption = {
   // mark a meeting as a Core meeting when the Core group is invited, instead of
   // a manual checkbox.
   systemKey: string | null;
+  // False when the viewer can't file notes in this group's space (Core's, or a
+  // project they are not on). Absent means no restriction.
+  canFile?: boolean;
 };
 
 /** A mentee the viewer mentors this term, for suggesting the pair's notebook on a 1:1. */

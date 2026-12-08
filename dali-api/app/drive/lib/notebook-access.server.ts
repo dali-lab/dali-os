@@ -4,6 +4,7 @@ import {
   PAGE_ACCESS_SELECT,
   type PageShape,
 } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { moveIntoNotebook } from "~/lib/pages.server";
 
 export class NotebookError extends Error {
@@ -39,6 +40,15 @@ export async function loadEditableNotebook(notebookId: string, actorId: string, 
   const access = await getPageAccess(actorId, notebook, request);
   if (!access.canView) throw new NotebookError("Notebook not found", 404);
   if (!access.canEdit) throw new NotebookError("You can't edit this notebook", 403);
+  return notebook;
+}
+
+/** A live notebook a meeting may point at: the actor could share it themselves, so the meeting's grants hand out nothing they could not. */
+export async function loadShareableNotebook(notebookId: string, actorId: string, request?: Request) {
+  const notebook = await loadEditableNotebook(notebookId, actorId, request);
+  if (!(await canManageSharing(notebook, actorId))) {
+    throw new NotebookError("You can't share this notebook, so a meeting can't point at it", 403);
+  }
   return notebook;
 }
 

@@ -7,6 +7,7 @@ vi.mock("~/mentorship/lib/pair-suggestion.server", () => ({ findMentorPair: vi.f
 vi.mock("~/mentorship/lib/pair-notebook.server", () => ({
   pairNotebookKey: (p: { mentorId: string; menteeId: string }) => `pair:${p.mentorId}:${p.menteeId}`,
 }));
+vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn(), PAGE_ACCESS_SELECT: { id: true } }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   findReceiver: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("~/lib/note-path.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { findReceiver, resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { notebookLocationParts } from "~/lib/note-path.server";
 import { resolveDefaultNotebook } from "~/calendar/lib/notebook-default.server";
@@ -41,6 +43,9 @@ const nb = (id: string, over: Record<string, unknown> = {}) => ({
 
 const canView = (...ids: string[]) =>
   vi.mocked(getPageAccessBulk).mockImplementation((async (_u: string, rows: { id: string }[]) =>
+    new Map(rows.map((r) => [r.id, { canView: ids.includes(r.id), canEdit: ids.includes(r.id), canComment: false }]))) as never);
+const viewOnly = (...ids: string[]) =>
+  vi.mocked(getPageAccessBulk).mockImplementation((async (_u: string, rows: { id: string }[]) =>
     new Map(rows.map((r) => [r.id, { canView: ids.includes(r.id), canEdit: false, canComment: false }]))) as never);
 
 beforeEach(() => {
@@ -53,6 +58,7 @@ beforeEach(() => {
   m.page.findUnique.mockResolvedValue(null);
   vi.mocked(findMentorPair).mockResolvedValue(null);
   canView("s1", "h1", "h2", "h3", "pair-nb");
+  vi.mocked(canManageSharing).mockResolvedValue(true);
 });
 
 describe("resolveDefaultNotebook: series", () => {
@@ -109,6 +115,34 @@ describe("resolveDefaultNotebook: history", () => {
   it("skips a notebook the actor cannot view and takes the next", async () => {
     history("h1", "h2");
     canView("h2");
+
+    expect(await resolveDefaultNotebook({ actorId: "u1", scopeType: "Group", groupId: "g1" })).toMatchObject({
+      kind: "history",
+      notebook: { id: "h2" },
+    });
+  });
+
+  it("skips a notebook the actor can only view and takes the next", async () => {
+    history("h1", "h2");
+    viewOnly("h1");
+    canView("h2");
+
+    expect(await resolveDefaultNotebook({ actorId: "u1", scopeType: "Group", groupId: "g1" })).toMatchObject({
+      kind: "history",
+      notebook: { id: "h2" },
+    });
+  });
+
+  it("is new when the only notebooks are view-only", async () => {
+    history("h1");
+    viewOnly("h1");
+
+    expect((await resolveDefaultNotebook({ actorId: "u1", scopeType: "Group", groupId: "g1" })).kind).toBe("new");
+  });
+
+  it("skips a notebook the actor can edit but not share", async () => {
+    history("h1", "h2");
+    vi.mocked(canManageSharing).mockImplementation((async (page: { id: string }) => page.id === "h2") as never);
 
     expect(await resolveDefaultNotebook({ actorId: "u1", scopeType: "Group", groupId: "g1" })).toMatchObject({
       kind: "history",
