@@ -20,8 +20,8 @@ export interface Features {
   /**
    * Side-by-side layout: the columnList/column block pair from
    * @blocknote/xl-multi-column, its "/" items and the edge-drop cursor.
-   * Separate from richBlocks because guides need columns (screenshots side by
-   * side) without tables/callouts. Enabling it on a surface is a one-way door
+   * Separate from richBlocks so a surface can have columns without
+   * tables/callouts. Enabling it on a surface is a one-way door
    * per document: buildSchema strips unregistered blocks on load, so a doc
    * authored with columns loses them if reopened on a surface without this.
    */
@@ -57,13 +57,12 @@ export interface Features {
   ai?: boolean;
 }
 
-export type EditorPresetName = "field" | "notes" | "agreement" | "guide" | "document" | "resource" | "slide" | "sow";
+export type EditorPresetName = "field" | "notes" | "agreement" | "document" | "resource" | "slide" | "sow";
 
 export const EDITOR_PRESETS: Record<EditorPresetName, Features> = {
   field: {}, // short structured input
   notes: { images: true }, // mentorship notes/templates, hiring notes
   agreement: { images: true, signing: true }, // signing document body
-  guide: { mentions: true, images: true, files: true, pageBreak: true, columns: true }, // page-doc guides
   document: { mentions: true, images: true, files: true, richBlocks: true, pageBreak: true, columns: true, tasks: true }, // full document
   sow: { images: true, richBlocks: true, pageBreak: true, columns: true }, // partner statement of work, edited by Core and the partner
   slide: { mentions: true, images: true, tables: true }, // slide text boxes: formatting toolbar and mentions, no gutter

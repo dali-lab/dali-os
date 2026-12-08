@@ -6,7 +6,8 @@ import { withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
-import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
+import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
+import { DEFAULT_AVATAR, isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
 
 export const meta: Route.MetaFunction = () => [{ title: "The Lab · DALI OS" }];
@@ -29,16 +30,19 @@ export async function loader({ request }: Route.LoaderArgs) {
       questAcceptedAt: true,
     },
   });
-  if (!row) return redirect(withNext("/alumni/welcome", next));
-  const avatar = {
-    skinTone: row.skinTone,
-    eyeColor: row.eyeColor,
-    hairColor: row.hairColor,
-    hairstyle: row.hairstyle,
-  };
-  if (!isAvatarConfig(avatar)) return redirect(withNext("/alumni/welcome", next));
+  const stored = row
+    ? { skinTone: row.skinTone, eyeColor: row.eyeColor, hairColor: row.hairColor, hairstyle: row.hairstyle }
+    : null;
+  let avatar = stored && isAvatarConfig(stored) ? stored : null;
+  if (!avatar) {
+    const onboarded =
+      roles.isAlumni &&
+      (await prisma.user.findUnique({ where: { id: userId }, select: { alumniOnboardedAt: true } }))?.alumniOnboardedAt;
+    if (!onboarded) return redirect(withNext("/alumni/welcome", next));
+    avatar = DEFAULT_AVATAR;
+  }
 
-  const [{ profile, ctx }, chatLog] = await Promise.all([
+  const [{ profile, ctx }, chatLog, worthALook] = await Promise.all([
     loadQuestState(userId),
     prisma.alumniChatMessage.findMany({
       where: { userId },
@@ -46,20 +50,24 @@ export async function loader({ request }: Route.LoaderArgs) {
       take: 200,
       select: { from: true, text: true },
     }),
+    roles.isAlumni ? loadWorthALook(userId) : Promise.resolve(null),
   ]);
   return {
     avatar,
     playerName: auth.user.firstName ?? "",
     profile,
     questCtx: ctx,
-    questAccepted: row.questAcceptedAt !== null,
+    questEnabled: roles.isAlumni,
+    userId,
+    questAccepted: row?.questAcceptedAt != null,
+    worthALook,
     next,
     chatLog: chatLog.map((m) => ({ from: m.from as "tim" | "you", text: m.text })),
   };
 }
 
 export default function AlumniLab() {
-  const { avatar, playerName, profile, questCtx, questAccepted, chatLog, next } =
+  const { avatar, playerName, profile, questCtx, questAccepted, questEnabled, userId, chatLog, next, worthALook } =
     useLoaderData<typeof loader>();
   return (
     <LabSceneView
@@ -68,8 +76,11 @@ export default function AlumniLab() {
       profile={profile}
       questCtx={questCtx}
       questAccepted={questAccepted}
+      questEnabled={questEnabled}
+      userId={userId}
       chatLog={chatLog}
       next={next}
+      worthALook={worthALook}
     />
   );
 }

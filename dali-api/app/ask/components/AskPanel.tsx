@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation } from "react-router";
 import {
   AppWindow,
   AlertCircle,
   ArrowRight,
   ArrowUp,
   AudioLines,
-  BookOpen,
   Calendar,
   Check,
   ClipboardList,
@@ -15,6 +14,7 @@ import {
   FolderKanban,
   GraduationCap,
   LifeBuoy,
+  MessageCircle,
   ListTodo,
   Loader2,
   Sparkles,
@@ -26,18 +26,15 @@ import {
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { Button } from "~/components/ui/Button";
+import { Composer as MessageComposer } from "~/components/ui/Composer";
 import { cn } from "~/lib/cn";
 import type { SidePanel } from "~/lib/side-panel";
 import { NEAR_LIMIT, sharedAskThread, type AskThread, type AskTurn } from "../thread";
 import type { AskSourceKind, CitedSource } from "../sources";
 import { AskAnswer } from "./AskAnswer";
+import { pickStarters, type StarterIndex, type Starters } from "../starters";
 import { useAskThread } from "./use-ask";
-
-export const ASK_EXAMPLES = [
-  "What am I on the hook for this week?",
-  "What did we decide in my last meeting?",
-  "How do I request a room for an event?",
-];
+import { useStarterIndex } from "./use-starters";
 
 const KIND: Record<AskSourceKind, { icon: LucideIcon; label: string }> = {
   document: { icon: FileText, label: "Document" },
@@ -49,7 +46,6 @@ const KIND: Record<AskSourceKind, { icon: LucideIcon; label: string }> = {
   group: { icon: Users2, label: "Group" },
   education: { icon: GraduationCap, label: "Education" },
   form: { icon: ClipboardList, label: "Form" },
-  guide: { icon: BookOpen, label: "Guide" },
   helpArticle: { icon: LifeBuoy, label: "Help" },
   page: { icon: AppWindow, label: "Page" },
 };
@@ -79,12 +75,21 @@ export default function AskPanel({
   panel,
   onClose,
   thread = sharedAskThread(),
+  starterIndex,
 }: {
   panel: SidePanel;
   onClose: () => void;
   thread?: AskThread;
+  starterIndex?: StarterIndex | null;
 }) {
   const { turns, remaining } = useAskThread(thread);
+  const { pathname } = useLocation();
+  const fetched = useStarterIndex(starterIndex === undefined);
+  const starters = useMemo(() => pickStarters(pathname, starterIndex === undefined ? fetched : starterIndex), [pathname, starterIndex, fetched]);
+  useEffect(() => {
+    thread.setPage(starters.page);
+    return () => thread.setPage(null);
+  }, [thread, starters.page]);
   const busy = turns.some((t) => t.status === "running");
   const last = turns.at(-1);
   const limitedUntil = last?.status === "limited" && last.retryAt && last.retryAt > Date.now() ? last.retryAt : null;
@@ -103,7 +108,7 @@ export default function AskPanel({
         <Composer
           busy={busy}
           limitedUntil={limitedUntil}
-          placeholder={turns.length ? "Ask a follow-up" : "Ask about docs, meetings or tasks"}
+          placeholder={composerPlaceholder(turns.length > 0, starters)}
           remaining={remaining}
           onAsk={(q) => void thread.ask(q)}
           onStop={() => thread.stop()}
@@ -119,7 +124,7 @@ export default function AskPanel({
       )}
       <div className="flex flex-1 flex-col">
         {turns.length === 0 ? (
-          <EmptyState onAsk={(q) => void thread.ask(q)} />
+          <EmptyState starters={starters} onAsk={(q) => void thread.ask(q)} />
         ) : (
           <div className="flex flex-col gap-10 pt-6 md:px-4">
             {turns.map((turn) => (
@@ -133,7 +138,54 @@ export default function AskPanel({
   );
 }
 
-function EmptyState({ onAsk }: { onAsk: (question: string) => void }) {
+export function composerPlaceholder(hasTurns: boolean, starters: Pick<Starters, "topic">): string {
+  if (hasTurns) return "Ask a follow-up";
+  return starters.topic ? `Ask about ${starters.topic}, or anything else` : "Ask about docs, meetings or tasks";
+}
+
+function StarterRow({ question, onAsk }: { question: string; onAsk: (question: string) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onAsk(question)}
+      className="flex items-center gap-2.5 rounded-[10px] border border-os-container px-3 py-2.5 text-left text-sm leading-[18px] text-foreground transition-colors hover:bg-os-card-hover"
+    >
+      <ArrowRight className="h-3.5 w-3.5 shrink-0 text-os-accent" aria-hidden />
+      <span className="flex-1">{question}</span>
+    </button>
+  );
+}
+
+function EmptyState({ starters, onAsk }: { starters: Starters; onAsk: (question: string) => void }) {
+  if (starters.reading && starters.topic) {
+    return (
+      <div className="flex flex-1 flex-col gap-3.5 pt-4 md:px-4">
+        <p className="flex items-center gap-1.5 self-start rounded-full bg-os-well px-2.5 py-1 text-xs font-semibold leading-4 text-os-grey">
+          <FileText className="h-3 w-3" aria-hidden />
+          Reading: {starters.reading}
+        </p>
+        <h2 className="pt-2 text-[18px] font-semibold leading-[22px] text-foreground">Questions about {starters.topic}</h2>
+        <div className="flex flex-col gap-2">
+          {starters.questions.map((question) => (
+            <StarterRow key={question} question={question} onAsk={onAsk} />
+          ))}
+        </div>
+        {starters.also && (
+          <>
+            <p className="pt-2.5 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Also</p>
+            <button
+              type="button"
+              onClick={() => onAsk(starters.also as string)}
+              className="flex items-center gap-2.5 rounded-os-item px-0.5 py-2 text-left text-sm leading-[18px] text-os-grey transition-colors hover:text-foreground"
+            >
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              {starters.also}
+            </button>
+          </>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-1 flex-col justify-end gap-7 pb-2 pt-10 md:px-4">
       <div className="flex flex-col gap-2">
@@ -149,16 +201,8 @@ function EmptyState({ onAsk }: { onAsk: (question: string) => void }) {
       </div>
       <div className="flex flex-col gap-1.5">
         <p className="pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Try asking</p>
-        {ASK_EXAMPLES.map((example) => (
-          <button
-            key={example}
-            type="button"
-            onClick={() => onAsk(example)}
-            className="flex items-center gap-3 rounded-os-item bg-os-card px-3.5 py-[11px] text-left text-sm text-foreground transition-colors hover:bg-os-card-hover"
-          >
-            <span className="flex-1">{example}</span>
-            <ArrowRight className="h-3.5 w-3.5 text-os-muted" aria-hidden />
-          </button>
+        {starters.questions.map((question) => (
+          <StarterRow key={question} question={question} onAsk={onAsk} />
         ))}
       </div>
     </div>
@@ -289,54 +333,42 @@ function Composer({
     onAsk(draft);
     setDraft("");
   };
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      send();
-    }
-  };
 
   return (
     <div className="flex flex-col gap-2 pb-3 pt-3 md:px-4">
-      <div
-        className={cn(
-          "flex items-end gap-2.5 rounded-os-card border py-2.5 pl-4 pr-2.5 transition-colors",
-          disabled ? "border-os-well bg-os-card" : "border-os-container bg-os-bg focus-within:border-os-accent",
-        )}
-      >
-        <textarea
-          ref={inputRef}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-          rows={1}
-          disabled={disabled}
-          maxLength={2000}
-          aria-label="Your question"
-          placeholder={disabled && limitedUntil ? `You can ask again after ${resetTime(limitedUntil)}` : placeholder}
-          className="max-h-40 min-h-[30px] flex-1 resize-none !bg-transparent py-1 text-sm leading-5 text-foreground [field-sizing:content] placeholder:text-os-muted focus:outline-none disabled:cursor-not-allowed"
-        />
-        {busy ? (
-          <button
-            type="button"
-            onClick={onStop}
-            className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-[13px] text-os-grey transition-colors hover:bg-os-hover"
-          >
-            <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
-            Stop
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={send}
-            disabled={!canSend}
-            aria-label="Ask"
-            className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-bg transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
-          >
-            <ArrowUp className="h-4 w-4" aria-hidden />
-          </button>
-        )}
-      </div>
+      <MessageComposer
+        ref={inputRef}
+        value={draft}
+        onChange={setDraft}
+        onSubmit={send}
+        submitting={busy}
+        disabled={disabled}
+        maxLength={2000}
+        ariaLabel="Your question"
+        placeholder={disabled && limitedUntil ? `You can ask again after ${resetTime(limitedUntil)}` : placeholder}
+        trailing={
+          busy ? (
+            <button
+              type="button"
+              onClick={onStop}
+              className="flex h-[30px] shrink-0 items-center gap-1.5 rounded-os-item border border-os-container px-2.5 text-[13px] text-os-grey transition-colors hover:bg-os-hover"
+            >
+              <Square className="h-2.5 w-2.5 fill-current" aria-hidden />
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={send}
+              disabled={!canSend}
+              aria-label="Ask"
+              className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-os-item bg-os-accent text-os-bg transition-colors hover:bg-os-accent-hover disabled:bg-os-well disabled:text-os-container-hi"
+            >
+              <ArrowUp className="h-4 w-4" aria-hidden />
+            </button>
+          )
+        }
+      />
       <p className="text-center text-xs leading-4 text-os-muted">
         {count && <span className="font-bold text-os-amber">{count} </span>}
         {note}

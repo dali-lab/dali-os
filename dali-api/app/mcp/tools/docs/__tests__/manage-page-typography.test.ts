@@ -29,6 +29,11 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isLabMemberOrAlum: vi.fn(),
@@ -80,6 +85,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("manage_page tool def", () => {

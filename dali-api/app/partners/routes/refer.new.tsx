@@ -18,7 +18,8 @@ import {
   hasPassedReferralQuiz,
   requireReferralsEnabled,
 } from "~/partners/lib/referrals.server";
-import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
   { title: "New referral · DALI OS" },
@@ -149,11 +150,10 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
         )}
 
         <Field label="Partner name" required>
-          <input
+          <TextInput
             name="partnerName"
             required
             maxLength={200}
-            className={inputCls}
             placeholder="Person or organization"
           />
         </Field>
@@ -167,29 +167,26 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
               : "Core will reach out here to coordinate."
           }
         >
-          <input
+          <TextInput
             name="partnerEmail"
             type="email"
             required={tier !== "Cold"}
             value={partnerEmail}
             onChange={(e) => setPartnerEmail(e.target.value)}
-            className={inputCls}
             placeholder="name@example.com"
           />
         </Field>
 
         <Field label="Organization" hint="If separate from the person's name.">
-          <input
+          <TextInput
             name="partnerOrgName"
-            className={inputCls}
             placeholder="Their company, lab, nonprofit, etc."
           />
         </Field>
 
         <Field label="Affiliation" hint="How do you know them?">
-          <input
+          <TextInput
             name="partnerAffiliation"
-            className={inputCls}
             placeholder="Family friend, professor, someone I met at…"
           />
         </Field>
@@ -199,12 +196,11 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
           required
           hint="Why this partner? What kind of project do you imagine?"
         >
-          <textarea
+          <TextArea
             name="context"
             required
             maxLength={2000}
             rows={4}
-            className={cn(inputCls, "resize-y")}
           />
         </Field>
 
@@ -214,12 +210,11 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
             required
             hint="What did you pitch to them, and what did they agree to?"
           >
-            <textarea
+            <TextArea
               name="pitchBody"
               required
               maxLength={4000}
               rows={6}
-              className={cn(inputCls, "resize-y")}
             />
           </Field>
         )}
@@ -237,9 +232,6 @@ export default function NewReferral({ actionData }: Route.ComponentProps) {
     </div>
   );
 }
-
-const inputCls =
-  "w-full rounded-md border border-os-container bg-os-card px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-foreground/40 focus:outline-none";
 
 function Field({
   label,

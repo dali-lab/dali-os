@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", () => ({ projectSpaceState: vi.fn(), offeringSpaceState: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn() },
@@ -30,12 +31,15 @@ vi.mock("~/lib/groups.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
+import { OPEN_OFFERING, OPEN_PROJECT } from "~/lib/__tests__/space-access.mock";
 import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
   getPageAccess,
   getPageAccessBulk,
   governingScopeMap,
-  isUnderGoverningScope,
+  layerRowsById,
+  resolvePageGeneralAccess,
   PAGE_ACCESS_SELECT,
 } from "../pageAccess.server";
 
@@ -46,6 +50,8 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(projectSpaceState).mockResolvedValue(OPEN_PROJECT);
+  vi.mocked(offeringSpaceState).mockResolvedValue(OPEN_OFFERING);
   vi.mocked(partnerHasProjectAccess).mockResolvedValue(false);
   vi.mocked(partnerOrgIdsForUser).mockResolvedValue([]);
   vi.mocked(resolveGroupMembers).mockResolvedValue([]);
@@ -61,7 +67,7 @@ beforeEach(() => {
 /** Set the viewer's named-share tier on the page (null = no share). */
 function withShare(permission: string | null, principalId = "viewer") {
   mockPrisma.pageShare.findMany.mockResolvedValue(
-    permission ? [{ principalType: "User", principalId, permission }] : [],
+    permission ? [{ pageId: "page-1", principalType: "User", principalId, permission }] : [],
   );
 }
 
@@ -321,7 +327,7 @@ describe("EducationOffering workspace", () => {
     page({ workspaceType: "EducationOffering", workspaceId: "offering-1", ...over });
 
   it("allows instructor full access", async () => {
-    mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia-1" });
+    vi.mocked(offeringSpaceState).mockResolvedValue({ ...OPEN_OFFERING, instructor: true, pastReader: true });
     const result = await getPageAccess("instructor", eduPage());
     expect(result).toEqual(full);
   });
@@ -366,95 +372,6 @@ describe("pageId string overload", () => {
   });
 });
 
-// ── Core drive (Group-scoped folder, cascades to contents) ───────────────────
-//
-// The Core drive is a Lab folder with scopeKind=Group(core) + linkAccess=
-// Restricted. Membership grants Core; Restricted keeps everyone else out. The
-// key no-leak property: a lab member who is NOT in the Core group must not see
-// the folder OR its Restricted contents, even though they are a lab member.
-describe("Core drive (Group scope)", () => {
-  const CORE_GROUP = "g-core";
-  const coreFolder = (over: Record<string, unknown> = {}) =>
-    page({
-      id: "core-root",
-      workspaceType: "Lab",
-      workspaceId: null,
-      parentPageId: null,
-      scopeKind: "Group",
-      scopeGroupId: CORE_GROUP,
-      scopePermission: "Edit",
-      linkAccess: "Restricted",
-      linkPermission: "View",
-      createdById: "someone-else",
-      ...over,
-    });
-
-  it("grants a Core-group member full access to the Core folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    vi.mocked(resolveGroupMembers).mockResolvedValue(["core-user"]);
-    const result = await getPageAccess("core-user", coreFolder());
-    expect(result).toEqual(full);
-    expect(resolveGroupMembers).toHaveBeenCalledWith(CORE_GROUP);
-  });
-
-  it("denies a non-Core lab member the Core folder (no lab-wide leak)", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    vi.mocked(resolveGroupMembers).mockResolvedValue(["core-user"]);
-    const result = await getPageAccess("lab-user", coreFolder());
-    expect(result).toEqual(denied());
-  });
-
-  it("cascades: a Restricted child under the Core folder is denied to non-Core lab members", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    vi.mocked(resolveGroupMembers).mockResolvedValue(["core-user"]);
-    // Ancestry walk fetches the governing Core folder by its id.
-    mockPrisma.page.findUnique.mockResolvedValue({
-      id: "core-root",
-      parentPageId: null,
-      scopeKind: "Group",
-      scopeGroupId: CORE_GROUP,
-      scopePermission: "Edit",
-      createdById: "someone-else",
-    });
-    const child = page({
-      id: "child-doc",
-      workspaceType: "Lab",
-      parentPageId: "core-root",
-      scopeKind: null,
-      linkAccess: "Restricted",
-      linkPermission: "View",
-      createdById: "someone-else",
-    });
-    const result = await getPageAccess("lab-user", child);
-    expect(result).toEqual(denied());
-  });
-
-  it("cascades: a Core-group member reaches the Restricted child via the folder scope", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    vi.mocked(resolveGroupMembers).mockResolvedValue(["core-user"]);
-    mockPrisma.page.findUnique.mockResolvedValue({
-      id: "core-root",
-      parentPageId: null,
-      scopeKind: "Group",
-      scopeGroupId: CORE_GROUP,
-      scopePermission: "Edit",
-      createdById: "someone-else",
-    });
-    const child = page({
-      id: "child-doc",
-      workspaceType: "Lab",
-      parentPageId: "core-root",
-      scopeKind: null,
-      linkAccess: "Restricted",
-      linkPermission: "View",
-      createdById: "someone-else",
-    });
-    const result = await getPageAccess("core-user", child);
-    expect(result.canView).toBe(true);
-    expect(result.canEdit).toBe(true);
-  });
-});
-
 describe("PAGE_ACCESS_SELECT", () => {
   it("selects exactly the columns the access computation reads", () => {
     expect(Object.keys(PAGE_ACCESS_SELECT).sort()).toEqual(
@@ -488,101 +405,6 @@ describe("PAGE_ACCESS_SELECT", () => {
       where: { id: "page-1" },
       select: PAGE_ACCESS_SELECT,
     });
-  });
-});
-
-// ── Group scope that is not Core, via the object path ───────────────────────
-//
-// Callers that hand getPageAccess a row instead of an id only get the scope
-// cascade if the row carries parentPageId; omitting it silently falls through
-// to the Lab creator/Core rule.
-describe("Group scope on the object path (non-Core group)", () => {
-  const DESIGN_GROUP = "g-design";
-  const governingFolder = (permission: "View" | "Edit") => ({
-    id: "design-root",
-    parentPageId: null,
-    scopeKind: "Group",
-    scopeGroupId: DESIGN_GROUP,
-    scopePermission: permission,
-    createdById: "someone-else",
-  });
-  const childDoc = (over: Record<string, unknown> = {}) =>
-    page({
-      id: "child-doc",
-      workspaceType: "Lab",
-      parentPageId: "design-root",
-      scopeKind: null,
-      linkAccess: "Restricted",
-      createdById: "someone-else",
-      ...over,
-    });
-
-  beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    vi.mocked(resolveGroupMembers).mockResolvedValue(["design-member"]);
-  });
-
-  it("lets a group member edit a doc under the folder when scopePermission is Edit", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("Edit"));
-    const result = await getPageAccess("design-member", childDoc());
-    expect(result).toEqual(full);
-    expect(resolveGroupMembers).toHaveBeenCalledWith(DESIGN_GROUP);
-  });
-
-  it("lets a group member view but not edit when scopePermission is View", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("View"));
-    const result = await getPageAccess("design-member", childDoc());
-    expect(result).toEqual({ canView: true, canEdit: false, canComment: false });
-  });
-
-  it("denies the same member when the object omits parentPageId", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("Edit"));
-    const { parentPageId: _omitted, scopeKind: _scope, ...withoutScopeFields } = childDoc() as Record<string, unknown> & { id: string; workspaceType: string; workspaceId: string | null };
-    const result = await getPageAccess("design-member", withoutScopeFields);
-    expect(result).toEqual(denied());
-    expect(mockPrisma.page.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("denies a lab member who is not in the group", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("Edit"));
-    const result = await getPageAccess("other-lab-member", childDoc());
-    expect(result).toEqual(denied());
-  });
-
-  it("still lets the creator in when they are not in the group", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("Edit"));
-    const result = await getPageAccess("author", childDoc({ createdById: "author" }));
-    expect(result).toEqual(full);
-  });
-
-  it("gives Core full access under the folder without group membership", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.findUnique.mockResolvedValue(governingFolder("View"));
-    const result = await getPageAccess("core-user", childDoc());
-    expect(result).toEqual(full);
-    expect(resolveGroupMembers).not.toHaveBeenCalled();
-  });
-
-  it("gives Core full access under a lab-scoped View folder", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.findUnique.mockResolvedValue({
-      ...governingFolder("View"),
-      scopeKind: "Lab",
-      scopeGroupId: null,
-    });
-    const result = await getPageAccess("core-user", childDoc());
-    expect(result).toEqual(full);
-  });
-
-  it("gives Core no bypass under a Private folder", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.findUnique.mockResolvedValue({
-      ...governingFolder("Edit"),
-      scopeKind: "Private",
-      scopeGroupId: null,
-    });
-    const result = await getPageAccess("core-user", childDoc());
-    expect(result).toEqual(denied());
   });
 });
 
@@ -720,163 +542,578 @@ describe("governingScopeMap", () => {
     expect(map.get("n9")).toBeNull();
     expect(map.get("n10")).toBeNull();
   });
+});
 
-  describe("agrees with the DB walk", () => {
-    const byId = new Map(tree.map((r) => [r.id, r]));
-    beforeEach(() => {
-      mockPrisma.page.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-        byId.get(where.id) ?? null,
-      );
+type Share = { pageId: string; principalType: string; principalId: string; permission: string };
+
+/** An in-memory page tree: ancestors load through page.findMany, shares through pageShare.findMany. */
+function tree(rows: Array<Record<string, unknown>>, shares: Share[] = []) {
+  const byId = new Map(rows.map((r) => [r.id as string, r]));
+  mockPrisma.page.findMany.mockImplementation(async ({ where }: any) =>
+    where.id.in.map((id: string) => byId.get(id)).filter(Boolean),
+  );
+  mockPrisma.pageShare.findMany.mockImplementation(async ({ where }: any) =>
+    shares.filter((s) => where.pageId.in.includes(s.pageId)),
+  );
+  return (id: string) => byId.get(id)! as any;
+}
+const node = (id: string, parentPageId: string | null, over: Record<string, unknown> = {}) =>
+  page({ id, parentPageId, scopeKind: null, ...over });
+const share = (pageId: string, permission: string, principalType = "User", principalId = "viewer"): Share => ({
+  pageId,
+  principalType,
+  principalId,
+  permission,
+});
+
+describe("folder shares and general access reach everything inside", () => {
+  beforeEach(() => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  });
+  const rows = [
+    node("folder", null),
+    node("sub", "folder"),
+    node("doc", "sub", { createdById: "author" }),
+  ];
+
+  it("a named share on a folder reaches a child and a grandchild at the same tier", async () => {
+    const get = tree(rows, [share("folder", "Edit")]);
+    expect(await getPageAccess("viewer", get("sub"))).toEqual(full);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+  });
+
+  it("a View share on a folder stays view-only below it", async () => {
+    const get = tree(rows, [share("folder", "View")]);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: false });
+  });
+
+  it("a group share on a folder reaches the group's members", async () => {
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1", archivedAt: null }] as any);
+    const get = tree(rows, [share("folder", "Edit", "Group", "g1")]);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+  });
+
+  describe("general access passes down only into items set to Inherit", () => {
+    const inheriting = (folder: Record<string, unknown>) => [
+      node("folder", null, folder),
+      node("sub", "folder", { linkAccess: "Inherit" }),
+      node("doc", "sub", { linkAccess: "Inherit", createdById: "author" }),
+    ];
+
+    it("reaches a child and a grandchild at the folder's tier, for lab members only", async () => {
+      const get = tree(inheriting({ linkAccess: "LabMembers", linkPermission: "Comment" }));
+      expect(await getPageAccess("viewer", get("sub"))).toEqual({ canView: true, canEdit: false, canComment: true });
+      expect(await getPageAccess("viewer", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: true });
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      expect(await getPageAccess("outsider", get("doc"))).toEqual(denied());
     });
 
-    it("on the governing folder of every page's parent chain", async () => {
-      const map = governingScopeMap(tree);
-      for (const row of tree) {
-        const viaDb = await isUnderGoverningScope(row.parentPageId);
-        const parentGoverned = row.parentPageId !== null && (map.get(row.parentPageId) ?? null) !== null;
-        expect(parentGoverned, row.id).toBe(viaDb);
-      }
+    it("takes the nearest explicit ancestor, skipping Inherit ones", async () => {
+      const get = tree([
+        node("top", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
+        node("mid", "top", { linkAccess: "Restricted" }),
+        node("low", "mid", { linkAccess: "Inherit" }),
+        node("leaf", "low", { linkAccess: "Inherit" }),
+      ]);
+      expect(await getPageAccess("viewer", get("leaf"))).toEqual(denied());
     });
 
-    it("on the access getPageAccessBulk computes for every viewer", async () => {
-      const pages = tree.map((r) => ({
-        ...page({ id: r.id, createdById: r.createdById }),
-        ...r,
-      }));
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-      vi.mocked(resolveGroupMembers).mockImplementation(async (id: string) =>
-        id === "g1" ? ["member"] : [],
-      );
-      for (const viewer of ["member", "author", "stranger"]) {
-        mockPrisma.page.findUnique.mockClear();
-        const viaDb = await getPageAccessBulk(viewer, pages);
-        const dbWalks = mockPrisma.page.findUnique.mock.calls.length;
-        mockPrisma.page.findUnique.mockClear();
-        const viaMap = await getPageAccessBulk(viewer, pages, undefined, undefined, governingScopeMap(tree));
-        expect(viaMap, viewer).toEqual(viaDb);
-        expect(dbWalks).toBeGreaterThan(0);
-        expect(mockPrisma.page.findUnique).not.toHaveBeenCalled();
-      }
+    it("an Inherit item with no explicit ancestor uses the space default: lab-wide edit in the Lab", async () => {
+      const get = tree([node("folder", null, { linkAccess: "Inherit" }), node("doc", "folder", { linkAccess: "Inherit" })]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+    });
+
+    it("an Inherit item with no explicit ancestor is Restricted outside the Lab", async () => {
+      const get = tree([
+        node("folder", null, { workspaceType: "Member", workspaceId: "owner", linkAccess: "Inherit" }),
+        node("doc", "folder", { workspaceType: "Member", workspaceId: "owner", linkAccess: "Inherit" }),
+      ]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+    });
+
+    it("an Inherit item at the top of a Lab space uses the space default", async () => {
+      const get = tree([node("doc", null, { linkAccess: "Inherit" })]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+    });
+
+    it("an explicit Restricted item under a lab-wide folder stays restricted", async () => {
+      const get = tree([
+        node("folder", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
+        node("doc", "folder", { linkAccess: "Restricted" }),
+      ]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+    });
+
+    it("an explicit setting on the item is never overridden by the folder", async () => {
+      const get = tree([
+        node("folder", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
+        node("doc", "folder", { linkAccess: "LabMembers", linkPermission: "View" }),
+      ]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: false });
+    });
+
+    it("follows the new folder when the item moves", async () => {
+      const doc = { linkAccess: "Inherit" };
+      const open = tree([node("a", null, { linkAccess: "LabMembers", linkPermission: "Edit" }), node("doc", "a", doc)]);
+      expect(await getPageAccess("viewer", open("doc"))).toEqual(full);
+      const closed = tree([node("b", null, { linkAccess: "Restricted" }), node("doc", "b", doc)]);
+      expect(await getPageAccess("viewer", closed("doc"))).toEqual(denied());
+    });
+
+    it("an item inside a limited folder ignores Inherit and everything above the limit", async () => {
+      const get = tree([
+        node("above", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
+        node("core", "above", { scopeKind: "Private", linkAccess: "LabMembers", linkPermission: "Edit" }),
+        node("doc", "core", { linkAccess: "Inherit" }),
+      ]);
+      expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+    });
+
+    it("reports Public through Inherit as general access, and Restricted inside a limit", async () => {
+      const open = tree(inheriting({ linkAccess: "Public" }));
+      expect(await resolvePageGeneralAccess(open("doc"))).toEqual({ linkAccess: "Public", linkPermission: "View" });
+      const limited = tree([node("core", null, { scopeKind: "Private", linkAccess: "Public" }), node("doc", "core", { linkAccess: "Inherit" })]);
+      expect(await resolvePageGeneralAccess(limited("doc"))).toEqual({ linkAccess: "Restricted", linkPermission: "View" });
+    });
+
+    it("a Public folder shows Inherit contents read-only to anyone", async () => {
+      const get = tree(inheriting({ linkAccess: "Public" }));
+      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      expect(await getPageAccess("anyone", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: false });
     });
   });
 
-  it("falls back to the DB walk for a page missing from the map", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({
-      id: "folder",
-      parentPageId: null,
-      scopeKind: "Private",
-      scopeGroupId: null,
-      scopePermission: null,
-      createdById: "someone-else",
-    });
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    const child = { ...page({ id: "child", createdById: "x" }), parentPageId: "folder", scopeKind: null };
-    const res = await getPageAccessBulk("viewer", [child], undefined, undefined, new Map());
-    expect(res.get("child")).toEqual(denied());
-    expect(mockPrisma.page.findUnique).toHaveBeenCalled();
+  it("nothing on a child narrows what a folder share gives", async () => {
+    const get = tree(
+      [node("folder", null), node("sub", "folder", { linkAccess: "Restricted" }), node("doc", "sub", { linkAccess: "Restricted" })],
+      [share("folder", "Edit")],
+    );
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+    expect(await getPageAccess("viewer", get("sub"))).toEqual(full);
+  });
+
+  it("a child's own share adds to the folder's, taking the higher tier", async () => {
+    const get = tree(rows, [share("folder", "View"), share("doc", "Edit")]);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(full);
+    expect(await getPageAccess("viewer", get("sub"))).toEqual({ canView: true, canEdit: false, canComment: false });
+  });
+
+  it("someone with no share and no link stays out", async () => {
+    const get = tree(rows);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+  });
+
+  it("a share on a sibling folder does not reach", async () => {
+    const get = tree([...rows, node("other", null)], [share("other", "Edit")]);
+    expect(await getPageAccess("viewer", get("doc"))).toEqual(denied());
+  });
+
+  it("stops looking after the depth cap", async () => {
+    const chain = [node("n0", null)];
+    for (let i = 1; i <= 10; i++) chain.push(node(`n${i}`, `n${i - 1}`));
+    const reaches = async (sharedOn: string) => {
+      const get = tree(chain, [share(sharedOn, "Edit")]);
+      return (await getPageAccess("viewer", get("n10"))).canEdit;
+    };
+    expect(await reaches("n2")).toBe(true);
+    expect(await reaches("n1")).toBe(false);
+    expect(await reaches("n0")).toBe(false);
   });
 });
 
-describe("notebook shares reach tabs", () => {
-  type Row = { pageId: string; principalType: string; principalId: string; permission: string };
-  const tab = (overrides: Record<string, unknown> = {}) => page({ id: "tab1", parentPageId: "nb1", ...overrides });
+describe("Core workspace", () => {
+  const coreRows = [
+    node("root", null, { workspaceType: "Core", scopeKind: "Private", createdById: "system" }),
+    node("hiring", "root", { workspaceType: "Core", createdById: "founder" }),
+    node("rubric", "hiring", { workspaceType: "Core", createdById: "author" }),
+    node("loose", null, { workspaceType: "Core", createdById: "author" }),
+  ];
 
-  function shareRows(rows: Row[]) {
-    mockPrisma.pageShare.findMany.mockImplementation(async ({ where }: any) =>
-      rows.filter((r) => where.pageId.in.includes(r.pageId)),
-    );
-  }
-  const nbShare = (permission: string, principalType = "User", principalId = "viewer"): Row => ({
-    pageId: "nb1",
-    principalType,
-    principalId,
-    permission,
+  it("gives Core and Admin full access to everything in the workspace, shared or not", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(coreRows);
+    for (const id of ["root", "hiring", "rubric", "loose"]) expect(await getPageAccess("core-user", get(id)), id).toEqual(full);
   });
+
+  it("denies a lab member everywhere in Core, including the folder inside the limited root", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows);
+    for (const id of ["root", "hiring", "rubric", "loose"]) expect(await getPageAccess("lab-member", get(id)), id).toEqual(denied());
+  });
+
+  it("denies an alum, and a creator who is no longer Core, without a share", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows);
+    expect(await getPageAccess("alum", get("rubric"))).toEqual(denied());
+    expect(await getPageAccess("author", get("rubric"))).toEqual(denied());
+    expect(await getPageAccess("author", get("loose"))).toEqual(denied());
+  });
+
+  it("is closed by default: a Core doc with no general access set is not open to the lab", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree([node("loose", null, { workspaceType: "Core", linkAccess: "Inherit", linkPermission: "View" })]);
+    expect(await getPageAccess("lab-member", get("loose"))).toEqual(denied());
+  });
+
+  it("lets a person who is not Core in through a named share on a doc, and only that doc", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows, [share("rubric", "Comment")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual({ canView: true, canEdit: false, canComment: true });
+    expect(await getPageAccess("viewer", get("hiring"))).toEqual(denied());
+    expect(await getPageAccess("viewer", get("loose"))).toEqual(denied());
+  });
+
+  it("lets a named Edit share on the Hiring folder reach what is inside it", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree(coreRows, [share("hiring", "Edit")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual(full);
+    expect(await getPageAccess("viewer", get("root"))).toEqual(denied());
+  });
+
+  it("lets a non-Core person named on the limited Core root into the whole workspace under it", async () => {
+    const get = tree(coreRows, [share("root", "View")]);
+    expect(await getPageAccess("viewer", get("rubric"))).toEqual({ canView: true, canEdit: false, canComment: false });
+  });
+
+  it("reports the workspace and a Core viewer's sources", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(coreRows);
+    const result = await getPageAccess("core-user", get("rubric"), undefined, { withSources: true });
+    expect(result).toMatchObject({ canView: true, canEdit: true });
+    expect(result.sources?.[0]).toMatchObject({ principal: { type: "space" }, from: "space", permission: "Edit" });
+  });
+
+  it("denies a trashed Core page to everyone but the trash view", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const trashed = { ...tree(coreRows)("rubric"), archivedAt: new Date() };
+    expect(await getPageAccess("core-user", trashed)).toEqual(denied());
+    expect(await getPageAccess("core-user", trashed, undefined, { includeArchived: true })).toMatchObject(full);
+  });
+});
+
+describe("limited folders", () => {
+  beforeEach(() => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  });
+  const rows = [
+    node("above", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
+    node("core", "above", { scopeKind: "Private", createdById: "system" }),
+    node("child", "core", { linkAccess: "LabMembers", linkPermission: "Edit", createdById: "author" }),
+    node("grand", "child", { createdById: "author" }),
+  ];
+
+  it("keeps a lab member out of a limited folder and everything in it", async () => {
+    const get = tree(rows, [share("above", "Edit")]);
+    for (const id of ["core", "child", "grand"]) expect(await getPageAccess("viewer", get(id)), id).toEqual(denied());
+  });
+
+  it("ignores a child's own general access inside the limited folder", async () => {
+    const get = tree(rows);
+    expect(await getPageAccess("viewer", get("child"))).toEqual(denied());
+  });
+
+  it("lets someone named on the limited folder into its children and grandchildren", async () => {
+    const get = tree(rows, [share("core", "Edit")]);
+    for (const id of ["core", "child", "grand"]) expect(await getPageAccess("viewer", get(id)), id).toEqual(full);
+  });
+
+  it("lets a group member in through a group named on the limited folder", async () => {
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g-core", archivedAt: null }] as any);
+    const get = tree(rows, [share("core", "Edit", "Group", "g-core")]);
+    expect(await getPageAccess("viewer", get("grand"))).toEqual(full);
+    expect(await getPageAccess("someone-else", get("grand"))).toEqual(full);
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
+    expect(await getPageAccess("outsider", get("grand"))).toEqual(denied());
+  });
+
+  it("still lets a named share on a descendant add", async () => {
+    const get = tree(rows, [share("grand", "Comment")]);
+    expect(await getPageAccess("viewer", get("grand"))).toEqual({ canView: true, canEdit: false, canComment: true });
+    expect(await getPageAccess("viewer", get("child"))).toEqual(denied());
+  });
+
+  it("gives Core and Admin full access to a limited folder and everything inside, with no share", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(rows);
+    for (const id of ["core", "child", "grand"]) expect(await getPageAccess("core-user", get(id)), id).toEqual(full);
+  });
+
+  it("gives a lab member who is not Core nothing in the folder, however the item is set", async () => {
+    const get = tree(rows);
+    for (const id of ["core", "child", "grand"]) expect(await getPageAccess("lab-member", get(id)), id).toEqual(denied());
+  });
+
+  it("still keeps Core out of someone else's My Drive note", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree([node("n", null, { workspaceType: "Member", workspaceId: "owner" })]);
+    expect(await getPageAccess("core-user", get("n"))).toEqual(denied());
+  });
+
+  it("keeps Core out of a note inside a limited personal folder too", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree([
+      node("f", null, { workspaceType: "Member", workspaceId: "owner", scopeKind: "Private" }),
+      node("n", "f", { workspaceType: "Member", workspaceId: "owner" }),
+    ]);
+    expect(await getPageAccess("core-user", get("n"))).toEqual(denied());
+  });
+
+  it("lets the creator keep their own item", async () => {
+    const get = tree(rows);
+    expect(await getPageAccess("author", get("grand"))).toEqual(full);
+  });
+
+  it("ignores the limited folder's own general access", async () => {
+    const get = tree([node("core", null, { scopeKind: "Private", linkAccess: "LabMembers", linkPermission: "Edit" })]);
+    expect(await getPageAccess("viewer", get("core"))).toEqual(denied());
+  });
+
+  it("gives access back the moment the item leaves: its own general access applies again", async () => {
+    const moved = { ...rows[2] };
+    const inside = tree(rows);
+    expect(await getPageAccess("viewer", inside("child"))).toEqual(denied());
+    const outside = tree([node("elsewhere", null), { ...moved, parentPageId: "elsewhere" }]);
+    expect(await getPageAccess("viewer", outside("child"))).toEqual(full);
+  });
+
+  it("gives access back when the limit is removed", async () => {
+    const lifted = tree([rows[0], { ...rows[1], scopeKind: null }, rows[2], rows[3]]);
+    expect(await getPageAccess("viewer", lifted("child"))).toEqual(full);
+  });
+
+  it("stops at the limit: shares and general access above it never apply", async () => {
+    const get = tree(rows, [share("above", "Edit"), share("core", "View")]);
+    expect(await getPageAccess("viewer", get("grand"))).toEqual({ canView: true, canEdit: false, canComment: false });
+  });
+});
+
+describe("access sources", () => {
+  beforeEach(() => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  });
+
+  it("are left off unless asked for", async () => {
+    const get = tree([node("folder", null), node("doc", "folder")], [share("folder", "Edit")]);
+    expect(await getPageAccess("viewer", get("doc"))).not.toHaveProperty("sources");
+    expect(await getPageAccess("viewer", get("doc"))).not.toHaveProperty("limited");
+  });
+
+  it("names the space, a folder share, a direct share and a link", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const get = tree(
+      [
+        node("folder", null, { title: "Research" }),
+        node("doc", "folder", { linkAccess: "LabMembers", linkPermission: "Comment" }),
+      ],
+      [share("folder", "View"), share("doc", "Edit")],
+    );
+    const result = await getPageAccess("viewer", get("doc"), undefined, { withSources: true });
+    expect(result.limited).toBe(false);
+    expect(result.sources).toEqual([
+      { principal: { type: "space" }, permission: "Edit", from: "space" },
+      { principal: { type: "user", id: "viewer" }, permission: "Edit", from: "direct" },
+      { principal: { type: "user", id: "viewer" }, permission: "View", from: "folder", folderId: "folder", folderTitle: "Research" },
+      { principal: { type: "link", linkAccess: "LabMembers" }, permission: "Comment", from: "direct" },
+    ]);
+    expect(result.generalAccess).toEqual({ linkAccess: "LabMembers", linkPermission: "Comment" });
+  });
+
+  it("names a group principal and the folder it came from", async () => {
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1", archivedAt: null }] as any);
+    const get = tree([node("folder", null, { title: "Bike Share" }), node("doc", "folder")], [share("folder", "Edit", "Group", "g1")]);
+    const result = await getPageAccess("viewer", get("doc"), undefined, { withSources: true });
+    expect(result.sources).toEqual([
+      { principal: { type: "group", id: "g1" }, permission: "Edit", from: "folder", folderId: "folder", folderTitle: "Bike Share" },
+    ]);
+  });
+
+  it("reports a limited folder and leaves out ignored general access", async () => {
+    const get = tree(
+      [node("core", null, { scopeKind: "Private", title: "Core" }), node("doc", "core", { linkAccess: "LabMembers" })],
+      [share("core", "Edit")],
+    );
+    const result = await getPageAccess("viewer", get("doc"), undefined, { withSources: true });
+    expect(result.limited).toBe(true);
+    expect(result.sources).toEqual([
+      { principal: { type: "user", id: "viewer" }, permission: "Edit", from: "folder", folderId: "core", folderTitle: "Core" },
+    ]);
+  });
+});
+
+describe("bulk access cost", () => {
+  beforeEach(() => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  });
+
+  it("loads ancestors one level per query and shares once, whatever the page count", async () => {
+    const rows = [node("a", null), node("b", "a"), node("c", "b")];
+    for (let i = 0; i < 40; i++) rows.push(node(`doc${i}`, i % 2 ? "c" : "b"));
+    const get = tree(rows, [share("a", "Edit")]);
+    const docs = rows.slice(3).map((r) => get(r.id as string));
+    const result = await getPageAccessBulk("viewer", docs);
+    expect(docs.every((d) => result.get(d.id as string)?.canEdit)).toBe(true);
+    expect(mockPrisma.page.findMany).toHaveBeenCalledTimes(2);
+    expect(mockPrisma.pageShare.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("agrees with the single-page answer for every page", async () => {
+    const rows = [node("a", null, { scopeKind: "Private" }), node("b", "a"), node("c", "b"), node("d", null), node("e", "d")];
+    const get = tree(rows, [share("a", "Comment"), share("e", "Edit")]);
+    const pages = rows.map((r) => get(r.id as string));
+    const bulk = await getPageAccessBulk("viewer", pages);
+    for (const p of pages) expect(bulk.get(p.id as string), p.id as string).toEqual(await getPageAccess("viewer", p));
+  });
+
+  it("makes no ancestor query for ancestors the caller already holds", async () => {
+    const rows = [node("a", null, { scopeKind: "Private" }), node("b", "a"), node("c", "b")];
+    const get = tree(rows, [share("a", "Edit")]);
+    const result = await getPageAccessBulk("viewer", [get("c")], undefined, undefined, layerRowsById(rows as any));
+    expect(result.get("c")).toEqual(full);
+    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
+  });
+
+  it("fetches an ancestor missing from the rows it was handed", async () => {
+    const rows = [node("a", null, { scopeKind: "Private" }), node("b", "a"), node("c", "b")];
+    const get = tree(rows);
+    const result = await getPageAccessBulk("viewer", [get("c")], undefined, undefined, layerRowsById([rows[2]] as any));
+    expect(result.get("c")).toEqual(denied());
+    expect(mockPrisma.page.findMany).toHaveBeenCalled();
+  });
+
+  it("queries nothing for archived pages", async () => {
+    const result = await getPageAccessBulk("viewer", [node("a", "b", { archivedAt: new Date() })]);
+    expect(result.get("a")).toEqual(denied());
+    expect(mockPrisma.pageShare.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("notebook tabs inherit from the notebook", () => {
+  const notebook = node("nb1", null, { kind: "Notebook" });
+  const tab = (over: Record<string, unknown> = {}) => node("tab1", "nb1", over);
 
   it.each([
     ["View", { canView: true, canEdit: false, canComment: false }],
     ["Comment", { canView: true, canEdit: false, canComment: true }],
     ["Edit", full],
   ])("a %s share on the notebook gives the same tier on the tab", async (permission, expected) => {
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare(permission)]);
-    expect(await getPageAccess("viewer", tab())).toEqual(expected);
-    expect(mockPrisma.page.findFirst).toHaveBeenCalledWith({
-      where: { id: "nb1", kind: "Notebook" },
-      select: { id: true },
-    });
-    expect(mockPrisma.pageShare.findMany.mock.calls[0][0].where.pageId).toEqual({ in: ["tab1", "nb1"] });
+    const get = tree([notebook, tab()], [share("nb1", permission)]);
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual(expected);
   });
 
-  it("a Group share on the notebook reaches the tab for a group member", async () => {
+  it("a Group share on the notebook reaches the tab for a group member only", async () => {
+    const get = tree([notebook, tab()], [share("nb1", "Edit", "Group", "g1")]);
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual(denied());
     vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1", archivedAt: null }] as any);
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare("Edit", "Group", "g1")]);
-    expect(await getPageAccess("viewer", tab())).toEqual(full);
-  });
-
-  it("a Group share does not reach a non-member", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare("Edit", "Group", "g1")]);
-    expect(await getPageAccess("viewer", tab())).toEqual(denied());
-  });
-
-  it("does not inherit when the parent is not a notebook", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue(null);
-    shareRows([nbShare("Edit")]);
-    expect(await getPageAccess("viewer", tab())).toEqual(denied());
-    expect(mockPrisma.pageShare.findMany.mock.calls[0][0].where.pageId).toEqual({ in: ["tab1"] });
-  });
-
-  it("a page without a parent makes no notebook lookup", async () => {
-    shareRows([]);
-    await getPageAccess("viewer", page());
-    expect(mockPrisma.page.findFirst).not.toHaveBeenCalled();
-    expect(mockPrisma.pageShare.findMany.mock.calls[0][0].where.pageId).toEqual({ in: ["page-1"] });
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual(full);
   });
 
   it("the tab's own share and the notebook's share combine to the higher tier", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare("Edit"), { ...nbShare("View"), pageId: "tab1" }]);
-    expect(await getPageAccess("viewer", tab())).toEqual(full);
-    shareRows([nbShare("View"), { ...nbShare("Comment"), pageId: "tab1" }]);
-    expect(await getPageAccess("viewer", tab())).toEqual({ canView: true, canEdit: false, canComment: true });
+    let get = tree([notebook, tab()], [share("nb1", "Edit"), share("tab1", "View")]);
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual(full);
+    get = tree([notebook, tab()], [share("nb1", "View"), share("tab1", "Comment")]);
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual({ canView: true, canEdit: false, canComment: true });
   });
 
-  it("ignoreShares skips both lookups", async () => {
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare("Edit")]);
-    expect(await getPageAccess("viewer", tab(), undefined, { ignoreShares: true })).toEqual(denied());
-    expect(mockPrisma.page.findFirst).not.toHaveBeenCalled();
+  it("a tab does not inherit from a different notebook", async () => {
+    const get = tree([notebook, node("nb2", null, { kind: "Notebook" }), tab({ parentPageId: "nb2" })], [share("nb1", "Edit")]);
+    expect(await getPageAccess("viewer", get("tab1"))).toEqual(denied());
+  });
+
+  it("ignoreShares skips the shares lookup", async () => {
+    const get = tree([notebook, tab()], [share("nb1", "Edit")]);
+    expect(await getPageAccess("viewer", get("tab1"), undefined, { ignoreShares: true })).toEqual(denied());
     expect(mockPrisma.pageShare.findMany).not.toHaveBeenCalled();
   });
+});
 
-  it("bulk: only the notebook's tab inherits, with one shares query and one parent-kind query", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([{ id: "nb1" }]);
-    mockPrisma.page.findFirst.mockResolvedValue({ id: "nb1" });
-    shareRows([nbShare("Edit")]);
-    const pages = [
-      page({ id: "nb1", parentPageId: null }),
-      tab(),
-      page({ id: "plain", parentPageId: null }),
-    ];
-    const bulk = await getPageAccessBulk("viewer", pages);
-    expect(bulk.get("tab1")).toEqual(full);
-    expect(bulk.get("plain")).toEqual(denied());
-    expect(mockPrisma.pageShare.findMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.pageShare.findMany.mock.calls[0][0].where.pageId.in).toContain("nb1");
-    expect(mockPrisma.page.findMany).toHaveBeenCalledTimes(1);
-    expect(mockPrisma.page.findMany).toHaveBeenCalledWith({
-      where: { id: { in: ["nb1"] }, kind: "Notebook" },
-      select: { id: true },
-    });
-    for (const p of pages) {
-      expect(bulk.get(p.id)).toEqual(await getPageAccess("viewer", p));
-    }
+// ── Ended spaces and earlier terms ───────────────────────────────────────────
+describe("ended project and course spaces", () => {
+  const view = { canView: true, canEdit: false, canComment: true };
+  const projectPage = (over: Record<string, unknown> = {}) =>
+    page({ workspaceType: "Project", workspaceId: "proj-1", ...over });
+  const eduPage = (over: Record<string, unknown> = {}) =>
+    page({ workspaceType: "EducationOffering", workspaceId: "offering-1", ...over });
+  const archivedProject = { archived: true, earlierOnly: false, pastReader: false };
+
+  it("lets a team member from any term view an archived project, not edit it", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ ...archivedProject, pastReader: true });
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("member", projectPage())).toEqual(view);
   });
 
-  it("bulk: no parent lookup when no page has a parent", async () => {
-    await getPageAccessBulk("viewer", [page()]);
-    expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
+  it("lets a term's PI view an archived project when they are not otherwise on it", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ ...archivedProject, pastReader: true });
+    expect(await getPageAccess("pi", projectPage())).toEqual(view);
+  });
+
+  it("keeps full access for Core and Admin on an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", projectPage())).toEqual(full);
+  });
+
+  it("keeps edit shares from editing an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    withShare("Edit", "outsider");
+    const result = await getPageAccess("outsider", projectPage());
+    expect(result.canView).toBe(true);
+    expect(result.canEdit).toBe(false);
+  });
+
+  it("keeps a limited folder in an archived project editable for Core and read-only for its creator", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    expect(await getPageAccess("maker", projectPage({ scopeKind: "Private", createdById: "maker" }))).toEqual(view);
+    vi.mocked(isCore).mockResolvedValue(true);
+    const result = await getPageAccess("core", projectPage({ scopeKind: "Private" }));
+    expect(result).toEqual(full);
+  });
+
+  it("keeps lab members' view of an archived project, as before", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await getPageAccess("lab-member", projectPage())).toEqual(view);
+  });
+
+  it("denies a stranger on an archived project", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
+    expect(await getPageAccess("stranger", projectPage())).toEqual(denied());
+  });
+
+  it("gives people from an earlier term of an active project view only", async () => {
+    vi.mocked(projectSpaceState).mockResolvedValue({ archived: false, earlierOnly: true, pastReader: true });
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("earlier", projectPage())).toEqual(view);
+  });
+
+  it("keeps edit for the current team and for Core on an active project", async () => {
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect(await getPageAccess("current", projectPage())).toEqual(full);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", projectPage())).toEqual(full);
+  });
+
+  it("lets approved applicants and instructors view an archived course, not edit it", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: true, instructor: false });
+    expect(await getPageAccess("student", eduPage())).toEqual(view);
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: true, instructor: true });
+    expect(await getPageAccess("instructor", eduPage())).toEqual(view);
+  });
+
+  it("keeps full access for Core on an archived course", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: false, instructor: false });
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await getPageAccess("core", eduPage())).toEqual(full);
+  });
+
+  it("keeps lab members' view of an archived course and denies strangers", async () => {
+    vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: false, instructor: false });
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await getPageAccess("lab-member", eduPage())).toEqual(view);
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    expect(await getPageAccess("stranger", eduPage())).toEqual(denied());
   });
 });

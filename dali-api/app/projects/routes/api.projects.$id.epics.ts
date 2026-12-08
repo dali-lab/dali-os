@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.projects.$id.epics";
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { createEpic } from "../lib/epics.server";
 
 // POST /api/projects/:id/epics
 //
@@ -80,22 +81,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Project not found" }, { status: 404 }));
   }
 
-  const last = await prisma.epic.findFirst({
-    where: { projectId: params.id },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
-  const epic = await prisma.epic.create({
-    data: {
-      projectId: params.id,
-      title,
-      position,
-      startsAt: startsAt ?? null,
-      endsAt: endsAt ?? null,
-    },
-    select: { id: true },
+  const epic = await createEpic({
+    projectId: params.id,
+    fields: { title, startsAt: startsAt ?? null, endsAt: endsAt ?? null },
+    actorId: gate.auth.user.sub,
+    request,
   });
 
   return withCors(request, Response.json({ id: epic.id }));

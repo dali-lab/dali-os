@@ -8,6 +8,7 @@ import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { SubmissionStatus } from "~/journeys/lib/studio-types";
+import { TextArea } from "~/components/ui/TextArea";
 
 const STATUS_PILLS: Partial<Record<SubmissionStatus, { label: string; dot: PillTone }>> = {
   submitted: { label: "Waiting for review", dot: "warning" },
@@ -60,13 +61,13 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
       <div className="os-form px-5 py-5">
         <label className="flex flex-col gap-1.5 text-sm text-os-grey">
           <span>Feedback for {firstName}</span>
-          <textarea
+          <TextArea
             rows={4}
             value={note}
             disabled={!pending}
             placeholder="What's working, and what to change"
             onChange={(e) => setNote(e.target.value)}
-            className="w-full resize-y leading-6"
+            className="leading-6"
           />
         </label>
         {fetcher.data && !fetcher.data.ok && <p className="mt-2 text-sm text-destructive">{fetcher.data.error}</p>}

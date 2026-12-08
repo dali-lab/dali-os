@@ -3,11 +3,16 @@ import * as Y from "yjs";
 
 const db = vi.hoisted(() => ({
   page: { findUnique: vi.fn(), update: vi.fn() },
+  $transaction: vi.fn(),
   slideTemplate: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), delete: vi.fn(), count: vi.fn() },
 }));
 const env = vi.hoisted(() => ({ doc: null as unknown as Y.Doc }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/drive/lib/page-templates.server", () => ({ canListWorkspace: vi.fn() }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: vi.fn(), readDeckModel: vi.fn() }));
 vi.mock("~/collab/deck-live.server", () => ({
@@ -15,6 +20,7 @@ vi.mock("~/collab/deck-live.server", () => ({
 }));
 
 import { isCore } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
 import { canListWorkspace } from "~/drive/lib/page-templates.server";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { readDeck } from "~/collab/read-deck.server";
@@ -67,6 +73,8 @@ function allow(canEdit = true) {
 beforeEach(() => {
   vi.resetAllMocks();
   allow();
+  db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
+  vi.mocked(emit).mockResolvedValue(undefined);
   vi.mocked(canListWorkspace).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   db.page.findUnique.mockResolvedValue({ workspaceType: "Lab", workspaceId: null });
@@ -82,6 +90,19 @@ describe("createSlideTemplate", () => {
     const data = db.slideTemplate.create.mock.calls[0][0].data;
     expect(data).toMatchObject({ kind: "Deck", workspaceType: "Lab", workspaceId: null, title: "Kickoff", themeId: "dali-light", slideCount: 1, createdById: "u1" });
     expect(data.payload[0].items[0].poll).toEqual(POLL);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "slide_template.created",
+      entityId: "new1",
+      actor: { kind: "member", userId: "u1" },
+      data: { kind: "Deck", workspaceType: "Lab", workspaceId: null },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the insert fails", async () => {
+    db.slideTemplate.create.mockRejectedValue(new Error("boom"));
+    await expect(createSlideTemplate("u1", input())).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("saves to the deck's project when asked", async () => {
@@ -89,6 +110,21 @@ describe("createSlideTemplate", () => {
     await createSlideTemplate("u1", input({ scope: "project" }));
     expect(canListWorkspace).toHaveBeenCalledWith("u1", "Project", "proj1");
     expect(db.slideTemplate.create.mock.calls[0][0].data).toMatchObject({ workspaceType: "Project", workspaceId: "proj1" });
+  });
+
+  it("saves to Core when the deck is in the Core drive", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    await createSlideTemplate("u1", input({ scope: "core" }));
+    expect(canListWorkspace).toHaveBeenCalledWith("u1", "Core", null);
+    expect(db.slideTemplate.create.mock.calls[0][0].data).toMatchObject({ workspaceType: "Core", workspaceId: null });
+  });
+
+  it("refuses core scope for a deck outside Core, and for someone who cannot use Core", async () => {
+    expect(await createSlideTemplate("u1", input({ scope: "core" }))).toMatchObject({ ok: false, status: 400 });
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    vi.mocked(canListWorkspace).mockImplementation(async (_u, type) => type !== "Core");
+    expect(await createSlideTemplate("u1", input({ scope: "core" }))).toMatchObject({ ok: false, status: 403 });
+    expect(db.slideTemplate.create).not.toHaveBeenCalled();
   });
 
   it("refuses project scope for a deck that is not in a project", async () => {
@@ -158,6 +194,23 @@ describe("listing", () => {
     expect(db.slideTemplate.findMany.mock.calls[1][0].where.OR).toHaveLength(1);
   });
 
+  it("includes Core's templates only when asked and the viewer can use Core", async () => {
+    db.slideTemplate.findMany.mockResolvedValue([row({ workspaceType: "Core" })]);
+    expect((await listForScopes("u1", null, true)).templates[0].scope).toBe("core");
+    expect(db.slideTemplate.findMany.mock.calls[0][0].where.OR).toContainEqual({ workspaceType: "Core", workspaceId: null });
+    await listForScopes("u1", null);
+    expect(db.slideTemplate.findMany.mock.calls[1][0].where.OR).toHaveLength(1);
+    vi.mocked(canListWorkspace).mockImplementation(async (_u, type) => type !== "Core");
+    await listForScopes("u1", null, true);
+    expect(db.slideTemplate.findMany.mock.calls[2][0].where.OR).toHaveLength(1);
+  });
+
+  it("lists through a Core deck, reporting Core as a save target", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Core", workspaceId: null });
+    db.slideTemplate.findMany.mockResolvedValue([]);
+    expect(await listSlideTemplates("u1", "p1")).toMatchObject({ ok: true, canSaveToProject: false, canSaveToCore: true });
+  });
+
   it("returns nothing when the viewer can use no scope", async () => {
     vi.mocked(canListWorkspace).mockResolvedValue(false);
     expect(await listForScopes("u1", null)).toEqual({ templates: [] });
@@ -202,6 +255,13 @@ describe("deleteSlideTemplate", () => {
     db.slideTemplate.findUnique.mockResolvedValue(row());
     expect(await deleteSlideTemplate("u1", "t1")).toEqual({ ok: true });
     expect(db.slideTemplate.delete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "slide_template.deleted",
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { workspaceType: "Lab", workspaceId: null },
+      request: undefined,
+    });
   });
 
   it("lets Core delete someone else's", async () => {
@@ -214,6 +274,7 @@ describe("deleteSlideTemplate", () => {
     db.slideTemplate.findUnique.mockResolvedValue(row({ createdById: "other" }));
     expect(await deleteSlideTemplate("u1", "t1")).toMatchObject({ ok: false, status: 403 });
     expect(db.slideTemplate.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("is a 404 when the template is missing or out of scope", async () => {

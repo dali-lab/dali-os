@@ -3,6 +3,7 @@ title: What alumni see
 summary: How DALI OS looks for alumni, including the Community map, events, and what they can still open.
 keywords: [alumni, alum, graduate, home, connect, events, profile, open to]
 paths: [/community, /members]
+questions: ["What can alumni do in DALI OS?","Who counts as an alum?","What does the alumni sidebar show?"]
 ---
 
 Once a member's status is Alumni, DALI OS switches to a smaller view built around staying in touch. This article describes what an alum sees.
@@ -33,7 +34,7 @@ Alumni get one flat list in the sidebar, with no section switcher:
 - **Opportunities**, when your workspace has the Community area
 - **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
 
-Alumni don't see Calendar, Email, Mentorship, Attendance, Education or Drive in the sidebar.
+Alumni don't see Calendar, Email, Mentorship, Attendance, Education, Rooms or Drive in the sidebar. Alumni have no continuing education credit requirement, and they can't add documents or files to the lab Drive.
 
 ## What alumni can do
 

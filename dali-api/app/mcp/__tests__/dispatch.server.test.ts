@@ -37,6 +37,18 @@ vi.mock("~/mcp/registry", async () => {
     def: { name: "list_partner_orgs", description: "c", requiredScope: "mcp:read", inputSchema: schema },
     run: vi.fn(),
   };
+  tools.list_waitlist = {
+    def: { name: "list_waitlist", description: "w", requiredScope: "mcp:read", inputSchema: schema },
+    run: vi.fn(),
+  };
+  tools.draft_mail = {
+    def: { name: "draft_mail", description: "m", requiredScope: "mcp:write", inputSchema: schema },
+    run: vi.fn(),
+  };
+  tools.manage_task = {
+    def: { name: "manage_task", description: "t", requiredScope: "mcp:write", inputSchema: schema },
+    run: vi.fn(),
+  };
   tools.flagged_tool = {
     def: { name: "flagged_tool", description: "f", requiredScope: "mcp:read", inputSchema: schema },
     run: h.flaggedRun,
@@ -50,7 +62,8 @@ vi.mock("~/mcp/registry", async () => {
 });
 
 import { dispatchTool, visibleToolDefs, type ToolCaller } from "../dispatch.server";
-import { McpForbiddenError, McpNotFoundError } from "../errors";
+import { isMemberOnly } from "~/lib/member-only.server";
+import { McpError, McpForbiddenError, McpNotFoundError } from "../errors";
 
 const USER = {
   id: "u1",
@@ -70,7 +83,7 @@ const ASK: ToolCaller = {
   origin: "ask",
   clientId: "ask-dali",
   clientName: "Ask DALI",
-  grantId: null,
+  principal: { kind: "ask", id: "u1" },
 };
 
 const MCP: ToolCaller = {
@@ -79,7 +92,7 @@ const MCP: ToolCaller = {
   origin: "mcp",
   clientId: "c1",
   clientName: "Claude Desktop",
-  grantId: "g1",
+  principal: { kind: "grant", id: "g1" },
 };
 
 const PAGE = { pageId: "pg1" };
@@ -107,7 +120,7 @@ describe("dispatchTool", () => {
     await dispatchTool("read_page", PAGE, ASK);
     expect(h.logMcpToolCall).toHaveBeenCalledTimes(1);
     expect(h.logMcpToolCall).toHaveBeenCalledWith({
-      auth: { user: USER, origin: "ask", clientId: "ask-dali", clientName: "Ask DALI", grantId: null },
+      auth: { user: USER, origin: "ask", clientId: "ask-dali", clientName: "Ask DALI", principal: { kind: "ask", id: "u1" } },
       toolName: "read_page",
       scope: "mcp:read",
       request,
@@ -123,7 +136,7 @@ describe("dispatchTool", () => {
       origin: "mcp",
       clientId: "c1",
       clientName: "Claude Desktop",
-      grantId: "g1",
+      principal: { kind: "grant", id: "g1" },
     });
   });
 
@@ -131,6 +144,7 @@ describe("dispatchTool", () => {
     expect(await dispatchTool(name, {}, ASK)).toEqual({
       ok: false,
       code: -32601,
+      status: 404,
       message: `Unknown tool: ${name}`,
     });
     expect(h.logMcpToolCall).not.toHaveBeenCalled();
@@ -140,6 +154,7 @@ describe("dispatchTool", () => {
     expect(await dispatchTool("edit_content", PAGE, ASK)).toEqual({
       ok: false,
       code: -32002,
+      status: 403,
       message: "Missing required scope: mcp:write",
     });
     expect(h.writeRun).not.toHaveBeenCalled();
@@ -175,21 +190,23 @@ describe("dispatchTool", () => {
   });
 
   it.each([
-    ["not found", new McpNotFoundError("Page pg1 not found"), -32004],
-    ["forbidden", new McpForbiddenError("No access"), -32003],
-  ])("maps a %s tool error to its code and audits it", async (_label, err, code) => {
+    ["not found", new McpNotFoundError("Page pg1 not found"), -32004, 404],
+    ["forbidden", new McpForbiddenError("No access"), -32003, 403],
+    ["a conflict", new McpError("Already taken", 409), -32602, 409],
+  ])("maps %s tool error to its code and status and audits it", async (_label, err, code, status) => {
     h.readRun.mockRejectedValue(err);
-    expect(await dispatchTool("read_page", PAGE, ASK)).toEqual({ ok: false, code, message: err.message });
+    expect(await dispatchTool("read_page", PAGE, ASK)).toEqual({ ok: false, code, status, message: err.message });
     expect(h.logMcpToolCall).toHaveBeenCalledWith(expect.objectContaining({ args: PAGE, errorCode: code }));
   });
 
   it("returns -32000 with the message for an unmapped error, or a generic one for a non-error", async () => {
     h.readRun.mockRejectedValueOnce(new Error("kaput"));
-    expect(await dispatchTool("read_page", PAGE, ASK)).toEqual({ ok: false, code: -32000, message: "kaput" });
+    expect(await dispatchTool("read_page", PAGE, ASK)).toEqual({ ok: false, code: -32000, status: 500, message: "kaput" });
     h.readRun.mockRejectedValueOnce("thrown string");
     expect(await dispatchTool("read_page", PAGE, ASK)).toEqual({
       ok: false,
       code: -32000,
+      status: 500,
       message: "Tool execution failed",
     });
     expect(h.logMcpToolCall).toHaveBeenLastCalledWith(expect.objectContaining({ errorCode: -32000 }));
@@ -206,6 +223,7 @@ describe("feature-flagged tools", () => {
     expect(await dispatchTool("flagged_tool", PAGE, MCP)).toEqual({
       ok: false,
       code: -32601,
+      status: 404,
       message: "Unknown tool: flagged_tool",
     });
     expect(h.flaggedRun).not.toHaveBeenCalled();
@@ -227,9 +245,9 @@ describe("feature-flagged tools", () => {
   it("omits flag-off tools from the visible list and keeps scope filtering", async () => {
     h.isFeatureEnabled.mockResolvedValue(false);
     const names = (await visibleToolDefs(MCP)).map((d) => d.name);
-    expect(names).toEqual(["read_page", "edit_content", "list_partner_orgs"]);
+    expect(names).toEqual(["read_page", "edit_content", "list_partner_orgs", "list_waitlist", "draft_mail", "manage_task"]);
     const readOnly = (await visibleToolDefs({ ...MCP, scopes: ["mcp:read"] })).map((d) => d.name);
-    expect(readOnly).toEqual(["read_page", "list_partner_orgs"]);
+    expect(readOnly).toEqual(["read_page", "list_partner_orgs", "list_waitlist"]);
   });
 
   it("lists a flag-on tool and evaluates each flag once", async () => {
@@ -244,7 +262,7 @@ describe("role-limited tools", () => {
   it("hides a Core-only tool from a member who isn't Core", async () => {
     h.getUserRoles.mockResolvedValue({ isCore: false });
     const names = (await visibleToolDefs(MCP)).map((d) => d.name);
-    expect(names).toEqual(["read_page", "edit_content"]);
+    expect(names).toEqual(["read_page", "edit_content", "draft_mail", "manage_task"]);
     expect(h.getUserRoles).toHaveBeenCalledWith("u1", request);
   });
 
@@ -257,6 +275,92 @@ describe("role-limited tools", () => {
     h.getUserRoles.mockResolvedValue({ isCore: false });
     const run = (await import("~/mcp/registry")).findRegistryTool("list_partner_orgs")!.run as ReturnType<typeof vi.fn>;
     run.mockRejectedValue(new McpForbiddenError("Core only"));
-    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({ ok: false, code: -32003, message: "Core only" });
+    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({ ok: false, code: -32003, status: 403, message: "Core only" });
+  });
+});
+
+const KEY: ToolCaller = {
+  ...MCP,
+  origin: "api",
+  clientId: "api",
+  clientName: "CI bot",
+  principal: { kind: "apiKey", id: "k1" },
+};
+
+describe("API key principals", () => {
+  beforeEach(() => {
+    h.getUserRoles.mockResolvedValue({ isCore: true, isAdmin: true });
+  });
+
+  it("never lists a Core tool for a key whose owner is Core", async () => {
+    const names = (await visibleToolDefs(KEY)).map((d) => d.name);
+    expect(names).not.toContain("list_partner_orgs");
+    expect((await visibleToolDefs(MCP)).map((d) => d.name)).toContain("list_partner_orgs");
+  });
+
+  it("never lists a tool a key can't reach", async () => {
+    expect((await visibleToolDefs(KEY)).map((d) => d.name)).not.toContain("draft_mail");
+  });
+
+  it("answers a Core or excluded tool like an unknown one and never runs or audits it", async () => {
+    for (const name of ["list_partner_orgs", "draft_mail"]) {
+      expect(await dispatchTool(name, PAGE, KEY)).toEqual({
+        ok: false,
+        code: -32601,
+        status: 404,
+        message: `Unknown tool: ${name}`,
+      });
+    }
+    expect(h.logMcpToolCall).not.toHaveBeenCalled();
+  });
+
+  it("runs an ordinary member tool and audits it with the key id", async () => {
+    h.readRun.mockResolvedValue({ ok: 1 });
+    expect(await dispatchTool("read_page", PAGE, KEY)).toEqual({ ok: true, payload: { ok: 1 } });
+    expect(h.logMcpToolCall.mock.calls[0][0].auth).toMatchObject({ origin: "api", principal: { kind: "apiKey", id: "k1" } });
+  });
+
+  it("answers list_waitlist and list_infrastructure like unknown tools for a Core owner's key", async () => {
+    expect(await dispatchTool("list_waitlist", PAGE, KEY)).toMatchObject({ ok: false, status: 404 });
+    expect((await visibleToolDefs(KEY)).map((d) => d.name)).not.toContain("list_waitlist");
+  });
+
+  it("runs the tool, and the tool list, as a plain member so Core branches stay shut", async () => {
+    const seen: boolean[] = [];
+    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
+    h.getUserRoles.mockImplementation(async () => (seen.push(isMemberOnly()), { isCore: true }));
+    await dispatchTool("read_page", PAGE, KEY);
+    await visibleToolDefs(KEY);
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every(Boolean)).toBe(true);
+  });
+
+  it("leaves Ask DALI and OAuth callers with their full roles", async () => {
+    const seen: boolean[] = [];
+    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
+    await dispatchTool("read_page", PAGE, ASK);
+    await dispatchTool("read_page", PAGE, MCP);
+    expect(seen).toEqual([false, false]);
+  });
+
+  it("limits a service account key to its policy's allowlist", async () => {
+    const member = { ...KEY, principal: { kind: "apiKey" as const, id: "k2", servicePolicy: "member_read" as const } };
+    const project = { ...KEY, principal: { kind: "apiKey" as const, id: "k3", servicePolicy: "project" as const } };
+    const publicSite = { ...KEY, principal: { kind: "apiKey" as const, id: "k4", servicePolicy: "public_site" as const } };
+    expect((await visibleToolDefs(member)).map((d) => d.name)).toEqual(["read_page"]);
+    expect((await visibleToolDefs(project)).map((d) => d.name)).toEqual(["read_page", "manage_task"]);
+    expect(await visibleToolDefs(publicSite)).toEqual([]);
+    expect(await dispatchTool("manage_task", PAGE, member)).toMatchObject({ ok: false, status: 404 });
+    expect(await dispatchTool("read_page", PAGE, publicSite)).toMatchObject({ ok: false, status: 404 });
+  });
+});
+
+describe("Ask DALI and MCP see what the member sees", () => {
+  it("lists the same tools for the same user and scopes", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: true });
+    h.isFeatureEnabled.mockResolvedValue(true);
+    expect((await visibleToolDefs({ ...ASK, scopes: ["mcp:read", "mcp:write"] })).map((d) => d.name)).toEqual(
+      (await visibleToolDefs(MCP)).map((d) => d.name),
+    );
   });
 });

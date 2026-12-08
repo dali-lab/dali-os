@@ -56,9 +56,9 @@ describe("DRIVE_SPACES registry", () => {
       "shared",
       "lab",
       "projects",
+      "projects-all",
       "education",
       "core",
-      "hiring",
       "mentorship",
     ]);
   });
@@ -71,23 +71,26 @@ describe("DRIVE_SPACES registry", () => {
     }
   });
 
-  it("core, hiring and mentorship are process-root spaces backed by their own root", () => {
-    for (const key of ["core", "hiring", "mentorship"] as const) {
-      const space = DRIVE_SPACES.find((s) => s.key === key) as DriveSpaceDef;
-      expect(space.backing).toBe("process-root");
-      expect(space.rootKey).toBe(key);
-    }
+  it("core is the Core workspace and mentorship a limited root in Lab, each backed by its root folder", () => {
+    const core = DRIVE_SPACES.find((s) => s.key === "core") as DriveSpaceDef;
+    const mentorship = DRIVE_SPACES.find((s) => s.key === "mentorship") as DriveSpaceDef;
+    expect(core).toMatchObject({ backing: "core-workspace", rootKey: "core" });
+    expect(mentorship).toMatchObject({ backing: "process-root", rootKey: "mentorship" });
   });
 
-  it("process-root spaces carry no role gate (root sharing decides who sees them)", () => {
-    for (const space of DRIVE_SPACES.filter((s) => s.backing === "process-root")) {
+  it("has no Hiring space: Hiring is a folder inside Core", () => {
+    expect(DRIVE_SPACES.some((s) => s.key === "hiring")).toBe(false);
+  });
+
+  it("root-backed spaces carry no role gate (root sharing decides who sees them)", () => {
+    for (const space of DRIVE_SPACES.filter((s) => s.backing === "process-root" || s.backing === "core-workspace")) {
       expect(space.gate).toBeUndefined();
     }
   });
 
-  it("isProcessRootSpace is true only for process-root space ids", () => {
+  it("isProcessRootSpace is true only for the Core and Mentorship space ids", () => {
     expect(isProcessRootSpace("core")).toBe(true);
-    expect(isProcessRootSpace("hiring")).toBe(true);
+    expect(isProcessRootSpace("hiring")).toBe(false);
     expect(isProcessRootSpace("mentorship")).toBe(true);
     expect(isProcessRootSpace("lab")).toBe(false);
     expect(isProcessRootSpace("mine")).toBe(false);
@@ -120,7 +123,7 @@ describe("visibleDriveSpaces", () => {
   it("shows the process-root spaces to every viewer; the loader filters them by root access", () => {
     for (const flags of [NOBODY, CORE, HIRING_ONLY]) {
       const keys = visibleDriveSpaces(flags).map((s) => s.key);
-      expect(keys).toEqual(["mine", "favorites", "shared", "lab", "projects", "education", "core", "hiring", "mentorship"]);
+      expect(keys).toEqual(["mine", "favorites", "shared", "lab", "projects", "projects-all", "education", "core", "mentorship"]);
     }
   });
 

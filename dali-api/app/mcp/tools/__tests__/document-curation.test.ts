@@ -1,21 +1,29 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
+vi.mock("~/drive/lib/file-lifecycle.server", () => ({ updateFile: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
-import { collectSubtree } from "~/lib/pages.server";
+import { updateFile } from "~/drive/lib/file-lifecycle.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   runListDocumentSharing,
   type DocumentSharingOut,
   runSetDocumentSharing,
-  runDeleteProjectDocument,
   runSetFileSharing,
-  runDeleteProjectFile,
   CurationNotFoundError,
   CurationForbiddenError,
   CurationInvalidError,
@@ -51,6 +59,7 @@ beforeEach(() => {
     publicVisible: false,
     pinnedAt: null,
   });
+  mockPrisma.page.findUniqueOrThrow = vi.fn().mockResolvedValue({ partnerVisible: true, publicVisible: false });
   mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(mockPrisma));
 });
 
@@ -185,10 +194,16 @@ describe("set_document_sharing", () => {
     expect(data).not.toHaveProperty("publicVisible");
   });
 
-  it("audits partner and public changes with the actions the UI uses", async () => {
+  it("emits one visibility event per changed field", async () => {
     await runSetDocumentSharing(ME, { pageId: "pg-1", partnerVisible: true, publicVisible: true });
-    const actions = vi.mocked(logAuditEvent).mock.calls.map((c) => c[0].action);
-    expect(actions).toEqual(["page.partner-visibility", "page.public-visibility"]);
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenNthCalledWith(1, mockPrisma, expect.objectContaining({
+      type: "document.visibility_changed",
+      entityId: "pg-1",
+      actor: { kind: "member", userId: ME },
+      data: { field: "partnerVisible", value: true },
+    }));
+    expect(emit).toHaveBeenNthCalledWith(2, mockPrisma, expect.objectContaining({ data: { field: "publicVisible", value: true } }));
   });
 
   it("leaves pinning to manage_page: no pinned input, no pinnedAt write", async () => {
@@ -217,74 +232,20 @@ describe("set_document_sharing", () => {
   });
 });
 
-describe("trashing a project document", () => {
-  beforeEach(() => {
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
-  });
-
-  it("archives and stops sharing at the same time", async () => {
-    const res = await runDeleteProjectDocument(ME, { pageId: "pg-1" });
-    expect(res).toEqual({ ok: true, archivedDescendants: 0 });
-    expect(mockPrisma.page.update.mock.calls[0][0].data).toMatchObject({
-      archivedAt: expect.any(Date),
-      partnerVisible: false,
-      publicVisible: false,
-      folderType: null,
-      processType: null,
-      processId: null,
-    });
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
-  });
-
-  it("never deletes: there is no permanent flag", async () => {
-    await runDeleteProjectDocument(ME, { pageId: "pg-1", permanent: true } as never);
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
-    expect(mockPrisma.collabDocument.deleteMany).not.toHaveBeenCalled();
-  });
-
-  it("trashes a folder's whole subtree and unshares it instead of refusing", async () => {
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a", "b", "c"], height: 2 });
-    mockPrisma.page.updateMany.mockResolvedValue({ count: 3 });
-    const res = await runDeleteProjectDocument(ME, { pageId: "pg-1" });
-    expect(res).toEqual({ ok: true, archivedDescendants: 3 });
-    expect(mockPrisma.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["a", "b", "c"] }, archivedAt: null },
-      data: {
-        partnerVisible: false,
-        publicVisible: false,
-        folderType: null,
-        processType: null,
-        processId: null,
-        archivedAt: expect.any(Date),
-      },
-    });
-  });
-
-  it("trashes nothing for someone who isn't staffed on the project", async () => {
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isProjectMember).mockResolvedValue(false);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a"], height: 1 });
-    await expect(runDeleteProjectDocument(ME, { pageId: "pg-1" })).rejects.toThrow(CurationForbiddenError);
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses a document that is already in the trash", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ ...PAGE, archivedAt: new Date() });
-    await expect(runDeleteProjectDocument(ME, { pageId: "pg-1" })).rejects.toThrow(CurationInvalidError);
-  });
-});
-
-describe("file sharing and deletion", () => {
+describe("file sharing", () => {
   const FILE = { id: "f-1", projectId: PID, archivedAt: null, title: "Spec" };
 
   it("shares a file with the partner org and audits it", async () => {
     mockPrisma.projectFile.findUnique.mockResolvedValue(FILE);
     const res = await runSetFileSharing(ME, { fileId: "f-1", partnerVisible: true });
     expect(res).toEqual({ ok: true, partnerVisible: true });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].action).toBe(
-      "projectFile.partner-visibility",
-    );
+    expect(updateFile).toHaveBeenCalledWith({
+      fileId: "f-1",
+      actorId: ME,
+      data: { partnerVisible: true },
+      via: "mcp",
+      auditMetadata: { projectId: PID },
+    });
   });
 
   it("refuses sharing an archived file", async () => {
@@ -293,28 +254,8 @@ describe("file sharing and deletion", () => {
       runSetFileSharing(ME, { fileId: "f-1", partnerVisible: true }),
     ).rejects.toThrow(CurationInvalidError);
   });
+});
 
-  it("archives rather than destroying a file, and unshares it", async () => {
-    // Versions carry uploader attribution and S3 keys worth keeping.
-    mockPrisma.projectFile.findUnique.mockResolvedValue(FILE);
-    const res = await runDeleteProjectFile(ME, { fileId: "f-1" });
-    expect(res).toEqual({ ok: true, alreadyArchived: false });
-    expect(mockPrisma.projectFile.update.mock.calls[0][0].data).toMatchObject({
-      partnerVisible: false,
-    });
-  });
-
-  it("is idempotent on an already-archived file", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue({ ...FILE, archivedAt: new Date() });
-    const res = await runDeleteProjectFile(ME, { fileId: "f-1" });
-    expect(res).toEqual({ ok: true, alreadyArchived: true });
-    expect(mockPrisma.projectFile.update).not.toHaveBeenCalled();
-  });
-
-  it("404s on an unknown file", async () => {
-    mockPrisma.projectFile.findUnique.mockResolvedValue(null);
-    await expect(runDeleteProjectFile(ME, { fileId: "ghost" })).rejects.toThrow(
-      CurationNotFoundError,
-    );
-  });
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

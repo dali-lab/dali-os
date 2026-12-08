@@ -16,7 +16,6 @@ const FILES = [
   "members/components/NoteShareModal.tsx",
   "routes/link.tsx",
   "routes/documents.file.$fileId.tsx",
-  "components/infra/ProjectInfraView.tsx",
 ];
 
 describe("shared shell components", () => {

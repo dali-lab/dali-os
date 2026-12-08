@@ -26,8 +26,11 @@ import { Pill } from "~/components/ui/Pill";
 import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/core.partners.applications.$id";
 import { prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { updatePartnerApplication } from "../lib/partner-application-update.server";
 import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
 import { requireAuth, isNonMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -76,6 +79,8 @@ import { MeetingsTab } from "../components/application/MeetingsTab";
 import { StageActions } from "../components/application/StageActions";
 import { SowTab } from "../components/application/SowTab";
 import { ScheduleInterviewModal } from "../components/ScheduleInterviewModal";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const a = (data as { application?: { title: string } } | undefined)
@@ -364,6 +369,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const form = await request.formData();
   const intent = (form.get("intent") as string | null) ?? "details";
+  const actor = { actorUserId: auth.user.sub, request };
 
   if (intent === "delete") {
     const result = await deletePartnerApplication(params.id, auth.user.sub, request);
@@ -374,10 +380,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (intent === "title") {
     const title = (form.get("title") as string | null)?.trim() ?? "";
     if (!title) return { error: "Title is required." };
-    await prisma.partnerApplication.update({
-      where: { id: params.id },
-      data: { title },
-    });
+    await updatePartnerApplication(params.id, { title }, actor);
   } else if (intent === "icon") {
     const iconEmoji = (form.get("iconEmoji") as string | null)?.trim() || null;
     const app = await prisma.partnerApplication.findUnique({
@@ -386,14 +389,20 @@ export async function action({ request, params }: Route.ActionArgs) {
     });
     if (!app) return { error: "That application no longer exists." };
     if (app.resultingProjectId) {
-      await prisma.project.update({ where: { id: app.resultingProjectId }, data: { iconEmoji } });
+      await updateProjectSettings({
+        projectId: app.resultingProjectId,
+        actorId: auth.user.sub,
+        isCore: true,
+        request,
+        patch: { iconEmoji: iconEmoji ?? "" },
+      });
     } else {
-      await prisma.partnerApplication.update({ where: { id: params.id }, data: { iconEmoji } });
+      await updatePartnerApplication(params.id, { iconEmoji }, actor);
     }
   } else if (intent === "pi") {
     const piUserId = (form.get("piUserId") as string | null) || null;
     if (piUserId && !(await isCore(piUserId))) return { error: "A PI must be a Core member." };
-    await prisma.partnerApplication.update({ where: { id: params.id }, data: { piUserId } });
+    await updatePartnerApplication(params.id, { piUserId }, actor);
   } else if (intent === "stage") {
     const stage = form.get("stage");
     if (!isPartnerStage(stage)) {
@@ -427,22 +436,19 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
     }
     // Keep retained join rows: they now own term-specific planning metadata.
-    await prisma.$transaction([
-      prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { summary: summaryRaw === "" ? null : summaryRaw },
-      }),
-      prisma.partnerApplicationTargetTerm.deleteMany({
+    await withEvents(async (tx) => {
+      await updatePartnerApplication(params.id, { summary: summaryRaw === "" ? null : summaryRaw }, actor, tx);
+      await tx.partnerApplicationTargetTerm.deleteMany({
         where: { applicationId: params.id, termId: { notIn: termIds } },
-      }),
-      prisma.partnerApplicationTargetTerm.createMany({
+      });
+      await tx.partnerApplicationTargetTerm.createMany({
         data: termIds.map((termId) => ({
           applicationId: params.id,
           termId,
         })),
         skipDuplicates: true,
-      }),
-    ]);
+      });
+    });
   } else if (intent === "promote") {
     const orgName = form.get("orgName");
     try {
@@ -559,10 +565,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         select: { applicantContact: { select: { name: true, email: true } } },
       });
       // No stage change — "learn more" is a side-request, not a funnel move.
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { decisionReason: whatWeNeed },
-      });
+      await updatePartnerApplication(params.id, { decisionReason: whatWeNeed }, actor);
       if (applicant?.applicantContact?.email) {
         await sendLearnMoreRequestEmail(
           applicant.applicantContact.email,
@@ -614,14 +617,15 @@ export async function action({ request, params }: Route.ActionArgs) {
           ? Math.min(5, Math.max(1, Math.round(Number(interviewRatingRaw))))
           : null;
 
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: {
+      await updatePartnerApplication(
+        params.id,
+        {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           evalRubric: rubric as any,
           ...(interviewRating !== null ? { interviewRating } : {}),
         },
-      });
+        actor,
+      );
       await logPartnerActivity(prisma, {
         applicationId: params.id,
         actorUserId: auth.user.sub,
@@ -643,13 +647,14 @@ export async function action({ request, params }: Route.ActionArgs) {
         (PROJECT_FUNDING_TYPES as readonly string[]).includes(fundingTypeRaw)
           ? (fundingTypeRaw as (typeof PROJECT_FUNDING_TYPES)[number])
           : null;
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: {
+      await updatePartnerApplication(
+        params.id,
+        {
           ...(ambiguityRating !== null ? { ambiguityRating } : {}),
           fundingType,
         },
-      });
+        actor,
+      );
 
     } else if (intent === "meeting-create") {
       const dateRaw = (form.get("meetingDate") as string | null)?.trim() ?? "";
@@ -733,10 +738,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (nextStepDueAt && isNaN(nextStepDueAt.getTime())) {
         return { error: "Invalid due date." };
       }
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { nextStep: nextStep === "" ? null : nextStep, nextStepDueAt },
-      });
+      await updatePartnerApplication(
+        params.id,
+        { nextStep: nextStep === "" ? null : nextStep, nextStepDueAt },
+        actor,
+      );
 
     } else if (intent === "hold") {
       const holdUntilRaw = (form.get("holdUntil") as string | null)?.trim() ?? "";
@@ -744,10 +750,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (holdUntil && isNaN(holdUntil.getTime())) {
         return { error: "Invalid paused-until date." };
       }
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { holdUntil },
-      });
+      await updatePartnerApplication(params.id, { holdUntil }, actor);
 
     } else if (intent === "deal-terms") {
       const fundingTypeRaw = form.get("fundingType");
@@ -764,22 +767,21 @@ export async function action({ request, params }: Route.ActionArgs) {
       const legalEntityName = (form.get("legalEntityName") as string | null)?.trim() || null;
       const legalEntityAddress = (form.get("legalEntityAddress") as string | null)?.trim() || null;
       const paymentSchedule = (form.get("paymentSchedule") as string | null)?.trim() || null;
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { fundingType, feeCents, legalEntityName, legalEntityAddress, paymentSchedule },
-      });
+      await updatePartnerApplication(
+        params.id,
+        { fundingType, feeCents, legalEntityName, legalEntityAddress, paymentSchedule },
+        actor,
+      );
 
     } else if (intent === "summary") {
       const summaryRaw = (form.get("summary") as string | null)?.trim() ?? "";
-      await prisma.partnerApplication.update({
-        where: { id: params.id },
-        data: { summary: summaryRaw === "" ? null : summaryRaw },
-      });
+      await updatePartnerApplication(params.id, { summary: summaryRaw === "" ? null : summaryRaw }, actor);
 
     } else if (intent === "contract-send") {
       const result = await handleContractIntent(form, {
         applicationId: params.id,
         actorUserId: auth.user.sub,
+        request,
       });
       if ("error" in result) return { error: result.error };
 
@@ -787,6 +789,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       const result = await handleSowIntent(form, {
         applicationId: params.id,
         actorUserId: auth.user.sub,
+        request,
       });
       if ("error" in result) return { error: result.error };
     }
@@ -1044,12 +1047,13 @@ function Header({
             className="flex items-center gap-2"
           >
             <input type="hidden" name="intent" value="title" />
-            <input
+            <TextInput
+              size="lg"
               name="title"
               defaultValue={application.title}
               autoFocus
               aria-label="Application title"
-              className="font-heading text-xl font-bold text-foreground px-2 py-1 border border-border rounded-md bg-background focus:outline-none focus:ring-2 focus:ring-os-accent/30"
+              className="min-w-0 flex-1 font-heading text-xl font-bold"
             />
             <button type="submit" className={buttonClasses("primary", "sm")}>
               Save
@@ -1130,13 +1134,12 @@ function DetailsSection({
           so partner-submitted applications don't render a blank row. */}
       {(canEdit || application.summary !== null) && (
         canEdit ? (
-          <textarea
+          <TextArea
             name="summary"
             rows={3}
             defaultValue={application.summary ?? ""}
             aria-label="Internal summary"
             placeholder="A short synopsis for the lab. Partners don't see this."
-            className="w-full"
           />
         ) : (
           <p className="whitespace-pre-wrap text-sm text-foreground">{application.summary}</p>

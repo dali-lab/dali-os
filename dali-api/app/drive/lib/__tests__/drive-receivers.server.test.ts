@@ -6,21 +6,26 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({
   ensureRoot: vi.fn(),
+  ensureHiringFolder: vi.fn(),
   rootKeyFor: (p: { processType?: string | null; processId?: string | null }) => {
-    const byType: Record<string, string> = { Core: "core", HiringCycle: "hiring", Mentorship: "mentorship" };
+    const byType: Record<string, string> = { Core: "core", Mentorship: "mentorship" };
     const key = byType[p.processType ?? ""];
     return key && key === p.processId ? key : null;
   },
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { getUserRoles } from "~/lib/roles";
-import { ensureRoot } from "~/drive/lib/drive-roots.server";
+import { ensureHiringFolder, ensureRoot } from "~/drive/lib/drive-roots.server";
 import {
   RECEIVER_SLOTS,
   RECEIVER_LABELS,
@@ -57,7 +62,7 @@ function page(id: string, over: P = {}): P {
     ...over,
   };
 }
-const hiringRoot = page("hroot", { folderType: "Root", processType: "HiringCycle", processId: "hiring" });
+const hiringRoot = page("hroot", { processType: "HiringCycle", processId: "hiring" });
 const coreRoot = page("croot", { folderType: "Root", processType: "Core", processId: "core" });
 
 function pages(...rows: P[]) {
@@ -71,7 +76,8 @@ beforeEach(() => {
   m.page.update.mockResolvedValue({});
   m.page.updateMany.mockResolvedValue({ count: 0 });
   m.$transaction.mockImplementation((fn: any) => fn(m));
-  vi.mocked(logAuditEvent).mockResolvedValue(undefined);
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as any);
 });
 
@@ -137,7 +143,7 @@ describe("findReceiver", () => {
 });
 
 describe("isUnderRoot", () => {
-  it("is true for a folder nested under the matching process root", async () => {
+  it("is true for a folder nested under the matching process root or the Hiring folder", async () => {
     pages(hiringRoot, page("mid", { parentPageId: "hroot" }), page("f", { parentPageId: "mid" }));
     expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(true);
   });
@@ -155,6 +161,17 @@ describe("isUnderRoot", () => {
   it("does not count the folder itself as its own root", async () => {
     pages(hiringRoot);
     expect(await isUnderRoot("hroot", singletonSlot("HiringCycle", "HiringForms"))).toBe(false);
+  });
+
+  it("is false for a folder elsewhere in Core when the slot files for Hiring", async () => {
+    pages(coreRoot, page("f", { parentPageId: "croot" }));
+    expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(false);
+  });
+
+  it("counts a folder inside the Hiring folder as inside Core too", async () => {
+    pages(coreRoot, page("hroot", { parentPageId: "croot", processType: "HiringCycle", processId: "hiring" }), page("f", { parentPageId: "hroot" }));
+    expect(await isUnderRoot("f", singletonSlot("Core", "Agreements"))).toBe(true);
+    expect(await isUnderRoot("f", singletonSlot("HiringCycle", "HiringForms"))).toBe(true);
   });
 
   it("stops on a cyclic chain", async () => {
@@ -190,14 +207,13 @@ describe("setReceiver", () => {
       where: { id: "f" },
       data: { folderType: "HiringForms", processType: "HiringCycle", processId: "hiring" },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "page.receiver",
-        userId: "u1",
-        targetId: "f",
-        metadata: expect.objectContaining({ op: "set", folderType: "HiringForms", previousFolderId: null }),
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.receiver_changed",
+      entityId: "f",
+      actor: { kind: "member", userId: "u1" },
+      data: { op: "set", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      auditMetadata: { previousFolderId: null },
+    });
   });
 
   it("clears the previous receiver in the same transaction", async () => {
@@ -207,9 +223,9 @@ describe("setReceiver", () => {
     expect(m.$transaction).toHaveBeenCalledTimes(1);
     expect(m.page.update).toHaveBeenNthCalledWith(1, { where: { id: "old" }, data: CLEARED });
     expect(m.page.update).toHaveBeenNthCalledWith(2, expect.objectContaining({ where: { id: "f" } }));
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: expect.objectContaining({ previousFolderId: "old" }) }),
-    );
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenNthCalledWith(1, m, expect.objectContaining({ entityId: "old", data: expect.objectContaining({ op: "clear" }) }));
+    expect(emit).toHaveBeenNthCalledWith(2, m, expect.objectContaining({ entityId: "f", auditMetadata: { previousFolderId: "old" } }));
   });
 
   it("rejects a folder outside the process root", async () => {
@@ -219,8 +235,8 @@ describe("setReceiver", () => {
   });
 
   it("rejects a Root", async () => {
-    pages(hiringRoot);
-    await expect(setReceiver(slot, "hroot", "u1")).rejects.toThrow(/root/i);
+    pages(coreRoot);
+    await expect(setReceiver(slot, "croot", "u1")).rejects.toThrow(/root/i);
     expect(m.$transaction).not.toHaveBeenCalled();
   });
 
@@ -253,7 +269,7 @@ describe("setReceiver", () => {
     );
     await setReceiver(slot, "f", "u1");
     expect(m.$transaction).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets a Meetings-typed folder become a Meetings receiver", async () => {
@@ -275,7 +291,7 @@ describe("setReceiver", () => {
     m.$transaction.mockRejectedValue(Object.assign(new Error("dup"), { code: "P2002" }));
     m.page.findFirst.mockResolvedValue({ id: "winner" });
     await expect(setReceiver(slot, "f", "u1")).rejects.toMatchObject({ name: "ReceiverError", status: 409 });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rethrows other database errors", async () => {
@@ -292,15 +308,19 @@ describe("clearReceiver", () => {
     m.page.findFirst.mockResolvedValue({ id: "f" });
     expect(await clearReceiver(slot, "u1")).toBe("f");
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "f" }, data: CLEARED });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "page.receiver", targetId: "f", metadata: expect.objectContaining({ op: "clear" }) }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.receiver_changed",
+      entityId: "f",
+      actor: { kind: "member", userId: "u1" },
+      data: { op: "clear", processType: "Core", processId: "core", folderType: "Agreements" },
+      auditMetadata: undefined,
+    });
   });
 
   it("does nothing when there is no receiver", async () => {
     expect(await clearReceiver(slot, "u1")).toBeNull();
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -323,14 +343,22 @@ describe("clearTypeIfLeavingRoot", () => {
 
   it("clears exactly the receivers that left their root", async () => {
     m.page.findMany.mockResolvedValue([
-      { id: "stays", processType: "HiringCycle", processId: "hiring" },
-      { id: "leaves", processType: "HiringCycle", processId: "hiring" },
+      { id: "stays", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      { id: "leaves", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
     ]);
     pages(hiringRoot, page("stays", { parentPageId: "hroot" }), page("leaves"));
     m.page.updateMany.mockResolvedValue({ count: 1 });
 
-    expect(await clearTypeIfLeavingRoot(["stays", "leaves"])).toEqual(["leaves"]);
+    expect(await clearTypeIfLeavingRoot(["stays", "leaves"], "u1")).toEqual(["leaves"]);
     expect(m.page.updateMany).toHaveBeenCalledWith({ where: { id: { in: ["leaves"] } }, data: CLEARED });
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(m, [
+      {
+        type: "document.receiver_changed",
+        entityId: "leaves",
+        actor: { kind: "member", userId: "u1" },
+        data: { op: "clear", processType: "HiringCycle", processId: "hiring", folderType: "HiringForms" },
+      },
+    ]);
   });
 
   it("writes nothing when every receiver is still under its root", async () => {
@@ -338,6 +366,7 @@ describe("clearTypeIfLeavingRoot", () => {
     pages(hiringRoot, page("stays", { parentPageId: "hroot" }));
     expect(await clearTypeIfLeavingRoot(["stays"])).toEqual([]);
     expect(m.page.updateMany).not.toHaveBeenCalled();
+    expect(emitMany).not.toHaveBeenCalled();
   });
 
   it("does nothing for an empty list", async () => {
@@ -346,7 +375,7 @@ describe("clearTypeIfLeavingRoot", () => {
   });
 
   it("clears a project receiver moved to another project", async () => {
-    m.page.findMany.mockResolvedValue([{ id: "f", processType: "Project", processId: "p1" }]);
+    m.page.findMany.mockResolvedValue([{ id: "f", processType: "Project", processId: "p1", folderType: "Meetings" }]);
     pages(page("f", { workspaceType: "Project", workspaceId: "p2" }));
     expect(await clearTypeIfLeavingRoot(["f"])).toEqual(["f"]);
   });
@@ -362,9 +391,18 @@ describe("resolveFilingFolder", () => {
     expect(ensureRoot).not.toHaveBeenCalled();
   });
 
+  it("falls back to the Hiring folder, not a root, for hiring slots", async () => {
+    vi.mocked(ensureHiringFolder).mockResolvedValue("hiring-folder");
+    expect(await resolveFilingFolder(singletonSlot("HiringCycle", "HiringForms"), "u1")).toEqual({
+      folderId: "hiring-folder",
+      viaReceiver: false,
+    });
+    expect(ensureHiringFolder).toHaveBeenCalledWith("u1");
+    expect(ensureRoot).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["Core", "Agreements", "core"],
-    ["HiringCycle", "HiringForms", "hiring"],
     ["Mentorship", "MentorNotebooks", "mentorship"],
   ] as const)("falls back to the %s root", async (processType, folderType, key) => {
     vi.mocked(ensureRoot).mockResolvedValue("root-id");
@@ -409,6 +447,13 @@ describe("resolveFilingFolder", () => {
           ...mark,
         },
         select: { id: true },
+      });
+      expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+        type: "document.created",
+        entityId: "made",
+        actor: { kind: "system" },
+        data: { pageKind: "Folder", workspaceType: "Project", workspaceId: "p1", parentPageId: null },
+        request: undefined,
       });
       expect(ensureRoot).not.toHaveBeenCalled();
     });

@@ -7,15 +7,15 @@ import { resolveMoveTarget } from "~/components/drive/move-target";
 import type { PickerRows } from "~/components/drive/picker-rows";
 
 export type NoteSpace = {
-  workspaceType: "Lab" | "Project";
+  workspaceType: "Lab" | "Core" | "Project";
   workspaceId: string | null;
   label: string;
-  /** Core's own folder inside the Lab workspace. */
+  /** Core's own drive. */
   core?: boolean;
 };
 
 export const GENERAL_SPACE: NoteSpace = { workspaceType: "Lab", workspaceId: null, label: "General" };
-export const CORE_SPACE: NoteSpace = { workspaceType: "Lab", workspaceId: null, label: "Core", core: true };
+export const CORE_SPACE: NoteSpace = { workspaceType: "Core", workspaceId: null, label: "Core", core: true };
 
 export function spaceChoiceOf(space: NoteSpace): NotebookSpaceChoice {
   if (space.core) return { kind: "core" };

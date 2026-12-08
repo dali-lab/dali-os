@@ -2,6 +2,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn().mockResolvedValue([]) }));
+vi.mock("~/hiring/lib/cycle-domain.server", () => ({
+  addCycleDomains: vi.fn(),
+  removeCycleDomains: vi.fn(),
+  setCycleDomain: vi.fn(),
+}));
 vi.mock("~/lib/roles");
 vi.mock("~/hiring/lib/application-form.server", () => ({
   addDomainChallenge: vi.fn(),
@@ -15,6 +21,8 @@ vi.mock("~/hiring/lib/domain-windows.server", () => ({ canEditDomainSetup: vi.fn
 vi.mock("~/hiring/lib/cycles", () => ({ invalidateActiveCycles: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
+import { addCycleDomains, removeCycleDomains, setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import { createCycleApplicationForm, createCycleContinuedInterestForm } from "~/hiring/lib/application-form.server";
 import { resendExtensionNotice } from "~/hiring/lib/extension-notice";
 import { sendDomainAddedNotice } from "~/hiring/lib/domain-added-notice";
@@ -94,48 +102,48 @@ describe("LEAD_CYCLE_ACTIONS", () => {
   describe("set-general-rubric", () => {
     it("writes the picked version", async () => {
       await run("set-general-rubric", { rubricVersionId: "rv1" });
-      expect(db.applicationCycle.update).toHaveBeenCalledWith({ where: { id: CYCLE }, data: { generalRubricVersionId: "rv1" } });
+      expect(updateCycle).toHaveBeenCalledWith({ cycleId: CYCLE, data: { generalRubricVersionId: "rv1" }, actorId: ACTOR, request: expect.any(Request) });
     });
     it("clears it when posted empty", async () => {
       await run("set-general-rubric", { rubricVersionId: "" });
-      expect(db.applicationCycle.update).toHaveBeenCalledWith({ where: { id: CYCLE }, data: { generalRubricVersionId: null } });
+      expect(updateCycle).toHaveBeenCalledWith({ cycleId: CYCLE, data: { generalRubricVersionId: null }, actorId: ACTOR, request: expect.any(Request) });
     });
     it("writes nothing once reviews exist", async () => {
       db.applicationReview.count.mockResolvedValue(2);
       await run("set-general-rubric", { rubricVersionId: "rv1" });
-      expect(db.applicationCycle.update).not.toHaveBeenCalled();
+      expect(updateCycle).not.toHaveBeenCalled();
     });
   });
 
   describe("set-anonymize-review", () => {
     it("turns blind review on for 'on' and off when the field is absent", async () => {
       await run("set-anonymize-review", { anonymizeReview: "on" });
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { anonymizeReview: true } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { anonymizeReview: true }, actorId: ACTOR, request: expect.any(Request) });
       await run("set-anonymize-review");
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { anonymizeReview: false } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { anonymizeReview: false }, actorId: ACTOR, request: expect.any(Request) });
     });
   });
 
   describe("application forms", () => {
     it("create-application-form binds a new form for the actor", async () => {
       await run("create-application-form");
-      expect(createCycleApplicationForm).toHaveBeenCalledWith(CYCLE, ACTOR);
+      expect(createCycleApplicationForm).toHaveBeenCalledWith(CYCLE, ACTOR, expect.any(Request));
     });
     it("set-application-form stores the picked form or null", async () => {
       await run("set-application-form", { formId: "f1" });
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { applicationFormId: "f1" } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { applicationFormId: "f1" }, actorId: ACTOR, request: expect.any(Request) });
       await run("set-application-form", { formId: "" });
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { applicationFormId: null } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { applicationFormId: null }, actorId: ACTOR, request: expect.any(Request) });
     });
     it("create-continued-interest-form binds a new form for the actor", async () => {
       await run("create-continued-interest-form");
-      expect(createCycleContinuedInterestForm).toHaveBeenCalledWith(CYCLE, ACTOR);
+      expect(createCycleContinuedInterestForm).toHaveBeenCalledWith(CYCLE, ACTOR, expect.any(Request));
     });
     it("set-continued-interest-form stores the picked form or null", async () => {
       await run("set-continued-interest-form", { formId: "f2" });
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { continuedInterestFormId: "f2" } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { continuedInterestFormId: "f2" }, actorId: ACTOR, request: expect.any(Request) });
       await run("set-continued-interest-form", { formId: "" });
-      expect(db.applicationCycle.update).toHaveBeenLastCalledWith({ where: { id: CYCLE }, data: { continuedInterestFormId: null } });
+      expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { continuedInterestFormId: null }, actorId: ACTOR, request: expect.any(Request) });
     });
   });
 
@@ -145,25 +153,28 @@ describe("LEAD_CYCLE_ACTIONS", () => {
         db.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: s });
         await run("add-domain", { domainId: "d1" });
       }
-      expect(db.domainApplicationCycle.create).toHaveBeenCalledTimes(2);
-      expect(db.domainApplicationCycle.create).toHaveBeenCalledWith({ data: { domainId: "d1", applicationCycleId: CYCLE } });
+      expect(addCycleDomains).toHaveBeenCalledTimes(2);
+      expect(addCycleDomains).toHaveBeenCalledWith({ cycleId: CYCLE, domainIds: ["d1"], actorId: ACTOR, request: expect.any(Request) });
     });
     it("returns 409 and writes nothing when adding after review started", async () => {
       db.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "UnderReview" });
       const res = await run("add-domain", { domainId: "d1" });
       expect(res.status).toBe(409);
-      expect(db.domainApplicationCycle.create).not.toHaveBeenCalled();
+      expect(addCycleDomains).not.toHaveBeenCalled();
     });
     it("removes a domain only when its setup is still editable", async () => {
       vi.mocked(canEditDomainSetup).mockResolvedValue(true);
       await run("remove-domain", { domainId: "d1" });
-      expect(db.domainApplicationCycle.delete).toHaveBeenCalledWith({
-        where: { domainId_applicationCycleId: { domainId: "d1", applicationCycleId: CYCLE } },
+      expect(removeCycleDomains).toHaveBeenCalledWith({
+        cycleId: CYCLE,
+        where: { domainId: "d1" },
+        actorId: ACTOR,
+        request: expect.any(Request),
       });
       vi.mocked(canEditDomainSetup).mockResolvedValue(false);
       const res = await run("remove-domain", { domainId: "d2" });
       expect(res.status).toBe(409);
-      expect(db.domainApplicationCycle.delete).toHaveBeenCalledTimes(1);
+      expect(removeCycleDomains).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -174,22 +185,35 @@ describe("LEAD_CYCLE_ACTIONS", () => {
     it("returns 409 once the cycle is past Open", async () => {
       db.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "UnderReview" });
       expect((await run("set-domain-close-date", { domainId: "d1", closeDate: "2099-01-01" })).status).toBe(409);
-      expect(db.domainApplicationCycle.update).not.toHaveBeenCalled();
+      expect(setCycleDomain).not.toHaveBeenCalled();
     });
     it("rejects a date that has passed", async () => {
       const res = await run("set-domain-close-date", { domainId: "d1", closeDate: "2001-01-01" });
       expect(res.status).toBe(400);
-      expect(db.domainApplicationCycle.update).not.toHaveBeenCalled();
+      expect(setCycleDomain).not.toHaveBeenCalled();
+    });
+    it("returns 409 when the domain isn't in the cycle", async () => {
+      db.domainApplicationCycle.findUnique.mockResolvedValue(null);
+      expect((await run("set-domain-close-date", { domainId: "d1", closeDate: "2099-01-01" })).status).toBe(409);
+      expect(setCycleDomain).not.toHaveBeenCalled();
     });
     it("stores a future date and clears the active-cycle cache", async () => {
+      db.domainApplicationCycle.findUnique.mockResolvedValue({ domainId: "d1" });
       const res = await run("set-domain-close-date", { domainId: "d1", closeDate: "2099-01-01" });
       expect(res).toEqual({ ok: true });
-      expect(db.domainApplicationCycle.update.mock.calls[0][0].data.closeDate).toBeInstanceOf(Date);
+      expect(setCycleDomain).toHaveBeenCalledWith({
+        cycleId: CYCLE,
+        domainId: "d1",
+        data: { closeDate: expect.any(Date) },
+        actorId: ACTOR,
+        request: expect.any(Request),
+      });
       expect(invalidateActiveCycles).toHaveBeenCalled();
     });
     it("clears the date when posted empty", async () => {
+      db.domainApplicationCycle.findUnique.mockResolvedValue({ domainId: "d1" });
       await run("set-domain-close-date", { domainId: "d1", closeDate: "" });
-      expect(db.domainApplicationCycle.update.mock.calls[0][0].data).toEqual({ closeDate: null });
+      expect(vi.mocked(setCycleDomain).mock.calls[0]![0].data).toEqual({ closeDate: null });
     });
   });
 

@@ -1,18 +1,22 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
-vi.mock("~/drive/lib/page-names.server", () => ({ findNameConflict: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true }, resolvePageGeneralAccess: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { runUpdatePage, UpdatePageError } from "~/mcp/tools/update-page";
 
@@ -35,10 +39,11 @@ const basePage = {
 };
 
 beforeEach(() => {
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as never);
-  vi.mocked(findNameConflict).mockResolvedValue(null);
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
   vi.mocked(loadManageableNotebook).mockResolvedValue({} as never);
   mockPrisma.page.update.mockResolvedValue({
     id: "pg1",
@@ -187,11 +192,11 @@ describe("update_page renaming outside projects", () => {
     mockPrisma.page.findUnique.mockResolvedValue(notebookTab);
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as never);
     await runUpdatePage("u1", { pageId: "pg1", title: "  Kickoff with Prof. Lee  " });
-    expect(getPageAccess).toHaveBeenCalledWith("u1", "pg1", undefined);
+    expect(getPageAccess).toHaveBeenCalledWith("u1", "pg1", undefined, expect.objectContaining({ withSources: true }));
     expect(mockPrisma.page.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { title: "Kickoff with Prof. Lee", lastEditedById: "u1" } }),
     );
-    expect(findNameConflict).toHaveBeenCalledWith({
+    expect(uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Lab",
       workspaceId: null,
       parentPageId: "nb1",
@@ -251,14 +256,13 @@ describe("update_page renaming outside projects", () => {
 });
 
 describe("update_page rename checks shared with the web", () => {
-  it("409s a title already taken by a sibling", async () => {
+  it("stores a numbered title when the title is already taken by a sibling", async () => {
     mockPrisma.page.findUnique.mockResolvedValue(basePage);
-    vi.mocked(findNameConflict).mockResolvedValue("A document named “Plan” already exists here.");
-    await expect(runUpdatePage("u1", { pageId: "pg1", title: "Plan" })).rejects.toMatchObject({
-      status: 409,
-      message: "A document named “Plan” already exists here.",
-    });
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+    vi.mocked(uniqueTitle).mockResolvedValue("Plan 2");
+    await runUpdatePage("u1", { pageId: "pg1", title: "Plan" });
+    expect(mockPrisma.page.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ title: "Plan 2" }) }),
+    );
   });
 
   it("renames a notebook only when the caller can manage it", async () => {
@@ -279,6 +283,6 @@ describe("update_page rename checks shared with the web", () => {
     mockPrisma.page.findUnique.mockResolvedValue({ ...basePage, kind: "Notebook" });
     await runUpdatePage("u1", { pageId: "pg1", iconEmoji: "📒" });
     expect(loadManageableNotebook).not.toHaveBeenCalled();
-    expect(findNameConflict).not.toHaveBeenCalled();
+    expect(uniqueTitle).not.toHaveBeenCalled();
   });
 });

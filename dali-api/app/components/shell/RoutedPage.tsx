@@ -1,6 +1,5 @@
 import { Outlet, useMatches } from 'react-router'
 import { cn } from '~/lib/cn'
-import { PageDocOutlet } from '~/components/page-docs/PageDocButton'
 import { ActivityOverlay } from '~/components/activities/ActivityChrome'
 import { PANE_GUTTER_CLASS } from '~/components/shell/pane-gutter'
 import { paneFlag } from '~/lib/pane-flags'
@@ -44,9 +43,7 @@ export function RoutedPage() {
       )}
     >
       <div className={cn(fitViewport && 'flex min-h-0 min-w-0 flex-1 flex-col')}>
-        <PageDocOutlet>
-          <Outlet />
-        </PageDocOutlet>
+        <Outlet />
       </div>
       {/* On-page activity codes for the current route. */}
       <ActivityOverlay />

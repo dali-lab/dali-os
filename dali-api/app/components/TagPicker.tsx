@@ -3,9 +3,12 @@ import { buttonClasses } from "~/components/ui/Button";
 import { X, Plus, Check } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { Z } from "~/components/ui/z";
+import { TOUCH_HIT_AREA } from "~/components/ui/touch-target";
+import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function canManageDocTags(isCore: boolean, workspaceType: string): boolean {
-  return isCore && (workspaceType === "Project" || workspaceType === "Lab");
+  return isCore && (workspaceType === "Project" || workspaceType === "Lab" || workspaceType === "Core");
 }
 
 export type DocTag = { id: string; label: string; slug: string; color: string | null };
@@ -115,7 +118,7 @@ export function TagPicker({
               type="button"
               disabled={busy}
               onClick={() => apply(t, "remove")}
-              className="hover:text-foreground disabled:opacity-50"
+              className={cn("hover:text-foreground disabled:opacity-50", TOUCH_HIT_AREA)}
               aria-label={`Remove ${t.label}`}
             >
               <X className="w-3 h-3" />
@@ -166,7 +169,8 @@ export function TagPicker({
 
             {canCreate && (
               <div className="mt-1 pt-1.5 border-t border-border flex items-center gap-1">
-                <input
+                <TextInput
+                  size="sm"
                   value={newLabel}
                   onChange={(e) => setNewLabel(e.target.value)}
                   onKeyDown={(e) => {
@@ -176,7 +180,7 @@ export function TagPicker({
                     }
                   }}
                   placeholder="New lab tag…"
-                  className="flex-1 px-2 py-1 text-xs border border-border rounded bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+                  className="flex-1 px-2 py-1 text-xs"
                 />
                 <button
                   type="button"

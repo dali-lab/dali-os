@@ -1,12 +1,19 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/collab/versions.server", () => ({ nameCollabVersion: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/partners/lib/partner-emails.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn().mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 }) }));
 vi.mock("~/partners/lib/partner-notify.server", () => ({ partnerNotifyRecipients: vi.fn().mockResolvedValue([]) }));
 
 import { createHash } from "node:crypto";
+import { nameCollabVersion } from "~/collab/versions.server";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { partnerNotifyRecipients } from "~/partners/lib/partner-notify.server";
 import { sendSowSharedEmail } from "~/partners/lib/partner-emails.server";
@@ -25,6 +32,7 @@ const ORG_ID = "org-1";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   db.partnerActivity.create.mockResolvedValue({});
   db.partnerApplication.updateMany.mockResolvedValue({ count: 1 });
   db.partnerApplication.update.mockResolvedValue({});
@@ -53,6 +61,47 @@ describe("setSowState", () => {
     });
     expect(sendSowSharedEmail).toHaveBeenCalledWith("ada@acme.com", "Ada", APP_ID, "core-1");
     expect(db.partnerActivity.create).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.sow.state.changed",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: "core-1" },
+      data: { from: "Draft", to: "Shared" },
+      request: undefined,
+    });
+  });
+
+  it("sends the partner email only after the transaction commits, and not at all when the write throws", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Draft"));
+    let sentInside = false;
+    db.partnerApplication.update.mockImplementation(async () => {
+      sentInside = vi.mocked(sendSowSharedEmail).mock.calls.length > 0;
+    });
+    await setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" });
+    expect(sentInside).toBe(false);
+    expect(sendSowSharedEmail).toHaveBeenCalledTimes(1);
+
+    vi.clearAllMocks();
+    db.partnerApplication.update.mockRejectedValue(new Error("boom"));
+    await expect(setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" })).rejects.toThrow("boom");
+    expect(sendSowSharedEmail).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Draft"));
+    const tx: Record<string, any> = { ...db, id: "tx" };
+    tx.partnerApplication = { ...db.partnerApplication, update: vi.fn().mockResolvedValue({}) };
+    db.$transaction = vi.fn();
+    await setSowState({ applicationId: APP_ID, to: "Shared", actorUserId: "core-1" }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.partnerApplication.update).toHaveBeenCalled();
+    expect(vi.mocked(emit).mock.calls[0][0]).toBe(tx);
+  });
+
+  it("emits nothing for an invalid transition", async () => {
+    db.partnerApplication.findUnique.mockResolvedValue(appRow("Draft"));
+    await setSowState({ applicationId: APP_ID, to: "Accepted", actorUserId: "core-1" });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("Shared -> Accepted records approver, time and doc hash, names the snapshot, and logs", async () => {
@@ -77,10 +126,11 @@ describe("setSowState", () => {
         sowApprovedStateHash: hashOf("v1"),
       },
     });
-    expect(db.collabDocumentVersion.update).toHaveBeenCalledWith({
-      where: { id: "snap-1" },
-      data: { label: expect.stringContaining("Approved") },
-    });
+    expect(nameCollabVersion).toHaveBeenCalledWith({
+      versionId: "snap-1",
+      documentName: expect.stringMatching(/^partnersow:.+:body$/),
+      label: expect.stringContaining("Approved"),
+    }, expect.anything());
     expect(sendSowSharedEmail).not.toHaveBeenCalled();
   });
 
@@ -370,21 +420,39 @@ describe("upsertInvoice", () => {
       orgId: ORG_ID,
       amountCents: 150000,
       reference: "INV-001",
-    });
+    }, { actorUserId: "core-1" });
     expect(result).toEqual({ id: "inv-1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.invoice.created",
+      entityId: "inv-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { orgId: ORG_ID, amountCents: 150000 },
+      request: undefined,
+    });
     expect(db.partnerInvoice.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ orgId: ORG_ID, amountCents: 150000 }) }),
     );
   });
 
   it("updates an existing invoice by id", async () => {
-    db.partnerInvoice.update.mockResolvedValue({ id: "inv-1" });
-    const result = await upsertInvoice({ id: "inv-1", orgId: ORG_ID, amountCents: 200000 });
+    db.partnerInvoice.update.mockResolvedValue({ id: "inv-1", orgId: ORG_ID });
+    const result = await upsertInvoice({ id: "inv-1", orgId: ORG_ID, amountCents: 200000 }, { actorUserId: "core-1" });
     expect(result).toEqual({ id: "inv-1" });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({
+      type: "partner.invoice.updated",
+      entityId: "inv-1",
+      data: { orgId: ORG_ID, amountCents: 200000 },
+    });
     expect(db.partnerInvoice.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "inv-1" } }),
     );
     expect(db.partnerInvoice.create).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the write throws", async () => {
+    db.partnerInvoice.create.mockRejectedValue(new Error("boom"));
+    await expect(upsertInvoice({ orgId: ORG_ID, amountCents: 1 }, { actorUserId: "core-1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -439,6 +507,27 @@ describe("setInvoiceStatus", () => {
 
     await setInvoiceStatus({ invoiceId: "inv-1", status: "Paid", actorUserId: "core-1" });
     expect(db.partnerActivity.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits partner.invoice.status.changed with the old and new status", async () => {
+    db.partnerInvoice.findUnique.mockResolvedValue({
+      orgId: ORG_ID,
+      applicationId: APP_ID,
+      status: "Issued",
+      issuedAt: new Date(),
+      paidAt: null,
+    });
+    db.partnerInvoice.update.mockResolvedValue({});
+    const request = new Request("https://x.test");
+    await setInvoiceStatus({ invoiceId: "inv-1", status: "Paid", actorUserId: "core-1", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.invoice.status.changed",
+      entityId: "inv-1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { orgId: ORG_ID, from: "Issued", to: "Paid" },
+      request,
+    });
   });
 
   it("errors when the invoice does not exist", async () => {

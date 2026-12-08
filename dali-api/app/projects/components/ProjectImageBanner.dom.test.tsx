@@ -28,4 +28,12 @@ describe("ProjectImageBanner fallback cover", () => {
     const none = renderDom(<ProjectImageBanner {...base} initialPreviewUrl={null} />).container;
     expect(none.textContent).toContain("A");
   });
+
+  it("keeps Replace image and Remove image visible on touch screens", () => {
+    const { container } = renderDom(<ProjectImageBanner {...base} canEdit initialPreviewUrl="https://x.example/a.png" />);
+    const remove = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Remove"))!;
+    const actions = remove.parentElement!;
+    expect(actions.className).toContain("group-hover:opacity-100");
+    expect(actions.className).toContain("touch:opacity-100");
+  });
 });

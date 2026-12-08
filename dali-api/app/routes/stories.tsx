@@ -4,9 +4,8 @@ import { Check, PenLine, Pencil } from "lucide-react";
 import type { Route } from "./+types/stories";
 import type { loader as frontPageLoader } from "./stories._index";
 import { prisma } from "~/lib/db.server";
-import { blogPostRoomName } from "~/collab/roomName";
 import { requireStoriesViewer } from "~/lib/stories.server";
-import { UNTOUCHED_DRAFT } from "~/blog/lib/blog-post.server";
+import { UNTOUCHED_DRAFT, createBlogPost, deleteBlogPosts } from "~/blog/lib/blog-post.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Stories · DALI OS" }];
 
@@ -32,18 +31,15 @@ export async function action({ request }: Route.ActionArgs) {
       select: { id: true },
     });
     if (stale.length > 0) {
-      const ids = stale.map((p) => p.id);
-      await prisma.$transaction([
-        prisma.collabDocument.deleteMany({ where: { name: { in: ids.map(blogPostRoomName) } } }),
-        prisma.blogPost.deleteMany({ where: { id: { in: ids } } }),
-      ]);
+      await deleteBlogPosts(
+        stale.map((p) => p.id),
+        user.sub,
+        { request },
+      );
     }
     const post =
       reuse ??
-      (await prisma.blogPost.create({
-        data: { title: UNTOUCHED_DRAFT.title, authorId: user.sub },
-        select: { id: true },
-      }));
+      (await createBlogPost({ title: UNTOUCHED_DRAFT.title, authorId: user.sub, request }));
     return redirect(`/stories/write/${post.id}`);
   }
 

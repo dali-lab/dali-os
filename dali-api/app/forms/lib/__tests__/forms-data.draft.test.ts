@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 const clearFormDraftRoom = vi.hoisted(() => vi.fn());
 vi.mock("~/collab/write", () => ({ clearFormDraftRoom }));
 
@@ -8,6 +12,7 @@ vi.mock("~/collab/write", () => ({ clearFormDraftRoom }));
 // the test and forms-data.ts share the same DbNull sentinel — and neither
 // touches the generated client, which isn't built in the unit-test CI job.
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { runFormsAction } from "~/forms/lib/forms-data";
 
 const mockPrisma = prisma as unknown as {
@@ -18,6 +23,9 @@ const mockPrisma = prisma as unknown as {
   formVersion: {
     findFirst: ReturnType<typeof vi.fn>;
     create: ReturnType<typeof vi.fn>;
+  };
+  staffingCycleFormBinding: {
+    updateMany: ReturnType<typeof vi.fn>;
   };
   $transaction: ReturnType<typeof vi.fn>;
 };
@@ -35,8 +43,8 @@ const ONE_QUESTION = JSON.stringify([
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // The array form of $transaction just needs to resolve.
-  mockPrisma.$transaction.mockResolvedValue([]);
+  mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(prisma));
+  mockPrisma.formVersion.create.mockResolvedValue({ id: "ver-new", versionNumber: 3 });
 });
 
 describe("runFormsAction save-draft", () => {
@@ -131,11 +139,46 @@ describe("runFormsAction save-version", () => {
         data: expect.objectContaining({ formId: "form-1", versionNumber: 3 }),
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.version_created",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { versionId: "ver-new", versionNumber: 3 },
+      request: undefined,
+    });
     // The draft is nulled out (JSON column → Prisma.DbNull).
     expect(mockPrisma.form.update).toHaveBeenCalledWith({
       where: { id: "form-1" },
       data: { draftQuestions: Prisma.DbNull, draftIntro: null },
     });
+  });
+
+  it("moves term bindings on the previous latest version to the new one", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    mockPrisma.formVersion.findFirst.mockResolvedValue({ id: "ver-2", versionNumber: 2 });
+
+    await runFormsAction(
+      fd({ intent: "save-version", id: "form-1", questions: ONE_QUESTION, description: "" }),
+      "user-1",
+    );
+
+    expect(mockPrisma.staffingCycleFormBinding.updateMany).toHaveBeenCalledExactlyOnceWith({
+      where: { formId: "form-1", formVersionId: "ver-2" },
+      data: { formVersionId: "ver-new" },
+    });
+  });
+
+  it("moves no bindings when saving a form's first version", async () => {
+    mockPrisma.form.findUnique.mockResolvedValue({ id: "form-1" });
+    mockPrisma.formVersion.findFirst.mockResolvedValue(null);
+
+    await runFormsAction(
+      fd({ intent: "save-version", id: "form-1", questions: ONE_QUESTION, description: "" }),
+      "user-1",
+    );
+
+    expect(mockPrisma.formVersion.create).toHaveBeenCalled();
+    expect(mockPrisma.staffingCycleFormBinding.updateMany).not.toHaveBeenCalled();
   });
 
   it("rejects a version with no questions (validation still enforced)", async () => {

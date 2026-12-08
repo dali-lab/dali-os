@@ -1,448 +1,178 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/db.server");
+vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn() } } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/drive/lib/page-trash.server", () => ({ restorePageSubtree: vi.fn() }));
-vi.mock("~/forms/lib/form-page.server", () => ({ setFormArchived: vi.fn(), deleteForm: vi.fn() }));
-vi.mock("~/forms/lib/form-usages.server", () => ({ formDeletionBlockers: vi.fn() }));
-vi.mock("~/lib/auth", () => ({
-  requireAuth: vi.fn(),
-}));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
 }));
-vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
-vi.mock("~/lib/pageAccess.server", () => ({
-  getPageAccess: vi.fn(),
-  getPageAccessBulk: vi.fn(),
+vi.mock("~/drive/lib/drive-items.server", () => ({
+  trashItem: vi.fn(),
+  failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
 }));
-vi.mock("~/lib/fileAccess.server", () => ({
-  canEditFile: vi.fn(),
+vi.mock("~/drive/lib/drive-trash.server", () => ({
+  listTrash: vi.fn(),
+  restoreTrashed: vi.fn(),
+  purgeTrashed: vi.fn(),
+  emptyTrash: vi.fn(),
 }));
+vi.mock("~/jobs/drive-trash-purge.server", () => ({ trashRetentionDays: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { canManageFormPlacement } from "~/forms/lib/form-access.server";
-import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
-import { canEditFile } from "~/lib/fileAccess.server";
 import { logAuditEvent } from "~/lib/audit";
-import { restorePageSubtree } from "~/drive/lib/page-trash.server";
-import {
-  loader,
-  action,
-  parseTrashCursor,
-  TRASH_BATCH_SIZE,
-  TRASH_MAX_BATCHES,
-  TRASH_PAGE_SIZE,
-} from "~/routes/api.drive.trash";
-import { deleteForm, setFormArchived } from "~/forms/lib/form-page.server";
-import { formDeletionBlockers } from "~/forms/lib/form-usages.server";
+import { trashItem } from "~/drive/lib/drive-items.server";
+import { emptyTrash, listTrash, purgeTrashed, restoreTrashed } from "~/drive/lib/drive-trash.server";
+import { trashRetentionDays } from "~/jobs/drive-trash-purge.server";
+import { loader, action } from "~/routes/api.drive.trash";
 
-const mockPrisma = prisma as unknown as {
-  page: {
-    findMany: ReturnType<typeof vi.fn>;
-    update: ReturnType<typeof vi.fn>;
-    delete: ReturnType<typeof vi.fn>;
-    count: ReturnType<typeof vi.fn>;
-  };
-  projectFile: { findMany: ReturnType<typeof vi.fn>; count: ReturnType<typeof vi.fn> };
-};
+const findPage = prisma.page.findUnique as unknown as ReturnType<typeof vi.fn>;
 
-/** Resolve every page in the batch to the same access result. */
-function bulkAccess(result: { canView: boolean; canEdit: boolean; canComment: boolean }) {
-  vi.mocked(getPageAccessBulk).mockImplementation(async (_u, pages) =>
-    new Map(pages.map((p) => [p.id, result])),
-  );
-}
+const get = (query = "") =>
+  loader({ request: new Request(`http://os.test/api/drive/trash${query}`) } as never) as Promise<Response>;
 
-// Every row this route touches is archived by definition, so each access check
-// has to look past the archive — otherwise the trash lists no document and
-// restores none of them.
-const ARCHIVED_AT = new Date("2026-09-30T07:20:00Z");
-const FULL = { canView: true, canEdit: true, canComment: true };
-const DENIED = { canView: false, canEdit: false, canComment: false };
-
-function restoreRequest(type: string, id: string) {
+function post(fields: Record<string, string>) {
   const body = new FormData();
-  body.set("intent", "restore");
-  body.set("type", type);
-  body.set("id", id);
-  return new Request("http://os.test/api/drive/trash", { method: "POST", body });
+  for (const [k, v] of Object.entries(fields)) body.set(k, v);
+  return action({ request: new Request("http://os.test/api/drive/trash", { method: "POST", body }) } as never) as Promise<Response>;
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireAuth).mockResolvedValue({
-    ok: true,
-    user: { sub: "user-1" },
-  } as unknown as Awaited<ReturnType<typeof requireAuth>>);
-  vi.mocked(canManageFormPlacement).mockResolvedValue(false);
-  vi.mocked(canEditFile).mockResolvedValue(false);
-  mockPrisma.page.findMany.mockResolvedValue([]);
-  mockPrisma.page.update.mockResolvedValue({});
-  mockPrisma.page.delete.mockResolvedValue({});
-  mockPrisma.page.count.mockResolvedValue(0);
-  mockPrisma.projectFile.findMany.mockResolvedValue([]);
-  mockPrisma.projectFile.count.mockResolvedValue(0);
-  bulkAccess(DENIED);
+  vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "user-1" } } as never);
+  vi.mocked(listTrash).mockResolvedValue({ items: [], nextCursor: null });
+  vi.mocked(trashRetentionDays).mockResolvedValue(null);
+  vi.mocked(restoreTrashed).mockResolvedValue({ ok: true, alreadyLive: false, restoredFolders: 0, rehomedTo: null });
+  vi.mocked(purgeTrashed).mockResolvedValue({ ok: true, items: 1 });
+  vi.mocked(trashItem).mockResolvedValue({ ok: true, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 0 });
+  findPage.mockResolvedValue({ title: "Intake" });
 });
 
 describe("GET /api/drive/trash", () => {
-  it("lists an archived doc the viewer can still access", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "page-1", title: "Team meeting note", archivedAt: ARCHIVED_AT, kind: "FreeForm" },
-    ]);
-    bulkAccess(FULL);
-
-    const res = (await loader({
-      request: new Request("http://os.test/api/drive/trash"),
-    } as never)) as Response;
-    const body = (await res.json()) as { items: { id: string; type: string }[] };
-
-    expect(body.items).toEqual([
-      { id: "page-1", type: "doc", title: "Team meeting note", archivedAt: ARCHIVED_AT.toISOString() },
-    ]);
-    expect(vi.mocked(getPageAccessBulk).mock.calls[0]?.[3]).toEqual({ includeArchived: true });
+  it("says how long Trash keeps items only while automatic cleanup is on", async () => {
+    vi.mocked(trashRetentionDays).mockResolvedValue(30);
+    expect((await (await get()).json()).retentionDays).toBe(30);
+    vi.mocked(trashRetentionDays).mockResolvedValue(null);
+    expect((await (await get()).json()).retentionDays).toBeNull();
   });
 
-  // The Drive archives a whiteboard through the same path as a doc, so leaving
-  // Whiteboard out of this query meant a trashed one could never be restored.
-  it("includes archived whiteboards", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "wb-1", title: "Sprint canvas", archivedAt: ARCHIVED_AT, kind: "Whiteboard" },
-    ]);
-    bulkAccess(FULL);
-
-    const res = (await loader({
-      request: new Request("http://os.test/api/drive/trash"),
-    } as never)) as Response;
-    const body = (await res.json()) as { items: { id: string }[] };
-
-    expect(body.items.map((i) => i.id)).toEqual(["wb-1"]);
-    expect(mockPrisma.page.findMany.mock.calls[0][0].where.AND[0].kind.in).toContain("Whiteboard");
+  it("returns what the service lists for the viewer, passing the drive filter and cursor on", async () => {
+    const listed = { items: [{ id: "a", type: "folder", title: "Research", inside: 7 }], nextCursor: "next" };
+    vi.mocked(listTrash).mockResolvedValue(listed as never);
+    const res = await get("?drive=project:p1&cursor=abc");
+    expect(await res.json()).toEqual({ ...listed, retentionDays: null });
+    expect(listTrash).toHaveBeenCalledWith({ userId: "user-1", request: expect.any(Request), drive: "project:p1", cursor: "abc" });
   });
 
-  it("includes archived notebooks", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "nb-1", title: "Weekly sync", archivedAt: ARCHIVED_AT, kind: "Notebook" },
-    ]);
-    bulkAccess(FULL);
-
-    const res = (await loader({
-      request: new Request("http://os.test/api/drive/trash"),
-    } as never)) as Response;
-    const body = (await res.json()) as { items: { id: string }[] };
-
-    expect(body.items.map((i) => i.id)).toEqual(["nb-1"]);
-    expect(mockPrisma.page.findMany.mock.calls[0][0].where.AND[0].kind.in).toContain("Notebook");
+  it("asks for every drive when none is named", async () => {
+    await get();
+    expect(vi.mocked(listTrash).mock.calls[0][0]).toMatchObject({ drive: null, cursor: null });
   });
 
-  it("bounds the scan rather than reading every archived row", async () => {
-    await loader({ request: new Request("http://os.test/api/drive/trash") } as never);
-    expect(mockPrisma.page.findMany.mock.calls[0][0].take).toBeGreaterThan(0);
-    expect(mockPrisma.projectFile.findMany.mock.calls[0][0].take).toBeGreaterThan(0);
-  });
-
-  it("leaves out an archived doc the viewer can't access", async () => {
-    mockPrisma.page.findMany.mockResolvedValue([
-      { id: "page-1", title: "Team meeting note", archivedAt: ARCHIVED_AT, kind: "FreeForm" },
-    ]);
-    bulkAccess(DENIED);
-
-    const res = (await loader({
-      request: new Request("http://os.test/api/drive/trash"),
-    } as never)) as Response;
-    const body = (await res.json()) as { items: unknown[] };
-
-    expect(body.items).toEqual([]);
-  });
-});
-
-function pageRows(count: number, startIndex = 0) {
-  return Array.from({ length: count }, (_, i) => {
-    const n = startIndex + i;
-    return {
-      id: `page-${String(n).padStart(5, "0")}`,
-      title: `Note ${n}`,
-      archivedAt: new Date(ARCHIVED_AT.getTime() - n * 1000),
-      kind: "FreeForm",
-    };
-  });
-}
-
-async function list(query = "") {
-  const res = (await loader({
-    request: new Request(`http://os.test/api/drive/trash${query}`),
-  } as never)) as Response;
-  return (await res.json()) as { items: { id: string; type: string }[]; nextCursor: string | null };
-}
-
-describe("GET /api/drive/trash (paging)", () => {
-  it("returns a null cursor when every row was seen", async () => {
-    mockPrisma.page.findMany.mockResolvedValue(pageRows(3));
-    bulkAccess(FULL);
-    expect((await list()).nextCursor).toBeNull();
-  });
-
-  it("returns one page of visible rows and a cursor at the last row returned", async () => {
-    mockPrisma.page.findMany.mockResolvedValue(pageRows(TRASH_BATCH_SIZE));
-    bulkAccess(FULL);
-    const body = await list();
-    expect(body.items).toHaveLength(TRASH_PAGE_SIZE);
-    expect(body.nextCursor).toBe(
-      `${pageRows(TRASH_PAGE_SIZE).at(-1)!.archivedAt.toISOString()}|page-00049~done`,
-    );
-  });
-
-  it("keeps scanning batches until enough visible rows are found", async () => {
-    mockPrisma.page.findMany
-      .mockResolvedValueOnce(pageRows(TRASH_BATCH_SIZE, 0))
-      .mockResolvedValueOnce(pageRows(2, TRASH_BATCH_SIZE));
-    vi.mocked(getPageAccessBulk).mockImplementation(async (_u, pages) =>
-      new Map(pages.map((p) => [p.id, { ...FULL, canView: p.id >= `page-${String(TRASH_BATCH_SIZE).padStart(5, "0")}` }])),
-    );
-    const body = await list();
-    expect(body.items.map((i) => i.id)).toEqual(["page-00200", "page-00201"]);
-    expect(body.nextCursor).toBeNull();
-    const secondWhere = mockPrisma.page.findMany.mock.calls[1][0].where.AND[1];
-    expect(secondWhere.OR[0].archivedAt.lt).toEqual(pageRows(TRASH_BATCH_SIZE).at(-1)!.archivedAt);
-  });
-
-  it("hands back a cursor from the last row scanned when the scan cap is hit with nothing visible", async () => {
-    mockPrisma.page.findMany.mockImplementation(async () => pageRows(TRASH_BATCH_SIZE));
-    bulkAccess(DENIED);
-    const body = await list();
-    expect(body.items).toEqual([]);
-    expect(mockPrisma.page.findMany).toHaveBeenCalledTimes(TRASH_MAX_BATCHES);
-    expect(body.nextCursor).toBe(
-      `${pageRows(TRASH_BATCH_SIZE).at(-1)!.archivedAt.toISOString()}|page-00199~done`,
-    );
-  });
-
-  it("resumes each table from its own position in the cursor", async () => {
-    const at = ARCHIVED_AT.toISOString();
-    await list(`?cursor=${encodeURIComponent(`${at}|page-1~done`)}`);
-    expect(mockPrisma.page.findMany.mock.calls[0][0].where.AND[1].OR[1]).toEqual({
-      archivedAt: ARCHIVED_AT,
-      id: { lt: "page-1" },
-    });
-    expect(mockPrisma.projectFile.findMany).not.toHaveBeenCalled();
-  });
-
-  it("treats a malformed cursor as the first page", () => {
-    expect(parseTrashCursor("garbage")).toEqual({ pages: "garbage", files: null });
-    expect(parseTrashCursor(null)).toEqual({ pages: null, files: null });
-    expect(parseTrashCursor("start~done")).toEqual({ pages: null, files: "done" });
-  });
-
-  it("never returns a row the viewer cannot see, even when paging", async () => {
-    mockPrisma.page.findMany.mockResolvedValue(pageRows(4));
-    vi.mocked(getPageAccessBulk).mockImplementation(async (_u, pages) =>
-      new Map(pages.map((p) => [p.id, { ...FULL, canView: p.id !== "page-00001" }])),
-    );
-    expect((await list()).items.map((i) => i.id)).toEqual(["page-00000", "page-00002", "page-00003"]);
-  });
-
-  it("pages files with the same keyset and edit check", async () => {
-    mockPrisma.projectFile.findMany.mockResolvedValue([
-      { id: "file-1", title: "Plan.pdf", archivedAt: ARCHIVED_AT, projectId: null, workspaceType: null, workspaceId: null, folderPageId: null },
-    ]);
-    vi.mocked(canEditFile).mockResolvedValue(true);
-    const body = await list();
-    expect(body.items.map((i) => i.id)).toEqual(["file-1"]);
-    expect(mockPrisma.projectFile.findMany.mock.calls[0][0].orderBy).toEqual([
-      { archivedAt: "desc" },
-      { id: "desc" },
-    ]);
+  it("passes the auth failure through", async () => {
+    const denied = new Response("no", { status: 401 });
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: denied } as never);
+    expect(await get()).toBe(denied);
+    expect(listTrash).not.toHaveBeenCalled();
   });
 });
 
 describe("POST /api/drive/trash (restore)", () => {
-  it("restores a doc for someone with edit access", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-
-    const res = (await action({ request: restoreRequest("doc", "page-1") } as never)) as Response;
-
-    expect(res.status).toBe(200);
-    expect(restorePageSubtree).toHaveBeenCalledWith("page-1");
-    expect(vi.mocked(getPageAccess).mock.calls[0]?.[3]).toEqual({ includeArchived: true });
+  it.each(["doc", "folder", "form", "file"])("restores a %s through the service", async (type) => {
+    expect((await post({ intent: "restore", type, id: "x-1" })).status).toBe(200);
+    expect(restoreTrashed).toHaveBeenCalledWith({ userId: "user-1", request: expect.any(Request), type, id: "x-1" });
   });
 
-  it("refuses to restore a doc the viewer can only view", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue({ ...FULL, canEdit: false });
+  it("reports the folders it brought back and where an item landed", async () => {
+    const drive = { workspaceType: "Lab", workspaceId: null } as const;
+    vi.mocked(restoreTrashed).mockResolvedValue({ ok: true, alreadyLive: false, restoredFolders: 2, rehomedTo: drive });
+    expect(await (await post({ intent: "restore", type: "doc", id: "p" })).json()).toEqual({ ok: true, restoredFolders: 2, rehomedTo: drive });
+  });
 
-    const res = (await action({ request: restoreRequest("doc", "page-1") } as never)) as Response;
-
+  it("passes on a refusal with its status and reason", async () => {
+    vi.mocked(restoreTrashed).mockResolvedValue({ ok: false, status: 403, error: "You can't restore this document" });
+    const res = await post({ intent: "restore", type: "doc", id: "p" });
     expect(res.status).toBe(403);
-    expect(restorePageSubtree).not.toHaveBeenCalled();
-  });
-});
-
-describe("POST /api/drive/trash (restore a page)", () => {
-  beforeEach(() => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
+    expect(await res.json()).toEqual({ error: "You can't restore this document" });
   });
 
-  it("restores the page with everything trashed along with it", async () => {
-    const res = (await action({ request: restoreRequest("folder", "nb-1") } as never)) as Response;
-
-    expect(res.status).toBe(200);
-    expect(restorePageSubtree).toHaveBeenCalledWith("nb-1");
-  });
-});
-
-function purgeRequest(type: string, id: string) {
-  const body = new FormData();
-  body.set("intent", "purge");
-  body.set("type", type);
-  body.set("id", id);
-  return new Request("http://os.test/api/drive/trash", { method: "POST", body });
-}
-
-// Purge checked access WITHOUT includeArchived. Everything in Trash is
-// archived by definition, so getPageAccess denied every caller and purging a
-// doc or folder could never succeed — it always came back "Couldn't delete".
-describe("POST /api/drive/trash (purge)", () => {
-  it("purges a doc for someone with edit access", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-
-    const res = (await action({ request: purgeRequest("doc", "page-1") } as never)) as Response;
-
-    expect(res.status).toBe(200);
-    expect(mockPrisma.page.delete).toHaveBeenCalledWith({ where: { id: "page-1" } });
+  it("rejects an unknown or missing type without calling the service", async () => {
+    expect((await post({ intent: "restore", type: "widget", id: "x" })).status).toBe(400);
+    expect((await post({ intent: "restore", id: "x" })).status).toBe(400);
+    expect(restoreTrashed).not.toHaveBeenCalled();
   });
 
-  it("looks past the archive when checking access", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    await action({ request: purgeRequest("doc", "page-1") } as never);
-    expect(vi.mocked(getPageAccess).mock.calls[0]?.[3]).toEqual({ includeArchived: true });
-  });
-
-  it("still refuses someone who can only view", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue({ ...FULL, canEdit: false });
-
-    const res = (await action({ request: purgeRequest("doc", "page-1") } as never)) as Response;
-
-    expect(res.status).toBe(403);
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
-  });
-
-  // A folder's children carry an onDelete: SetNull parent link, so a hard
-  // delete would silently re-home everything inside it to the drive root.
-  it("refuses a folder that still holds anything", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    mockPrisma.projectFile.count.mockResolvedValue(3);
-
-    const res = (await action({ request: purgeRequest("folder", "f1") } as never)) as Response;
-
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/still holds 3 items/);
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
-  });
-
-  it("refuses to purge a Drive root", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    (prisma.page.findUnique as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ folderType: "Root" });
-
-    const res = (await action({ request: purgeRequest("folder", "root1") } as never)) as Response;
-
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("This is a Drive root and can't be deleted");
-    expect(mockPrisma.page.delete).not.toHaveBeenCalled();
-  });
-
-  it("purges an empty folder", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-
-    const res = (await action({ request: purgeRequest("folder", "f1") } as never)) as Response;
-
-    expect(res.status).toBe(200);
-    expect(mockPrisma.page.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
-  });
-});
-
-describe("POST /api/drive/trash (audit)", () => {
-  const findPage = prisma.page.findUnique as unknown as ReturnType<typeof vi.fn>;
-  const findFile = (prisma.projectFile as unknown as { findUnique: ReturnType<typeof vi.fn> }).findUnique;
-  const purge = (type: string, id: string) => {
-    const body = new FormData();
-    body.set("intent", "purge");
-    body.set("type", type);
-    body.set("id", id);
-    return action({ request: new Request("http://os.test/api/drive/trash", { method: "POST", body }) } as never);
-  };
-
-  it("logs a doc purge with its title and kind", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    findPage.mockResolvedValue({ folderType: null, title: "Budget" });
-
-    await purge("doc", "page-1");
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "drive.trash.purge",
-        userId: "user-1",
-        targetId: "page-1",
-        metadata: { type: "doc", title: "Budget" },
-      }),
-    );
-  });
-
-  it("logs a file purge and a file restore with the file title", async () => {
-    vi.mocked(canEditFile).mockResolvedValue(true);
-    findFile.mockResolvedValue({ projectId: "p1", title: "plan.pdf" });
-    (prisma.projectFile as unknown as { delete: ReturnType<typeof vi.fn> }).delete = vi.fn();
-    (prisma.projectFile as unknown as { update: ReturnType<typeof vi.fn> }).update = vi.fn();
-
-    await purge("file", "file-1");
-    await action({ request: restoreRequest("file", "file-1") } as never);
-
-    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.targetId, e.metadata])).toEqual([
-      ["drive.trash.purge", "file-1", { type: "file", title: "plan.pdf" }],
-      ["drive.trash.restore", "file-1", { type: "file", title: "plan.pdf" }],
-    ]);
-  });
-
-  it("logs a doc restore", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    findPage.mockResolvedValue({ kind: "FreeForm", archivedAt: ARCHIVED_AT, title: "Notes" });
-
-    await action({ request: restoreRequest("doc", "page-1") } as never);
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "drive.trash.restore",
-        targetId: "page-1",
-        metadata: { type: "doc", title: "Notes" },
-      }),
-    );
-  });
-
-  it("logs a form purge with the title read before the delete", async () => {
-    vi.mocked(canManageFormPlacement).mockResolvedValue(true);
-    vi.mocked(formDeletionBlockers).mockResolvedValue([]);
-    findPage.mockResolvedValue({ title: "Intake" });
-
-    await purge("form", "form-1");
-
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "drive.trash.purge",
-        targetId: "form-1",
-        metadata: { type: "form", title: "Intake" },
-      }),
-    );
-  });
-
-  it("logs nothing when the purge is refused", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue({ ...FULL, canEdit: false });
-    await purge("doc", "page-1");
-
-    mockPrisma.projectFile.count.mockResolvedValue(2);
-    vi.mocked(getPageAccess).mockResolvedValue(FULL);
-    await purge("folder", "f1");
-
+  it("logs a form restore with its title and leaves other restores to the owner's event", async () => {
+    await post({ intent: "restore", type: "doc", id: "p" });
     expect(logAuditEvent).not.toHaveBeenCalled();
+    await post({ intent: "restore", type: "form", id: "form-1" });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "drive.trash.restore", targetId: "form-1", metadata: { type: "form", title: "Intake" } }),
+    );
+  });
+});
+
+describe("POST /api/drive/trash (purge)", () => {
+  it("deletes through the service and says how many items went", async () => {
+    vi.mocked(purgeTrashed).mockResolvedValue({ ok: true, items: 8 });
+    expect(await (await post({ intent: "purge", type: "folder", id: "f" })).json()).toEqual({ ok: true, items: 8 });
+    expect(purgeTrashed).toHaveBeenCalledWith({ userId: "user-1", request: expect.any(Request), type: "folder", id: "f" });
+  });
+
+  it("returns the reason and status of a refusal", async () => {
+    vi.mocked(purgeTrashed).mockResolvedValue({ ok: false, status: 409, error: "This folder holds a form. Delete the form first." });
+    const res = await post({ intent: "purge", type: "folder", id: "f" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "This folder holds a form. Delete the form first." });
+  });
+
+  it("rejects a missing or unknown type", async () => {
+    expect((await post({ intent: "purge", id: "x" })).status).toBe(400);
+    expect((await post({ intent: "purge", type: "widget", id: "x" })).status).toBe(400);
+    expect(purgeTrashed).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/drive/trash (empty)", () => {
+  it("empties through the service for everything, or one drive, needing no id", async () => {
+    const emptied = { purged: 2, items: 9, skipped: 0, reason: null, more: false };
+    vi.mocked(emptyTrash).mockResolvedValue(emptied);
+    expect(await (await post({ intent: "empty" })).json()).toEqual({ ok: true, ...emptied });
+    expect(vi.mocked(emptyTrash).mock.calls[0][0]).toMatchObject({ userId: "user-1", drive: null });
+    await post({ intent: "empty", drive: "mine" });
+    expect(vi.mocked(emptyTrash).mock.calls[1][0]).toMatchObject({ drive: "mine" });
+  });
+
+  it("is refused for someone who is not signed in", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as never);
+    expect((await post({ intent: "empty" })).status).toBe(401);
+    expect(emptyTrash).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/drive/trash (archive-form)", () => {
+  it("trashes a form as a form and logs it against the form id", async () => {
+    expect((await post({ intent: "archive-form", id: "form-1" })).status).toBe(200);
+    expect(trashItem).toHaveBeenCalledWith({ item: { type: "form", id: "form-1" }, userId: "user-1", request: expect.any(Request) });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "drive.trash.archive-form", targetId: "form-1", metadata: { type: "form", title: "Intake" } }),
+    );
+  });
+
+  it("does not log a form that was already in Trash, and passes on a refusal", async () => {
+    vi.mocked(trashItem).mockResolvedValueOnce({ ok: true, alreadyInTrash: true, archivedDescendants: 0, archivedFiles: 0 });
+    await post({ intent: "archive-form", id: "form-1" });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+    vi.mocked(trashItem).mockResolvedValueOnce({ ok: false, status: 403, error: "You can't remove this form" });
+    expect((await post({ intent: "archive-form", id: "form-1" })).status).toBe(403);
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown intent and a missing id, and any method but POST", async () => {
+    expect((await post({ intent: "shred", id: "x" })).status).toBe(400);
+    expect((await post({ intent: "restore", type: "doc" })).status).toBe(400);
+    const put = await (action({ request: new Request("http://os.test/api/drive/trash", { method: "PUT" }) } as never) as Promise<Response>);
+    expect(put.status).toBe(405);
   });
 });

@@ -419,10 +419,20 @@ describe("get_education_assignment", () => {
 
 describe("get_ce_credit_standing", () => {
   it("returns standing and history in parallel", async () => {
-    vi.mocked(myCreditStanding).mockResolvedValue({ termCode: "26S", credits: 1, compliant: true });
+    const standing = {
+      termId: "t",
+      termCode: "26S",
+      credits: 1,
+      attended: true,
+      reflectionSubmitted: false,
+      state: "auto" as const,
+      compliant: true,
+    };
+    vi.mocked(myCreditStanding).mockResolvedValue(standing);
     vi.mocked(creditHistory).mockResolvedValue([]);
     const result = await runGetCeCreditStanding(ctx());
-    expect(result.standing).toMatchObject({ termCode: "26S", compliant: true });
+    expect(myCreditStanding).toHaveBeenCalledWith(expect.any(String));
+    expect(result.standing).toEqual(standing);
     expect(result.history).toEqual([]);
   });
 });

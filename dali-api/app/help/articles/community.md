@@ -3,6 +3,7 @@ title: Gallery and stories
 summary: Share photos in the gallery and read or write member stories in Everything DALI.
 paths: [/community/gallery, /community/gallery/:postId, /community/opportunities, /stories, /stories/:postId, /stories/write/:postId]
 keywords: [community, gallery, filter, term, photos, album, albums, slideshow, download, zip, post, story, stories, blog, write, comments, reactions, publish, opportunities, report]
+questions: ["How do I share a photo in the gallery?","How do I write a member story?","Can I download a whole album?"]
 ---
 
 The Community area groups the places where members and alumni share things: Map, Opportunities, Gallery and Stories.

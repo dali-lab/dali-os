@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
-import { CodeInput } from "~/components/auth/CodeInput";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
 import { Radio } from "~/components/ui/Radio";
@@ -16,12 +16,14 @@ export function ContactEmailPicker({
   submitLabel = "Continue",
   onDone,
   secondary,
+  solid,
 }: {
   data: ContactEmailOptions;
   initial?: string | null;
   submitLabel?: string;
   onDone: () => void;
   secondary?: ReactNode;
+  solid?: boolean;
 }) {
   const { formClass } = useOsChrome();
   const fetcher = useFetcher<ContactEmailReply>();
@@ -61,7 +63,7 @@ export function ContactEmailPicker({
         <fetcher.Form method="post" key={error ?? "code"}>
           <input type="hidden" name="intent" value="confirm-contact-email" />
           <input type="hidden" name="address" value={pending} />
-          <CodeInput name="code" invalid={Boolean(error)} disabled={busy} />
+          <CodeInput name="code" autoFocus submitOnComplete invalid={Boolean(error)} disabled={busy} />
         </fetcher.Form>
         <div className="flex items-center gap-2.5">
           <Button
@@ -111,7 +113,7 @@ export function ContactEmailPicker({
         </p>
       ) : null}
       <div className="flex items-center gap-2.5">
-        <Button disabled={busy || address.trim() === ""} onClick={send}>
+        <Button solid={solid} disabled={busy || address.trim() === ""} onClick={send}>
           {submitLabel}
         </Button>
         {secondary}

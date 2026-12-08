@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    projectFile: { count: vi.fn() },
     groupDefinition: { findUnique: vi.fn() },
     user: { findUnique: vi.fn() },
     instructorAssignment: { findFirst: vi.fn() },
@@ -10,11 +11,13 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn().mockResolvedValue([]),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/page-sharing.server", () => ({ sharePermissionFor: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
-vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: vi.fn() }));
 vi.mock("~/lib/lab-documents.server", () => ({ labDocAccess: vi.fn() }));
 vi.mock("~/members/lib/personal-notes.server", () => ({ noteAccess: vi.fn() }));
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -24,15 +27,15 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { collectSubtree } from "~/lib/pages.server";
-import { resolveGroupMembers } from "~/lib/groups.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
 import { labDocAccess } from "~/lib/lab-documents.server";
 import { noteAccess } from "~/members/lib/personal-notes.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import {
-  setFolderScope,
+  setFolderLimit,
+  countFolderContents,
   setGeneralAccess,
   canManageSharing,
   requirePageShareManager,
@@ -48,148 +51,106 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.page.findUnique.mockResolvedValue({ kind: "Folder" });
   m.groupDefinition.findUnique.mockResolvedValue({ id: "grp_core" });
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
 });
 
-/** The ops handed to `$transaction` — the mocked prisma methods record them. */
-function restrictedIds(): string[] {
-  const call = m.page.updateMany.mock.calls[0];
-  return call ? call[0].where.id.in : [];
-}
+describe("setFolderLimit", () => {
+  beforeEach(() => {
+    m.page.update.mockResolvedValue({});
+  });
 
-// A scope is a BASE grant, not a ceiling: getPageAccess ORs it with each
-// page's own General access. So a child left at "Everyone in the lab" stayed
-// lab-visible inside a Core folder, and sharing a folder with Core silently
-// failed to make its contents confidential. The move endpoint already pushes
-// Restricted down a subtree for exactly this reason.
-describe("setFolderScope — narrowing a folder restricts what's already inside", () => {
-  it("pushes Restricted onto every descendant when scoping to a group", async () => {
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1", "c2", "deep"], height: 2 });
-
-    await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-
-    expect(collectSubtree).toHaveBeenCalledWith("f1");
-    expect(restrictedIds()).toEqual(["c1", "c2", "deep"]);
-    expect(m.page.updateMany.mock.calls[0][0].data).toEqual({
-      linkAccess: "Restricted",
-      linkPermission: "View",
+  it("limits a folder: the scope is people-only and the group columns stay clear", async () => {
+    await expect(setFolderLimit("f1", "u1", { limited: true })).resolves.toEqual({ limited: true });
+    expect(m.page.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { scopeKind: "Private", scopeGroupId: null, scopePermission: null },
     });
   });
 
-  it("does the same for a Private scope", async () => {
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
-    await setFolderScope("f1", "u1", { scopeKind: "Private" });
-    expect(restrictedIds()).toEqual(["c1"]);
-  });
-
-  it("closes the folder's own link alongside the descendants", async () => {
-    await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-    expect(m.page.update.mock.calls[0][0].data).toMatchObject({
-      scopeKind: "Group",
-      scopeGroupId: "grp_core",
-      linkAccess: "Restricted",
-      linkPermission: "View",
+  it("lifts the limit", async () => {
+    await expect(setFolderLimit("f1", "u1", { limited: false })).resolves.toEqual({ limited: false });
+    expect(m.page.update).toHaveBeenCalledWith({
+      where: { id: "f1" },
+      data: { scopeKind: null, scopeGroupId: null, scopePermission: null },
     });
   });
 
-  it("leaves descendants alone for a Lab scope — it widens nothing", async () => {
-    await setFolderScope("f1", "u1", { scopeKind: "Lab" });
-    expect(collectSubtree).not.toHaveBeenCalled();
-    expect(m.page.updateMany).not.toHaveBeenCalled();
-    // And the folder keeps whatever General access it had.
-    expect(m.page.update.mock.calls[0][0].data.linkAccess).toBeUndefined();
-  });
-
-  it("leaves descendants alone when clearing the scope", async () => {
-    await setFolderScope("f1", "u1", { scopeKind: null });
+  it("never rewrites anything inside the folder", async () => {
+    await setFolderLimit("f1", "u1", { limited: true });
     expect(collectSubtree).not.toHaveBeenCalled();
     expect(m.page.updateMany).not.toHaveBeenCalled();
   });
 
-  it("writes the folder and its subtree in one transaction", async () => {
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
-    await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-    // Either both land or neither does — a half-applied scope is a leak.
+  it("emits one event in the same transaction", async () => {
+    const request = new Request("http://x");
+    await setFolderLimit("f1", "u1", { limited: true }, undefined, request);
     expect(m.$transaction).toHaveBeenCalledTimes(1);
-    expect(m.$transaction.mock.calls[0][0]).toHaveLength(2);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.folder_scope_changed",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: { scopeKind: "Private", scopeGroupId: null, scopePermission: null, restrictedDescendants: 0 },
+      request,
+    });
   });
 
-  it("skips the updateMany entirely for an empty folder", async () => {
-    await setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" });
-    expect(m.$transaction.mock.calls[0][0]).toHaveLength(1);
+  it("emits nothing when the update throws", async () => {
+    m.page.update.mockRejectedValue(new Error("boom"));
+    await expect(setFolderLimit("f1", "u1", { limited: true })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction", async () => {
+    const tx = { page: { update: vi.fn() } } as any;
+    await setFolderLimit("f1", "u1", { limited: true }, tx);
+    expect(tx.page.update).toHaveBeenCalled();
+    expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "document.folder_scope_changed" }));
   });
 
   it("refuses a non-folder", async () => {
     m.page.findUnique.mockResolvedValue({ kind: "FreeForm" });
-    await expect(
-      setFolderScope("p1", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" }),
-    ).rejects.toThrow(/only folders/i);
-  });
-
-  it("refuses a Group scope with no group", async () => {
-    await expect(setFolderScope("f1", "u1", { scopeKind: "Group" })).rejects.toThrow(/pick a group/i);
-  });
-});
-
-// A Drive root's visibility decides who sees the whole space, so its sharing is
-// the one thing that cannot be narrowed away from Core or opened to the world.
-describe("Drive roots keep a group that includes Core", () => {
-  const rootPage = { kind: "Folder", folderType: "Root" };
-
-  beforeEach(() => {
-    m.page.findUnique.mockResolvedValue(rootPage);
-    m.groupDefinition.findUnique.mockImplementation(({ where }: any) =>
-      Promise.resolve(where.systemKey === "core" ? { id: "grp_core" } : { id: where.id }),
-    );
-    vi.mocked(resolveGroupMembers).mockImplementation(async (id: string) =>
-      id === "grp_core" ? ["a", "b"] : id === "grp_wide" ? ["a", "b", "c"] : ["a"],
-    );
-  });
-
-  it("accepts the Core group itself", async () => {
-    await expect(
-      setFolderScope("root", "u1", { scopeKind: "Group", scopeGroupId: "grp_core" }),
-    ).resolves.toMatchObject({ scopeKind: "Group", scopeGroupId: "grp_core" });
-  });
-
-  it("accepts a group whose members are a superset of Core", async () => {
-    await expect(
-      setFolderScope("root", "u1", { scopeKind: "Group", scopeGroupId: "grp_wide" }),
-    ).resolves.toMatchObject({ scopeGroupId: "grp_wide" });
-  });
-
-  it("refuses a group that leaves a Core member out", async () => {
-    await expect(
-      setFolderScope("root", "u1", { scopeKind: "Group", scopeGroupId: "grp_narrow" }),
-    ).rejects.toThrow("A Drive root stays shared with a group that includes Core");
-    expect(m.$transaction).not.toHaveBeenCalled();
-  });
-
-  it("refuses when the Core group is missing", async () => {
-    m.groupDefinition.findUnique.mockImplementation(({ where }: any) =>
-      Promise.resolve(where.systemKey === "core" ? null : { id: where.id }),
-    );
-    await expect(
-      setFolderScope("root", "u1", { scopeKind: "Group", scopeGroupId: "grp_wide" }),
-    ).rejects.toThrow(/includes Core/);
-  });
-
-  it.each([["Lab"], ["Private"]] as const)("refuses a %s scope", async (scopeKind) => {
-    await expect(setFolderScope("root", "u1", { scopeKind })).rejects.toThrow(/includes Core/);
-  });
-
-  it("refuses clearing the scope", async () => {
-    await expect(setFolderScope("root", "u1", { scopeKind: null })).rejects.toThrow(/includes Core/);
+    await expect(setFolderLimit("p1", "u1", { limited: true })).rejects.toThrow(/only folders/i);
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
-  it("does not apply the rule to an ordinary folder", async () => {
-    m.page.findUnique.mockResolvedValue({ kind: "Folder", folderType: null });
-    await expect(setFolderScope("f1", "u1", { scopeKind: "Private" })).resolves.toMatchObject({
-      scopeKind: "Private",
+  it("throws not-found for a missing page", async () => {
+    m.page.findUnique.mockResolvedValue(null);
+    await expect(setFolderLimit("gone", "u1", { limited: true })).rejects.toBeInstanceOf(PageShareNotFoundError);
+  });
+
+  describe("on a Drive root", () => {
+    beforeEach(() => {
+      m.page.findUnique.mockResolvedValue({ kind: "Folder", folderType: "Root" });
     });
-    expect(resolveGroupMembers).not.toHaveBeenCalled();
+
+    it("refuses to lift the limit", async () => {
+      await expect(setFolderLimit("root", "u1", { limited: false })).rejects.toThrow(
+        "A Drive root stays limited to the people and groups it is shared with",
+      );
+      expect(m.page.update).not.toHaveBeenCalled();
+    });
+
+    it("accepts limiting what is already limited", async () => {
+      await expect(setFolderLimit("root", "u1", { limited: true })).resolves.toEqual({ limited: true });
+    });
+  });
+});
+
+describe("countFolderContents", () => {
+  it("counts live pages at any depth plus live files in the folder and its subfolders", async () => {
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a", "b", "c"], height: 2 });
+    m.projectFile.count.mockResolvedValue(4);
+    expect(await countFolderContents("f1")).toBe(7);
+    expect(m.projectFile.count).toHaveBeenCalledWith({
+      where: { folderPageId: { in: ["f1", "a", "b", "c"] }, archivedAt: null },
+    });
+  });
+
+  it("is zero for an empty folder", async () => {
+    m.projectFile.count.mockResolvedValue(0);
+    expect(await countFolderContents("f1")).toBe(0);
   });
 });
 
@@ -244,6 +205,20 @@ describe("setGeneralAccess — invariants", () => {
     });
   });
 
+  it("accepts Inherit and stores it with a View role", async () => {
+    await expect(
+      setGeneralAccess("p1", "u1", { linkAccess: "Inherit", linkPermission: "Edit" }),
+    ).resolves.toEqual({ linkAccess: "Inherit", linkPermission: "View" });
+  });
+
+  it("refuses Inherit on a form, whose general access is its fill audience", async () => {
+    m.page.findUnique.mockResolvedValue({ folderType: null, kind: "Form" });
+    await expect(
+      setGeneralAccess("f1", "u1", { linkAccess: "Inherit", linkPermission: "View" }),
+    ).rejects.toBeInstanceOf(GeneralAccessError);
+    expect(m.page.update).not.toHaveBeenCalled();
+  });
+
   it("resets a Restricted page's stale higher role to View", async () => {
     await setGeneralAccess("p1", "u1", { linkAccess: "Restricted", linkPermission: "Edit" });
     expect(m.page.update).toHaveBeenCalledWith({
@@ -261,62 +236,24 @@ describe("setGeneralAccess — invariants", () => {
     ).resolves.toEqual({ linkAccess: "SignedIn", linkPermission: "Edit" });
   });
 
-  it("audits the change with the actor and the stored values", async () => {
-    await setGeneralAccess("p1", "actor", { linkAccess: "Public", linkPermission: "Edit" });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "page.general-access",
-      userId: "actor",
-      targetId: "p1",
-      metadata: { linkAccess: "Public", linkPermission: "View" },
-    });
-  });
-});
-
-describe("setFolderScope — stored values", () => {
-  beforeEach(() => {
-    m.page.update.mockResolvedValue({});
-  });
-
-  it("clears every scope column when scopeKind is null", async () => {
-    await expect(setFolderScope("f1", "u1", { scopeKind: null })).resolves.toEqual({
-      scopeKind: null,
-      scopeGroupId: null,
-      scopePermission: null,
-    });
-    expect(m.page.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { scopeKind: null, scopeGroupId: null, scopePermission: null },
+  it("emits document.access_changed with the actor and the stored values", async () => {
+    const request = new Request("http://x");
+    await setGeneralAccess("p1", "actor", { linkAccess: "Public", linkPermission: "Edit" }, undefined, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "document.access_changed",
+      entityId: "p1",
+      actor: { kind: "member", userId: "actor" },
+      data: { linkAccess: "Public", linkPermission: "View" },
+      request,
     });
   });
 
-  it("defaults a Lab scope to View and other scopes to Edit", async () => {
-    expect((await setFolderScope("f1", "u1", { scopeKind: "Lab" })).scopePermission).toBe("View");
-    expect((await setFolderScope("f1", "u1", { scopeKind: "Private" })).scopePermission).toBe("Edit");
-  });
-
-  it("downgrades a requested FullAccess base grant to Edit", async () => {
-    const out = await setFolderScope("f1", "u1", { scopeKind: "Private", scopePermission: "FullAccess" });
-    expect(out.scopePermission).toBe("Edit");
-  });
-
-  it("refuses an unknown group", async () => {
-    m.groupDefinition.findUnique.mockResolvedValue(null);
+  it("emits nothing when the update throws", async () => {
+    m.page.update.mockRejectedValue(new Error("boom"));
     await expect(
-      setFolderScope("f1", "u1", { scopeKind: "Group", scopeGroupId: "nope" }),
-    ).rejects.toThrow("Unknown group");
-    expect(m.$transaction).not.toHaveBeenCalled();
-  });
-
-  it("throws not-found for a missing page", async () => {
-    m.page.findUnique.mockResolvedValue(null);
-    await expect(setFolderScope("gone", "u1", { scopeKind: "Lab" })).rejects.toBeInstanceOf(
-      PageShareNotFoundError,
-    );
-  });
-
-  it("ignores a stray group id on a non-Group scope", async () => {
-    const out = await setFolderScope("f1", "u1", { scopeKind: "Lab", scopeGroupId: "g1" });
-    expect(out.scopeGroupId).toBeNull();
+      setGeneralAccess("p1", "actor", { linkAccess: "LabMembers", linkPermission: "View" }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -341,6 +278,14 @@ describe("canManageSharing — who may change a page's sharing", () => {
 
   it("Lab: refuses someone labDocAccess does not allow", async () => {
     expect(await canManageSharing(page({}), "u1")).toBe(false);
+  });
+
+  it("Core: only Core manages sharing on a Core page", async () => {
+    const p = page({ workspaceType: "Core" });
+    expect(await canManageSharing(p, "u1")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await canManageSharing(p, "u1")).toBe(true);
+    expect(labDocAccess).not.toHaveBeenCalled();
   });
 
   it("Member: only the note's owner", async () => {
@@ -409,8 +354,6 @@ describe("requirePageShareManager", () => {
     linkAccess: "Restricted",
     linkPermission: "View",
     scopeKind: null,
-    scopeGroupId: null,
-    scopePermission: null,
     ...over,
   });
 
@@ -445,6 +388,21 @@ describe("requirePageShareManager", () => {
       hasActivePartner: false,
     });
     expect(m.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "creator" } }));
+  });
+
+  it("reports whether a folder is limited and how many items sit inside it", async () => {
+    m.page.findUnique.mockResolvedValue(row({ kind: "Folder", scopeKind: "Private" }));
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["a", "b"], height: 1 });
+    m.projectFile.count.mockResolvedValue(1);
+    expect(await requirePageShareManager("p1", "creator")).toMatchObject({ limited: true, containedItems: 3 });
+    m.page.findUnique.mockResolvedValue(row({ kind: "Folder", scopeKind: null }));
+    expect((await requirePageShareManager("p1", "creator")).limited).toBe(false);
+  });
+
+  it("counts nothing for a page that is not a folder", async () => {
+    m.page.findUnique.mockResolvedValue(row());
+    expect(await requirePageShareManager("p1", "creator")).toMatchObject({ limited: false, containedItems: 0 });
+    expect(collectSubtree).not.toHaveBeenCalled();
   });
 
   it("marks the owner as not-you for another manager", async () => {

@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/partners/lib/partner-notify.server", () => ({
@@ -8,6 +12,7 @@ vi.mock("~/partners/lib/partner-notify.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getUserRoles } from "~/lib/roles";
@@ -23,6 +28,7 @@ const db = prisma as unknown as Record<string, any>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.partnerReferralQuizPass = {
     findUnique: vi.fn(),
     upsert: vi.fn().mockResolvedValue({}),
@@ -124,6 +130,19 @@ describe("createPartnerReferral", () => {
         createdByUserId: "u1",
       }),
     );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.submitted",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { tier: "Warm" },
+    });
+  });
+
+  it("emits and notifies nothing when the row can't be written", async () => {
+    db.partnerReferral.create.mockRejectedValue(new Error("boom"));
+    await expect(createPartnerReferral(baseInput)).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyPartners).not.toHaveBeenCalled();
   });
 
   it("coerces pitchBody to null on non-FullPitch tiers so a stray payload does not leak into the record", async () => {
@@ -170,6 +189,12 @@ describe("setReferralReachedOut", () => {
         reachedOutAt: expect.any(Date),
       }),
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.referral.updated",
+      entityId: "r1",
+      actor: { kind: "member", userId: "u1" },
+      data: { reachedOut: true },
+    });
   });
 
   it("clears both fields when undoing a misclick", async () => {
@@ -178,5 +203,12 @@ describe("setReferralReachedOut", () => {
       where: { id: "r1" },
       data: { reachedOutAt: null, reachedOutByUserId: null },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({ data: { reachedOut: false } }));
+  });
+
+  it("emits nothing when the update throws", async () => {
+    db.partnerReferral.update.mockRejectedValue(new Error("boom"));
+    await expect(setReferralReachedOut({ id: "r1", reached: true, actorUserId: "u1" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

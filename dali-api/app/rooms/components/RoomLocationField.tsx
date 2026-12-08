@@ -15,6 +15,7 @@ import {
 import { Check } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { usePanelClass } from "~/components/ui/floating/os-styles";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Room = {
   id: string;
@@ -59,7 +60,7 @@ export function RoomLocationField({
   recurrenceRule,
   excludeMeetingId,
   placeholder,
-  className,
+  variant,
 }: {
   enabled: boolean;
   id: string;
@@ -76,7 +77,7 @@ export function RoomLocationField({
   /** The meeting being edited, so its own hold doesn't read as a conflict. */
   excludeMeetingId?: string;
   placeholder?: string;
-  className?: string;
+  variant?: "field" | "quiet";
 }) {
   const panelClass = usePanelClass();
   const [rooms, setRooms] = useState<Room[]>([]);
@@ -164,14 +165,13 @@ export function RoomLocationField({
 
   return (
     <div>
-      <input
+      <TextInput
         ref={refs.setReference}
         id={id}
         name={name}
-        type="text"
         placeholder={placeholder}
+        variant={variant}
         value={value}
-        className={className}
         autoComplete="off"
         role={enabled ? "combobox" : undefined}
         aria-expanded={enabled ? showList : undefined}

@@ -5,7 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { createDocTag } from "~/drive/lib/doc-tags.server";
 
 // Lab-wide document/file tags.
 //   GET  /api/doctags                      → active tags (any authenticated member)
@@ -20,16 +20,6 @@ const CreateTagSchema = z.object({
   label: z.string().trim().min(1).max(40),
   color: z.string().trim().max(32).optional(),
 });
-
-// Lowercased, hyphenated, alnum-only identifier. Keeps "UI/UX" → "ui-ux".
-function slugify(label: string): string {
-  return (
-    label
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "tag"
-  );
-}
 
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
@@ -62,32 +52,11 @@ export async function action({ request }: Route.ActionArgs) {
   const body = await parseJson(request, CreateTagSchema);
   if (body instanceof Response) return withCors(request, body);
 
-  const slug = slugify(body.label);
-  // Re-activate a previously archived tag with the same slug rather than
-  // colliding on the unique constraint.
-  const existing = await prisma.docTag.findUnique({ where: { slug } });
-  if (existing) {
-    if (existing.archivedAt) {
-      const revived = await prisma.docTag.update({
-        where: { id: existing.id },
-        data: { archivedAt: null, label: body.label, color: body.color ?? existing.color },
-        select: { id: true, label: true, slug: true, color: true },
-      });
-      return withCors(request, Response.json(revived, { status: 200 }));
-    }
+  const res = await createDocTag({ label: body.label, color: body.color, actorId: auth.user.sub, request });
+  if (!res.ok) {
     return withCors(request, Response.json({ error: "A tag with that name already exists" }, { status: 409 }));
   }
-
-  const tag = await prisma.docTag.create({
-    data: { label: body.label, slug, color: body.color ?? null },
-    select: { id: true, label: true, slug: true, color: true },
-  });
-  await logAuditEvent({
-    action: "doctag.create",
-    userId: auth.user.sub,
-    targetId: tag.id,
-    metadata: { label: tag.label, slug: tag.slug },
-    request,
-  });
+  const tag = res.tag;
+  if (res.revived) return withCors(request, Response.json(tag, { status: 200 }));
   return withCors(request, Response.json(tag, { status: 201 }));
 }

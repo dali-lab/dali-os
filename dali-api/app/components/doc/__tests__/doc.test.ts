@@ -60,7 +60,6 @@ const sampleBlocks = [
 describe("resolveFeatures", () => {
   it("resolves preset names to the legacy preset shapes", () => {
     expect(resolveFeatures("document")).toEqual({ mentions: true, images: true, files: true, richBlocks: true, pageBreak: true, columns: true, tasks: true });
-    expect(resolveFeatures("guide")).toEqual({ mentions: true, images: true, files: true, pageBreak: true, columns: true });
     expect(resolveFeatures("agreement")).toEqual({ images: true, signing: true });
     expect(resolveFeatures("field")).toEqual({});
   });

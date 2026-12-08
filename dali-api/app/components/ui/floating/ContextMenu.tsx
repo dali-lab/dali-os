@@ -1,10 +1,12 @@
 import {
   cloneElement,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -26,9 +28,11 @@ import {
 import { MenuContext, outsidePressExceptSubmenus } from "./Menu";
 import { usePanelClass } from "./os-styles";
 
-// Right-click menu anchored to the pointer via a floating-ui virtual element.
-// Reuses <Menu.Item>/<Menu.LinkItem> through MenuContext. Clones its single
-// child to attach the contextmenu handler (no extra wrapper element).
+export const LONG_PRESS_MS = 500;
+const LONG_PRESS_SLOP = 8;
+const TOUCH_CLASS = "touch:select-none touch:[-webkit-touch-callout:none]";
+
+type Handler<E> = ((e: E) => void) | undefined;
 
 export function ContextMenu({
   children,
@@ -86,21 +90,11 @@ export function ContextMenu({
     [activeIndex, getItemProps, close],
   );
 
-  const openAt = useCallback(
-    (e: ReactMouseEvent) => {
-      e.preventDefault();
+  const openAtPoint = useCallback(
+    (x: number, y: number) => {
       refs.setPositionReference({
         getBoundingClientRect() {
-          return {
-            width: 0,
-            height: 0,
-            x: e.clientX,
-            y: e.clientY,
-            top: e.clientY,
-            left: e.clientX,
-            right: e.clientX,
-            bottom: e.clientY,
-          };
+          return { width: 0, height: 0, x, y, top: y, left: x, right: x, bottom: y };
         },
       });
       setOpen(true);
@@ -108,10 +102,73 @@ export function ContextMenu({
     [refs],
   );
 
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const swallowClick = useRef(false);
+  const cancelPress = useCallback(() => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  }, []);
+  useEffect(() => cancelPress, [cancelPress]);
+
+  const props = children.props as {
+    className?: unknown;
+    onContextMenu?: Handler<ReactMouseEvent>;
+    onPointerDown?: Handler<ReactPointerEvent>;
+    onPointerMove?: Handler<ReactPointerEvent>;
+    onPointerUp?: Handler<ReactPointerEvent>;
+    onPointerCancel?: Handler<ReactPointerEvent>;
+    onClickCapture?: Handler<ReactMouseEvent>;
+  };
+
   const child = cloneElement(children, {
+    ...(typeof props.className === "string" || props.className === undefined
+      ? { className: props.className ? `${props.className} ${TOUCH_CLASS}` : TOUCH_CLASS }
+      : {}),
     onContextMenu: (e: ReactMouseEvent) => {
-      (children.props as { onContextMenu?: (e: ReactMouseEvent) => void }).onContextMenu?.(e);
-      openAt(e);
+      props.onContextMenu?.(e);
+      e.preventDefault();
+      if (press.current) swallowClick.current = true;
+      cancelPress();
+      openAtPoint(e.clientX, e.clientY);
+    },
+    onPointerDown: (e: ReactPointerEvent) => {
+      props.onPointerDown?.(e);
+      swallowClick.current = false;
+      cancelPress();
+      if (e.pointerType === "mouse" || !e.isPrimary) return;
+      if ((e.target as Element).closest?.("input,textarea,select,[contenteditable=''],[contenteditable='true']")) return;
+      const { clientX: x, clientY: y } = e;
+      press.current = {
+        x,
+        y,
+        timer: setTimeout(() => {
+          press.current = null;
+          swallowClick.current = true;
+          openAtPoint(x, y);
+        }, LONG_PRESS_MS),
+      };
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      props.onPointerMove?.(e);
+      const p = press.current;
+      if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > LONG_PRESS_SLOP) cancelPress();
+    },
+    onPointerUp: (e: ReactPointerEvent) => {
+      props.onPointerUp?.(e);
+      cancelPress();
+    },
+    onPointerCancel: (e: ReactPointerEvent) => {
+      props.onPointerCancel?.(e);
+      cancelPress();
+    },
+    onClickCapture: (e: ReactMouseEvent) => {
+      if (swallowClick.current) {
+        swallowClick.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      props.onClickCapture?.(e);
     },
   } as Record<string, unknown>);
 

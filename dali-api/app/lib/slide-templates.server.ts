@@ -2,6 +2,7 @@ import { z } from "zod";
 import * as Y from "yjs";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { canListWorkspace } from "~/drive/lib/page-templates.server";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { transactDeck } from "~/collab/deck-live.server";
@@ -19,7 +20,7 @@ export const createTemplateSchema = z.object({
   kind: z.enum(["Deck", "Slide"]),
   title: z.string().trim().min(1).max(120),
   pageId: z.string().min(1),
-  scope: z.enum(["lab", "project"]),
+  scope: z.enum(["lab", "project", "core"]),
   themeId: z.string().min(1).max(60),
   slides: z.array(z.unknown()).min(1).max(50),
 });
@@ -31,7 +32,7 @@ export interface SlideTemplateRow {
   title: string;
   themeId: string;
   slideCount: number;
-  scope: "lab" | "project";
+  scope: "lab" | "project" | "core";
   firstLayoutId: string | null;
   canDelete: boolean;
 }
@@ -43,6 +44,9 @@ async function pageScope(pageId: string) {
   return prisma.page.findUnique({ where: { id: pageId }, select: { workspaceType: true, workspaceId: true } });
 }
 
+const scopeOf = (workspaceType: WorkspaceType): SlideTemplateRow["scope"] =>
+  workspaceType === "Project" ? "project" : workspaceType === "Core" ? "core" : "lab";
+
 const firstLayout = (payload: unknown): string | null => {
   const clips = sanitizeClips(payload);
   return clips?.[0]?.layoutId ?? null;
@@ -53,24 +57,26 @@ export async function listSlideTemplates(
   userId: string,
   pageId: string,
   request?: Request,
-): Promise<TemplateResult<{ templates: SlideTemplateRow[]; canSaveToProject: boolean }>> {
+): Promise<TemplateResult<{ templates: SlideTemplateRow[]; canSaveToProject: boolean; canSaveToCore: boolean }>> {
   const access = await deckAccess(userId, pageId, request);
   if (!access.ok) return access;
   const page = await pageScope(pageId);
   const projectId = page?.workspaceType === "Project" ? page.workspaceId : null;
-  const result = await listForScopes(userId, projectId);
-  return { ok: true, ...result, canSaveToProject: projectId !== null && (await canListWorkspace(userId, "Project", projectId)) };
+  const result = await listForScopes(userId, projectId, page?.workspaceType === "Core");
+  return { ok: true, ...result, canSaveToProject: projectId !== null && (await canListWorkspace(userId, "Project", projectId)), canSaveToCore: page?.workspaceType === "Core" && (await canListWorkspace(userId, "Core", null)) };
 }
 
-/** Templates the viewer can use from a Drive scope: the lab's, plus one project's when given. */
-export async function listForScopes(userId: string, projectId: string | null) {
-  const [lab, project] = await Promise.all([
+/** Templates the viewer can use from a Drive scope: the lab's, plus one project's when given and Core's when asked and the viewer is Core. */
+export async function listForScopes(userId: string, projectId: string | null, includeCore = false) {
+  const [lab, project, coreScope] = await Promise.all([
     canListWorkspace(userId, "Lab", null),
     projectId ? canListWorkspace(userId, "Project", projectId) : Promise.resolve(false),
+    includeCore ? canListWorkspace(userId, "Core", null) : Promise.resolve(false),
   ]);
   const or: Array<{ workspaceType: WorkspaceType; workspaceId: string | null }> = [];
   if (lab) or.push({ workspaceType: "Lab", workspaceId: null });
   if (project && projectId) or.push({ workspaceType: "Project", workspaceId: projectId });
+  if (coreScope) or.push({ workspaceType: "Core", workspaceId: null });
   if (or.length === 0) return { templates: [] as SlideTemplateRow[] };
   const [rows, core] = await Promise.all([
     prisma.slideTemplate.findMany({ where: { OR: or }, orderBy: { title: "asc" } }),
@@ -84,7 +90,7 @@ export async function listForScopes(userId: string, projectId: string | null) {
         title: r.title,
         themeId: r.themeId,
         slideCount: r.slideCount,
-        scope: r.workspaceType === "Project" ? "project" : "lab",
+        scope: scopeOf(r.workspaceType),
         firstLayoutId: firstLayout(r.payload),
         canDelete: core || r.createdById === userId,
       }),
@@ -111,7 +117,7 @@ export async function getSlideTemplate(userId: string, id: string): Promise<Temp
       title: row.title,
       themeId: row.themeId,
       slideCount: row.slideCount,
-      scope: row.workspaceType === "Project" ? "project" : "lab",
+      scope: scopeOf(row.workspaceType),
       firstLayoutId: slides[0]?.layoutId ?? null,
       canDelete: core || row.createdById === userId,
       slides,
@@ -127,7 +133,10 @@ export async function createSlideTemplate(userId: string, input: CreateTemplateI
   const page = await pageScope(input.pageId);
   let workspaceType: WorkspaceType = "Lab";
   let workspaceId: string | null = null;
-  if (input.scope === "project") {
+  if (input.scope === "core") {
+    if (page?.workspaceType !== "Core") return fail(400, "This deck isn't in the Core drive.");
+    workspaceType = "Core";
+  } else if (input.scope === "project") {
     if (page?.workspaceType !== "Project" || !page.workspaceId) return fail(400, "This deck isn't in a project.");
     workspaceType = "Project";
     workspaceId = page.workspaceId;
@@ -139,27 +148,46 @@ export async function createSlideTemplate(userId: string, input: CreateTemplateI
   if (JSON.stringify(slides).length > MAX_PAYLOAD_BYTES) return fail(413, "That's too large to save as a template.");
   const existing = await prisma.slideTemplate.count({ where: { workspaceType, workspaceId } });
   if (existing >= MAX_TEMPLATES_PER_SCOPE) return fail(409, "There are too many templates here. Delete some first.");
-  const row = await prisma.slideTemplate.create({
-    data: {
-      kind: input.kind,
-      workspaceType,
-      workspaceId,
-      title: input.title,
-      themeId: input.themeId,
-      slideCount: slides.length,
-      payload: JSON.parse(JSON.stringify(slides)),
-      createdById: userId,
-    },
-    select: { id: true },
+  const row = await withEvents(async (db) => {
+    const created = await db.slideTemplate.create({
+      data: {
+        kind: input.kind,
+        workspaceType,
+        workspaceId,
+        title: input.title,
+        themeId: input.themeId,
+        slideCount: slides.length,
+        payload: JSON.parse(JSON.stringify(slides)),
+        createdById: userId,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "slide_template.created",
+      entityId: created.id,
+      actor: memberActor(userId),
+      data: { kind: input.kind, workspaceType, workspaceId },
+      request,
+    });
+    return created;
   });
   return { ok: true, id: row.id };
 }
 
-export async function deleteSlideTemplate(userId: string, id: string): Promise<TemplateResult> {
+export async function deleteSlideTemplate(userId: string, id: string, request?: Request): Promise<TemplateResult> {
   const row = await readableTemplate(userId, id);
   if (!row) return fail(404, "Template not found.");
   if (row.createdById !== userId && !(await isCore(userId))) return fail(403, "Only the person who saved a template or Core can delete it.");
-  await prisma.slideTemplate.delete({ where: { id } });
+  await withEvents(async (db) => {
+    await db.slideTemplate.delete({ where: { id } });
+    await emit(db, {
+      type: "slide_template.deleted",
+      entityId: id,
+      actor: memberActor(userId),
+      data: { workspaceType: row.workspaceType, workspaceId: row.workspaceId },
+      request,
+    });
+  });
   return { ok: true };
 }
 

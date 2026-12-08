@@ -7,18 +7,9 @@ import { parseJson } from "~/lib/validate";
 // import { provisionZoomMeeting, deprovisionZoomMeeting } from "~/lib/zoom.server"; // S2S Zoom not configured yet
 import { provisionInterviewMeet, deprovisionInterviewMeet, ensureInterviewMeetUrl } from "~/hiring/lib/interview-meet";
 import { sendLocationChangeEmails } from "~/hiring/lib/interview-emails";
-import { createRoomBooking } from "~/rooms/lib/rooms.server";
-import { releaseInterviewRoom } from "~/hiring/lib/scheduling";
+import { LocationChangeError, changeInterviewLocation } from "~/hiring/lib/interviews.server";
 
 const LocationSchema = z.object({ roomId: z.string().nullable() });
-
-class LocationChangeError extends Error {
-  status: number;
-  constructor(message: string, status: number) {
-    super(message);
-    this.status = status;
-  }
-}
 
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
@@ -55,56 +46,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   // Conflict check + update in one serializable transaction to prevent two
   // concurrent location changes from both passing the room-availability check.
   try {
-    const updated = await prisma.$transaction(async (tx) => {
-      if (roomId) {
-        const room = await tx.room.findUnique({
-          where: { id: roomId },
-          select: { id: true, archivedAt: true },
-        });
-        if (!room || room.archivedAt) {
-          throw new LocationChangeError("Room not found", 404);
-        }
-        const inCycle = await tx.interviewConfig.findFirst({
-          where: { applicationCycleId: interview.applicationCycleId, rooms: { some: { id: roomId } } },
-          select: { id: true },
-        });
-        if (!inCycle) {
-          throw new LocationChangeError("Room is not set up for this cycle", 400);
-        }
-      }
-
-      await releaseInterviewRoom(interview, tx);
-
-      let roomBookingId: string | null = null;
-      if (roomId) {
-        const assignment = await tx.interviewAssignment.findFirst({
-          where: { interviewId: interview.id, role: "InDomain", status: "Active" },
-          select: { cycleInterviewer: { select: { userId: true } } },
-        });
-        if (!assignment) {
-          throw new LocationChangeError("No active in-domain interviewer on this interview", 400);
-        }
-        const booked = await createRoomBooking(
-          {
-            roomId,
-            userId: assignment.cycleInterviewer.userId,
-            start: interview.startTime,
-            end: interview.endTime,
-            title: "Interview",
-            source: "Interview",
-            applicationCycleId: interview.applicationCycleId,
-          },
-          tx,
-        );
-        if (!booked.ok) throw new LocationChangeError(booked.error, booked.status);
-        roomBookingId = booked.value.id;
-      }
-
-      return tx.interview.update({
-        where: { id: interview.id },
-        data: { roomId, roomBookingId },
-      });
-    }, { isolationLevel: "Serializable" });
+    const updated = await changeInterviewLocation({ interview, roomId, actorId: auth.user.sub, request });
 
     // Provision or tear down the Google Meet link to match the new location,
     // then re-read so the response (and the location-change email) carry the

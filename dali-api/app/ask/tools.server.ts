@@ -48,7 +48,6 @@ export const ASK_SEARCH_CATEGORIES = [
   "education",
   "document",
   "form",
-  "guide",
   "helpArticle",
 ] as const satisfies readonly (SearchResultType & AskSourceKind)[];
 
@@ -198,6 +197,7 @@ const TOOLS = {
     status: (args) => (typeof args.slug === "string" && args.slug ? "Reading the help" : "Checking the help"),
     sources: (_args, a) => {
       if (!("url" in a) || !a.url) return [];
+      if (a.url.startsWith("/docs/")) return [{ kind: "page", title: str(a.title) ?? "Docs", url: a.url }];
       return [{ kind: "helpArticle", title: str(a.title) ?? "Help", url: a.url }, ...articleLinks(a.body)];
     },
   }),

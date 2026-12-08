@@ -18,12 +18,12 @@ export async function runManageTaskFiles(
   }
 
   if (input.action === "unlink") {
-    await unlinkTaskFile({ taskId: task.id, fileId: input.fileId });
+    await unlinkTaskFile({ taskId: task.id, fileId: input.fileId, actorId: callerId });
     return { ok: true };
   }
 
   try {
-    const { file } = await linkTaskFile({ taskId: task.id, fileId: input.fileId });
+    const { file } = await linkTaskFile({ taskId: task.id, fileId: input.fileId, actorId: callerId });
     return { ok: true, id: file.id, title: file.title, versionCount: file.versionCount };
   } catch (err) {
     if (err instanceof TaskFileError) {

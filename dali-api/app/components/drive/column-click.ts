@@ -15,8 +15,10 @@ export function clickIntent(input: {
   suppressed: boolean;
   /** The click came from a touch pointer. */
   touch?: boolean;
+  selecting?: boolean;
 }): ClickIntent {
   if (input.suppressed) return "ignore";
+  if (input.selecting) return "toggle";
   if (input.metaKey || input.ctrlKey) return "toggle";
   if (input.shiftKey && input.anchorInPool) return "range";
   return input.touch ? "open" : "select";

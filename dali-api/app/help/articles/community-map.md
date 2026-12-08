@@ -1,8 +1,9 @@
 ---
 title: Map, events, coffee chats and resume reviews
-summary: Find alumni and students on a map, go to and host alumni events, and ask for or answer anonymous coffee chat and resume review requests.
+summary: Find alumni and students on a map, go to and host alumni events, and ask for or answer coffee chat and resume review requests.
 keywords: [community, connect, alumni map, where alumni are, events, host an event, rsvp, add to calendar, nearby events, active today, coffee chat, resume review, open to, based in]
 paths: [/community, /coffee-chats/:id]
+questions: ["How do I put myself on the alumni map?","How do I ask for a coffee chat?","How do I host an alumni event?"]
 ---
 
 The map shows where DALI alumni and current students are, and the events they are hosting. It is open to current members and alumni.
@@ -103,28 +104,32 @@ When you turn on **Tell people nearby** for an event, people who live within 50 
 
 Alumni set what they are open to from the **I'm open to** button at the top right of the map. It shows what is on now, such as **Coffee chats**, or **Nothing yet**. Click it to open the switches **Coffee chats** and **Resume reviews**. Both are off until you turn them on. When a switch is on, other members and alumni see the matching **Coffee chat** or **Resume review** button on your profile.
 
-Resume review requests and coffee chat invites are anonymous until the other person says yes. Members can send both.
+Every request shows who sent it, with their name, class and current DALI role. Members can send both kinds.
 
 ### Send a coffee chat invite
 
 1. Open the profile of someone who has coffee chats turned on. A **Coffee chat** button shows in the header only for those people, and never on your own profile.
-2. Click it and read the prompt. The person gets a notification and an email, and sees your name only if they accept.
+2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
 3. Click **Send invite**.
 
-The button then reads **Coffee chat invite sent** and stays that way. The same waiting and declined rules as resume reviews apply.
+The button then reads **Coffee chat invite sent** and stays that way while the request is waiting. The same declined rules as resume reviews apply.
 
 ### Send a resume review request
 
 1. Open the profile of someone who has resume reviews turned on. A **Resume review** button shows in the header only for those people.
-2. Click it and read the prompt. The person gets a notification and an email, and sees your name only if they accept.
+2. Click it and read the prompt. The person gets a notification and an email with your name, class and role.
 3. Click **Send request**.
 
-The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you can't ask again for 30 days, and you are never told they declined, so it looks like a request that is still waiting.
+The button then reads **Resume review requested** and stays that way. You can't send another to the same person while one is waiting. If they decline, you are told, along with the reason when they gave one. You can't ask again for 30 days, and the button shows the date it opens again, such as "Another coffee chat can be requested on Jan 2." The other kind of request is not affected.
+
+### Requests between you
+
+On a member's profile, under the **Coffee chat** and **Resume review** buttons, **Requests between you** lists every request the two of you have sent each other, newest first. Each line shows the kind, the date and what happened, such as "Sent Dec 6, waiting", "Accepted Oct 12" or "Declined Dec 3", with the reason in quotes when one was given. The section is hidden when there are no requests.
 
 ### Answer a request
 
-A notification links to the request page, titled **Coffee chat** or **Resume review**. You see "Someone wants you to review their resume" (or "Someone wants to grab coffee with you" for a coffee chat). Click **Accept** or **Decline**.
+A notification, the Tasks card, the sender's profile and the request page (titled **Coffee chat** or **Resume review**) all show who is asking, with their name, class and role. Alumni who have a waiting request also see a pop-up the first time they open DALI OS after signing in. Click **Accept** or **Decline**. **Not now** in the pop-up leaves the request in Tasks.
 
-- If you accept, the sender is told and you both see each other's name. You get **View profile** and an **Email** link to arrange a time.
-- If you decline, the sender isn't told.
+- If you accept, you both get a notification, and you get an **Email** link to arrange a time.
+- If you decline, a box asks for an optional reason of up to 500 characters. The sender is told the request was declined, with your reason if you wrote one.
 - A request can only be answered once.

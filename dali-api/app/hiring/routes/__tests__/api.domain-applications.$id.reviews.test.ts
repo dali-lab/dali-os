@@ -1,11 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
 
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
@@ -54,6 +61,7 @@ beforeEach(() => {
   (mockPrisma as any).domainApplicationCycle = {
     findUnique: vi.fn().mockResolvedValue({ rubricVersionId: "drv-1" }),
   };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).applicationReview = {
     create: vi.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: "rev-1", ...data })),
   };
@@ -119,6 +127,15 @@ describe("POST /api/hiring/domain-applications/:id/reviews", () => {
       data: { domainApplicationId: DA_ID, cycleReviewerId: CYCLE_REVIEWER_ID },
     });
     expect(mockPrisma.domainLeadAssignment.findFirst).not.toHaveBeenCalled();
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+      {
+        type: "hiring.review.assigned",
+        entityId: "rev-1",
+        actor: { kind: "member", userId: USER_ID },
+        data: { cycleId: CYCLE_ID, domainApplicationId: DA_ID, cycleReviewerId: CYCLE_REVIEWER_ID, source: "manual" },
+        request: expect.any(Request),
+      },
+    ]);
   });
 
   it("allows a domain lead for the matching domain (201)", async () => {

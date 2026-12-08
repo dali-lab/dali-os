@@ -47,7 +47,9 @@ export async function pageLocations<R extends PlaceRow & { id: string }>(rows: R
         ? spaceLabel("mine", "My Drive")
         : r.workspaceType === "EducationOffering"
           ? spaceLabel("education", "Education")
-          : spaceLabel("lab", "General");
+          : r.workspaceType === "Core"
+            ? spaceLabel("core", "Core")
+            : spaceLabel("lab", "General");
     return [r.id, parent?.title ? `${space} › ${parent.title}` : space];
   });
   return new Map(located);

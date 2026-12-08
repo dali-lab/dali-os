@@ -15,7 +15,7 @@ const CASES: Case[] = [
   ["/admin/ai-usage", "/admin/insights/ai-usage", 301],
   ["/admin/activity", "/admin/insights/audit-log", 301],
   ["/admin/jobs/", "/admin/platform/jobs", 301],
-  ["/admin/infrastructure", "/admin/platform/infrastructure", 301],
+  ["/admin/platform/infrastructure?x=1", "/admin/infrastructure?x=1", 301],
   ["/admin/feature-flags", "/admin/platform/flags", 301],
   ["/admin/activities", "/admin/onboarding", 301],
   ["/admin/activities/abc123?tab=x", "/admin/onboarding/abc123?tab=x", 301],

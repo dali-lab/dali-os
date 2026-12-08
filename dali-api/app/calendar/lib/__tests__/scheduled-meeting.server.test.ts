@@ -1,6 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({
@@ -27,7 +32,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   deleteGoogleCalendarEvent: vi.fn(),
 }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
-vi.mock("~/drive/lib/page-move.server", () => ({ movePage: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -44,6 +49,7 @@ vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }
 vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn(async () => []) }));
 vi.mock("~/components/doc/schema/configs", () => ({ blocksToPlainText: vi.fn(() => "") }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
@@ -66,7 +72,7 @@ import {
   deleteGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { movePage } from "~/drive/lib/page-move.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
 import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
@@ -89,6 +95,7 @@ const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
@@ -225,6 +232,7 @@ describe("cancelScheduledMeeting", () => {
 
     expect(res).toEqual({ ok: false, error: "Only the organizer can cancel", status: 403 });
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
@@ -255,6 +263,12 @@ describe("cancelScheduledMeeting", () => {
       where: { id: "m1" },
       data: { status: "Cancelled" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.cancelled",
+      entityId: "m1",
+      actor: { kind: "member", userId: "core-9" },
+      data: { scope: "all" },
+    });
   });
 
   it("is idempotent — re-cancelling does not write or notify again", async () => {
@@ -271,6 +285,7 @@ describe("cancelScheduledMeeting", () => {
     expect(res).toEqual({ ok: true, alreadyCancelled: true });
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
     expect(mockNotify).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("scope=all deletes the Google event when externalEventId is set", async () => {
@@ -424,6 +439,12 @@ describe("cancelScheduledMeeting — Google ownership", () => {
 
     expect(exc.meetingException.upsert).toHaveBeenCalled();
     expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.cancelled",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "this" },
+    });
   });
 
   it("scope=following on a tracked meeting truncates the DALI rule but not the Google series", async () => {
@@ -435,6 +456,7 @@ describe("cancelScheduledMeeting — Google ownership", () => {
       expect.objectContaining({ data: { recurrenceRule: expect.stringContaining("UNTIL=") } }),
     );
     expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({ type: "meeting.cancelled", data: { scope: "following" } }));
   });
 
   it("scope=following on a created meeting still truncates the Google series", async () => {
@@ -534,20 +556,16 @@ describe("createScheduledMeeting — where a note is filed", () => {
 
     expect(filing).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", parentPageId: "folder-core", restricted: true }),
+      expect.objectContaining({ workspaceType: "Core", parentPageId: "folder-core" }),
     );
   });
 
-  it("falls back to the Lab root when Core has no drive yet", async () => {
+  it("files in the Core workspace, never the Lab, when Core has no folder yet", async () => {
     filing.mockResolvedValueOnce({ folderId: null, viaReceiver: false });
 
     await createScheduledMeeting({ ...base, isCoreMeeting: true });
 
-    // Deliberately the root, not the lab-wide Meeting notes folder: a Core note
-    // that lost its folder must not land on the communal shelf.
-    expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ parentPageId: null, restricted: false }),
-    );
+    expect(notebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: null }));
     expect(filing).toHaveBeenCalledTimes(1);
   });
 
@@ -656,7 +674,7 @@ describe("createScheduledMeeting — where a note is filed through receiver fold
 
     expect(resolve).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(notebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", parentPageId: "core-root", restricted: true }),
+      expect.objectContaining({ workspaceType: "Core", parentPageId: "core-root" }),
     );
   });
 
@@ -707,7 +725,7 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
 
     expect(resolve).toHaveBeenCalledWith({ processType: "Core", processId: "core", folderType: "Meetings" }, "org-1");
     expect(createNotebook).toHaveBeenCalledWith(
-      expect.objectContaining({ workspaceType: "Lab", workspaceId: null, parentPageId: "Core-core-recv" }),
+      expect.objectContaining({ workspaceType: "Core", workspaceId: null, parentPageId: "Core-core-recv" }),
     );
     expect(createdMeeting()).toMatchObject({ isCoreMeeting: true });
   });
@@ -721,7 +739,7 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
       notebook: { title: "Core sync", space: { kind: "core" } },
     });
 
-    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "Core-core-recv" }));
+    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "Core-core-recv" }));
     expect(createdMeeting()).toMatchObject({ isCoreMeeting: true, projectId: "proj-7" });
   });
 
@@ -801,14 +819,13 @@ describe("createScheduledMeeting — a new notebook files by the space it was st
       expect(createdMeeting()).toMatchObject({ isCoreMeeting: false, projectId: null });
     });
 
-    it("makes the meeting Core when the folder sits under the Core root", async () => {
-      findFolder(folderRow());
+    it("makes the meeting Core when the folder is in the Core workspace", async () => {
+      findFolder(folderRow({ workspaceType: "Core" }));
       mayEdit(true);
-      inScope("core");
 
       await createScheduledMeeting({ ...base, notebook: { title: "Sync", folderPageId: "f-1" } });
 
-      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "f-1" }));
+      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "f-1" }));
       expect(createdMeeting()).toMatchObject({ isCoreMeeting: true });
     });
 
@@ -867,6 +884,49 @@ describe("createScheduledMeeting — attendance roster", () => {
     });
     p.meetingAttendance.createMany.mockResolvedValue({});
     mockNotify.mockResolvedValue({ inApp: 2 });
+  });
+
+  it("emits created as the organizer, with its source", async () => {
+    await createScheduledMeeting({
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Quick sync",
+      durationMinutes: 30,
+      scope: { type: "UserList", participantUserIds: ["u2"] },
+      recurrenceRule: "FREQ=WEEKLY",
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.created",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { source: "manual", recurring: true, projectId: null },
+    });
+  });
+
+  it("emits a booking's meeting as the system, since the guest booked it", async () => {
+    await createScheduledMeeting({
+      source: "booking",
+      organizerId: "org-1",
+      organizerEmail: "org@dali.dartmouth.edu",
+      title: "Office hours",
+      durationMinutes: 30,
+      scope: { type: "None" },
+    });
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ actor: { kind: "system" }, data: expect.objectContaining({ source: "booking" }) }));
+  });
+
+  it("emits nothing when the meeting row cannot be written", async () => {
+    p.scheduledMeeting.create.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      createScheduledMeeting({
+        organizerId: "org-1",
+        organizerEmail: "org@dali.dartmouth.edu",
+        title: "x",
+        durationMinutes: 30,
+        scope: { type: "None" },
+      }),
+    ).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("fans out a roster for a plain meeting with guests (no note, no self check-in)", async () => {
@@ -1399,6 +1459,41 @@ describe("updateScheduledMeeting", () => {
       status: 403,
     });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits one updated event for a whole-meeting edit, in the same transaction as the writes", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    p.meetingAttendance.findMany.mockResolvedValue([{ userId: "org-1" }, { userId: "u2" }, { userId: "u3" }]);
+    const res = await updateScheduledMeeting("m1", "org-1", {
+      title: "New title",
+      durationMinutes: 45,
+      scope: { type: "UserList", participantUserIds: ["u2", "u3"] },
+      startTime: "2026-09-10T15:00:00.000Z",
+    });
+    expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "all", field: null },
+    });
+    expect(vi.mocked(prisma.$transaction)).toHaveBeenCalled();
+  });
+
+  it("emits nothing when the update write throws", async () => {
+    p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    p.meetingAttendance.findMany.mockResolvedValue([]);
+    p.scheduledMeeting.update.mockRejectedValueOnce(new Error("db down"));
+    await expect(
+      updateScheduledMeeting("m1", "org-1", {
+        title: "x",
+        durationMinutes: 30,
+        scope: { type: "None" },
+        startTime: "2026-09-10T15:00:00.000Z",
+      }),
+    ).rejects.toThrow("db down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses to edit a cancelled meeting", async () => {
@@ -1412,6 +1507,7 @@ describe("updateScheduledMeeting", () => {
 
     expect(res).toEqual({ ok: false, error: "This meeting has been cancelled", status: 400 });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("surfaces a Google failure without failing the edit", async () => {
@@ -1513,6 +1609,12 @@ describe("updateScheduledMeeting", () => {
     );
     // Must NOT update the master scheduledMeeting row's fields
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "this", field: null },
+    });
   });
 
   it("a participant who isn't the organizer or Core is 403'd", async () => {
@@ -1925,6 +2027,12 @@ describe("trackExternalEventAsMeeting", () => {
     const res = await trackExternalEventAsMeeting(input);
 
     expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.created",
+      entityId: "m-new",
+      actor: { kind: "member", userId: "core-1" },
+      data: { source: "tracked_external", recurring: true, projectId: null },
+    });
     const data = p.scheduledMeeting!.create.mock.calls[0][0].data;
     expect(data).toMatchObject({
       organizerId: "core-1",
@@ -2319,7 +2427,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   it("puts a Core meeting's new notebook in Core's folder by default", async () => {
     await createScheduledMeeting({ ...base, isCoreMeeting: true, notebook: { title: "Core sync" } });
 
-    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Lab", parentPageId: "folder-core" }));
+    expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ workspaceType: "Core", parentPageId: "folder-core" }));
   });
 
   it("puts a project meeting's new notebook in the project", async () => {
@@ -2333,7 +2441,7 @@ describe("createScheduledMeeting — filing the first note through a notebook ch
   it("never moves or links an existing notebook", async () => {
     await createScheduledMeeting({ ...base, notebook: { existingId: "nb-9" } });
 
-    expect(movePage).not.toHaveBeenCalled();
+    expect(moveItem).not.toHaveBeenCalled();
   });
 
   it("answers without declined links or moves", async () => {

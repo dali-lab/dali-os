@@ -42,7 +42,7 @@ export async function visibleLabDocFilter(viewerId: string): Promise<Prisma.Page
   const groupIds = await groupIdsForUser(viewerId);
   return {
     OR: [
-      { linkAccess: { in: ["LabMembers", "Public"] as LinkAccess[] } },
+      { linkAccess: { in: ["LabMembers", "Public", "Inherit"] as LinkAccess[] } },
       { createdById: viewerId },
       { shares: { some: { principalType: "User", principalId: viewerId } } },
       ...(groupIds.length

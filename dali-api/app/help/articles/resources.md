@@ -4,6 +4,7 @@ summary: Find your domain's hub, read or edit it, and change its title and cover
 flag: resources
 paths: [/resources, /resources/:pageId]
 keywords: [resources, hub, domain, guides, publish, draft, cover]
+questions: ["How do I find my domain's hub?","How do I change a hub's title and cover?","How do I add a hub?"]
 ---
 
 Resources gives each domain one page for its guides and resources.

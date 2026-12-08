@@ -46,16 +46,16 @@ describe("withViewer", () => {
   });
 
   it.each([
-    ["forbidden", -32003],
-    ["not_found", -32004],
-    ["invalid", -32602],
-    ["conflict", -32602],
-    ["incomplete", -32602],
-  ] as const)("surfaces an expense %s error with its own message and JSON-RPC code %i", async (code, rpc) => {
+    ["forbidden", -32003, 403],
+    ["not_found", -32004, 404],
+    ["invalid", -32602, 400],
+    ["conflict", -32602, 409],
+    ["incomplete", -32602, 400],
+  ] as const)("surfaces an expense %s error with its own message, JSON-RPC code %i and HTTP status %i", async (code, rpc, status) => {
     const err = await withViewer(ctx, async () => {
       throw new ExpenseError(code, "Original message.");
     }).catch((e) => e);
-    expect(mapToolError(err)).toEqual({ code: rpc, message: "Original message." });
+    expect(mapToolError(err)).toEqual({ code: rpc, status, message: "Original message." });
   });
 
   it("passes other errors through untouched", async () => {

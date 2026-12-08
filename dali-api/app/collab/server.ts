@@ -14,11 +14,7 @@ const WS_MAX_PAYLOAD_BYTES = 4_194_304; // 4 MB
 const WS_MAX_CONNECTIONS = 100;
 const WS_MAX_CONNECTIONS_PER_USER = 20;
 
-// On globalThis, not module state: Vite's dev-server SSR reload re-evaluates
-// this module, and a fresh `server` variable would start a second Hocuspocus
-// on the same port and crash the process with EADDRINUSE.
-const serverSlot = globalThis as { __daliCollabServer?: Server | null };
-let server: Server | null = serverSlot.__daliCollabServer ?? null;
+const live = globalThis as { __daliCollabServer?: Server };
 let connectionCount = 0;
 const userConnectionCounts = new Map<string, number>();
 
@@ -45,7 +41,7 @@ function drainAuthors(documentName: string): string[] {
 }
 
 export function startCollabServer() {
-  if (server) return server;
+  if (live.__daliCollabServer) return live.__daliCollabServer;
 
   const port = parseInt(getEnv().COLLAB_PORT ?? "3002", 10);
 
@@ -63,7 +59,7 @@ export function startCollabServer() {
     );
   }
 
-  server = serverSlot.__daliCollabServer = new Server({
+  const server = new Server({
     port,
     // Debounce writes — Hocuspocus buffers onChange calls and flushes
     // to onStoreDocument every `debounce` ms.
@@ -194,6 +190,8 @@ export function startCollabServer() {
 
   attachAgentPresence(server.hocuspocus);
 
+  live.__daliCollabServer = server;
+
   server.listen().catch((err: any) => {
     if (err?.code === "EADDRINUSE") {
       console.log(`[collab] Port ${port} already in use — collab server likely running from a previous load`);
@@ -206,5 +204,5 @@ export function startCollabServer() {
 }
 
 export function getCollabServer() {
-  return server;
+  return live.__daliCollabServer ?? null;
 }

@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
@@ -10,6 +16,7 @@ vi.mock("~/hiring/lib/interview-emails", () => ({ sendReassignmentEmails: vi.fn(
 vi.mock("~/hiring/lib/interview-meet", () => ({ syncInterviewMeetAttendees: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/interview-notifications", () => ({ notifyInterviewAssigned: vi.fn().mockResolvedValue(undefined) }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
@@ -108,6 +115,11 @@ describe("POST /api/hiring/interviews/:id/reassign", () => {
       role: "InDomain",
       status: "Active",
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, expect.objectContaining({
+      type: "hiring.interview.reassigned",
+      actor: { kind: "member", userId: expect.any(String) },
+      auditMetadata: expect.objectContaining({ oldAssignmentId: ASSIGNMENT_ID, newAssignmentId: "new-assignment" }),
+    }));
   });
 
   it("rejects another domain's interviewer for the in-domain seat", async () => {
@@ -153,7 +165,10 @@ describe("POST /api/hiring/interviews/:id/reassign", () => {
 
     expect(res.status).toBe(200);
     expect(tx.interviewAssignment.create.mock.calls[0][0].data).toMatchObject({ cycleInterviewerId: PM_FREE });
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].metadata).toMatchObject({ calendarOverride: availability });
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
+      type: "hiring.interview.reassigned",
+      auditMetadata: { calendarOverride: availability },
+    });
   });
 
   it("never seats someone on another interview at that time, even with an override", async () => {
@@ -170,7 +185,7 @@ describe("POST /api/hiring/interviews/:id/reassign", () => {
     const res = await reassign(PM_FREE, { override: true });
 
     expect(res.status).toBe(200);
-    expect(vi.mocked(logAuditEvent).mock.calls[0][0].metadata).not.toHaveProperty("calendarOverride");
+    expect(vi.mocked(emit).mock.calls[0]![1].auditMetadata).not.toHaveProperty("calendarOverride");
   });
 
   it("treats a round with no free-time data as unknown: blocked unless overridden", async () => {

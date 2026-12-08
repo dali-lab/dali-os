@@ -1,14 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { runDeleteTask, DeleteTaskError } from "~/mcp/tools/delete-task";
 
@@ -41,18 +44,22 @@ describe("delete_task", () => {
     expect(out).toEqual({ ok: true, taskId: "t1" });
   });
 
-  it("writes a task.delete audit event with the request", async () => {
+  it("emits task.deleted with the request and the title for the audit row", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.task.findUnique.mockResolvedValue({ id: "t1", title: "Ship it", projectId: "p1" });
-    mockPrisma.$transaction.mockResolvedValue([]);
+    mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(mockPrisma));
     const request = new Request("http://localhost/mcp");
     await runDeleteTask("u1", { taskId: "t1" }, { request });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "task.delete",
-      userId: "u1",
-      targetId: "t1",
-      metadata: { title: "Ship it", projectId: "p1" },
-      request,
-    });
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({
+        type: "task.deleted",
+        entityId: "t1",
+        actor: { kind: "member", userId: "u1" },
+        data: { projectId: "p1" },
+        auditMetadata: { title: "Ship it" },
+        request,
+      }),
+    );
   });
 });

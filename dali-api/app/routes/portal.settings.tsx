@@ -2,6 +2,7 @@ import { Form, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/portal.settings";
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
+import { updateProfileFields } from "~/members/lib/profile-update.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isValidTimezone } from "~/lib/timezone";
@@ -18,6 +19,7 @@ import {
   notificationAudience,
   saveNotificationSettings,
 } from "~/lib/notification-settings.server";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
@@ -79,20 +81,20 @@ export async function action({ request }: Route.ActionArgs) {
   const tzRaw = (form.get("timeZone") as string | null)?.trim() || null;
   const timeZone = tzRaw && isValidTimezone(tzRaw) ? tzRaw : null;
   const majors = splitList((form.get("major") as string | null) ?? "");
-  await prisma.user.update({
-    where: { id: auth.user.sub },
-    data: {
+  await updateProfileFields(
+    auth.user.sub,
+    {
       firstName,
       lastName,
-      pronouns: (form.get("pronouns") as string | null)?.trim() || null,
-      phoneNumber: (form.get("phoneNumber") as string | null)?.trim() || null,
+      pronouns: (form.get("pronouns") as string | null) ?? "",
+      phoneNumber: (form.get("phoneNumber") as string | null) ?? "",
       classYear,
       majors,
-      major: majors.length > 0 ? majors.join(", ") : null,
-      timeZone,
-      photoUrl: (form.get("photoUrl") as string | null)?.trim() || null,
+      timeZone: timeZone ?? "",
+      photoUrl: (form.get("photoUrl") as string | null) ?? "",
     },
-  });
+    { allowNetId: false, request },
+  );
   return { ok: true };
 }
 
@@ -102,8 +104,6 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
   const submitting = navigation.state === "submitting";
   const error = actionData && "error" in actionData ? actionData.error : null;
 
-  const inputClass =
-    "w-full";
   const labelClass = "os-field-label mb-1.5 block";
   const saveClass = buttonClasses("primary", "md", "self-start");
 
@@ -130,26 +130,22 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
               <label htmlFor="firstName" className={labelClass}>
                 First name
               </label>
-              <input
-                type="text"
+              <TextInput
                 id="firstName"
                 name="firstName"
                 required
                 defaultValue={me.firstName ?? ""}
-                className={inputClass}
               />
             </div>
             <div>
               <label htmlFor="lastName" className={labelClass}>
                 Last name
               </label>
-              <input
-                type="text"
+              <TextInput
                 id="lastName"
                 name="lastName"
                 required
                 defaultValue={me.lastName ?? ""}
-                className={inputClass}
               />
             </div>
           </div>
@@ -157,26 +153,23 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
             <label htmlFor="pronouns" className={labelClass}>
               Pronouns
             </label>
-            <input
-                type="text"
+            <TextInput
               id="pronouns"
               name="pronouns"
               placeholder="e.g. they/them"
               defaultValue={me.pronouns ?? ""}
-              className={inputClass}
             />
           </div>
           <div>
             <label htmlFor="phoneNumber" className={labelClass}>
               Phone number
             </label>
-            <input
+            <TextInput
               id="phoneNumber"
               name="phoneNumber"
               type="tel"
               placeholder="For interview scheduling"
               defaultValue={me.phoneNumber ?? ""}
-              className={inputClass}
             />
           </div>
           <div className="grid grid-cols-2 gap-4">
@@ -184,7 +177,7 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
               <label htmlFor="classYear" className={labelClass}>
                 Class year
               </label>
-              <input
+              <TextInput
                 id="classYear"
                 name="classYear"
                 type="number"
@@ -192,20 +185,17 @@ export default function PortalSettings({ actionData }: Route.ComponentProps) {
                 max={2100}
                 placeholder="e.g. 2027"
                 defaultValue={me.classYear ?? ""}
-                className={inputClass}
               />
             </div>
             <div>
               <label htmlFor="major" className={labelClass}>
                 Major
               </label>
-              <input
-                type="text"
+              <TextInput
                 id="major"
                 name="major"
                 placeholder="e.g. Computer Science"
                 defaultValue={me.majors.join(", ")}
-                className={inputClass}
               />
             </div>
           </div>

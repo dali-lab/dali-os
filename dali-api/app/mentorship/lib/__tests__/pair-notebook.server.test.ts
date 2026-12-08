@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -18,9 +24,11 @@ vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
   singletonSlot: vi.fn((processType: string, folderType: string) => ({ processType, folderType })),
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 vi.mock("~/collab/write", () => ({ replaceCollabDocContent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { createNotebookTab, ensureMeetingNotebook } from "~/lib/pages.server";
 import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -255,15 +263,16 @@ describe("archiveMentorNotePage", () => {
   it("trashes the page of a deleted note", async () => {
     await archiveMentorNotePage("tab1");
 
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: "tab1", archivedAt: null },
-      data: { archivedAt: expect.any(Date) },
-    });
+    expect(trashPage).toHaveBeenCalledWith({ pageId: "tab1", actorId: null, subtree: false });
   });
 
   it("does nothing for a note that never had a page", async () => {
     await archiveMentorNotePage(null);
 
-    expect(m.page.updateMany).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

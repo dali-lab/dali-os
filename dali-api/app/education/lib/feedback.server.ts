@@ -2,6 +2,8 @@ import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "./offering-events.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 
 // Session feedback + instructor exit surveys, built on the shared Forms
@@ -354,15 +356,13 @@ export async function setFormBinding(args: {
   slot: string;
   formId: string | null;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   if (args.slot !== SESSION_FEEDBACK_SLOT && args.slot !== INSTRUCTOR_EXIT_SLOT)
     return { error: "Unknown feedback slot", status: 400 };
-  if (!args.formId) {
-    await prisma.educationFormBinding.deleteMany({
-      where: { offeringId: args.offeringId, slot: args.slot },
-    });
-  } else {
-    const form = await prisma.form.findUnique({
+  let form: { id: string; published: boolean; publicToken: string | null } | null = null;
+  if (args.formId) {
+    form = await prisma.form.findUnique({
       where: { id: args.formId },
       select: { id: true, published: true, publicToken: true },
     });
@@ -372,19 +372,33 @@ export async function setFormBinding(args: {
         error: "Publish the form first — feedback links use its public token",
         status: 400,
       };
-    await prisma.educationFormBinding.upsert({
-      where: {
-        offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
-      },
-      create: {
-        offeringId: args.offeringId,
-        slot: args.slot,
-        formId: args.formId,
-        updatedById: args.actorId,
-      },
-      update: { formId: args.formId, updatedById: args.actorId },
-    });
   }
+  await withEventsTx(tx, async (db) => {
+    if (!args.formId) {
+      await db.educationFormBinding.deleteMany({
+        where: { offeringId: args.offeringId, slot: args.slot },
+      });
+    } else {
+      await db.educationFormBinding.upsert({
+        where: {
+          offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
+        },
+        create: {
+          offeringId: args.offeringId,
+          slot: args.slot,
+          formId: args.formId,
+          updatedById: args.actorId,
+        },
+        update: { formId: args.formId, updatedById: args.actorId },
+      });
+    }
+    await emitOfferingUpdated(db, {
+      offeringId: args.offeringId,
+      fields: [`formBinding:${args.slot}`],
+      actorId: args.actorId,
+      request: args.request,
+    });
+  });
   await logAuditEvent({
     action: "education.form-binding.set",
     userId: args.actorId,

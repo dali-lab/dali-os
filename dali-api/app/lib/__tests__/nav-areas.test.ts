@@ -246,11 +246,19 @@ describe("Admin area", () => {
     expect(visibleSubtabs(admin, { ...CORE, isAdmin: true }).map((t) => t.label)).toContain("Payroll");
   });
 
-  it("carries the attention counts on Messaging and Platform only", () => {
-    const admin = areasFor(REGROUP).find((a) => a.key === "admin")!;
+  it("carries the attention counts on Messaging, Platform and Infrastructure only", () => {
+    const admin = areasFor({ ...REGROUP, "infra-dashboard": true }).find((a) => a.key === "admin")!;
     const alerts = Object.fromEntries(admin.subtabs.map((t) => [t.label, t.alert]));
-    expect(alerts).toMatchObject({ Messaging: "messaging", Platform: "platform" });
-    expect(admin.subtabs.filter((t) => t.alert).map((t) => t.label)).toEqual(["Messaging", "Platform"]);
+    expect(alerts).toMatchObject({ Messaging: "messaging", Platform: "platform", Infrastructure: "infrastructure" });
+    expect(admin.subtabs.filter((t) => t.alert).map((t) => t.label)).toEqual(["Messaging", "Platform", "Infrastructure"]);
+  });
+
+  it("shows Infrastructure after Platform only while the infra-dashboard flag is on", () => {
+    const labels = (flags: Record<string, boolean>) =>
+      areasFor({ ...REGROUP, ...flags }).find((a) => a.key === "admin")!.subtabs.map((t) => t.label);
+    expect(labels({})).not.toContain("Infrastructure");
+    const on = labels({ "infra-dashboard": true });
+    expect(on.indexOf("Infrastructure")).toBe(on.indexOf("Platform") + 1);
   });
 
   it("lights the section's sub-tab on every tab page inside it", () => {
@@ -823,14 +831,20 @@ describe("education taskboard tab", () => {
     expect(tabsFor({}, NOBODY)).not.toContain("/education/taskboard");
   });
 
-  it("leaves the existing education tabs alone", () => {
+  it("puts Taskboard first, ahead of the Hub and the other education tabs", () => {
     expect(tabsFor({}, CORE)).toEqual([
+      "/education/taskboard",
       "/education",
       "/education/offerings",
       "/education/teaching",
       "/education/compliance",
-      "/education/taskboard",
     ]);
+  });
+
+  it("uses the same icon as the Core taskboard", () => {
+    const edu = areasFor({}).find((a) => a.key === "education")!;
+    const board = edu.subtabs.find((t) => t.href === "/education/taskboard");
+    expect(board?.icon).toBe(iconForHref("/core"));
   });
 });
 

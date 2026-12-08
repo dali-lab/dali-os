@@ -1,8 +1,9 @@
 import type { Route } from "./+types/api.alumni-game.quest";
 import { requireMemberSession } from "~/lib/auth";
+import { getUserRoles } from "~/lib/roles";
 import { isChoiceFieldKey, isQuestFieldKey } from "~/alumni/lib/quest";
 import { chooseQuest, confirmQuestEmail } from "~/alumni/lib/quest-choose.server";
-import { acceptQuest, answerQuest, skipQuest } from "~/alumni/lib/quest-chat.server";
+import { acceptQuest, answerQuest, importQuestJobs, skipQuest } from "~/alumni/lib/quest-chat.server";
 
 export async function action({ request }: Route.ActionArgs) {
   const session = await requireMemberSession(request);
@@ -11,6 +12,9 @@ export async function action({ request }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
   const userId = session.auth.user.sub;
+  if (!(await getUserRoles(userId, request)).isAlumni) {
+    return Response.json({ error: "Tim only has questions for alumni." }, { status: 403 });
+  }
 
   const body = (await request.json().catch(() => null)) as {
     intent?: unknown;
@@ -19,6 +23,7 @@ export async function action({ request }: Route.ActionArgs) {
     address?: unknown;
     code?: unknown;
     history?: unknown;
+    jobs?: unknown;
   } | null;
 
   if (body?.intent === "accept") {
@@ -40,8 +45,8 @@ export async function action({ request }: Route.ActionArgs) {
       history: body.history,
     });
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    const { ok, profile, percent, say, savedField, awaitingCode } = result;
-    return Response.json({ ok, profile, percent, say, savedField, awaitingCode });
+    const { ok, profile, percent, say, savedField, awaitingCode, rolesRound } = result;
+    return Response.json({ ok, profile, percent, say, savedField, awaitingCode, rolesRound });
   }
 
   if (body?.intent === "choose") {
@@ -53,6 +58,12 @@ export async function action({ request }: Route.ActionArgs) {
 
   if (body?.intent === "confirm-email") {
     const result = await confirmQuestEmail({ request, userId, address: body.address, code: body.code });
+    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    return Response.json(result);
+  }
+
+  if (body?.intent === "import-jobs") {
+    const result = await importQuestJobs(userId, body.jobs);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
     return Response.json(result);
   }

@@ -536,12 +536,12 @@ describe("I'm open to", () => {
     expect(pill().textContent).toBe(`I'm open to${summary}`);
   });
 
-  it("opens a panel with the anonymity note and a switch per option that saves", async () => {
+  it("opens a panel that says requests show their sender, with a switch per option that saves", async () => {
     const action = vi.fn(() => ({ ok: true }));
     await mount({}, { action });
     await click(pill());
     const panel = document.querySelector('[aria-label="I\'m open to"]')!;
-    expect(panel.textContent).toContain("Others can ask you for these from your profile. Requests stay anonymous until you say yes.");
+    expect(panel.textContent).toContain("Others can ask you for these from your profile. A request shows who sent it, and you can accept or decline it.");
     const switches = [...panel.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
     expect(switches).toHaveLength(2);
     expect(panel.textContent).toContain("Coffee chats");

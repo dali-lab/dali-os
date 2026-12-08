@@ -1,11 +1,16 @@
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import type { Level } from "~/generated/prisma/client";
 import type { McpCtx } from "../../registry";
 import { LEVELS, runSetDomainEligibility, runSetStaffingAssignment } from "../staffing";
 import { McpForbiddenError, McpNotFoundError, McpInvalidError, requireForAction } from "./errors";
-import { publishCycleChange } from "~/projects/lib/staffing-events.server";
+import {
+  addExternalMentor,
+  addStaffingBoardMember,
+  removeExternalMentor,
+  removeStaffingBoardMember,
+  setStaffingMentorRole,
+} from "~/projects/lib/staffing-roster.server";
 import {
   GATE_AUDIENCES,
   SLOTS,
@@ -153,7 +158,7 @@ async function runSlotAction(
     input.action === "set_slot_form"
       ? await setSlotBinding(cycleId, slot, input.formId!, callerId, { allowMove: input.allowMove === true })
       : input.action === "set_slot_published"
-        ? await setSlotPublished(cycleId, slot, input.published!)
+        ? await setSlotPublished(cycleId, slot, input.published!, callerId)
         : await setSlotGate(cycleId, slot, input.gateAudience ?? null, null, callerId);
   if (!result.ok) throw new McpInvalidError(result.error);
   const { movedFrom } = result as { movedFrom?: string };
@@ -214,24 +219,12 @@ export async function runManageStaffing(
 
   // ── set_mentor_role ──────────────────────────────────────────────────────────
   if (input.action === "set_mentor_role") {
-    await prisma.staffingMentorRole.upsert({
-      where: { staffingCycleId_userId: { staffingCycleId: cycleId, userId: input.userId! } },
-      update: { isMentor: input.isMentor! },
-      create: {
-        staffingCycleId: cycleId,
-        userId: input.userId!,
-        isMentor: input.isMentor!,
-        createdById: callerId,
-      },
+    await setStaffingMentorRole({
+      cycleId,
+      userId: input.userId!,
+      isMentor: input.isMentor!,
+      actorId: callerId,
     });
-    // Mirror api.staffing.mentor-role.ts — the board write is audit-logged.
-    await logAuditEvent({
-      action: "staffing.mentorRole.set",
-      userId: callerId,
-      targetId: input.userId!,
-      metadata: { cycleId: cycleId, isMentor: input.isMentor! },
-    });
-    await publishCycleChange(cycleId);
     return { ok: true };
   }
 
@@ -249,36 +242,20 @@ export async function runManageStaffing(
     });
     if (!domain) throw new McpNotFoundError("Domain not found.");
 
-    const em = await prisma.externalMentor.upsert({
-      where: {
-        staffingCycleId_projectId_userId_domainId: {
-          staffingCycleId: cycleId,
-          projectId: input.projectId!,
-          userId: input.userId!,
-          domainId: input.domainId!,
-        },
-      },
-      update: {},
-      create: {
-        staffingCycleId: cycleId,
-        projectId: input.projectId!,
-        domainId: input.domainId!,
-        userId: input.userId!,
-      },
+    const em = await addExternalMentor({
+      cycleId,
+      projectId: input.projectId!,
+      userId: input.userId!,
+      domainId: input.domainId!,
+      actorId: callerId,
     });
-    await publishCycleChange(cycleId);
     return { ok: true, id: em.id };
   }
 
   // ── remove_external_mentor ───────────────────────────────────────────────────
   if (input.action === "remove_external_mentor") {
-    const em = await prisma.externalMentor.findUnique({
-      where: { id: input.externalMentorId! },
-      select: { id: true },
-    });
-    if (!em) throw new McpNotFoundError("External mentor entry not found.");
-    await prisma.externalMentor.delete({ where: { id: em.id } });
-    await publishCycleChange(cycleId);
+    const { removed } = await removeExternalMentor({ id: input.externalMentorId!, actorId: callerId });
+    if (!removed) throw new McpNotFoundError("External mentor entry not found.");
     return { ok: true };
   }
 
@@ -291,20 +268,12 @@ export async function runManageStaffing(
       select: { id: true },
     });
     if (!user) throw new McpInvalidError("User is not a DALI member.");
-    await prisma.staffingBoardMember.upsert({
-      where: { userId_staffingCycleId: { userId: input.userId!, staffingCycleId: cycleId } },
-      update: {},
-      create: { userId: input.userId!, staffingCycleId: cycleId, addedById: callerId },
-    });
-    await publishCycleChange(cycleId);
+    await addStaffingBoardMember({ cycleId, userId: input.userId!, actorId: callerId });
     return { ok: true };
   }
 
   // ── remove_board_member ──────────────────────────────────────────────────────
   // (action === "remove_board_member")
-  await prisma.staffingBoardMember.deleteMany({
-    where: { userId: input.userId!, staffingCycleId: cycleId },
-  });
-  await publishCycleChange(cycleId);
+  await removeStaffingBoardMember({ cycleId, userId: input.userId!, actorId: callerId });
   return { ok: true };
 }

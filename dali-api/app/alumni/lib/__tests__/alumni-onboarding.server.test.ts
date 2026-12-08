@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ getUserRoles: (...a: unknown[]) => mockRoles(...a) }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: (...a: unknown[]) => mockFlag(...a) }));
 vi.mock("~/lib/auth", () => ({
@@ -15,6 +19,9 @@ vi.mock("~/alumni/lib/alumni-game.server", async (orig) => ({
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (v: string | null) => v) }));
 vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
+vi.mock("~/members/lib/legacy-roles.server", () => ({
+  loadRolesView: vi.fn(async () => ({ options: [], selected: [], fixed: [], coreLine: null, rows: [] })),
+}));
 
 import { mockedPrisma } from "~/test-utils/prisma";
 import { updateProfileFields } from "~/members/lib/profile-update.server";
@@ -27,10 +34,13 @@ import {
   markLabStepIfUnset,
   finishOnboarding,
   loadOnboarding,
+  loadWorthALook,
   saveAbout,
   saveBasedIn,
   saveStudy,
+  saveJob,
   saveWorkSlot,
+  confirmDetails,
 } from "../alumni-onboarding.server";
 import { openToPatch } from "~/members/lib/open-to";
 
@@ -38,6 +48,11 @@ const db = mockedPrisma();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  db.user.updateMany.mockResolvedValue({ count: 1 } as never);
+  db.workExperience.updateMany.mockResolvedValue({ count: 1 } as never);
+  db.user.findUnique.mockResolvedValue({ alumniConfirmedFields: [] } as never);
+  db.user.update.mockResolvedValue({} as never);
 });
 
 const mockRoles = vi.hoisted(() => vi.fn());
@@ -132,12 +147,12 @@ describe("step tracking", () => {
     expect(where.OR[1]).toEqual({ alumniOnboardingStep: { in: ["lab", "email"] } });
   });
 
-  it("choosing the form advances to email, and choosing the lab overwrites", async () => {
+  it("choosing the form advances to email, and choosing the lab never overwrites a form step", async () => {
     await choosePath("u1", "form");
     expect(db.user.updateMany.mock.calls[0]![0]!.data).toEqual({ alumniOnboardingStep: "email" });
     await choosePath("u1", "lab");
     expect(db.user.updateMany).toHaveBeenLastCalledWith({
-      where: { id: "u1", alumniOnboardedAt: null },
+      where: { id: "u1", alumniOnboardingStep: null, alumniOnboardedAt: null },
       data: { alumniOnboardingStep: "lab" },
     });
   });
@@ -165,7 +180,7 @@ describe("step tracking", () => {
 });
 
 describe("finishOnboarding", () => {
-  const choices = { coffeeChats: true, resumeReviews: true, partnerReferrals: false, mentoring: false, speaking: true };
+  const choices = { coffeeChats: true, resumeReviews: true, mentoring: false, speaking: true };
 
   it("writes through the shared updater and stamps the finish time once", async () => {
     await finishOnboarding("u1", choices);
@@ -174,6 +189,7 @@ describe("finishOnboarding", () => {
       where: { id: "u1", alumniOnboardedAt: null },
       data: { alumniOnboardedAt: expect.any(Date) },
     });
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { alumniConfirmedFields: { push: ["openTo"] } } });
   });
 
   it("does not stamp the finish time when the updater rejects", async () => {
@@ -184,67 +200,99 @@ describe("finishOnboarding", () => {
 });
 
 describe("saveAbout", () => {
-  it("hands the interests to the shared updater", async () => {
+  it("hands the interests to the shared updater and confirms what the form covered", async () => {
     const about = { funFact: "a", outsideOfWork: "b", askMeAbout: ["c"] };
     await saveAbout("u1", about);
     expect(updateProfileFields).toHaveBeenCalledWith("u1", about, { allowNetId: false });
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: {
+        alumniConfirmedFields: {
+          push: ["funFact", "outsideOfWork", "askMeAbout", "linkedinUrl", "personalSite", "birthday", "dietaryRestrictions"],
+        },
+      },
+    });
+  });
+
+  it("normalizes a LinkedIn link and expands a bare handle", async () => {
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], linkedinUrl: "linkedin.com/in/ada" });
+    expect(vi.mocked(updateProfileFields).mock.calls[0]![1]).toMatchObject({ linkedinUrl: "https://www.linkedin.com/in/ada/" });
+    await saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], linkedinUrl: "emmayu" });
+    expect(vi.mocked(updateProfileFields).mock.calls[1]![1]).toMatchObject({ linkedinUrl: "https://www.linkedin.com/in/emmayu/" });
+  });
+
+  it("rejects a link that is not a LinkedIn profile and saves nothing", async () => {
+    await expect(
+      saveAbout("u1", { funFact: "", outsideOfWork: "", askMeAbout: [], linkedinUrl: "https://example.com/ada" }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(updateProfileFields).not.toHaveBeenCalled();
   });
 });
 
-describe("saveWorkSlot", () => {
-  const base = { id: "", position: "Designer", company: "Spotify", year: "" };
+describe("saveJob", () => {
+  const base = { position: "Designer", company: "Spotify", current: true };
 
   it("rejects a missing role or company and an overlong one", async () => {
-    await expect(saveWorkSlot("u1", { ...base, slot: "now", position: " " })).rejects.toMatchObject({ status: 400 });
-    await expect(saveWorkSlot("u1", { ...base, slot: "now", company: "" })).rejects.toMatchObject({ status: 400 });
-    await expect(saveWorkSlot("u1", { ...base, slot: "now", company: "x".repeat(121) })).rejects.toMatchObject({
-      status: 400,
-    });
+    await expect(saveJob("u1", { ...base, position: " " })).rejects.toMatchObject({ status: 400 });
+    await expect(saveJob("u1", { ...base, company: "" })).rejects.toMatchObject({ status: 400 });
+    await expect(saveJob("u1", { ...base, company: "x".repeat(121) })).rejects.toMatchObject({ status: 400 });
     expect(db.workExperience.create).not.toHaveBeenCalled();
   });
 
-  it("adds a current job when there is none", async () => {
-    await saveWorkSlot("u1", { ...base, slot: "now" });
+  it("adds a current job with no start date, however it was typed", async () => {
+    await saveJob("u1", base);
     expect(db.workExperience.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ userId: "u1", company: "Spotify", position: "Designer" }),
+      data: { userId: "u1", company: "Spotify", position: "Designer", location: null, startDate: null, endDate: null },
     });
   });
 
-  it("edits the current job scoped to the owner", async () => {
-    await saveWorkSlot("u1", { ...base, slot: "now", id: "w1" });
-    expect(db.workExperience.updateMany).toHaveBeenCalledWith({
-      where: { id: "w1", userId: "u1", endDate: null },
-      data: { position: "Designer", company: "Spotify" },
-    });
-  });
-
-  it("needs a four digit year to add an earlier job", async () => {
-    await expect(saveWorkSlot("u1", { ...base, slot: "before" })).rejects.toMatchObject({ status: 400 });
-    await expect(saveWorkSlot("u1", { ...base, slot: "before", year: "23" })).rejects.toMatchObject({ status: 400 });
-    await saveWorkSlot("u1", { ...base, slot: "before", year: "2023" });
-    const date = new Date(Date.UTC(2023, 0, 1));
+  it("stores a past job's end year only, with no start", async () => {
+    await saveJob("u1", { ...base, current: false, endYear: "2023" });
     expect(db.workExperience.create).toHaveBeenCalledWith({
-      data: { userId: "u1", company: "Spotify", position: "Designer", startDate: date, endDate: date },
+      data: {
+        userId: "u1",
+        company: "Spotify",
+        position: "Designer",
+        location: null,
+        startDate: null,
+        endDate: new Date(Date.UTC(2023, 0, 1)),
+      },
     });
   });
 
-  it("moves an earlier job's end to the new year and pulls the start back with it", async () => {
+  it("needs a four digit year to add a past job", async () => {
+    await expect(saveJob("u1", { ...base, current: false })).rejects.toMatchObject({ status: 400 });
+    await expect(saveJob("u1", { ...base, current: false, endYear: "23" })).rejects.toMatchObject({ status: 400 });
+    await expect(saveJob("u1", { ...base, current: false, startYear: "2024", endYear: "2023" })).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("keeps an existing month when the year did not change, and scopes the edit to the owner", async () => {
     db.workExperience.findFirst.mockResolvedValue({
-      startDate: new Date(Date.UTC(2023, 5, 1)),
+      startDate: new Date(Date.UTC(2021, 5, 1)),
       endDate: new Date(Date.UTC(2023, 8, 1)),
     } as never);
-    await saveWorkSlot("u1", { ...base, slot: "before", id: "w2", year: "2022" });
-    const end = new Date(Date.UTC(2022, 8, 1));
+    await saveJob("u1", { ...base, id: "w2", current: false, startYear: "2021", endYear: "2023" });
     expect(db.workExperience.updateMany).toHaveBeenCalledWith({
       where: { id: "w2", userId: "u1" },
-      data: { position: "Designer", company: "Spotify", endDate: end, startDate: end },
+      data: expect.objectContaining({
+        startDate: new Date(Date.UTC(2021, 5, 1)),
+        endDate: new Date(Date.UTC(2023, 8, 1)),
+      }),
     });
   });
 
   it("refuses to edit a job that is not the member's", async () => {
     db.workExperience.findFirst.mockResolvedValue(null);
-    await expect(saveWorkSlot("u1", { ...base, slot: "before", id: "other" })).rejects.toMatchObject({ status: 400 });
+    await expect(saveJob("u1", { ...base, id: "other" })).rejects.toMatchObject({ status: 400 });
     expect(db.workExperience.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("saves the same row from Tim's slot as from the form", async () => {
+    await saveWorkSlot("u1", { slot: "before", id: "", position: "Designer", company: "Spotify", year: "2023" });
+    await saveJob("u1", { ...base, current: false, endYear: "2023" });
+    expect(db.workExperience.create.mock.calls[0]).toEqual(db.workExperience.create.mock.calls[1]);
   });
 });
 
@@ -277,12 +325,12 @@ describe("loadOnboarding", () => {
     openToCoffeeChats: true,
     openToResumeReviews: false,
     openToPortfolioReviews: true,
-    openToPartnerReferrals: false,
     openToMentoring: false,
     openToSpeaking: true,
+    alumniConfirmedFields: ["dietaryRestrictions"],
     workExperiences: [
-      { id: "w1", company: "Spotify", position: "Product designer", location: "New York", endDate: null },
-      { id: "w2", company: "Etsy", position: "Design intern", location: null, endDate: new Date(Date.UTC(2023, 7, 1)) },
+      { id: "w1", company: "Spotify", position: "Product designer", location: "New York", startDate: null, endDate: null },
+      { id: "w2", company: "Etsy", position: "Design intern", location: null, startDate: null, endDate: new Date(Date.UTC(2023, 7, 1)) },
     ],
     projectAssignments: [
       { project: { id: "p1", name: "Habitat Map" }, term: { id: "t1", sortKey: 1 }, domain: { displayName: "Development" } },
@@ -302,8 +350,11 @@ describe("loadOnboarding", () => {
       outsideOfWork: "",
       askMeAbout: ["Grad school"],
       dali: { projectCount: 1, termCount: 1, projectNames: ["Habitat Map"], rolesLine: "Development" },
-      now: { id: "w1", position: "Product designer", company: "Spotify", year: null },
-      before: { id: "w2", year: 2023 },
+      jobs: [
+        expect.objectContaining({ id: "w1", current: true, startYear: null, endYear: null }),
+        expect.objectContaining({ id: "w2", current: false, startYear: null, endYear: 2023 }),
+      ],
+      dietaryConfirmed: true,
       nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
       worthALook: {
         connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
@@ -312,21 +363,13 @@ describe("loadOnboarding", () => {
     });
   });
 
-  it("lists projects still on Legacy with their terms, and the roles that can be picked", async () => {
-    db.projectAssignment.findMany.mockResolvedValueOnce([
-      { project: { id: "p9", name: "Rauner Archive" }, term: { code: "20F", sortKey: 1 } },
-      { project: { id: "p9", name: "Rauner Archive" }, term: { code: "21W", sortKey: 2 } },
-    ] as never);
-    db.domain.findMany.mockResolvedValueOnce([
-      { id: "d1", displayName: "Design" },
-      { id: "d2", displayName: "Development" },
-    ] as never);
-    const data = await loadOnboarding("u1");
-    expect(data.legacyProjects).toEqual([{ projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"] }]);
-    expect(data.roleOptions).toEqual([
-      { id: "d1", label: "Design" },
-      { id: "d2", label: "Development" },
-    ]);
+  it("loads the same worth-a-look counts alone for Tim's wrap-up, with no alum block in the data", async () => {
+    expect(await loadWorthALook("u1")).toEqual({
+      connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
+      peers: { detail: "4 people who also worked on Habitat Map" },
+    });
+    db.user.count.mockResolvedValueOnce(31).mockResolvedValueOnce(4);
+    expect(await loadOnboarding("u1")).not.toHaveProperty("blockId");
   });
 
   it("leaves Legacy out of the roles line", async () => {
@@ -356,7 +399,6 @@ describe("loadOnboarding", () => {
     expect((await loadOnboarding("u1")).openTo).toEqual({
       coffeeChats: true,
       resumeReviews: true,
-      partnerReferrals: false,
       mentoring: false,
       speaking: true,
     });
@@ -374,28 +416,52 @@ describe("loadOnboarding", () => {
     expect(db.user.count).not.toHaveBeenCalled();
     expect(data.worthALook.connect).toEqual({ title: "Alumni near you", detail: "See who is around on Map" });
     expect(data.worthALook.peers.detail).toBe("Find people who worked on the same projects");
-    expect(data.now).toBeNull();
+    expect(data.jobs).toEqual([]);
     expect(data.nameTag.subtitle).toBeNull();
   });
 });
 
 describe("profile saves", () => {
-  it("saves the class year with the majors and minors lists", async () => {
+  it("saves the class year with the majors and minors lists and confirms them", async () => {
     await saveStudy("u1", { classYear: "2024", majors: ["CS"], minors: [] });
     expect(updateProfileFields).toHaveBeenCalledWith(
       "u1",
       { classYear: "2024", majors: ["CS"], minors: [] },
       { allowNetId: false },
     );
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { push: ["classYear", "majors", "minors"] } },
+    });
   });
 
-  it("passes the picked city through to the shared location save", async () => {
+  it("passes the picked city through to the shared location save and confirms it", async () => {
     await saveBasedIn("u1", { currentLocation: "Brooklyn, New York", currentLocationGeonameId: "5110302" });
     expect(updateProfileFields).toHaveBeenCalledWith(
       "u1",
       { currentLocation: "Brooklyn, New York", currentLocationGeonameId: "5110302" },
       { allowNetId: false },
     );
+    expect(db.user.update).toHaveBeenCalledWith({
+      where: { id: "u1" },
+      data: { alumniConfirmedFields: { push: ["currentLocation"] } },
+    });
+  });
+
+  it("does not confirm a based in typed as plain text with no city picked", async () => {
+    await saveBasedIn("u1", { currentLocation: "Brooklyn", currentLocationGeonameId: "" });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("confirms the details Continue shows, and the city only when it has a geoname", async () => {
+    db.user.findUniqueOrThrow.mockResolvedValue({ currentLocationGeonameId: null } as never);
+    await confirmDetails("u1");
+    const pushed = (db.user.update.mock.calls[0]![0].data as { alumniConfirmedFields: { push: string[] } }).alumniConfirmedFields.push;
+    expect(pushed).toEqual(["classYear", "majors", "minors", "hometown", "work", "pastWork", "history"]);
+    db.user.update.mockClear();
+    db.user.findUniqueOrThrow.mockResolvedValue({ currentLocationGeonameId: 5 } as never);
+    await confirmDetails("u1");
+    expect((db.user.update.mock.calls[0]![0].data as { alumniConfirmedFields: { push: string[] } }).alumniConfirmedFields.push).toContain("currentLocation");
   });
 
   it("saves links, birthday and dietary with the about step", async () => {
@@ -406,10 +472,13 @@ describe("profile saves", () => {
       linkedinUrl: "https://linkedin.com/in/ada",
       personalSite: "",
       birthday: "2001-06-05",
-      dietaryRestrictions: "Vegetarian",
+      dietaryRestrictions: "Vegetarian, Vegan",
     };
     await saveAbout("u1", about);
-    expect(updateProfileFields).toHaveBeenCalledWith("u1", about, { allowNetId: false });
+    expect(updateProfileFields).toHaveBeenCalledWith(
+      "u1",
+      { ...about, linkedinUrl: "https://www.linkedin.com/in/ada/" },
+      { allowNetId: false },
+    );
   });
-
 });

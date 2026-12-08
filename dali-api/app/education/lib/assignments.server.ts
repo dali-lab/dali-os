@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notifyNewAssignment, notifyGraded } from "./notifications.server";
 import type { SubmissionType } from "~/generated/prisma/client";
 
@@ -64,7 +64,8 @@ export async function createAssignment(args: {
   /** Optional point value (≥1). Null = complete/incomplete grading. */
   points?: number | null;
   actorId: string;
-}): Promise<MutationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<MutationResult> {
   const title = args.title.trim();
   if (!title) return { error: "Title is required", status: 400 };
   if (args.sessionId) {
@@ -75,23 +76,33 @@ export async function createAssignment(args: {
     if (!session || session.offeringId !== args.offeringId)
       return { error: "Session not found", status: 404 };
   }
-  const assignment = await prisma.educationAssignment.create({
-    data: {
-      // XOR: session-scoped assignments leave offeringId null.
-      offeringId: args.sessionId ? null : args.offeringId,
-      sessionId: args.sessionId ?? null,
-      title,
-      dueAt: args.dueAt,
-      submissionType: args.submissionType,
-      points: args.points ?? null,
-    },
-    select: { id: true },
-  });
-  // Reserve the instructions room up front so the builder can link straight
-  // into an editor; the CollabDocument row is created lazily on first edit.
-  await prisma.educationAssignment.update({
-    where: { id: assignment.id },
-    data: { instructionsDocId: `eduassignment:${assignment.id}:instructions` },
+  const assignment = await withEventsTx(tx, async (db) => {
+    const created = await db.educationAssignment.create({
+      data: {
+        // XOR: session-scoped assignments leave offeringId null.
+        offeringId: args.sessionId ? null : args.offeringId,
+        sessionId: args.sessionId ?? null,
+        title,
+        dueAt: args.dueAt,
+        submissionType: args.submissionType,
+        points: args.points ?? null,
+      },
+      select: { id: true },
+    });
+    // Reserve the instructions room up front so the builder can link straight
+    // into an editor; the CollabDocument row is created lazily on first edit.
+    await db.educationAssignment.update({
+      where: { id: created.id },
+      data: { instructionsDocId: `eduassignment:${created.id}:instructions` },
+    });
+    await emit(db, {
+      type: "education.assignment.created",
+      entityId: created.id,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId, sessionId: args.sessionId ?? null },
+      request: args.request,
+    });
+    return created;
   });
   // New work shouldn't sit buried in a tab — tell every enrolled student.
   await notifyNewAssignment({
@@ -105,12 +116,6 @@ export async function createAssignment(args: {
       error: err instanceof Error ? err.message : String(err),
     });
   });
-  await logAuditEvent({
-    action: "education.assignment.create",
-    userId: args.actorId,
-    targetId: assignment.id,
-    metadata: { offeringId: args.offeringId },
-  });
   return { ok: true, id: assignment.id };
 }
 
@@ -123,20 +128,24 @@ export async function updateAssignment(args: {
   /** Optional point value (≥1). Null = complete/incomplete grading. */
   points?: number | null;
   actorId: string;
-}): Promise<MutationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<MutationResult> {
   const owner = await offeringIdForAssignment(args.assignmentId);
   if (owner !== args.offeringId) return { error: "Assignment not found", status: 404 };
   const title = args.title.trim();
   if (!title) return { error: "Title is required", status: 400 };
-  await prisma.educationAssignment.update({
-    where: { id: args.assignmentId },
-    data: { title, dueAt: args.dueAt, submissionType: args.submissionType, points: args.points ?? null },
-  });
-  await logAuditEvent({
-    action: "education.assignment.update",
-    userId: args.actorId,
-    targetId: args.assignmentId,
-    metadata: { offeringId: args.offeringId },
+  await withEventsTx(tx, async (db) => {
+    await db.educationAssignment.update({
+      where: { id: args.assignmentId },
+      data: { title, dueAt: args.dueAt, submissionType: args.submissionType, points: args.points ?? null },
+    });
+    await emit(db, {
+      type: "education.assignment.updated",
+      entityId: args.assignmentId,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId },
+      request: args.request,
+    });
   });
   return { ok: true, id: args.assignmentId };
 }
@@ -145,7 +154,8 @@ export async function deleteAssignment(args: {
   assignmentId: string;
   offeringId: string;
   actorId: string;
-}): Promise<MutationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<MutationResult> {
   const owner = await offeringIdForAssignment(args.assignmentId);
   if (owner !== args.offeringId) return { error: "Assignment not found", status: 404 };
   const submissions = await prisma.educationSubmission.count({
@@ -153,12 +163,15 @@ export async function deleteAssignment(args: {
   });
   if (submissions > 0)
     return { error: "Students have submitted — this assignment can't be deleted", status: 400 };
-  await prisma.educationAssignment.delete({ where: { id: args.assignmentId } });
-  await logAuditEvent({
-    action: "education.assignment.delete",
-    userId: args.actorId,
-    targetId: args.assignmentId,
-    metadata: { offeringId: args.offeringId },
+  await withEventsTx(tx, async (db) => {
+    await db.educationAssignment.delete({ where: { id: args.assignmentId } });
+    await emit(db, {
+      type: "education.assignment.deleted",
+      entityId: args.assignmentId,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId },
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -225,7 +238,8 @@ export async function submitAssignment(args: {
   textContent: string;
   files: { key: string; name: string }[];
   link?: string;
-}): Promise<MutationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<MutationResult> {
   const owner = await offeringIdForAssignment(args.assignmentId);
   if (owner !== args.offeringId) return { error: "Assignment not found", status: 404 };
   const assignment = await prisma.educationAssignment.findUnique({
@@ -289,36 +303,40 @@ export async function submitAssignment(args: {
       return { error: "Unknown submission type", status: 400 };
   }
 
-  await prisma.educationSubmission.upsert({
-    where: {
-      assignmentId_studentId: {
+  await withEventsTx(tx, async (db) => {
+    const row = await db.educationSubmission.upsert({
+      where: {
+        assignmentId_studentId: {
+          assignmentId: args.assignmentId,
+          studentId: args.studentId,
+        },
+      },
+      create: {
         assignmentId: args.assignmentId,
         studentId: args.studentId,
+        educationApplicationId: args.applicationId,
+        textContent: upsertData.textContent ?? null,
+        files: upsertData.files ?? [],
+        link: upsertData.link ?? null,
+        contentDocId: upsertData.contentDocId ?? null,
+        submittedAt: upsertData.submittedAt,
       },
-    },
-    create: {
-      assignmentId: args.assignmentId,
-      studentId: args.studentId,
-      educationApplicationId: args.applicationId,
-      textContent: upsertData.textContent ?? null,
-      files: upsertData.files ?? [],
-      link: upsertData.link ?? null,
-      contentDocId: upsertData.contentDocId ?? null,
-      submittedAt: upsertData.submittedAt,
-    },
-    update: {
-      ...("textContent" in upsertData ? { textContent: upsertData.textContent ?? null } : {}),
-      ...("files" in upsertData ? { files: upsertData.files } : {}),
-      ...("link" in upsertData ? { link: upsertData.link ?? null } : {}),
-      ...("contentDocId" in upsertData ? { contentDocId: upsertData.contentDocId ?? null } : {}),
-      submittedAt: upsertData.submittedAt,
-    },
-  });
-  await logAuditEvent({
-    action: "education.submission.submit",
-    userId: args.studentId,
-    targetId: args.assignmentId,
-    metadata: { offeringId: args.offeringId },
+      update: {
+        ...("textContent" in upsertData ? { textContent: upsertData.textContent ?? null } : {}),
+        ...("files" in upsertData ? { files: upsertData.files } : {}),
+        ...("link" in upsertData ? { link: upsertData.link ?? null } : {}),
+        ...("contentDocId" in upsertData ? { contentDocId: upsertData.contentDocId ?? null } : {}),
+        submittedAt: upsertData.submittedAt,
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "education.submission.submitted",
+      entityId: row.id,
+      actor: memberActor(args.studentId),
+      data: { offeringId: args.offeringId, assignmentId: args.assignmentId },
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -383,7 +401,8 @@ export async function gradeSubmission(args: {
   /** Numeric score (0..points). Only persisted when the assignment has a points value. */
   score?: number | null;
   actorId: string;
-}): Promise<MutationResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<MutationResult> {
   const submission = await prisma.educationSubmission.findUnique({
     where: { id: args.submissionId },
     select: {
@@ -400,19 +419,22 @@ export async function gradeSubmission(args: {
   // score is only stored when the assignment carries a points value.
   const scoreValue =
     submission.assignment.points != null && args.score != null ? args.score : null;
-  await prisma.educationSubmission.update({
-    where: { id: args.submissionId },
-    data: {
-      grade: args.grade.trim() || null,
-      gradedAt: new Date(),
-      score: scoreValue,
-    },
-  });
-  await logAuditEvent({
-    action: "education.submission.grade",
-    userId: args.actorId,
-    targetId: args.submissionId,
-    metadata: { offeringId: args.offeringId },
+  await withEventsTx(tx, async (db) => {
+    await db.educationSubmission.update({
+      where: { id: args.submissionId },
+      data: {
+        grade: args.grade.trim() || null,
+        gradedAt: new Date(),
+        score: scoreValue,
+      },
+    });
+    await emit(db, {
+      type: "education.submission.graded",
+      entityId: args.submissionId,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId, assignmentId: submission.assignmentId, studentId: submission.studentId },
+      request: args.request,
+    });
   });
   await notifyGraded({
     studentId: submission.studentId,

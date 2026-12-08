@@ -3,6 +3,7 @@
 
 import type { OnboardingLabSubmissionStatus } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { notify } from "~/lib/notify.server";
 import { decodeCursor, keysetAfter, keysetPage } from "~/lib/pagination";
@@ -129,7 +130,13 @@ export async function resetMyWork(viewer: JourneyViewer, journeyId: string, modu
 }
 
 /** Sends the work to the journey's mentors. The server re-runs the checks, so a learner can't skip them. */
-export async function submitMyWork(viewer: JourneyViewer, journeyId: string, moduleId: string): Promise<JourneyResult> {
+export async function submitMyWork(
+  viewer: JourneyViewer,
+  journeyId: string,
+  moduleId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult> {
   const lab = await publishedStudio(journeyId, moduleId, viewer.id);
   if (!lab) return fail(404, "Lab not found.");
   if (!needsMentor(lab.studio)) return fail(400, "This lab doesn't need a review.");
@@ -140,24 +147,33 @@ export async function submitMyWork(viewer: JourneyViewer, journeyId: string, mod
   if (!readyForReview(evaluateCriteria(lab.studio, mine.work, mine.selfChecks, {}, "in-progress"))) {
     return fail(400, "Finish the automatic checks and self-checks first.");
   }
-  await prisma.onboardingLabSubmission.update({
-    where: { id: row.id },
-    data: { status: "Submitted", submittedAt: new Date(), reviewerId: null, reviewedAt: null },
-  });
-
   const learner = await prisma.user.findUnique({ where: { id: viewer.id }, select: { firstName: true, lastName: true } });
   const mentors = lab.collaborators.map((c) => c.userId).filter((id) => id !== viewer.id);
-  if (mentors.length) {
-    await notify({
-      eventType: "journey.lab_submitted",
-      createdByUserId: viewer.id,
-      message: {
-        vars: { personName: learner ? fullName(learner) : "A learner", itemDetail: `${lab.studio.title} · ${journeyTitle(lab.journey)}` },
-        link: `/journeys/reviews?submission=${row.id}`,
-      },
-      recipients: mentors.map((userId) => ({ userId })),
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingLabSubmission.update({
+      where: { id: row.id },
+      data: { status: "Submitted", submittedAt: new Date(), reviewerId: null, reviewedAt: null },
     });
-  }
+    await emit(db, {
+      type: "journey.lab.submitted",
+      entityId: row.id,
+      actor: memberActor(viewer.id),
+      data: { journeyId, moduleId },
+      request,
+    });
+    afterCommit(() => {
+      if (!mentors.length) return;
+      void notify({
+        eventType: "journey.lab_submitted",
+        createdByUserId: viewer.id,
+        message: {
+          vars: { personName: learner ? fullName(learner) : "A learner", itemDetail: `${lab.studio.title} · ${journeyTitle(lab.journey)}` },
+          link: `/journeys/reviews?submission=${row.id}`,
+        },
+        recipients: mentors.map((userId) => ({ userId })),
+      }).catch((err) => console.error(`lab submission ${row.id}: notify failed`, err));
+    });
+  });
   return { ok: true };
 }
 
@@ -327,6 +343,8 @@ export async function reviewSubmission(
   viewer: JourneyViewer,
   submissionId: string,
   review: { mentorChecks: Record<string, boolean>; note: string; decision: "approved" | "changes-requested" },
+  request?: Request,
+  tx?: EventTx,
 ): Promise<JourneyResult> {
   const row = await prisma.onboardingLabSubmission.findUnique({
     where: { id: submissionId },
@@ -348,27 +366,37 @@ export async function reviewSubmission(
   if (review.decision === "approved" && !mentorIds.every((id) => mentorChecks[id])) return fail(400, "Tick every review item to approve.");
   if (review.decision === "changes-requested" && !note) return fail(400, "Say what to change in the feedback.");
 
-  await prisma.onboardingLabSubmission.update({
-    where: { id: submissionId },
-    data: {
-      status: review.decision === "approved" ? "Approved" : "ChangesRequested",
-      mentorChecks: asJson(mentorChecks),
-      mentorNote: note || null,
-      reviewerId: viewer.id,
-      reviewedAt: new Date(),
-    },
-  });
-
   const reviewer = await prisma.user.findUnique({ where: { id: viewer.id }, select: { firstName: true, lastName: true } });
-  await notify({
-    eventType: "journey.lab_reviewed",
-    createdByUserId: viewer.id,
-    message: {
-      copyKey: review.decision === "approved" ? "journey.lab_approved" : "journey.lab_changes",
-      vars: { personName: reviewer ? fullName(reviewer) : "A mentor", itemDetail: note || lab.studio.title },
-      link: `${modulePath(lab.domain.slug, row.journeyId, row.moduleId)}?view=lab`,
-    },
-    recipients: [{ userId: row.userId }],
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingLabSubmission.update({
+      where: { id: submissionId },
+      data: {
+        status: review.decision === "approved" ? "Approved" : "ChangesRequested",
+        mentorChecks: asJson(mentorChecks),
+        mentorNote: note || null,
+        reviewerId: viewer.id,
+        reviewedAt: new Date(),
+      },
+    });
+    await emit(db, {
+      type: "journey.lab.reviewed",
+      entityId: submissionId,
+      actor: memberActor(viewer.id),
+      data: { journeyId: row.journeyId, moduleId: row.moduleId, learnerId: row.userId, decision: review.decision },
+      request,
+    });
+    afterCommit(() => {
+      void notify({
+        eventType: "journey.lab_reviewed",
+        createdByUserId: viewer.id,
+        message: {
+          copyKey: review.decision === "approved" ? "journey.lab_approved" : "journey.lab_changes",
+          vars: { personName: reviewer ? fullName(reviewer) : "A mentor", itemDetail: note || lab.studio.title },
+          link: `${modulePath(lab.domain.slug, row.journeyId, row.moduleId)}?view=lab`,
+        },
+        recipients: [{ userId: row.userId }],
+      }).catch((err) => console.error(`lab submission ${submissionId}: notify failed`, err));
+    });
   });
   return { ok: true };
 }

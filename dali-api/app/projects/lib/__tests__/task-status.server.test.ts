@@ -4,6 +4,11 @@ vi.mock("~/lib/db.server");
 vi.mock("../github-task-sync", () => ({ closeIssueForTask: vi.fn().mockResolvedValue(undefined), syncIssueForTask: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../task-notifications.server", () => ({ notifyTaskStatusChanged: vi.fn().mockResolvedValue(undefined) }));
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("../task-sprint.server", async (orig) => ({
   ...(await orig<typeof import("../task-sprint.server")>()),
   loadBoardSprintContext: vi.fn().mockResolvedValue(null),
@@ -13,6 +18,7 @@ import { prisma } from "~/lib/db.server";
 import { loadBoardSprintContext } from "../task-sprint.server";
 import { ms, sprintContext } from "./helpers/sprint-context";
 import { closeIssueForTask, syncIssueForTask } from "../github-task-sync";
+import { emit } from "~/lib/events/emit.server";
 import { notifyTaskStatusChanged } from "../task-notifications.server";
 import { moveTask, TaskMoveError } from "../task-status.server";
 
@@ -42,7 +48,7 @@ beforeEach(() => {
   db.task.findUnique.mockResolvedValue(taskRow());
   db.task.findFirst.mockResolvedValue({ position: 4 });
   db.task.update.mockResolvedValue({});
-  db.$transaction = vi.fn().mockResolvedValue([]);
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   db.taskAssignee.createMany.mockResolvedValue({ count: 1 });
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
 });
@@ -126,6 +132,106 @@ describe("moveTask", () => {
       moveTask({ taskId: "t1", actorId: "u1", status: "Done", orderedIds: ["a", "t1"] }),
     ).rejects.toBeInstanceOf(TaskMoveError);
     expect(db.task.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveTask events", () => {
+  it("emits task.status.changed with from, to and the project, attributed to the mover", async () => {
+    const request = new Request("http://x");
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Done", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "task.status.changed",
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { from: "Todo", to: "Done", projectId: "p1" },
+      request,
+    });
+  });
+
+  it("emits nothing for a reorder within a column", async () => {
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Todo", position: 0 });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("writes and emits in one transaction", async () => {
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Done" });
+    expect(db.$transaction).toHaveBeenCalledOnce();
+  });
+
+  it("joins a caller's transaction instead of opening one", async () => {
+    const tx = { task: { update: vi.fn().mockResolvedValue({}) }, taskAssignee: { createMany: vi.fn() } };
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Done" }, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.task.update).toHaveBeenCalledOnce();
+    expect(db.task.update).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "task.status.changed" }));
+  });
+
+  it("skips the emit, notify and GitHub sync when the write fails", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ githubIssueNumber: 7 }));
+    db.task.update.mockRejectedValue(new Error("write failed"));
+    await expect(moveTask({ taskId: "t1", actorId: "u1", status: "Done" })).rejects.toThrow("write failed");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyTaskStatusChanged).not.toHaveBeenCalled();
+    expect(closeIssueForTask).not.toHaveBeenCalled();
+  });
+
+  it("holds notify and GitHub sync until the transaction commits", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ githubIssueNumber: 7 }));
+    let seenDuringTx: number[] = [];
+    db.$transaction = vi.fn(async (fn: (tx: unknown) => Promise<unknown>) => {
+      const out = await fn(db);
+      seenDuringTx = [vi.mocked(notifyTaskStatusChanged).mock.calls.length, vi.mocked(closeIssueForTask).mock.calls.length];
+      return out;
+    });
+    await moveTask({ taskId: "t1", actorId: "u1", status: "Done" });
+    expect(seenDuringTx).toEqual([0, 0]);
+    expect(notifyTaskStatusChanged).toHaveBeenCalledOnce();
+    expect(closeIssueForTask).toHaveBeenCalledOnce();
+  });
+});
+
+describe("moveTask without a member actor", () => {
+  beforeEach(() => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+  });
+
+  it("emits as the system, assigns nobody and notifies with no actor", async () => {
+    const out = await moveTask({ taskId: "t1", actorId: null, status: "InProgress" });
+    expect(out.autoAssignedUserId).toBeNull();
+    expect(db.taskAssignee.createMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "task.status.changed",
+      entityId: "t1",
+      actor: { kind: "system" },
+      data: { from: "Todo", to: "InProgress", projectId: "p1" },
+      request: undefined,
+    });
+    expect(notifyTaskStatusChanged).toHaveBeenCalledWith("t1", null, "InProgress");
+  });
+
+  it("skips notify and GitHub sync when quiet, still emitting", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ githubIssueNumber: 5 }));
+    await moveTask({ taskId: "t1", actorId: null, status: "Done", quiet: true });
+    expect(emit).toHaveBeenCalledOnce();
+    expect(notifyTaskStatusChanged).not.toHaveBeenCalled();
+    expect(closeIssueForTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("moveTask auto-assign event", () => {
+  it("emits task.assignees.changed before the status event when the mover is auto-assigned", async () => {
+    db.task.findUnique.mockResolvedValue(taskRow({ assignees: [] }));
+    await moveTask({ taskId: "t1", actorId: "u1", status: "InProgress" });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "task.assignees.changed",
+      "task.status.changed",
+    ]);
+    expect(vi.mocked(emit).mock.calls[0]![1]).toMatchObject({
+      entityId: "t1",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: "p1", added: ["u1"], removed: [] },
+    });
   });
 });
 

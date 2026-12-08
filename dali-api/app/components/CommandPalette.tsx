@@ -15,10 +15,10 @@ import {
   GraduationCap,
   Settings,
   HelpCircle,
+  Code2,
   UserCircle,
   FileText,
   FileQuestion,
-  BookOpen,
   ClipboardCheck,
   Mail,
   FileSignature,
@@ -56,6 +56,7 @@ import type { NavCluster } from "~/lib/cluster-nav";
 import { HOME_NAV_ITEM, pinnedNavItems, ROOM_BOOKING_NAV_ITEM, visibleAreas, visibleSubtabs, type RoleFlags } from "~/lib/nav-areas";
 import type { PortalNavItem } from "~/lib/portal-nav";
 import type { FeatureFlagMap } from "~/lib/feature-flags";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type CommandPaletteRoles = RoleFlags;
 
@@ -123,8 +124,8 @@ export const TYPE_META: Record<SearchResultType, { icon: LucideIcon; section: st
   confidentialityAgreement: { icon: FileSignature, section: "Hiring library" },
   cycle: { icon: CalendarRange, section: "Hiring cycles" },
   partnerApplication: { icon: Handshake, section: "Partner applications" },
-  guide: { icon: BookOpen, section: "Guides" },
   helpArticle: { icon: HelpCircle, section: "Help" },
+  devDoc: { icon: Code2, section: "Developer docs" },
   resources: { icon: Library, section: "Resources" },
 };
 
@@ -150,7 +151,6 @@ const SECTION_ORDER = [
   "Hiring cycles",
   "Partner applications",
   "Resources",
-  "Guides",
   "Help",
 ];
 
@@ -506,30 +506,30 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
       onClose={onClose}
       labelledBy="command-palette-title"
       initialFocusRef={inputRef}
-      className="fixed inset-0 z-50 flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-os-overlay pb-4 pt-[12vh] max-md:pt-[12dvh] px-[max(1rem,env(safe-area-inset-left))] overflow-y-auto"
       containerClassName="rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)] max-w-xl w-full overflow-hidden"
     >
       <h2 id="command-palette-title" className="sr-only">
         Search and commands
       </h2>
 
-      <div className="flex items-center gap-2.5 border-b border-border px-4">
+      <div className="flex items-center gap-2.5 border-b border-border px-4 py-3.5 text-sm text-foreground">
         <Search className="w-4 h-4 text-muted-foreground shrink-0" aria-hidden />
-        <input
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Search people, projects, docs… or run a command"
-          className="flex-1 bg-transparent py-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+          className="flex-1"
           aria-label="Search and commands"
           autoComplete="off"
           spellCheck={false}
         />
       </div>
 
-      <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-2">
+      <div ref={listRef} className="max-h-[60vh] overflow-y-auto py-2 max-md:max-h-[50dvh]">
         {flatItems.length === 0 ? (
           isSearching ? (
             <div

@@ -58,8 +58,9 @@ vi.mock("~/wallet/lib/wallet-apple.server", () => ({ walletAppleConfigured: vi.f
 vi.mock("~/wallet/lib/wallet-google.server", () => ({ walletGoogleConfigured: vi.fn(() => false) }));
 vi.mock("~/lib/timezone", () => ({ isValidTimezone: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
+vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(async () => null) }));
 vi.mock("~/members/lib/coffee-chat.server", () => ({
-  hasOutgoingCoffeeChat: vi.fn(async () => false),
+  loadRequestsBetween: vi.fn(async () => ({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] })),
   sendCoffeeChatInvite: vi.fn(),
 }));
 vi.mock("~/education/lib/engagement.server", () => ({
@@ -76,6 +77,7 @@ import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
+import { myCeStatus } from "~/education/lib/ce-credits.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
@@ -199,6 +201,23 @@ describe("loadProfilePage", () => {
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
   });
 
+  it("leaves CE outstanding for a staffed member who has a credit but no reflection", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    prisma.projectAssignment.findFirst.mockResolvedValue({ id: "pa1" });
+    vi.mocked(myCeStatus).mockResolvedValue({ credits: 1, compliant: false, reflection: null } as never);
+    const data = await run();
+    expect(myCeStatus).toHaveBeenCalledWith("u2", "t1");
+    expect(data.compliance?.ce).toEqual({ termCode: "26F", credits: 1, compliant: false, reflected: false });
+  });
+
+  it("marks CE met once the reflection is in", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    prisma.projectAssignment.findFirst.mockResolvedValue({ id: "pa1" });
+    vi.mocked(myCeStatus).mockResolvedValue({ credits: 1, compliant: true, reflection: { id: "r1" } } as never);
+    const data = await run();
+    expect(data.compliance?.ce).toEqual({ termCode: "26F", credits: 1, compliant: true, reflected: true });
+  });
+
   it("shows the mentorship panel to a lab mentor who is not Core", async () => {
     vi.mocked(isLabMentor).mockResolvedValue(true);
     const data = await run();
@@ -213,8 +232,21 @@ describe("loadProfilePage", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
     expect(data.mentorshipPanel).toBeNull();
-    expect(data.coffeeChatSent).toBe(false);
+    expect(data.requests).toEqual({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] });
     expect(data.compliance).not.toBeNull();
+  });
+
+  it("loads the requests between viewer and member, but not on the viewer's own profile", async () => {
+    const { loadRequestsBetween } = await import("~/members/lib/coffee-chat.server");
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u2" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    vi.mocked(loadRequestsBetween).mockClear();
+    await run("u2");
+    expect(vi.mocked(loadRequestsBetween)).toHaveBeenCalledTimes(1);
+    vi.mocked(loadRequestsBetween).mockClear();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    await run("u1");
+    expect(vi.mocked(loadRequestsBetween)).not.toHaveBeenCalled();
   });
 
   it("lets an admin edit someone else's profile", async () => {

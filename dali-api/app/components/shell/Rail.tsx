@@ -30,6 +30,7 @@ import type { UpcomingMeeting } from '~/calendar/lib/upcoming-meetings.server'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { FavoritePage } from '~/lib/user-pages.server'
 import type { OpenTabRequest } from '~/lib/desktop-tabs'
+import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
@@ -362,7 +363,7 @@ export function Rail({
             {!compact && (
               <>
                 <span className="whitespace-nowrap">Search</span>
-                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey">
+                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
                   ⌘K
                 </kbd>
               </>
@@ -479,7 +480,7 @@ export function Rail({
                       top: areaMenuRect.top,
                       left: areaMenuRect.left,
                       width: areaMenuRect.width,
-                      maxHeight: `calc(100vh - ${Math.round(areaMenuRect.top) + 16}px)`,
+                      maxHeight: `calc(100dvh - ${Math.round(areaMenuRect.top) + 16}px)`,
                     }}
                     className={cn('fixed z-40 overflow-y-auto motion-safe:animate-area-menu', osMenuClass)}
                   >
@@ -546,7 +547,7 @@ export function Rail({
                       <button
                         key={t.href}
                         type="button"
-                        {...tabClickProps({ url: t.href, label: t.label })}
+                        {...pixelEnterProps(tabClickProps({ url: t.href, label: t.label }), t.href)}
                         aria-current={active ? 'page' : undefined}
                         aria-label={compact ? t.label : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}

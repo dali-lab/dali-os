@@ -54,7 +54,7 @@ export function MeetingStrip({
   return (
     <div
       data-testid="meeting-strip"
-      className="flex h-[60px] shrink-0 items-center justify-between gap-3 border-b border-os-container bg-os-card px-5"
+      className="flex min-h-[60px] shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-os-container bg-os-card px-4 py-2 md:h-[60px] md:flex-nowrap md:px-5 md:py-0"
     >
       <div className="flex min-w-0 items-center gap-3">
         <AreaTile areaKey="calendar" size={32} icon={CalendarDays} />
@@ -65,7 +65,7 @@ export function MeetingStrip({
           </span>
         </div>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
+      <div data-testid="meeting-strip-actions" className="flex w-full flex-wrap items-center gap-2 md:w-auto md:shrink-0">
         {noteHref && (
           <Link to={noteHref} className={secondary}>
             <FileText className={actionIcon} />

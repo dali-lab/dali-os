@@ -49,6 +49,7 @@ import {
   type MemberRow,
   type MemberStatus,
 } from "~/members/components/MembersTable";
+import { TextInput } from "~/components/ui/TextInput";
 export const meta: Route.MetaFunction = () => [{ title: "Directory · People · DALI OS" }];
 
 
@@ -237,6 +238,7 @@ export async function action({ request }: Route.ActionArgs) {
         ...Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f, text(f)])),
       },
       auth.user.sub,
+      { request },
     );
     return redirect(`/members/${id}`);
   } catch (err) {
@@ -449,14 +451,7 @@ function CreateField({
         {label}
         {required && <span className="text-destructive"> *</span>}
       </span>
-      <input
-        name={name}
-        type={type}
-        required={required}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-      />
+      <TextInput name={name} type={type} required={required} autoFocus={autoFocus} placeholder={placeholder} />
     </label>
   );
 }

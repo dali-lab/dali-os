@@ -77,7 +77,7 @@ export async function action({
 
   if (intent === "rename") {
     const name = String(formData.get("name") ?? "").trim();
-    const result = await renameCertificateTemplate({ id, name });
+    const result = await renameCertificateTemplate({ id, name, actorId: auth.user.sub, request });
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
     }

@@ -1,7 +1,7 @@
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { randomUUID } from "node:crypto";
-import { isPrivateAddress } from "~/lib/pdf/render-guard.server";
+import { isPrivateAddress } from "~/lib/net-guard.server";
 import { putObject } from "~/lib/s3.server";
 import { pinnedFetch } from "~/lib/safe-fetch.server";
 

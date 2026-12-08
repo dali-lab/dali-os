@@ -2,7 +2,7 @@ import { redirect } from 'react-router'
 import type { Route } from './+types/rubrics.$id'
 import { prisma } from '~/lib/db.server'
 import { requireCoreOrDomainLead } from "~/lib/auth";
-import { logAuditEvent } from '~/lib/audit'
+import { createRubricVersion } from '~/hiring/lib/rubrics.server'
 import { redirectToLogin } from '~/lib/login-next'
 import { getCollabToken } from "~/lib/collab-token.server";
 import { RubricDetail } from '~/hiring/components/RubricDetail'
@@ -47,28 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const criteriaJson = formData.get('criteria') as string
     const criteria = JSON.parse(criteriaJson || '[]')
 
-    const lastVersion = await prisma.rubricVersion.findFirst({
-      where: { rubricId: params.id },
-      orderBy: { versionNumber: 'desc' },
-    })
-    const versionNumber = (lastVersion?.versionNumber ?? 0) + 1
-
-    const created = await prisma.rubricVersion.create({
-      data: {
-        rubricId: params.id,
-        versionNumber,
-        criteria,
-        createdById: user.id,
-      },
-    })
-
-    await logAuditEvent({
-      action: 'rubric.version.create',
-      userId: user.id,
-      targetId: created.id,
-      metadata: { rubricId: params.id, versionNumber, criteriaCount: Array.isArray(criteria) ? criteria.length : 0 },
-      request,
-    })
+    await createRubricVersion({ rubricId: params.id, criteria, actorId: user.id, request })
 
     return redirect(`/hiring/rubrics/${params.id}`)
   }

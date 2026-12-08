@@ -178,6 +178,14 @@ export const prisma = {
   },
   auditLog: {
     create: vi.fn(),
+    createMany: vi.fn(),
+  },
+  event: {
+    create: vi.fn(),
+    createMany: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    aggregate: vi.fn().mockResolvedValue({ _max: { position: null } }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   // Confidentiality gate reads the generalized signing tables. Default to a
   // bound + signed state so the ~30 gated hiring loaders keep passing.
@@ -371,6 +379,7 @@ export const prisma = {
     upsert: vi.fn(),
   },
   projectAssignment: {
+    count: vi.fn().mockResolvedValue(0),
     findMany: vi.fn().mockResolvedValue([]),
     findFirst: vi.fn(),
     findUnique: vi.fn(),
@@ -393,6 +402,15 @@ export const prisma = {
     update: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
+    count: vi.fn(),
+  },
+  epicDependency: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
+  },
+  userStoryDependency: {
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
   },
   userStory: {
     findUnique: vi.fn(),
@@ -401,6 +419,7 @@ export const prisma = {
     update: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
+    count: vi.fn(),
   },
   task: {
     findMany: vi.fn().mockResolvedValue([]),
@@ -482,6 +501,7 @@ export const prisma = {
   },
   projectFileVersion: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
   },
   collabDocument: {
@@ -508,10 +528,6 @@ export const prisma = {
     findMany: vi.fn().mockResolvedValue([]),
     upsert: vi.fn().mockResolvedValue({}),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
-  },
-  pageDoc: {
-    findUnique: vi.fn(),
-    findMany: vi.fn().mockResolvedValue([]),
   },
   taskFileLink: {
     createMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -856,6 +872,16 @@ export const prisma = {
     deleteMany: vi.fn(),
     count: vi.fn().mockResolvedValue(0),
     groupBy: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+  },
+  cEReflection: {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+  },
+  cETermOverride: {
+    findMany: vi.fn().mockResolvedValue([]),
+    upsert: vi.fn(),
+    deleteMany: vi.fn(),
   },
   projectTerm: {
     findMany: vi.fn().mockResolvedValue([]),
@@ -943,6 +969,7 @@ export const prisma = {
   },
   workExperience: {
     findFirst: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn(),
     create: vi.fn(),
     count: vi.fn(),
@@ -964,6 +991,37 @@ export const prisma = {
     create: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+  },
+  serviceAccount: {
+    findUnique: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
+  apiKey: {
+    findUnique: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+  },
+  webhookSubscription: {
+    findUnique: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    count: vi.fn().mockResolvedValue(0),
+    create: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+    delete: vi.fn(),
+  },
+  webhookDelivery: {
+    findUnique: vi.fn(),
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
     update: vi.fn(),
     updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),

@@ -4,6 +4,7 @@ summary: Present a deck, use the presenter view with notes, follow along with so
 flag: slides-live
 paths: [/slides/:pageId, /slides/:pageId/present, /slides/:pageId/presenter]
 keywords: [slides, present, presenter, follow, notes, build, bullets, animation]
+questions: ["How do I present a deck?","How do I use the presenter view with notes?","How do I follow along with someone who is presenting?"]
 ---
 
 You can present a slide deck from the browser and let everyone who has the deck open follow along on their own screen.

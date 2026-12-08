@@ -3,6 +3,7 @@ title: Using the partner portal
 summary: What partners see in the portal, including the home page, applications, the statement of work, contracts, meetings, projects, documents, invoices and settings.
 paths: [/partner, /partner/apply, /partner/applications/:id, /partner/projects/:id, /partner/documents, /partner/settings]
 keywords: [partner, portal, partner home, waiting on you, statement of work, SOW, approve, contract, sign, invoice, documents, survey, showcase, teammates, wrapped up, another term]
+questions: ["What do partners see on their home page?","How does a partner pitch a project?","How does a partner approve the statement of work?"]
 ---
 
 The partner portal is where an organization works with the DALI Lab after pitching a project. Email stays the main way the DALI team reaches partners. The portal shows what was sent and covers the few things email cannot do, such as approving a statement of work, signing a contract, answering the project survey and opening shared files.

@@ -3,6 +3,7 @@ title: Ask DALI
 summary: Ask a question in plain language and get a short answer with links to the docs, meetings, tasks and help pages it came from.
 flag: ask-dali
 keywords: [ask, ai, assistant, question, answer, search, shortcut, cmd j, citations, sources, start over]
+questions: ["What can Ask DALI do and not do?","How many questions can I ask each day?","How do I see where an answer came from?"]
 ---
 
 Ask DALI answers questions in plain language. It looks through DALI docs, meetings, tasks, people, projects and these help articles, then writes a short answer with a link to each source. Use it for things like "What am I on the hook for this week?", "What did we decide in my last meeting?" or "How do I request a room for an event?".
@@ -19,7 +20,7 @@ Ask DALI opens as a panel beside the page, so you can keep working. In the deskt
 
 ## Ask a question
 
-Type in the box at the bottom and press Enter. Use Shift and Enter for a new line. On a blank panel you can also select one of the example questions under **Try asking**.
+Type in the box at the bottom and press Enter. Use Shift and Enter for a new line. On a blank panel you can also select one of the starter questions. When you are on a help article or a page a help article covers, the panel shows **Reading** and that article's name, offers questions about it, and answers with that article in mind. Elsewhere it offers questions that fit your role under **Try asking**.
 
 While it works, you see short steps like "Searching", "Reading a meeting" or "Checking your tasks". Select **Stop** to cancel an answer in progress.
 

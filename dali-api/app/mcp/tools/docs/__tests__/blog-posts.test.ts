@@ -17,6 +17,8 @@ vi.mock("~/blog/lib/blog-post.server", async (orig) => {
     findBlogPost: vi.fn(),
     publishBlogPost: vi.fn(),
     unpublishBlogPost: vi.fn(),
+    createBlogPost: vi.fn(),
+    updateBlogPostDetails: vi.fn(),
   };
 });
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
@@ -31,7 +33,13 @@ vi.mock("../../editable-page", () => ({ MAX_MARKDOWN_LENGTH: 300_000 }));
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
 import { storiesAccess } from "~/lib/stories.server";
-import { findBlogPost, publishBlogPost, unpublishBlogPost } from "~/blog/lib/blog-post.server";
+import {
+  createBlogPost,
+  findBlogPost,
+  publishBlogPost,
+  unpublishBlogPost,
+  updateBlogPostDetails,
+} from "~/blog/lib/blog-post.server";
 import { blocksToMarkdown, markdownToBlocks } from "~/collab/blocknote-server";
 import { replaceCollabDocContent } from "~/collab/write";
 import {
@@ -98,7 +106,7 @@ describe("the Stories gate", () => {
       runManageBlogPost("me", { action: "create", title: "Hello" }),
     ).rejects.toMatchObject({ status: 403 });
     expect(db.blogPost.findMany).not.toHaveBeenCalled();
-    expect(db.blogPost.create).not.toHaveBeenCalled();
+    expect(createBlogPost).not.toHaveBeenCalled();
   });
 });
 
@@ -174,7 +182,7 @@ describe("read_blog_post", () => {
 
 describe("manage_blog_post", () => {
   it("create makes the caller's draft and writes the body through the collab room", async () => {
-    db.blogPost.create.mockResolvedValue({ id: "new" });
+    vi.mocked(createBlogPost).mockResolvedValue({ id: "new" });
     const res = await runManageBlogPost("me", {
       action: "create",
       title: "  My   post ",
@@ -182,9 +190,11 @@ describe("manage_blog_post", () => {
       isPublic: true,
       markdown: "Hi",
     });
-    expect(db.blogPost.create).toHaveBeenCalledWith({
-      data: { title: "My post", summary: null, visibility: "Public", authorId: "me" },
-      select: { id: true },
+    expect(createBlogPost).toHaveBeenCalledWith({
+      title: "My post",
+      summary: null,
+      visibility: "Public",
+      authorId: "me",
     });
     expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:new:body", BLOCKS, "me");
     expect(markdownToBlocks).toHaveBeenCalledWith("Hi", { inlineRefs: true });
@@ -196,7 +206,7 @@ describe("manage_blog_post", () => {
       { id: "b", type: "paragraph", props: {}, content: [{ type: "mention", props: { id: "u9", label: "Ghost" } }], children: [] },
     ] as any);
     db.user.findMany.mockResolvedValue([]);
-    db.blogPost.create.mockResolvedValue({ id: "new" });
+    vi.mocked(createBlogPost).mockResolvedValue({ id: "new" });
     const res = await runManageBlogPost("me", { action: "create", title: "T", markdown: "[@Ghost](/members/u9)" });
     expect(replaceCollabDocContent).toHaveBeenCalledWith(
       "blogPost:new:body",
@@ -213,7 +223,7 @@ describe("manage_blog_post", () => {
   it("create needs a title", async () => {
     await expect(runManageBlogPost("me", { action: "create" })).rejects.toMatchObject({ status: 400 });
     await expect(runManageBlogPost("me", { action: "create", title: "  " })).rejects.toMatchObject({ status: 400 });
-    expect(db.blogPost.create).not.toHaveBeenCalled();
+    expect(createBlogPost).not.toHaveBeenCalled();
   });
 
   it("bad Markdown changes nothing", async () => {
@@ -222,7 +232,7 @@ describe("manage_blog_post", () => {
     await expect(
       runManageBlogPost("me", { action: "update", postId: "p1", title: "New", markdown: "x" }),
     ).rejects.toMatchObject({ status: 400 });
-    expect(db.blogPost.update).not.toHaveBeenCalled();
+    expect(updateBlogPostDetails).not.toHaveBeenCalled();
     expect(replaceCollabDocContent).not.toHaveBeenCalled();
   });
 
@@ -231,13 +241,13 @@ describe("manage_blog_post", () => {
     await expect(
       runManageBlogPost("me", { action: "update", postId: "p1", title: "Mine now" }),
     ).rejects.toMatchObject({ status: 403 });
-    expect(db.blogPost.update).not.toHaveBeenCalled();
+    expect(updateBlogPostDetails).not.toHaveBeenCalled();
   });
 
   it("update saves details and replaces the body", async () => {
     found();
     await runManageBlogPost("me", { action: "update", postId: "p1", title: "New", markdown: "Hi" });
-    expect(db.blogPost.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { title: "New" } });
+    expect(updateBlogPostDetails).toHaveBeenCalledWith("p1", { title: "New" }, "me");
     expect(replaceCollabDocContent).toHaveBeenCalledWith("blogPost:p1:body", BLOCKS, "me");
   });
 
@@ -246,11 +256,11 @@ describe("manage_blog_post", () => {
     await expect(
       runManageBlogPost("me", { action: "update", postId: "p1", isPublic: true }),
     ).rejects.toMatchObject({ status: 400 });
-    expect(db.blogPost.update).not.toHaveBeenCalled();
+    expect(updateBlogPostDetails).not.toHaveBeenCalled();
 
     found({ submittedAt: new Date() }, { canApprove: true });
     await runManageBlogPost("me", { action: "update", postId: "p1", isPublic: true });
-    expect(db.blogPost.update).toHaveBeenCalledWith({ where: { id: "p1" }, data: { visibility: "Public" } });
+    expect(updateBlogPostDetails).toHaveBeenCalledWith("p1", { visibility: "Public" }, "me");
   });
 
   it("publish reports where the post landed", async () => {
@@ -267,7 +277,7 @@ describe("manage_blog_post", () => {
   it("unpublish returns the post to a draft", async () => {
     found({ publishedAt: new Date() });
     const res = await runManageBlogPost("me", { action: "unpublish", postId: "p1" });
-    expect(unpublishBlogPost).toHaveBeenCalledWith("p1");
+    expect(unpublishBlogPost).toHaveBeenCalledWith("p1", "me");
     expect(res).toEqual({ id: "p1", status: "draft" });
   });
 });

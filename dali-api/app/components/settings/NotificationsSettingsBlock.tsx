@@ -42,6 +42,8 @@ const AREA_ORDER = [
   "Education",
   "Onboarding",
   "Partners",
+  "Developer",
+  "Infrastructure",
 ] as const;
 
 export const DIGEST_VALUES = ["Instant", "Daily", "Weekly", "Off"] as const;
@@ -129,8 +131,18 @@ const CHANNEL_HEADERS: { channel: Channel; label: string }[] = [
   { channel: "email", label: "Email" },
 ];
 
-const MEMBER_COLS = "grid grid-cols-[minmax(0,1fr)_64px_64px_64px_160px] items-center gap-2";
-const OUTSIDE_COLS = "grid grid-cols-[minmax(0,1fr)_64px_160px] items-center gap-2";
+const MEMBER_COLS = "md:grid md:grid-cols-[minmax(0,1fr)_64px_64px_64px_160px] md:items-center md:gap-2";
+const OUTSIDE_COLS = "md:grid md:grid-cols-[minmax(0,1fr)_64px_160px] md:items-center md:gap-2";
+const ROW_STACK = "max-md:flex max-md:flex-wrap max-md:items-center max-md:gap-x-5 max-md:gap-y-2.5";
+const CELL = "flex justify-center max-md:items-center max-md:gap-2";
+
+function PhoneLabel({ children }: { children: string }) {
+  return (
+    <span aria-hidden className="text-xs text-os-muted md:hidden">
+      {children}
+    </span>
+  );
+}
 
 export function NotificationsSettingsBlock({
   prefs,
@@ -259,9 +271,9 @@ export function NotificationsSettingsBlock({
         )}
       </div>
 
-      <div className="no-scrollbar overflow-x-auto">
-        <div className={cn("flex flex-col gap-3", isMember && "min-w-[700px]")}>
-          <div className={cn(COLS, "items-end px-6 text-xs font-semibold text-os-muted")}>
+      <div className="md:no-scrollbar md:overflow-x-auto">
+        <div className={cn("flex flex-col gap-3", isMember && "md:min-w-[700px]")}>
+          <div className={cn("hidden", COLS, "items-end px-6 text-xs font-semibold text-os-muted")}>
             <span>Notification</span>
             {headers.map(({ channel, label }) => (
               <span
@@ -312,13 +324,13 @@ export function NotificationsSettingsBlock({
                       return (
                         <li
                           key={eventType}
-                          className={cn(COLS, "border-t border-os-container/70 px-6 py-3.5")}
+                          className={cn(COLS, ROW_STACK, "border-t border-os-container/70 px-6 py-3.5")}
                         >
-                          <div className="min-w-0">
+                          <div className="min-w-0 max-md:basis-full">
                             <p className="text-sm text-foreground">{def.label}</p>
                             <p className="text-xs text-os-muted">{def.description}</p>
                           </div>
-                          <span className="flex justify-center">
+                          <span className={CELL}>
                             <MaybeTip
                               tip={
                                 def.lockedInApp
@@ -336,18 +348,20 @@ export function NotificationsSettingsBlock({
                                 onChange={(e) => update(eventType, { inApp: e.target.checked })}
                               />
                             </MaybeTip>
+                            <PhoneLabel>In-app</PhoneLabel>
                           </span>
                           {isMember && (
                             <>
-                              <span className="flex justify-center">
+                              <span className={CELL}>
                                 <Checkbox
                                   tone="os"
                                   aria-label={`${def.label} desktop`}
                                   checked={c.desktop}
                                   onChange={(e) => update(eventType, { desktop: e.target.checked })}
                                 />
+                                <PhoneLabel>Desktop</PhoneLabel>
                               </span>
-                              <span className="flex justify-center">
+                              <span className={CELL}>
                                 <MaybeTip tip={slackConnected ? null : "Connect Slack first."}>
                                   <Checkbox
                                     tone="os"
@@ -357,9 +371,12 @@ export function NotificationsSettingsBlock({
                                     onChange={(e) => update(eventType, { slackDm: e.target.checked })}
                                   />
                                 </MaybeTip>
+                                <PhoneLabel>Slack DM</PhoneLabel>
                               </span>
                             </>
                           )}
+                          <div className="max-md:flex max-md:basis-full max-md:items-center max-md:gap-3 md:contents">
+                          <PhoneLabel>Email</PhoneLabel>
                           {def.externalEmail ? (
                             <Tooltip content="This email comes from its own pipeline, not your notification settings.">
                               <span className="pl-3 text-xs text-os-muted">Sent separately</span>
@@ -372,11 +389,12 @@ export function NotificationsSettingsBlock({
                               options={emailChoices(audience).map((v) => ({ value: v, label: EMAIL_LABEL[v] }))}
                               buttonClassName={cn(
                                 compactField,
-                                "inline-flex w-full items-center justify-between gap-1 border border-os-container px-3 py-1.5 text-sm",
+                                "inline-flex w-full items-center justify-between gap-1 border border-os-container px-3 py-1.5 text-sm max-md:flex-1",
                                 c.email === "Off" && "text-os-muted",
                               )}
                             />
                           )}
+                          </div>
                         </li>
                       );
                     })}

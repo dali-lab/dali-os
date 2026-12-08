@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
@@ -12,16 +18,17 @@ vi.mock("~/lib/pages.server", () => ({
   MAX_PAGE_DEPTH: 6,
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { createLabPage, pageDepth, collectSubtree } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import {
   LIST_LAB_DOCUMENTS_TOOL,
   runListLabDocuments,
   runCreateLabDocument,
-  runDeleteLabDocument,
   LabDocumentError,
 } from "~/mcp/tools/docs/lab-documents";
 
@@ -38,6 +45,7 @@ const mockPrisma = prisma as unknown as {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
+  vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0, archivedFiles: 0 });
 });
 
 describe("list_lab_documents", () => {
@@ -62,6 +70,20 @@ describe("list_lab_documents", () => {
     const out = await runListLabDocuments("u1", {});
     expect(out.documents).toHaveLength(1);
     expect(out.documents[0]).toMatchObject({ id: "p1", title: "Docs", pinned: false });
+  });
+
+  it("lists only Lab-workspace pages, never Core ones, even for a Core caller", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.page.findMany.mockResolvedValue([]);
+    await runListLabDocuments("u1", {});
+    await runListLabDocuments("u1", { parentPageId: "core-folder" });
+    for (const call of mockPrisma.page.findMany.mock.calls) {
+      expect(call[0].where).toMatchObject({ workspaceType: "Lab", workspaceId: null });
+    }
+    for (const call of mockPrisma.page.count.mock.calls) {
+      expect(call[0].where).toMatchObject({ workspaceType: "Lab" });
+    }
   });
 
   it("pages with an id tiebreak and a cursor, and the last page has none", async () => {
@@ -142,6 +164,25 @@ describe("creating a lab page", () => {
       expect(createLabPage).not.toHaveBeenCalled();
     });
 
+    it("creates in the Core workspace when the parent folder is in Core, for someone who can edit it", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...labFolder, workspaceType: "Core" });
+      await runCreateLabDocument("u1", { title: "Notes", parentPageId: "hiring" });
+      expect(createLabPage).toHaveBeenCalledWith({
+        title: "Notes",
+        createdById: "u1",
+        kind: "FreeForm",
+        parentPageId: "hiring",
+        workspace: "Core",
+      });
+    });
+
+    it("refuses a Core folder to a caller who can't edit it", async () => {
+      mockPrisma.page.findUnique.mockResolvedValue({ ...labFolder, workspaceType: "Core" });
+      vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as never);
+      await expect(runCreateLabDocument("u1", { title: "Notes", parentPageId: "hiring" })).rejects.toMatchObject({ status: 403 });
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
     it("refuses a folder the caller can't edit, such as a Core-only one", async () => {
       vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as never);
       await expect(
@@ -165,90 +206,6 @@ describe("creating a lab page", () => {
   });
 });
 
-describe("trashing a lab page", () => {
-  it("returns 404 for a non-Lab page", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Project", workspaceId: "proj1", archivedAt: null, createdById: "u1" });
-    vi.mocked(isCore).mockResolvedValue(false);
-
-    await expect(runDeleteLabDocument("u1", { pageId: "p1" })).rejects.toMatchObject({
-      name: "LabDocumentError",
-      status: 404,
-    });
-  });
-
-  it("rejects when caller is neither Core nor creator", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u2" });
-    vi.mocked(isCore).mockResolvedValue(false);
-
-    await expect(runDeleteLabDocument("u1", { pageId: "p1" })).rejects.toMatchObject({
-      name: "LabDocumentError",
-      status: 403,
-    });
-  });
-
-  it("refuses to archive a Drive root, even for Core", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1", folderType: "Root" });
-    vi.mocked(isCore).mockResolvedValue(true);
-
-    await expect(runDeleteLabDocument("u1", { pageId: "p1" })).rejects.toMatchObject({
-      name: "LabDocumentError",
-      status: 400,
-      message: "This is a Drive root and can't be deleted",
-    });
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
-  });
-
-  it("clears a receiver's type columns in the same update that archives it", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1", folderType: "Agreements" });
-    vi.mocked(isCore).mockResolvedValue(true);
-    mockPrisma.page.update.mockResolvedValue({ id: "p1" });
-
-    await runDeleteLabDocument("u1", { pageId: "p1" });
-
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "p1" },
-      data: { archivedAt: expect.any(Date), folderType: null, processType: null, processId: null },
-    });
-  });
-
-  it("archives the page when caller is the creator", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "p1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1" });
-    vi.mocked(isCore).mockResolvedValue(false);
-    mockPrisma.page.update.mockResolvedValue({ id: "p1" });
-
-    const out = await runDeleteLabDocument("u1", { pageId: "p1" });
-    expect(out).toEqual({ ok: true, archivedDescendants: 0 });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ archivedAt: expect.any(Date) }) }),
-    );
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("trashes a folder's whole subtree with it", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u1" });
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1", "c2", "g1"], height: 2 });
-
-    const out = await runDeleteLabDocument("u1", { pageId: "f1" });
-
-    expect(collectSubtree).toHaveBeenCalledWith("f1");
-    expect(mockPrisma.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["c1", "c2", "g1"] }, archivedAt: null },
-      data: { archivedAt: expect.any(Date), folderType: null, processType: null, processId: null },
-    });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "f1" }, data: expect.objectContaining({ archivedAt: expect.any(Date) }) }),
-    );
-    expect(out).toEqual({ ok: true, archivedDescendants: 3 });
-  });
-
-  it("trashes nothing when the caller can't trash the folder", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, archivedAt: null, createdById: "u2" });
-    vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["c1"], height: 1 });
-
-    await expect(runDeleteLabDocument("u1", { pageId: "f1" })).rejects.toMatchObject({ status: 403 });
-    expect(mockPrisma.page.updateMany).not.toHaveBeenCalled();
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
-  });
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

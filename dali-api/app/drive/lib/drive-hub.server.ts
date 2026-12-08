@@ -24,6 +24,23 @@ export async function loadProjectWorkspaces({ termId }: Viewer) {
   }));
 }
 
+/** The viewer's own projects (assigned in the selected term, any term under "All terms") and every other project in that term. */
+export async function loadProjectWorkspaceGroups(viewer: Viewer) {
+  const [all, assigned] = await Promise.all([
+    loadProjectWorkspaces(viewer),
+    prisma.projectAssignment.findMany({
+      where: { userId: viewer.userId, ...(viewer.termId ? { termId: viewer.termId } : {}) },
+      select: { projectId: true },
+      distinct: ["projectId"],
+    }),
+  ]);
+  const mine = new Set(assigned.map((a) => a.projectId));
+  return {
+    mine: all.filter((w) => mine.has(w.key)),
+    others: all.filter((w) => !mine.has(w.key)),
+  };
+}
+
 /**
  * The education workspaces the viewer sees. Access rule mirrors pageAccess.server:
  * Core sees all offerings; non-Core sees offerings where they are an instructor

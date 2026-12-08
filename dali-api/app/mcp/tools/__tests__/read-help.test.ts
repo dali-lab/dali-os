@@ -22,6 +22,7 @@ const ARTICLE = {
   flag: null,
   paths: [],
   keywords: [],
+  questions: [],
 };
 
 beforeEach(() => {
@@ -52,6 +53,21 @@ describe("read_help", () => {
       body: "## Book a room",
     });
     expect(h.findHelpArticle).toHaveBeenCalledWith({ userId: "u1", roles: ROLES, request }, "rooms");
+  });
+
+  it("reads a developer docs page by docs/ slug for members and alumni", async () => {
+    expect(await runReadHelp(ctx, { slug: "docs/building/overview" })).toMatchObject({
+      slug: "docs/building/overview",
+      title: "Introduction",
+      url: "/docs/building/overview",
+    });
+    expect(h.findHelpArticle).not.toHaveBeenCalled();
+  });
+
+  it("hides docs pages from people outside the lab and reports unknown ones as missing", async () => {
+    await expect(runReadHelp(ctx, { slug: "docs/nope" })).rejects.toBeInstanceOf(McpNotFoundError);
+    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true });
+    await expect(runReadHelp(ctx, { slug: "docs/building/overview" })).rejects.toBeInstanceOf(McpNotFoundError);
   });
 
   it("treats an article the caller can't see like one that doesn't exist", async () => {

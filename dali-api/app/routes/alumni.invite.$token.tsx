@@ -1,4 +1,4 @@
-import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/alumni.invite.$token";
 import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
@@ -6,11 +6,10 @@ import { getClientIp } from "~/lib/rate-limit";
 import { clearSessionCookie } from "~/lib/cookies";
 import { mintBetterAuthSession } from "~/lib/betterauth-session.server";
 import { appendBetterAuthSessionCookie } from "~/lib/betterauth-cookie.server";
-import { lookupAlumniInvite, redeemAlumniInvite, sendFreshAlumniInvite } from "~/alumni/lib/alumni-invite.server";
+import { loadInviteHistory, lookupAlumniInvite, redeemAlumniInvite, sendFreshAlumniInvite } from "~/alumni/lib/alumni-invite.server";
 import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
 import { adoptInviteAddress } from "~/members/lib/contact-email.server";
-import { AuthButton } from "~/components/auth/AuthButton";
-import { AuthNotice, AuthShellV2 } from "~/components/auth/v2";
+import { InviteLanding } from "~/components/alumni-onboarding/InviteLanding";
 
 export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Welcome back" }];
 
@@ -20,9 +19,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (auth.ok && invite.userId === auth.user.sub) {
     return redirect(await alumniLandingFor(auth.user.sub, "/", request));
   }
-  return invite.status === "valid"
-    ? { status: "valid" as const, firstName: invite.firstName ?? "" }
-    : { status: "unavailable" as const };
+  if (invite.status !== "valid" || !invite.userId) return { status: "unavailable" as const };
+  const signedInAs = auth.ok
+    ? [auth.user.firstName, auth.user.lastName].filter(Boolean).join(" ") || "another account"
+    : null;
+  return {
+    status: "valid" as const,
+    firstName: invite.firstName ?? "",
+    history: await loadInviteHistory(invite.userId),
+    signedInAs,
+  };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -60,36 +66,12 @@ export default function AlumniInvite() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
-  const submitting = navigation.state === "submitting";
-
-  if (data.status === "valid" && !(actionData && "expired" in actionData)) {
-    return (
-      <AuthShellV2 title={`Welcome back, ${data.firstName}.`}>
-        <Form method="post" className="flex flex-col gap-4">
-          <AuthButton type="submit" loading={submitting} loadingLabel="Signing you in…">
-            Continue to DALI OS
-          </AuthButton>
-        </Form>
-      </AuthShellV2>
-    );
-  }
-
-  const requested = Boolean(actionData && "requested" in actionData);
+  const expired = Boolean(actionData && "expired" in actionData);
   return (
-    <AuthShellV2 title="This link has expired or was already used.">
-      {requested ? (
-        <AuthNotice
-          tone="success"
-          message="If this link came from DALI OS, a new one is on its way to the address it was sent to."
-        />
-      ) : (
-        <Form method="post" className="flex flex-col gap-4">
-          <input type="hidden" name="intent" value="new-link" />
-          <AuthButton type="submit" loading={submitting} loadingLabel="Sending…">
-            Email me a new link
-          </AuthButton>
-        </Form>
-      )}
-    </AuthShellV2>
+    <InviteLanding
+      data={expired ? { status: "unavailable" } : data}
+      requested={Boolean(actionData && "requested" in actionData)}
+      submitting={navigation.state === "submitting"}
+    />
   );
 }

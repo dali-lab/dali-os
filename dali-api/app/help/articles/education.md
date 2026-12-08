@@ -3,6 +3,7 @@ title: Education
 summary: Browse workshops and miniseries, apply or RSVP, attend sessions, turn in assignments, join discussions and get your certificate.
 paths: [/education, /education/offerings, /education/:offeringId, /education/:offeringId/apply, /education/:offeringId/hub, /education/:offeringId/assignments/:assignmentId, /education/check-in/:sessionId, /education/certificates/:certificateId]
 keywords: [class, course, workshop, miniseries, fellowship, rsvp, application, attendance, check in, assignment, certificate, offering]
+questions: ["How do I apply to a workshop?","How do I turn in an assignment?","How do I get my certificate?"]
 ---
 
 Education is where the lab runs its workshops, miniseries and fellowships. You find an offering, apply or RSVP, attend its sessions, do any assignments, and get a certificate when you finish.

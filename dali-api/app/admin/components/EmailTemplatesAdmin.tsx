@@ -4,13 +4,16 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFetcher, useSearchParams } from "react-router";
-import { AlertTriangle, History, Send, X } from "lucide-react";
+import { AlertTriangle, Eye, History, Send, X } from "lucide-react";
 
 import { Modal, MODAL_TITLE_CLASS } from "~/components/Modal";
+import { Tooltip } from "~/components/ui/floating";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 import { cn } from "~/lib/cn";
 import {
   EMAIL_TEMPLATE_KEYS,
@@ -176,6 +179,9 @@ function TemplatePanel({
   const os = useOsChrome();
   const toast = useToast();
   const def = emailTemplateDef(templateKey);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const viewing = versions.find((v) => v.id === viewingId) ?? null;
+  const previewRef = useRef<HTMLElement>(null);
   const fetcher = useFetcher<{ saved?: true; rolledBack?: true; testSent?: true; error?: string }>();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [subject, setSubject] = useState(row?.subject ?? "");
@@ -190,9 +196,29 @@ function TemplatePanel({
       renderTemplateMailAt(
         typeof window === "undefined" ? "" : window.location.origin,
         templateKey,
-        renderEmail({ subject, body }, sampleWith(templateKey, sampleJson ? JSON.parse(sampleJson) : null) as never),
+        renderEmail(
+          viewing ?? { subject, body },
+          sampleWith(templateKey, sampleJson ? JSON.parse(sampleJson) : null) as never,
+        ),
       ),
-    [subject, body, templateKey, sampleJson],
+    [viewing, subject, body, templateKey, sampleJson],
+  );
+
+  const view = (id: string | null) => {
+    setViewingId(id);
+    if (id) previewRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
+
+  const restoreForm = (v: AdminEmailVersion, label: string) => (
+    <fetcher.Form method="post" action={EDITOR_ROUTE}>
+      <input type="hidden" name="intent" value="rollback" />
+      <input type="hidden" name="key" value={templateKey} />
+      <input type="hidden" name="versionId" value={v.id} />
+      <input type="hidden" name="stay" value="1" />
+      <button type="submit" className={os.actionBtn()} disabled={busy}>
+        {label}
+      </button>
+    </fetcher.Form>
   );
 
   const handled = useRef<unknown>(null);
@@ -274,17 +300,11 @@ function TemplatePanel({
 
         <label className={os.fieldLabel}>
           Subject
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <TextInput value={subject} onChange={(e) => setSubject(e.target.value)} />
         </label>
         <label className={os.fieldLabel}>
           Body
-          <textarea
-            ref={bodyRef}
-            rows={12}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            className="resize-y font-mono text-[13px] leading-relaxed"
-          />
+          <TextArea ref={bodyRef} rows={12} mono className="leading-relaxed" value={body} onChange={(e) => setBody(e.target.value)} />
         </label>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-os-muted">Insert</span>
@@ -313,10 +333,29 @@ function TemplatePanel({
         )}
       </section>
 
-      <section className="flex flex-col gap-3" aria-label="Preview">
+      <section ref={previewRef} className="flex scroll-mt-6 flex-col gap-3" aria-label="Preview">
         <h2 className="text-sm font-semibold text-os-grey">
           {sample ? "Preview with this cycle's dates and sample values" : "Preview with sample values"}
         </h2>
+        {viewing && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-os-item bg-os-well px-4 py-2.5"
+          >
+            <p className="min-w-0 text-sm text-foreground">
+              Showing v{viewing.versionNumber}{" "}
+              <span className="text-os-muted">
+                · {viewing.author} · {formatDate(viewing.createdAt)}
+              </span>
+            </p>
+            <div className="flex gap-2">
+              <button type="button" className={os.actionBtn()} onClick={() => view(null)}>
+                Back to current
+              </button>
+              {restoreForm(viewing, "Restore this version")}
+            </div>
+          </div>
+        )}
         <p className="text-sm text-os-grey">
           Subject: <span className="font-semibold text-foreground">{preview.subject}</span>
         </p>
@@ -328,27 +367,43 @@ function TemplatePanel({
           <History className="h-4 w-4" /> Version history
         </h2>
         <ol className={os.panel}>
-          {versions.map((v, i) => (
-            <li key={v.id} className={cn("flex items-center gap-4 px-6 py-3", i > 0 && "border-t border-os-container/70")}>
-              <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                {v.author} <span className="text-os-muted">· {new Date(v.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
-              </span>
-              {i === 0 ? (
-                <span className="text-xs text-os-muted">Current</span>
-              ) : (
-                <fetcher.Form method="post" action={EDITOR_ROUTE}>
-                  <input type="hidden" name="intent" value="rollback" />
-                  <input type="hidden" name="key" value={templateKey} />
-                  <input type="hidden" name="versionId" value={v.id} />
-                  <input type="hidden" name="stay" value="1" />
-                  <button type="submit" className={os.actionBtn()} disabled={busy}>
-                    Restore
-                  </button>
-                </fetcher.Form>
-              )}
-            </li>
-          ))}
+          {versions.map((v, i) => {
+            const current = i === 0 && !!row?.edited;
+            const shown = v.id === viewingId;
+            return (
+              <li
+                key={v.id}
+                className={cn(
+                  "flex items-center gap-4 px-6 py-3",
+                  i > 0 && "border-t border-os-container/70",
+                  shown && "bg-os-hover",
+                )}
+              >
+                <span className="w-8 text-sm tabular-nums text-os-muted">v{v.versionNumber}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                  {v.author} <span className="text-os-muted">· {formatDate(v.createdAt)}</span>
+                </span>
+                {current ? (
+                  <span className="text-xs text-os-muted">Current</span>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <Tooltip content={shown ? "Back to current" : "Preview this version"}>
+                      <button
+                        type="button"
+                        aria-label={`Preview v${v.versionNumber}`}
+                        aria-pressed={shown}
+                        className={cn("os-icon-btn", shown && "bg-os-container text-foreground")}
+                        onClick={() => view(shown ? null : v.id)}
+                      >
+                        <Eye className="h-4 w-4" aria-hidden />
+                      </button>
+                    </Tooltip>
+                    {restoreForm(v, "Restore")}
+                  </div>
+                )}
+              </li>
+            );
+          })}
           {versions.length === 0 && (
             <li className="px-6 py-10 text-center text-sm text-os-muted">No saved versions yet.</li>
           )}
@@ -359,6 +414,10 @@ function TemplatePanel({
 }
 
 const EDITOR_ROUTE = "/core/communications/email";
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
 
 // The same editor, opened over whatever page the email is used on (a hiring
 // cycle's Setup tab) so editing it doesn't mean leaving that page. It reads and

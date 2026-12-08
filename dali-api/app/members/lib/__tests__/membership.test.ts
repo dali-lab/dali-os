@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/handle.server", () => ({ assignHandleIfMissing: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   createOrPromoteMember,
   MemberInputError,
@@ -20,6 +25,7 @@ const OK = { firstName: "Ada", lastName: "Lovelace", email: "ada@example.com" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.create = vi.fn().mockResolvedValue({ id: "new-1" });
   mockPrisma.user.update.mockResolvedValue({});
@@ -354,5 +360,43 @@ describe("createOrPromoteMember login email", () => {
     const out = await createOrPromoteMember(OK, "actor");
     expect(out).toEqual({ id: "existing", created: false });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("createOrPromoteMember events", () => {
+  const request = new Request("http://x");
+
+  it("emits member.created for a new user inside the transaction", async () => {
+    await createOrPromoteMember(OK, "actor", { request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "member.created",
+      entityId: "new-1",
+      actor: { kind: "member", userId: "actor" },
+      data: { source: "created" },
+      auditMetadata: { created: true },
+      request,
+    });
+  });
+
+  it("emits nothing when the user create throws", async () => {
+    mockPrisma.user.create.mockRejectedValue(new Error("boom"));
+    await expect(createOrPromoteMember(OK, "actor")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("promotes an existing non-member through the owner, emitting once", async () => {
+    mockPrisma.user.findFirst.mockResolvedValueOnce({ id: "existing", daliMember: null });
+    mockPrisma.dALIMember.findUnique.mockResolvedValue(null);
+    await createOrPromoteMember(OK, "actor", { request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      mockPrisma,
+      expect.objectContaining({ type: "member.created", entityId: "existing", data: { source: "promoted" } }),
+    );
+  });
+
+  it("emits nothing for an existing user who is already a member", async () => {
+    mockPrisma.user.findFirst.mockResolvedValueOnce({ id: "existing", daliMember: { id: "m" } });
+    await createOrPromoteMember(OK, "actor");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

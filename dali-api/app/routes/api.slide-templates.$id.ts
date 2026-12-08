@@ -13,6 +13,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
   if (request.method !== "DELETE") return new Response("Method not allowed", { status: 405 });
-  const result = await deleteSlideTemplate(auth.user.sub, params.id);
+  const result = await deleteSlideTemplate(auth.user.sub, params.id, request);
   return result.ok ? Response.json({ ok: true }) : Response.json({ error: result.error }, { status: result.status });
 }

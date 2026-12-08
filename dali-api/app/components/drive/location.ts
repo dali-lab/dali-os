@@ -1,3 +1,5 @@
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
+
 export type LocatableItem = {
   id: string;
   title: string;
@@ -58,7 +60,7 @@ export type ItemLocation = {
 };
 
 export function locationOf(scope: LocatableScope, parentFolderId: string | null): ItemLocation {
-  const folders = crumbsFor(scope.items, parentFolderId, scope.id === "projects" || scope.id === "education");
+  const folders = crumbsFor(scope.items, parentFolderId, isProjectsSpace(scope.id) || scope.id === "education");
   return {
     scopeId: scope.id,
     scopeLabel: scope.label,

@@ -1,34 +1,42 @@
 // Single source of truth for page-level access decisions.
 //
-// Rules are extracted from documents.$pageId.tsx loader (view + edit gates)
-// and collabAuth.ts doc: branch (edit gate), consolidated here so they stay
-// in sync across the collab socket, comments API, and future surfaces.
+// An item's access is its workspace base plus the union of named PageShares
+// and General access (linkAccess) on the item and every ancestor, walking up
+// until, and including, the nearest limited folder (scopeKind set). Nothing
+// above a limited folder applies, and inside one only named shares add: General
+// access is ignored on the limited folder and everything below it. Shares and
+// General access only ever add. Notebook tabs are one case of the same walk.
 //
-// Approved decisions:
-//   canComment = canView   (anyone who can read the doc can comment)
+// canComment = canView (anyone who can read the doc can comment) for role-based
+// access; shares carry their exact tier.
 //
-// Archived pages are denied by default, which is what keeps collab and the
-// comments rail shut on a trashed page. A caller that exists to act on trashed
-// pages — the Drive trash, and the meeting-note carve-out that keeps check-in
-// working after someone trashes the note — passes `includeArchived` and takes
-// responsibility for narrowing the result (the note page forces it read-only).
-//
-// Wave 2 (drive scope): scopeKind on Folder pages cascades access downward.
-// With no explicitly-scoped folders in the DB, getPageAccess returns exactly
-// the same result as before — the ancestry walk falls through to the existing
-// workspaceType-derived logic.
+// Archived pages are denied unless the caller passes `includeArchived`.
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
-import { groupIdsForUser, permissionAtLeast, PERMISSION_RANK } from "~/lib/page-sharing.server";
-import { resolveGroupMembers } from "~/lib/groups.server";
+import { groupIdsForUser, permissionAtLeast } from "~/lib/page-sharing.server";
+import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import type { SharePermission, LinkAccess, ScopeKind } from "~/generated/prisma/client";
+
+export type AccessSource = {
+  principal: { type: "user" | "group" | "link" | "space"; id?: string; linkAccess?: LinkAccess };
+  permission: SharePermission;
+  from: "space" | "folder" | "direct";
+  folderId?: string;
+  folderTitle?: string;
+};
 
 export interface PageAccessResult {
   canView: boolean;
   canEdit: boolean;
   canComment: boolean;
+  sources?: AccessSource[];
+  /** With `withSources`: the item sits in or is a limited folder. */
+  limited?: boolean;
+  /** With `withSources`: the general access in force once Inherit is resolved. */
+  generalAccess?: GeneralAccess;
 }
 
 export interface PageAccessOptions {
@@ -48,6 +56,8 @@ export interface PageAccessOptions {
    * already sees through membership or a link.
    */
   ignoreShares?: boolean;
+  /** Also return where the access comes from (space, folder, or direct), for the Drive's access panel. */
+  withSources?: boolean;
 }
 
 export interface PageShape {
@@ -59,9 +69,6 @@ export interface PageShape {
   partnerVisible?: boolean | null;
   profileVisible?: boolean | null;
   labListing?: string | null;
-  // Loose like workspaceType/labListing above — the enum values live in the DB;
-  // shareAndLinkGrant casts. Keeping these `string` lets callers pass rows
-  // without importing the Prisma enum types.
   linkAccess?: string | null;
   linkPermission?: string | null;
   [key: string]: unknown;
@@ -127,95 +134,7 @@ function higher(a: SharePermission | null, b: SharePermission): SharePermission 
   return permissionAtLeast(a, b) ? a : b;
 }
 
-/**
- * Derive the highest share permission for `userSub` from a pre-fetched slice
- * of PageShare rows (already filtered or unfiltered for this page). Called by
- * both the single-page and bulk paths so the logic can't diverge.
- */
-function sharePermissionFromRows(
-  rows: Array<{ principalType: string; principalId: string; permission: SharePermission }>,
-  userSub: string,
-  groupIds: string[],
-): SharePermission | null {
-  const relevant = rows.filter(
-    (r) =>
-      (r.principalType === "User" && r.principalId === userSub) ||
-      (r.principalType === "Group" && groupIds.includes(r.principalId)),
-  );
-  if (relevant.length === 0) return null;
-  return relevant.reduce<SharePermission>(
-    (best, r) => (PERMISSION_RANK[r.permission] > PERMISSION_RANK[best] ? r.permission : best),
-    "View",
-  );
-}
-
-/**
- * Access implied by the additive layers — a named PageShare (per-account or via
- * group) and the document-level General access setting — independent of the
- * page's workspace role rules. Returned as its own access result so the caller
- * ORs it onto the role base. `LabMembers` general access grants to lab members
- * only (not partner/applicant/non-member Dartmouth accounts); `Public` grants a
- * read-only view to any caller that reaches getPageAccess.
- *
- * `preloadedShares` — when provided, skips the per-page DB fetch (bulk path).
- * `preloadedGroupIds` — when provided, skips the groupIdsForUser fetch.
- */
-async function shareAndLinkGrant(
-  page: PageShape,
-  userSub: string,
-  request?: Request,
-  preloadedShares?: Array<{ principalType: string; principalId: string; permission: SharePermission }>,
-  preloadedGroupIds?: string[],
-  ignoreShares?: boolean,
-): Promise<PageAccessResult> {
-  const groupIds = preloadedGroupIds ?? (await groupIdsForUser(userSub, request));
-  const sharesForPage = ignoreShares ? [] : preloadedShares ?? await (async () => {
-    const parentPageId = (page.parentPageId as string | null | undefined) ?? null;
-    const parentIsNotebook = parentPageId
-      ? (await prisma.page.findFirst({
-          where: { id: parentPageId, kind: "Notebook" },
-          select: { id: true },
-        })) !== null
-      : false;
-    const rows = await prisma.pageShare.findMany({
-      where: {
-        pageId: { in: parentIsNotebook && parentPageId ? [page.id, parentPageId] : [page.id] },
-        OR: [
-          { principalType: "User", principalId: userSub },
-          ...(groupIds.length
-            ? [{ principalType: "Group" as const, principalId: { in: groupIds } }]
-            : []),
-        ],
-      },
-      select: { principalType: true, principalId: true, permission: true },
-    });
-    return rows;
-  })();
-
-  let level = sharePermissionFromRows(sharesForPage, userSub, groupIds);
-  const linkAccess = (page.linkAccess as LinkAccess | null | undefined) ?? "Restricted";
-  if (linkAccess === "LabMembers") {
-    if (await isLabMemberOrAlum(userSub, request)) {
-      level = higher(level, (page.linkPermission as SharePermission | null | undefined) ?? "View");
-    }
-  } else if (linkAccess === "SignedIn") {
-    // getPageAccess only ever runs for an authenticated account.
-    level = higher(level, (page.linkPermission as SharePermission | null | undefined) ?? "View");
-  } else if (linkAccess === "Partners") {
-    if ((await partnerOrgIdsForUser(userSub)).length > 0) {
-      level = higher(level, (page.linkPermission as SharePermission | null | undefined) ?? "View");
-    }
-  } else if (linkAccess === "Public") {
-    level = higher(level, "View");
-  }
-  return level ? permToAccess(level) : DENIED;
-}
-
-// ── Drive scope ancestry walk (Wave 2) ─────────────────────────────────────
-//
-// Rows fetched while walking the parent chain. We batch-fetch up to
-// MAX_ANCESTOR_WALK levels to avoid N+1 loops.
-export const MAX_ANCESTOR_WALK = 8; // generous ceiling above MAX_PAGE_DEPTH
+export const MAX_ANCESTOR_WALK = 8;
 
 export type AncestorRow = {
   id: string;
@@ -226,26 +145,6 @@ export type AncestorRow = {
   scopePermission: SharePermission | null;
   createdById: string | null;
 };
-
-/**
- * Walk the parentPageId chain from `startParentId` toward the root and return
- * the nearest ancestor folder that has a non-null scopeKind, or null if none
- * exists. Stops at MAX_ANCESTOR_WALK to keep query cost bounded.
- *
- * This is called only when the item or its parent chain might carry a scope.
- * With no scoped folders in the DB every call terminates at the root and
- * returns null — the early-exit that makes this a no-op today.
- */
-// Whether a page nested under `parentPageId` would fall inside a scoped folder
-// (i.e. some ancestor — including the parent itself — carries a scopeKind).
-// Used by the create/move endpoints to decide whether a new/moved page should
-// default to Restricted general access (scoped drives govern access; the
-// "everyone in the lab" link grant is off inside them, so the scope isn't
-// silently widened). Returns false for a top-level (null-parent) placement.
-export async function isUnderGoverningScope(parentPageId: string | null): Promise<boolean> {
-  if (!parentPageId) return false;
-  return (await findGoverningScope(parentPageId)) !== null;
-}
 
 /**
  * The governing scope of every page in `rows`, computed in-process: the page
@@ -318,39 +217,314 @@ async function findGoverningScope(
   return null;
 }
 
-/**
- * Whether `userSub` is a member of the scope defined by `governing`.
- * Returns the base access level the scope grants, or DENIED if not a member.
- * `ownerId` is used only for the Private scope.
- */
-async function scopeBase(
-  governing: AncestorRow,
-  userSub: string,
-  ownerId: string | null,
-  request?: Request,
-): Promise<PageAccessResult> {
-  const basePerm: SharePermission =
-    governing.scopePermission ??
-    (governing.scopeKind === "Lab" ? "View" : "Edit");
+export type AccessLayerRow = {
+  id: string;
+  title?: string | null;
+  parentPageId: string | null;
+  linkAccess?: string | null;
+  linkPermission?: string | null;
+  scopeKind?: ScopeKind | string | null;
+};
 
-  switch (governing.scopeKind as ScopeKind) {
-    case "Private": {
-      // Only the owner gets the base grant; others reach the doc via named share only.
-      return governing.createdById === userSub || ownerId === userSub
-        ? permToAccess(basePerm)
-        : DENIED;
-    }
-    case "Lab": {
-      return (await isLabMemberOrAlum(userSub, request)) ? permToAccess(basePerm) : DENIED;
-    }
-    case "Group": {
-      if (!governing.scopeGroupId) return DENIED;
-      const members = await resolveGroupMembers(governing.scopeGroupId);
-      return members.includes(userSub) ? permToAccess(basePerm) : DENIED;
-    }
-    default:
-      return DENIED;
+type ShareRow = { pageId?: string; principalType: string; principalId: string; permission: SharePermission };
+
+const LAYER_SELECT = {
+  id: true,
+  title: true,
+  parentPageId: true,
+  linkAccess: true,
+  linkPermission: true,
+  scopeKind: true,
+} as const;
+
+function toLayer(page: PageShape): AccessLayerRow {
+  return {
+    id: page.id,
+    title: (page.title as string | null | undefined) ?? null,
+    parentPageId: (page.parentPageId as string | null | undefined) ?? null,
+    linkAccess: page.linkAccess ?? null,
+    linkPermission: page.linkPermission ?? null,
+    scopeKind: (page.scopeKind as ScopeKind | null | undefined) ?? null,
+  };
+}
+
+const isLimited = (row: AccessLayerRow) => row.scopeKind != null;
+
+/** The rows in `rows` keyed by id, for callers that already hold a drive's pages and want no ancestor queries. */
+export function layerRowsById(rows: ReadonlyArray<AccessLayerRow>): Map<string, AccessLayerRow> {
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+function walkChain(
+  startId: string,
+  rows: ReadonlyMap<string, AccessLayerRow>,
+  absent: ReadonlySet<string>,
+): { chain: AccessLayerRow[]; missing: string | null } {
+  const first = rows.get(startId);
+  if (!first) return { chain: [], missing: null };
+  const chain = [first];
+  if (isLimited(first)) return { chain, missing: null };
+  let cursor = first.parentPageId;
+  for (let steps = 0; cursor !== null && steps < MAX_ANCESTOR_WALK; steps++) {
+    const row = rows.get(cursor);
+    if (!row) return { chain, missing: absent.has(cursor) ? null : cursor };
+    chain.push(row);
+    if (isLimited(row)) break;
+    cursor = row.parentPageId;
   }
+  return { chain, missing: null };
+}
+
+/**
+ * Each page's own row and its ancestors up to and including the nearest
+ * limited folder, nearest first. Ancestors load one level per query for the
+ * whole batch, so the cost is bounded by the depth cap, never by page count.
+ */
+async function loadAccessChains(
+  pages: ReadonlyArray<PageShape>,
+  known?: ReadonlyMap<string, AccessLayerRow>,
+): Promise<Map<string, AccessLayerRow[]>> {
+  const rows = new Map<string, AccessLayerRow>(known ?? []);
+  for (const page of pages) rows.set(page.id, toLayer(page));
+  const absent = new Set<string>();
+  const chains = new Map<string, AccessLayerRow[]>();
+  for (let round = 0; round <= MAX_ANCESTOR_WALK + 1; round++) {
+    const missing = new Set<string>();
+    for (const page of pages) {
+      const walked = walkChain(page.id, rows, absent);
+      chains.set(page.id, walked.chain);
+      if (walked.missing) missing.add(walked.missing);
+    }
+    if (missing.size === 0) break;
+    const fetched = await prisma.page.findMany({
+      where: { id: { in: [...missing] } },
+      select: LAYER_SELECT,
+    });
+    for (const row of fetched) rows.set(row.id, row);
+    for (const id of missing) if (!rows.has(id)) absent.add(id);
+  }
+  return chains;
+}
+
+async function loadShares(
+  chains: Iterable<AccessLayerRow[]>,
+  userSub: string,
+  groupIds: string[],
+): Promise<Map<string, ShareRow[]>> {
+  const ids = new Set<string>();
+  for (const chain of chains) for (const layer of chain) ids.add(layer.id);
+  const byPage = new Map<string, ShareRow[]>();
+  if (ids.size === 0) return byPage;
+  const rows = await prisma.pageShare.findMany({
+    where: {
+      pageId: { in: [...ids] },
+      OR: [
+        { principalType: "User", principalId: userSub },
+        ...(groupIds.length ? [{ principalType: "Group" as const, principalId: { in: groupIds } }] : []),
+      ],
+    },
+    select: { pageId: true, principalType: true, principalId: true, permission: true },
+  });
+  for (const row of rows) {
+    const list = byPage.get(row.pageId);
+    if (list) list.push(row);
+    else byPage.set(row.pageId, [row]);
+  }
+  return byPage;
+}
+
+type LayerGrant = {
+  level: SharePermission | null;
+  limited: boolean;
+  sources: AccessSource[];
+  generalAccess: GeneralAccess;
+};
+
+async function linkTier(
+  layer: { linkAccess: string; linkPermission: string },
+  userSub: string,
+  request: Request | undefined,
+  roleMemo: Map<string, Promise<boolean>>,
+): Promise<SharePermission | null> {
+  const tier = layer.linkPermission as SharePermission;
+  const memo = (key: string, check: () => Promise<boolean>) => {
+    let hit = roleMemo.get(key);
+    if (!hit) {
+      hit = check();
+      roleMemo.set(key, hit);
+    }
+    return hit;
+  };
+  switch (layer.linkAccess as LinkAccess) {
+    case "LabMembers":
+      return (await memo("lab", () => isLabMemberOrAlum(userSub, request))) ? tier : null;
+    case "SignedIn":
+      return tier;
+    case "Partners":
+      return (await memo("partner", async () => (await partnerOrgIdsForUser(userSub)).length > 0)) ? tier : null;
+    case "Public":
+      return "View";
+    default:
+      return null;
+  }
+}
+
+async function layerGrant(
+  chain: AccessLayerRow[],
+  sharesByPage: ReadonlyMap<string, ShareRow[]>,
+  userSub: string,
+  groupIds: string[],
+  request: Request | undefined,
+  options: PageAccessOptions | undefined,
+  workspaceType: string | null | undefined,
+): Promise<LayerGrant> {
+  const limited = chain.length > 0 && isLimited(chain[chain.length - 1]);
+  const roleMemo = new Map<string, Promise<boolean>>();
+  const sources: AccessSource[] = [];
+  let level: SharePermission | null = null;
+  const add = (permission: SharePermission, source: Omit<AccessSource, "permission" | "from" | "folderId" | "folderTitle">, index: number, layer: AccessLayerRow) => {
+    level = higher(level, permission);
+    if (!options?.withSources) return;
+    sources.push({
+      ...source,
+      permission,
+      from: index === 0 ? "direct" : "folder",
+      ...(index === 0 ? {} : { folderId: layer.id, folderTitle: layer.title ?? "" }),
+    });
+  };
+  for (const [index, layer] of chain.entries()) {
+    if (!options?.ignoreShares) {
+      for (const row of sharesByPage.get(layer.id) ?? []) {
+        const mine =
+          (row.principalType === "User" && row.principalId === userSub) ||
+          (row.principalType === "Group" && groupIds.includes(row.principalId));
+        if (!mine) continue;
+        add(row.permission, { principal: { type: row.principalType === "User" ? "user" : "group", id: row.principalId } }, index, layer);
+      }
+    }
+  }
+  const resolved = resolveGeneralAccess(chain, workspaceType);
+  if (!limited) {
+    const tier = await linkTier(resolved, userSub, request, roleMemo);
+    if (tier) {
+      const principal = { type: "link" as const, linkAccess: resolved.linkAccess };
+      if (resolved.index >= 0) add(tier, { principal }, resolved.index, chain[resolved.index]);
+      else {
+        level = higher(level, tier);
+        if (options?.withSources) sources.push({ principal, permission: tier, from: "space" });
+      }
+    }
+  }
+  const generalAccess: GeneralAccess = limited
+    ? { linkAccess: "Restricted", linkPermission: "View" }
+    : { linkAccess: resolved.linkAccess, linkPermission: resolved.linkPermission };
+  return { level, limited, sources, generalAccess };
+}
+
+function tierOf(access: PageAccessResult): SharePermission {
+  if (access.canEdit) return "Edit";
+  if (access.canComment) return "Comment";
+  return "View";
+}
+
+/** Whether this viewer ignores a limited folder. Core includes Admin. */
+function bypassesLimit(core: boolean): boolean {
+  return core;
+}
+
+/** An ended space is view-only for everyone, shares and Core included. */
+function readOnlyIf(readOnly: boolean, result: PageAccessResult): PageAccessResult {
+  return readOnly ? { ...result, canEdit: false } : result;
+}
+
+async function computePageAccessCore(
+  userSub: string,
+  page: PageShape,
+  request: Request | undefined,
+  chain: AccessLayerRow[],
+  sharesByPage: ReadonlyMap<string, ShareRow[]>,
+  groupIds: string[],
+  options?: PageAccessOptions,
+): Promise<PageAccessResult> {
+  if (page.archivedAt != null && !options?.includeArchived) return DENIED;
+
+  const grant = await layerGrant(chain, sharesByPage, userSub, groupIds, request, options, page.workspaceType);
+  const extra = grant.level ? permToAccess(grant.level) : DENIED;
+
+  const finish = (base: PageAccessResult): PageAccessResult => {
+    const merged = merge(base, extra);
+    if (!options?.withSources) return merged;
+    const sources = base.canView
+      ? [{ principal: { type: "space" as const }, permission: tierOf(base), from: "space" as const }, ...grant.sources]
+      : grant.sources;
+    return { ...merged, sources, limited: grant.limited, generalAccess: grant.generalAccess };
+  };
+
+  if (page.workspaceType === "Member") {
+    let base = DENIED;
+    if (page.workspaceId === userSub) {
+      base = FULL;
+    } else if (page.profileVisible || page.labListing === "Listed") {
+      base = VIEW_COMMENT;
+    }
+    return finish(base);
+  }
+
+  const core = await isCore(userSub, request);
+
+  if (page.workspaceType === "Core") {
+    return finish(core ? FULL : DENIED);
+  }
+
+  const projectSpace =
+    page.workspaceType === "Project" && page.workspaceId ? await projectSpaceState(userSub, page.workspaceId, request) : null;
+  const offeringSpace =
+    page.workspaceType === "EducationOffering" && page.workspaceId
+      ? await offeringSpaceState(userSub, page.workspaceId, request)
+      : null;
+  const ended = !core && (projectSpace?.archived === true || offeringSpace?.archived === true);
+
+  if (grant.limited) {
+    return readOnlyIf(ended, finish(bypassesLimit(core) || page.createdById === userSub ? FULL : DENIED));
+  }
+
+  if (page.workspaceType === "Lab") {
+    return finish(core || page.createdById === userSub ? FULL : DENIED);
+  }
+
+  if (projectSpace && page.workspaceId) {
+    const space = projectSpace;
+    let base = DENIED;
+    if (core) {
+      base = FULL;
+    } else if (await isProjectMember(userSub, page.workspaceId, request)) {
+      base = space.archived || space.earlierOnly ? VIEW_COMMENT : FULL;
+    } else if (space.archived && space.pastReader) {
+      base = VIEW_COMMENT;
+    } else if (page.partnerVisible && (await partnerHasProjectAccess(userSub, page.workspaceId))) {
+      base = VIEW_COMMENT;
+    } else if (await isLabMemberOrAlum(userSub, request)) {
+      base = VIEW_COMMENT;
+    }
+    return readOnlyIf(ended, finish(base));
+  }
+
+  if (offeringSpace) {
+    const space = offeringSpace;
+    let base = DENIED;
+    if (core) {
+      base = FULL;
+    } else if (space.instructor) {
+      base = space.archived ? VIEW_COMMENT : FULL;
+    } else if (space.archived && space.pastReader) {
+      base = VIEW_COMMENT;
+    } else if (await isLabMemberOrAlum(userSub, request)) {
+      base = VIEW_COMMENT;
+    }
+    return readOnlyIf(ended, finish(base));
+  }
+
+  return finish(DENIED);
 }
 
 /**
@@ -364,10 +538,7 @@ export async function getPageAccess(
   options?: PageAccessOptions,
 ): Promise<PageAccessResult>;
 
-/**
- * Convenience overload: fetch the page by id, then compute access.
- * Throws if the page is not found.
- */
+/** Convenience overload: fetch the page by id, then compute access. */
 export async function getPageAccess(
   userSub: string,
   pageId: string,
@@ -375,10 +546,6 @@ export async function getPageAccess(
   options?: PageAccessOptions,
 ): Promise<PageAccessResult>;
 
-// `request` (optional) scopes the per-user role checks (isCore/isLabMemberOrAlum/
-// isProjectMember) to one navigation via cachedForRequest. Callers that fan
-// this out over many pages in a single request — the sidebar Favorites/Recents
-// read — pass it so those identical per-user queries run once, not once per page.
 export async function getPageAccess(
   userSub: string,
   pageOrId: PageShape | string,
@@ -386,7 +553,6 @@ export async function getPageAccess(
   options?: PageAccessOptions,
 ): Promise<PageAccessResult> {
   let page: PageShape;
-
   if (typeof pageOrId === "string") {
     const row = await prisma.page.findUnique({
       where: { id: pageOrId },
@@ -397,254 +563,55 @@ export async function getPageAccess(
   } else {
     page = pageOrId;
   }
-
-  return computePageAccessCore(userSub, page, request, undefined, undefined, options);
+  const result = await getPageAccessBulk(userSub, [page], request, options);
+  return result.get(page.id) ?? DENIED;
 }
 
 /**
- * Core access-computation logic, shared between `getPageAccess` (single page)
- * and `getPageAccessBulk` (pre-fetched batch). Accepts optional pre-fetched
- * share rows and groupIds so the bulk path can avoid per-page DB round-trips
- * while guaranteed to produce identical results.
- *
- * `preloadedShares` — when provided, skips the per-page pageShare.findMany
- *   (bulk path pre-fetches all shares in one query).
- * `preloadedGroupIds` — when provided, skips the groupIdsForUser fetch.
- */
-async function computePageAccessCore(
-  userSub: string,
-  page: PageShape,
-  request?: Request,
-  preloadedShares?: Array<{ principalType: string; principalId: string; permission: SharePermission }>,
-  preloadedGroupIds?: string[],
-  options?: PageAccessOptions,
-  governingByPageId?: ReadonlyMap<string, AncestorRow | null>,
-): Promise<PageAccessResult> {
-  // Archived pages: no access at all (collab/comments gate), so that neither
-  // the collab socket nor the comments rail opens on a trashed page. Callers
-  // whose whole job is a trashed page — the Drive trash, and the meeting-note
-  // carve-out in documents.$pageId — opt out with `includeArchived` and get the
-  // page's ordinary rules instead. Without that opt-out the trash could list
-  // no document and restore none of them.
-  if (page.archivedAt != null && !options?.includeArchived) return DENIED;
-
-  // Additive layers (named shares + General access), computed once and ORed onto
-  // each workspace's role-based base below. They only ever grant more access —
-  // never a downgrade — and carry the exact View/Comment/Edit/FullAccess tier,
-  // so a "View" share does not confer comment the way role-based viewing does.
-  const extra = await shareAndLinkGrant(
-    page,
-    userSub,
-    request,
-    preloadedShares,
-    preloadedGroupIds,
-    options?.ignoreShares,
-  );
-
-  // ── Member-workspace (personal notes) ────────────────────────────────────
-  // Privacy is the whole point. Core gets NO bypass here — only the owner (full)
-  // and public/lab-listed viewers (read + comment) get role-based access; anyone
-  // else reaches the doc solely through `extra` (a share or General access).
-  // This branch runs BEFORE the core shortcut below — that order is load-bearing.
-  if (page.workspaceType === "Member") {
-    let base = DENIED;
-    if (page.workspaceId === userSub) {
-      base = FULL; // owner; page is non-archived (checked above)
-    } else if (page.profileVisible || page.labListing === "Listed") {
-      base = VIEW_COMMENT;
-    }
-    return merge(base, extra);
-  }
-
-  // ── Drive scope (Wave 2) ─────────────────────────────────────────────────
-  //
-  // Check whether this page is governed by an explicitly-scoped folder. The
-  // governing folder is the nearest ancestor (including the page itself, if it
-  // is a Folder) whose scopeKind is non-null.
-  //
-  // If the page carries a scopeKind directly (it IS the governing folder), use
-  // it. Otherwise walk up the parentPageId chain. If no governing folder is
-  // found — the common case today, where no scope columns are set — skip this
-  // block entirely and fall through to the existing workspaceType logic below.
-  //
-  // Nesting only narrows: if multiple scoped folders exist on the path, the
-  // most restrictive base wins. We take only the *nearest* ancestor's scope
-  // (the spec says the nearest governing folder shadows further ancestors), so
-  // one walk is sufficient.
-  //
-  const pageScopeKind = page.scopeKind as ScopeKind | null | undefined;
-  const pageParentPageId = page.parentPageId as string | null | undefined;
-
-  let governing: AncestorRow | null = null;
-  if (pageScopeKind) {
-    // The page itself is (or acts as) the governing folder.
-    governing = {
-      id: page.id,
-      parentPageId: pageParentPageId ?? null,
-      scopeKind: pageScopeKind,
-      scopeGroupId: (page.scopeGroupId as string | null | undefined) ?? null,
-      scopePermission: (page.scopePermission as SharePermission | null | undefined) ?? null,
-      createdById: (page.createdById as string | null | undefined) ?? null,
-    };
-  } else if (pageParentPageId) {
-    // Walk up; terminates fast (returns null) when no ancestor has a scope set.
-    governing = governingByPageId?.has(page.id)
-      ? (governingByPageId.get(page.id) ?? null)
-      : await findGoverningScope(pageParentPageId);
-  }
-
-  if (governing !== null) {
-    // A scope is in effect. Core keeps its full base under a Lab or Group
-    // scope, as on an unscoped lab page; a Private scope stays the owner's.
-    // The creator always keeps a base grant (softener); the scope's member set
-    // is the authoritative base otherwise.
-    if (governing.scopeKind !== "Private" && (await isCore(userSub, request))) {
-      return merge(FULL, extra);
-    }
-    const creatorBase =
-      page.createdById === userSub ? permToAccess(governing.scopePermission ?? "Edit") : DENIED;
-    const memberBase = await scopeBase(governing, userSub, page.workspaceId, request);
-    const base = merge(creatorBase, memberBase);
-    return merge(base, extra);
-  }
-
-  // ── No explicit scope set — existing workspaceType-derived logic (UNCHANGED) ──
-
-  // ── Core shortcut (Admin ⊆ Core) — applies to Lab/Project/Education ─────
-  const core = await isCore(userSub, request);
-
-  // ── Lab-workspace pages ──────────────────────────────────────────────────
-  // The creator and Core always get full access (and manage rights). Every
-  // other lab member reaches the doc through `extra`: General access
-  // "Everyone in the lab" (linkAccess=LabMembers) carries the doc's
-  // View/Comment/Edit tier via linkPermission, and named people/group shares
-  // carry theirs. "Only people you add" is just linkAccess=Restricted — the
-  // creator/Core base plus whatever's on the share list.
-  if (page.workspaceType === "Lab") {
-    const base = core || page.createdById === userSub ? FULL : DENIED;
-    return merge(base, extra);
-  }
-
-  // ── Project-workspace pages ──────────────────────────────────────────────
-  if (page.workspaceType === "Project" && page.workspaceId) {
-    let base = DENIED;
-    if (core || (await isProjectMember(userSub, page.workspaceId, request))) {
-      base = FULL;
-    } else if (page.partnerVisible && (await partnerHasProjectAccess(userSub, page.workspaceId))) {
-      // Partner users may view (and comment) on partner-visible pages.
-      base = VIEW_COMMENT;
-    } else if (await isLabMemberOrAlum(userSub, request)) {
-      // Lab members can view (and comment) any project page.
-      base = VIEW_COMMENT;
-    }
-    return merge(base, extra);
-  }
-
-  // ── EducationOffering-workspace pages ────────────────────────────────────
-  // Instructors (and Core) can edit; non-instructor lab members get read/comment.
-  if (page.workspaceType === "EducationOffering" && page.workspaceId) {
-    let base = DENIED;
-    if (core) {
-      base = FULL;
-    } else {
-      const instructor = await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId: page.workspaceId },
-        select: { id: true },
-      });
-      if (instructor) base = FULL;
-      else if (await isLabMemberOrAlum(userSub, request)) base = VIEW_COMMENT;
-    }
-    return merge(base, extra);
-  }
-
-  // Unknown workspace type — role grants nothing, but a share / General access
-  // on the page (if any) still applies.
-  return merge(DENIED, extra);
-}
-
-/**
- * Batch variant of `getPageAccess` — resolves access for a list of pages in
- * one pageShare.findMany instead of N per-page fetches.
- *
- * The result for each page is IDENTICAL to
- * `getPageAccess(userId, page, request, options)` — same logic, same boolean
- * semantics. This is access control; the batch optimisation must never change
- * the outcome. That holds only if each row carries the fields the computation
- * reads, so callers must select the full PageShape, not a display subset.
- *
- * The governing-scope ancestry walk (findGoverningScope) is one query per
- * level per page. A caller that already holds the whole workspace's rows passes
- * `governingByPageId` (from `governingScopeMap`) and the walk happens in
- * process; pages absent from the map still fall back to the DB walk.
+ * Access for a list of pages in a fixed number of queries: one per ancestor
+ * level for the batch, plus one for the viewer's shares across every page and
+ * ancestor. The result for each page is identical to `getPageAccess`; callers
+ * must pass the full PageShape (PAGE_ACCESS_SELECT). A caller that already
+ * holds the drive's rows passes them as `known` so ancestors in that set cost
+ * no query.
  */
 export async function getPageAccessBulk(
   userId: string,
   pages: PageShape[],
   request?: Request,
   options?: PageAccessOptions,
-  governingByPageId?: ReadonlyMap<string, AncestorRow | null>,
+  known?: ReadonlyMap<string, AccessLayerRow>,
 ): Promise<Map<string, PageAccessResult>> {
-  if (pages.length === 0) return new Map();
-
-  const pageIds = pages.map((p) => p.id);
-
-  // One query for all shares across the page list — avoids the N×pageShare.findMany
-  // that getPageAccess would fire when called once per page.
-  const parentIds = options?.ignoreShares
-    ? []
-    : [...new Set(pages.map((p) => (p.parentPageId as string | null | undefined) ?? null).filter((id): id is string => !!id))];
-  const notebookParentIds = new Set<string>(
-    parentIds.length
-      ? (
-          await prisma.page.findMany({
-            where: { id: { in: parentIds }, kind: "Notebook" },
-            select: { id: true },
-          })
-        ).map((r: { id: string }) => r.id)
-      : [],
-  );
-  const allShareRows = options?.ignoreShares
-    ? []
-    : await prisma.pageShare.findMany({
-        where: { pageId: { in: [...new Set([...pageIds, ...notebookParentIds])] } },
-        select: { pageId: true, principalType: true, principalId: true, permission: true },
-      });
-
-  // Group by pageId for O(1) per-page lookup below.
-  const sharesByPage = new Map<string, Array<{ principalType: string; principalId: string; permission: SharePermission }>>();
-  for (const row of allShareRows) {
-    let list = sharesByPage.get(row.pageId);
-    if (!list) {
-      list = [];
-      sharesByPage.set(row.pageId, list);
-    }
-    list.push({ principalType: row.principalType, principalId: row.principalId, permission: row.permission });
-  }
-
-  // Resolve groupIds once for this user — memoised by cachedForRequest when
-  // a request is available, so this is effectively free if the caller already
-  // triggered it for another page.
-  const groupIds = await groupIdsForUser(userId, request);
-
   const result = new Map<string, PageAccessResult>();
+  if (pages.length === 0) return result;
+
+  const live = pages.filter((p) => {
+    const denied = p.archivedAt != null && !options?.includeArchived;
+    if (denied) result.set(p.id, DENIED);
+    return !denied;
+  });
+  if (live.length === 0) return result;
+
+  const [chains, groupIds] = await Promise.all([loadAccessChains(live, known), groupIdsForUser(userId, request)]);
+  const sharesByPage = options?.ignoreShares
+    ? new Map<string, ShareRow[]>()
+    : await loadShares(chains.values(), userId, groupIds);
+
   await Promise.all(
-    pages.map(async (page) => {
-      const parentId = (page.parentPageId as string | null | undefined) ?? null;
-      const sharesForPage = [
-        ...(sharesByPage.get(page.id) ?? []),
-        ...(parentId && notebookParentIds.has(parentId) ? sharesByPage.get(parentId) ?? [] : []),
-      ];
-      const access = await computePageAccessCore(
-        userId,
-        page,
-        request,
-        sharesForPage,
-        groupIds,
-        options,
-        governingByPageId,
+    live.map(async (page) => {
+      result.set(
+        page.id,
+        await computePageAccessCore(userId, page, request, chains.get(page.id) ?? [toLayer(page)], sharesByPage, groupIds, options),
       );
-      result.set(page.id, access);
     }),
   );
   return result;
+}
+
+/** The general access in force for a page with Inherit resolved, and Restricted inside a limited folder. */
+export async function resolvePageGeneralAccess(page: PageShape): Promise<GeneralAccess> {
+  const chain = (await loadAccessChains([page])).get(page.id) ?? [toLayer(page)];
+  if (isLimited(chain[chain.length - 1])) return { linkAccess: "Restricted", linkPermission: "View" };
+  const { linkAccess, linkPermission } = resolveGeneralAccess(chain, page.workspaceType);
+  return { linkAccess, linkPermission };
 }

@@ -234,7 +234,7 @@ function MentorGroup({
         )}
       </div>
       {open && (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <div role="table" className="min-w-max pt-1">
             {edit && (
               <div

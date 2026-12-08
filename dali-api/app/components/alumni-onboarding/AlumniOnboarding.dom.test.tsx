@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { RouterProvider, createMemoryRouter } from "react-router";
 import { AlumniOnboarding, type OnboardingView } from "./AlumniOnboarding";
+import { WALL_STORAGE_KEY } from "./Wall";
+import { PIXEL_EVENT, type PixelRequest } from "~/components/pixel-transition/PixelTransition";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const data: OnboardingView = {
+  userId: "u1",
   firstName: "Ada",
   fullName: "Ada Lovelace",
   classYear: 2024,
@@ -27,16 +30,17 @@ const data: OnboardingView = {
   birthday: "",
   dietaryRestrictions: "",
   dali: { projectCount: 3, termCount: 6, projectNames: ["Habitat Map", "Hood Museum AR"], rolesLine: "Developer, then design lead" },
-  legacyProjects: [],
-  roleOptions: [],
-  now: { id: "w1", position: "Product designer", company: "Spotify", location: "New York", year: null },
-  before: { id: "w2", position: "Design intern", company: "Etsy", location: null, year: 2023 },
+  dietaryConfirmed: false,
+  roles: { options: [], selected: [], fixed: [], coreLine: null, rows: [] },
+  jobs: [
+    { id: "w1", position: "Product designer", company: "Spotify", location: "New York", startYear: null, endYear: null, current: true, startMonth: "", endMonth: null },
+    { id: "w2", position: "Design intern", company: "Etsy", location: null, startYear: null, endYear: 2023, current: false, startMonth: "", endMonth: "2023-01" },
+  ],
   funFact: "",
   outsideOfWork: "",
   askMeAbout: [],
-  openTo: { coffeeChats: true, resumeReviews: false, partnerReferrals: false, mentoring: false, speaking: false },
+  openTo: { coffeeChats: true, resumeReviews: false, mentoring: false, speaking: false },
   photoUrl: null,
-  blockId: "t4",
   nameTag: { name: "Ada Lovelace '24", subtitle: "Product designer, Spotify" },
   worthALook: {
     connect: { title: "Alumni in New York", detail: "31 nearby on Map" },
@@ -86,6 +90,10 @@ function mount(view: OnboardingView, reply: Reply = { ok: true }) {
   root = createRoot(container);
   act(() => root.render(createElement(RouterProvider, { router })));
 }
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
 
 afterEach(() => {
   act(() => root.unmount());
@@ -168,16 +176,19 @@ describe("onboarding flow", () => {
     mount(data);
     await toDetails();
     const text = container.textContent ?? "";
-    expect(text).toContain("Welcome back,");
+    expect(text).not.toContain("Welcome back,");
     expect(text).toContain("Check your details");
     expect(text).toContain("Class of 2024");
     expect(text).toContain("Computer Science and Studio Art, Economics minor");
     expect(text).toContain("Brooklyn, New York");
     expect(text).not.toContain("LinkedIn");
     expect(text).toContain("3 projects, 6 terms");
-    expect(text).toContain("Developer, then design lead");
+    expect(text).toContain("Work history");
     expect(text).toContain("Product designer at Spotify");
-    expect(text).toContain("Design intern at Etsy, 2023");
+    expect(text).toContain("Now");
+    expect(text).toContain("Design intern at Etsy");
+    expect(text).toContain("Until 2023");
+    expect(text).not.toContain("Before that");
     expect(text).toContain("Your alumni profile starts from what DALI already has on record.");
     expect(text).not.toContain("Once DALI, always DALI");
     expect(text).not.toContain("of 18");
@@ -196,15 +207,34 @@ describe("onboarding flow", () => {
     expect(posts[1]).toMatchObject({ intent: "save-about", askMeAbout: '["Grad school"]' });
     expect(container.textContent).toContain("What are you open to?");
 
-    const partner = container.querySelector('input[aria-label="Partner referrals"]') as HTMLInputElement;
+    expect(container.querySelector('input[aria-label="Partner referrals"]')).toBeNull();
+    const mentor = container.querySelector('input[aria-label="Mentor a project"]') as HTMLInputElement;
     await act(async () => {
-      partner.click();
+      mentor.click();
     });
     await click("Finish");
-    expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", partnerReferrals: "on" });
-    expect(container.textContent).toContain("You're all set,");
+    expect(posts[2]).toEqual({ intent: "finish", coffeeChats: "on", mentoring: "on" });
     expect(container.textContent).toContain("Worth a look");
     expect(container.textContent).toContain("Ada Lovelace '24");
+  });
+
+  it("takes the birthday on step 2 as one MM/DD/YYYY box and saves it as an ISO date", async () => {
+    mount(data);
+    await toDetails();
+    await click("Continue");
+    const boxes = container.querySelectorAll('input[aria-label="Birthday"]');
+    expect(boxes).toHaveLength(1);
+    const box = boxes[0] as HTMLInputElement;
+    expect(box.placeholder).toBe("MM/DD/YYYY");
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(box, "04112003");
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(box.value).toBe("04/11/2003");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ intent: "save-about", birthday: "2003-04-11" });
   });
 
   it("stays on the step and shows the error when a save is rejected", async () => {
@@ -346,6 +376,23 @@ describe("two ways in", () => {
   });
 });
 
+describe("entering the lab", () => {
+  it("plays the pixel transition into the avatar maker from the Pixel lab card", async () => {
+    const seen: PixelRequest[] = [];
+    const onRequest = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent<PixelRequest>).detail);
+    };
+    window.addEventListener(PIXEL_EVENT, onRequest);
+    mount({ ...data, step: null, next: "/projects" });
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Pixel lab"))!.click();
+    });
+    window.removeEventListener(PIXEL_EVENT, onRequest);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/welcome?next=%2Fprojects" })]);
+  });
+});
+
 describe("seeding from the saved step", () => {
   it.each([
     ["email", "Your email"],
@@ -374,6 +421,120 @@ describe("wall", () => {
     }
     expect(counts).toEqual({ null: 0, email: 0, details: 6, about: 12, openTo: 15 });
     mount(data);
+  });
+});
+
+describe("wall across screens", () => {
+  const placed = () => container.querySelectorAll('[data-placed="true"]').length;
+
+  it("keeps tiles the invite page placed, and never drops below them on later screens", async () => {
+    window.sessionStorage.setItem(WALL_STORAGE_KEY, JSON.stringify({ placed: 9, motifs: ["half", "flower"] }));
+    mount({ ...data, step: null });
+    expect(placed()).toBe(9);
+    await act(async () => {
+      [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Form"))!.click();
+    });
+    expect(container.textContent).toContain("Your email");
+    expect(placed()).toBe(9);
+    await click("Continue");
+    expect(placed()).toBe(9);
+    await click("Continue");
+    expect(placed()).toBe(12);
+  });
+
+  it("puts the role family motif on the tiles the invite page placed", () => {
+    window.sessionStorage.setItem(WALL_STORAGE_KEY, JSON.stringify({ placed: 2, motifs: ["half", "flower"] }));
+    mount({ ...data, step: null });
+    const first = container.querySelector('[data-wall-slot="0"] [class*="rounded-t-full"]');
+    expect(first).toBeTruthy();
+  });
+
+  it("remembers the highest count in the tab, so going back never empties the wall", async () => {
+    mount({ ...data, step: "details" });
+    expect(placed()).toBe(6);
+    await click("Continue");
+    expect(placed()).toBe(12);
+    await click("Back");
+    expect(placed()).toBe(12);
+    expect(JSON.parse(window.sessionStorage.getItem(WALL_STORAGE_KEY)!).placed).toBe(12);
+  });
+
+  it("drops new tiles in with a stagger and leaves the ones already there still", async () => {
+    mount({ ...data, step: "details" });
+    await click("Continue");
+    const slot = (i: number) => container.querySelector(`[data-wall-slot="${i}"] > div`) as HTMLElement;
+    expect(slot(2).className).not.toContain("animate-auth-tile-drop");
+    expect(slot(6).className).toContain("motion-safe:animate-auth-tile-drop");
+    expect(slot(7).style.animationDelay).not.toBe(slot(6).style.animationDelay);
+  });
+});
+
+describe("finish without a block", () => {
+  async function finish() {
+    mount({ ...data, step: "openTo" });
+    await click("Finish");
+  }
+
+  it("completes the wall, runs the wave and raises a profile card with no block", async () => {
+    await finish();
+    expect(container.querySelectorAll('[data-placed="true"]')).toHaveLength(18);
+    expect(container.querySelectorAll("[data-wave]")).toHaveLength(18);
+    const card = container.querySelector('[data-testid="profile-card"]')!;
+    expect(card.textContent).toContain("Ada Lovelace '24");
+    expect(card.textContent).toContain("Product designer, Spotify");
+    expect(card.textContent).toContain("Brooklyn");
+    expect(container.querySelector('[data-testid="finished-block"]')).toBeNull();
+    expect(container.textContent).not.toContain("Your block sits");
+  });
+
+  it("fades the Worth a look rows in 60 ms apart, and cross-fades them under reduced motion", async () => {
+    await finish();
+    const rows = [...container.querySelectorAll<HTMLElement>("[data-done-row]")];
+    expect(rows.map((r) => r.style.getPropertyValue("--d"))).toEqual(["700ms", "760ms", "820ms", "880ms"]);
+    for (const r of rows) {
+      expect(r.className).toContain("motion-safe:animate-auth-card-rise");
+      expect(r.className).toContain("motion-reduce:animate-auth-fade");
+    }
+    const card = container.querySelector('[data-testid="profile-card"]')!;
+    expect(card.className).toContain("motion-reduce:animate-auth-fade");
+  });
+
+  it("uses the solid primary button for Go to DALI OS", async () => {
+    await finish();
+    expect(link("Go to DALI OS")?.className).toContain("dali-btn--solid");
+    expect(link("Edit profile")?.className).not.toContain("dali-btn--solid");
+  });
+
+  it("opens the pixel lab row through the pixel transition", async () => {
+    const seen: PixelRequest[] = [];
+    const onRequest = (e: Event) => {
+      e.preventDefault();
+      seen.push((e as CustomEvent<PixelRequest>).detail);
+    };
+    window.addEventListener(PIXEL_EVENT, onRequest);
+    await finish();
+    const open = [...container.querySelectorAll("a")].filter((a) => a.textContent === "Open").at(-1)!;
+    await act(async () => {
+      open.click();
+    });
+    window.removeEventListener(PIXEL_EVENT, onRequest);
+    expect(seen).toEqual([expect.objectContaining({ kind: "enter", to: "/alumni/welcome" })]);
+  });
+});
+
+describe("solid primary buttons", () => {
+  it("renders Continue, Next and Finish with the solid fill", async () => {
+    mount({ ...data, step: "details" });
+    expect(button("Continue").className).toContain("dali-btn--solid");
+    await click("Continue");
+    expect(button("Next").className).toContain("dali-btn--solid");
+    await click("Next");
+    expect(button("Finish").className).toContain("dali-btn--solid");
+  });
+
+  it("keeps the solid fill on the email step Continue", () => {
+    mount(data);
+    expect(button("Continue").className).toContain("dali-btn--solid");
   });
 });
 
@@ -416,51 +577,164 @@ describe("finish later and the done screen", () => {
   });
 });
 
-describe("roles missing on record", () => {
-  const legacy = {
-    legacyProjects: [
-      { projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"] },
-      { projectId: "p8", name: "Hood AR", terms: ["21S"] },
-    ],
-    roleOptions: [
+describe("roles on record", () => {
+  const roles = {
+    options: [
       { id: "d1", label: "Design" },
       { id: "d2", label: "Development" },
+      { id: "d3", label: "Product" },
+    ],
+    selected: ["d1"],
+    fixed: ["d1"],
+    coreLine: "Core, 24S to 26S",
+    rows: [
+      { projectId: "p8", name: "Habitat Map", terms: ["20F"], domainId: null, role: "Design", editable: false },
+      { projectId: "p9", name: "Rauner Archive", terms: ["20F", "21W"], domainId: null, role: null, editable: true },
     ],
   };
 
-  it("shows no role prompt when every project has a role", () => {
-    mount({ ...data, step: "details" });
-    expect(container.textContent).not.toContain("What did you do on each?");
-    expect(container.textContent).toContain("Developer, then design lead");
+  it("asks the overall roles first, with the roles on record selected and Core fixed", () => {
+    mount({ ...data, step: "details", roles });
+    const text = container.textContent ?? "";
+    expect(text).toContain("Which roles did you have at DALI?");
+    const chips = [...container.querySelectorAll("button[aria-pressed]")] as HTMLButtonElement[];
+    const byLabel = (l: string) => chips.find((c) => c.textContent === l)!;
+    expect(byLabel("Core").disabled).toBe(true);
+    expect(byLabel("Core").title).toBe("On record at DALI.");
+    expect(byLabel("Design").getAttribute("aria-pressed")).toBe("true");
+    expect(byLabel("Design").disabled).toBe(true);
+    expect(byLabel("Design").title).toBe("On record at DALI.");
+    expect(byLabel("Design").className).not.toContain("opacity-50");
+    expect(byLabel("Development").title).toBe("");
+    expect(byLabel("Development").getAttribute("aria-pressed")).toBe("false");
+    expect(text).toContain("Core, 24S to 26S");
   });
 
-  it("asks what they did on each project, with its terms and a picker", () => {
-    mount({ ...data, step: "details", ...legacy });
+  it("saves the overall roles when a chip is toggled", async () => {
+    mount({ ...data, step: "details", roles });
+    await click("Development");
+    expect(posts).toContainEqual({ intent: "save-roles", domainIds: '["d1","d2"]' });
+  });
+
+  it("lists every project with its term, shows a fixed role as text and a picker for the unset one", () => {
+    mount({ ...data, step: "details", roles });
     const text = container.textContent ?? "";
-    expect(text).toContain("Not on record yet. What did you do on each?");
+    expect(text).toContain("Habitat Map");
     expect(text).toContain("Rauner Archive");
     expect(text).toContain("20F, 21W");
-    expect(text).toContain("Hood AR");
+    expect(container.querySelectorAll('[aria-label="Your role on Habitat Map"]')).toHaveLength(0);
     expect(container.querySelectorAll('[aria-label="Your role on Rauner Archive"]').length).toBeGreaterThan(0);
-    expect((text.match(/Pick a role/g) ?? []).length).toBe(2);
+    expect(text).not.toContain("What did you do on each?");
   });
 
-  it("drops the no-roles line when every role is missing", () => {
-    mount({ ...data, step: "details", ...legacy, dali: { ...data.dali, rolesLine: "" } });
-    expect(container.textContent).not.toContain("No roles on record");
-  });
-
-  it("saves a pick right away with the set-role intent and never blocks Continue", async () => {
-    mount({ ...data, step: "details", ...legacy });
+  it("offers only the picked roles, not sure and something else on a project, and saves the pick", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2"] } });
     const trigger = container.querySelector('[aria-label="Your role on Rauner Archive"]') as HTMLElement;
     await act(async () => {
       trigger.click();
     });
-    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes("Design")) as HTMLElement;
+    const labels = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["Design", "Development", "Not sure", "Something else"]));
+    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === "Development") as HTMLElement;
     await act(async () => {
       option.click();
     });
-    expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d1" });
+    expect(posts).toContainEqual({ intent: "set-role", projectId: "p9", domainId: "d2" });
     expect(button("Continue").disabled).toBe(false);
+  });
+
+  const openPicker = async (label: string) => {
+    await act(async () => {
+      (container.querySelector(`[aria-label="${label}"]`) as HTMLElement).click();
+    });
+    return [...document.querySelectorAll('[role="option"]')] as HTMLElement[];
+  };
+
+  it("lists only the roles not already offered under Something else", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2"] } });
+    const first = await openPicker("Your role on Rauner Archive");
+    await act(async () => {
+      first.find((o) => o.textContent === "Something else")!.click();
+    });
+    const all = await openPicker("Any role on Rauner Archive");
+    expect(all.map((o) => o.textContent)).toEqual(["Product"]);
+  });
+
+  it("drops Something else once every role is picked", async () => {
+    mount({ ...data, step: "details", roles: { ...roles, selected: ["d1", "d2", "d3"] } });
+    const labels = (await openPicker("Your role on Rauner Archive")).map((o) => o.textContent);
+    expect(labels).toEqual(["Design", "Development", "Product", "Not sure"]);
+  });
+
+  it("names up to four projects in the At DALI line and counts the rest", () => {
+    const projectNames = ["Seabird", "Pulse", "Nudg", "Relm", "Whiteboard", "Discovery"];
+    mount({ ...data, step: "details", roles, dali: { ...data.dali, projectNames } });
+    expect(container.textContent).toContain("Seabird, Pulse, Nudg, Relm and 2 more");
+  });
+
+  it("opens the correction box right under the link and drops the Close and Cancel duplicate", async () => {
+    mount({ ...data, step: "details", roles });
+    await click("Report a correction");
+    expect(container.querySelector('textarea[name="note"]')).toBeTruthy();
+    expect(button("Close")).toBeUndefined();
+  });
+});
+
+describe("work history and based in", () => {
+  it("shows Cancel only in the based in editor", async () => {
+    mount({ ...data, step: "details" });
+    const edits = [...container.querySelectorAll("button")].filter((b) => b.textContent === "Edit");
+    await act(async () => {
+      edits[1].click();
+    });
+    expect(button("Close")).toBeUndefined();
+    expect(button("Cancel")).toBeTruthy();
+  });
+
+  it("offers the resume import and adding a job under Work history", () => {
+    mount({ ...data, step: "details" });
+    expect(button("Import from resume")).toBeTruthy();
+    expect(button("Add a job")).toBeTruthy();
+  });
+
+  it("sets autocomplete hints on the job fields so a password manager leaves them alone", async () => {
+    mount({ ...data, step: "details" });
+    await click("Add a job");
+    expect((container.querySelector('input[name="company"]') as HTMLInputElement).autocomplete).toBe("organization");
+    expect((container.querySelector('input[name="position"]') as HTMLInputElement).autocomplete).toBe("organization-title");
+  });
+
+  it("says majors are not added yet under Class when none are on record", () => {
+    mount({ ...data, step: "details", majors: [], minors: [] });
+    expect(container.textContent).toContain("Majors not added yet");
+  });
+});
+
+describe("step 2 fields", () => {
+  it("rejects a LinkedIn link that is not a profile before saving", async () => {
+    mount({ ...data, step: "about", linkedinUrl: "https://example.com/ada" });
+    posts.length = 0;
+    await click("Next");
+    expect(posts).toHaveLength(0);
+    expect(container.textContent).toContain("Use a LinkedIn profile link like linkedin.com/in/your-name.");
+  });
+
+  it("saves dietary choices as chips joined with commas", async () => {
+    mount({ ...data, step: "about" });
+    await click("Vegan");
+    await click("Gluten-free");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ intent: "save-about", dietaryRestrictions: "Vegan, Gluten-free" });
+  });
+
+  it("keeps None exclusive, so choosing it clears the other chips", async () => {
+    mount({ ...data, step: "about" });
+    await click("Vegan");
+    await click("None");
+    posts.length = 0;
+    await click("Next");
+    expect(posts[0]).toMatchObject({ dietaryRestrictions: "" });
+    expect(button("Vegan")).toBeUndefined();
   });
 });

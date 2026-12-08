@@ -14,14 +14,14 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { ContextMenu } from "~/components/ui/floating";
 import { relativeTime } from "~/lib/relative-time";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
-import { Truncated } from "~/components/ui/Truncated";
+import { ItemTitle } from "./inline-rename";
 import { LocationLink } from "~/components/drive/LocationLink";
 import { RowTags } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { BesideMark } from "./beside";
 import type { SearchHit } from "./browser-items";
 import { useDriveText } from "./drive-text";
-import { GRID_COLUMNS_FLAT } from "./drop-zone";
+import { FLAT_LIST_GRID } from "./drop-zone";
 import { ItemGlyphTip } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -47,12 +47,11 @@ export function SearchResults({
   return (
     <div className="p-1" data-testid="drive-search-results">
       <div
-        className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
-        style={{ gridTemplateColumns: GRID_COLUMNS_FLAT }}
+        className={`grid items-center gap-2 border-b border-border px-2.5 py-1.5 ${FLAT_LIST_GRID} ${t.label} font-medium uppercase tracking-wide text-muted-foreground`}
       >
         <span>Name</span>
-        <span>Location</span>
-        <span>Modified</span>
+        <span className="hidden md:inline">Location</span>
+        <span className="hidden md:inline">Modified</span>
         <span aria-hidden="true" />
       </div>
       <div className="flex flex-col divide-y divide-border/50">
@@ -74,8 +73,7 @@ export function SearchResults({
               onDoubleClick={(e) => handlers.onDoubleClick(hit.item.id, e)}
               data-selected={selected.has(hit.item.id)}
               onContextMenu={() => handlers.onContext(hit.item.id)}
-              style={{ gridTemplateColumns: GRID_COLUMNS_FLAT }}
-              className={`group grid items-center ${t.itemRow} ${t.row} cursor-default select-none rounded-md ${
+              className={`group grid items-center ${FLAT_LIST_GRID} ${t.itemRow} ${t.row} cursor-default select-none rounded-md ${
                 selected.has(hit.item.id)
                   ? "bg-os-container"
                   : focusId === hit.item.id
@@ -83,9 +81,10 @@ export function SearchResults({
                     : "hover:bg-os-hover"
               }`}
             >
+              <span className="flex min-w-0 flex-col">
               <span className="flex min-w-0 items-center gap-2">
                 <ItemGlyphTip item={hit.item} />
-                <Truncated text={hit.item.title || "Untitled"} className="font-medium text-foreground" />
+                <ItemTitle item={hit.item} className="text-foreground" />
                 <BesideMark item={hit.item} />
 <RowTags item={hit.item} actions={getScopeActions(hit.scope.id)} />
                 {/* Signal ②: process linkage pill in search results. */}
@@ -93,8 +92,16 @@ export function SearchResults({
                   <ProcessLinkPill label={hit.item.linkedProcess.label} href={hit.item.linkedProcess.href} />
                 )}
               </span>
-              <LocationLink location={hit.location} onNavigate={onOpenLocation} />
-              <span className={`${t.meta} text-muted-foreground tabular-nums truncate`}>
+              {hit.snippet && (
+                <span data-testid="drive-search-snippet" className={`truncate pl-7 ${t.meta} text-muted-foreground`}>
+                  {hit.snippet}
+                </span>
+              )}
+              </span>
+              <span className="hidden md:contents">
+                <LocationLink location={hit.location} onNavigate={onOpenLocation} />
+              </span>
+              <span className={`hidden md:block ${t.meta} text-muted-foreground tabular-nums truncate`}>
                 {relativeTime(hit.item.updatedAt as unknown as string)}
               </span>
               <span className="flex items-center justify-end">

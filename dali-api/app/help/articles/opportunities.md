@@ -3,6 +3,7 @@ title: Opportunities
 summary: Share a job, ask for a coffee chat, and see where partner referrals go.
 paths: [/community/opportunities, /refer]
 keywords: [jobs, hiring, coffee chat, referral, internship, still open, opportunities]
+questions: ["How do I share a job?","How do I ask for a coffee chat?","How do I mark a job as still open?"]
 ---
 
 Opportunities is a feed in Community where alumni share jobs and anyone can ask for a coffee chat. Open it from [Opportunities](/community/opportunities).

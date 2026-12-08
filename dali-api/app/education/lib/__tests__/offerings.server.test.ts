@@ -25,8 +25,7 @@ describe("recomputeOfferingDates", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockPrisma.educationOffering = { update: vi.fn().mockResolvedValue({}) };
-    // Renumbering runs its per-row updates through $transaction(array).
-    mockPrisma.$transaction = vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops));
+    mockPrisma.$transaction = vi.fn(async (fn: (tx: unknown) => unknown) => fn(mockPrisma));
   });
 
   it("sets both dates to null when the offering has no sessions", async () => {
@@ -119,5 +118,18 @@ describe("recomputeOfferingDates", () => {
     const call = mockPrisma.educationOffering.update.mock.calls[0][0];
     expect(call.data.startsAt).toBe(datetime);
     expect(call.data.endsAt).toBe(datetime);
+  });
+
+  it("writes through a passed tx instead of opening a transaction", async () => {
+    mockPrisma.educationSession = {
+      findMany: vi.fn().mockResolvedValue([session("s1", 2, new Date("2026-10-05T10:00:00Z"))]),
+      update: vi.fn(),
+    };
+    const tx = { educationSession: { update: vi.fn() }, educationOffering: { update: vi.fn() } };
+    await recomputeOfferingDates("off-1", tx as never);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.educationSession.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { sequence: 1 } });
+    expect(tx.educationOffering.update).toHaveBeenCalled();
+    expect(mockPrisma.educationOffering.update).not.toHaveBeenCalled();
   });
 });

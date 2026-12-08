@@ -1,8 +1,13 @@
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
-import type { PageKind, Prisma } from "~/generated/prisma/client";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
+import type { PageKind } from "~/generated/prisma/client";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
+import { updateProjectSettings } from "~/projects/lib/project-settings.server";
+import { createPage } from "~/drive/lib/page-create.server";
+import { emitPageMoved } from "~/drive/lib/page-moved.server";
+import { memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
 
 // Creates a Page in a project's workspace (the same Page model the project
 // Overview/PRD/Documents-block use). Appends after the current max position
@@ -14,10 +19,10 @@ function inSiblingScope<T>(
   workspaceType: string,
   workspaceId: string | null,
   parentPageId: string | null,
-  fn: (tx: Prisma.TransactionClient) => Promise<T>,
+  fn: (tx: EventTx) => Promise<T>,
 ): Promise<T> {
   const key = `page-siblings:${workspaceType}:${workspaceId ?? ""}:${parentPageId ?? ""}`;
-  return prisma.$transaction(async (tx) => {
+  return withEvents(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
     return fn(tx);
   });
@@ -42,15 +47,16 @@ export async function createProjectPage(input: {
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
   return withLiveDeck(input.kind, input.createdById, inSiblingScope("Project", input.projectId, parentPageId, async (tx) => {
-    if (!input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey) {
-      await assertUniqueName({
-        workspaceType: "Project",
-        workspaceId: input.projectId,
-        parentPageId,
-        kind: input.kind ?? "FreeForm",
-        title: input.title,
-      });
-    }
+    const title =
+      !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+        ? await uniqueTitle({
+            workspaceType: "Project",
+            workspaceId: input.projectId,
+            parentPageId,
+            kind: input.kind ?? "FreeForm",
+            title: input.title,
+          })
+        : input.title;
     const last = await tx.page.findFirst({
       where: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
       orderBy: { position: "desc" },
@@ -58,22 +64,28 @@ export async function createProjectPage(input: {
     });
     const position = last ? last.position + 1 : 0;
 
-    return tx.page.create({
-      data: {
-        workspaceType: "Project",
-        workspaceId: input.projectId,
-        title: input.title,
-        kind: input.kind ?? "FreeForm",
-        position,
-        parentPageId,
-        createdById: input.createdById,
-        meetingNoteId: input.meetingNoteId ?? null,
-        meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
-        meetingWhiteboardId: input.meetingWhiteboardId ?? null,
-        notebookKey: input.notebookKey ?? null,
+    return createPage(
+      {
+        data: {
+          workspaceType: "Project",
+          workspaceId: input.projectId,
+          title,
+          kind: input.kind ?? "FreeForm",
+          position,
+          parentPageId,
+          createdById: input.createdById,
+          meetingNoteId: input.meetingNoteId ?? null,
+          meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
+          meetingWhiteboardId: input.meetingWhiteboardId ?? null,
+          notebookKey: input.notebookKey ?? null,
+          ...(parentPageId && !input.meetingNoteId && !input.meetingWhiteboardId && !input.notebookKey
+            ? { linkAccess: "Inherit" as const }
+            : {}),
+        },
+        actor: memberActor(input.createdById),
       },
-      select: { id: true },
-    });
+      tx,
+    );
   }));
 }
 
@@ -98,18 +110,22 @@ export async function createLabMeetingPage(input: {
   // is the only thing granting access, rather than leaving a lab-wide link on a
   // page the ancestry walk happens to lock down.
   restricted?: boolean;
+  /** The workspace to file in; Core pages are always Restricted. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
+  const workspaceType = input.workspace ?? "Lab";
+  const restricted = input.restricted || workspaceType === "Core";
   const last = await prisma.page.findFirst({
-    where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+    where: { workspaceType, workspaceId: null, parentPageId },
     orderBy: { position: "desc" },
     select: { position: true },
   });
   const position = last ? last.position + 1 : 0;
 
-  return withLiveDeck(input.kind, input.createdById, prisma.page.create({
+  return withLiveDeck(input.kind, input.createdById, createPage({
     data: {
-      workspaceType: "Lab",
+      workspaceType,
       workspaceId: null,
       title: input.title,
       kind: input.kind ?? "FreeForm",
@@ -120,18 +136,17 @@ export async function createLabMeetingPage(input: {
       meetingOccurrenceStart: input.meetingOccurrenceStart ?? null,
       meetingWhiteboardId: input.meetingWhiteboardId ?? null,
       notebookKey: input.notebookKey ?? null,
-      // Lab docs default to the communal shelf: everyone in the lab can edit.
-      linkAccess: input.restricted ? "Restricted" : "LabMembers",
-      linkPermission: input.restricted ? "View" : "Edit",
+      linkAccess: restricted ? "Restricted" : "LabMembers",
+      linkPermission: restricted ? "View" : "Edit",
     },
-    select: { id: true },
+    actor: memberActor(input.createdById),
   }));
 }
 
 // ─── Meeting notebooks ───────────────────────────────────────────────────────
 
 export type MeetingNotebookDestination = {
-  workspaceType: "Lab" | "Project";
+  workspaceType: "Lab" | "Project" | "Core";
   workspaceId: string | null;
   /** The folder a new notebook is filed in. */
   parentPageId: string | null;
@@ -172,7 +187,11 @@ export async function ensureMeetingNotebook(
     const page =
       input.workspaceType === "Project" && input.workspaceId
         ? await createProjectPage({ projectId: input.workspaceId, ...fields })
-        : await createLabMeetingPage({ ...fields, restricted: input.restricted });
+        : await createLabMeetingPage({
+            ...fields,
+            restricted: input.restricted,
+            ...(input.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
+          });
     return { id: page.id, created: true };
   } catch (err) {
     // Two notes for the same notebook created at once: the unique key lets one
@@ -206,7 +225,7 @@ export async function createNotebookTab(input: {
   meetingOccurrenceStart: Date;
 }): Promise<{ id: string }> {
   const placement = await notebookTabPlacement(input.notebookId);
-  return prisma.page.create({
+  return createPage({
     data: {
       ...placement,
       title: input.title,
@@ -214,7 +233,7 @@ export async function createNotebookTab(input: {
       meetingNoteId: input.meetingNoteId ?? null,
       meetingOccurrenceStart: input.meetingOccurrenceStart,
     },
-    select: { id: true },
+    actor: memberActor(input.createdById),
   });
 }
 
@@ -224,7 +243,7 @@ export async function createNotebookTab(input: {
  * on any move; the meeting link (meetingNoteId) is left alone. The notebook it
  * left is trashed if that emptied it and no series points at it.
  */
-export async function moveIntoNotebook(pageId: string, notebookId: string, title?: string): Promise<void> {
+export async function moveIntoNotebook(pageId: string, notebookId: string, title?: string, actorId: string | null = null): Promise<void> {
   const [placement, page, last] = await Promise.all([
     notebookTabPlacement(notebookId),
     prisma.page.findUniqueOrThrow({
@@ -246,31 +265,39 @@ export async function moveIntoNotebook(pageId: string, notebookId: string, title
   if (page.parentPageId === notebookId) return;
   const sameWorkspace =
     page.workspaceType === placement.workspaceType && page.workspaceId === placement.workspaceId;
-  await prisma.page.update({
-    where: { id: pageId },
-    data: {
-      ...placement,
-      ...(title ? { title } : {}),
-      position: last ? last.position + 1 : 0,
-      pinnedAt: null,
-      ...(sameWorkspace ? {} : { partnerVisible: false, publicVisible: false }),
-      ...(page.workspaceType === "Member"
-        ? { profileVisible: false, labListing: "None" as const, labListingNote: null }
-        : {}),
-    },
+  await withEvents(async (db) => {
+    await db.page.update({
+      where: { id: pageId },
+      data: {
+        ...placement,
+        ...(title ? { title } : {}),
+        position: last ? last.position + 1 : 0,
+        pinnedAt: null,
+        ...(sameWorkspace ? {} : { partnerVisible: false, publicVisible: false }),
+        ...(page.workspaceType === "Member"
+          ? { profileVisible: false, labListing: "None" as const, labListingNote: null }
+          : {}),
+      },
+    });
+    await emitPageMoved(db, {
+      pageId,
+      actorId,
+      from: { workspaceType: page.workspaceType, workspaceId: page.workspaceId, parentPageId: page.parentPageId },
+      to: { workspaceType: placement.workspaceType, workspaceId: placement.workspaceId, parentPageId: notebookId },
+    });
   });
   if (page.parentPageId && page.parent?.kind === "Notebook") await trashNotebookIfAbandoned(page.parentPageId);
   if (page.meetingNoteId) await syncMeetingShares(page.meetingNoteId);
 }
 
 /** Trash a notebook with no live tabs, unless a series still files into it. */
-export async function trashNotebookIfAbandoned(notebookId: string): Promise<void> {
+export async function trashNotebookIfAbandoned(notebookId: string, actorId: string | null = null): Promise<void> {
   const [left, pointedAt] = await Promise.all([
     prisma.page.count({ where: { parentPageId: notebookId, archivedAt: null } }),
     prisma.scheduledMeeting.findFirst({ where: { notebookId }, select: { id: true } }),
   ]);
   if (left === 0 && !pointedAt) {
-    await prisma.page.update({ where: { id: notebookId }, data: { archivedAt: new Date() } });
+    await trashPage({ pageId: notebookId, actorId, subtree: false });
   }
 }
 
@@ -316,13 +343,14 @@ export async function pageDepth(startId: string): Promise<number> {
  */
 export async function collectSubtree(
   rootId: string,
+  opts: { includeArchived?: boolean } = {},
 ): Promise<{ ids: string[]; height: number }> {
   const out: string[] = [];
   let frontier = [rootId];
   let height = 0;
   for (let depth = 0; depth < MAX_PAGE_DEPTH && frontier.length > 0; depth++) {
     const children = await prisma.page.findMany({
-      where: { parentPageId: { in: frontier }, archivedAt: null },
+      where: { parentPageId: { in: frontier }, ...(opts.includeArchived ? {} : { archivedAt: null }) },
       select: { id: true },
     });
     const ids = children.map((c) => c.id).filter((id) => !out.includes(id) && id !== rootId);
@@ -374,39 +402,46 @@ export async function createLabPage(input: {
    *  created inside a scoped drive (e.g. Core), so the scope governs access and
    *  the "everyone in the lab" link grant doesn't silently widen them. */
   restricted?: boolean;
+  /** The workspace to file in; a top-level Core page is Restricted by the space default. */
+  workspace?: "Lab" | "Core";
 }): Promise<{ id: string }> {
   const parentPageId = input.parentPageId ?? null;
-  return withLiveDeck(input.kind, input.createdById, inSiblingScope("Lab", null, parentPageId, async (tx) => {
-    await assertUniqueName({
-      workspaceType: "Lab",
+  const workspaceType = input.workspace ?? "Lab";
+  return withLiveDeck(input.kind, input.createdById, inSiblingScope(workspaceType, null, parentPageId, async (tx) => {
+    const title = await uniqueTitle({
+      workspaceType,
       workspaceId: null,
       parentPageId,
       kind: input.kind ?? "FreeForm",
       title: input.title,
     });
     const last = await tx.page.findFirst({
-      where: { workspaceType: "Lab", workspaceId: null, parentPageId },
+      where: { workspaceType, workspaceId: null, parentPageId },
       orderBy: { position: "desc" },
       select: { position: true },
     });
     const position = last ? last.position + 1 : 0;
 
-    return tx.page.create({
-      data: {
-        workspaceType: "Lab",
-        workspaceId: null,
-        title: input.title,
-        kind: input.kind ?? "FreeForm",
-        position,
-        parentPageId,
-        createdById: input.createdById,
-        // Lab docs default to the communal shelf (everyone in the lab can edit);
-        // pages inside a scoped drive start Restricted so the scope is authoritative.
-        linkAccess: input.restricted ? "Restricted" : "LabMembers",
-        linkPermission: input.restricted ? "View" : "Edit",
+    return createPage(
+      {
+        data: {
+          workspaceType,
+          workspaceId: null,
+          title,
+          kind: input.kind ?? "FreeForm",
+          position,
+          parentPageId,
+          createdById: input.createdById,
+          ...(input.restricted
+            ? { linkAccess: "Restricted" as const, linkPermission: "View" as const }
+            : parentPageId || workspaceType === "Core"
+              ? { linkAccess: "Inherit" as const, linkPermission: "View" as const }
+              : { linkAccess: "LabMembers" as const, linkPermission: "Edit" as const }),
+        },
+        actor: memberActor(input.createdById),
       },
-      select: { id: true },
-    });
+      tx,
+    );
   }));
 }
 
@@ -426,7 +461,7 @@ export async function ensureOfferingFormsFolder(
   offeringId: string,
   createdById: string,
 ): Promise<string> {
-  return prisma.$transaction(async (tx) => {
+  return withEvents(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "EducationOffering" WHERE id = ${offeringId} FOR UPDATE`;
     const existing = await tx.page.findFirst({
       where: {
@@ -446,19 +481,22 @@ export async function ensureOfferingFormsFolder(
       orderBy: { position: "desc" },
       select: { position: true },
     });
-    const folder = await tx.page.create({
-      data: {
-        workspaceType: "EducationOffering",
-        workspaceId: offeringId,
-        parentPageId: null,
-        title: OFFERING_FORMS_FOLDER_TITLE,
-        kind: "Folder",
-        folderType: "OfferingForms",
-        position: last ? last.position + 1 : 0,
-        createdById,
+    const folder = await createPage(
+      {
+        data: {
+          workspaceType: "EducationOffering",
+          workspaceId: offeringId,
+          parentPageId: null,
+          title: OFFERING_FORMS_FOLDER_TITLE,
+          kind: "Folder",
+          folderType: "OfferingForms",
+          position: last ? last.position + 1 : 0,
+          createdById,
+        },
+        actor: SYSTEM,
       },
-      select: { id: true },
-    });
+      tx,
+    );
     return folder.id;
   });
 }
@@ -503,9 +541,11 @@ export async function ensurePublicWriteupPage(
     select: { id: true },
   });
   if (existingPublic) {
-    await prisma.project.update({
-      where: { id: projectId },
-      data: { publicWriteupPageId: existingPublic.id },
+    await updateProjectSettings({
+      projectId,
+      actorId: createdById,
+      isCore: false,
+      patch: { publicWriteupPageId: existingPublic.id },
     });
     return existingPublic;
   }
@@ -515,7 +555,7 @@ export async function ensurePublicWriteupPage(
     orderBy: { position: "desc" },
     select: { position: true },
   });
-  const page = await prisma.page.create({
+  const page = await createPage({
     data: {
       workspaceType: "Project",
       workspaceId: projectId,
@@ -525,11 +565,13 @@ export async function ensurePublicWriteupPage(
       createdById,
       publicVisible: true,
     },
-    select: { id: true },
+    actor: memberActor(createdById),
   });
-  await prisma.project.update({
-    where: { id: projectId },
-    data: { publicWriteupPageId: page.id },
+  await updateProjectSettings({
+    projectId,
+    actorId: createdById,
+    isCore: false,
+    patch: { publicWriteupPageId: page.id },
   });
   return page;
 }

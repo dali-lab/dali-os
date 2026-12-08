@@ -1,12 +1,12 @@
 import type { Route } from "./+types/api.documents.$id";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { errorResponse } from "~/lib/http-error.server";
-import { logAuditEvent } from "~/lib/audit";
-import { notebookErrorResponse, trashNotebook } from "~/calendar/lib/notebooks.server";
-import { isRoot, ROOT_DELETE_ERROR, CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
+import { notebookErrorResponse } from "~/calendar/lib/notebooks.server";
+import { trashItem, failureResponse } from "~/drive/lib/drive-items.server";
 import {
   PageRenameError,
   canEditPageMetadata,
@@ -51,10 +51,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const gate = await requireMemberSession(request);
     if (!gate.ok) return withCors(request, gate.response);
     auth = gate.auth;
-    const allowed =
-      request.method === "DELETE" && page.workspaceType === "Member"
-        ? page.workspaceId === auth.user.sub
-        : await canEditPageMetadata(auth.user.sub, page, request);
+    const allowed = request.method === "DELETE" || (await canEditPageMetadata(auth.user.sub, page, request));
     if (!allowed) {
       return withCors(request, Response.json({ error: "Document not found" }, { status: 404 }));
     }
@@ -65,70 +62,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (request.method === "DELETE") {
-    if (isRoot(page)) {
-      return withCors(request, Response.json({ error: ROOT_DELETE_ERROR }, { status: 400 }));
-    }
-    if (page.kind === "Notebook") {
-      // The filing toast's Undo asks for a notebook to go only if the note it
-      // just removed was its last, so a note filed in the meantime keeps it.
-      if (new URL(request.url).searchParams.get("ifEmpty") === "1") {
-        const notes = await prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } });
-        if (notes > 0) {
-          return withCors(request, Response.json({ error: "This notebook still has notes." }, { status: 409 }));
-        }
-      }
-      // The tabs go to Trash with their notebook, and come back with it.
-      try {
-        await trashNotebook(pageId, auth.user.sub);
-      } catch (err) {
-        return withCors(request, notebookErrorResponse(err));
-      }
-      await logAuditEvent({
-        action: "document.delete",
-        userId: auth.user.sub,
-        targetId: pageId,
-        metadata: { workspaceType: page.workspaceType, soft: true, notebook: true },
-        request,
-      });
-      return withCors(request, Response.json({ ok: true }));
-    }
-    if (page.kind === "Folder") {
-      // "Empty" has to mean empty of everything a folder can hold, not just of
-      // sub-pages. Files, agreements and rubrics are filed by folderPageId, and
-      // archiving the folder out from under them leaves rows pointing at a dead
-      // parent, which would be silently unreachable. Forms are pages, so they
-      // are counted with the sub-pages.
-      const [pages, files, agreements, rubrics] = await Promise.all([
-        prisma.page.count({ where: { parentPageId: pageId, archivedAt: null } }),
-        prisma.projectFile.count({ where: { folderPageId: pageId, archivedAt: null } }),
-        prisma.signingDocument.count({ where: { folderPageId: pageId, archivedAt: null } }),
-        prisma.rubric.count({ where: { folderPageId: pageId } }),
-      ]);
-      const total = pages + files + agreements + rubrics;
-      if (total > 0) {
-        return withCors(
-          request,
-          Response.json(
-            {
-              error: `This folder still holds ${total} ${total === 1 ? "item" : "items"}. Move or delete them first.`,
-            },
-            { status: 400 },
-          ),
-        );
-      }
-    }
-    await prisma.page.update({
-      where: { id: pageId },
-      data: { archivedAt: new Date(), ...CLEARED_FOLDER_TYPE },
-    });
-    await logAuditEvent({
-      action: "document.delete",
+    const trashed = await trashItem({
+      item: { type: "page", id: pageId },
       userId: auth.user.sub,
-      targetId: pageId,
-      metadata: { workspaceType: page.workspaceType, soft: true },
       request,
+      onlyIfEmpty: new URL(request.url).searchParams.get("ifEmpty") === "1",
     });
-    return withCors(request, Response.json({ ok: true }));
+    if (!trashed.ok) return withCors(request, failureResponse(trashed));
+    return withCors(request, Response.json({ ok: true, archivedDescendants: trashed.archivedDescendants }));
   }
 
   let body: unknown;
@@ -167,6 +108,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     data.coverImageUrl = cover || null;
   }
 
-  await prisma.page.update({ where: { id: pageId }, data });
+  await updatePage({ pageId, data, actorId: auth.user.sub, request });
   return withCors(request, Response.json({ ok: true }));
 }

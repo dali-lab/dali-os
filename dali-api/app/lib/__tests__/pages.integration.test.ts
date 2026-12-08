@@ -111,20 +111,23 @@ describe("sibling ordering", () => {
     expect([await pos(l1.id), await pos(l2.id)]).toEqual([0, 1]);
   });
 
-  it("rejects a duplicate sibling name against the real table", async () => {
+  it("numbers a duplicate sibling name against the real table instead of failing", async () => {
     const u = await makeUser();
     await createLabPage({ title: "Same", createdById: u.id });
-    await expect(createLabPage({ title: "Same", createdById: u.id })).rejects.toThrow();
+    const second = await createLabPage({ title: "Same", createdById: u.id });
+    expect((await prisma.page.findUnique({ where: { id: second.id }, select: { title: true } }))?.title).toBe("Same 2");
   });
 });
 
 describe("concurrent creates", () => {
-  it("lets one of several same-name lab creates through and gives siblings distinct positions", async () => {
+  it("gives several concurrent same-name lab creates distinct numbered names and positions", async () => {
     const u = await makeUser();
     const results = await Promise.allSettled([1, 2, 3, 4].map(() => createLabPage({ title: "Same", createdById: u.id })));
 
-    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
-    expect(await prisma.page.count({ where: { workspaceType: "Lab", title: "Same" } })).toBe(1);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(4);
+    const pages = await prisma.page.findMany({ where: { workspaceType: "Lab", parentPageId: null }, select: { title: true, position: true } });
+    expect(pages.map((p) => p.title).sort()).toEqual(["Same", "Same 2", "Same 3", "Same 4"]);
+    expect(pages.map((p) => p.position).sort()).toEqual([0, 1, 2, 3]);
   });
 
   it("gives concurrent differently named project pages distinct positions", async () => {

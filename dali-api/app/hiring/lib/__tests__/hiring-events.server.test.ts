@@ -2,13 +2,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { isCycleAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import {
   isEventCheckInOpen,
   setEventBroadcast,
@@ -28,6 +29,7 @@ const mockPrisma = prisma as unknown as {
   hiringEventAttendance: Record<string, ReturnType<typeof vi.fn>>;
   application: Record<string, ReturnType<typeof vi.fn>>;
   user: Record<string, ReturnType<typeof vi.fn>>;
+  $transaction: ReturnType<typeof vi.fn>;
 };
 
 const CYCLE_ID = "cycle-1";
@@ -38,6 +40,7 @@ const USER_ID = "user-1";
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCycleAdmin).mockResolvedValue(true);
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 describe("isEventCheckInOpen", () => {
@@ -110,7 +113,13 @@ describe("setEventBroadcast", () => {
       where: { id: EVENT_ID },
       data: { broadcastAt: expect.any(Date) },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "hiring.event.broadcast.on" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.broadcast_started",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 
   it("clears broadcastAt when switching off, even with check-in closed", async () => {
@@ -121,7 +130,13 @@ describe("setEventBroadcast", () => {
       where: { id: EVENT_ID },
       data: { broadcastAt: null },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "hiring.event.broadcast.off" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.broadcast_stopped",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 });
 
@@ -148,9 +163,13 @@ describe("setEventCheckInOpen", () => {
       where: { id: EVENT_ID },
       data: { checkInOpenAt: expect.any(Date) },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.checkin.open" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.check_in_opened",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 
   it("clears checkInOpenAt when closing and audits", async () => {
@@ -161,9 +180,13 @@ describe("setEventCheckInOpen", () => {
       where: { id: EVENT_ID },
       data: { checkInOpenAt: null },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.checkin.close" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.check_in_closed",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 });
 
@@ -199,6 +222,7 @@ describe("selfCheckInToEvent", () => {
   it("marks present as self (markedByUserId null) and audits", async () => {
     mockPrisma.hiringEvent.findUnique.mockResolvedValue({
       id: EVENT_ID,
+      applicationCycleId: CYCLE_ID,
       endsAt: new Date("2099-01-01T00:00:00Z"),
       checkInOpenAt: new Date(),
     });
@@ -211,9 +235,13 @@ describe("selfCheckInToEvent", () => {
       create: { eventId: EVENT_ID, userId: USER_ID, markedByUserId: null },
       update: {},
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.checkin.self" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.checked_in",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 });
 
@@ -266,12 +294,13 @@ describe("markEventAttendance", () => {
   it("audits the mark", async () => {
     mockPrisma.hiringEventAttendance.upsert.mockResolvedValue({});
     await markEventAttendance({ eventId: EVENT_ID, actorId: ACTOR_ID, userId: USER_ID, present: true });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "hiring.event.attendance.mark",
-        metadata: { userId: USER_ID, present: true },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.attendance_marked",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID, userId: USER_ID, present: true },
+      request: undefined,
+    });
   });
 });
 
@@ -316,9 +345,13 @@ describe("createHiringEvent", () => {
         createdByUserId: ACTOR_ID,
       },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.create" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.created",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID, kind: "HelpHour" },
+      request: undefined,
+    });
   });
 });
 
@@ -364,9 +397,13 @@ describe("updateHiringEvent", () => {
         endsAt: EXISTING.endsAt,
       },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.update" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.updated",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
   });
 });
 
@@ -390,9 +427,38 @@ describe("deleteHiringEvent", () => {
     const result = await deleteHiringEvent({ eventId: EVENT_ID, actorId: ACTOR_ID });
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.hiringEvent.delete).toHaveBeenCalledWith({ where: { id: EVENT_ID } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "hiring.event.delete" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.event.deleted",
+      entityId: EVENT_ID,
+      actor: { kind: "member", userId: ACTOR_ID },
+      data: { cycleId: CYCLE_ID },
+      request: undefined,
+    });
+  });
+});
+
+describe("hiring event writes and events", () => {
+  it("emits nothing and writes nothing when the write throws", async () => {
+    mockPrisma.hiringEvent.findUnique.mockResolvedValue({ applicationCycleId: CYCLE_ID });
+    mockPrisma.hiringEvent.delete.mockRejectedValue(new Error("boom"));
+    await expect(deleteHiringEvent({ eventId: EVENT_ID, actorId: ACTOR_ID })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("passes the request through to the emit", async () => {
+    const request = new Request("https://example.test/x");
+    mockPrisma.hiringEvent.findUnique.mockResolvedValue({ applicationCycleId: CYCLE_ID });
+    mockPrisma.hiringEvent.delete.mockResolvedValue({});
+    await deleteHiringEvent({ eventId: EVENT_ID, actorId: ACTOR_ID, request });
+    expect(emit).toHaveBeenCalledWith(mockPrisma, expect.objectContaining({ request }));
+  });
+
+  it("emits no event for a forbidden or missing event", async () => {
+    vi.mocked(isCycleAdmin).mockResolvedValue(false);
+    mockPrisma.hiringEvent.findUnique.mockResolvedValue({ applicationCycleId: CYCLE_ID });
+    await deleteHiringEvent({ eventId: EVENT_ID, actorId: ACTOR_ID });
+    expect(emit).not.toHaveBeenCalled();
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 });
 

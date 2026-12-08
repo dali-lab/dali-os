@@ -14,9 +14,12 @@
 // has something precise to filter on instead of listing every agreement.
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { formatUsd } from "~/lib/money";
 import { PROJECT_FUNDING_TYPE_LABELS } from "~/lib/chart-string";
 import { applyAdminSignatures } from "~/signing/lib/presign.server";
+import { bindVersion } from "~/signing/lib/activate.server";
+import { updatePartnerApplication } from "./partner-application-update.server";
 import { logPartnerActivity } from "./partner-activity.server";
 import { sendContractSentEmail } from "./partner-emails.server";
 import { notifyPartners } from "./partner-notify.server";
@@ -160,6 +163,7 @@ export async function sendPartnerContract(args: {
   applicationId: string;
   documentId: string;
   actorUserId: string;
+  request?: Request;
 }): Promise<SendPartnerContractResult> {
   const app = await prisma.partnerApplication.findUnique({
     where: { id: args.applicationId },
@@ -176,25 +180,33 @@ export async function sendPartnerContract(args: {
   if (!version) return { error: "That document has no published version to send." };
 
   const scopeKey = `partner-app:${args.applicationId}`;
-  const binding = await prisma.signingBinding.upsert({
-    where: { documentId_scopeKey: { documentId: args.documentId, scopeKey } },
-    create: { documentId: args.documentId, versionId: version.id, scopeKey },
-    update: { versionId: version.id },
-    select: { id: true },
+  const binding = await withEvents(async (tx) => {
+    const row = await bindVersion(
+      { documentId: args.documentId, versionId: version.id, scopeKey, userId: args.actorUserId, request: args.request },
+      tx,
+    );
+    await updatePartnerApplication(
+      args.applicationId,
+      { contractBindingId: row.id },
+      { actorUserId: args.actorUserId, request: args.request },
+      tx,
+    );
+    await logPartnerActivity(tx, {
+      applicationId: args.applicationId,
+      actorUserId: args.actorUserId,
+      type: "ContractSent",
+      metadata: { bindingId: row.id, documentId: args.documentId },
+    });
+    await emit(tx, {
+      type: "partner.contract.sent",
+      entityId: args.applicationId,
+      actor: memberActor(args.actorUserId),
+      data: { documentId: args.documentId, bindingId: row.id },
+      request: args.request,
+    });
+    return row;
   });
   await applyAdminSignatures({ bindingId: binding.id, versionId: version.id, body: version.body });
-
-  await prisma.partnerApplication.update({
-    where: { id: args.applicationId },
-    data: { contractBindingId: binding.id },
-  });
-
-  await logPartnerActivity(prisma, {
-    applicationId: args.applicationId,
-    actorUserId: args.actorUserId,
-    type: "ContractSent",
-    metadata: { bindingId: binding.id, documentId: args.documentId },
-  });
 
   if (signer?.email) {
     const signUrl = `${getFrontendUrl()}/partner/applications/${args.applicationId}/sign-contract`;
@@ -236,7 +248,7 @@ export async function onPartnerContractSigned(args: {
 /** Intent name: "contract-send". Fields: documentId. */
 export async function handleContractIntent(
   formData: FormData,
-  ctx: { applicationId: string; actorUserId: string },
+  ctx: { applicationId: string; actorUserId: string; request?: Request },
 ): Promise<{ error: string } | { ok: true }> {
   const documentId = (formData.get("documentId") as string | null)?.trim() ?? "";
   if (!documentId) return { error: "Choose a document to send." };
@@ -244,6 +256,7 @@ export async function handleContractIntent(
     applicationId: ctx.applicationId,
     documentId,
     actorUserId: ctx.actorUserId,
+    request: ctx.request,
   });
   if ("error" in result) return { error: result.error };
   return { ok: true };

@@ -17,10 +17,15 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { classifyPartnerEmail, normalizeEmail } from "~/partners/lib/magic-link.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
-import { isPartnerOrgType, planOrgMerge } from "~/partners/lib/partner-org";
+import { isPartnerOrgType } from "~/partners/lib/partner-org";
+import {
+  createPartnerOrg,
+  deletePartnerOrg,
+  mergePartnerOrgs,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import {
   McpForbiddenError,
   McpNotFoundError,
@@ -113,50 +118,22 @@ export async function runManagePartnerOrg(
           "That email belongs to a DALI member or Dartmouth account; partners use a separate work email",
         );
       }
-      const org = await prisma.$transaction(async (tx) => {
-        const created = await tx.partnerOrg.create({
-          data: { name, isIndividual: true },
-          select: { id: true, name: true },
-        });
-        const contact = await tx.partnerContact.upsert({
-          where: { email },
-          create: { email, name },
-          update: { name },
-          select: { id: true },
-        });
-        const membership = await tx.partnerMembership.create({
-          data: { contactId: contact.id, orgId: created.id },
-          select: { id: true },
-        });
-        await tx.partnerOrg.update({
-          where: { id: created.id },
-          data: { primaryContactId: membership.id },
-        });
-        return created;
-      });
-      await logAuditEvent({
-        action: "partner.org.create",
-        userId: callerId,
-        targetId: org.id,
-        metadata: { via: "mcp", individual: true },
-      });
+      const org = await createPartnerOrg(
+        { name, isIndividual: true, contact: { email, name }, via: "mcp" },
+        { actorUserId: callerId },
+      );
       return { id: org.id, name: org.name };
     }
 
-    const org = await prisma.partnerOrg.create({
-      data: {
+    const org = await createPartnerOrg(
+      {
         name,
         website: (input.website as string | undefined)?.trim() || null,
         isIndividual: false,
+        via: "mcp",
       },
-      select: { id: true, name: true },
-    });
-    await logAuditEvent({
-      action: "partner.org.create",
-      userId: callerId,
-      targetId: org.id,
-      metadata: { via: "mcp" },
-    });
+      { actorUserId: callerId },
+    );
     return { id: org.id, name: org.name };
   }
 
@@ -197,9 +174,9 @@ export async function runManagePartnerOrg(
       throw new McpInvalidError("type must be a valid PartnerOrgType");
     }
 
-    await prisma.partnerOrg.update({
-      where: { id: orgId },
-      data: {
+    await updatePartnerOrg(
+      orgId,
+      {
         name,
         website: (input.website as string | undefined)?.trim() || null,
         logoUrl: (input.logoUrl as string | undefined)?.trim() || null,
@@ -213,12 +190,8 @@ export async function runManagePartnerOrg(
         ...(typeof input.showcaseConsent === "boolean" && { showcaseConsent: input.showcaseConsent }),
         referredByContactId,
       },
-    });
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: callerId,
-      targetId: orgId,
-    });
+      { actorUserId: callerId },
+    );
     await logPartnerActivity(prisma, {
       orgId,
       actorUserId: callerId,
@@ -234,127 +207,21 @@ export async function runManagePartnerOrg(
     if (survivorOrgId === orgId) {
       throw new McpInvalidError("survivorOrgId must be a different organization");
     }
-    const [org, survivor] = await Promise.all([
-      prisma.partnerOrg.findUnique({ where: { id: orgId }, select: { id: true, name: true } }),
-      prisma.partnerOrg.findUnique({ where: { id: survivorOrgId }, select: { id: true } }),
-    ]);
-    if (!org) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
-    if (!survivor) throw new McpNotFoundError(`Partner organization ${survivorOrgId} not found`);
-
-    const [sourceMemberships, survivorMemberships, sourceProjectLinks, survivorProjectLinks] =
-      await Promise.all([
-        prisma.partnerMembership.findMany({
-          where: { orgId, endedAt: null },
-          select: { id: true, contactId: true },
-        }),
-        prisma.partnerMembership.findMany({
-          where: { orgId: survivorOrgId, endedAt: null },
-          select: { contactId: true },
-        }),
-        prisma.projectPartner.findMany({
-          where: { partnerOrgId: orgId },
-          select: { id: true, projectId: true },
-        }),
-        prisma.projectPartner.findMany({
-          where: { partnerOrgId: survivorOrgId },
-          select: { projectId: true },
-        }),
-      ]);
-
-    const plan = planOrgMerge({
-      sourceMemberships,
-      survivorContactIds: survivorMemberships.map((m) => m.contactId),
-      sourceProjectLinks,
-      survivorProjectIds: survivorProjectLinks.map((p) => p.projectId),
-    });
-
-    await prisma.$transaction(async (tx) => {
-      if (plan.membershipIdsToRepoint.length > 0) {
-        await tx.partnerMembership.updateMany({
-          where: { id: { in: plan.membershipIdsToRepoint } },
-          data: { orgId: survivorOrgId },
-        });
-      }
-      if (plan.projectLinkIdsToRepoint.length > 0) {
-        await tx.projectPartner.updateMany({
-          where: { id: { in: plan.projectLinkIdsToRepoint } },
-          data: { partnerOrgId: survivorOrgId },
-        });
-      }
-      if (plan.projectLinkIdsToRemove.length > 0) {
-        await tx.projectPartner.deleteMany({
-          where: { id: { in: plan.projectLinkIdsToRemove } },
-        });
-      }
-      await tx.partnerApplication.updateMany({
-        where: { partnerOrgId: orgId },
-        data: { partnerOrgId: survivorOrgId },
-      });
-      await tx.partnerActivity.updateMany({
-        where: { orgId },
-        data: { orgId: survivorOrgId },
-      });
-      await tx.partnerInvite.updateMany({
-        where: { partnerOrgId: orgId },
-        data: { partnerOrgId: survivorOrgId },
-      });
-      await tx.partnerInvoice.updateMany({
-        where: { orgId },
-        data: { orgId: survivorOrgId },
-      });
-      await tx.partnerOrg.delete({ where: { id: orgId } });
-      await logPartnerActivity(tx, {
-        orgId: survivorOrgId,
-        actorUserId: callerId,
-        type: "OrgUpdated",
-        metadata: { mergedFromOrgId: orgId, mergedFromName: org.name },
-      });
-    });
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: callerId,
-      targetId: survivorOrgId,
-      metadata: { merged: true, mergedFromOrgId: orgId },
-    });
+    const result = await mergePartnerOrgs({ orgId, survivorOrgId }, { actorUserId: callerId });
+    if ("error" in result) {
+      throw new McpNotFoundError(
+        `Partner organization ${result.error === "not-found" ? result.missingOrgId : orgId} not found`,
+      );
+    }
     return { ok: true, survivorOrgId };
   }
 
   // ── delete ────────────────────────────────────────────────────────────────
   const orgId = input.orgId as string;
-  const org = await prisma.partnerOrg.findUnique({
-    where: { id: orgId },
-    select: { id: true },
-  });
-  if (!org) throw new McpNotFoundError(`Partner organization ${orgId} not found`);
-
-  const [memberCount, projectCount, applicationCount, pendingInviteCount] =
-    await Promise.all([
-      prisma.partnerMembership.count({ where: { orgId, endedAt: null } }),
-      prisma.projectPartner.count({ where: { partnerOrgId: orgId } }),
-      prisma.partnerApplication.count({ where: { partnerOrgId: orgId } }),
-      prisma.partnerInvite.count({
-        where: {
-          partnerOrgId: orgId,
-          acceptedAt: null,
-          revokedAt: null,
-          expiresAt: { gt: new Date() },
-        },
-      }),
-    ]);
-
-  if (memberCount > 0 || projectCount > 0 || applicationCount > 0 || pendingInviteCount > 0) {
+  const result = await deletePartnerOrg(orgId, { actorUserId: callerId });
+  if ("error" in result) {
+    if (result.error === "not-found") throw new McpNotFoundError(`Partner organization ${orgId} not found`);
     throw new McpInvalidError("Only an empty organization can be deleted");
   }
-
-  await prisma.$transaction(async (tx) => {
-    // Historical (accepted/revoked/expired) invites are deleted with the org.
-    await tx.partnerInvite.deleteMany({ where: { partnerOrgId: orgId } });
-    await tx.partnerOrg.delete({ where: { id: orgId } });
-  });
-  await logAuditEvent({
-    action: "partner.org.delete",
-    userId: callerId,
-    targetId: orgId,
-  });
   return { ok: true };
 }

@@ -1,19 +1,30 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     page: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
     projectFile: { count: vi.fn() },
     signingDocument: { count: vi.fn() },
     rubric: { count: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/auth", () => ({
   requireMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true }, resolvePageGeneralAccess: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }) }));
+vi.mock("~/drive/lib/drive-items.server", () => ({
+  trashItem: vi.fn(),
+  failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
+}));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -29,15 +40,10 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
       if (err instanceof NotebookError) return Response.json({ error: err.message }, { status: err.status });
       throw err;
     },
-    trashNotebook: vi.fn(),
   };
 });
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: vi.fn() }));
-vi.mock("~/drive/lib/page-names.server", async (importActual) => ({
-  ...(await importActual<typeof import("~/drive/lib/page-names.server")>()),
-  findNameConflict: vi.fn(),
-  assertUniqueName: vi.fn(),
-}));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -46,9 +52,10 @@ vi.mock("~/lib/cors", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
-import { NotebookError, trashNotebook } from "~/calendar/lib/notebooks.server";
+import { NotebookError } from "~/calendar/lib/notebooks.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { trashItem } from "~/drive/lib/drive-items.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { action } from "../api.documents.$id";
 
 const m = prisma as any;
@@ -77,6 +84,7 @@ function notePage(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(requireMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1" } },
@@ -91,6 +99,8 @@ beforeEach(() => {
   m.projectFile.count.mockResolvedValue(0);
   m.signingDocument.count.mockResolvedValue(0);
   m.rubric.count.mockResolvedValue(0);
+  vi.mocked(trashItem).mockResolvedValue({ ok: true, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 0 });
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
 });
 
 /** A Lab folder — the container the delete guard has to check the contents of. */
@@ -98,124 +108,45 @@ function labFolder(over: Record<string, unknown> = {}) {
   return { id: "p1", workspaceType: "Lab", workspaceId: null, kind: "Folder", ...over };
 }
 
-// "Empty" has to mean empty of everything a folder holds. Counting only
-// sub-pages let a folder full of uploads be archived, stranding every file
-// inside it behind a dead parent with no way back.
-describe("DELETE /api/documents/:id — folder contents guard", () => {
-  beforeEach(() => {
-    // Lab pages now resolve through getPageAccess; these cases are about the
-    // contents guard, so grant edit and let that run.
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-  });
+describe("DELETE /api/documents/:id", () => {
+  beforeEach(() => m.page.findUnique.mockResolvedValue(labFolder()));
 
-  it("archives a folder that holds nothing", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder());
+  it("trashes through the item service as the session user and reports what went with it", async () => {
+    vi.mocked(trashItem).mockResolvedValue({ ok: true, alreadyInTrash: false, archivedDescendants: 3, archivedFiles: 1 });
     const res = await del();
     expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
+    expect(await res.json()).toEqual({ ok: true, archivedDescendants: 3 });
+    expect(trashItem).toHaveBeenCalledWith({
+      item: { type: "page", id: "p1" },
+      userId: "u1",
+      request: expect.any(Request),
+      onlyIfEmpty: false,
+    });
   });
 
-  it.each([
-    ["files", "projectFile"],
-    ["agreements", "signingDocument"],
-    ["rubrics", "rubric"],
-    ["sub-pages and forms", "page"],
-  ])("refuses a folder that still holds %s", async (_label, model) => {
-    m.page.findUnique.mockResolvedValue(labFolder());
-    m[model].count.mockResolvedValue(2);
-    const res = await del();
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toMatch(/still holds 2 items/);
-    expect(m.page.update).not.toHaveBeenCalled();
+  it("asks for the notebook guard only when ifEmpty=1 is sent", async () => {
+    await del("?ifEmpty=1");
+    expect(vi.mocked(trashItem).mock.calls[0][0].onlyIfEmpty).toBe(true);
   });
 
-  it("counts every kind together in the message", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder());
-    m.page.count.mockResolvedValue(1);
-    m.projectFile.count.mockResolvedValue(1);
-    m.signingDocument.count.mockResolvedValue(1);
-    const res = await del();
-    expect((await res.json()).error).toMatch(/still holds 3 items/);
-  });
-
-  it("leaves non-folder deletes alone (no content queries)", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder({ kind: "FreeForm" }));
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(m.projectFile.count).not.toHaveBeenCalled();
-  });
-});
-
-// The filing toast's Undo trashes the notebook it created, but only if the note
-// it just removed was the last one in it.
-describe("DELETE /api/documents/:id?ifEmpty=1 — notebooks", () => {
-  beforeEach(() => {
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-    m.page.findUnique.mockResolvedValue(labFolder({ kind: "Notebook" }));
-  });
-
-  it("trashes a notebook with no live notes", async () => {
-    const res = await del("?ifEmpty=1");
-    expect(res.status).toBe(200);
-    expect(m.page.count).toHaveBeenCalledWith({ where: { parentPageId: "p1", archivedAt: null } });
-    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String));
-  });
-
-  it("keeps a notebook that still has notes", async () => {
-    m.page.count.mockResolvedValue(1);
+  it("passes on the service's refusal with its status and message", async () => {
+    vi.mocked(trashItem).mockResolvedValue({ ok: false, status: 409, error: "This notebook still has notes." });
     const res = await del("?ifEmpty=1");
     expect(res.status).toBe(409);
-    expect(trashNotebook).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual({ error: "This notebook still has notes." });
   });
 
-  it("trashes a notebook with notes when the guard is not asked for", async () => {
-    m.page.count.mockResolvedValue(3);
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(trashNotebook).toHaveBeenCalledWith("p1", expect.any(String));
+  it("404s a page that isn't in a renamable workspace without calling the service", async () => {
+    m.page.findUnique.mockResolvedValue(null);
+    expect((await del()).status).toBe(404);
+    expect(trashItem).not.toHaveBeenCalled();
   });
 
-  it("ignores the guard on a page that is not a notebook", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder({ kind: "FreeForm" }));
-    m.page.count.mockResolvedValue(5);
-    const res = await del("?ifEmpty=1");
-    expect(res.status).toBe(200);
-    expect(trashNotebook).not.toHaveBeenCalled();
-  });
-});
-
-// The doc editor's title box posts here whatever workspace the page is in, so a
-// personal note has to be renameable through this route.
-describe("DELETE /api/documents/:id — Drive roots", () => {
-  beforeEach(() => {
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-  });
-
-  it("400s on a root and archives nothing, even an empty one", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder({ folderType: "Root" }));
-    const res = await del();
-    expect(res.status).toBe(400);
-    expect((await res.json()).error).toBe("This is a Drive root and can't be deleted");
-    expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("still archives a folder that only carries a receiver type", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder({ folderType: "Meetings" }));
-    const res = await del();
-    expect(res.status).toBe(200);
-  });
-
-  it("clears the receiver columns in the same update that archives the folder", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder({ folderType: "HiringForms" }));
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(m.page.update).toHaveBeenCalledTimes(1);
-    expect(m.page.update.mock.calls[0][0].data).toEqual({
-      archivedAt: expect.any(Date),
-      folderType: null,
-      processType: null,
-      processId: null,
-    });
+  it("goes through the project gate for a project page", async () => {
+    m.page.findUnique.mockResolvedValue(labFolder({ workspaceType: "Project", workspaceId: "proj1" }));
+    await del();
+    expect(requireProjectEditAccess).toHaveBeenCalled();
+    expect(trashItem).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -241,20 +172,6 @@ describe("POST /api/documents/:id — personal notes", () => {
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
-  it("archives only for the owner, never an Edit sharee", async () => {
-    m.page.findUnique.mockResolvedValue(notePage({ workspaceId: "u2" }));
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-    const res = await del();
-    expect(res.status).toBe(404);
-    expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("archives the owner's own note", async () => {
-    m.page.findUnique.mockResolvedValue(notePage());
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
-  });
 });
 
 // The Lab workspace also holds the Core-scoped folders, so the bare
@@ -269,19 +186,10 @@ describe("Lab pages resolve through getPageAccess, not bare lab membership", () 
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
-  it("404s a delete when the caller can't edit the page", async () => {
-    m.page.findUnique.mockResolvedValue(labFolder());
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as any);
-    const res = await del();
-    expect(res.status).toBe(404);
-    expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("allows both when the caller can edit", async () => {
+  it("allows a rename when the caller can edit", async () => {
     m.page.findUnique.mockResolvedValue(labFolder({ kind: "FreeForm" }));
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
     expect((await post({ title: "Renamed" })).status).toBe(200);
-    expect((await del()).status).toBe(200);
   });
 });
 
@@ -305,14 +213,6 @@ describe("EducationOffering pages", () => {
     expect(m.page.update.mock.calls[0][0].data.title).toBe("Week 3 notes");
   });
 
-  it("deletes one the caller can edit", async () => {
-    m.page.findUnique.mockResolvedValue(offeringPage());
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(m.page.update.mock.calls[0][0].data.archivedAt).toBeInstanceOf(Date);
-  });
-
   it("404s for a student with no edit grant", async () => {
     m.page.findUnique.mockResolvedValue(offeringPage());
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as any);
@@ -321,42 +221,11 @@ describe("EducationOffering pages", () => {
   });
 });
 
-describe("DELETE /api/documents/:id — notebooks", () => {
+describe("POST /api/documents/:id — notebooks", () => {
   const notebook = (over: Record<string, unknown> = {}) => labFolder({ kind: "Notebook", ...over });
 
   beforeEach(() => {
     vi.mocked(getPageAccess).mockResolvedValue({ canEdit: true } as any);
-    vi.mocked(trashNotebook).mockReset();
-  });
-
-  it("trashes the notebook with its tabs instead of archiving the container alone", async () => {
-    m.page.findUnique.mockResolvedValue(notebook());
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1");
-    expect(m.page.update).not.toHaveBeenCalled();
-    expect(m.page.count).not.toHaveBeenCalled();
-  });
-
-  it("does the same for a project notebook behind the project gate", async () => {
-    m.page.findUnique.mockResolvedValue(notebook({ workspaceType: "Project", workspaceId: "proj1" }));
-    const res = await del();
-    expect(res.status).toBe(200);
-    expect(requireProjectEditAccess).toHaveBeenCalled();
-    expect(trashNotebook).toHaveBeenCalledWith("p1", "u1");
-  });
-
-  it("maps a library refusal to its status", async () => {
-    m.page.findUnique.mockResolvedValue(notebook());
-    vi.mocked(trashNotebook).mockRejectedValue(new NotebookError("You can't edit this notebook", 403));
-    expect((await del()).status).toBe(403);
-  });
-
-  it("404s a caller who cannot edit the page before trashing anything", async () => {
-    m.page.findUnique.mockResolvedValue(notebook());
-    vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as any);
-    expect((await del()).status).toBe(404);
-    expect(trashNotebook).not.toHaveBeenCalled();
   });
 
   it("renames a notebook for a manager", async () => {
@@ -364,7 +233,6 @@ describe("DELETE /api/documents/:id — notebooks", () => {
     expect((await post({ title: "Renamed" })).status).toBe(200);
     expect(loadManageableNotebook).toHaveBeenCalledWith("p1", "u1", expect.any(Request));
     expect(m.page.update.mock.calls[0][0].data.title).toBe("Renamed");
-    expect(trashNotebook).not.toHaveBeenCalled();
   });
 
   it("refuses a rename from an editor who cannot manage the notebook", async () => {
@@ -382,14 +250,13 @@ describe("DELETE /api/documents/:id — notebooks", () => {
 });
 
 describe("POST /api/documents/:id — names", () => {
-  it("409s a rename onto a name already used by the same kind in the same folder", async () => {
+  it("stores a numbered title when the name is already used by the same kind in the same folder", async () => {
     m.page.findUnique.mockResolvedValue(notePage());
-    vi.mocked(findNameConflict).mockResolvedValueOnce("A document named “Retreat notes” already exists here");
+    vi.mocked(uniqueTitle).mockResolvedValueOnce("Retreat notes 2");
     const res = await post({ title: "Retreat notes" });
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("A document named “Retreat notes” already exists here");
-    expect(m.page.update).not.toHaveBeenCalled();
-    expect(findNameConflict).toHaveBeenCalledWith({
+    expect(res.status).toBe(200);
+    expect(m.page.update.mock.calls[0][0].data.title).toBe("Retreat notes 2");
+    expect(uniqueTitle).toHaveBeenCalledWith({
       workspaceType: "Member",
       workspaceId: "u1",
       parentPageId: "f1",
@@ -403,7 +270,6 @@ describe("POST /api/documents/:id — names", () => {
     m.page.findUnique.mockResolvedValue(notePage());
     const res = await post({ iconEmoji: "x" });
     expect(res.status).toBe(200);
-    expect(findNameConflict).not.toHaveBeenCalled();
+    expect(uniqueTitle).not.toHaveBeenCalled();
   });
 });
-

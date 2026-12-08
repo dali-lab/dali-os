@@ -28,10 +28,13 @@ const project = {
   maintenancePlan: null,
 } as never;
 
-const mount = (band: boolean) =>
+const mount = (band: boolean, canEdit = false) =>
   renderDom(
-    <ProjectHeader project={project} partnerNames={[]} canEdit={false} band={band} />,
+    <ProjectHeader project={project} partnerNames={[]} canEdit={canEdit} band={band} />,
   );
+
+const coverButtons = (root: HTMLElement) =>
+  [...root.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Change cover");
 
 describe("ProjectHeader band", () => {
   it("runs edge to edge with square corners under the top bar", () => {
@@ -50,5 +53,21 @@ describe("ProjectHeader band", () => {
     const { container } = mount(false);
     expect(container.querySelector('[data-testid="project-band"]')).toBeNull();
     expect(container.querySelector("header")!.className).not.toContain("-mx-");
+  });
+
+  it("shows the cover tile's Change cover on touch, still hover-only with a mouse", () => {
+    const tile = coverButtons(mount(true, true).container).find((b) => !b.className.includes("md:hidden"))!;
+    expect(tile.className).toContain("opacity-0");
+    expect(tile.className).toContain("group-hover:opacity-100");
+    expect(tile.className).toContain("touch:opacity-100");
+  });
+
+  it("offers Change cover in the band on phones, where the cover tile is hidden", () => {
+    const phone = coverButtons(mount(true, true).container).find((b) => b.className.includes("md:hidden"));
+    expect(phone).toBeDefined();
+  });
+
+  it("offers no Change cover to people who cannot edit", () => {
+    expect(coverButtons(mount(true, false).container)).toHaveLength(0);
   });
 });

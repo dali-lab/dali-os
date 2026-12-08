@@ -5,14 +5,13 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { isCore, isLabMemberOrAlum } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
-import { nameConflictResponse } from "~/drive/lib/page-names.server";
+import { moveItem, trashItem, failureResponse } from "~/drive/lib/drive-items.server";
 import {
   NoteForbiddenError,
   NoteNotFoundError,
 } from "~/members/lib/personal-notes.server";
 import {
   addNoteShare,
-  archiveNote,
   createNote,
   deleteNote,
   listNoteShares,
@@ -71,13 +70,22 @@ export async function action({ request }: Route.ActionArgs) {
         });
         return withCors(request, Response.json({ ok: true, id: created.id }));
       }
-      case "update":
+      case "update": {
+        if (form.has("parentPageId")) {
+          const moved = await moveItem({
+            item: { type: "page", id: pageId },
+            userId: me,
+            request,
+            target: { folderId: str("parentPageId") || null },
+          });
+          if (!moved.ok) return withCors(request, failureResponse(moved));
+        }
         await updateNote(pageId, me, {
           title: str("title"),
           iconEmoji: form.has("iconEmoji") ? (str("iconEmoji") ?? null) : undefined,
-          parentPageId: form.has("parentPageId") ? (str("parentPageId") ?? null) : undefined,
         });
         return withCors(request, Response.json({ ok: true }));
+      }
       case "visibility":
         await setNoteVisibility(pageId, me, str("public") === "true");
         return withCors(request, Response.json({ ok: true }));
@@ -139,11 +147,13 @@ export async function action({ request }: Route.ActionArgs) {
       case "withdraw":
         await withdrawLabListing(pageId, me);
         return withCors(request, Response.json({ ok: true }));
-      case "archive":
-        await archiveNote(pageId, me);
+      case "archive": {
+        const trashed = await trashItem({ item: { type: "page", id: pageId }, userId: me, request });
+        if (!trashed.ok) return withCors(request, failureResponse(trashed));
         return withCors(request, Response.json({ ok: true }));
+      }
       case "delete":
-        await deleteNote(pageId, me);
+        await deleteNote(pageId, me, request);
         return withCors(request, Response.json({ ok: true }));
       case "review": {
         if (!(await isCore(me))) {
@@ -163,8 +173,6 @@ export async function action({ request }: Route.ActionArgs) {
     if (err instanceof NoteNotFoundError) {
       return withCors(request, Response.json({ error: err.message }, { status: 404 }));
     }
-    const conflict = nameConflictResponse(err);
-    if (conflict) return withCors(request, conflict);
     if (err instanceof NoteForbiddenError) {
       return withCors(request, Response.json({ error: err.message }, { status: 403 }));
     }

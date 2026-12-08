@@ -3,6 +3,7 @@ title: Meetings
 summary: Schedule a meeting, find a time that works for everyone, answer invites, edit or cancel a meeting, and use the meeting page.
 paths: [/calendar, /calendar/meeting/:id, /calendar/check-in/:id]
 keywords: [schedule, invite, availability, find a time, group availability, free busy, rsvp, going, cancel meeting, check in, propose new time, google meet]
+questions: ["How do I find a time that works for everyone?","How do I answer a meeting invite?","How do I edit or cancel a meeting?"]
 ---
 
 A meeting is a calendar event with guests from DALI OS. DALI OS tells the guests and gives the meeting its own page with notes and attendance. To also send Google invites, invite people by email or add a Google Meet link, you need a linked Google account with a calendar you can write to. See [Calendar](/help/articles/calendar).

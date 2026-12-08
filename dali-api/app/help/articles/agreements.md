@@ -4,6 +4,7 @@ summary: Core creates agreements, publishes versions, puts them in force to send
 audience: [core, admin]
 paths: [/core/agreements, /core/agreements/:id, /core/agreements/:id/signature/:sigId, /core/agreements/:id/signature/:sigId/pdf, /documents/agreement/:id, /documents/agreement/:id/signature/:sigId]
 keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement]
+questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I put a new agreement version in force?"]
 ---
 
 Agreements are documents members sign, such as the member, mentor and confidentiality agreements. Core runs them in two places. You write and publish them in the Drive. You issue them and track who has signed in [Core, Agreements](/core/agreements). Only Core can see either.

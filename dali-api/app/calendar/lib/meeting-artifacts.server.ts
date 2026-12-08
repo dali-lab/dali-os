@@ -1,4 +1,7 @@
 import { prisma } from "~/lib/db.server";
+import { emitPageMoved } from "~/drive/lib/page-moved.server";
+import { patchScheduledMeeting, recordNoteAttached, recordWhiteboardAttached } from "~/calendar/lib/meeting-events.server";
+import { withEvents } from "~/lib/events/emit.server";
 import { formatDateShort } from "~/lib/display";
 import {
   createProjectPage,
@@ -16,7 +19,6 @@ import { isCore, isProjectMember } from "~/lib/roles";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
 import { createNotebook, loadEditableNotebook, NotebookError } from "~/calendar/lib/notebooks.server";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
-import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { isExistingChoice, type NotebookChoice, type NotebookSpaceChoice } from "~/calendar/lib/notebook-choice";
 import { readDocAsBlocks } from "~/collab/read";
 import { pageDocName } from "~/collab/roomName";
@@ -135,7 +137,11 @@ export async function buildMeetingArtifactPage(
   const page =
     dest.workspaceType === "Project" && dest.workspaceId
       ? await createProjectPage({ projectId: dest.workspaceId, ...fields })
-      : await createLabMeetingPage({ ...fields, restricted: dest.restricted });
+      : await createLabMeetingPage({
+          ...fields,
+          restricted: dest.restricted,
+          ...(dest.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
+        });
   return { id: page.id, notebookId: null, createdNotebook: false };
 }
 
@@ -155,7 +161,9 @@ async function artifactTitle(input: ArtifactFilingInput, isBoard: boolean, dateL
 }
 
 function destinationOf(p: Placement): MeetingNotebookDestination | null {
-  if (p.workspaceType === "Lab") return { workspaceType: "Lab", workspaceId: null, parentPageId: p.parentPageId };
+  if (p.workspaceType === "Lab" || p.workspaceType === "Core") {
+    return { workspaceType: p.workspaceType, workspaceId: null, parentPageId: p.parentPageId };
+  }
   if (p.workspaceType === "Project" && p.workspaceId) {
     return { workspaceType: "Project", workspaceId: p.workspaceId, parentPageId: p.parentPageId };
   }
@@ -183,17 +191,9 @@ async function resolveArtifactFiling(
   if (input.isCoreMeeting) {
     // A Core meeting's assets belong to Core, the way a project meeting's belong
     // to its project: always Core's own meeting-assets folder, never a location
-    // the organizer picked. The folder is Core-scoped, so the asset is Core-only
-    // without depending on its own link access.
+    // the organizer picked.
     const { folderId: coreFolderId } = await resolveFilingFolder(singletonSlot("Core", "Meetings"), input.authorId);
-    return file({
-      workspaceType: "Lab",
-      workspaceId: null,
-      // Null only when the Core group isn't seeded yet: the asset lands at
-      // the Lab root rather than not existing at all.
-      parentPageId: coreFolderId,
-      restricted: coreFolderId !== null,
-    });
+    return file({ workspaceType: "Core", workspaceId: null, parentPageId: coreFolderId });
   }
 
   const { folderId: parentPageId } = await resolveFilingFolder(singletonSlot("Lab", "Meetings"), input.authorId);
@@ -249,10 +249,15 @@ export async function resolveFolderFiling(
       dest: { workspaceType: "Project", workspaceId: folder.workspaceId, parentPageId: folder.id },
     };
   }
+  if (folder.workspaceType === "Core") {
+    return {
+      space: { kind: "core" },
+      dest: { workspaceType: "Core", workspaceId: null, parentPageId: folder.id },
+    };
+  }
   if (folder.workspaceType !== "Lab") throw new NotebookError(FOLDER_REFUSAL, 403);
-  const { scope } = await driveFolderCrumbs(folder.id, actorId, request);
   return {
-    space: { kind: scope === "core" ? "core" : "lab" },
+    space: { kind: "lab" },
     dest: { workspaceType: "Lab", workspaceId: null, parentPageId: folder.id },
   };
 }
@@ -633,9 +638,9 @@ export async function attachMeetingNote(
     // Record the derived type/project on the meeting so it reads the same as
     // one configured at creation (the note page is linked via its
     // meetingNoteId FK).
-    await prisma.scheduledMeeting.update({
-      where: { id: meeting.id },
-      data: {
+    await patchScheduledMeeting(
+      meeting.id,
+      {
         ...(reuseType
           ? {}
           : {
@@ -645,8 +650,18 @@ export async function attachMeetingNote(
             }),
         ...(becomesDefault ? { notebookId: plan!.id } : {}),
       },
-    });
+      "project",
+      input.actorId,
+    );
   }
+  await withEvents((tx) =>
+    recordNoteAttached(tx, {
+      meetingId: meeting.id,
+      pageId: notePageId,
+      occurrenceStart: occurrence.originalStart,
+      actorId: input.actorId,
+    }),
+  );
 
   if (notebookId) await syncMeetingShares(meeting.id, input.request);
 
@@ -776,15 +791,20 @@ export async function attachMeetingWhiteboard(
   // Record the derived type on a note-less meeting so it reads the same as one
   // configured at creation (a meeting that already had a type keeps it).
   if (!useExisting) {
-    await prisma.scheduledMeeting.update({
-      where: { id: meeting.id },
-      data: {
+    await patchScheduledMeeting(
+      meeting.id,
+      {
         meetingType,
         meetingTypeLabel: meetingType === "Other" ? meetingTypeLabel : null,
         projectId: projectId ?? null,
       },
-    });
+      "project",
+      input.actorId,
+    );
   }
+  await withEvents((tx) =>
+    recordWhiteboardAttached(tx, { meetingId: meeting.id, pageId: whiteboardPageId, actorId: input.actorId }),
+  );
 
   // Backfill the attendance roster (idempotent — a note or SelfCheckIn meeting
   // may already have rows).
@@ -829,24 +849,34 @@ async function refileMeetingArtifactToProject(input: {
       date: input.startDate ?? new Date(),
       dest: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
     });
-    await moveIntoNotebook(input.pageId, notebook.id, title);
+    await moveIntoNotebook(input.pageId, notebook.id, title, input.authorId);
     return notebook.id;
   }
-  await prisma.page.update({
+  const before = await prisma.page.findUniqueOrThrow({
     where: { id: input.pageId },
-    data: {
-      workspaceType: "Project",
-      workspaceId: input.projectId,
-      parentPageId,
-      title,
-      // A pin means "top of THIS view", and partner/public sharing is a
-      // project's own concern — reset on the way in, like the move route.
-      pinnedAt: null,
-      partnerVisible: false,
-      publicVisible: false,
-      linkAccess: "Restricted",
-      linkPermission: "View",
-    },
+    select: { workspaceType: true, workspaceId: true, parentPageId: true },
+  });
+  await withEvents(async (db) => {
+    await db.page.update({
+      where: { id: input.pageId },
+      data: {
+        workspaceType: "Project",
+        workspaceId: input.projectId,
+        parentPageId,
+        title,
+        pinnedAt: null,
+        partnerVisible: false,
+        publicVisible: false,
+        linkAccess: "Restricted",
+        linkPermission: "View",
+      },
+    });
+    await emitPageMoved(db, {
+      pageId: input.pageId,
+      actorId: input.authorId,
+      from: before,
+      to: { workspaceType: "Project", workspaceId: input.projectId, parentPageId },
+    });
   });
   return null;
 }
@@ -946,17 +976,19 @@ export async function setMeetingProject(
     notebookId ??= filedIn;
   }
 
-  await prisma.scheduledMeeting.update({
-    where: { id: meeting.id },
-    data: {
+  await patchScheduledMeeting(
+    meeting.id,
+    {
       meetingType: input.meetingType,
       meetingTypeLabel,
       projectId: proj.id,
       ...(notebookId ? { notebookId } : {}),
     },
-  });
+    "project",
+    input.actorId,
+  );
   if (notebookId && meeting.notebookId && meeting.notebookId !== notebookId) {
-    await trashNotebookIfAbandoned(meeting.notebookId);
+    await trashNotebookIfAbandoned(meeting.notebookId, input.actorId);
   }
   if (artifacts.length > 0) await syncMeetingShares(meeting.id);
 

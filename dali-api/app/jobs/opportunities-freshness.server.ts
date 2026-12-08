@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { closeOpportunityPostsAsSystem } from "~/community/lib/opportunity-writes.server";
 import { notify } from "~/lib/notify.server";
 import { checkJobLinkAlive } from "~/community/lib/job-link.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -60,13 +61,14 @@ export async function runOpportunitiesFreshness({ now, settings }: JobContext): 
     });
   }
 
-  const unanswered = await prisma.opportunityPost.updateMany({
+  const unanswered = await closeOpportunityPostsAsSystem({
     where: {
       kind: "Job",
       closedAt: null,
       stillOpenAskedAt: { lt: daysAgo(now, closeAfterDays) },
     },
     data: { closedAt: now },
+    reason: "unanswered",
   });
 
   const linked = await prisma.opportunityPost.findMany({
@@ -79,20 +81,28 @@ export async function runOpportunitiesFreshness({ now, settings }: JobContext): 
   for (const post of linked) {
     if (!post.jobUrl) continue;
     const isDead = (await checkJobLinkAlive(post.jobUrl)) === "dead";
-    const { count } = await prisma.opportunityPost.updateMany({
-      where: { id: post.id, closedAt: null },
-      data: isDead ? { closedAt: now, linkCheckedAt: now } : { linkCheckedAt: now },
-    });
-    if (isDead) dead += count;
+    if (isDead) {
+      dead += await closeOpportunityPostsAsSystem({
+        where: { id: post.id, closedAt: null },
+        data: { closedAt: now, linkCheckedAt: now },
+        reason: "dead_link",
+      });
+    } else {
+      await prisma.opportunityPost.updateMany({
+        where: { id: post.id, closedAt: null },
+        data: { linkCheckedAt: now },
+      });
+    }
   }
 
-  const chats = await prisma.opportunityPost.updateMany({
+  const chats = await closeOpportunityPostsAsSystem({
     where: { kind: "ChatAsk", closedAt: null, createdAt: { lt: daysAgo(now, chatAskDays) } },
     data: { closedAt: now },
+    reason: "expired",
   });
 
   return {
-    items: asked + unanswered.count + dead + chats.count,
-    note: `asked ${asked}, closed ${unanswered.count}, dead links ${dead}, chat asks ${chats.count}`,
+    items: asked + unanswered + dead + chats,
+    note: `asked ${asked}, closed ${unanswered}, dead links ${dead}, chat asks ${chats}`,
   };
 }

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { addReviewers } from "~/hiring/lib/cycle-roster.server";
+import { setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
 
@@ -49,30 +50,25 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { userId, domainId } = body;
 
   // Ensure domain is linked to cycle
-  await prisma.domainApplicationCycle.upsert({
-    where: { domainId_applicationCycleId: { domainId, applicationCycleId: params.cycleId! } },
-    update: {},
-    create: { domainId, applicationCycleId: params.cycleId! },
-  });
-
-  const reviewer = await prisma.cycleReviewer.create({
-    data: {
-      userId,
-      applicationCycleId: params.cycleId,
-      domainId,
-    },
-    include: {
-      user: true,
-      domain: true,
-    },
-  });
-
-  await logAuditEvent({
-    action: "reviewer.add",
-    userId: gate.auth.user.sub,
-    targetId: reviewer.id,
-    metadata: { cycleId: params.cycleId!, reviewerUserId: userId, domainId },
+  await setCycleDomain({
+    cycleId: params.cycleId!,
+    domainId,
+    data: {},
+    actorId: gate.auth.user.sub,
     request,
+  });
+
+  const [created] = await addReviewers({
+    cycleId: params.cycleId!,
+    rows: [{ userId, domainId }],
+    source: "manual",
+    actorId: gate.auth.user.sub,
+    skipDuplicates: false,
+    request,
+  });
+  const reviewer = await prisma.cycleReviewer.findUniqueOrThrow({
+    where: { id: created!.id },
+    include: { user: true, domain: true },
   });
 
   return withCors(request, Response.json(reviewer, { status: 201 }));

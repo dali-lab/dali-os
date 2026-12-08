@@ -14,8 +14,8 @@ import { DEFAULT_AREA_TINT } from "~/lib/nav-areas";
 import { adoptDesktopSession, resetLiveSession } from "~/components/meeting-recorder/live-session";
 
 vi.mock("~/lib/desktop-candidate", () => ({ useIsBrowserDesktopCandidate: () => false }));
-vi.mock("~/components/page-docs/PageDocButton", () => ({
-  PageDocButton: () => createElement("button", { type: "button", "aria-label": "Open this page's guide" }),
+vi.mock("~/components/help/HelpButton", () => ({
+  HelpButton: () => createElement("button", { type: "button" }, "Help"),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -101,10 +101,10 @@ describe("PageBar overflow", () => {
     expect(tile.style.getPropertyValue("--tile-tint")).toBe(DEFAULT_AREA_TINT);
   });
 
-  it("shows the guide, favorite and one more-actions button, and nothing else by default", async () => {
+  it("shows Help, favorite and one more-actions button, and nothing else by default", async () => {
     await mount();
     expect(barButtons()).toEqual([
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -136,7 +136,7 @@ describe("PageBar overflow", () => {
     expect(barButtons()).toEqual([
       "Record",
       "Share",
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -208,7 +208,7 @@ describe("PageBar status slot", () => {
     expect(barButtons()).toEqual([
       "Share",
       "Presence",
-      "Open this page's guide",
+      "Help",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -253,5 +253,32 @@ describe("PageBar recording pill", () => {
     const right = bar().lastElementChild!;
     expect(right.firstElementChild?.textContent).toContain("Weekly sync");
     expect(barButtons().indexOf("Stop recording")).toBeLessThan(barButtons().indexOf("Page action"));
+  });
+});
+
+describe("PageBar on a phone", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function narrow(matches: boolean) {
+    vi.stubGlobal("matchMedia", (media: string) => ({ matches, media, addEventListener() {}, removeEventListener() {} }));
+  }
+
+  it("moves the star into the menu and keeps More actions outside the scrolling cluster", async () => {
+    narrow(true);
+    await mount();
+    const starButton = container.querySelector<HTMLElement>('button[aria-label="Add this page to favorites"]')!;
+    expect(starButton.className).toContain("max-md:hidden");
+    const scroller = starButton.closest(".overflow-x-auto")!;
+    expect(scroller.className).toContain("md:contents");
+    expect(scroller.contains(container.querySelector('button[aria-label="More actions"]'))).toBe(false);
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).toContain("Add to favorites");
+  });
+
+  it("keeps the star out of the menu at desktop widths", async () => {
+    narrow(false);
+    await mount();
+    await openMenu();
+    expect(menuItems().map((el) => el.textContent)).not.toContain("Add to favorites");
   });
 });

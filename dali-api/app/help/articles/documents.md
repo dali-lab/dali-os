@@ -3,6 +3,7 @@ title: Writing in documents
 summary: How the document editor works: blocks and the slash menu, mentions, comments, version history, find and replace, AI writing help, exporting and printing.
 paths: [/documents/:pageId, /documents/:pageId/export]
 keywords: [document, editor, slash menu, mention, comment, version history, history, export, pdf, word, markdown, ai, task block, find, template, duplicate]
+questions: ["How do I mention a person or page in a document?","How do I see an older version of a document?","How do I export or print a document?"]
 ---
 
 Documents are shared pages that several people can edit at once. You see other people's cursors as they type, and changes save on their own. Create one from [Drive](/drive) with **New** then **New document**. See [Using Drive](/help/articles/drive).

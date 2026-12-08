@@ -103,6 +103,7 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
 
   if (args.action === "create") {
     result = await createAssignment({
+      request: ctx.request,
       offeringId: args.offeringId,
       sessionId: args.sessionId ?? null,
       title: args.title!,
@@ -113,6 +114,7 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
     });
   } else if (args.action === "update") {
     result = await updateAssignment({
+      request: ctx.request,
       assignmentId: args.assignmentId!,
       offeringId: args.offeringId,
       title: args.title!,
@@ -124,6 +126,7 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
   } else {
     // delete
     result = await deleteAssignment({
+      request: ctx.request,
       assignmentId: args.assignmentId!,
       offeringId: args.offeringId,
       actorId: ctx.user.id,

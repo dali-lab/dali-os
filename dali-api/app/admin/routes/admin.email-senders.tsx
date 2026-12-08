@@ -11,6 +11,7 @@ import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.email-senders";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { prisma } from "~/lib/db.server";
+import { logAuditEvent } from "~/lib/audit";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
@@ -18,6 +19,7 @@ import { listSenderIntegrations } from "~/lib/gmail-integration.server";
 import { GMAIL_READONLY_SCOPE, GOOGLE_CALENDAR_SCOPE } from "~/lib/google-oauth";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { Pill, UsageGauge, usageTone, type Tone } from "~/admin/components/console-ui";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
 import { InboxCategoriesSection } from "~/email/components/InboxCategoriesSection";
@@ -118,6 +120,7 @@ export async function action({ request }: Route.ActionArgs) {
     }
     // Soft-disable: the row and its token stay so a reconnect re-enables it.
     await prisma.gmailIntegration.update({ where: { id }, data: { enabled: false } });
+    await logAuditEvent({ action: "email.sender.disable", userId: auth.user.sub, targetId: id, request });
     return Response.json({ ok: true });
   }
 
@@ -132,6 +135,7 @@ export async function action({ request }: Route.ActionArgs) {
         ? Number(capRaw)
         : null;
     await prisma.gmailIntegration.update({ where: { id }, data: { dailyCap: cap } });
+    await logAuditEvent({ action: "email.sender.cap", userId: auth.user.sub, targetId: id, metadata: { dailyCap: cap }, request });
     return Response.json({ ok: true });
   }
 
@@ -159,7 +163,7 @@ function DailyUsage({
   capped: boolean;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const { compactField, actionBtn } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const busy = fetcher.state !== "idle";
   const pct = dailyCap ? Math.round((todayCount / dailyCap) * 100) : null;
 
@@ -194,14 +198,16 @@ function DailyUsage({
         <label className="flex items-center gap-1.5 text-xs text-os-grey">
           Daily cap
           <InfoTip content="Maximum emails this sender may send per UTC day. Leave blank for uncapped." />
-          <input
+          <TextInput
+            size="sm"
+            align="right"
             type="number"
             name="dailyCap"
             min={1}
             defaultValue={dailyCap ?? ""}
             placeholder="Uncapped"
             aria-label={`${label} daily cap`}
-            className={cn(compactField, "w-24 border border-os-container px-2 py-1 text-xs tabular-nums")}
+            className="w-24"
           />
         </label>
         <button type="submit" disabled={busy} className={cn(actionBtn(), "px-2.5 py-1 text-xs disabled:opacity-50")}>

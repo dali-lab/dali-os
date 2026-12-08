@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { docTag: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() } },
+  prisma: { docTag: { findMany: vi.fn() } },
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -12,12 +12,12 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_r: Request, res: Response) => res,
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/drive/lib/doc-tags.server", () => ({ createDocTag: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createDocTag } from "~/drive/lib/doc-tags.server";
 import { loader, action } from "../api.doctags";
 
 const m = prisma as any;
@@ -39,7 +39,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
   vi.mocked(isCore).mockResolvedValue(true);
-  m.docTag.findUnique.mockResolvedValue(null);
 });
 
 describe("GET /api/doctags", () => {
@@ -72,7 +71,7 @@ describe("POST /api/doctags", () => {
   it("is Core only", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     expect((await post({ label: "UI" })).status).toBe(403);
-    expect(m.docTag.create).not.toHaveBeenCalled();
+    expect(createDocTag).not.toHaveBeenCalled();
   });
 
   it("rejects other methods with 405", async () => {
@@ -81,48 +80,40 @@ describe("POST /api/doctags", () => {
 
   it.each([{ label: "" }, { label: "   " }, { label: "x".repeat(41) }, {}])("rejects an invalid body %j", async (body) => {
     expect((await post(body)).status).toBe(400);
-    expect(m.docTag.create).not.toHaveBeenCalled();
+    expect(createDocTag).not.toHaveBeenCalled();
   });
 
-  it("creates a tag with a slug derived from the label, and audits it", async () => {
-    m.docTag.create.mockResolvedValue({ id: "t1", label: "UI/UX", slug: "ui-ux", color: "teal" });
+  it("creates a tag through the owner and returns 201", async () => {
+    const tag = { id: "t1", label: "UI/UX", slug: "ui-ux", color: "teal" };
+    vi.mocked(createDocTag).mockResolvedValue({ ok: true, tag, revived: false });
     const res = await post({ label: "  UI/UX  ", color: "teal" });
     expect(res.status).toBe(201);
-    expect(m.docTag.create).toHaveBeenCalledWith({
-      data: { label: "UI/UX", slug: "ui-ux", color: "teal" },
-      select: SELECT,
+    expect(await res.json()).toEqual(tag);
+    expect(createDocTag).toHaveBeenCalledWith({
+      label: "UI/UX",
+      color: "teal",
+      actorId: "u1",
+      request: expect.any(Request),
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "doctag.create", userId: "u1", targetId: "t1", metadata: { label: "UI/UX", slug: "ui-ux" } }),
-    );
   });
 
-  it("stores a null colour when none is given and falls back to 'tag' for a symbol-only label", async () => {
-    m.docTag.create.mockResolvedValue({ id: "t2" });
+  it("passes an undefined colour when none is given", async () => {
+    vi.mocked(createDocTag).mockResolvedValue({ ok: true, tag: { id: "t2", label: "!!!", slug: "tag", color: null }, revived: false });
     await post({ label: "!!!" });
-    expect(m.docTag.create).toHaveBeenCalledWith({
-      data: { label: "!!!", slug: "tag", color: null },
-      select: SELECT,
-    });
+    expect(createDocTag).toHaveBeenCalledWith(expect.objectContaining({ label: "!!!", color: undefined }));
   });
 
-  it("409s a duplicate of an active tag", async () => {
-    m.docTag.findUnique.mockResolvedValue({ id: "t1", archivedAt: null });
+  it("409s when the owner reports the tag exists", async () => {
+    vi.mocked(createDocTag).mockResolvedValue({ ok: false, reason: "exists" });
     const res = await post({ label: "Design" });
     expect(res.status).toBe(409);
-    expect(m.docTag.create).not.toHaveBeenCalled();
   });
 
-  it("revives an archived tag with the same slug, keeping its colour unless a new one is given", async () => {
-    m.docTag.findUnique.mockResolvedValue({ id: "t1", archivedAt: new Date(), color: "red" });
-    m.docTag.update.mockResolvedValue({ id: "t1" });
+  it("returns 200 with the tag when the owner revived an archived one", async () => {
+    const tag = { id: "t1", label: "Design", slug: "design", color: "red" };
+    vi.mocked(createDocTag).mockResolvedValue({ ok: true, tag, revived: true });
     const res = await post({ label: "Design" });
     expect(res.status).toBe(200);
-    expect(m.docTag.update).toHaveBeenCalledWith({
-      where: { id: "t1" },
-      data: { archivedAt: null, label: "Design", color: "red" },
-      select: SELECT,
-    });
-    expect(m.docTag.create).not.toHaveBeenCalled();
+    expect(await res.json()).toEqual(tag);
   });
 });

@@ -5,7 +5,10 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/hiring/lib/interview-room-holds.server", () => ({
   applyRoomHolds: vi.fn(),
 }));
@@ -13,7 +16,7 @@ vi.mock("~/hiring/lib/interview-room-holds.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { applyRoomHolds } from "~/hiring/lib/interview-room-holds.server";
 import { action, loader } from "~/hiring/routes/api.cycles.$cycleId.interview-config";
 import { hasCycleAccess } from "~/lib/roles";
@@ -66,6 +69,7 @@ beforeEach(() => {
   };
   vi.mocked(hasCycleAccess).mockResolvedValue(true);
   (mockPrisma as any).room = { findMany: vi.fn().mockResolvedValue([]) };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   vi.mocked(requireAuth).mockResolvedValue({
     ok: true,
     user: { sub: HIRING_LEAD_ID, email: "lead@x.com", type: "user" },
@@ -352,26 +356,23 @@ describe("interview-config audit trail", () => {
 
     await run({ ...BASE_BODY, roomIds: ["room-1"], holdRooms: true });
 
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "interview.config",
-        userId: HIRING_LEAD_ID,
-        targetId: "config-1",
-        metadata: {
-          cycleId: CYCLE_ID,
-          interviewRoundId: "interviews",
-          created: true,
-          before: null,
-          after: {
-            start: "2026-05-01T00:00:00.000Z",
-            end: "2026-05-07T00:00:00.000Z",
-            slotDurationMinutes: 30,
-          },
-          holdRooms: true,
-          roomIds: ["room-1"],
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.cycle.interview_config.updated",
+      entityId: "config-1",
+      actor: { kind: "member", userId: HIRING_LEAD_ID },
+      data: { cycleId: CYCLE_ID, interviewRoundId: "interviews", created: true },
+      auditMetadata: {
+        before: null,
+        after: {
+          start: "2026-05-01T00:00:00.000Z",
+          end: "2026-05-07T00:00:00.000Z",
+          slotDurationMinutes: 30,
         },
-      }),
-    );
+        holdRooms: true,
+        roomIds: ["room-1"],
+      },
+      request: expect.any(Request),
+    });
   });
 
   it("logs the previous window when an existing round is edited", async () => {
@@ -388,9 +389,9 @@ describe("interview-config audit trail", () => {
 
     await run(BASE_BODY);
 
-    const metadata = vi.mocked(logAuditEvent).mock.calls[0][0].metadata as Record<string, unknown>;
-    expect(metadata.created).toBe(false);
-    expect(metadata.before).toEqual({
+    const event = vi.mocked(emit).mock.calls[0]![1] as any;
+    expect(event.data.created).toBe(false);
+    expect(event.auditMetadata.before).toEqual({
       start: "2026-04-01T00:00:00.000Z",
       end: "2026-04-07T00:00:00.000Z",
       slotDurationMinutes: 45,
@@ -402,6 +403,6 @@ describe("interview-config audit trail", () => {
     await run(BASE_BODY);
     mockApplyRoomHolds.mockResolvedValue({ ok: true });
     await run({ ...BASE_BODY, interviewRoundId: "iv9" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

@@ -67,7 +67,7 @@ export const MANAGE_JOURNEY: McpTool = {
       case "create": {
         const domain = await findDomain(args.domain!);
         if (!domain) throw new McpNotFoundError(`No domain ${args.domain}.`);
-        const { id } = unwrap(await createJourney(viewer, domain.id));
+        const { id } = unwrap(await createJourney(viewer, domain.id, ctx.request));
         if (args.title === undefined && args.description === undefined && args.recommended === undefined) {
           return { ok: true, journeyId: id, ...(await journeyLinks(id)) };
         }
@@ -80,15 +80,15 @@ export const MANAGE_JOURNEY: McpTool = {
         if (!j?.draft || !j.version) throw new McpNotFoundError("Journey not found.");
         const issues = validateJourney(j.draft).map((i) => i.message);
         if (issues.length) throw new McpInvalidError(`Fix these before publishing: ${issues.join(" ")}`);
-        const { version } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version));
+        const { version } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version, ctx.request));
         return { ok: true, journeyId: j.id, version, published: true, ...(await journeyLinks(j.id)) };
       }
       case "discard": {
-        const result = unwrap(await discardDraft(viewer, args.journeyId!));
+        const result = unwrap(await discardDraft(viewer, args.journeyId!, ctx.request));
         return { ok: true, journeyId: args.journeyId, deleted: result.deleted };
       }
       case "delete":
-        unwrap(await deleteJourney(viewer, args.journeyId!));
+        unwrap(await deleteJourney(viewer, args.journeyId!, ctx.request));
         return { ok: true, journeyId: args.journeyId, deleted: true };
     }
   },

@@ -63,3 +63,11 @@ describe("clickIntent", () => {
     expect([...seen].sort()).toEqual(["ignore", "open", "range", "select", "toggle"]);
   });
 });
+
+describe("clickIntent in Select mode", () => {
+  it("toggles on every tap or click, but a drag tail is still ignored", () => {
+    expect(clickIntent({ ...plain, selecting: true })).toBe("toggle");
+    expect(clickIntent({ ...plain, touch: true, selecting: true })).toBe("toggle");
+    expect(clickIntent({ ...plain, touch: true, selecting: true, suppressed: true })).toBe("ignore");
+  });
+});

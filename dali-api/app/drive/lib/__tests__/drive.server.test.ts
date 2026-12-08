@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+vi.mock("~/lib/space-access.server", async () => (await import("~/lib/__tests__/space-access.mock")).openSpaceMock());
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/pageAccess.server", () => {
   const getPageAccess = vi.fn();
@@ -13,8 +14,7 @@ vi.mock("~/lib/pageAccess.server", () => {
       for (const p of pages) m.set(p.id, await getPageAccess(userId, p));
       return m;
     }),
-    // Files use this via canViewFile; default false → unscoped files stay visible.
-    isUnderGoverningScope: vi.fn().mockResolvedValue(false),
+    layerRowsById: vi.fn((rows: Array<{ id: string }>) => new Map(rows.map((r) => [r.id, r]))),
     governingScopeMap: vi.fn((rows: Array<{ id: string }>) => new Map(rows.map((r) => [r.id, null]))),
   };
 });
@@ -22,7 +22,9 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
   isLabMemberOrAlum: vi.fn().mockResolvedValue(true),
+  getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }),
 }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/drive/lib/page-audience.server", () => ({
   summarizeAudience: vi.fn(async (_viewer: string, rows: Array<{ id: string }>) =>
     new Map(rows.map((r) => [r.id, { kind: "private", label: `aud:${r.id}`, permission: "Edit" }])),
@@ -31,12 +33,13 @@ vi.mock("~/drive/lib/page-audience.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccess, getPageAccessBulk, governingScopeMap } from "~/lib/pageAccess.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { isOfferingManager } from "~/lib/offering-manager.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 
 const mockPrisma = prisma as unknown as {
-  page: { findMany: ReturnType<typeof vi.fn> };
+  page: { findMany: ReturnType<typeof vi.fn>; groupBy: ReturnType<typeof vi.fn> };
   projectFile: { findMany: ReturnType<typeof vi.fn> };
   form: { findMany: ReturnType<typeof vi.fn> };
   applicationCycle: { findMany: ReturnType<typeof vi.fn> };
@@ -83,9 +86,14 @@ describe("loadDriveScope — Lab scope", () => {
         where: expect.objectContaining({ workspaceType: "Lab", archivedAt: null }),
       }),
     );
-    // Must NOT include a projectId filter that could leak project-scoped files.
     const callArg = mockPrisma.projectFile.findMany.mock.calls[0][0];
-    expect(callArg.where).not.toHaveProperty("projectId");
+    expect(callArg.where).toMatchObject({ projectId: null });
+  });
+
+  it("never loads agreements or rubrics, even for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.some((i) => i.type === "agreement" || i.type === "rubric")).toBe(false);
   });
 
   it("places the file at its folderPageId as parentFolderId", async () => {
@@ -155,6 +163,68 @@ const pageRow = (over: Record<string, unknown>) => ({
   ...over,
 });
 
+describe("loadDriveScope — Core scope", () => {
+  const agreementRows = [{ id: "ag1", name: "NDA", folderPageId: "fold", updatedAt: new Date(), gateScope: "None" }];
+  const rubricRows = [{ id: "ru1", name: "Rubric", folderPageId: "fold", updatedAt: new Date() }];
+  const db = prisma as unknown as {
+    signingDocument: { findMany: ReturnType<typeof vi.fn> };
+    rubric: { findMany: ReturnType<typeof vi.fn> };
+  };
+
+  beforeEach(() => {
+    db.signingDocument.findMany.mockResolvedValue(agreementRows);
+    db.rubric.findMany.mockResolvedValue(rubricRows);
+  });
+
+  afterEach(() => {
+    db.signingDocument.findMany.mockResolvedValue([]);
+    db.rubric.findMany.mockResolvedValue([]);
+  });
+
+  it("queries pages and files in the Core workspace only", async () => {
+    await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(mockPrisma.page.findMany.mock.calls[0][0].where).toMatchObject({ workspaceType: "Core", workspaceId: null });
+    expect(mockPrisma.projectFile.findMany.mock.calls[0][0].where).toMatchObject({
+      workspaceType: "Core",
+      projectId: null,
+      archivedAt: null,
+    });
+  });
+
+  it("lists agreements and rubrics for Core viewers, with a can that lets them move but not delete", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(items.find((i) => i.id === "ag1")).toMatchObject({ type: "agreement", can: { edit: true, organize: true, delete: false, share: false } });
+    expect(items.find((i) => i.id === "ru1")?.type).toBe("rubric");
+  });
+
+  it("lists no agreements or rubrics for a viewer who is not Core", async () => {
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } });
+    expect(items.some((i) => i.type === "agreement" || i.type === "rubric")).toBe(false);
+    expect(db.signingDocument.findMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a top-level Core file from a viewer who is not Core, and shows it to Core", async () => {
+    mockPrisma.projectFile.findMany.mockResolvedValue([{ id: "loose", title: "Loose", folderPageId: null, updatedAt: new Date() }]);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).some((i) => i.id === "loose")).toBe(false);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).some((i) => i.id === "loose")).toBe(true);
+  });
+
+  it("gives each Core page a can from its own access result, read-only for alumni", async () => {
+    const row = {
+      id: "pg", title: "Page", kind: "FreeForm", parentPageId: null, iconEmoji: null, folderType: null, updatedAt: new Date(),
+      workspaceType: "Core", workspaceId: null, archivedAt: null, createdById: "other", partnerVisible: false, profileVisible: false,
+      labListing: null, linkAccess: "Restricted", linkPermission: "View", scopeKind: null, scopeGroupId: null, scopePermission: null,
+    };
+    mockPrisma.page.findMany.mockResolvedValue([row]);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(true);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(false);
+  });
+});
+
 describe("loadDriveScope — notebooks", () => {
   it("asks for Notebook pages in every Lab, Project, Education and Member page query", async () => {
     mockPrisma.projectFile.findMany.mockResolvedValue([]);
@@ -192,6 +262,55 @@ describe("loadDriveScope — notebooks", () => {
 
     const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
     expect(items.find((i) => i.id === "nb-2")).toBeUndefined();
+  });
+});
+
+describe("loadDriveScope — notebook tabs", () => {
+  const scopes = [
+    { kind: "Lab" as const },
+    { kind: "Project" as const, projectId: "proj-1" },
+    { kind: "EducationOffering" as const, offeringId: "off-1" },
+    { kind: "Member" as const },
+  ];
+
+  it("leaves a notebook's tabs out of every page query", async () => {
+    for (const scope of scopes) {
+      mockPrisma.page.findMany.mockClear();
+      await loadDriveScope({ userSub: "u1", scope });
+      const queries = mockPrisma.page.findMany.mock.calls.map((c) => c[0].where).filter((w) => w.kind?.in);
+      expect(queries.length).toBeGreaterThan(0);
+      for (const where of queries) expect(where.NOT).toEqual({ parent: { kind: "Notebook" } });
+    }
+  });
+
+  it("drops the tabs of a notebook from rows a caller already fetched", async () => {
+    const rows = [
+      pageRow({ id: "nb", kind: "Notebook" }),
+      pageRow({ id: "tab", parentPageId: "nb" }),
+      pageRow({ id: "plain", parentPageId: "folder" }),
+    ];
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj-1" }, preloadedProjectPages: rows as never });
+    expect(items.map((i) => i.id).sort()).toEqual(["nb", "plain"]);
+  });
+
+  it("counts every notebook's tabs with one grouped query", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([pageRow({ id: "nb1", kind: "Notebook" }), pageRow({ id: "nb2", kind: "Notebook" }), pageRow({ id: "doc" })]);
+    mockPrisma.page.groupBy.mockResolvedValue([{ parentPageId: "nb1", _count: { _all: 3 } }]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(mockPrisma.page.groupBy).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.page.groupBy.mock.calls[0][0]).toMatchObject({
+      by: ["parentPageId"],
+      where: { parentPageId: { in: ["nb1", "nb2"] }, archivedAt: null },
+    });
+    expect(items.find((i) => i.id === "nb1")).toMatchObject({ tabCount: 3 });
+    expect(items.find((i) => i.id === "nb2")).toMatchObject({ tabCount: 0 });
+    expect(items.find((i) => i.id === "doc")).not.toHaveProperty("tabCount");
+  });
+
+  it("does not count when there is no notebook", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([pageRow({ id: "doc" })]);
+    await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(mockPrisma.page.groupBy).not.toHaveBeenCalled();
   });
 });
 
@@ -272,6 +391,7 @@ describe("loadDriveScope — forms are Form-kind pages by page access", () => {
     mockPrisma.page.findMany.mockResolvedValue([formRow()]);
     const items = await loadDriveScope({ userSub: "u1", scope });
     expect(items.find((i) => i.id === "form-1")).toEqual({
+      can: expect.objectContaining({ edit: expect.any(Boolean) }),
       type: "form",
       id: "form-1",
       title: "Application",
@@ -429,22 +549,22 @@ describe("loadDriveScope — audience", () => {
     expect(rows.map((r) => r.id)).toEqual(["open"]);
   });
 
-  it("hands the in-process governing map to both access and the summary (Lab)", async () => {
+  it("hands the loaded rows to access and the governing map to the summary (Lab)", async () => {
     mockPrisma.page.findMany.mockResolvedValue([folder()]);
     await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
-    const map = vi.mocked(governingScopeMap).mock.results[0].value;
-    expect(vi.mocked(getPageAccessBulk).mock.calls[0][4]).toBe(map);
-    expect(managers().governingByPageId).toBe(map);
+    const known = vi.mocked(getPageAccessBulk).mock.calls[0][4] as Map<string, unknown>;
+    expect([...known.keys()]).toEqual([folder().id]);
+    expect(managers().governingByPageId).toBe(vi.mocked(governingScopeMap).mock.results[0].value);
   });
 
-  it("hands the governing map to access when a project folder is scoped", async () => {
+  it("hands the loaded rows to access when a project folder is limited", async () => {
     mockPrisma.page.findMany.mockResolvedValue([
       pageRow({ id: "pf", workspaceType: "Project", workspaceId: "proj-1", scopeKind: "Private" }),
     ]);
     await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj-1" } });
-    const map = vi.mocked(governingScopeMap).mock.results[0].value;
-    expect(vi.mocked(getPageAccessBulk).mock.calls[0][4]).toBe(map);
-    expect(managers().governingByPageId).toBe(map);
+    const known = vi.mocked(getPageAccessBulk).mock.calls[0][4] as Map<string, unknown>;
+    expect([...known.keys()]).toEqual(["pf"]);
+    expect(managers().governingByPageId).toBe(vi.mocked(governingScopeMap).mock.results[0].value);
   });
 
   it("Lab: Core manages every page, a creator manages their own, others manage nothing", async () => {
@@ -653,5 +773,126 @@ describe("buildLinkedProcessMap", () => {
     const pending = buildLinkedProcessMap();
     expect(started.sort()).toEqual(["cycle", "cycle", "domain", "offering"]);
     await pending;
+  });
+});
+
+describe("loadDriveScope: per-item capabilities", () => {
+  const row = (over: Record<string, unknown>) => ({
+    id: "pg",
+    title: "Page",
+    kind: "FreeForm",
+    parentPageId: null,
+    iconEmoji: null,
+    folderType: null,
+    updatedAt: new Date(),
+    workspaceType: "Lab",
+    workspaceId: null,
+    archivedAt: null,
+    createdById: "other",
+    partnerVisible: false,
+    profileVisible: false,
+    labListing: null,
+    linkAccess: "Restricted",
+    linkPermission: "View",
+    scopeKind: null,
+    scopeGroupId: null,
+    scopePermission: null,
+    ...over,
+  });
+  const EDIT = { canView: true, canEdit: true, canComment: true };
+
+  it("gives each Lab page a can from its own access result", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "a" }), row({ id: "b" })]);
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, p: { id: string }) => (p.id === "a" ? EDIT : VIEW_ONLY)) as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "a")?.can).toEqual({ edit: true, organize: true, delete: true, share: false });
+    expect(items.find((i) => i.id === "b")?.can).toEqual({ edit: false, organize: false, delete: false, share: false });
+  });
+
+  it("makes Lab pages read-only for alumni unless a share names them", async () => {
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "a" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(EDIT as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "a")?.can?.edit).toBe(false);
+  });
+
+  it("gives a file its folder's capabilities and a loose file the viewer's drive-level rule", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "fold", kind: "Folder" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(VIEW_ONLY as never);
+    mockPrisma.projectFile.findMany.mockResolvedValue([
+      { id: "in", title: "In", folderPageId: "fold", updatedAt: new Date() },
+      { id: "loose", title: "Loose", folderPageId: null, updatedAt: new Date() },
+    ]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+    expect(items.find((i) => i.id === "in")?.can?.edit).toBe(false);
+    expect(items.find((i) => i.id === "loose")?.can?.edit).toBe(true);
+  });
+
+  it("lets project members edit and other lab members only view", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "p", workspaceType: "Project", workspaceId: "proj" })]);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } }))[0].can?.edit).toBe(true);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } }))[0].can?.edit).toBe(false);
+  });
+
+  it("gives a non-member their own access per page, so a direct Edit share counts, in one batched call", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([
+      row({ id: "shared", workspaceType: "Project", workspaceId: "proj" }),
+      row({ id: "other", workspaceType: "Project", workspaceId: "proj" }),
+    ]);
+    vi.mocked(getPageAccess).mockImplementation((async (_u: string, p: { id: string }) => (p.id === "shared" ? EDIT : VIEW_ONLY)) as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } });
+    expect(items.find((i) => i.id === "shared")?.can).toMatchObject({ edit: true, organize: true, delete: true });
+    expect(items.find((i) => i.id === "other")?.can?.edit).toBe(false);
+    expect(getPageAccessBulk).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives an offering page a direct share's edit to a viewer who is not a manager", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "e", workspaceType: "EducationOffering", workspaceId: "off" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(EDIT as never);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "EducationOffering", offeringId: "off" } });
+    expect(items[0].can?.edit).toBe(true);
+  });
+
+  it("does no extra access work for project members, and keeps project queries flat as pages grow", async () => {
+    const run = async (n: number, member: boolean) => {
+      vi.mocked(isProjectMember).mockResolvedValue(member);
+      mockPrisma.page.findMany.mockClear();
+      vi.mocked(getPageAccessBulk).mockClear();
+      mockPrisma.page.findMany.mockResolvedValue(Array.from({ length: n }, (_, i) => row({ id: `p${i}`, workspaceType: "Project", workspaceId: "proj" })));
+      await loadDriveScope({ userSub: "u1", scope: { kind: "Project", projectId: "proj" } });
+      return { queries: mockPrisma.page.findMany.mock.calls.length, bulk: vi.mocked(getPageAccessBulk).mock.calls.length };
+    };
+    const members = await run(40, true);
+    expect(members.bulk).toBe(0);
+    expect(members).toEqual(await run(2, true));
+    expect(await run(40, false)).toEqual(await run(2, false));
+  });
+
+  it("lets offering managers edit and nobody else", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "e", workspaceType: "EducationOffering", workspaceId: "off" })]);
+    vi.mocked(isOfferingManager).mockResolvedValueOnce(true);
+    expect((await loadDriveScope({ userSub: "u1", scope: { kind: "EducationOffering", offeringId: "off" } }))[0].can?.edit).toBe(true);
+  });
+
+  it("keeps the page query count flat as pages grow", async () => {
+    const run = async (n: number) => {
+      mockPrisma.page.findMany.mockClear();
+      mockPrisma.page.findMany.mockResolvedValue(Array.from({ length: n }, (_, i) => row({ id: `p${i}` })));
+      await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });
+      return mockPrisma.page.findMany.mock.calls.length + vi.mocked(getPageAccessBulk).mock.calls.length;
+    };
+    const few = await run(2);
+    vi.mocked(getPageAccessBulk).mockClear();
+    const many = await run(40);
+    expect(many).toBe(few);
+  });
+
+  it("gives My Drive items full capabilities", async () => {
+    mockPrisma.page.findMany.mockResolvedValue([row({ id: "m", workspaceType: "Member" })]);
+    const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Member" } });
+    expect(items[0].can).toEqual({ edit: true, organize: true, delete: true, share: true });
   });
 });

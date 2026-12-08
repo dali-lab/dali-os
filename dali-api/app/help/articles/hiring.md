@@ -3,6 +3,7 @@ title: Reviewing and interviewing applicants
 summary: How members review applications, score with rubrics, run interviews and follow deliberations during a hiring cycle.
 paths: [/hiring, /hiring/reviewer, /hiring/reviewer/application/:id, /hiring/applications, /hiring/applications/:domainApplicationId, /hiring/interviews/:interviewId]
 keywords: [hiring, review, reviewer, interview, interviewer, rubric, score, blind review, delibs, deliberations, application, recommendation]
+questions: ["How do I review an application?","What happens if I have not signed the confidentiality agreement?","Where do I find the reviews assigned to me?"]
 ---
 
 Hiring is where lab members read applications, score them, interview applicants and follow the group decisions. You see the **Hiring** area in the sidebar when you are a reviewer or interviewer on a cycle that is live right now, or when you are Core, an admin or a domain lead. Once your cycle closes, the area goes away for regular members. If you have no hiring role at all, the Hiring pages send you back to the home page.

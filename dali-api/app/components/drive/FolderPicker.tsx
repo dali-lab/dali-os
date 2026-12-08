@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Folder, Search, X } from "lucide-react";
+import { ChevronRight, Folder, X } from "lucide-react";
 import { FolderGlyph } from "~/components/drive/FolderGlyph";
 import { PINK_FOLDER } from "~/components/drive/glyphs";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -9,6 +9,7 @@ import { modalCardClass } from "~/components/os-chrome";
 import { DriveScopeIcon } from "~/components/drive/scope-icon";
 import { isSyntheticFolder } from "~/components/drive/picker-rows";
 import { PanelHeader } from "~/components/notebooks/NotebookPicker";
+import { SearchInput } from "~/components/ui/SearchInput";
 
 // The one folder picker: a hybrid of type-to-filter search and drill-in
 // browsing (Google Drive / Notion model), used wherever something is moved or
@@ -566,19 +567,15 @@ export function FolderPicker(props: FolderPickerProps) {
   const body = (
     <>
       {/* Search */}
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <input
-          ref={searchRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onListKeyDown}
-          placeholder="Search folders…"
-          aria-label="Search destination folders"
-          className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none"
-        />
-      </div>
+      <SearchInput
+        ref={searchRef}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onListKeyDown}
+        placeholder="Search folders…"
+        aria-label="Search destination folders"
+        containerClassName="mb-3"
+      />
 
       {/* Breadcrumb (browse mode only) */}
       {!searching && cwd.driveId !== null && (
@@ -679,7 +676,7 @@ export function FolderPicker(props: FolderPickerProps) {
                           e.stopPropagation();
                           drillInto(row.dest.driveId, row.kind === "drive" ? null : row.dest.folderId);
                         }}
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center"
                       >
                         <ChevronRight className="h-4 w-4" aria-hidden />
                       </button>

@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -21,6 +25,7 @@ vi.mock("~/hiring/lib/interview-meet", () => ({
   deprovisionInterviewMeet: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
 import { requireAuth } from "~/lib/auth";
@@ -30,10 +35,10 @@ import { getActiveInterviewerUserIds, notifyInterviewCancelled } from "~/hiring/
 import { action } from "~/routes/portal.application";
 
 const mockTx: any = {
-  applicationStatusUpdate: { create: vi.fn() },
+  applicationStatusUpdate: { create: vi.fn(), findFirst: vi.fn() },
   interview: {
     findMany: vi.fn(),
-    updateMany: vi.fn(),
+    update: vi.fn(),
   },
   interviewAssignment: { updateMany: vi.fn() },
 };
@@ -53,7 +58,8 @@ beforeEach(() => {
 
   mockTx.applicationStatusUpdate.create = vi.fn().mockResolvedValue({});
   mockTx.interview.findMany = vi.fn().mockResolvedValue([]);
-  mockTx.interview.updateMany = vi.fn().mockResolvedValue({ count: 0 });
+  mockTx.applicationStatusUpdate.findFirst = vi.fn().mockResolvedValue(null);
+  mockTx.interview.update = vi.fn().mockResolvedValue({});
   mockTx.interviewAssignment.updateMany = vi.fn().mockResolvedValue({ count: 0 });
 
   (mockPrisma as any).$transaction = vi.fn(async (cb: any) => cb(mockTx));
@@ -166,6 +172,21 @@ describe("POST /portal/application (withdraw)", () => {
         newStatus: "Withdrawn",
       },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockTx, {
+      type: "hiring.application.withdrawn",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: CYCLE_ID, cancelledInterviews: 0 },
+      request: expect.any(Request),
+    });
+  });
+
+  it("does nothing and emits nothing when the application was already withdrawn", async () => {
+    mockPrisma.application.findFirst.mockResolvedValue({ id: APP_ID, statusUpdates: [{ newStatus: "Submitted" }] });
+    mockTx.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "w" });
+    await action({ request: makeRequest(), params: {}, context: {} } as any);
+    expect(mockTx.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("cancels scheduled interviews and flips Active assignments to Declined", async () => {
@@ -174,8 +195,8 @@ describe("POST /portal/application (withdraw)", () => {
       statusUpdates: [{ newStatus: "Submitted" }],
     });
     mockTx.interview.findMany.mockResolvedValue([
-      { id: "int-1", domainApplicationId: "da-1", calendarEventId: "evt-1" },
-      { id: "int-2", domainApplicationId: "da-2", calendarEventId: null },
+      { id: "int-1", applicationCycleId: CYCLE_ID, domainApplicationId: "da-1", calendarEventId: "evt-1", startTime: new Date("2026-11-02T15:00:00Z") },
+      { id: "int-2", applicationCycleId: CYCLE_ID, domainApplicationId: "da-2", calendarEventId: null, startTime: new Date("2026-11-03T15:00:00Z") },
     ]);
 
     const ada = { email: "ada@example.edu", firstName: "Ada" };
@@ -194,7 +215,9 @@ describe("POST /portal/application (withdraw)", () => {
       },
       select: {
         id: true,
+        applicationCycleId: true,
         domainApplicationId: true,
+        startTime: true,
         calendarEventId: true,
         roomBookingId: true,
         roomBooking: { select: { userId: true } },
@@ -203,14 +226,23 @@ describe("POST /portal/application (withdraw)", () => {
     // Each cancelled interview's hiring-calendar event is dropped too.
     expect(deprovisionInterviewMeet).toHaveBeenCalledTimes(2);
     expect(deprovisionInterviewMeet).toHaveBeenCalledWith({ id: "int-1", calendarEventId: "evt-1" });
-    expect(mockTx.interview.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["int-1", "int-2"] } },
+    expect(mockTx.interview.update).toHaveBeenCalledWith({
+      where: { id: "int-1" },
+      data: { status: "CancelledByApplicant" },
+    });
+    expect(mockTx.interview.update).toHaveBeenCalledWith({
+      where: { id: "int-2" },
       data: { status: "CancelledByApplicant" },
     });
     expect(mockTx.interviewAssignment.updateMany).toHaveBeenCalledWith({
-      where: { interviewId: { in: ["int-1", "int-2"] }, status: "Active" },
+      where: { interviewId: "int-1", status: "Active" },
       data: { status: "Declined" },
     });
+    expect(emit).toHaveBeenCalledWith(mockTx, expect.objectContaining({
+      type: "hiring.interview.cancelled",
+      entityId: "int-1",
+      data: { cycleId: CYCLE_ID, domainApplicationId: "da-1", by: "withdrawal" },
+    }));
     expect(sendInterviewCancelEmails).toHaveBeenCalledTimes(2);
     expect(getInterviewerRecipients).toHaveBeenCalledWith("int-1", mockTx);
     expect(getInterviewerRecipients).toHaveBeenCalledWith("int-2", mockTx);
@@ -246,7 +278,7 @@ describe("POST /portal/application (withdraw)", () => {
     const res = await action({ request: makeRequest(), params: {}, context: {} } as any);
     expect(res.status).toBe(200);
 
-    expect(mockTx.interview.updateMany).not.toHaveBeenCalled();
+    expect(mockTx.interview.update).not.toHaveBeenCalled();
     expect(mockTx.interviewAssignment.updateMany).not.toHaveBeenCalled();
     expect(sendInterviewCancelEmails).not.toHaveBeenCalled();
   });

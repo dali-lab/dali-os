@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { Radio } from "~/components/ui/Radio";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type DeleteChoice = { upcoming: "keep" | "cancel"; note: string | null };
 
@@ -64,13 +65,7 @@ export function DeleteLinkDialog({
           {upcoming === "cancel" && (
             <label className="os-field-group os-form">
               <span className="os-field-label">Note to guests (optional)</span>
-              <textarea
-                rows={3}
-                maxLength={500}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                className="w-full resize-y"
-              />
+              <TextArea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
           )}
         </div>

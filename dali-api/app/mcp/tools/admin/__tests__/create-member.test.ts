@@ -2,14 +2,17 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/handle.server", () => ({ assignHandleIfMissing: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
 vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import { assignHandleIfMissing } from "~/lib/handle.server";
 import { runCreateMember, CREATE_MEMBER_TOOL } from "~/mcp/tools/admin/create-member";
@@ -49,6 +52,7 @@ const PERSON = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.user.findFirst.mockResolvedValue(null);
   mockPrisma.user.create = vi.fn().mockResolvedValue({ id: "new-1" });
   mockPrisma.user.update.mockResolvedValue({});
@@ -167,7 +171,7 @@ describe("create_member", () => {
       runCreateMember(makeCtx(), { ...BASE, email: "ada@example.com" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError", status: 403 });
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   describe("email routing", () => {
@@ -248,24 +252,16 @@ describe("create_member", () => {
     expect(mockPrisma.user.create).not.toHaveBeenCalled();
   });
 
-  it("logs an audit event with the target and outcome", async () => {
-    await runCreateMember(makeCtx("core-u9"), { ...BASE, email: "ada@example.com" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "member.create",
-        userId: "core-u9",
-        targetId: "new-1",
-        metadata: { created: true, email: "ada@example.com", identityFields: ["email"] },
-      }),
-    );
-  });
-
-  it("lists which identity fields were provided in the audit metadata", async () => {
-    await runCreateMember(makeCtx(), { ...BASE, daliEmail: "ada@dali.dartmouth.edu", netId: "f1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: expect.objectContaining({ identityFields: ["daliEmail", "netId"] }),
-      }),
-    );
+  it("emits member.created attributed to the caller with the request", async () => {
+    const ctx = makeCtx("core-u9");
+    await runCreateMember(ctx, { ...BASE, email: "ada@example.com" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "member.created",
+      entityId: "new-1",
+      actor: { kind: "member", userId: "core-u9" },
+      data: { source: "created" },
+      auditMetadata: { created: true },
+      request: ctx.request,
+    });
   });
 });

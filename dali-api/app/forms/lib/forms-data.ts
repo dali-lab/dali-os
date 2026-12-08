@@ -10,7 +10,17 @@
 
 import { z } from "zod";
 import { prisma, Prisma } from "~/lib/db.server";
-import { createForm, deleteForm, moveForm, renameForm, setFormAudience, setFormIcon } from "./form-page.server";
+import {
+  createForm,
+  deleteForm,
+  renameForm,
+  setFormAudience,
+  setFormIcon,
+  updateFormFields,
+} from "./form-page.server";
+import { createItem } from "~/drive/lib/drive-items.server";
+import { createFormVersion, deleteFormVersion, updateFormVersion } from "./form-version.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import type { Question } from "~/types";
 import {
@@ -21,7 +31,7 @@ import {
 } from "./reference-sources.shared";
 import { isPrefillFieldKey, prefillFieldFits } from "./prefill-fields";
 import { formDeletionBlockers, formUsages, managingUsage } from "./form-usages.server";
-import { newPublicToken, setFormPublished } from "./form-publish.server";
+import { newPublicToken, recordFormPublishState, setFormPublished } from "./form-publish.server";
 import { isGroupArchived, loadGroupArchiveContext } from "~/lib/groups.server";
 import { isEmptyBlocks } from "~/lib/blocks";
 import { isLayoutOnly } from "~/forms/lib/form-answers";
@@ -386,22 +396,13 @@ export function safeParseJsonString(s: string | null | undefined): unknown {
 
 // Verify a Drive Page-folder exists (kind=Folder) for form placement. "" /
 // undefined → null (top level / unplaced).
-async function resolveFolderPageId(
-  raw: string | undefined,
-): Promise<{ ok: true; value: string | null } | { ok: false }> {
-  if (!raw) return { ok: true, value: null };
-  const page = await prisma.page.findFirst({
-    where: { id: raw, kind: "Folder" },
-    select: { id: true },
-  });
-  return page ? { ok: true, value: page.id } : { ok: false };
-}
-
 export const ActionSchema = z.discriminatedUnion("intent", [
   z.object({
     intent: z.literal("create-form"),
     name: z.string().trim().min(1).max(120),
-    folderPageId: z.string().optional(), // Drive Page-folder placement; "" or absent = unplaced
+    folderPageId: z.string().optional(),
+    workspaceType: z.enum(["Lab", "Core", "Project", "Member"]).optional(),
+    workspaceId: z.string().min(1).optional(),
   }),
   z.object({
     intent: z.literal("rename-form"),
@@ -414,11 +415,6 @@ export const ActionSchema = z.discriminatedUnion("intent", [
     iconEmoji: z.string().trim().max(64),
   }),
   z.object({ intent: z.literal("delete-form"), id: z.string().min(1) }),
-  z.object({
-    intent: z.literal("move-form"),
-    id: z.string().min(1),
-    folderPageId: z.string().optional(), // Drive Page-folder; "" = top level
-  }),
   z.object({ intent: z.literal("duplicate-form"), id: z.string().min(1) }),
   z.object({
     // "Save" — persist the editable working copy. Lenient: a draft may hold a
@@ -507,6 +503,7 @@ export type FormsActionResult =
 export async function runFormsAction(
   formData: FormData,
   userId: string,
+  request?: Request,
 ): Promise<FormsActionResult> {
   const parsed = ActionSchema.safeParse(Object.fromEntries(formData.entries()));
   if (!parsed.success) return { error: "Invalid input", status: 400 };
@@ -533,12 +530,23 @@ export async function runFormsAction(
 
   switch (input.intent) {
     case "create-form": {
-      const folder = await resolveFolderPageId(input.folderPageId);
-      if (!folder.ok) return { error: "Folder not found", status: 404 };
-      const created = await createForm(
-        { name: input.name, folderPageId: folder.value, createdById: userId },
-        { id: true },
-      );
+      const created = await createItem({
+        kind: "Form",
+        title: input.name,
+        folderId: input.folderPageId || null,
+        drive: input.workspaceType
+          ? {
+              workspaceType: input.workspaceType,
+              workspaceId:
+                input.workspaceType === "Lab" || input.workspaceType === "Core" ? null : input.workspaceType === "Member" ? userId : (input.workspaceId ?? null),
+            }
+          : input.folderPageId
+            ? null
+            : { workspaceType: "Lab", workspaceId: null },
+        userId,
+        request,
+      });
+      if (!created.ok) return "error" in created ? { error: created.error, status: created.status } : { error: "Couldn't create the form", status: 400 };
       return { ok: true, formId: created.id };
     }
     case "duplicate-form": {
@@ -578,19 +586,9 @@ export async function runFormsAction(
           draftIntro: intro,
         },
         { id: true },
+        { request },
       );
       return { ok: true, formId: created.id };
-    }
-    case "move-form": {
-      const exists = await prisma.form.findUnique({
-        where: { id: input.id },
-        select: { id: true },
-      });
-      if (!exists) return { error: "Not found", status: 404 };
-      const folder = await resolveFolderPageId(input.folderPageId);
-      if (!folder.ok) return { error: "Folder not found", status: 404 };
-      await moveForm(input.id, folder.value);
-      return { ok: true };
     }
     case "rename-form": {
       const exists = await prisma.form.findUnique({
@@ -598,7 +596,7 @@ export async function runFormsAction(
         select: { id: true },
       });
       if (!exists) return { error: "Not found", status: 404 };
-      await renameForm(input.id, input.name);
+      await renameForm(input.id, input.name, userId, { request });
       return { ok: true };
     }
     case "set-form-icon": {
@@ -607,7 +605,7 @@ export async function runFormsAction(
         select: { id: true },
       });
       if (!exists) return { error: "Not found", status: 404 };
-      await setFormIcon(input.id, input.iconEmoji || null);
+      await setFormIcon(input.id, input.iconEmoji || null, userId, { request });
       return { ok: true };
     }
     case "delete-form": {
@@ -625,7 +623,7 @@ export async function runFormsAction(
           status: 409,
         };
       }
-      await deleteForm(input.id);
+      await deleteForm(input.id, userId, { request });
       return { ok: true };
     }
     case "save-draft": {
@@ -673,7 +671,7 @@ export async function runFormsAction(
     case "save-version": {
       const exists = await prisma.form.findUnique({
         where: { id: input.id },
-        select: { id: true, publicToken: true },
+        select: { id: true, publicToken: true, published: true },
       });
       if (!exists) return { error: "Not found", status: 404 };
       const publish = input.publish
@@ -689,33 +687,47 @@ export async function runFormsAction(
       const last = await prisma.formVersion.findFirst({
         where: { formId: input.id },
         orderBy: { versionNumber: "desc" },
-        select: { versionNumber: true },
+        select: { id: true, versionNumber: true },
       });
       // Freeze the working copy into a new fillable version and clear the
       // draft — the two happen together so the editor never shows a stale
       // draft alongside the version it just became.
-      await prisma.$transaction([
-        prisma.formVersion.create({
-          data: {
-            formId: input.id,
-            versionNumber: (last?.versionNumber ?? 0) + 1,
-            questions: validated.questions as object,
-            // Reuse the intro column to store the rich-text description JSON.
-            intro: input.description?.trim() || null,
-            createdById: userId,
+      await withEvents(async (db) => {
+        const created = await createFormVersion(
+          {
+            actorId: userId,
+            request,
+            data: {
+              formId: input.id,
+              versionNumber: (last?.versionNumber ?? 0) + 1,
+              questions: validated.questions as object,
+              // Reuse the intro column to store the rich-text description JSON.
+              intro: input.description?.trim() || null,
+              createdById: userId,
+            },
           },
-        }),
-        prisma.form.update({
+          db,
+        );
+        if (last) {
+          await db.staffingCycleFormBinding.updateMany({
+            where: { formId: input.id, formVersionId: last.id },
+            data: { formVersionId: created.id },
+          });
+        }
+        await db.form.update({
           where: { id: input.id },
           data: { draftQuestions: Prisma.DbNull, draftIntro: null, ...publish },
-        }),
-      ]);
+        });
+        if (publish && !exists.published) {
+          await recordFormPublishState(db, input.id, true, memberActor(userId), request);
+        }
+      });
       return { ok: true };
     }
     case "update-version": {
       const version = await prisma.formVersion.findUnique({
         where: { id: input.versionId },
-        select: { id: true, formId: true, form: { select: { publicToken: true } } },
+        select: { id: true, formId: true, form: { select: { publicToken: true, published: true } } },
       });
       if (!version || version.formId !== input.id)
         return { error: "Version not found", status: 404 };
@@ -734,19 +746,28 @@ export async function runFormsAction(
       // conditional on still-zero submissions/pins; if the count moved, we bail
       // rather than clobber a version someone already answered.
       try {
-        await prisma.$transaction(async (tx) => {
+        await withEvents(async (db) => {
           if (await isFormVersionLocked(input.versionId)) {
             throw new VersionLockedError();
           }
-          await tx.formVersion.update({
-            where: { id: input.versionId },
-            data: {
-              questions: validated.questions as object,
-              intro: input.description?.trim() || null,
+          await updateFormVersion(
+            {
+              actorId: userId,
+              request,
+              formId: input.id,
+              versionId: input.versionId,
+              data: {
+                questions: validated.questions as object,
+                intro: input.description?.trim() || null,
+              },
             },
-          });
+            db,
+          );
           if (publish) {
-            await tx.form.update({ where: { id: input.id }, data: publish });
+            await db.form.update({ where: { id: input.id }, data: publish });
+            if (!version.form.published) {
+              await recordFormPublishState(db, input.id, true, memberActor(userId), request);
+            }
           }
         });
       } catch (e) {
@@ -770,11 +791,11 @@ export async function runFormsAction(
         return { error: "Version not found", status: 404 };
 
       try {
-        await prisma.$transaction(async (tx) => {
+        await withEvents(async (db) => {
           if (await isFormVersionLocked(input.versionId)) {
             throw new VersionLockedError();
           }
-          await tx.formVersion.delete({ where: { id: input.versionId } });
+          await deleteFormVersion({ actorId: userId, request, formId: input.id, versionId: input.versionId }, db);
         });
       } catch (e) {
         if (e instanceof VersionLockedError) {
@@ -789,9 +810,9 @@ export async function runFormsAction(
       return { ok: true };
     }
     case "publish-form":
-      return setFormPublished(input.id, true);
+      return setFormPublished(input.id, true, { actor: memberActor(userId), request });
     case "unpublish-form":
-      return setFormPublished(input.id, false);
+      return setFormPublished(input.id, false, { actor: memberActor(userId), request });
     case "update-form-window": {
       const exists = await prisma.form.findUnique({
         where: { id: input.id },
@@ -804,11 +825,13 @@ export async function runFormsAction(
         return { error: "Invalid date", status: 400 };
       if (opensAt && closesAt && closesAt <= opensAt)
         return { error: "Close must be after open.", status: 400 };
-      await prisma.form.update({
-        where: { id: input.id },
+      await updateFormFields(
+        input.id,
         // The reminder is anchored to the close time, so it goes with it.
-        data: { opensAt, closesAt, ...(closesAt ? {} : { remindBeforeClose: false }) },
-      });
+        { opensAt, closesAt, ...(closesAt ? {} : { remindBeforeClose: false }) },
+        userId,
+        { request },
+      );
       return { ok: true };
     }
     case "update-form-settings": {
@@ -831,9 +854,9 @@ export async function runFormsAction(
           : parseConfirmationMessage(input.confirmationMessage);
       if (confirmation && !confirmation.ok)
         return { error: confirmation.error, status: 400 };
-      await prisma.form.update({
-        where: { id: input.id },
-        data: {
+      await updateFormFields(
+        input.id,
+        {
           ...(input.oneResponsePerMember
             ? { oneResponsePerMember: input.oneResponsePerMember === "true" }
             : {}),
@@ -853,7 +876,9 @@ export async function runFormsAction(
             : {}),
           ...(input.listed ? { listed: input.listed === "true" } : {}),
         },
-      });
+        userId,
+        { request },
+      );
       return { ok: true };
     }
     case "update-form-audience": {
@@ -919,7 +944,7 @@ export async function runFormsAction(
 
       // Ids are cleared for non-Groups audiences so stored state stays
       // canonical (toggling away and back means re-selecting).
-      await setFormAudience(input.id, input.audience, ids, userId);
+      await setFormAudience(input.id, input.audience, ids, userId, { request });
       return { ok: true };
     }
   }

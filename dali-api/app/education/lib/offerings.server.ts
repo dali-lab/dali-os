@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { currentTerm, isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { peopleByNetId } from "~/lib/dartmouth-people";
@@ -428,38 +429,30 @@ function validateRegistrationWindow(o: {
  * attendance, assignments, and CE credits key off `sessionId`, so it's safe.
  * Zero sessions → dates set to null (offering is a draft stub).
  */
-export async function recomputeOfferingDates(offeringId: string): Promise<void> {
+export async function recomputeOfferingDates(offeringId: string, tx?: EventTx): Promise<void> {
   const sessions = await prisma.educationSession.findMany({
     where: { offeringId },
     // Ties (same start) fall back to id for a stable, deterministic order.
     orderBy: [{ datetime: "asc" }, { id: "asc" }],
     select: { id: true, sequence: true, datetime: true, endsAt: true },
   });
-  if (sessions.length === 0) {
-    await prisma.educationOffering.update({
-      where: { id: offeringId },
-      data: { startsAt: null, endsAt: null },
-    });
-    return;
-  }
   // Renumber only the rows whose sequence drifted from chronological order, so
   // an unchanged schedule writes nothing.
   const renumber = sessions
     .map((s, i) => ({ id: s.id, seq: i + 1, current: s.sequence }))
     .filter((s) => s.seq !== s.current);
-  if (renumber.length > 0) {
-    await prisma.$transaction(
-      renumber.map((s) =>
-        prisma.educationSession.update({ where: { id: s.id }, data: { sequence: s.seq } }),
-      ),
-    );
-  }
-  const startsAt = sessions[0].datetime;
+  const first = sessions[0];
   const last = sessions[sessions.length - 1];
-  const endsAt = last.endsAt ?? last.datetime;
-  await prisma.educationOffering.update({
-    where: { id: offeringId },
-    data: { startsAt, endsAt },
+  await withEventsTx(tx, async (db) => {
+    for (const s of renumber) {
+      await db.educationSession.update({ where: { id: s.id }, data: { sequence: s.seq } });
+    }
+    await db.educationOffering.update({
+      where: { id: offeringId },
+      data: first
+        ? { startsAt: first.datetime, endsAt: last.endsAt ?? last.datetime }
+        : { startsAt: null, endsAt: null },
+    });
   });
 }
 
@@ -472,6 +465,7 @@ export async function recomputeOfferingDates(offeringId: string): Promise<void> 
 export async function runOfferingAction(
   formData: FormData,
   actorId: string,
+  request?: Request,
 ): Promise<ActionResult> {
   const intent = formData.get("intent");
 
@@ -484,27 +478,24 @@ export async function runOfferingAction(
     const capacity = Number(formData.get("capacity"));
     if (!Number.isInteger(capacity) || capacity < 1)
       return bad("Capacity must be a positive integer");
-    const dates = {
-      registrationOpensAt: parseDate(formData.get("registrationOpensAt")),
-      registrationClosesAt: parseDate(formData.get("registrationClosesAt")),
-    };
-    if (!dates.registrationOpensAt || !dates.registrationClosesAt)
+    const registrationOpensAt = parseDate(formData.get("registrationOpensAt"));
+    const registrationClosesAt = parseDate(formData.get("registrationClosesAt"));
+    if (!registrationOpensAt || !registrationClosesAt)
       return bad("Registration dates are required");
-    const dateError = validateRegistrationWindow(
-      dates as { registrationOpensAt: Date; registrationClosesAt: Date },
-    );
+    const dateError = validateRegistrationWindow({ registrationOpensAt, registrationClosesAt });
     if (dateError) return bad(dateError);
 
     const createCompletionRule = isMultiSession(type) ? parseCompletionRule(formData) : {};
 
-    const offering = await prisma.educationOffering.create({
+    const offering = await withEvents(async (db) => {
+      const row = await db.educationOffering.create({
       data: {
         type,
         title,
         iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
         capacity,
-        registrationOpensAt: dates.registrationOpensAt,
-        registrationClosesAt: dates.registrationClosesAt,
+        registrationOpensAt,
+        registrationClosesAt,
         // Checkbox is authoritative: absent (unchecked) = RSVP auto-approve.
         requiresReview: formData.get("requiresReview") === "true",
         status: "Draft",
@@ -512,20 +503,24 @@ export async function runOfferingAction(
       },
       select: { id: true },
     });
-    // Description doc room name, resolved by collabAuth's `eduoffering` branch.
-    await prisma.educationOffering.update({
-      where: { id: offering.id },
-      data: { descriptionDocId: `eduoffering:${offering.id}:description` },
+      // Description doc room name, resolved by collabAuth's `eduoffering` branch.
+      await db.educationOffering.update({
+        where: { id: row.id },
+        data: { descriptionDocId: `eduoffering:${row.id}:description` },
+      });
+      await emit(db, {
+        type: "education.offering.created",
+        entityId: row.id,
+        actor: memberActor(actorId),
+        data: { type, clonedFromId: null },
+        request,
+        auditMetadata: { title },
+      });
+      return row;
     });
     // Every offering gets its own application form, cloned from the education
     // template for its type. Instructors edit it at /forms/edit/:formId.
     await createOfferingApplicationForm(offering.id, actorId);
-    await logAuditEvent({
-      action: "education.offering.create",
-      userId: actorId,
-      targetId: offering.id,
-      metadata: { title, type },
-    });
     return { ok: true, id: offering.id };
   }
 
@@ -585,7 +580,9 @@ export async function runOfferingAction(
       const shiftDate = (d: Date) =>
         deltaMs !== null ? shiftWallClock(d, deltaMs, APPLICATION_TZ) : d;
 
-      const created = await prisma.educationOffering.create({
+      const cloneTerm = await currentTerm();
+      const created = await withEvents(async (db) => {
+        const row = await db.educationOffering.create({
         data: {
           type: src.type,
           title: `${src.title} (copy)`,
@@ -608,30 +605,33 @@ export async function runOfferingAction(
         },
         select: { id: true },
       });
-      await prisma.educationOffering.update({
-        where: { id: created.id },
-        data: { descriptionDocId: `eduoffering:${created.id}:description` },
-      });
-      // Re-assign the same instructors for the current term (a clone is a fresh run).
-      const cloneTerm = await currentTerm();
-      if (cloneTerm && src.instructors.length > 0) {
-        await prisma.instructorAssignment.createMany({
-          data: src.instructors.map((i) => ({
-            userId: i.userId,
-            offeringId: created.id,
-            termId: cloneTerm.id,
-          })),
-          skipDuplicates: true,
+        await db.educationOffering.update({
+          where: { id: row.id },
+          data: { descriptionDocId: `eduoffering:${row.id}:description` },
         });
-      }
+        // Re-assign the same instructors for the current term (a clone is a fresh run).
+        if (cloneTerm && src.instructors.length > 0) {
+          await db.instructorAssignment.createMany({
+            data: src.instructors.map((i) => ({
+              userId: i.userId,
+              offeringId: row.id,
+              termId: cloneTerm.id,
+            })),
+            skipDuplicates: true,
+          });
+        }
+        await emit(db, {
+          type: "education.offering.created",
+          entityId: row.id,
+          actor: memberActor(actorId),
+          data: { type: src.type, clonedFromId: offeringId },
+          request,
+          auditMetadata: { title: `${src.title} (copy)` },
+        });
+        return row;
+      });
       await createOfferingApplicationForm(created.id, actorId);
       await recomputeOfferingDates(created.id);
-      await logAuditEvent({
-        action: "education.offering.create",
-        userId: actorId,
-        targetId: created.id,
-        metadata: { title: `${src.title} (copy)`, type: src.type, clonedFrom: offeringId },
-      });
       return { ok: true, id: created.id };
     }
     case "update-offering": {
@@ -652,23 +652,19 @@ export async function runOfferingAction(
 
       const completionRule = isMultiSession(offering.type) ? parseCompletionRule(formData) : {};
 
-      await prisma.educationOffering.update({
-        where: { id: offeringId },
-        data: {
-          title,
-          iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
-          capacity,
-          registrationOpensAt,
-          registrationClosesAt,
-          requiresReview: formData.get("requiresReview") === "true",
-          calendarEmail: String(formData.get("calendarEmail") ?? "").trim() || null,
-          ...completionRule,
-        },
-      });
-      await logAuditEvent({
-        action: "education.offering.update",
-        userId: actorId,
-        targetId: offeringId,
+      const data = {
+        title,
+        iconEmoji: String(formData.get("iconEmoji") ?? "").trim() || null,
+        capacity,
+        registrationOpensAt,
+        registrationClosesAt,
+        requiresReview: formData.get("requiresReview") === "true",
+        calendarEmail: String(formData.get("calendarEmail") ?? "").trim() || null,
+        ...completionRule,
+      };
+      await withEvents(async (db) => {
+        await db.educationOffering.update({ where: { id: offeringId }, data });
+        await emitOfferingUpdated(db, { offeringId, fields: Object.keys(data), actorId, request });
       });
       return { ok: true, id: offeringId };
     }
@@ -691,15 +687,18 @@ export async function runOfferingAction(
         const regError = validateRegistrationWindow(offering);
         if (regError) return bad(`Fix before publishing: ${regError.toLowerCase()}`);
       }
-      await prisma.educationOffering.update({
-        where: { id: offeringId },
-        data: { status },
-      });
-      await logAuditEvent({
-        action: "education.offering.status",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { from: offering.status, to: status },
+      await withEvents(async (db) => {
+        await db.educationOffering.update({
+          where: { id: offeringId },
+          data: { status },
+        });
+        await emit(db, {
+          type: "education.offering.status_changed",
+          entityId: offeringId,
+          actor: memberActor(actorId),
+          data: { from: offering.status, to: status },
+          request,
+        });
       });
       return { ok: true, id: offeringId };
     }
@@ -708,16 +707,18 @@ export async function runOfferingAction(
       if (!(await isCore(actorId))) return bad("Core only", 403);
       if (offering.status !== "Draft")
         return bad("Only Draft offerings can be deleted — archive instead");
-      await prisma.$transaction([
-        prisma.instructorAssignment.deleteMany({ where: { offeringId } }),
-        prisma.educationSession.deleteMany({ where: { offeringId } }),
-        prisma.educationOffering.delete({ where: { id: offeringId } }),
-      ]);
-      await logAuditEvent({
-        action: "education.offering.delete",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { title: offering.title },
+      await withEvents(async (db) => {
+        await db.instructorAssignment.deleteMany({ where: { offeringId } });
+        await db.educationSession.deleteMany({ where: { offeringId } });
+        await db.educationOffering.delete({ where: { id: offeringId } });
+        await emit(db, {
+          type: "education.offering.deleted",
+          entityId: offeringId,
+          actor: memberActor(actorId),
+          data: { type: offering.type },
+          request,
+          auditMetadata: { title: offering.title },
+        });
       });
       return { ok: true };
     }
@@ -732,25 +733,29 @@ export async function runOfferingAction(
         orderBy: { sequence: "desc" },
         select: { sequence: true },
       });
-      const session = await prisma.educationSession.create({
-        data: {
-          offeringId,
-          sequence: (last?.sequence ?? 0) + 1,
-          title: String(formData.get("title") ?? "").trim() || null,
-          datetime,
-          endsAt,
-          location: String(formData.get("location") ?? "").trim() || null,
-          notes: String(formData.get("notes") ?? "").trim() || null,
-        },
-        select: { id: true },
+      const session = await withEvents(async (db) => {
+        const row = await db.educationSession.create({
+          data: {
+            offeringId,
+            sequence: (last?.sequence ?? 0) + 1,
+            title: String(formData.get("title") ?? "").trim() || null,
+            datetime,
+            endsAt,
+            location: String(formData.get("location") ?? "").trim() || null,
+            notes: String(formData.get("notes") ?? "").trim() || null,
+          },
+          select: { id: true },
+        });
+        await emit(db, {
+          type: "education.session.created",
+          entityId: row.id,
+          actor: memberActor(actorId),
+          data: { offeringId },
+          request,
+        });
+        await recomputeOfferingDates(offeringId, db);
+        return row;
       });
-      await logAuditEvent({
-        action: "education.session.create",
-        userId: actorId,
-        targetId: session.id,
-        metadata: { offeringId },
-      });
-      await recomputeOfferingDates(offeringId);
       return { ok: true, id: session.id };
     }
 
@@ -839,14 +844,20 @@ export async function runOfferingAction(
         endsAt: d.endsAt,
         location,
       }));
-      await prisma.educationSession.createMany({ data: rows });
-      await logAuditEvent({
-        action: "education.session.create",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { offeringId, count: rows.length, weekdays, bulk: true },
+      await withEvents(async (db) => {
+        const created = await db.educationSession.createManyAndReturn({ data: rows, select: { id: true } });
+        await emitMany(
+          db,
+          created.map((row) => ({
+            type: "education.session.created" as const,
+            entityId: row.id,
+            actor: memberActor(actorId),
+            data: { offeringId },
+            request,
+          })),
+        );
+        await recomputeOfferingDates(offeringId, db);
       });
-      await recomputeOfferingDates(offeringId);
       return { ok: true };
     }
 
@@ -862,24 +873,19 @@ export async function runOfferingAction(
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
       if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
-      await prisma.educationSession.update({
-        where: { id: sessionId },
-        data: {
-          title: String(formData.get("title") ?? "").trim() || null,
-          datetime,
-          endsAt,
-          location: String(formData.get("location") ?? "").trim() || null,
-          notes: String(formData.get("notes") ?? "").trim() || null,
-          recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
-        },
+      const data = {
+        title: String(formData.get("title") ?? "").trim() || null,
+        datetime,
+        endsAt,
+        location: String(formData.get("location") ?? "").trim() || null,
+        notes: String(formData.get("notes") ?? "").trim() || null,
+        recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
+      };
+      await withEvents(async (db) => {
+        await db.educationSession.update({ where: { id: sessionId }, data });
+        await emitSessionUpdated(db, { sessionId, offeringId, fields: Object.keys(data), actorId, request });
+        await recomputeOfferingDates(offeringId, db);
       });
-      await logAuditEvent({
-        action: "education.session.update",
-        userId: actorId,
-        targetId: sessionId,
-        metadata: { offeringId },
-      });
-      await recomputeOfferingDates(offeringId);
       return { ok: true, id: sessionId };
     }
 
@@ -893,14 +899,17 @@ export async function runOfferingAction(
         return bad("Session not found", 404);
       if (session._count.attendances > 0)
         return bad("This session has attendance records and can't be deleted");
-      await prisma.educationSession.delete({ where: { id: sessionId } });
-      await logAuditEvent({
-        action: "education.session.delete",
-        userId: actorId,
-        targetId: sessionId,
-        metadata: { offeringId },
+      await withEvents(async (db) => {
+        await db.educationSession.delete({ where: { id: sessionId } });
+        await emit(db, {
+          type: "education.session.deleted",
+          entityId: sessionId,
+          actor: memberActor(actorId),
+          data: { offeringId },
+          request,
+        });
+        await recomputeOfferingDates(offeringId, db);
       });
-      await recomputeOfferingDates(offeringId);
       return { ok: true };
     }
 
@@ -924,31 +933,34 @@ export async function runOfferingAction(
       // Only member instructors are managed by this picker — external
       // (non-DALI) instructors are added/removed via the dedicated intents
       // below, so the destructive replace must not sweep them out.
-      await prisma.$transaction([
-        prisma.instructorAssignment.deleteMany({
+      await withEvents(async (db) => {
+        await db.instructorAssignment.deleteMany({
           where: { offeringId, user: { daliMember: { isNot: null } } },
-        }),
-        prisma.instructorAssignment.createMany({
+        });
+        await db.instructorAssignment.createMany({
           data: userIds.map((userId) => ({ userId, offeringId, termId: term.id })),
           skipDuplicates: true,
-        }),
-      ]);
-      await logAuditEvent({
-        action: "education.instructors.set",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { userIds },
+        });
+        await emit(db, {
+          type: "education.instructors.changed",
+          entityId: offeringId,
+          actor: memberActor(actorId),
+          data: { userIds },
+          request,
+        });
+        // Becoming an instructor is a pay-affecting promotion — tell admins about
+        // newly-added instructors (issue #1001). Removals are intentionally silent.
+        afterCommit(() => {
+          for (const userId of userIds) {
+            if (priorInstructorIds.has(userId)) continue;
+            void notifyAdminsOfPromotion({
+              userId,
+              actorId,
+              summary: `was made an instructor for ${offering.title}`,
+            }).catch((err) => console.error("promotion notify (instructor) failed", err));
+          }
+        });
       });
-      // Becoming an instructor is a pay-affecting promotion — tell admins about
-      // newly-added instructors (issue #1001). Removals are intentionally silent.
-      for (const userId of userIds) {
-        if (priorInstructorIds.has(userId)) continue;
-        void notifyAdminsOfPromotion({
-          userId,
-          actorId,
-          summary: `was made an instructor for ${offering.title}`,
-        }).catch((err) => console.error("promotion notify (instructor) failed", err));
-      }
       return { ok: true, id: offeringId };
     }
 
@@ -978,43 +990,49 @@ export async function runOfferingAction(
       // Upsert by netId: whether they applied first or are invited first, it's
       // one account. CAS overwrites the name from the authoritative claim on
       // first login.
-      const user = await prisma.user.upsert({
-        where: { netId },
-        update: {},
-        create: {
-          netId,
-          firstName,
-          lastName,
-          dartmouthEmail: `${netId}@dartmouth.edu`,
-        },
-        select: { id: true, firstName: true, dartmouthEmail: true, netId: true },
-      });
+      const invited = await withEvents(async (db) => {
+        const user = await db.user.upsert({
+          where: { netId },
+          update: {},
+          create: {
+            netId,
+            firstName,
+            lastName,
+            dartmouthEmail: `${netId}@dartmouth.edu`,
+          },
+          select: { id: true, firstName: true, dartmouthEmail: true, netId: true },
+        });
 
-      const already = await prisma.instructorAssignment.findFirst({
-        where: { userId: user.id, offeringId, termId: term.id },
-        select: { id: true },
-      });
-      if (already) return { ok: true, id: offeringId };
+        const already = await db.instructorAssignment.findFirst({
+          where: { userId: user.id, offeringId, termId: term.id },
+          select: { id: true },
+        });
+        if (already) return null;
 
-      await prisma.instructorAssignment.create({
-        data: { userId: user.id, offeringId, termId: term.id },
+        await db.instructorAssignment.create({
+          data: { userId: user.id, offeringId, termId: term.id },
+        });
+        await emit(db, {
+          type: "education.instructors.invited",
+          entityId: offeringId,
+          actor: memberActor(actorId),
+          data: { userId: user.id },
+          request,
+          auditMetadata: { netId },
+        });
+        return user;
       });
-      await logAuditEvent({
-        action: "education.instructors.invite",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { userId: user.id, netId },
-      });
+      if (!invited) return { ok: true, id: offeringId };
       // Instructor = pay-affecting promotion (mirrors set-instructors).
       void notifyAdminsOfPromotion({
-        userId: user.id,
+        userId: invited.id,
         actorId,
         summary: `was invited as an external instructor for ${offering.title}`,
       }).catch((err) =>
         console.error("promotion notify (external instructor) failed", err),
       );
       void notifyExternalInstructorInvite({
-        user,
+        user: invited,
         offeringId,
         offeringTitle: offering.title,
       }).catch((err) =>
@@ -1027,14 +1045,18 @@ export async function runOfferingAction(
       if (!(await isCore(actorId))) return bad("Core only", 403);
       const userId = String(formData.get("userId") ?? "");
       if (!userId) return bad("userId is required");
-      await prisma.instructorAssignment.deleteMany({
-        where: { offeringId, userId },
-      });
-      await logAuditEvent({
-        action: "education.instructors.removeExternal",
-        userId: actorId,
-        targetId: offeringId,
-        metadata: { userId },
+      await withEvents(async (db) => {
+        const { count } = await db.instructorAssignment.deleteMany({
+          where: { offeringId, userId },
+        });
+        if (count === 0) return;
+        await emit(db, {
+          type: "education.instructors.external_removed",
+          entityId: offeringId,
+          actor: memberActor(actorId),
+          data: { userId },
+          request,
+        });
       });
       return { ok: true, id: offeringId };
     }

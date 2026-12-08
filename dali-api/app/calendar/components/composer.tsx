@@ -26,6 +26,8 @@ import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations } from "~/calendar/lib/composer-fields";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -320,8 +322,7 @@ export function EventComposer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startIso, endIso, allDay]);
 
-  const fieldCls =
-    "rounded-os-item border border-os-container bg-os-well px-2.5 py-1.5 text-sm text-foreground focus:border-os-container-hi focus:outline-none";
+  const fieldCls = "rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground";
 
   return (
     <AnchoredCard
@@ -408,12 +409,12 @@ export function EventComposer({
 
             {/* Title */}
             <input type="hidden" name="title" value={eventTitleOrDefault(title)} />
-            <input
+            <TextInput
               aria-label="Title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Add title"
-              className="rounded-os-item border border-os-container bg-os-well px-3 py-2 text-base font-medium text-foreground placeholder:font-normal placeholder:text-os-muted focus:border-os-accent focus:outline-none"
+              className="text-base font-medium placeholder:font-normal"
               autoFocus
             />
 
@@ -508,12 +509,12 @@ export function EventComposer({
             {/* Location */}
             <div className="flex items-center gap-3">
               <MapPin className="h-4 w-4 shrink-0 text-os-grey" />
-              <input
+              <TextInput
                 name="location"
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Add location"
-                className={cn(fieldCls, "min-w-0 flex-1")}
+                className="flex-1"
               />
             </div>
 
@@ -534,13 +535,13 @@ export function EventComposer({
             {/* Description */}
             <div className="flex items-start gap-3">
               <AlignLeft className="mt-2 h-4 w-4 shrink-0 text-os-grey" />
-              <textarea
+              <TextArea
                 name="description"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Add description"
                 rows={2}
-                className={cn(fieldCls, "min-w-0 flex-1 resize-y")}
+                className="flex-1"
               />
             </div>
 

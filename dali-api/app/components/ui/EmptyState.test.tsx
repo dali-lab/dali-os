@@ -56,4 +56,12 @@ describe("EmptyState", () => {
     expect(html).toContain("border-os-accent");
     expect(html).toContain("-rotate-45");
   });
+
+  it("draws two people joined by an accent line for the pairs art", () => {
+    const html = renderToStaticMarkup(<EmptyState art="pairs" title="None" />);
+    expect(html).toContain('data-empty-state-art="pairs"');
+    expect(html.match(/rounded-full/g)).toHaveLength(2);
+    expect(html).toContain("border-os-accent");
+    expect(html).toContain("aria-hidden");
+  });
 });

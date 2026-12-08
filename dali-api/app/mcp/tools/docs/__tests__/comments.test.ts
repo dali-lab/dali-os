@@ -15,9 +15,13 @@ vi.mock("~/mcp/registry", () => {
   return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -34,7 +38,6 @@ vi.mock("~/lib/mentions.server", () => ({
   extractHandlesFromText: vi.fn(() => []),
   resolveHandles: vi.fn().mockResolvedValue([]),
   notifyMentions: vi.fn().mockResolvedValue(undefined),
-  pageDocLink: vi.fn(() => "/"),
 }));
 vi.mock("~/lib/comment-links.server", () => ({
   docCommentContext: vi.fn().mockResolvedValue({
@@ -49,7 +52,7 @@ vi.mock("~/projects/lib/file-notifications.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { publishCommentChange } from "~/lib/comment-events.server";
 import { notify } from "~/lib/notify.server";
@@ -76,7 +79,6 @@ const mockPrisma = prisma as unknown as {
   };
   projectFile: { findUnique: ReturnType<typeof vi.fn> };
   page: { findUnique: ReturnType<typeof vi.fn> };
-  pageDoc: { findUnique: ReturnType<typeof vi.fn> };
   projectFileVersion: { findFirst: ReturnType<typeof vi.fn> };
   docCommentReaction: { upsert: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn> };
 };
@@ -159,15 +161,6 @@ describe("list_comments", () => {
     await expect(
       runListComments("u1", { targetType: "file", targetId: "file1" }),
     ).rejects.toMatchObject({ name: "ListCommentsError", status: 403 });
-  });
-
-  it("returns comments for a pagedoc when caller is a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-    mockPrisma.docComment.findMany.mockResolvedValue([]);
-    mockPrisma.docComment.count.mockResolvedValue(0);
-
-    const out = await runListComments("u1", { targetType: "pagedoc", targetId: "pd1" });
-    expect(out.comments).toEqual([]);
   });
 });
 
@@ -266,6 +259,9 @@ describe("manage_comment", () => {
       vi.mocked(getPageAccess).mockResolvedValue({ canComment: true } as never);
       mockPrisma.page.findUnique.mockResolvedValue({ archivedAt: null, kind: "Doc" });
       mockPrisma.docComment.create.mockResolvedValue({ id: "c9" });
+      (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+        (fn: (tx: unknown) => unknown) => fn(prisma),
+      );
     });
 
     it("notifies the prior thread participants of a reply, not its author", async () => {

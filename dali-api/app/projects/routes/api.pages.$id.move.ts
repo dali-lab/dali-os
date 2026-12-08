@@ -2,9 +2,9 @@ import type { Route } from "./+types/api.pages.$id.move";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { movePage, MovePageBodySchema } from "~/drive/lib/page-move.server";
+import { moveItem, failureResponse } from "~/drive/lib/drive-items.server";
+import { MovePageBodySchema, targetFromBody } from "~/drive/lib/drive-move-target";
 
-// POST /api/pages/:id/move. The rules live in movePage (~/lib/page-move.server).
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
@@ -15,13 +15,15 @@ export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
 
-  const result = await movePage({
-    pageId: params.id!,
+  const result = await moveItem({
+    item: { type: "page", id: params.id! },
     userId: auth.user.sub,
     request,
-    input: () => parseJson(request, MovePageBodySchema),
+    target: async () => {
+      const body = await parseJson(request, MovePageBodySchema);
+      return body instanceof Response ? body : targetFromBody(body);
+    },
   });
-  if (result.ok) return withCors(request, Response.json({ ok: true, clearedReceivers: result.clearedReceivers, from: result.from }));
-  if ("response" in result) return withCors(request, result.response);
-  return withCors(request, Response.json({ error: result.error }, { status: result.status }));
+  if (!result.ok) return withCors(request, failureResponse(result));
+  return withCors(request, Response.json({ ok: true, clearedReceivers: result.clearedReceivers, from: result.from }));
 }

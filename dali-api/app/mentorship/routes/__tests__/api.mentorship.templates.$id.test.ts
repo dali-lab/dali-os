@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
@@ -13,6 +17,7 @@ vi.mock("~/collab/legacy/pm-to-blocknote", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { canViewMentorship } from "../../lib/visibility";
@@ -47,11 +52,11 @@ beforeEach(() => {
     mentorNoteTemplate: {
       updateMany: vi.fn().mockResolvedValue({}),
       update: vi.fn().mockResolvedValue({}),
+      delete: vi.fn().mockResolvedValue({}),
     },
   };
   m.mentorNoteTemplate = {
     findUnique: vi.fn().mockResolvedValue({ id: "t1" }),
-    delete: vi.fn().mockResolvedValue({}),
   };
   m.$transaction = vi.fn(async (fn: any) => fn(tx));
 });
@@ -108,8 +113,9 @@ describe("action access", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     expect((await send("PATCH", { name: "x" })).status).toBe(403);
     expect((await send("DELETE")).status).toBe(403);
-    expect(m.mentorNoteTemplate.delete).not.toHaveBeenCalled();
+    expect(tx.mentorNoteTemplate.delete).not.toHaveBeenCalled();
     expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("404s for a missing template", async () => {
@@ -122,7 +128,8 @@ describe("DELETE", () => {
   it("deletes the template", async () => {
     const res = await send("DELETE");
     expect(res.status).toBe(200);
-    expect(m.mentorNoteTemplate.delete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(tx.mentorNoteTemplate.delete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, expect.objectContaining({ type: "mentorship.template.deleted", entityId: "t1" }));
   });
 });
 
@@ -149,6 +156,13 @@ describe("PATCH", () => {
       data: { lastUpdatedBy: "ada", name: "Weekly check-in" },
     });
     expect(tx.mentorNoteTemplate.updateMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "mentorship.template.updated",
+      entityId: "t1",
+      actor: { kind: "member", userId: "ada" },
+      data: { fields: ["name"] },
+      request: expect.any(Request),
+    });
   });
 
   it("making a template the default clears the flag on every other template", async () => {

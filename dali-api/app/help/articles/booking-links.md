@@ -5,6 +5,7 @@ audience: [member]
 flag: booking-links
 paths: [/calendar/booking-links, /calendar/booking-links/new, /calendar/booking-links/:id]
 keywords: [booking, schedule, office hours, appointment, calendly, availability, link]
+questions: ["How do I create a booking link?","Who can book time through my link?","How do I pause or delete a booking link?"]
 ---
 
 A booking link is a page where anyone, in DALI or not, can pick a time from your open hours. The meeting lands on both calendars, with a Google Meet link unless you choose a place or a phone call. Booking links live under Calendar, because your working hours, your busy time and the bookings themselves are all there.

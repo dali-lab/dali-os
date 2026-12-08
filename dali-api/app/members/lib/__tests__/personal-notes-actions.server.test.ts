@@ -1,4 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -28,24 +34,25 @@ vi.mock("~/members/lib/personal-notes.server", () => {
   class NoteForbiddenError extends Error {}
   return { NoteNotFoundError, NoteForbiddenError, requireNoteOwner: vi.fn() };
 });
-vi.mock("~/drive/lib/page-names.server", () => ({ assertUniqueName: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({
   pageDepth: vi.fn(),
-  isAncestorOf: vi.fn(),
   MAX_PAGE_DEPTH: 4,
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn(), purgePage: vi.fn() }));
 vi.mock("~/collab/roomName", () => ({ pageDocName: (id: string) => `page:${id}` }));
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { ensureLiveDeck } from "~/lib/live-deck.server";
 import { addPageShare, listPageShares, removePageShare, SharePrincipalError } from "~/lib/page-sharing.server";
 import { NoteForbiddenError, NoteNotFoundError, requireNoteOwner } from "~/members/lib/personal-notes.server";
-import { assertUniqueName } from "~/drive/lib/page-names.server";
-import { pageDepth, isAncestorOf } from "~/lib/pages.server";
+import { trashPage, purgePage } from "~/drive/lib/page-trash.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
+import { pageDepth } from "~/lib/pages.server";
 import {
   addNoteShare,
-  archiveNote,
   createNote,
   deleteNote,
   listNoteShares,
@@ -69,7 +76,7 @@ beforeEach(() => {
   m.page.count.mockResolvedValue(0);
   m.page.findUniqueOrThrow.mockResolvedValue({ kind: "FreeForm", title: "Old", parentPageId: null });
   vi.mocked(pageDepth).mockResolvedValue(0);
-  vi.mocked(isAncestorOf).mockResolvedValue(false);
+  vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
   m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(m));
 });
 
@@ -82,7 +89,6 @@ describe("ownership: every owner-only write refuses a non-owner and writes nothi
     ["listNoteShares", () => listNoteShares("n1", INTRUDER)],
     ["proposeLabListing", () => proposeLabListing("n1", INTRUDER, null)],
     ["withdrawLabListing", () => withdrawLabListing("n1", INTRUDER)],
-    ["archiveNote", () => archiveNote("n1", INTRUDER)],
     ["deleteNote", () => deleteNote("n1", INTRUDER)],
   ];
 
@@ -91,8 +97,8 @@ describe("ownership: every owner-only write refuses a non-owner and writes nothi
     await expect(call()).rejects.toBeInstanceOf(NoteNotFoundError);
     expect(requireNoteOwner).toHaveBeenCalledWith("n1", INTRUDER);
     expect(m.page.update).not.toHaveBeenCalled();
-    expect(m.page.delete).not.toHaveBeenCalled();
-    expect(m.collabDocument.deleteMany).not.toHaveBeenCalled();
+    expect(trashPage).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
     expect(addPageShare).not.toHaveBeenCalled();
     expect(removePageShare).not.toHaveBeenCalled();
     expect(listPageShares).not.toHaveBeenCalled();
@@ -174,6 +180,15 @@ describe("createNote", () => {
     await createNote(OWNER, { title: "Deep", parentPageId: "f1" });
     expect(m.page.create.mock.calls[0][0].data.parentPageId).toBe("f1");
   });
+
+  it("starts as Inherit inside a folder and keeps the explicit default at the top level", async () => {
+    m.page.findUnique.mockResolvedValue({ workspaceType: "Member", workspaceId: OWNER, kind: "Folder" });
+    vi.mocked(pageDepth).mockResolvedValue(1);
+    await createNote(OWNER, { title: "Deep", parentPageId: "f1" });
+    await createNote(OWNER, { title: "Top" });
+    expect(m.page.create.mock.calls[0][0].data.linkAccess).toBe("Inherit");
+    expect(m.page.create.mock.calls[1][0].data).not.toHaveProperty("linkAccess");
+  });
 });
 
 describe("updateNote", () => {
@@ -193,7 +208,7 @@ describe("updateNote", () => {
   it("clears an empty icon to null and skips the name check for icon-only edits", async () => {
     await updateNote("n1", OWNER, { iconEmoji: "" });
     expect(m.page.update.mock.calls[0][0].data).toEqual({ iconEmoji: null, lastEditedById: OWNER });
-    expect(assertUniqueName).not.toHaveBeenCalled();
+    expect(uniqueTitle).not.toHaveBeenCalled();
   });
 
   it("does nothing when no field is given", async () => {
@@ -201,28 +216,9 @@ describe("updateNote", () => {
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
-  it("refuses to move a note into itself", async () => {
-    await expect(updateNote("n1", OWNER, { parentPageId: "n1" })).rejects.toThrow("into itself");
+  it("ignores a parent folder, since moves go through the item service", async () => {
+    await updateNote("n1", OWNER, { parentPageId: "f1" } as never);
     expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses to move a folder into its own subtree", async () => {
-    m.page.findUnique.mockResolvedValue({ workspaceType: "Member", workspaceId: OWNER, kind: "Folder" });
-    vi.mocked(isAncestorOf).mockResolvedValue(true);
-    await expect(updateNote("n1", OWNER, { parentPageId: "child" })).rejects.toThrow("own contents");
-    expect(isAncestorOf).toHaveBeenCalledWith("n1", "child");
-    expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses to move into a folder someone else owns", async () => {
-    m.page.findUnique.mockResolvedValue({ workspaceType: "Member", workspaceId: INTRUDER, kind: "Folder" });
-    await expect(updateNote("n1", OWNER, { parentPageId: "theirs" })).rejects.toBeInstanceOf(NoteNotFoundError);
-  });
-
-  it("moves to the top level when parentPageId is empty", async () => {
-    m.page.findUniqueOrThrow.mockResolvedValue({ kind: "FreeForm", title: "Old", parentPageId: "f1" });
-    await updateNote("n1", OWNER, { parentPageId: "" });
-    expect(m.page.update.mock.calls[0][0].data.parentPageId).toBeNull();
   });
 });
 
@@ -230,12 +226,16 @@ describe("setNoteVisibility", () => {
   it("flips profileVisible and audits it, without touching shares", async () => {
     await setNoteVisibility("n1", OWNER, true);
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "n1" }, data: { profileVisible: true } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "note.visibility",
-      userId: OWNER,
-      targetId: "n1",
-      metadata: { profileVisible: true },
-    });
+    expect(emit).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "document.visibility_changed",
+        entityId: "n1",
+        data: expect.objectContaining({ field: "profileVisible" }),
+        auditMetadata: { profileVisible: true },
+      }),
+    );
+    expect(logAuditEvent).not.toHaveBeenCalled();
     expect(removePageShare).not.toHaveBeenCalled();
   });
 });
@@ -273,7 +273,7 @@ describe("addNoteShare", () => {
 describe("share list / removal", () => {
   it("removes a share by id for the owner", async () => {
     await removeNoteShare("n1", OWNER, "s1");
-    expect(removePageShare).toHaveBeenCalledWith("n1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("n1", "s1", OWNER);
   });
 
   it("lists shares for the owner", async () => {
@@ -382,43 +382,20 @@ describe("reviewLabListing", () => {
   });
 });
 
-describe("archiveNote", () => {
-  it("refuses a folder that still has children", async () => {
-    m.page.count.mockResolvedValue(2);
-    await expect(archiveNote("n1", OWNER)).rejects.toThrow("still holds 2 note(s)");
-    expect(m.page.update).not.toHaveBeenCalled();
-  });
-
-  it("counts only live children, so a folder whose notes are already trashed can be trashed", async () => {
-    await archiveNote("n1", OWNER);
-    expect(m.page.count).toHaveBeenCalledWith({ where: { parentPageId: "n1", archivedAt: null } });
-  });
-
-  it("archives and pulls the note off the profile and the lab shelf", async () => {
-    await archiveNote("n1", OWNER);
-    expect(m.page.update).toHaveBeenCalledWith({
-      where: { id: "n1" },
-      data: { archivedAt: expect.any(Date), profileVisible: false, labListing: "None" },
-    });
-  });
-});
-
 describe("deleteNote", () => {
   it("refuses a folder that still has children", async () => {
     m.page.count.mockResolvedValue(1);
     await expect(deleteNote("n1", OWNER)).rejects.toThrow("move or delete them first");
-    expect(m.page.delete).not.toHaveBeenCalled();
+    expect(purgePage).not.toHaveBeenCalled();
   });
 
-  it("deletes the collab body and the page together, then audits", async () => {
-    await deleteNote("n1", OWNER);
-    expect(m.collabDocument.deleteMany).toHaveBeenCalledWith({ where: { name: "page:n1" } });
-    expect(m.page.delete).toHaveBeenCalledWith({ where: { id: "n1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "note.delete",
-      userId: OWNER,
-      targetId: "n1",
-      metadata: {},
-    });
+  it("purges the page as the owner", async () => {
+    const request = new Request("http://x/api/notes");
+    await deleteNote("n1", OWNER, request);
+    expect(purgePage).toHaveBeenCalledWith({ pageId: "n1", actorId: OWNER, request, personalNote: true });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

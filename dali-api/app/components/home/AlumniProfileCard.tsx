@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { buttonClasses } from "~/components/ui/Button";
 import { BlockTile } from "~/components/alumni-onboarding/Wall";
-import { blockById, type OnboardingStep } from "~/alumni/lib/alumni-onboarding";
+import { tileById, type OnboardingStep } from "~/alumni/lib/alumni-onboarding";
 
 export type AlumniProfileState = { step: OnboardingStep | null };
 
@@ -39,7 +39,7 @@ export function AlumniProfileCard({ profile }: { profile: AlumniProfileState }) 
       <div className="grid shrink-0 grid-cols-3 gap-1" aria-hidden>
         {FILLED.map((id) => (
           <div key={id} className="size-[30px]">
-            <BlockTile tile={blockById(id)} />
+            <BlockTile tile={tileById(id)} />
           </div>
         ))}
         {FILLED.map((id) => (

@@ -21,7 +21,7 @@ vi.mock("~/drive/lib/page-audience.server", () => ({ describePageAudience: vi.fn
 vi.mock("~/lib/page-share-access.server", () => ({
   requirePageShareManager: vi.fn(),
   setGeneralAccess: vi.fn(),
-  setFolderScope: vi.fn(),
+  setFolderLimit: vi.fn(),
   notifyDocumentShared: vi.fn(),
   PageShareForbiddenError: class PageShareForbiddenError extends Error {},
   PageShareNotFoundError: class PageShareNotFoundError extends Error {},
@@ -37,7 +37,7 @@ import { describePageAudience } from "~/drive/lib/page-audience.server";
 import {
   requirePageShareManager,
   setGeneralAccess,
-  setFolderScope,
+  setFolderLimit,
   notifyDocumentShared,
   PageShareForbiddenError,
   PageShareNotFoundError,
@@ -56,9 +56,8 @@ function managerContext(kind = "FreeForm", overrides: Record<string, unknown> = 
     page: { id: "p1", title: "Contacts", kind, workspaceType: "Lab", workspaceId: null },
     owner: { id: "user-1", name: "Tim Tregubov", isYou: true },
     hasActivePartner: false,
-    scopeKind: null,
-    scopeGroupId: null,
-    scopePermission: null,
+    limited: false,
+    containedItems: 0,
     linkAccess: "LabMembers",
     linkPermission: "View",
     profileVisible: false,
@@ -82,9 +81,9 @@ describe("share_page schema", () => {
   it("takes the page actions, and nothing for files, trash or pinning", () => {
     expect(props.action.enum).toEqual(["share", "unshare", "set_general_access", "set_folder_access", "set_visibility"]);
     expect(SHARE_PAGE_TOOL.def.inputSchema.required).toEqual(["action", "pageId"]);
-    expect(props.scopeKind.enum).toEqual(["Private", "Lab", "Group", "Inherit"]);
-    expect(props.scopePermission.enum).toEqual(["View", "Comment", "Edit"]);
-    expect(props.linkAccess.enum).toEqual(["Restricted", "LabMembers"]);
+    expect(props.limited.type).toBe("boolean");
+    for (const gone of ["scopeKind", "scopeGroupId", "scopePermission"]) expect(props[gone]).toBeUndefined();
+    expect(props.linkAccess.enum).toEqual(["Restricted", "LabMembers", "Inherit"]);
     for (const absent of ["fileId", "pinned", "permanent", "isPublic"]) expect(props[absent]).toBeUndefined();
   });
 
@@ -92,7 +91,7 @@ describe("share_page schema", () => {
     await expect(run({ action: "share", pageId: "p1" })).rejects.toThrow(/principalType, principalId/);
     await expect(run({ action: "unshare", pageId: "p1" })).rejects.toThrow(/shareId/);
     await expect(run({ action: "set_general_access", pageId: "p1" })).rejects.toThrow(/linkAccess/);
-    await expect(run({ action: "set_folder_access", pageId: "p1" })).rejects.toThrow(/scopeKind/);
+    await expect(run({ action: "set_folder_access", pageId: "p1" })).rejects.toThrow(/limited/);
     await expect(run({ action: "share", principalType: "User", principalId: "u2" })).rejects.toThrow(/pageId/);
     await expect(run({ action: "share_page", pageId: "p1" })).rejects.toBeInstanceOf(McpInvalidError);
     expect(requirePageShareManager).not.toHaveBeenCalled();
@@ -157,7 +156,7 @@ describe("unshare_page", () => {
   it("removes the share scoped to the page", async () => {
     expect(await run({ action: "unshare", pageId: "p1", shareId: "s1" })).toEqual({ ok: true });
     expect(requirePageShareManager).toHaveBeenCalledWith("p1", "user-1");
-    expect(removePageShare).toHaveBeenCalledWith("p1", "s1");
+    expect(removePageShare).toHaveBeenCalledWith("p1", "s1", "user-1");
   });
 
   it("removes nothing for a non-manager", async () => {
@@ -184,6 +183,13 @@ describe("set_page_general_access", () => {
     expect(setGeneralAccess).toHaveBeenCalledWith("p1", "user-1", { linkAccess: "LabMembers", linkPermission: "Comment" });
   });
 
+  it("sets a page to follow its folder", async () => {
+    vi.mocked(setGeneralAccess).mockResolvedValue({ linkAccess: "Inherit", linkPermission: "View" });
+    const res = await run({ action: "set_general_access", pageId: "p1", linkAccess: "Inherit" });
+    expect(setGeneralAccess).toHaveBeenCalledWith("p1", "user-1", { linkAccess: "Inherit", linkPermission: "View" });
+    expect(res).toEqual({ ok: true, linkAccess: "Inherit", linkPermission: "View" });
+  });
+
   it("refuses public, signed-in or partner links and a full-access level", async () => {
     for (const linkAccess of ["Public", "SignedIn", "Partners"]) {
       await expect(run({ action: "set_general_access", pageId: "p1", linkAccess })).rejects.toBeInstanceOf(
@@ -206,66 +212,43 @@ describe("set_page_general_access", () => {
 });
 
 describe("set_folder_access", () => {
-  it("makes a folder private", async () => {
-    vi.mocked(setFolderScope).mockResolvedValue({ scopeKind: "Private", scopeGroupId: null, scopePermission: "Edit" });
-    const res = await run({ action: "set_folder_access", pageId: "f1", scopeKind: "Private" });
+  it("limits a folder", async () => {
+    vi.mocked(setFolderLimit).mockResolvedValue({ limited: true });
+    const res = await run({ action: "set_folder_access", pageId: "f1", limited: true });
     expect(requirePageShareManager).toHaveBeenCalledWith("f1", "user-1");
-    expect(setFolderScope).toHaveBeenCalledWith("f1", "user-1", {
-      scopeKind: "Private",
-      scopeGroupId: null,
-      scopePermission: null,
-    });
-    expect(res).toEqual({ ok: true, scopeKind: "Private", scopeGroupId: null, scopePermission: "Edit" });
+    expect(setFolderLimit).toHaveBeenCalledWith("f1", "user-1", { limited: true });
+    expect(res).toEqual({ ok: true, limited: true });
   });
 
-  it("scopes a folder to a group at the chosen level", async () => {
-    vi.mocked(setFolderScope).mockResolvedValue({ scopeKind: "Group", scopeGroupId: "g1", scopePermission: "View" });
-    await run({ action: "set_folder_access", pageId: "f1", scopeKind: "Group", scopeGroupId: "g1", scopePermission: "View" });
-    expect(setFolderScope).toHaveBeenCalledWith("f1", "user-1", {
-      scopeKind: "Group",
-      scopeGroupId: "g1",
-      scopePermission: "View",
-    });
+  it("lifts the limit", async () => {
+    vi.mocked(setFolderLimit).mockResolvedValue({ limited: false });
+    const res = await run({ action: "set_folder_access", pageId: "f1", limited: false });
+    expect(setFolderLimit).toHaveBeenCalledWith("f1", "user-1", { limited: false });
+    expect(res).toEqual({ ok: true, limited: false });
   });
 
-  it("Inherit clears the folder's own access and ignores a stray group id", async () => {
-    vi.mocked(setFolderScope).mockResolvedValue({ scopeKind: null, scopeGroupId: null, scopePermission: null });
-    await run({ action: "set_folder_access", pageId: "f1", scopeKind: "Inherit", scopeGroupId: "g1" });
-    expect(setFolderScope).toHaveBeenCalledWith("f1", "user-1", {
-      scopeKind: null,
-      scopeGroupId: null,
-      scopePermission: null,
-    });
-  });
-
-  it("rejects a group scope with no group, an unknown kind and a full-access level", async () => {
-    await expect(run({ action: "set_folder_access", pageId: "f1", scopeKind: "Group" })).rejects.toThrow(/scopeGroupId/);
-    await expect(run({ action: "set_folder_access", pageId: "f1", scopeKind: "Everyone" })).rejects.toBeInstanceOf(
-      McpInvalidError,
-    );
-    await expect(
-      run({ action: "set_folder_access", pageId: "f1", scopeKind: "Private", scopePermission: "FullAccess" }),
-    ).rejects.toBeInstanceOf(McpInvalidError);
+  it("rejects a value that is not true or false before touching anything", async () => {
+    await expect(run({ action: "set_folder_access", pageId: "f1", limited: "yes" })).rejects.toBeInstanceOf(McpInvalidError);
     expect(requirePageShareManager).not.toHaveBeenCalled();
-    expect(setFolderScope).not.toHaveBeenCalled();
+    expect(setFolderLimit).not.toHaveBeenCalled();
   });
 
   it("passes on the server's own refusals, such as a non-folder", async () => {
-    vi.mocked(setFolderScope).mockRejectedValue(new GeneralAccessError("Only folders have folder access"));
-    await expect(run({ action: "set_folder_access", pageId: "p1", scopeKind: "Private" })).rejects.toThrow(
-      /Only folders have folder access/,
+    vi.mocked(setFolderLimit).mockRejectedValue(new GeneralAccessError("Only folders can limit access"));
+    await expect(run({ action: "set_folder_access", pageId: "p1", limited: true })).rejects.toThrow(
+      /Only folders can limit access/,
     );
-    await expect(run({ action: "set_folder_access", pageId: "p1", scopeKind: "Private" })).rejects.toBeInstanceOf(
+    await expect(run({ action: "set_folder_access", pageId: "p1", limited: true })).rejects.toBeInstanceOf(
       McpInvalidError,
     );
   });
 
   it("does not write for a non-manager", async () => {
     vi.mocked(requirePageShareManager).mockRejectedValue(new PageShareForbiddenError());
-    await expect(run({ action: "set_folder_access", pageId: "f1", scopeKind: "Private" })).rejects.toBeInstanceOf(
+    await expect(run({ action: "set_folder_access", pageId: "f1", limited: true })).rejects.toBeInstanceOf(
       McpForbiddenError,
     );
-    expect(setFolderScope).not.toHaveBeenCalled();
+    expect(setFolderLimit).not.toHaveBeenCalled();
   });
 });
 
@@ -308,12 +291,12 @@ describe("get_sharing for a page", () => {
 
   it("includes the folder's own access for a folder", async () => {
     vi.mocked(requirePageShareManager).mockResolvedValue(
-      managerContext("Folder", { scopeKind: "Private", scopePermission: "Edit" }),
+      managerContext("Folder", { limited: true }),
     );
     vi.mocked(listPageShares).mockResolvedValue([]);
     vi.mocked(describePageAudience).mockResolvedValue({ audience: {} as never, inherited: null });
     const res = await runGetPageShares("user-1", { pageId: "f1" });
-    expect(res.folderAccess).toEqual({ scopeKind: "Private", scopeGroupId: null, scopePermission: "Edit" });
+    expect(res.folderAccess).toEqual({ limited: true });
   });
 
   it("reports a missing or archived document as not found", async () => {

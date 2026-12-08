@@ -3,7 +3,7 @@ import { Outlet, useLoaderData, useLocation, useNavigate, useOutletContext } fro
 import { useDesktopVersion } from "~/lib/desktop";
 import { loadSettingsPageData } from "~/lib/settings-page.server";
 import { OsSectionHead } from "~/components/os-section";
-import { SETTINGS_TABS, settingsRedirectTarget } from "~/components/settings/settings-tabs";
+import { settingsRedirectTarget, visibleSettingsTabs } from "~/components/settings/settings-tabs";
 import type { Route } from "./+types/settings";
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
@@ -52,7 +52,7 @@ export default function SettingsLayout() {
         title="Settings"
         description="How DALI OS looks, what it tells you about, and what it's connected to. Your profile has its own page."
         tabsLabel="Settings"
-        tabs={SETTINGS_TABS}
+        tabs={visibleSettingsTabs(data.canUseDeveloper)}
       />
       <Outlet context={data} />
       {desktopVersion && (

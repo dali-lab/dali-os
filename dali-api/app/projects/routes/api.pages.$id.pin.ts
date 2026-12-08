@@ -1,9 +1,9 @@
 import type { Route } from "./+types/api.pages.$id.pin";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
 
 // POST /api/pages/:id/pin — pin/unpin a page (document or folder) to the top
 // of its Documents view. Body: { pinned: boolean }. Project pages use the
@@ -35,14 +35,14 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (
     !page ||
-    (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+    (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
     (page.workspaceType === "Project" && !page.workspaceId) ||
     page.archivedAt !== null
   ) {
     return withCors(request, Response.json({ error: "Document not found" }, { status: 404 }));
   }
   let auth: AuthSuccess;
-  if (page.workspaceType === "Lab") {
+  if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
     const gate = await requireMemberSession(request);
     if (!gate.ok) return withCors(request, gate.response);
     auth = gate.auth;
@@ -62,15 +62,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  await prisma.page.update({
-    where: { id: pageId },
-    data: { pinnedAt: body.pinned ? new Date() : null },
-  });
-  await logAuditEvent({
-    action: "page.pin",
-    userId: auth.user.sub,
-    targetId: pageId,
-    metadata: { workspaceType: page.workspaceType, projectId: page.workspaceId, pinned: body.pinned },
+  await setPagePinned({
+    pageId,
+    pinned: body.pinned,
+    actorId: auth.user.sub,
+    workspaceType: page.workspaceType,
+    workspaceId: page.workspaceId,
     request,
   });
   return withCors(request, Response.json({ ok: true }));

@@ -13,7 +13,7 @@ export function relativeTime(iso: string): string {
   const diffSec = Math.round((Date.now() - date.getTime()) / 1000);
   const sign = diffSec < 0 ? 1 : -1;
   const abs = Math.abs(diffSec);
-  if (abs < 60) return RTF.format(sign * abs, "second");
+  if (abs < 60) return RTF.format(0, "second");
   const diffMin = Math.round(abs / 60);
   if (diffMin < 60) return RTF.format(sign * diffMin, "minute");
   const diffHr = Math.round(diffMin / 60);

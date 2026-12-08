@@ -4,6 +4,7 @@ summary: See, create and manage groups of members, and where groups are used for
 audience: [core, admin, instructor]
 keywords: [groups, roster, audience, members, archive, auto group, custom group]
 paths: [/members/groups]
+questions: ["How do I create a group?","What is the difference between the two kinds of group?","Where are groups used?"]
 ---
 
 Groups are named sets of members. You pick a group instead of adding people one by one, for example when inviting people to an event, sharing a document or sending an announcement.

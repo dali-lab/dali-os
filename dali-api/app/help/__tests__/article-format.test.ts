@@ -15,6 +15,7 @@ describe("parseHelpArticle", () => {
           "flag: ask-dali",
           "paths: [/rooms, /rooms/:id]",
           "keywords: [room, 'reserve']",
+          'questions: ["How do I book a room, and for how long?", "Can I cancel?"]',
         ].join("\n"),
         "## Book a room\n\nPick a time.",
       ),
@@ -27,6 +28,7 @@ describe("parseHelpArticle", () => {
       flag: "ask-dali",
       paths: ["/rooms", "/rooms/:id"],
       keywords: ["room", "reserve"],
+      questions: ["How do I book a room, and for how long?", "Can I cancel?"],
       url: "/help/articles/rooms",
       body: "## Book a room\n\nPick a time.",
     });
@@ -38,6 +40,7 @@ describe("parseHelpArticle", () => {
       flag: null,
       paths: [],
       keywords: [],
+      questions: [],
     });
   });
 
@@ -58,4 +61,11 @@ describe("parseHelpArticle", () => {
     expect(() => parseHelpArticle("a", raw)).toThrow(HelpArticleFormatError);
     expect(() => parseHelpArticle("a", raw)).toThrow(message);
   });
+
+  it.each([["not JSON", "questions: How do I?"], ["not a list", 'questions: "How do I?"'], ["a blank entry", 'questions: ["Fine?", " "]'], ["a non-string entry", "questions: [1]"]])(
+    "rejects questions that are %s",
+    (_label, line) => {
+      expect(() => parseHelpArticle("a", article(`title: A\nsummary: B\n${line}`))).toThrow(HelpArticleFormatError);
+    },
+  );
 });

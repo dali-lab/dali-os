@@ -1,0 +1,140 @@
+{
+  "sections": [
+    {
+      "key": "projects",
+      "title": "Projects and tasks",
+      "description": "Boards, files, progress and partner work.",
+      "pages": [
+        "projects",
+        "tasks",
+        "project-progress",
+        "project-files",
+        "infrastructure",
+        "working-with-partners",
+        "partner-portal"
+      ]
+    },
+    {
+      "key": "calendar",
+      "title": "Calendar and rooms",
+      "description": "Meetings, notes, rooms, booking links and timesheets.",
+      "pages": [
+        "calendar",
+        "meetings",
+        "meeting-notes",
+        "rooms",
+        "booking-links",
+        "timesheets"
+      ]
+    },
+    {
+      "key": "drive",
+      "title": "Drive and documents",
+      "description": "Files, documents, forms, slides and signing.",
+      "pages": [
+        "drive",
+        "drive-spaces",
+        "documents",
+        "sharing",
+        "forms",
+        "form-prefill",
+        "slides",
+        "powerpoint-slides",
+        "presenting-slides",
+        "signing",
+        "paperwork",
+        "resources",
+        "ai-assistant-document-edits"
+      ]
+    },
+    {
+      "key": "people",
+      "title": "People and community",
+      "description": "Members, groups, mentorship, alumni and community.",
+      "pages": [
+        "people",
+        "groups",
+        "mentorship",
+        "attendance",
+        "community",
+        "community-map",
+        "alumni",
+        "alumni-game",
+        "alumni-onboarding",
+        "opportunities",
+        "refer-a-partner"
+      ]
+    },
+    {
+      "key": "education",
+      "title": "Education",
+      "description": "Classes, credits, journeys and teaching.",
+      "pages": [
+        "education",
+        "ce-credits",
+        "journeys",
+        "teaching",
+        "education-taskboard"
+      ]
+    },
+    {
+      "key": "settings",
+      "title": "Settings and apps",
+      "description": "Your profile, notifications, search and connected apps.",
+      "pages": [
+        "getting-started",
+        "profile-and-settings",
+        "notifications",
+        "search",
+        "shortcuts",
+        "desktop-app",
+        "mobile-app",
+        "ai-assistants",
+        "ask-dali",
+        "api-keys-and-webhooks",
+        "expenses"
+      ]
+    }
+  ],
+  "core": [
+    {
+      "key": "hiring",
+      "title": "Hiring and staffing",
+      "description": "Hiring cycles, staffing and domain leads.",
+      "pages": [
+        "hiring",
+        "running-hiring",
+        "domain-leads",
+        "staffing",
+        "running-staffing"
+      ]
+    },
+    {
+      "key": "partners",
+      "title": "Partners",
+      "description": "Partner records and planning.",
+      "pages": [
+        "partners",
+        "partner-directory",
+        "partner-planning"
+      ]
+    },
+    {
+      "key": "core-tools",
+      "title": "Core and admin",
+      "description": "Core tools, admin settings and infrastructure.",
+      "pages": [
+        "core-tools",
+        "core-taskboard",
+        "admin",
+        "agreements",
+        "banners",
+        "ce-compliance",
+        "term-forms",
+        "alumni-outreach",
+        "infrastructure-console",
+        "infrastructure-setup"
+      ]
+    }
+  ]
+}

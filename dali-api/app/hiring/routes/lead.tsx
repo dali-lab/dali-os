@@ -3,7 +3,6 @@ import { Form, Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/lead";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin, getUserRoles, currentTerm } from "~/lib/roles";
 import { ChevronRight, ChevronDown, Plus } from "lucide-react";
@@ -21,11 +20,13 @@ import {
   isAdminOnlyCycle,
 } from "~/hiring/lib/applicant-groups";
 import { linkCoreDomain } from "~/hiring/lib/cycle-applicants.server";
+import { createCycle } from "~/hiring/lib/cycle-create.server";
 import { APPLICANT_GROUP_CONFIG } from "~/hiring/lib/applicant-groups.server";
 import { defaultApplicationWindow, termWeek } from "~/hiring/lib/cycle-phases";
 import { Pill } from "~/components/ui/Pill";
 import { APPLICATION_TZ, zonedDayEndUtc, zonedDayStartUtc } from "~/lib/timezone";
 import type { CycleApplicants } from "~/generated/prisma/client";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [{ title: "Cycles · Hiring · DALI OS" }];
 
@@ -102,19 +103,18 @@ export async function action({ request }: Route.ActionArgs) {
   const window = term ? defaultApplicationWindow(term.startDate) : null;
   const toYmd = (d: Date) => [d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()] as const;
 
-  const cycle = await prisma.applicationCycle.create({
+  const cycle = await createCycle({
+    name,
+    applicants,
+    termId: term?.id ?? null,
     data: {
-      name,
-      applicants,
       ...DEFAULT_STAGES[applicants],
       timeline: defaultTimelineFor(applicants),
-      termId: term?.id ?? null,
       openDate: window ? zonedDayStartUtc(...toYmd(window.open), APPLICATION_TZ) : null,
       closeDate: window ? zonedDayEndUtc(...toYmd(window.closeDay), APPLICATION_TZ) : null,
-      statusUpdates: {
-        create: { newStatus: "Draft", userId: adminUser.id },
-      },
     },
+    actorId: adminUser.id,
+    request,
   });
 
   // Application form is bound in setup, not here: cycles start with no form so
@@ -124,16 +124,8 @@ export async function action({ request }: Route.ActionArgs) {
   // Lab members cycles aren't domain-scoped: link the single CORE domain and
   // seed the reviewer pool (editable afterward).
   if (APPLICANT_GROUP_CONFIG[applicants].domainStrategy === "single-core-domain") {
-    await linkCoreDomain(cycle.id, applicants);
+    await linkCoreDomain(cycle.id, applicants, { userId: auth.user.sub, request });
   }
-
-  await logAuditEvent({
-    action: "cycle.create",
-    userId: auth.user.sub,
-    targetId: cycle.id,
-    metadata: { name, applicants, termId: term?.id ?? null },
-    request,
-  });
 
   return redirect(`/hiring/lead/cycle/${cycle.id}`);
 }
@@ -172,7 +164,7 @@ export default function HiringLeadDashboard() {
         >
           <label className={fieldLabel}>
             Name
-            <input
+            <TextInput
               name="name"
               placeholder="e.g. Fall 2027"
               required

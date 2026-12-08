@@ -19,16 +19,41 @@
 
 import { prisma } from "~/lib/db.server";
 import { pageOpenHref } from "~/drive/lib/page-href";
-import { getPageAccess, getPageAccessBulk, governingScopeMap, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT, type AncestorRow } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import type { Audience } from "~/drive/lib/page-audience";
 import type { DriveItemTag } from "~/drive/lib/drive-tags";
+import { toCan, withCanById, withFileCan, FULL_CAN, NO_CAN, type DriveItemCan } from "~/drive/lib/item-can";
+import { itemCapabilities } from "~/lib/item-capabilities";
 import type { PageKind, Prisma } from "~/generated/prisma/client";
 
 /** Every page kind a Drive listing (and the Trash) surfaces. */
 export const DRIVE_PAGE_KINDS: PageKind[] = ["Folder", "FreeForm", "Structured", "Whiteboard", "Notebook", "Form", "Slides"];
+
+/** Notebook tabs are the notebook's contents, not Drive items: a Drive tree never lists them. */
+const NOT_A_NOTEBOOK_TAB = { parent: { kind: "Notebook" } } as const;
+
+/** Rows minus the tabs of a notebook that is itself among them. */
+function withoutNotebookTabs<T extends { id: string; kind: PageKind; parentPageId: string | null }>(rows: T[]): T[] {
+  const notebooks = new Set(rows.filter((r) => r.kind === "Notebook").map((r) => r.id));
+  return notebooks.size === 0 ? rows : rows.filter((r) => !r.parentPageId || !notebooks.has(r.parentPageId));
+}
+
+/** Fill `tabCount` on each notebook with one grouped count, since the tabs are not loaded. */
+export async function withNotebookTabCounts(items: DriveItem[]): Promise<DriveItem[]> {
+  const notebookIds = items.filter((i) => i.type === "doc" && i.isNotebook).map((i) => i.id);
+  if (notebookIds.length === 0) return items;
+  const counts = await prisma.page.groupBy({
+    by: ["parentPageId"],
+    where: { parentPageId: { in: notebookIds }, archivedAt: null },
+    _count: { _all: true },
+  });
+  const byNotebook = new Map(counts.map((c) => [c.parentPageId, c._count._all]));
+  return items.map((i) => (i.type === "doc" && i.isNotebook ? { ...i, tabCount: byNotebook.get(i.id) ?? 0 } : i));
+}
 
 /** The tag relation both Drive page loaders select: live tags only, one include per page query. */
 const PAGE_TAGS_SELECT = {
@@ -48,12 +73,13 @@ function tagsOf(row: { tags?: { tag: DriveItemTag }[] }): DriveItemTag[] {
  *  `{ kind: "EducationOffering", offeringId: string }` for one offering's workspace. */
 export type DriveScope =
   | { kind: "Lab" }
+  | { kind: "Core" }
   | { kind: "Project"; projectId: string }
   | { kind: "Member" }
   | { kind: "EducationOffering"; offeringId: string };
 
 /** Normalised item shape used by the unified tree UI. */
-export type DriveItem =
+type DriveItemShape =
   | {
       type: "folder";
       id: string;
@@ -165,6 +191,8 @@ export type DriveItem =
       partnerVisible?: boolean | null;
       /** Who can see this item. Pages carry their own; files take their folder's. */
       audience?: Audience;
+      /** The current version's stored content type, which decides whether Quick Look can show it. */
+      contentType?: string | null;
     }
   | {
       type: "form";
@@ -230,34 +258,32 @@ export type DriveItem =
       linkedProcess?: { label: string; href: string } | null;
     };
 
+/** `can` is what the viewer may do to this item, computed with the listing. */
+export type DriveItem = DriveItemShape & { can?: DriveItemCan; ownerName?: string | null };
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 /**
- * Drop the rows a scoped folder hides from this viewer.
- *
- * Project and offering drives inherit access from their workspace, so the
- * expensive per-page walk is pointless unless somebody has actually scoped a
- * folder inside one (the "Folder access" control in the Share dialog). When
- * nothing is scoped — the overwhelmingly common case — this returns the rows
- * untouched without a single extra query, which is what keeps these loaders as
- * cheap as they were. When something IS scoped, every row goes through
- * getPageAccessBulk, because the scope cascades to everything beneath it.
+ * Drop the rows a limited folder hides from this viewer. Only a limit can hide
+ * a row in a project or offering drive, so with none the rows pass through
+ * without a query, unless `always` asks for the viewer's own access to each row.
  */
 async function filterScoped<T extends { id: string; scopeKind?: unknown }>(
   rows: T[],
   userSub: string,
   request?: Request,
-  governingByPageId?: Parameters<typeof getPageAccessBulk>[4],
-): Promise<T[]> {
-  if (!rows.some((r) => r.scopeKind != null)) return rows;
+  known?: Parameters<typeof getPageAccessBulk>[4],
+  always = false,
+): Promise<{ rows: T[]; access: Awaited<ReturnType<typeof getPageAccessBulk>> | null }> {
+  if (!always && !rows.some((r) => r.scopeKind != null)) return { rows, access: null };
   const access = await getPageAccessBulk(
     userSub,
     rows as unknown as Parameters<typeof getPageAccessBulk>[1],
     request,
-    undefined,
-    governingByPageId,
+    { withSources: true },
+    known,
   );
-  return rows.filter((r) => access.get(r.id)?.canView);
+  return { rows: rows.filter((r) => access.get(r.id)?.canView), access };
 }
 
 type AudienceRow = Parameters<typeof summarizeAudience>[1][number];
@@ -266,7 +292,7 @@ type AudienceRow = Parameters<typeof summarizeAudience>[1][number];
 function audiencesFor(
   userSub: string,
   visible: AudienceRow[],
-  governing: Parameters<typeof getPageAccessBulk>[4],
+  governing: ReadonlyMap<string, AncestorRow | null>,
   canManage: (row: AudienceRow) => boolean,
 ) {
   const byId = new Map(visible.map((r) => [r.id, r]));
@@ -361,11 +387,9 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   linkedProcessMap: LinkedProcessMap | undefined,
 ) {
   const governing = governingScopeMap(rows);
-  const [visibleAll, manager] = await Promise.all([
-    filterScoped(rows, userSub, request, governing),
-    managerPending,
-  ]);
-  const { visible, placedForms } = splitVisibleForms(visibleAll);
+  const manager = await managerPending;
+  const scoped = await filterScoped(rows, userSub, request, layerRowsById(rows), !manager);
+  const { visible, placedForms } = splitVisibleForms(scoped.rows);
   const audiencesPending = audiencesFor(
     userSub,
     [...visible, ...placedForms.map((f) => f.row)],
@@ -376,22 +400,55 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
   const forms = placedForms.map((f) =>
     formRowToDriveItem(f.row, f.parentFolderId, audiences.get(f.row.id), linkedProcessMap),
   );
-  return { visible, audiences, trailing: forms };
+  const caps = new Map<string, DriveItemCan>();
+  for (const row of [...visible, ...placedForms.map((f) => f.row)]) {
+    const access = scoped.access?.get(row.id);
+    caps.set(
+      row.id,
+      toCan(
+        itemCapabilities({
+          access: { canView: true, canEdit: access?.canEdit ?? manager, sources: access?.sources },
+          workspaceType: "Project",
+          isAlumni: false,
+          canManageSharing: audiences.get(row.id)?.canManage ?? manager,
+        }),
+      ),
+    );
+  }
+  return { visible, audiences, trailing: forms, caps };
 }
 
-/** Load pages (folders + docs) for a Lab-scope drive, filtering each through
+/** Whether the viewer may change things in a project's space: Core or the current team, and never once it has ended. */
+async function projectEditor(userSub: string, projectId: string, request?: Request): Promise<boolean> {
+  const space = await projectSpaceState(userSub, projectId, request);
+  if (await isCore(userSub, request)) return true;
+  if (space.archived) return false;
+  return !space.earlierOnly && (await isProjectMember(userSub, projectId, request));
+}
+
+async function offeringEditor(userSub: string, offeringId: string, request?: Request): Promise<boolean> {
+  if (await isCore(userSub, request)) return true;
+  if ((await offeringSpaceState(userSub, offeringId, request)).archived) return false;
+  return (await prisma.instructorAssignment.findFirst({ where: { userId: userSub, offeringId }, select: { id: true } })) !== null;
+}
+
+type TopLevelWorkspace = "Lab" | "Core";
+
+/** Load pages (folders + docs) for the Lab or Core drive, filtering each through
  *  getPageAccess so the caller gets exactly what the viewer may view. */
 async function loadLabPages(
   userSub: string,
   request: Request | undefined,
   linkedProcessMap: LinkedProcessMap | undefined,
+  workspace: TopLevelWorkspace = "Lab",
 ): Promise<DriveItem[]> {
   const rowsQuery = prisma.page.findMany({
     where: {
-      workspaceType: "Lab",
+      workspaceType: workspace,
       workspaceId: null,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -418,12 +475,10 @@ async function loadLabPages(
       tags: PAGE_TAGS_SELECT,
     },
   });
-  const [rows, core] = await Promise.all([rowsQuery, isCore(userSub, request)]);
+  const [rows, core, roles] = await Promise.all([rowsQuery, isCore(userSub, request), getUserRoles(userSub, request)]);
 
-  // One batched pageShare query instead of N individual ones; the ancestry walk
-  // runs over the rows in hand instead of one query per level per page.
   const governing = governingScopeMap(rows);
-  const accessMap = await getPageAccessBulk(userSub, rows, request, undefined, governing);
+  const accessMap = await getPageAccessBulk(userSub, rows, request, { withSources: roles.isAlumni }, layerRowsById(rows));
 
   const visibleAll = rows.filter((row) => accessMap.get(row.id)?.canView);
   const { visible, placedForms } = splitVisibleForms(visibleAll);
@@ -470,7 +525,23 @@ async function loadLabPages(
   const forms = placedForms.map((f) =>
     formRowToDriveItem(f.row, f.parentFolderId, audiences.get(f.row.id), linkedProcessMap),
   );
-  return [...items, ...forms];
+  const caps = new Map<string, DriveItemCan>();
+  for (const row of visibleAll) {
+    const access = accessMap.get(row.id);
+    if (!access) continue;
+    caps.set(
+      row.id,
+      toCan(
+        itemCapabilities({
+          access,
+          workspaceType: workspace,
+          isAlumni: roles.isAlumni,
+          canManageSharing: audiences.get(row.id)?.canManage ?? false,
+        }),
+      ),
+    );
+  }
+  return withCanById([...items, ...forms], caps);
 }
 
 /** Load pages for a project-scope drive. Project membership (Core or staffed)
@@ -564,7 +635,7 @@ async function loadProjectPages(
   preloaded: ProjectPageRow[] | undefined,
   linkedProcessMap: LinkedProcessMap | undefined,
 ): Promise<DriveItem[]> {
-  const rows =
+  const rows = withoutNotebookTabs(
     preloaded ??
     (await prisma.page.findMany({
       where: {
@@ -572,21 +643,23 @@ async function loadProjectPages(
         workspaceId: projectId,
         archivedAt: null,
         kind: { in: DRIVE_PAGE_KINDS },
+        NOT: NOT_A_NOTEBOOK_TAB,
       },
       orderBy: { position: "asc" },
       select: PROJECT_PAGE_SELECT,
-    }));
+    })),
+  );
 
-  const { visible, audiences, trailing } = await resolveVisibleRows(
+  const { visible, audiences, trailing, caps } = await resolveVisibleRows(
     rows,
     userSub,
     request,
-    (async () => (await isCore(userSub, request)) || (await isProjectMember(userSub, projectId, request)))(),
+    projectEditor(userSub, projectId, request),
     linkedProcessMap,
   );
 
   const pageItems = visible.map((row) => pageRowToDriveItem(row, audiences.get(row.id)));
-  return [...pageItems, ...trailing];
+  return withCanById([...pageItems, ...trailing], caps);
 }
 
 /** Load pages (folders + docs) for a single EducationOffering workspace.
@@ -608,7 +681,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -620,6 +693,7 @@ async function loadEducationFiles(offeringId: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
   }));
 }
 
@@ -635,6 +709,7 @@ async function loadEducationPages(
       workspaceId: offeringId,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -662,16 +737,11 @@ async function loadEducationPages(
     },
   });
 
-  const { visible, audiences, trailing } = await resolveVisibleRows(
+  const { visible, audiences, trailing, caps } = await resolveVisibleRows(
     rows,
     userSub,
     request,
-    (async () =>
-      (await isCore(userSub, request)) ||
-      (await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId },
-        select: { id: true },
-      })) !== null)(),
+    offeringEditor(userSub, offeringId, request),
     linkedProcessMap,
   );
 
@@ -704,7 +774,7 @@ async function loadEducationPages(
           audience: audiences.get(row.id),
         },
     );
-  return [...pageItems, ...trailing];
+  return withCanById([...pageItems, ...trailing], caps);
 }
 
 /** Load pages (folders + docs) for the viewer's own Member drive — their
@@ -717,6 +787,7 @@ async function loadMemberPages(userSub: string, request: Request | undefined): P
       workspaceId: userSub,
       archivedAt: null,
       kind: { in: DRIVE_PAGE_KINDS },
+      NOT: NOT_A_NOTEBOOK_TAB,
     },
     orderBy: { position: "asc" },
     select: {
@@ -773,7 +844,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   return rows.map((f) => ({
@@ -785,6 +856,7 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
   }));
 }
 
@@ -797,16 +869,20 @@ async function loadMemberFiles(userSub: string): Promise<DriveItem[]> {
  *  projectId and workspaceType='Lab'; a project file has a non-null projectId
  *  and null workspaceType. The loader never returns project files in the Lab
  *  scope (loadLabFiles) nor lab files in the project scope (loadFiles). */
-async function loadLabFiles(userSub: string, request?: Request): Promise<DriveItem[]> {
+async function loadLabFiles(
+  userSub: string,
+  request?: Request,
+  workspace: TopLevelWorkspace = "Lab",
+): Promise<DriveItem[]> {
   const rows = await prisma.projectFile.findMany({
-    where: { workspaceType: "Lab", archivedAt: null },
+    where: { workspaceType: workspace, projectId: null, archivedAt: null },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       title: true,
       folderPageId: true,
       updatedAt: true,
-      currentVersion: { select: { sizeBytes: true } },
+      currentVersion: { select: { sizeBytes: true, contentType: true } },
     },
   });
   // Memoize canViewFile per distinct folderPageId: all files sharing the same
@@ -815,14 +891,15 @@ async function loadLabFiles(userSub: string, request?: Request): Promise<DriveIt
   const canViewFolder = (folderId: string): Promise<boolean> => {
     let p = folderAccessCache.get(folderId);
     if (!p) {
-      p = canViewFile(userSub, { workspaceType: "Lab", workspaceId: null, folderPageId: folderId }, request);
+      p = canViewFile(userSub, { workspaceType: workspace, workspaceId: null, folderPageId: folderId }, request);
       folderAccessCache.set(folderId, p);
     }
     return p;
   };
 
+  const topLevelAllowed = workspace === "Lab" ? true : await isCore(userSub, request);
   const allowed = await Promise.all(
-    rows.map((f) => (f.folderPageId ? canViewFolder(f.folderPageId) : true)),
+    rows.map((f) => (f.folderPageId ? canViewFolder(f.folderPageId) : topLevelAllowed)),
   );
   const out: DriveItem[] = [];
   rows.forEach((f, i) => {
@@ -836,6 +913,7 @@ async function loadLabFiles(userSub: string, request?: Request): Promise<DriveIt
       updatedAt: f.updatedAt,
       href: `/documents/file/${f.id}`,
       sizeBytes: f.currentVersion?.sizeBytes ?? null,
+      contentType: f.currentVersion?.contentType ?? null,
     });
   });
   return out;
@@ -860,7 +938,7 @@ export const PROJECT_FILE_SELECT = {
   projectId: true,
   updatedAt: true,
   partnerVisible: true,
-  currentVersion: { select: { sizeBytes: true } },
+  currentVersion: { select: { sizeBytes: true, contentType: true } },
 } as const;
 
 export type ProjectFileRow = Prisma.ProjectFileGetPayload<{ select: typeof PROJECT_FILE_SELECT }>;
@@ -905,6 +983,7 @@ async function loadFiles(
     updatedAt: f.updatedAt,
     href: `/documents/file/${f.id}`,
     sizeBytes: f.currentVersion?.sizeBytes ?? null,
+    contentType: f.currentVersion?.contentType ?? null,
     partnerVisible: f.partnerVisible,
   }));
 }
@@ -1084,15 +1163,6 @@ export interface LoadDriveScopeOptions {
    */
   scope: DriveScope;
   /**
-   * Whether this viewer may manage (author/view) agreements (= isCore).
-   * Must be computed by the caller — this function does NOT re-derive it, so
-   * the Core-only gate cannot be bypassed by omission. Only meaningful for
-   * Lab-scope loads; agreements never appear in project scopes.
-   *
-   * NO-WIDENING: agreements → Core only.
-   */
-  canManageAgreements?: boolean;
-  /**
    * Optional request for per-request role-check caching (isCore/isLabMemberOrAlum).
    * Callers from route loaders should pass their `request` object.
    */
@@ -1132,10 +1202,13 @@ export interface LoadDriveScopeOptions {
  *     set (derived upstream by the caller from the docs-hub project query).
  *   - Forms: listed by page access like any page.
  */
-export async function loadDriveScope({
+export async function loadDriveScope(options: LoadDriveScopeOptions): Promise<DriveItem[]> {
+  return withNotebookTabCounts(await loadScopeItems(options));
+}
+
+async function loadScopeItems({
   userSub,
   scope,
-  canManageAgreements = false,
   request,
   preloadedProjectPages,
   preloadedProjectFiles,
@@ -1148,24 +1221,26 @@ export async function loadDriveScope({
       loadMemberPages(userSub, request),
       loadMemberFiles(userSub),
     ]);
-    return [...pages, ...files];
+    return [...pages, ...files].map((item) => ({ ...item, can: FULL_CAN }));
   }
 
-  if (scope.kind === "Lab") {
-    // Lab scope: pages go through getPageAccess; lab-scoped files are visible
-    // to all lab members (except scoped-folder files, filtered in loadLabFiles).
-    // Project-owned files are NOT included here — they appear only in their
-    // respective project scope.
+  if (scope.kind === "Core" || scope.kind === "Lab") {
+    const workspace = scope.kind;
+    const core = workspace === "Core" ? await isCore(userSub, request) : false;
     const [pages, files, agreements, rubrics] = await Promise.all([
-      loadLabPages(userSub, request, linkedProcessMap),
-      loadLabFiles(userSub, request),
-      // Agreements and rubrics are Core-only artifacts living under the Core
-      // drive. Both gated on real Core, derived upstream — never widened for the
-      // hiring team.
-      canManageAgreements ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
-      canManageAgreements ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
+      loadLabPages(userSub, request, linkedProcessMap, workspace),
+      loadLabFiles(userSub, request, workspace),
+      core ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
+      core ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
     ]);
-    return [...withFileAudience([...pages, ...files], true), ...agreements, ...rubrics];
+    const alumnus = (await getUserRoles(userSub, request)).isAlumni;
+    const looseFile = alumnus ? NO_CAN : FULL_CAN;
+    const managed = (item: DriveItem): DriveItem => ({ ...item, can: { edit: true, organize: true, delete: false, share: false } });
+    return [
+      ...withFileCan(withFileAudience([...pages, ...files], true), looseFile),
+      ...agreements.map(managed),
+      ...rubrics.map(managed),
+    ];
   }
 
   // EducationOffering scope — pages + uploaded files.
@@ -1175,7 +1250,8 @@ export async function loadDriveScope({
       loadEducationPages(offeringId, userSub, request, linkedProcessMap),
       loadEducationFiles(offeringId),
     ]);
-    return withFileAudience([...pages, ...files], false);
+    const manager = await offeringEditor(userSub, offeringId, request);
+    return withFileCan(withFileAudience([...pages, ...files], false), manager ? FULL_CAN : NO_CAN);
   }
 
   // Project scope
@@ -1189,5 +1265,6 @@ export async function loadDriveScope({
     loadFiles([projectId], userSub, request, preloadedProjectFiles),
   ]);
 
-  return withFileAudience([...pages, ...files], false);
+  const member = await projectEditor(userSub, projectId, request);
+  return withFileCan(withFileAudience([...pages, ...files], false), member ? FULL_CAN : NO_CAN);
 }

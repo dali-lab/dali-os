@@ -33,6 +33,7 @@ import {
 import { ProjectHeader } from "~/projects/components/detail/ProjectHeader";
 import { DeleteProjectSection, SaveAsTemplateSection, ScopeTab } from "~/projects/components/detail/ProjectSettings";
 import { OverviewTab } from "~/projects/components/detail/OverviewTab";
+import { ProjectOverview } from "~/projects/components/detail/ProjectOverview";
 import { ProjectDriveTab } from "~/projects/components/detail/ProjectDriveTab";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 
@@ -152,12 +153,14 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
     presenceSubtitle,
     projectDriveScope,
     infra,
+    overview,
   } = loaderData;
   const actionData = useActionData<typeof action>();
   // The action's success returns vary by intent (some redirect, infra-config
   // returns { ok }), so narrow to the error-bearing shape for the page banner.
   const actionError = actionData && "error" in actionData ? actionData.error : undefined;
   const bandHeader = useFeatureFlag("project-band-header");
+  const overviewLayout = useFeatureFlag("project-overview");
   const [searchParams, setSearchParams] = useSearchParams();
   const partnerNames = project.partners.map((p) => p.org.name);
   const tabParam = searchParams.get("tab");
@@ -220,7 +223,7 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
       <PageTabRow
         label="Project sections"
         tabs={OS_TABS.filter((t) => t !== "mentorship" || canViewMentorshipTab).map((t) => ({
-          label: OS_TAB_LABELS[t],
+          label: overviewLayout && t === "details" ? "Overview" : OS_TAB_LABELS[t],
           icon: OS_TAB_ICONS[t],
           active: !settingsOpen && tab === t,
           onClick: () => setTab(t),
@@ -240,30 +243,50 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
 
       {!settingsOpen && (tab === "overview" || tab === "details") && (
         <div className="motion-safe:animate-fade-rise">
-        <OverviewTab
-          // Under the os tabs the timeline is the Progress tab's own content,
-          // so Project details renders without it.
-          planning={null}
-          showMeetings={false}
-          project={project}
-          teams={teams}
-          upcomingMeetings={upcomingMeetings}
-          recentActivity={recentActivity}
-          canEdit={canEdit}
-          canEditFinance={canEditScope}
-          canEditAssignmentLevel={canEditAssignmentLevel}
-          canManagePartners={canEditScope}
-          hasActivePartner={hasActivePartner}
-          linkablePartnerOrgs={linkablePartnerOrgs}
-          domainScopeGrid={domainScopeGrid}
-          plannedTerms={plannedTerms}
-          pisByTerm={pisByTerm}
-          coreMembers={coreMembers}
-          currentTerm={currentTerm}
-          chartStrings={chartStrings}
-          allTermOptions={allTermOptions}
-          infra={infra}
-        />
+        {overviewLayout ? (
+          <ProjectOverview
+            project={project}
+            teams={teams}
+            canEdit={canEdit}
+            canEditFinance={canEditScope}
+            canManagePartners={canEditScope}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            domainScopeGrid={domainScopeGrid}
+            plannedTerms={plannedTerms}
+            pisByTerm={pisByTerm}
+            coreMembers={coreMembers}
+            currentTerm={currentTerm}
+            chartStrings={chartStrings}
+            allTermOptions={allTermOptions}
+            infra={infra}
+            overview={overview}
+          />
+        ) : (
+          <OverviewTab
+            // Under the os tabs the timeline is the Progress tab's own content,
+            // so Project details renders without it.
+            planning={null}
+            showMeetings={false}
+            project={project}
+            teams={teams}
+            upcomingMeetings={upcomingMeetings}
+            recentActivity={recentActivity}
+            canEdit={canEdit}
+            canEditFinance={canEditScope}
+            canEditAssignmentLevel={canEditAssignmentLevel}
+            canManagePartners={canEditScope}
+            hasActivePartner={hasActivePartner}
+            linkablePartnerOrgs={linkablePartnerOrgs}
+            domainScopeGrid={domainScopeGrid}
+            plannedTerms={plannedTerms}
+            pisByTerm={pisByTerm}
+            coreMembers={coreMembers}
+            currentTerm={currentTerm}
+            chartStrings={chartStrings}
+            allTermOptions={allTermOptions}
+            infra={infra}
+          />
+        )}
         </div>
       )}
 
@@ -335,6 +358,8 @@ export default function ProjectDetail({ loaderData }: Route.ComponentProps) {
           <ProjectMentorshipTab
             projectId={project.id}
             currentTermId={currentTerm?.id ?? null}
+            currentTermCode={currentTerm?.code ?? null}
+            canOpenStaffing={canViewScope}
           />
         )}
       </div>

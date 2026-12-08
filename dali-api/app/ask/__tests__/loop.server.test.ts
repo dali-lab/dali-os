@@ -27,6 +27,8 @@ import {
   OUT_OF_STEPS,
   askSystemPrompt,
   askToolDefs,
+  pageNote,
+  resolvePage,
   runAsk,
   runAskTool,
   type AskEvent,
@@ -85,7 +87,7 @@ const CALLER: ToolCaller = {
   origin: "ask",
   clientId: "ask-dali",
   clientName: "Ask DALI",
-  grantId: null,
+  principal: { kind: "ask", id: "u1" },
 };
 
 const text = (t: string): Block => ({ type: "text", text: t });
@@ -128,6 +130,58 @@ describe("askToolDefs", () => {
       description: "search tool",
       input_schema: { type: "object", properties: {} },
     });
+  });
+});
+
+describe("page context", () => {
+  const article = { slug: "rooms", title: "Rooms" };
+
+  it("adds nothing without a page", () => {
+    expect(pageNote(null)).toBe("");
+    expect(askSystemPrompt("Ada", new Date())).not.toContain("The member is on");
+  });
+
+  it("says where the member is and, for an article, to read it first with read_help", () => {
+    const p = askSystemPrompt("Ada", new Date(), [], { path: "/help/articles/rooms", articleSlug: "rooms", title: "Rooms" });
+    expect(p).toContain('The member is on "Rooms" (/help/articles/rooms).');
+    expect(p).toMatch(/slug rooms\. When the question could be about this page, read it first with read_help/);
+  });
+
+  it("names just the path for a page with no article", () => {
+    const note = pageNote({ path: "/calendar", articleSlug: null, title: null });
+    expect(note).toContain("The member is on /calendar.");
+    expect(note).not.toContain("read_help");
+  });
+
+  it("takes the title from the article the member can read and drops one they can't", () => {
+    const page = { path: "/rooms", articleSlug: "rooms", title: "Made up" };
+    expect(resolvePage(page, [article], false)).toEqual({ ...page, title: "Rooms" });
+    expect(resolvePage(page, [], false)).toEqual({ ...page, articleSlug: null });
+  });
+
+  it("resolves docs pages only for people who can open the docs", () => {
+    const page = { path: "/docs/building/overview", articleSlug: "docs/building/overview", title: "x" };
+    expect(resolvePage(page, [], true)).toEqual({ ...page, title: "Introduction" });
+    expect(resolvePage(page, [], false)).toEqual({ ...page, articleSlug: null });
+    expect(resolvePage({ ...page, articleSlug: "docs/nope" }, [], true)?.articleSlug).toBeNull();
+    expect(resolvePage(null, [], true)).toBeNull();
+  });
+
+  it("puts the note in the system prompt of the request", async () => {
+    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+    h.visibleHelpArticles.mockResolvedValue([{ slug: "rooms", title: "Rooms", summary: "Book rooms." }]);
+    const fake = fakeProvider([{ blocks: [text("Yes.")], stop: "end_turn" }]);
+    await runAsk({
+      provider: fake.provider,
+      caller: CALLER,
+      question: "Can I book weekly?",
+      history: [],
+      emit: () => {},
+      signal: new AbortController().signal,
+      usage: { inputTokens: 0, outputTokens: 0 },
+      page: { path: "/rooms", articleSlug: "rooms", title: "ignored" },
+    });
+    expect(JSON.stringify(fake.calls[0].system)).toContain('The member is on \\"Rooms\\" (/rooms).');
   });
 });
 

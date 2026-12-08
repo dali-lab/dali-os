@@ -24,6 +24,7 @@ import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { visibleHelpArticles } from "~/help/library.server";
 import { parseHelpArticle } from "~/help/article-format";
+import { buildUrl } from "~/lib/search";
 import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { CATEGORY_RAW_TAKE, runCategorySearch, runSearch, runSearchWithOverflow } from "~/lib/search.server";
 import type { UserRoles } from "~/lib/roles";
@@ -69,7 +70,6 @@ beforeEach(() => {
   mockPrisma.task.findMany.mockResolvedValue([]);
   mockPrisma.projectFile.findMany.mockResolvedValue([]);
   vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files);
-  mockPrisma.pageDoc.findMany.mockResolvedValue([]);
 });
 
 describe("runSearch gating", () => {
@@ -637,58 +637,7 @@ describe("runSearch — documents", () => {
   });
 });
 
-describe("runSearch — guides", () => {
-  it("surfaces a page guide by its declared title before anyone authors it", async () => {
-    // No PageDoc row yet — the guide still ranks on its GUIDE_PAGES title,
-    // deep-linked to the ?doc=1 overlay on its host route.
-    mockPrisma.pageDoc.findMany.mockResolvedValue([]);
-
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "staffing" })).filter(
-      (r) => r.type === "guide",
-    );
-
-    expect(guides).toContainEqual({
-      type: "guide",
-      id: "projects.staffing",
-      title: "Staffing",
-      subtitle: "Guide",
-      url: "/core/staffing?doc=1",
-    });
-  });
-
-  it("indexes authored section titles and bodies, using the row's own title", async () => {
-    mockPrisma.pageDoc.findMany.mockResolvedValue([
-      {
-        pageKey: "drive.mine",
-        title: "My Drive",
-        sections: [
-          {
-            id: "s1",
-            title: "Overview",
-            body: [{ type: "paragraph", content: [{ type: "text", text: "upload a spreadsheet here" }] }],
-            videoKey: null,
-          },
-        ],
-      },
-    ]);
-
-    // "spreadsheet" appears only in the section body — so body indexing is what
-    // surfaces it — and the host route already carries ?scope=mine.
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "spreadsheet" })).filter(
-      (r) => r.type === "guide",
-    );
-
-    expect(guides).toContainEqual(
-      expect.objectContaining({
-        type: "guide",
-        id: "drive.mine",
-        title: "My Drive",
-        subtitle: "Guide",
-        url: "/drive?scope=mine&doc=1",
-      }),
-    );
-  });
-
+describe("runSearch — non-members", () => {
   it("does not run for a non-member session", async () => {
     const results = await runSearch({
       userId: "u1",
@@ -696,7 +645,6 @@ describe("runSearch — guides", () => {
       q: "calendar",
     });
     expect(results).toEqual([]);
-    expect(mockPrisma.pageDoc.findMany).not.toHaveBeenCalled();
   });
 });
 
@@ -758,9 +706,39 @@ describe("runSearch — help articles", () => {
     expect(await help("booking")).toEqual([]);
   });
 
-  it("still finds the help pages that aren't articles", async () => {
-    // "MCP" is only a keyword of the AI-assistants setup page, not its title.
-    expect((await help("mcp")).map((r) => r.url)).toContain("/help/mcp");
+  it("matches headings and body text below title and keyword matches, with a body snippet", async () => {
+    const guide = parseHelpArticle(
+      "guide",
+      "---\ntitle: Moving around\nsummary: Getting about.\n---\n## Pinned tabs\n\nHold the zebra key to pin a tab.",
+    );
+    vi.mocked(visibleHelpArticles).mockResolvedValue([guide, rooms]);
+    expect((await help("pinned")).map((r) => r.id)).toEqual(["guide"]);
+    const body = await help("zebra");
+    expect(body).toEqual([expect.objectContaining({ id: "guide", snippet: expect.stringContaining("zebra key") })]);
+    const both = parseHelpArticle("tail", "---\ntitle: Tail\nsummary: s\n---\nreserve a room here");
+    vi.mocked(visibleHelpArticles).mockResolvedValue([both, rooms]);
+    expect((await help("reserve")).map((r) => r.id)).toEqual(["rooms", "tail"]);
+  });
+
+  it("builds article urls under /help/articles", () => {
+    expect(buildUrl.helpArticle("rooms")).toBe("/help/articles/rooms");
+  });
+});
+
+describe("runSearch — developer docs", () => {
+  const dev = async (q: string, roles = MEMBER) =>
+    (await runSearch({ userId: "u1", roles, q })).filter((r) => r.type === "devDoc");
+
+  it("finds developer docs pages by title, description and body for lab members and alumni", async () => {
+    expect(await dev("webhooks")).toContainEqual(
+      expect.objectContaining({ type: "devDoc", id: "building/webhooks", url: "/docs/building/webhooks", subtitle: "Developer docs" }),
+    );
+    expect((await dev("Introduction")).map((r) => r.id)).toContain("building/overview");
+    expect((await dev("DALI-Signature")).length).toBeGreaterThan(0);
+  });
+
+  it("returns nothing to a viewer without developer access", async () => {
+    expect(await dev("webhooks", { ...MEMBER, isLabMemberOrAlum: false, isCore: true })).toEqual([]);
   });
 });
 
@@ -979,12 +957,6 @@ describe("ranking inputs", () => {
     ]);
     const help = (await runSearch({ userId: "u1", roles: MEMBER, q: "booking" })).filter((r) => r.type === "helpArticle");
     expect(help.map((r) => r.id).slice(0, 2)).toEqual(["b", "a"]);
-  });
-
-  it("ranks a guide by title above one that only matches its keywords", async () => {
-    mockPrisma.pageDoc.findMany.mockResolvedValue([{ pageKey: "projects.hub", title: "Schedule planner", sections: [] }]);
-    const guides = (await runSearch({ userId: "u1", roles: MEMBER, q: "schedule" })).filter((r) => r.type === "guide");
-    expect(guides.map((r) => r.id)).toEqual(["projects.hub", "calendar"]);
   });
 });
 

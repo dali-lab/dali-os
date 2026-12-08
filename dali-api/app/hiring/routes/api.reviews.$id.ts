@@ -4,8 +4,8 @@ import { requireAuth } from "~/lib/auth";
 import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { ReviewPatchSchema, describeReviewChange } from "~/hiring/lib/review";
-import { logAuditEvent } from "~/lib/audit";
+import { ReviewPatchSchema } from "~/hiring/lib/review";
+import { deleteReview, updateReview } from "~/hiring/lib/reviews.server";
 
 // Re-exported so existing tests can import it from this route module.
 export { validateReviewPatch } from "~/hiring/lib/review";
@@ -74,25 +74,15 @@ export async function action({ request, params }: Route.ActionArgs) {
       }
     }
 
-    const updated = await prisma.applicationReview.update({
-      where: { id: params.id },
+    const updated = await updateReview({
+      review,
+      cycleId: review.cycleReviewer.applicationCycleId,
+      reviewerUserId: review.cycleReviewer.userId,
       data: patch,
+      changed: parsed,
+      actorId: auth.user.sub,
+      request,
     });
-
-    const change = describeReviewChange(review, parsed);
-    if (change.fields.length > 0) {
-      await logAuditEvent({
-        action: "review.update",
-        userId: auth.user.sub,
-        targetId: review.id,
-        metadata: {
-          cycleId: review.cycleReviewer.applicationCycleId,
-          reviewerUserId: review.cycleReviewer.userId,
-          ...change,
-        },
-        request,
-      });
-    }
 
     return Response.json(updated);
   }
@@ -110,17 +100,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     // Submitted reviews are allowed to be deleted by domain/hiring leads —
     // the client is expected to confirm with the user first since this
     // destroys the submitted scores/feedback.
-    await prisma.applicationReview.delete({ where: { id: params.id } });
-    await logAuditEvent({
-      action: "review.delete",
-      userId: auth.user.sub,
-      targetId: review.id,
-      metadata: {
-        cycleId: review.cycleReviewer.applicationCycleId,
-        reviewerUserId: review.cycleReviewer.userId,
-        domainApplicationId: review.domainApplicationId,
-        wasSubmitted: review.submittedAt !== null,
-      },
+    await deleteReview({
+      review,
+      cycleId: review.cycleReviewer.applicationCycleId,
+      reviewerUserId: review.cycleReviewer.userId,
+      actorId: auth.user.sub,
       request,
     });
     return Response.json({ deleted: true });

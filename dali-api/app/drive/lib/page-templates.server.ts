@@ -13,6 +13,7 @@ export async function canListWorkspace(
 ): Promise<boolean> {
   if (workspaceType === "Member") return workspaceId === userId;
   if (await isCore(userId)) return true;
+  if (workspaceType === "Core") return false;
   if (workspaceType === "Lab") return isLabMemberOrAlum(userId);
   if (workspaceType === "Project" && workspaceId) return isProjectMember(userId, workspaceId);
   return false;

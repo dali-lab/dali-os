@@ -4,7 +4,7 @@ import { describePageAudience } from "~/drive/lib/page-audience.server";
 import {
   requirePageShareManager,
   setGeneralAccess,
-  setFolderScope,
+  setFolderLimit,
   notifyDocumentShared,
   PageShareForbiddenError,
   PageShareNotFoundError,
@@ -15,14 +15,14 @@ import { addNoteShare, removeNoteShare, setNoteVisibility } from "~/members/lib/
 import { McpForbiddenError, McpInvalidError, McpNotFoundError, requireForAction } from "../errors";
 import { runSetDocumentSharing } from "./document-curation";
 import type { McpCtx, McpTool } from "../registry";
-import type { LinkAccess, ScopeKind, SharePermission, SharePrincipalType } from "~/generated/prisma/client";
+import type { LinkAccess, SharePermission, SharePrincipalType } from "~/generated/prisma/client";
 
 const SHARE_PAGE_ACTIONS = ["share", "unshare", "set_general_access", "set_folder_access", "set_visibility"] as const;
 
 const SHARE_PAGE_DEF = {
   name: "share_page",
   description:
-    "Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (who can open a folder and everything in it), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.",
+    "Change who can open a page and where it shows. Actions: share (add a person or group), unshare (remove a share), set_general_access (everyone in the lab, or only people you add), set_folder_access (limit a folder so only the people and groups named on it can open it and what is inside, or lift the limit), set_visibility (show a project page to its partner org or as the public write-up; on a personal note, make it public or private on the owner's profile). Works on lab, project and personal pages. You need permission to manage the page's sharing; only the owner can share a personal note. See who has access with get_sharing.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -38,25 +38,19 @@ const SHARE_PAGE_DEF = {
       shareId: { type: "string", minLength: 1, description: "unshare: the share id from get_sharing." },
       linkAccess: {
         type: "string",
-        enum: ["Restricted", "LabMembers"],
-        description: "set_general_access: Restricted = only people you add; LabMembers = everyone in the lab.",
+        enum: ["Restricted", "LabMembers", "Inherit"],
+        description:
+          "set_general_access: Restricted = only people you add; LabMembers = everyone in the lab; Inherit = same as the folder the page is in.",
       },
       linkPermission: {
         type: "string",
         enum: ["View", "Comment", "Edit"],
         description: "set_general_access: level for lab members. Defaults to View.",
       },
-      scopeKind: {
-        type: "string",
-        enum: ["Private", "Lab", "Group", "Inherit"],
+      limited: {
+        type: "boolean",
         description:
-          "set_folder_access: Private = only the owner and people named on each document; Lab = every lab member; Group = members of scopeGroupId; Inherit = follow the parent folder. Private and Group also switch every document inside to only people you add.",
-      },
-      scopeGroupId: { type: "string", minLength: 1, description: "set_folder_access: the group id when scopeKind is Group." },
-      scopePermission: {
-        type: "string",
-        enum: ["View", "Comment", "Edit"],
-        description: "set_folder_access: what people in the scope can do. Defaults to View for Lab, Edit otherwise.",
+          "set_folder_access: true = only the people and groups named on the folder can open it and everything inside; false = remove the limit so access from the workspace and from folders above applies again.",
       },
       partnerVisible: { type: "boolean", description: "set_visibility: show to (or hide from) the project's partner org. Project pages only." },
       publicVisible: {
@@ -74,14 +68,13 @@ const ACTION_REQUIRED: Record<string, string[]> = {
   share: ["pageId", "principalType", "principalId"],
   unshare: ["pageId", "shareId"],
   set_general_access: ["pageId", "linkAccess"],
-  set_folder_access: ["pageId", "scopeKind"],
+  set_folder_access: ["pageId", "limited"],
   set_visibility: ["pageId"],
 };
 
 const PERMISSIONS = ["View", "Comment", "Edit", "FullAccess"];
-const LINK_ACCESSES = ["Restricted", "LabMembers"];
+const LINK_ACCESSES = ["Restricted", "LabMembers", "Inherit"];
 const LINK_PERMISSIONS = ["View", "Comment", "Edit"];
-const SCOPE_KINDS = ["Private", "Lab", "Group", "Inherit"];
 
 async function mapErrors<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -126,9 +119,10 @@ export async function runGetPageShares(callerId: string, args: { pageId: string 
       owner: context.owner ? { id: context.owner.id, name: context.owner.name } : null,
       linkAccess: context.linkAccess,
       linkPermission: context.linkPermission,
+      effectiveGeneralAccess: context.effectiveGeneralAccess,
       folderAccess:
         context.page.kind === "Folder"
-          ? { scopeKind: context.scopeKind, scopeGroupId: context.scopeGroupId, scopePermission: context.scopePermission }
+          ? { limited: context.limited }
           : null,
       inheritedFrom: inherited,
       shares: shares.map((s) => ({
@@ -173,7 +167,7 @@ async function runSharePage(callerId: string, args: Record<string, unknown>): Pr
           return { ok: true };
         }
         await requirePageShareManager(pageId, callerId);
-        await removePageShare(pageId, String(args.shareId));
+        await removePageShare(pageId, String(args.shareId), callerId);
         return { ok: true };
       }
       case "set_general_access": {
@@ -184,21 +178,9 @@ async function runSharePage(callerId: string, args: Record<string, unknown>): Pr
         return { ok: true, ...result };
       }
       case "set_folder_access": {
-        const kind = oneOf<string>(args.scopeKind, SCOPE_KINDS, "scopeKind");
-        const scopeKind = kind === "Inherit" ? null : (kind as ScopeKind);
-        if (scopeKind === "Group" && !args.scopeGroupId) {
-          throw new McpInvalidError("scopeGroupId is required when scopeKind is Group");
-        }
-        const scopePermission =
-          args.scopePermission === undefined || args.scopePermission === null
-            ? null
-            : oneOf<SharePermission>(args.scopePermission, LINK_PERMISSIONS, "scopePermission");
+        if (typeof args.limited !== "boolean") throw new McpInvalidError("limited must be true or false");
         await requirePageShareManager(pageId, callerId);
-        const result = await setFolderScope(pageId, callerId, {
-          scopeKind,
-          scopeGroupId: scopeKind === "Group" ? String(args.scopeGroupId) : null,
-          scopePermission,
-        });
+        const result = await setFolderLimit(pageId, callerId, { limited: args.limited });
         return { ok: true, ...result };
       }
       case "set_visibility": {

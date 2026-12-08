@@ -57,10 +57,7 @@ vi.mock("~/lib/roles", () => ({
 }));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 vi.mock("~/lib/reference-cache.server", () => ({ activeDomainOptions: vi.fn().mockResolvedValue([]) }));
-vi.mock("~/lib/infra/dashboard.server", () => ({
-  listKnownOrgs: vi.fn(),
-  loadProjectInfra: vi.fn().mockResolvedValue(null),
-}));
+vi.mock("~/lib/infra/infra-page.server", () => ({ loadInfraCard: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/lib/chart-string.server", () => ({ listProjectChartStrings: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn().mockResolvedValue("tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn().mockResolvedValue(null) }));
@@ -79,6 +76,7 @@ import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import * as roles from "~/lib/roles";
 import { recordRouteVisit } from "~/lib/user-pages.server";
+import { loadInfraCard } from "~/lib/infra/infra-page.server";
 import { loadProjectDetail } from "../project-detail.server";
 
 const prisma = prismaMock as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -156,10 +154,77 @@ describe("loadProjectDetail", () => {
     for (const key of ["documents", "pinnedDocuments", "files"]) expect(data).not.toHaveProperty(key);
   });
 
-  it("gives an editor infra data without change requests", async () => {
-    vi.mocked(roles.isProjectMember).mockResolvedValue(true);
+  it("gives the overview only the infrastructure card, with no config or org lists", async () => {
+    const card = { level: "ok", headline: "Everything is running", watch: 0, neon: null, fly: null, access: null };
+    vi.mocked(loadInfraCard).mockResolvedValueOnce(card as never);
     const data = (await load()) as { infra: Record<string, unknown> };
-    expect(data.infra).toHaveProperty("config");
-    expect(data.infra).not.toHaveProperty("requests");
+    expect(data.infra).toEqual({ card, setupErrors: [] });
+    expect(loadInfraCard).toHaveBeenCalledWith("p1", expect.any(String), expect.any(Request));
+  });
+
+  it("has no card for a project with no infrastructure", async () => {
+    const data = (await load()) as { infra: { card: unknown } };
+    expect(data.infra.card).toBeNull();
+  });
+});
+
+describe("loadProjectDetail overview", () => {
+  const partnerRow = {
+    id: "pp1",
+    startedAt: null,
+    endedAt: null,
+    partnerOrg: { id: "o1", name: "Green Mountain Parks", logoUrl: null, website: null, memberships: [] },
+  };
+  const term = {
+    id: "t1",
+    code: "27W",
+    sortKey: 5,
+    startDate: new Date("2026-12-01"),
+    endDate: new Date("2027-03-01"),
+  };
+  const meeting = { scheduledAt: new Date("2026-12-09T15:00:00Z") };
+  const renewal = { nextStepDueAt: new Date("2027-01-15T12:00:00Z") };
+
+  beforeEach(() => {
+    prisma.partnerMeeting.findFirst.mockReset().mockResolvedValue(null);
+    prisma.projectTermStatus.findFirst.mockReset().mockResolvedValue(null);
+  });
+
+  it("reports no check-in and skips the lookup when no partner is linked", async () => {
+    const data = (await load()) as { overview: unknown };
+    expect(data.overview).toEqual({ partnerCheckInAt: null, renewalDecisionDueAt: null });
+    expect(prisma.partnerMeeting.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("looks up the next future meeting of the partner application that became this project", async () => {
+    prisma.project.findUnique.mockResolvedValue({ ...projectRow, partners: [partnerRow] });
+    prisma.partnerMeeting.findFirst.mockResolvedValue(meeting);
+    const data = (await load()) as { overview: { partnerCheckInAt: string | null } };
+    expect(data.overview.partnerCheckInAt).toBe("2026-12-09T15:00:00.000Z");
+    const arg = prisma.partnerMeeting.findFirst.mock.calls[0][0];
+    expect(arg.where.application).toEqual({ resultingProjectId: "p1" });
+    expect(arg.where.scheduledAt.gte).toBeInstanceOf(Date);
+    expect(arg.orderBy).toEqual({ scheduledAt: "asc" });
+  });
+
+  it("never reads the renewal decision date for a non-Core viewer", async () => {
+    vi.mocked(roles.currentTerm).mockResolvedValue(term as never);
+    prisma.projectTermStatus.findFirst.mockResolvedValue(renewal);
+    const data = (await load()) as { overview: { renewalDecisionDueAt: string | null } };
+    expect(data.overview.renewalDecisionDueAt).toBeNull();
+    expect(prisma.projectTermStatus.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("gives Core the current term's renewal decision date", async () => {
+    vi.mocked(roles.getUserRoles).mockResolvedValue({ isCore: true } as never);
+    vi.mocked(roles.isCore).mockResolvedValue(true);
+    vi.mocked(roles.currentTerm).mockResolvedValue(term as never);
+    prisma.projectTermStatus.findFirst.mockResolvedValue(renewal);
+    const data = (await load()) as { overview: { renewalDecisionDueAt: string | null } };
+    expect(data.overview.renewalDecisionDueAt).toBe("2027-01-15T12:00:00.000Z");
+    expect(prisma.projectTermStatus.findFirst.mock.calls[0][0].where).toMatchObject({
+      projectId: "p1",
+      termId: "t1",
+    });
   });
 });

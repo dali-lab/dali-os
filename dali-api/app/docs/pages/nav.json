@@ -1,0 +1,44 @@
+{
+  "sections": [
+    {
+      "key": "building",
+      "title": "Building on DALI OS",
+      "groups": [
+        { "title": "Get started", "pages": ["building/overview", "building/api-keys", "building/scopes-and-roles"] },
+        { "title": "Call DALI OS", "pages": ["building/http-api", "building/mcp", "building/public-api"] },
+        { "title": "Hear from DALI OS", "pages": ["building/events", "building/webhooks"] },
+        { "title": "Bots and services", "pages": ["building/service-accounts"] },
+        { "title": "Reference", "pages": ["reference/tools", "reference/events", "changelog"] }
+      ]
+    },
+    {
+      "key": "contributing",
+      "title": "Contributing",
+      "groups": [
+        { "title": "Start here", "pages": ["index", "contributing/getting-started", "contributing/architecture"] },
+        {
+          "title": "How-to guides",
+          "pages": [
+            "contributing/how-to/add-a-job",
+            "contributing/how-to/add-a-notification-type",
+            "contributing/how-to/add-a-feature-flag",
+            "contributing/how-to/add-an-mcp-tool",
+            "contributing/how-to/add-a-help-article",
+            "contributing/how-to/add-a-migration",
+            "contributing/how-to/add-an-sse-route",
+            "contributing/how-to/add-an-event"
+          ]
+        },
+        {
+          "title": "Shipping",
+          "pages": [
+            "contributing/testing",
+            "contributing/deploy-and-ci",
+            "contributing/external-contracts",
+            "contributing/other-packages"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,11 +8,14 @@ const m = vi.hoisted(() => ({
     expenseCard: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     expenseCategory: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     expense: { count: vi.fn() },
+    $transaction: vi.fn(),
   },
 }));
-const audit = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/audit", () => ({ logAuditEvent: audit }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import type { ExpenseViewer } from "../access";
 import {
@@ -24,6 +27,7 @@ import {
   updateCard,
   updateCategory,
 } from "../cards.server";
+import { emit } from "~/lib/events/emit.server";
 import { ExpenseError } from "../errors";
 
 const viewer = (over: Partial<ExpenseViewer> = {}): ExpenseViewer => ({ userId: "u", isCore: false, isStaff: false, ownedCardIds: [], ...over });
@@ -39,6 +43,7 @@ const code = async (p: Promise<unknown>) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.prisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m.prisma));
   m.prisma.adminMembership.findFirst.mockResolvedValue({ id: "a" });
   m.prisma.expenseCategory.findUnique.mockResolvedValue({ id: "cat" });
   m.prisma.user.count.mockImplementation(async (q: { where: { id: { in: string[] } } }) => q.where.id.in.length);
@@ -212,50 +217,88 @@ describe("listCards", () => {
   });
 });
 
-describe("audit trail", () => {
-  const last = () => audit.mock.calls.at(-1)![0];
+describe("events", () => {
+  const actor = { kind: "member", userId: "u" };
 
-  it("records card create, including who holds it", async () => {
+  it("emits card created with who holds it, keeping the digits for audit only", async () => {
     m.prisma.expenseCard.create.mockResolvedValue({ id: "c1", nickname: "Visa", last4: "1234", ownerId: "o", holderIds: ["a"], holderGroupIds: ["g1"] });
     await createCard(core, { nickname: "Visa", last4: "1234", ownerId: "o", holderIds: ["a"], holderGroupIds: ["g1"] });
-    expect(last()).toMatchObject({
-      action: "expense.card.create",
-      userId: "u",
-      targetId: "c1",
-      metadata: { ownerId: "o", holderIds: ["a"], holderGroupIds: ["g1"], last4: "1234" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m.prisma, {
+      type: "expense.card.created",
+      entityId: "c1",
+      actor,
+      data: { ownerId: "o", holderIds: ["a"], holderGroupIds: ["g1"] },
+      auditMetadata: { nickname: "Visa", last4: "1234" },
     });
   });
 
-  it("records card update and holder changes", async () => {
+  it("emits card updated with the fields and holders", async () => {
     m.prisma.expenseCard.update.mockResolvedValue({ id: "c1", ownerId: "o", holderIds: ["a", "b"], holderGroupIds: [] });
     await updateCard(core, "c1", { holderIds: ["a", "b"] });
-    expect(last()).toMatchObject({ action: "expense.card.update", targetId: "c1", metadata: { fields: ["holderIds"], holderIds: ["a", "b"] } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m.prisma, {
+      type: "expense.card.updated",
+      entityId: "c1",
+      actor,
+      data: { fields: ["holderIds"], ownerId: "o", holderIds: ["a", "b"], holderGroupIds: [] },
+    });
   });
 
-  it("records card archive only when it happens", async () => {
+  it("emits card archived only when it happens", async () => {
     m.prisma.expense.count.mockResolvedValue(2);
     await archiveCard(core, "c1");
-    expect(audit).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
     m.prisma.expenseCard.updateMany.mockResolvedValue({ count: 1 });
     await archiveCard(core, "c1", { confirm: true });
-    expect(last()).toMatchObject({ action: "expense.card.archive", targetId: "c1", metadata: { submittedCount: 2 } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m.prisma, {
+      type: "expense.card.archived",
+      entityId: "c1",
+      actor,
+      data: { submittedCount: 2 },
+    });
   });
 
-  it("records category create, update and archive", async () => {
+  it("emits nothing when archiving a card that does not exist", async () => {
+    m.prisma.expense.count.mockResolvedValue(0);
+    m.prisma.expenseCard.updateMany.mockResolvedValue({ count: 0 });
+    m.prisma.expenseCard.findUnique.mockResolvedValue(null);
+    expect(await code(archiveCard(core, "nope"))).toBe("not_found");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits category created, updated and archived", async () => {
     m.prisma.expenseCategory.create.mockResolvedValue({ id: "k1" });
     await createCategory(core, { label: "Misc" });
-    expect(last()).toMatchObject({ action: "expense.category.create", targetId: "k1", metadata: { label: "Misc" } });
+    expect(emit).toHaveBeenLastCalledWith(m.prisma, {
+      type: "expense.category.created",
+      entityId: "k1",
+      actor,
+      data: {},
+      auditMetadata: { label: "Misc", chartString: null },
+    });
     m.prisma.expenseCategory.update.mockResolvedValue({ id: "k1" });
     await updateCategory(core, "k1", { label: "Other" });
-    expect(last()).toMatchObject({ action: "expense.category.update", targetId: "k1", metadata: { fields: ["label"] } });
+    expect(emit).toHaveBeenLastCalledWith(m.prisma, { type: "expense.category.updated", entityId: "k1", actor, data: { fields: ["label"] } });
     m.prisma.expenseCategory.updateMany.mockResolvedValue({ count: 1 });
     await archiveCategory(core, "k1");
-    expect(last()).toMatchObject({ action: "expense.category.archive", targetId: "k1" });
+    expect(emit).toHaveBeenLastCalledWith(m.prisma, { type: "expense.category.archived", entityId: "k1", actor, data: {} });
   });
 
-  it("writes nothing for a refused change", async () => {
+  it("emits nothing when the category was already archived", async () => {
+    m.prisma.expenseCategory.updateMany.mockResolvedValue({ count: 0 });
+    expect(await archiveCategory(core, "k1")).toEqual({ archived: false });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing for a refused change", async () => {
     await code(createCard(viewer(), { nickname: "X", last4: "1234", ownerId: "o" }));
     await code(createCategory(viewer(), { label: "X" }));
-    expect(audit).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
+
+  it("emits nothing when the write throws", async () => {
+    m.prisma.expenseCard.update.mockRejectedValue(Object.assign(new Error("gone"), { code: "P2025" }));
+    expect(await code(updateCard(core, "c1", { nickname: "X" }))).toBe("not_found");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
 });

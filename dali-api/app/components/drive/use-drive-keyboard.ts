@@ -5,6 +5,7 @@ import { isInFloatingLayer } from "~/components/ui/floating";
 import { modKey } from "~/lib/shortcuts";
 import { gridStepBlocks, perRowFromTops, type GridBlock } from "~/components/drive/grid-nav";
 import { openRowIdAt, type ColumnLevel } from "~/components/drive/ColumnView";
+import { canDo } from "~/drive/lib/item-can";
 import { isPreviewable, type ViewMode } from "~/components/drive/browser-items";
 import type { RowActions } from "~/components/drive/row-types";
 import type { DriveItemEntry } from "~/components/drive/use-drive-selection";
@@ -61,7 +62,7 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
       return;
     }
     const entry = o.selectedItems.length === 1 ? o.itemIndex.get(o.selectedItems[0].id) : o.focusEntry;
-    if (entry) o.getInternalScopeActions(entry.scopeId).onDelete(entry.item);
+    if (entry && canDo(entry.item, "delete")) o.getInternalScopeActions(entry.scopeId).onDelete(entry.item);
   }
 
   function stepIntoFocus({ openFiles }: { openFiles: boolean }) {
@@ -133,7 +134,9 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
       return;
     }
     if (e.key === "F2") {
-      if (o.focusEntry) o.getInternalScopeActions(o.focusEntry.scopeId).onRename(o.focusEntry.item);
+      if (o.focusEntry && canDo(o.focusEntry.item, "edit")) {
+        o.getInternalScopeActions(o.focusEntry.scopeId).onRename(o.focusEntry.item);
+      }
       return;
     }
     // Before type-ahead, which would otherwise swallow the space.

@@ -13,6 +13,7 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { matchesTypeFilter } from "~/components/drive/type-filter";
 import { categorize } from "~/lib/file-type";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
+import { isVirtualSpace } from "~/drive/lib/drive-spaces";
 import { locationOf, type ItemLocation } from "~/components/drive/location";
 import type { DriveBrowserProps } from "./DriveBrowser";
 
@@ -21,6 +22,12 @@ export type SortKey = "name" | "modified" | "size" | "shared";
 export type SortDir = "asc" | "desc";
 
 export type ViewMode = "columns" | "list" | "grid";
+
+export function restoredViewMode(saved: string | null, narrow: boolean, listFirst = false): ViewMode {
+  if (listFirst) return saved === "grid" ? "grid" : "list";
+  if (saved === "columns" || saved === "list" || saved === "grid") return saved;
+  return narrow ? "list" : "columns";
+}
 
 /** Where the browser is pointed: a drive, and a folder inside it. */
 export type DriveLocation = { scopeId: string | null; folderId: string | null };
@@ -46,18 +53,11 @@ export function kindLabel(item: DriveItem): string {
   }
 }
 
-// Quick Look only has something to show for uploaded images and PDFs. Docs,
-// forms, folders and the managed kinds have no inline representation — they open
-// in their editor — so the preview affordance is hidden for them rather than
-// offering a button that just says "no preview."
+/** Quick Look shows uploaded images and PDFs, judged by the stored content type and not the title. */
 export function isPreviewable(item: DriveItem): boolean {
   if (item.type !== "file") return false;
-  // Drive items carry no content type and their href is the file *page* (not an
-  // inline media URL), so Quick Look renders only what an <img>/<iframe> can
-  // load from that surface: images and PDFs. Classification is shared; the
-  // narrowing to image+pdf is this surface's constraint, not the taxonomy's.
-  const cat = categorize({ fileName: item.title || "" });
-  return cat === "image" || cat === "pdf";
+  const kind = categorize({ fileName: "", contentType: item.contentType });
+  return kind === "image" || kind === "pdf";
 }
 
 export function formatSize(bytes?: number | null): string {
@@ -94,7 +94,39 @@ export function sortItems(items: DriveItem[], key: SortKey, dir: SortDir): Drive
   return [...folders, ...rest];
 }
 
-export type SearchHit = { scope: DriveTreeScope; item: DriveItem; path: string; location: ItemLocation };
+export type SearchHit = { scope: DriveTreeScope; item: DriveItem; path: string; location: ItemLocation; snippet?: string };
+
+/** The drive an item belongs to, found once per id: a real drive wins over the Favorites and Shared with me spaces, which only list copies. */
+export function homeScopes(scopes: DriveTreeScope[]): Map<string, { scope: DriveTreeScope; item: DriveItem }> {
+  const home = new Map<string, { scope: DriveTreeScope; item: DriveItem }>();
+  for (const virtual of [false, true]) {
+    for (const scope of scopes) {
+      if (isVirtualSpace(scope.id) !== virtual) continue;
+      for (const item of scope.items) if (!home.has(item.id)) home.set(item.id, { scope, item });
+    }
+  }
+  return home;
+}
+
+/** Notebook tabs are pages inside a notebook, and project and course rows are drawn by the app: neither is something to find. */
+function searchable(item: DriveItem, home: Map<string, { item: DriveItem }>): boolean {
+  if (item.type === "folder" && item.system) return false;
+  const parent = item.parentFolderId ? home.get(item.parentFolderId)?.item : undefined;
+  return !(parent && parent.type === "doc" && parent.isNotebook);
+}
+
+/** 0 is a title equal to the query, then a title that starts with it, then a word that does, then any substring. */
+export function titleMatchRank(title: string, needle: string): number {
+  const t = title.toLowerCase();
+  if (t === needle) return 0;
+  if (t.startsWith(needle)) return 1;
+  return new RegExp(`(^|[^\\p{L}\\p{N}])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").test(t) ? 2 : 3;
+}
+
+function hitFor(scope: DriveTreeScope, item: DriveItem, snippet?: string): SearchHit {
+  const location = locationOf(scope, item.parentFolderId);
+  return { scope, item, path: location.path, location, ...(snippet ? { snippet } : {}) };
+}
 
 export function searchAll(
   scopes: DriveTreeScope[],
@@ -106,17 +138,42 @@ export function searchAll(
   // Tags alone are a valid query: "everything tagged X, anywhere in the Drive"
   // is the thing the old documents hub could answer and the tree can't.
   if (!needle && !tagFilter) return [];
-  const hits: SearchHit[] = [];
-  for (const scope of scopes) {
-    for (const item of scope.items) {
-      if (!matchesTypeFilter(item, typeFilter)) continue;
-      if (needle && !(item.title || "").toLowerCase().includes(needle)) continue;
-      if (tagFilter && !tagFilter(item)) continue;
-      const location = locationOf(scope, item.parentFolderId);
-      hits.push({ scope, item, path: location.path, location });
-    }
+  const home = homeScopes(scopes);
+  const ranked: Array<{ hit: SearchHit; rank: number }> = [];
+  for (const { scope, item } of home.values()) {
+    if (!searchable(item, home) || !matchesTypeFilter(item, typeFilter)) continue;
+    const title = item.title || "";
+    if (needle && !title.toLowerCase().includes(needle)) continue;
+    if (tagFilter && !tagFilter(item)) continue;
+    ranked.push({ hit: hitFor(scope, item), rank: needle ? titleMatchRank(title, needle) : 0 });
   }
-  return hits.sort((a, b) => (a.item.title || "").localeCompare(b.item.title || ""));
+  return ranked
+    .sort((a, b) => a.rank - b.rank || ms(b.hit.item.updatedAt) - ms(a.hit.item.updatedAt) || (a.hit.item.title || "").localeCompare(b.hit.item.title || ""))
+    .map((r) => r.hit);
+}
+
+export type ContentHit = { id: string; snippet: string; scopeId?: string };
+
+/** Body matches from the server index, after the title matches: only items already in the loaded drives, once each, each with its snippet. */
+export function withContentHits(
+  titleHits: SearchHit[],
+  contentHits: ContentHit[],
+  scopes: DriveTreeScope[],
+  typeFilter: DriveBrowserProps["typeFilter"],
+  tagFilter?: (item: DriveItem) => boolean,
+): SearchHit[] {
+  if (contentHits.length === 0) return titleHits;
+  const home = homeScopes(scopes);
+  const seen = new Set(titleHits.map((h) => h.item.id));
+  const extra: SearchHit[] = [];
+  for (const { id, snippet } of contentHits) {
+    const entry = home.get(id);
+    if (!entry || seen.has(id) || !searchable(entry.item, home)) continue;
+    if (!matchesTypeFilter(entry.item, typeFilter) || (tagFilter && !tagFilter(entry.item))) continue;
+    seen.add(id);
+    extra.push(hitFor(entry.scope, entry.item, snippet));
+  }
+  return [...titleHits, ...extra];
 }
 
 export function folderDescendants(items: DriveItem[], folderId: string): Set<string> {

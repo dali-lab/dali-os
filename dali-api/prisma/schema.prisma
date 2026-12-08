@@ -21,6 +21,11 @@ enum MembershipStatus {
 model User {
   // unique identifier
   id String @id @default(cuid())
+  // A non-person identity backing a ServiceAccount: no sign-in, hidden from people lists.
+  isService Boolean @default(false)
+  apiKeys ApiKey[]
+  serviceAccount ServiceAccount?
+  webhookSubscriptions WebhookSubscription[]
   bookingLinks BookingLink[]
   bookingsAsGuest Booking[] @relation("BookingGuest")
   slidePresentations SlidePresentation[]
@@ -169,6 +174,7 @@ model User {
   // Set when an alumnus finishes the first-login profile flow (alumni-onboarding).
   alumniOnboardedAt   DateTime?
   alumniOnboardingStep String?
+  alumniConfirmedFields String[] @default([])
   linkedinUrl         String?
   // The member's current resume (PDF). Private: the member and admins only,
   // served through /api/members/:id/resume, never api/upload/url.
@@ -327,6 +333,9 @@ model User {
   educationNoteInternalAuthor EducationStudentNote[]    @relation("EduNoteInternalAuthor")
   ceCredits                   CECredit[]                @relation("CECreditUser")
   ceCreditsGranted            CECredit[]                @relation("CECreditGrantor")
+  ceReflections               CEReflection[]            @relation("CEReflectionUser")
+  ceTermOverrides             CETermOverride[]          @relation("CETermOverrideUser")
+  ceTermOverridesSet          CETermOverride[]          @relation("CETermOverrideSetBy")
   educationCertificatesIssued EducationCertificate[]    @relation("EducationCertificateIssuer")
   educationFormBindingsSet    EducationFormBinding[]    @relation("EducationFormBindingUpdater")
   educationOfferingsClosedOut EducationOffering[]       @relation("EducationOfferingClosedOutBy")
@@ -486,7 +495,7 @@ model WorkExperience {
   location    String?
   workMode    WorkMode?
   // First of the month, UTC. A null endDate is a current job.
-  startDate   DateTime
+  startDate   DateTime?
   endDate     DateTime?
 
   @@index([userId, startDate])
@@ -503,9 +512,7 @@ enum CoffeeChatKind {
   ResumeReview
 }
 
-// An anonymous coffee chat invite sent from someone's profile. The recipient
-// is never shown the sender unless they accept — every read of senderId must
-// go through app/members/lib/coffee-chat.server.ts, which enforces that.
+// A coffee chat or resume review request sent from someone's profile.
 model CoffeeChatInvite {
   id        String   @id @default(cuid())
   createdAt DateTime @default(now())
@@ -516,10 +523,10 @@ model CoffeeChatInvite {
   recipientId String
   recipient   User   @relation("CoffeeChatRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
 
-  // A resume review request rides the same anonymous invite flow.
-  kind        CoffeeChatKind   @default(CoffeeChat)
-  status      CoffeeChatStatus @default(Pending)
-  respondedAt DateTime?
+  kind          CoffeeChatKind   @default(CoffeeChat)
+  status        CoffeeChatStatus @default(Pending)
+  respondedAt   DateTime?
+  declineReason String?
 
   @@index([senderId, recipientId])
   @@index([recipientId])
@@ -1675,6 +1682,8 @@ model FeedbackPost {
   screenshotKey String?
   // The page the author was on when they opened the composer.
   pagePath      String?
+  // Written by an alum: alumni see only these, members and Core see both.
+  alumni        Boolean  @default(false)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -1683,6 +1692,7 @@ model FeedbackPost {
   comments  FeedbackComment[]
 
   @@index([createdAt])
+  @@index([alumni, createdAt])
 }
 
 // Same toggle semantics as DocCommentReaction: one row per (post, user, emoji).
@@ -3736,6 +3746,8 @@ model Term {
   intentToWork          IntentToWork[]
   projectDomainScopes   ProjectDomainScope[]
   ceCredits             CECredit[]
+  ceReflections         CEReflection[]
+  ceTermOverrides       CETermOverride[]
   payPeriods            PayPeriod[]
   budgetEntries         BudgetEntry[]
   budgetNotes           BudgetNote[]
@@ -4144,6 +4156,7 @@ enum AssignmentType {
 // ─── Project workspace ───────────────────────────────────────────────────────
 
 model Project {
+  serviceAccounts ServiceAccount[]
   id            String  @id @default(cuid())
   expenses      Expense[]
   name          String
@@ -4262,8 +4275,11 @@ model Project {
   flyAppNames      String[] @default([])
   neonOrgId        String? // Neon org id (org-<name>-<digits>), passed as ?org_id=
   neonProjectIds   String[] @default([])
+  // The project's group in the lab's Vaultwarden org (one shared org, env).
+  vaultwardenGroupId String?
   flyReadTokenEnc  String? // read-only Fly token (drives the sweep), encrypted
   flyWriteTokenEnc String? // write Fly token (gates console actions), encrypted
+  flyWholeOrg      Boolean @default(false) // every app in flyOrgSlug belongs here; flyAppNames is ignored
   infraEnabled     Boolean @default(true) // off keeps config but skips the sweep
 
   // Private projects are excluded from every `projects:*` form reference
@@ -5057,6 +5073,7 @@ model EducationSession {
   attendances     EducationAttendance[]
   assignments     EducationAssignment[]
   ceCredits       CECredit[]
+  ceReflections   CEReflection[]
   formSubmissions FormSubmission[]
 
   @@index([offeringId, sequence])
@@ -5326,6 +5343,51 @@ model CECredit {
   @@unique([userId, sessionId])
   @@index([termId])
   @@index([userId, termId])
+}
+
+// One reflection per member per term. sessionId is the Workshop or Miniseries
+// session it's about; null when the member's credit was granted by an admin.
+model CEReflection {
+  id        String   @id @default(cuid())
+  userId    String
+  termId    String
+  sessionId String?
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user    User              @relation("CEReflectionUser", fields: [userId], references: [id], onDelete: Cascade)
+  term    Term              @relation(fields: [termId], references: [id])
+  session EducationSession? @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, termId])
+  @@index([termId])
+  @@index([sessionId])
+}
+
+enum CECompletion {
+  Complete
+  NotComplete
+}
+
+// Core's per-term call on a member's CE. completion null = Automatic (worked
+// out from attendance and the reflection).
+model CETermOverride {
+  id         String        @id @default(cuid())
+  userId     String
+  termId     String
+  completion CECompletion?
+  note       String?
+  setById    String
+  createdAt  DateTime      @default(now())
+  updatedAt  DateTime      @updatedAt
+
+  user  User @relation("CETermOverrideUser", fields: [userId], references: [id], onDelete: Cascade)
+  term  Term @relation(fields: [termId], references: [id])
+  setBy User @relation("CETermOverrideSetBy", fields: [setById], references: [id])
+
+  @@unique([userId, termId])
+  @@index([termId])
 }
 
 // Completion certificate. Pure derived data (name, offering, term, dates) —
@@ -6300,6 +6362,9 @@ enum LinkAccess {
   // Any signed-in partner account with a current org membership.
   Partners
   Public
+  // Take the general access of the nearest folder above that sets one, or the
+  // space default. Only items created inside a folder start here.
+  Inherit
 }
 
 enum LabListingState {
@@ -6317,6 +6382,9 @@ enum WorkspaceType {
   // Unlike the other three, most of these are private to one person; see
   // Page.profileVisible and the PageShare list for how they're opened up.
   Member
+  // Core's own drive: the Core root folder and everything under it, Hiring
+  // included. workspaceId is null.
+  Core
 }
 
 enum PageKind {
@@ -6639,6 +6707,37 @@ enum ActivityScoring {
 // an env secret (INFRA_NEON_API_KEY). The tables below cache swept inventory /
 // usage and hold members' change requests, keyed by Project id (plain string,
 // AuditLog-style — no FK, so a project delete won't cascade; the sweep prunes).
+
+// One Fly org token per org slug, AES-256-GCM encrypted like the project
+// tokens. Preferred over a project's own tokens for every project in the org.
+model InfraFlyOrgToken {
+  orgSlug     String   @id
+  tokenEnc    String
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// One infrastructure setup attempt for a project. Steps and the resources the
+// run created live in JSON so "Remove what setup created" can list them by name.
+// Never holds tokens or connection strings.
+model InfraSetupRun {
+  id              String    @id @default(cuid())
+  projectId       String
+  startedById     String?
+  status          String // "running" | "failed" | "cancelled" | "finished"
+  cancelRequested Boolean   @default(false)
+  options         Json
+  steps           Json
+  resources       Json      @default("[]")
+  leaseUntil      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  finishedAt      DateTime?
+
+  @@index([projectId, createdAt])
+  @@index([status, updatedAt])
+}
 
 // One row per (project, provider) sweep — the latest wins for the current-state
 // render; older rows are a raw audit trail. Payload is the normalized inventory
@@ -8123,7 +8222,7 @@ enum BlogVisibility {
 }
 
 // A member-written post on the /stories front page. Internal posts stay in
-// the app; Public ones are also served to dali.website (api/public/blogs).
+// the app; Public ones are also served to dali.website (api/v1/public/blogs).
 // The body is the collab room `blogPost:{id}:body`, synced back to contentJson
 // (see COLLAB_SOURCES) along with the excerpt and cover derived from it.
 model BlogPost {
@@ -8883,4 +8982,133 @@ model Booking {
   @@index([status, heldUntil])
   @@index([scheduledMeetingId])
   @@index([guestUserId])
+}
+
+enum EventActorKind {
+  member
+  service
+  system
+}
+
+// Durable record of a committed change, written in the change's transaction
+// by emit() (app/lib/events). position comes from event_position_seq at dispatch.
+model Event {
+  id           String         @id @default(cuid())
+  type         String
+  entityType   String
+  entityId     String
+  actorId      String?
+  actorKind    EventActorKind
+  data         Json           @default("{}")
+  occurredAt   DateTime       @default(dbgenerated("clock_timestamp()"))
+  position     BigInt?        @unique
+  dispatchedAt DateTime?
+  webhookDeliveries WebhookDelivery[]
+
+  @@index([dispatchedAt, occurredAt])
+  @@index([entityType, entityId])
+  @@index([type, position])
+}
+
+enum ServiceAccountPolicy {
+  member_read
+  public_site
+  project
+}
+
+enum WebhookDeliveryStatus {
+  pending
+  delivered
+  failed
+  gave_up
+}
+
+// A non-person identity owned by a responsible member; backed by a User row with isService = true.
+model ServiceAccount {
+  id                String               @id @default(cuid())
+  userId            String               @unique
+  name              String
+  description       String
+  responsibleUserId String
+  policy            ServiceAccountPolicy
+  projectId         String?
+  createdById       String
+  createdAt         DateTime             @default(now())
+  disabledAt        DateTime?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project              Project?              @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  apiKeys              ApiKey[]
+  webhookSubscriptions WebhookSubscription[]
+
+  @@index([responsibleUserId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model ApiKey {
+  id               String    @id @default(cuid())
+  name             String
+  prefix           String
+  hash             String    @unique
+  scopes           String[]
+  userId           String?
+  serviceAccountId String?
+  createdById      String
+  createdAt        DateTime  @default(now())
+  expiresAt        DateTime?
+  lastUsedAt       DateTime?
+  lastUsedIp       String?
+  revokedAt        DateTime?
+  expiryRemindedAt DateTime?
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+// Exactly one of userId / serviceAccountId is set (check constraint in the migration).
+model WebhookSubscription {
+  id                  String    @id @default(cuid())
+  name                String
+  url                 String
+  eventTypes          String[]
+  secretEnc           String
+  userId              String?
+  serviceAccountId    String?
+  createdById         String
+  createdAt           DateTime  @default(now())
+  disabledAt          DateTime?
+  disabledReason      String?
+  consecutiveFailures Int       @default(0)
+
+  user           User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  serviceAccount ServiceAccount? @relation(fields: [serviceAccountId], references: [id], onDelete: Cascade)
+  deliveries     WebhookDelivery[]
+
+  @@index([userId])
+  @@index([serviceAccountId])
+}
+
+model WebhookDelivery {
+  id             String                @id @default(cuid())
+  subscriptionId String
+  eventId        String
+  status         WebhookDeliveryStatus @default(pending)
+  attempts       Int                   @default(0)
+  nextAttemptAt  DateTime
+  lastStatusCode Int?
+  lastError      String?
+  durationMs     Int?
+  deliveredAt    DateTime?
+  createdAt      DateTime              @default(now())
+
+  subscription WebhookSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  event        Event               @relation(fields: [eventId], references: [id])
+
+  @@unique([subscriptionId, eventId])
+  @@index([status, nextAttemptAt])
+  @@index([eventId])
+  @@index([createdAt])
 }

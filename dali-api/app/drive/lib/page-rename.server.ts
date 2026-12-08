@@ -1,8 +1,7 @@
 import { HttpError } from "~/lib/http-error";
 import type { PageKind, WorkspaceType } from "~/generated/prisma/client";
-import { getPageAccess } from "~/lib/pageAccess.server";
-import { canEditProject } from "~/lib/project-access.server";
-import { findNameConflict } from "~/drive/lib/page-names.server";
+import { pageCapabilities } from "~/drive/lib/item-access.server";
+import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 
 export type RenamablePage = {
@@ -21,7 +20,7 @@ export class PageRenameError extends HttpError {
 }
 
 export function isRenamableWorkspace(page: Pick<RenamablePage, "workspaceType" | "workspaceId">): boolean {
-  if (page.workspaceType === "Lab") return true;
+  if (page.workspaceType === "Lab" || page.workspaceType === "Core") return !page.workspaceId;
   if (page.workspaceType === "Project" || page.workspaceType === "EducationOffering" || page.workspaceType === "Member") {
     return !!page.workspaceId;
   }
@@ -34,9 +33,7 @@ export async function canEditPageMetadata(
   request?: Request,
 ): Promise<boolean> {
   if (!isRenamableWorkspace(page)) return false;
-  if (page.workspaceType === "Project") return canEditProject(actorId, page.workspaceId!, request);
-  if (page.workspaceType === "Member" && page.workspaceId === actorId) return true;
-  return (await getPageAccess(actorId, page.id, request)).canEdit;
+  return (await pageCapabilities(actorId, page, request)).edit;
 }
 
 export async function resolveRenameTitle(
@@ -47,7 +44,8 @@ export async function resolveRenameTitle(
 ): Promise<string> {
   const title = rawTitle.trim();
   if (!title) throw new PageRenameError("Title is required", 400);
-  const conflict = await findNameConflict({
+  if (page.kind === "Notebook") await loadManageableNotebook(page.id, actorId, request);
+  return uniqueTitle({
     workspaceType: page.workspaceType,
     workspaceId: page.workspaceId,
     parentPageId: page.parentPageId,
@@ -55,7 +53,4 @@ export async function resolveRenameTitle(
     title,
     excludeId: page.id,
   });
-  if (conflict) throw new PageRenameError(conflict, 409);
-  if (page.kind === "Notebook") await loadManageableNotebook(page.id, actorId, request);
-  return title;
 }

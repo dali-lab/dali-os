@@ -23,17 +23,22 @@ beforeEach(() => {
   requireAuth.mockResolvedValue({ ok: true, user });
   isNonMember.mockResolvedValue(false);
   redirectPartnerToPortal.mockResolvedValue(null);
-  getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isCore: false });
+  getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isCore: false, isAlumni: false });
 });
 
 describe("requireFeedbackViewer", () => {
   it("lets a lab member in", async () => {
-    expect(await requireFeedbackViewer(request)).toEqual({ user, core: false });
+    expect(await requireFeedbackViewer(request)).toEqual({ user, core: false, alumni: false });
+  });
+
+  it("lets an alum in and marks them as one", async () => {
+    getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isCore: false, isAlumni: true });
+    expect(await requireFeedbackViewer(request)).toEqual({ user, core: false, alumni: true });
   });
 
   it("flags Core members", async () => {
-    getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true });
-    expect(await requireFeedbackViewer(request)).toEqual({ user, core: true });
+    getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true, isAlumni: false });
+    expect(await requireFeedbackViewer(request)).toEqual({ user, core: true, alumni: false });
   });
 
   it("404s a signed-in user who is neither a lab member nor Core", async () => {

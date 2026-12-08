@@ -26,6 +26,7 @@ import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type NotebookTab = {
   id: string;
@@ -432,8 +433,10 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
     return <p className="min-w-0 flex-1 truncate px-2 text-sm font-semibold text-foreground">{notebook.title}</p>;
   }
   return (
-    <input
+    <TextInput
+      variant="quiet"
       aria-label="Notebook title"
+      className="min-w-0 flex-1 cursor-text truncate px-2 py-1 text-sm font-semibold text-foreground"
       value={draft}
       maxLength={200}
       onChange={(e) => setDraft(e.target.value)}
@@ -446,7 +449,6 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
           requestAnimationFrame(() => el.blur());
         }
       }}
-      className="min-w-0 flex-1 cursor-text truncate rounded-os-item bg-transparent px-2 py-1 text-sm font-semibold text-foreground outline-none transition-colors hover:bg-os-container/60 focus:bg-os-container"
     />
   );
 }
@@ -523,7 +525,7 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
             aria-label={`Options for ${tab.label}`}
             className={cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
-              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0",
+              current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
             <EllipsisVertical className="h-4 w-4" aria-hidden />

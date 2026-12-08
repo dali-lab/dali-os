@@ -1,9 +1,10 @@
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany, memberActor, SYSTEM, withEvents, type EventTx } from "~/lib/events/emit.server";
+import { createPage } from "~/drive/lib/page-create.server";
 import { MAX_PAGE_DEPTH } from "~/lib/pages.server";
-import { ensureRoot, rootKeyFor, type RootKey } from "~/drive/lib/drive-roots.server";
-import { CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
+import { ensureHiringFolder, ensureRoot, rootKeyFor, type RootKey } from "~/drive/lib/drive-roots.server";
+import { CLEARED_FOLDER_TYPE, isHiringFolder } from "~/drive/lib/drive-roots";
 import {
   CORE_PROCESS_ID,
   HIRING_PROCESS_ID,
@@ -76,7 +77,6 @@ export function projectSlot(projectId: string, folderType: ReceiverFolderType = 
 
 const ROOT_KEY_FOR_PROCESS: Partial<Record<ProcessType, RootKey>> = {
   Core: "core",
-  HiringCycle: "hiring",
   Mentorship: "mentorship",
 };
 
@@ -148,6 +148,7 @@ export async function findReceiver(slot: ReceiverSlot): Promise<string | null> {
 function chainIsUnderRoot(chain: ChainPage[], slot: Pick<ReceiverSlot, "processType" | "processId">): boolean {
   const [folder, ...ancestors] = chain;
   if (!folder) return false;
+  if (slot.processType === "HiringCycle") return ancestors.some(isHiringFolder);
   const rootKey = ROOT_KEY_FOR_PROCESS[slot.processType];
   if (rootKey) {
     return ancestors.some((a) => a.folderType === "Root" && rootKeyFor(a) === rootKey);
@@ -210,9 +211,8 @@ export async function setReceiver(slot: ReceiverSlot, folderId: string, actorId:
     throw new ReceiverError("A receiver has to live inside the folder tree it files for");
   }
 
-  let previousId: string | null = null;
   try {
-    previousId = await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       const previous = await tx.page.findFirst({
         where: {
           processType: slot.processType,
@@ -228,12 +228,13 @@ export async function setReceiver(slot: ReceiverSlot, folderId: string, actorId:
           where: { id: previous.id },
           data: CLEARED_FOLDER_TYPE,
         });
+        await emitReceiverChange(tx, previous.id, actorId, "clear", slot);
       }
       await tx.page.update({
         where: { id: folderId },
         data: { folderType: slot.folderType, processType: slot.processType, processId: slot.processId },
       });
-      return previous?.id ?? null;
+      await emitReceiverChange(tx, folderId, actorId, "set", slot, { previousFolderId: previous?.id ?? null });
     });
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
@@ -245,33 +246,37 @@ export async function setReceiver(slot: ReceiverSlot, folderId: string, actorId:
       409,
     );
   }
+}
 
-  await logAuditEvent({
-    action: "page.receiver",
-    userId: actorId,
-    targetId: folderId,
-    metadata: { op: "set", ...slot, previousFolderId: previousId },
+async function emitReceiverChange(
+  tx: EventTx,
+  folderId: string,
+  actorId: string | null,
+  op: "set" | "clear",
+  slot: Pick<ReceiverSlot, "processType" | "processId" | "folderType">,
+  auditMetadata?: Record<string, string | null>,
+): Promise<void> {
+  await emit(tx, {
+    type: "document.receiver_changed",
+    entityId: folderId,
+    actor: actorId ? memberActor(actorId) : SYSTEM,
+    data: { op, processType: slot.processType, processId: slot.processId, folderType: slot.folderType },
+    auditMetadata,
   });
 }
 
 export async function clearReceiver(slot: ReceiverSlot, actorId: string): Promise<string | null> {
   const current = await findReceiver(slot);
   if (!current) return null;
-  await prisma.page.update({
-    where: { id: current },
-    data: CLEARED_FOLDER_TYPE,
-  });
-  await logAuditEvent({
-    action: "page.receiver",
-    userId: actorId,
-    targetId: current,
-    metadata: { op: "clear", ...slot },
+  await withEvents(async (tx) => {
+    await tx.page.update({ where: { id: current }, data: CLEARED_FOLDER_TYPE });
+    await emitReceiverChange(tx, current, actorId, "clear", slot);
   });
   return current;
 }
 
 /** Called after a move: a receiver that left the tree it files for goes back to being a plain folder. */
-export async function clearTypeIfLeavingRoot(pageIds: string[]): Promise<string[]> {
+export async function clearTypeIfLeavingRoot(pageIds: string[], actorId: string | null = null): Promise<string[]> {
   if (pageIds.length === 0) return [];
   const typed = await prisma.page.findMany({
     where: {
@@ -282,22 +287,33 @@ export async function clearTypeIfLeavingRoot(pageIds: string[]): Promise<string[
       NOT: { folderType: "Root" },
       processType: { not: null },
     },
-    select: { id: true, processType: true, processId: true },
+    select: { id: true, processType: true, processId: true, folderType: true },
   });
-  const leaving: string[] = [];
+  const leaving: typeof typed = [];
   for (const folder of typed) {
     if (!folder.processType || !folder.processId) continue;
     if (!(await isUnderRoot(folder.id, { processType: folder.processType, processId: folder.processId }))) {
-      leaving.push(folder.id);
+      leaving.push(folder);
     }
   }
   if (leaving.length > 0) {
-    await prisma.page.updateMany({
-      where: { id: { in: leaving } },
-      data: CLEARED_FOLDER_TYPE,
+    await withEvents(async (tx) => {
+      await tx.page.updateMany({
+        where: { id: { in: leaving.map((f) => f.id) } },
+        data: CLEARED_FOLDER_TYPE,
+      });
+      await emitMany(
+        tx,
+        leaving.map((f) => ({
+          type: "document.receiver_changed" as const,
+          entityId: f.id,
+          actor: actorId ? memberActor(actorId) : SYSTEM,
+          data: { op: "clear" as const, processType: f.processType, processId: f.processId, folderType: f.folderType },
+        })),
+      );
     });
   }
-  return leaving;
+  return leaving.map((f) => f.id);
 }
 
 export async function resolveFilingFolder(
@@ -309,6 +325,7 @@ export async function resolveFilingFolder(
   if (slot.processType === "Project" && slot.folderType === "Meetings") {
     return { folderId: await ensureProjectMeetingsReceiver(slot.processId, actorId), viaReceiver: true };
   }
+  if (slot.processType === "HiringCycle") return { folderId: await ensureHiringFolder(actorId), viaReceiver: false };
   const rootKey = ROOT_KEY_FOR_PROCESS[slot.processType];
   if (!rootKey) return { folderId: null, viaReceiver: false };
   return { folderId: await ensureRoot(rootKey, actorId), viaReceiver: false };
@@ -322,7 +339,7 @@ const PROJECT_MEETINGS_TITLE = "Meetings";
  *  Meetings is adopted rather than duplicated. */
 async function ensureProjectMeetingsReceiver(projectId: string, createdById: string): Promise<string> {
   const slot = projectSlot(projectId);
-  return prisma.$transaction(async (tx) => {
+  return withEvents(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
     const marked = await tx.page.findFirst({
       where: { processType: slot.processType, processId: slot.processId, folderType: slot.folderType, archivedAt: null },
@@ -351,19 +368,22 @@ async function ensureProjectMeetingsReceiver(projectId: string, createdById: str
       orderBy: { position: "desc" },
       select: { position: true },
     });
-    const folder = await tx.page.create({
-      data: {
-        workspaceType: "Project",
-        workspaceId: projectId,
-        parentPageId: null,
-        title: PROJECT_MEETINGS_TITLE,
-        kind: "Folder",
-        position: last ? last.position + 1 : 0,
-        createdById,
-        ...mark,
+    const folder = await createPage(
+      {
+        data: {
+          workspaceType: "Project",
+          workspaceId: projectId,
+          parentPageId: null,
+          title: PROJECT_MEETINGS_TITLE,
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          ...mark,
+        },
+        actor: SYSTEM,
       },
-      select: { id: true },
-    });
+      tx,
+    );
     return folder.id;
   });
 }

@@ -3,6 +3,13 @@
 // two routes stay byte-for-byte equivalent except for which user id they
 // resolve.
 
+import { myCeStatus } from "~/education/lib/ce-credits.server";
+import {
+  createWorkExperience,
+  deleteWorkExperience,
+  importWorkExperiences,
+  updateWorkExperience,
+} from "~/members/lib/work-experience-writes.server";
 import {
   updateProfileFields,
   ProfileConflictError,
@@ -57,7 +64,8 @@ import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
-import { hasOutgoingCoffeeChat, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import { loadRequestsBetween, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
+import type { RequestsBetween } from "~/members/lib/coffee-chat";
 import {
   dateToMonth,
   parseWorkExperience,
@@ -72,6 +80,16 @@ import {
 } from "~/mentorship/lib/visibility";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
+import {
+  loadRolesView,
+  saveOverallRoles,
+  setLegacyRole,
+  unsetLegacyRole,
+  type RolesView,
+} from "~/members/lib/legacy-roles.server";
+import { BadRequestError } from "~/lib/http-error";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
+import { parseJsonList as parseRoleIds } from "~/members/lib/open-to";
 
 export type ProfileMember = {
   id: string;
@@ -142,6 +160,8 @@ export type ProfilePageData = {
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
   isAlumni: boolean;
+  /** The alum's own roles on Legacy projects, only on their own profile. */
+  rolesView: RolesView | null;
   termCode: string | null;
   /** Every term the member was staffed, newest first. Level editing applies
    *  only to the current term's group. */
@@ -155,10 +175,8 @@ export type ProfilePageData = {
   /** The stored resume; the file key never leaves the server. Null unless the
    *  viewer is the member or an admin. */
   resume: { fileName: string; uploadedAt: string; sizeBytes: number | null } | null;
-  /** The viewer's own anonymous coffee chat invite to this member is out.
-   *  Never reflects invites this member sent. */
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
+  /** Requests between the viewer and this member, in both directions. */
+  requests: RequestsBetween;
   /** Their "I'm open to" toggles; the first two also gate the request buttons. */
   openTo: OpenToChoices & { portfolioReviews: boolean };
   canEdit: boolean;
@@ -178,7 +196,7 @@ export type ProfilePageData = {
   compliance: {
     /** Null when the member isn't staffed this term: the credit is a
      *  requirement of being hired, so there's nothing to be compliant with. */
-    ce: { termCode: string; credits: number; compliant: boolean } | null;
+    ce: { termCode: string; credits: number; compliant: boolean; reflected: boolean } | null;
     agreements: {
       signatureId: string;
       bindingId: string;
@@ -329,6 +347,12 @@ async function loadProjectAssignments(
 
 // Admin is an access grant and "Lab Member" is what everyone on the page is,
 // so neither counts as a hired role.
+const EMPTY_REQUESTS: RequestsBetween = {
+  coffeeChat: { state: "open" },
+  resumeReview: { state: "open" },
+  history: [],
+};
+
 async function loadHiredRoles(targetId: string, term: { id: string } | null) {
   if (!term) return [[], [], [], []] as const;
   return Promise.all([
@@ -370,12 +394,11 @@ async function loadCompliance(
   // line even when staffed.
   const ce =
     term && staffedThisTerm && !isStaff
-      ? await (async () => {
-          const credits = await prisma.cECredit.count({
-            where: { userId: targetId, termId: term.id },
-          });
-          return { termCode: term.code, credits, compliant: credits >= 1 };
-        })()
+      ? await myCeStatus(targetId, term.id).then((row) =>
+          row
+            ? { termCode: term.code, credits: row.credits, compliant: row.compliant, reflected: row.reflection !== null }
+            : null,
+        )
       : null;
   return {
     ce,
@@ -533,7 +556,6 @@ export async function loadProfilePage({
       openToCoffeeChats: true,
       openToResumeReviews: true,
       openToPortfolioReviews: true,
-      openToPartnerReferrals: true,
       openToMentoring: true,
       openToSpeaking: true,
       funFact: true,
@@ -611,8 +633,7 @@ export async function loadProfilePage({
     favoriteIds,
     compliance,
     education,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     mentorshipPanel,
   ] = await Promise.all([
     prisma.domain.findMany({
@@ -637,8 +658,7 @@ export async function loadProfilePage({
     favoritePageIds(viewerId),
     canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId),
-    isSelf ? false : hasOutgoingCoffeeChat(viewerId, targetId, "ResumeReview"),
+    isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
     viewerCanSeeMentorshipPanel ? loadMentorshipPanel(viewerId, targetId) : null,
   ]);
 
@@ -704,7 +724,6 @@ export async function loadProfilePage({
     openToCoffeeChats,
     openToResumeReviews,
     openToPortfolioReviews,
-    openToPartnerReferrals,
     openToMentoring,
     openToSpeaking,
     ...memberFields
@@ -716,7 +735,7 @@ export async function loadProfilePage({
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
-        startMonth: dateToMonth(startDate),
+        startMonth: startDate ? dateToMonth(startDate) : "",
         endMonth: endDate ? dateToMonth(endDate) : null,
       })),
       birthday: member.birthday ? member.birthday.toISOString() : null,
@@ -733,6 +752,7 @@ export async function loadProfilePage({
     roleLabels,
     isStaff: roles.isStaff,
     isAlumni: roles.isAlumni,
+    rolesView: isSelf && roles.isAlumni ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
     projectHistory,
     pendingReviews,
@@ -742,13 +762,11 @@ export async function loadProfilePage({
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)
         ? { fileName: resumeFileName, uploadedAt: resumeUploadedAt.toISOString(), sizeBytes: resumeSizeBytes }
         : null,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo: {
       coffeeChats: openToCoffeeChats,
       resumeReviews: openToResumeReviews,
       portfolioReviews: openToPortfolioReviews,
-      partnerReferrals: openToPartnerReferrals,
       mentoring: openToMentoring,
       speaking: openToSpeaking,
     },
@@ -780,9 +798,10 @@ export async function loadProfilePage({
 export type ProfileActionResult =
   | { error: string }
   | { imported: number }
+  | { ok: true }
   | null;
 
-async function importExperiences(
+export async function importExperiences(
   form: FormData,
   viewerId: string,
   targetId: string,
@@ -809,7 +828,7 @@ async function importExperiences(
     }
     rows.push({ ...parsed.value, userId: targetId });
   }
-  await prisma.workExperience.createMany({ data: rows });
+  await importWorkExperiences({ userId: targetId, rows });
   return { imported: rows.length };
 }
 
@@ -835,12 +854,36 @@ export async function runProfileAction({
     if (auth.user.sub !== targetId && !(await isCore(auth.user.sub))) {
       return { error: "You don't have permission to reset this member's pass." };
     }
-    await rotateWalletSecret(targetId);
+    await rotateWalletSecret(targetId, { actorId: auth.user.sub, request });
     // Rotating changes the barcode; nudge registered devices to re-fetch the
     // pass carrying the new barcode so the dead-barcode window is minimised.
     // Self-guards (no-op when unconfigured) and never throws.
     await pushWalletPassUpdate(targetId);
     return redirect(redirectPathFor(request, targetId));
+  }
+
+  if (intent === "save-roles" || intent === "set-role" || intent === "report-history") {
+    if (auth.user.sub !== targetId || !(await getUserRoles(targetId, request)).isAlumni) {
+      return { error: "Only alumni can change their own roles." };
+    }
+    try {
+      if (intent === "save-roles") {
+        await saveOverallRoles(targetId, parseRoleIds(String(form.get("domainIds") ?? "")));
+      } else if (intent === "set-role") {
+        const domainId = String(form.get("domainId") ?? "");
+        const projectId = String(form.get("projectId") ?? "");
+        if (domainId === "") await unsetLegacyRole(targetId, projectId);
+        else await setLegacyRole(targetId, projectId, domainId);
+      } else {
+        const note = String(form.get("note") ?? "");
+        if (note.trim() === "") return { error: "The note is empty." };
+        await reportHistoryCorrection(targetId, note);
+      }
+    } catch (e) {
+      if (e instanceof BadRequestError) return { error: e.message };
+      throw e;
+    }
+    return { ok: true };
   }
 
   if (intent === "coffee-chat") {
@@ -864,6 +907,7 @@ export async function runProfileAction({
       domainId,
       level,
       actorId: auth.user.sub,
+      request,
     });
     return null;
   }
@@ -874,7 +918,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId });
+    await removeEligibility({ id: eligibilityId, actorId: auth.user.sub, request });
     return null;
   }
 
@@ -883,10 +927,11 @@ export async function runProfileAction({
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
-    await prisma.user.update({
-      where: { id: targetId },
-      data: { photoUrl: photoUrlRaw === "" ? null : photoUrlRaw },
-    });
+    await updateProfileFields(
+      targetId,
+      { photoUrl: photoUrlRaw },
+      { allowNetId: false, actorId: auth.user.sub, request },
+    );
     return redirect(redirectPathFor(request, targetId));
   }
 
@@ -906,12 +951,14 @@ export async function runProfileAction({
     const experienceId = String(form.get("experienceId") ?? "");
     if (experienceId) {
       // Scoped to the profile's owner so an id from another profile is a no-op.
-      await prisma.workExperience.updateMany({
-        where: { id: experienceId, userId: targetId },
+      await updateWorkExperience({
+        userId: targetId,
+        actorId: auth.user.sub,
+        where: { id: experienceId },
         data: parsed.value,
       });
     } else {
-      await prisma.workExperience.create({ data: { ...parsed.value, userId: targetId } });
+      await createWorkExperience({ userId: targetId, actorId: auth.user.sub, data: parsed.value });
     }
     return null;
   }
@@ -925,7 +972,7 @@ export async function runProfileAction({
           outsideOfWork: String(form.get("outsideOfWork") ?? ""),
           askMeAbout: parseJsonList(String(form.get("askMeAbout") ?? "")),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
       const on = (key: string) => form.get(key) === "on";
       await updateProfileFields(
@@ -934,12 +981,11 @@ export async function runProfileAction({
           openTo: openToPatch({
             coffeeChats: on("coffeeChats"),
             resumeReviews: on("resumeReviews"),
-            partnerReferrals: on("partnerReferrals"),
             mentoring: on("mentoring"),
             speaking: on("speaking"),
           }),
         },
-        { allowNetId: false },
+        { allowNetId: false, actorId: auth.user.sub, request },
       );
     } catch (e) {
       if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {
@@ -951,8 +997,10 @@ export async function runProfileAction({
   }
 
   if (intent === "delete-experience") {
-    await prisma.workExperience.deleteMany({
-      where: { id: String(form.get("experienceId") ?? ""), userId: targetId },
+    await deleteWorkExperience({
+      userId: targetId,
+      actorId: auth.user.sub,
+      experienceId: String(form.get("experienceId") ?? ""),
     });
     return null;
   }
@@ -969,7 +1017,7 @@ export async function runProfileAction({
         birthday: text("birthday"),
         currentLocationGeonameId: text("currentLocationGeonameId"),
       },
-      { allowNetId: true },
+      { allowNetId: true, actorId: auth.user.sub, request },
     );
   } catch (e) {
     if (e instanceof ProfileValidationError || e instanceof ProfileConflictError) {

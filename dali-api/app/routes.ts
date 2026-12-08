@@ -80,6 +80,8 @@ export default [
     route("admin/accounts", "admin/routes/admin.section.ts", { id: "admin-section-accounts" }),
     route("admin/accounts/users", "admin/routes/admin.site-users.tsx"),
     route("admin/accounts/security", "admin/routes/admin.security.tsx"),
+    route("admin/accounts/service-accounts", "admin/routes/admin.service-accounts.tsx"),
+    route("admin/accounts/service-accounts/:id", "admin/routes/admin.service-accounts.$id.tsx"),
     route("admin/messaging", "admin/routes/admin.section.ts", { id: "admin-section-messaging" }),
     route("admin/messaging/outbox", "admin/routes/admin.outbound-messages.tsx"),
     route("admin/messaging/senders", "admin/routes/admin.email-senders.tsx"),
@@ -90,8 +92,8 @@ export default [
     route("admin/insights/audit-log", "admin/routes/admin.activity.tsx"),
     route("admin/platform", "admin/routes/admin.section.ts", { id: "admin-section-platform" }),
     route("admin/platform/jobs", "admin/routes/admin.jobs.tsx"),
-    route("admin/platform/infrastructure", "admin/routes/admin.infrastructure.tsx"),
     route("admin/platform/flags", "admin/routes/admin.feature-flags.tsx"),
+    route("admin/infrastructure", "admin/routes/admin.infrastructure.tsx"),
     route("admin/onboarding", "admin/routes/admin.activities.tsx"),
     route("admin/onboarding/:id", "admin/routes/admin.activities.$id.tsx"),
     route("admin/rooms", "rooms/routes/admin.rooms.tsx"),
@@ -156,6 +158,7 @@ export default [
     route("projects", "projects/routes/projects.hub.tsx"),
     route("projects/:id", "projects/routes/projects.$id.tsx"),
     route("projects/:id/showcase", "projects/routes/projects.$id.showcase.tsx"),
+    route("projects/:id/infrastructure", "projects/routes/projects.$id.infrastructure.tsx"),
     route(
       "projects/:id/partner-view",
       "projects/routes/projects.$id.partner-view.tsx",
@@ -250,13 +253,14 @@ export default [
     route("journeys/:domain/:journeyId/preview", "journeys/routes/journeys.$domain.$journeyId.preview.tsx"),
     route("journeys/:domain/:journeyId/preview/:moduleId", "journeys/routes/journeys.$domain.$journeyId.preview.$moduleId.tsx"),
     route("journeys/:domain/:journeyId/:moduleId", "journeys/routes/journeys.$domain.$journeyId.$moduleId.tsx"),
-    // Anonymous coffee chat invite: accept / decline (recipient) or status (sender).
+    // Coffee chat request: accept / decline (recipient) or status (sender).
     route("coffee-chats/:id", "members/routes/coffee-chats.$id.tsx"),
 
     // Education. Literal "manage" segments must precede the :offeringId param
     // so /education/manage/* isn't captured as an offering id.
     route("education", "education/routes/education.tsx"),
     route("education/compliance", "education/routes/education.compliance.tsx"),
+    route("education/ce-credit", "education/routes/education.ce-credit.tsx"),
     // Browse-and-manage card list. Literal, so it must precede education/:offeringId.
     route("education/offerings", "education/routes/education.offerings.tsx"),
     route("education/teaching", "education/routes/education.teaching.tsx"),
@@ -311,6 +315,7 @@ export default [
       route("general", "routes/settings.general.tsx"),
       route("notifications", "routes/settings.notifications.tsx"),
       route("connections", "routes/settings.connections.tsx"),
+      route("developer", "routes/settings.developer.tsx"),
       route("security", "routes/settings.security.tsx"),
     ]),
     // POST targets for the tabs' forms; a GET redirects to the owning tab.
@@ -318,13 +323,15 @@ export default [
     route("settings/sessions", "routes/settings.sessions.tsx"),
     route("settings/slack", "routes/settings.slack.tsx"),
     route("settings/connected-apps", "routes/settings.connected-apps.tsx"),
+    route("settings/developer/webhooks/:id", "routes/settings.developer.webhooks.$id.tsx"),
 
     // Help pages (same convention as Settings).
     route("help", "routes/help._index.tsx"),
     route("help/shortcuts", "routes/help.shortcuts.tsx"),
-    route("help/mcp", "routes/help.mcp.tsx"),
-    route("help/articles", "routes/help.articles._index.tsx"),
     route("help/articles/:slug", "routes/help.articles.$slug.tsx"),
+
+    route("docs", "routes/docs-index.ts"),
+    route("docs/*", "routes/docs.$.tsx"),
   ]),
 
   // Applicant portal (lightweight layout). /portal is the non-member home
@@ -546,6 +553,7 @@ export default [
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
   route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
+  route("api/coffee-chats/waiting", "routes/api.coffee-chats.waiting.ts"),
   route("api/notifications", "routes/api.notifications.ts"),
   route("api/my-tasks", "routes/api.my-tasks.ts"),
   route("api/notifications/stream", "routes/api.notifications.stream.ts"),
@@ -568,29 +576,37 @@ export default [
   route("api/feature-flags/:key", "admin/routes/api.feature-flags.$key.ts"),
   route("api/infra/action", "admin/routes/api.infra.action.ts"),
   route("api/infra/config", "admin/routes/api.infra.config.ts"),
+  route("api/infra/console", "admin/routes/api.infra.console.ts"),
+  route("api/infra/fly-org", "admin/routes/api.infra.fly-org.ts"),
+  route("api/infra/setup", "admin/routes/api.infra.setup.ts"),
   route("api/infra/registry", "admin/routes/api.infra.registry.ts"),
   route("internal/jobs/tick", "jobs/routes/internal.jobs.tick.ts"),
 
-  // Public showcase API — the read surface dali.website renders from. No
-  // member session: authorized by the SHOWCASE_API_SECRET header and called
+  // Public site API — the read surface dali.website renders from, under /api/v1/public.
+  // No member session: a public_site service-account key authorizes it, called
   // server-to-server by the website, never from a browser. Each handler
   // serves a deliberately narrow projection; see app/public-api/lib.
-  route("api/public/projects", "public-api/routes/api.public.projects.ts"),
-  route("api/public/projects/:id", "public-api/routes/api.public.projects.$id.ts"),
-  route("api/public/team", "public-api/routes/api.public.team.ts"),
-  route("api/public/offerings", "public-api/routes/api.public.offerings.ts"),
+  route("api/v1/public/projects", "public-api/routes/api.v1.public.projects.ts"),
+  route("api/v1/public/projects/:id", "public-api/routes/api.v1.public.projects.$id.ts"),
+  route("api/v1/public/team", "public-api/routes/api.v1.public.team.ts"),
+  route("api/v1/public/offerings", "public-api/routes/api.v1.public.offerings.ts"),
   route(
-    "api/public/application-cycle",
-    "public-api/routes/api.public.application-cycle.ts",
+    "api/v1/public/application-cycle",
+    "public-api/routes/api.v1.public.application-cycle.ts",
   ),
-  route("api/public/media", "public-api/routes/api.public.media.ts"),
-  route("api/public/blogs", "public-api/routes/api.public.blogs.ts"),
-  route("api/public/blogs/:id", "public-api/routes/api.public.blogs.$id.ts"),
+  route("api/v1/public/media", "public-api/routes/api.v1.public.media.ts"),
+  route("api/v1/public/blogs", "public-api/routes/api.v1.public.blogs.ts"),
+  route("api/v1/public/blogs/:id", "public-api/routes/api.v1.public.blogs.$id.ts"),
   // The one write: the website's support plan finder asks to email partners@.
   route(
-    "api/public/partner-meeting-requests",
-    "public-api/routes/api.public.partner-meeting-requests.ts",
+    "api/v1/public/partner-meeting-requests",
+    "public-api/routes/api.v1.public.partner-meeting-requests.ts",
   ),
+
+  // Developer API: personal and service-account keys, same tools as /mcp (keys never work there).
+  route("api/v1/tools", "routes/api.v1.tools.ts"),
+  route("api/v1/tools/:name", "routes/api.v1.tools.$name.ts"),
+  route("api/v1/events", "routes/api.v1.events.ts"),
 
   route("expenses/upload", "expenses/routes/expenses.upload.ts"),
   route("expenses/export", "expenses/routes/expenses.export.ts"),
@@ -775,11 +791,20 @@ export default [
   route("api/move-destinations", "routes/api.move-destinations.ts"),
   route("api/drive/destinations", "routes/api.drive.destinations.ts"),
   route("api/upcoming-meetings", "routes/api.upcoming-meetings.ts"),
-  // Drive unified tree: placement move for files and forms (Wave 3).
+  // Drive unified tree: move for every item type, through the one item service.
   route("api/drive/move", "routes/api.drive.move.ts"),
-  // Drive unified file upload: scope-agnostic file registration (Lab or Project).
+  // Drive unified file upload: scope-agnostic file registration and name check (Lab, My Drive, project or course).
   route("api/drive/files", "routes/api.drive.files.ts"),
+  route("api/drive/items", "routes/api.drive.items.ts"),
+  route("api/drive/copy", "routes/api.drive.copy.ts"),
+  route("api/drive/home", "routes/api.drive.home.ts"),
+  route("api/drive/home-search", "routes/api.drive.home-search.ts"),
+  route("api/drive/past", "routes/api.drive.past.ts"),
+  route("api/drive/space", "routes/api.drive.space.ts"),
   route("api/drive/download", "routes/api.drive.download.ts"),
+  route("api/drive/preview", "routes/api.drive.preview.ts"),
+  route("api/drive/search", "routes/api.drive.search.ts"),
+  route("api/drive/scope", "routes/api.drive.scope.ts"),
   // Drive Trash: list/restore/purge archived items (docs, files, forms).
   route("api/drive/trash", "routes/api.drive.trash.ts"),
   route("api/pages/:id/template", "routes/api.pages.$id.template.ts"),
@@ -808,7 +833,6 @@ export default [
   route("api/users/resolve", "routes/api.users.resolve.ts"),
 
   // Per-page documentation guides + the member search that backs @-mentions
-  route("api/page-docs/:key", "routes/api.page-docs.$key.ts"),
   route("api/mentions/search", "routes/api.mentions.search.ts"),
   route("api/mentions/card", "routes/api.mentions.card.ts"),
   route("api/custom-hires", "routes/api.custom-hires.ts"),
@@ -979,6 +1003,9 @@ export default [
   // (ANTHROPIC_API_KEY, or DARTMOUTH_CHAT_API_KEY for the Dartmouth Chat gateway).
   route("api/ai/doc", "routes/api.ai.doc.ts"),
   route("api/ask", "routes/api.ask.ts"),
+  route("api/ask/starters", "routes/api.ask.starters.ts"),
+  route("api/help/pages", "routes/api.help.pages.ts"),
+  route("api/help/articles/:slug", "routes/api.help.articles.$slug.ts"),
   // Email tab AI tools (draft, rephrase, proofread, translate, search).
   route("api/ai/email", "routes/api.ai.email.ts"),
   route("api/email/contacts", "routes/api.email.contacts.ts"),

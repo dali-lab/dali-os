@@ -14,7 +14,7 @@ import { notify, type NotifyResult } from "~/lib/notify.server";
 import { getCoreAccessTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { EventType } from "~/lib/notification-events";
 
-/** Every active Core member's userId (env admins, AdminMembership, and the active cycle's CoreAssignment rows), deduped. */
+/** Every active Core member's userId (env admins, AdminMembership, and the active cycle's CoreAssignment rows for non-alumni), deduped. */
 export async function partnerNotifyRecipients(): Promise<string[]> {
   const envIds = getAdminUserIdsFromEnv();
   const cycleTermIds = await getCoreAccessTermIds();
@@ -22,7 +22,7 @@ export async function partnerNotifyRecipients(): Promise<string[]> {
     prisma.adminMembership.findMany({ select: { userId: true } }),
     cycleTermIds.length > 0
       ? prisma.coreAssignment.findMany({
-          where: { termId: { in: cycleTermIds } },
+          where: { termId: { in: cycleTermIds }, user: { membershipStatus: { not: "Alumni" } } },
           select: { userId: true },
         })
       : Promise.resolve([] as { userId: string }[]),

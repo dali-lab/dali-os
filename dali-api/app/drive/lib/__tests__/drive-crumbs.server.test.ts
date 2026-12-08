@@ -29,19 +29,15 @@ const TREE: Record<string, any> = {
     workspaceType: "Lab",
     archivedAt: null,
   },
-  // Real roots. Reparented folders keep their Core group scope, so the root
-  // (not the scope) has to decide which space they belong to.
+  // Hiring is an ordinary folder inside the Core workspace.
   "hiring-root": {
     id: "hiring-root",
     title: "Hiring",
     iconEmoji: null,
-    parentPageId: null,
-    scopeKind: "Group",
-    scopeGroupId: "core-grp",
-    folderType: "Root",
+    parentPageId: "core-real-root",
     processType: "HiringCycle",
     processId: "hiring",
-    workspaceType: "Lab",
+    workspaceType: "Core",
     archivedAt: null,
   },
   "hiring-forms": {
@@ -49,12 +45,10 @@ const TREE: Record<string, any> = {
     title: "Hiring Forms",
     iconEmoji: null,
     parentPageId: "hiring-root",
-    scopeKind: "Group",
-    scopeGroupId: "core-grp",
-    workspaceType: "Lab",
+    workspaceType: "Core",
     archivedAt: null,
   },
-  "hiring-deep": { id: "hiring-deep", title: "2026", iconEmoji: null, parentPageId: "hiring-forms", workspaceType: "Lab", archivedAt: null },
+  "hiring-deep": { id: "hiring-deep", title: "2026", iconEmoji: null, parentPageId: "hiring-forms", workspaceType: "Core", archivedAt: null },
   "mentor-root": {
     id: "mentor-root",
     title: "Mentorship",
@@ -79,7 +73,7 @@ const TREE: Record<string, any> = {
     folderType: "Root",
     processType: "Core",
     processId: "core",
-    workspaceType: "Lab",
+    workspaceType: "Core",
     archivedAt: null,
   },
   "core-child": {
@@ -89,7 +83,7 @@ const TREE: Record<string, any> = {
     parentPageId: "core-real-root",
     scopeKind: "Group",
     scopeGroupId: "core-grp",
-    workspaceType: "Lab",
+    workspaceType: "Core",
     archivedAt: null,
   },
   // A plain Lab folder (no scope) directly under the Lab drive root.
@@ -221,18 +215,19 @@ describe("driveFolderCrumbs workspace scope", () => {
 describe("driveFolderCrumbs process roots", () => {
   beforeEach(() => vi.mocked(getPageAccess).mockResolvedValue(grant as any));
 
-  it("resolves the hiring scope under the Hiring root and leaves the root out of the trail", async () => {
+  it("keeps Hiring inside the core scope as an ordinary folder crumb under the Core root", async () => {
     const crumbs = await driveFolderCrumbs("hiring-deep", "core-member");
-    expect(crumbs.scope).toBe("hiring");
+    expect(crumbs.scope).toBe("core");
     expect(crumbs.folders).toEqual([
+      { id: "hiring-root", title: "Hiring", iconEmoji: null },
       { id: "hiring-forms", title: "Hiring Forms", iconEmoji: null },
       { id: "hiring-deep", title: "2026", iconEmoji: null },
     ]);
   });
 
-  it("lets the root win over a Core group scope on a reparented folder", async () => {
+  it("gives a Core-workspace folder the core scope even when the Core root is out of the walk", async () => {
     const crumbs = await driveFolderCrumbs("hiring-forms", "core-member");
-    expect(crumbs.scope).toBe("hiring");
+    expect(crumbs.scope).toBe("core");
   });
 
   it("resolves the core scope under the Core root without a Core crumb", async () => {
@@ -247,9 +242,14 @@ describe("driveFolderCrumbs process roots", () => {
     expect(crumbs.folders).toEqual([{ id: "mentor-notes", title: "Notes", iconEmoji: null }]);
   });
 
-  it("puts an item filed on the root itself in that space with no folders", async () => {
-    const crumbs = await driveFolderCrumbs("hiring-root", "core-member");
-    expect(crumbs).toEqual({ scope: "hiring", folders: [] });
+  it("puts an item filed on the Core root itself in that space with no folders", async () => {
+    const crumbs = await driveFolderCrumbs("core-real-root", "core-member");
+    expect(crumbs).toEqual({ scope: "core", folders: [] });
+  });
+
+  it("collapses a Core item to the Lab drive for a viewer who cannot open the Core root", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue(deny as any);
+    expect(await driveFolderCrumbs("hiring-forms", "outsider")).toEqual({ scope: "lab", folders: [] });
   });
 
   it("collapses to the Lab drive for a viewer who cannot open the root", async () => {

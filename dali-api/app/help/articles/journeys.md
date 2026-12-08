@@ -4,6 +4,7 @@ summary: Work through self-paced onboarding modules with lessons, labs and quizz
 flag: onboarding-journeys
 paths: [/journeys, /journeys/:domain, /journeys/:domain/:journeyId, /journeys/:domain/:journeyId/:moduleId, /journeys/:domain/:journeyId/edit, /journeys/:domain/:journeyId/preview, /journeys/access, /journeys/reviews]
 keywords: [onboarding, journey, module, lab, quiz, lesson, progress, training]
+questions: ["How do I find my onboarding journeys?","How do I build and publish a journey?","How do I share editing on a journey?"]
 ---
 
 Journeys are self-paced onboarding courses, grouped by domain. Each journey is a set of modules with lessons, slides, an optional lab and an optional quiz. Your progress saves as you go.

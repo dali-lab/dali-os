@@ -2,9 +2,11 @@ import { runFormsAction } from "~/forms/lib/forms-data";
 import { formUsages, staffingUsage } from "~/forms/lib/form-usages.server";
 import { canBuildForm, canCreateForm } from "~/forms/lib/form-access.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
+import { moveItem, failureParts } from "~/drive/lib/drive-items.server";
 import { unwrapFormResult } from "./shared";
 import {
   requireForAction,
+  McpError,
   McpForbiddenError,
   McpInvalidError,
   type McpCtx,
@@ -46,7 +48,7 @@ export const MANAGE_FORM_TOOL = {
       folderPageId: {
         type: "string",
         description:
-          "Target Drive folder Page ID (create / move) — a Page of kind=Folder. Empty string = top level.",
+          "Target Drive folder Page ID (create / move), a Page of kind=Folder. Empty string = the top level: for move, the top level of the drive the form is already in; for create, the lab Drive.",
       },
       opensAt: {
         type: "string",
@@ -130,7 +132,6 @@ const ACTION_INTENT: Record<string, string> = {
   set_audience: "update-form-audience",
   set_settings: "update-form-settings",
   rename: "rename-form",
-  move: "move-form",
   duplicate: "duplicate-form",
   delete: "delete-form",
 };
@@ -189,6 +190,21 @@ export async function runManageForm(ctx: McpCtx, args: Args) {
     if (!anySetting) throw new McpInvalidError("action 'set_settings' needs at least one setting");
   }
 
+  if (args.action === "move") {
+    const moved = await moveItem({
+      item: { type: "form", id: args.formId! },
+      userId: ctx.user.id,
+      request: ctx.request,
+      via: "mcp",
+      target: { folderId: args.folderPageId || null },
+    });
+    if (!moved.ok) {
+      const { error, status } = await failureParts(moved);
+      throw new McpError(error, status);
+    }
+    return { ok: true, workspaceChanged: moved.workspaceChanged, ...(moved.renamedTo ? { renamedTo: moved.renamedTo } : {}) };
+  }
+
   if (DISTRIBUTION_ACTIONS.has(args.action)) {
     const staffing = staffingUsage(await formUsages(args.formId!));
     if (staffing) {
@@ -223,7 +239,7 @@ export async function runManageForm(ctx: McpCtx, args: Args) {
   if (args.confirmationMessage !== undefined)
     fd.set("confirmationMessage", args.confirmationMessage);
 
-  const result = unwrapFormResult(await runFormsAction(fd, ctx.user.id));
+  const result = unwrapFormResult(await runFormsAction(fd, ctx.user.id, ctx.request));
 
   if (args.action === "duplicate" && result.formId) {
     return { ok: true, formId: result.formId };

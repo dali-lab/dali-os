@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { linkUrl, ownerPath } from "~/lib/booking-urls.server";
 import { APPLICATION_TZ, pickUserTimezone } from "~/lib/timezone";
@@ -201,7 +202,8 @@ export async function createLink(ownerId: string, input: HostLinkInput): Promise
 
   const owner = await loadOwner(ownerId);
   try {
-    const link = await prisma.bookingLink.create({
+    const link = await withEvents(async (tx) => {
+      const created = await tx.bookingLink.create({
       data: {
         ownerId,
         slug,
@@ -223,6 +225,14 @@ export async function createLink(ownerId: string, input: HostLinkInput): Promise
         listed: input.listed ?? false,
         artSalt: input.artSalt ?? null,
       },
+      });
+      await emit(tx, {
+        type: "booking_link.created",
+        entityId: created.id,
+        actor: memberActor(ownerId),
+        data: { duplicated: false },
+      });
+      return created;
     });
     return { ok: true, link: toHostLinkView(link, owner, { count: 0, next: null }) };
   } catch (err) {
@@ -256,7 +266,8 @@ export async function updateLink(
 
   const owner = await loadOwner(ownerId);
   try {
-    const link = await prisma.bookingLink.update({
+    const link = await withEvents(async (tx) => {
+      const updated = await tx.bookingLink.update({
       where: { id: linkId },
       data: {
         slug,
@@ -279,6 +290,14 @@ export async function updateLink(
         ...(input.listed !== undefined ? { listed: input.listed } : {}),
         ...(input.artSalt !== undefined ? { artSalt: input.artSalt } : {}),
       },
+      });
+      await emit(tx, {
+        type: "booking_link.updated",
+        entityId: linkId,
+        actor: memberActor(ownerId),
+        data: { change: "edited" },
+      });
+      return updated;
     });
     return { ok: true, link: await viewOf(link, owner) };
   } catch (err) {
@@ -293,7 +312,8 @@ export async function duplicateLink(ownerId: string, linkId: string): Promise<Li
   const taken = await takenSlugs(ownerId);
   const owner = await loadOwner(ownerId);
   try {
-    const link = await prisma.bookingLink.create({
+    const link = await withEvents(async (tx) => {
+      const created = await tx.bookingLink.create({
       data: {
         ownerId,
         slug: nextFreeSlug(source.slug, taken),
@@ -315,6 +335,14 @@ export async function duplicateLink(ownerId: string, linkId: string): Promise<Li
         listed: false,
         artSalt: null,
       },
+      });
+      await emit(tx, {
+        type: "booking_link.created",
+        entityId: created.id,
+        actor: memberActor(ownerId),
+        data: { duplicated: true },
+      });
+      return created;
     });
     return { ok: true, link: toHostLinkView(link, owner, { count: 0, next: null }) };
   } catch (err) {
@@ -326,9 +354,18 @@ export async function duplicateLink(ownerId: string, linkId: string): Promise<Li
 export async function setLinkPaused(ownerId: string, linkId: string, paused: boolean): Promise<HostLinkView | null> {
   const current = await getOwnedLink(ownerId, linkId);
   if (!current) return null;
-  const link = await prisma.bookingLink.update({
-    where: { id: linkId },
-    data: { pausedAt: paused ? (current.pausedAt ?? new Date()) : null },
+  const link = await withEvents(async (tx) => {
+    const updated = await tx.bookingLink.update({
+      where: { id: linkId },
+      data: { pausedAt: paused ? (current.pausedAt ?? new Date()) : null },
+    });
+    await emit(tx, {
+      type: "booking_link.updated",
+      entityId: linkId,
+      actor: memberActor(ownerId),
+      data: { change: paused ? "paused" : "resumed" },
+    });
+    return updated;
   });
   return viewOf(link, await loadOwner(ownerId));
 }

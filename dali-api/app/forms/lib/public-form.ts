@@ -4,8 +4,12 @@
 // name/email capture). Kept separate from forms-data.ts (which is staff-only)
 // so the fill surface stays small and auditable.
 
+import type { EventTx } from "~/lib/events/emit.server";
+import { markMemberOnboarded } from "~/members/lib/member-onboarding.server";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { createFormSubmission } from "./form-submission.server";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
@@ -94,6 +98,7 @@ export const TERM_BINDING_SELECT = {
   slot: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: { select: { term: { select: { code: true } } } },
 } as const;
 
@@ -101,7 +106,7 @@ export const TERM_BINDING_SELECT = {
 // text: an option written "Off in {{term}}" reaches the server as "Off in 27S".
 // `servedVersionId` is the version being rendered, so {{term}} resolves from
 // the binding that version collects for.
-export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; staffingCycle: { term: { code: string } } }>(
+export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; formVersion: { versionNumber: number } | null; staffingCycle: { term: { code: string } } }>(
   questions: Question[],
   cycleBindings: B[] | undefined,
   servedVersionId?: string | null,
@@ -433,6 +438,7 @@ export async function ordinaryFillBlock(
           slot: true,
           updatedAt: true,
           formVersionId: true,
+          formVersion: { select: { versionNumber: true } },
           staffingCycle: { select: { id: true, termId: true } },
         },
       },
@@ -637,7 +643,7 @@ export async function submitAnonymousForm(args: {
   );
   if (bad) return bad;
 
-  const created = await prisma.formSubmission.create({
+  const created = await createFormSubmission(undefined, {
     data: {
       formId: form.id,
       formVersionId: version.id,
@@ -750,9 +756,9 @@ export async function submitMemberForm(args: {
     const linkQuery = context.sessionId
       ? `?session=${context.sessionId}`
       : `?offering=${context.offeringId}`;
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -811,9 +817,9 @@ export async function submitMemberForm(args: {
     // Ordinary member submission — record it, attributed to the member, and
     // close any "todo" notification that pointed them at this form so the
     // Home banner / Tasks count clears.
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -828,10 +834,7 @@ export async function submitMemberForm(args: {
       }
       if (isProfileForm) {
         // Submitting the profile form finishes onboarding.
-        await tx.dALIMember.updateMany({
-          where: { userId: args.userId, onboardedAt: null },
-          data: { onboardedAt: new Date() },
-        });
+        await markMemberOnboarded(args.userId, new Date(), tx);
       }
       await closeFormTodos(tx, args.userId, form.id);
     });
@@ -865,6 +868,7 @@ const BOUND_CYCLE_BINDING_SELECT = {
   columnMapping: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: {
     select: {
       id: true,
@@ -880,6 +884,7 @@ type BoundCycleBinding = {
   columnMapping: unknown;
   updatedAt: Date;
   formVersionId: string | null;
+  formVersion: { versionNumber: number } | null;
   staffingCycle: {
     id: string;
     termId: string;
@@ -957,9 +962,9 @@ async function recordStaffingSubmission(args: {
     const bidsToWrite = validated.ok ? validated.bids : [];
 
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -984,9 +989,9 @@ async function recordStaffingSubmission(args: {
 
   if (slot === "level-up") {
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -1021,9 +1026,9 @@ async function recordStaffingSubmission(args: {
   const intentRows = interpreted.ok ? interpreted.rows : [];
 
   const recorded = await recordBoundSubmission(() =>
-    prisma.$transaction(async (tx) => {
+    withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: args.form.id,
           formVersionId: args.version.id,

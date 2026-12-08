@@ -4,6 +4,7 @@ summary: Set roles and domains, send announcements, edit email templates, manage
 audience: [core, admin]
 paths: [/core, /core/access, /core/communications/announcements, /core/communications/email, /core/communications/listserv, /admin/messaging/outbox]
 keywords: [core, roles, domains, admin access, staff, core title, domain lead, announcement, email template, listserv, outbox, retry, failed email, level, P1, P2, P3]
+questions: ["How do I set someone's role or domain?","How do I send an announcement?","How do I check whether an email or Slack message went out?"]
 ---
 
 The Core area holds the tools Core members use to run the lab. It appears in the sidebar for Core and Admin. Everyone else who opens a Core page lands on the home page. This article covers roles and domains, communications, and the outbox. Staffing, Intent to Work, Project Bids, Level Up, Agreements, Partners and Drive folders have their own tabs in the same area.
@@ -43,7 +44,7 @@ A scheduled announcement can be canceled with **Cancel send** on its row before 
 
 [Email templates](/core/communications/email) holds the wording of every email the app sends, such as hiring decisions and course notices. Pick an email from the list, edit the subject and body, and use the **Insert** buttons to add values like a person's name. A preview with sample values shows how it will look. Select **Send test** to email a copy to yourself, then **Save**. Every send uses the new wording from then on.
 
-Past saves are kept under version history, and you can restore any of them. Leaving both subject and body empty turns that email off. A warning marker means an email has no wording yet, and releasing is blocked until it has some.
+Past saves are kept under version history. Select the eye icon on one to see it in the preview, then **Back to current** to return to your wording, or **Restore** to make it the wording again. Leaving both subject and body empty turns that email off. A warning marker means an email has no wording yet, and releasing is blocked until it has some.
 
 ## Listserv
 

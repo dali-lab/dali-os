@@ -8,6 +8,9 @@ vi.mock("~/lib/db.server", () => ({
     page: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => db.pages[where.id] ?? null),
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => db.pages[id]).filter(Boolean),
+      ),
     },
     pageShare: {
       findMany: vi.fn(async ({ where }: { where: { pageId: { in: string[] }; OR: Array<{ principalType: string; principalId: string | { in: string[] } }> } }) =>

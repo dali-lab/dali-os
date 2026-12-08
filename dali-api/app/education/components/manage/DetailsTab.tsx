@@ -16,6 +16,7 @@ import { SetupChecklist, StudioFact } from "./StudioChrome";
 import { setupChecklist, type SetupItem, type StudioSection } from "~/education/lib/studio-model";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
+import { TextInput } from "~/components/ui/TextInput";
 
 function certificateSummary(offering: ManageOfferingLoaderData["offering"]): string {
   return offering.completionMinSessions
@@ -142,9 +143,9 @@ export function OverviewTab({
             <Form method="post" className="os-form flex flex-col gap-3 sm:flex-row sm:items-center">
               <input type="hidden" name="intent" value="invite-external-instructor" />
               <div className="flex flex-1 flex-col gap-3 sm:flex-row">
-                <input type="text" name="firstName" required placeholder="First name" className="w-full" />
-                <input type="text" name="lastName" required placeholder="Last name" className="w-full" />
-                <input type="text" name="netId" required placeholder="NetID" className="w-full sm:max-w-[9rem]" />
+                <TextInput name="firstName" required placeholder="First name" />
+                <TextInput name="lastName" required placeholder="Last name" />
+                <TextInput name="netId" required placeholder="NetID" className="sm:max-w-[9rem]" />
               </div>
               <Button type="submit" variant="secondary">
                 Invite

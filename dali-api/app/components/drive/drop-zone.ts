@@ -11,6 +11,7 @@
 
 import { createContext, useContext } from "react";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { canDo } from "~/drive/lib/item-can";
 
 
 /** Give the keyboard to the pane a row sits in, so arrows and shortcuts work without a second click. */
@@ -18,12 +19,19 @@ export function focusPane(el: Element) {
   el.closest<HTMLElement>("[data-drive-pane]")?.focus({ preventScroll: true });
 }
 
-export const GRID_COLUMNS = "minmax(0,1fr) 9rem 5rem 3.75rem";
+export const LIST_GRID =
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_5rem_5.5rem]";
 
 /** Flat listings (search, tag and type results) trade Size for where the item lives. */
-export const GRID_COLUMNS_FLAT = "minmax(0,1fr) minmax(0,16rem) 5rem 2rem";
+export const FLAT_LIST_GRID =
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_2rem] md:touch:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_5rem_5.5rem]";
 
-export const SHARED_GRID_COLUMNS = "minmax(0,1fr) 9rem 9rem 5rem 3.75rem";
+/** The spaces layout trades Size for who owns each item and who can see it. */
+export const SPACES_LIST_GRID =
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_8rem_11rem_5.5rem_5.5rem]";
+
+export const SHARED_LIST_GRID =
+  "grid-cols-[minmax(0,1fr)_2.75rem] md:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_3.75rem] md:touch:grid-cols-[minmax(0,1fr)_9rem_9rem_5rem_5.5rem]";
 
 /** Icon-view geometry, shared by the drive tiles and the item tiles. Fixed cell
  *  width (not `1fr`) so a sparse row doesn't stretch one tile across the pane —
@@ -43,7 +51,12 @@ export function isPlainDocument(item: DriveItem): boolean {
 }
 
 export function acceptsDrops(item: DriveItem): boolean {
-  return item.type === "folder" || isNotebookItem(item);
+  return (item.type === "folder" || isNotebookItem(item)) && canDo(item, "edit");
+}
+
+/** A row can be dragged when the viewer may move it. */
+export function canDrag(item: DriveItem): boolean {
+  return canDo(item, "organize");
 }
 
 export function dropData(item: DriveItem, scopeId: string | null) {

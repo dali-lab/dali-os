@@ -1,11 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => {
-  const prisma: any = { page: { findFirst: vi.fn(), create: vi.fn() }, $executeRaw: vi.fn() };
+  const prisma: any = { page: { findFirst: vi.fn(), create: vi.fn() }, event: { create: vi.fn() }, $executeRaw: vi.fn() };
   prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   return { prisma };
 });
-vi.mock("~/drive/lib/page-names.server", () => ({ assertUniqueName: vi.fn() }));
+vi.mock("~/drive/lib/page-names.server", () => ({
+  uniqueTitle: vi.fn(async ({ title }: { title: string }) => title),
+}));
 vi.mock("~/lib/live-deck.server", () => ({ ensureLiveDeck: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";

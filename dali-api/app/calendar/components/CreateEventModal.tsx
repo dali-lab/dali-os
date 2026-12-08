@@ -44,6 +44,8 @@ import {
 } from "~/calendar/components/MeetingNoteFields";
 import { TimesheetFields } from "~/calendar/components/TimesheetFields";
 import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -517,15 +519,7 @@ export function CreateEventModal({
   const fieldClass =
     "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
   const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
-  // The minimal dress: the title carries the modal's heading weight on a bare
-  // underline, and the icon rows use borderless controls that only show their
-  // frame on hover/focus — so the form reads as a list of lines, not a stack
-  // of boxes.
-  // `bg-transparent!` because app.css paints every <input> with --color-card in
-  // an unlayered rule, which outbids the plain utility and shows as a square
-  // card-coloured block in dark mode.
-  const titleClass =
-    "w-full rounded-none border-0 border-b border-border bg-transparent! px-0 pb-2 text-2xl font-medium text-foreground placeholder:text-muted-foreground/70 focus:border-os-accent focus:outline-none focus:ring-0";
+  const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
     "w-full rounded-[10px] border border-transparent bg-transparent px-2.5 py-2 text-sm text-foreground placeholder:text-muted-foreground hover:border-border focus:border-os-accent focus:bg-background focus:outline-none";
 
@@ -579,7 +573,7 @@ export function CreateEventModal({
       onClose={onClose}
       labelledBy={titleId}
       containerClassName={cn(
-        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden rounded-xl cal-surface max-h-[90vh]",
+        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden max-sm:overflow-y-auto rounded-xl cal-surface max-h-[90vh] max-sm:max-h-[90dvh]",
         hasGuests ? "max-w-[88rem]" : "max-w-lg",
       )}
     >
@@ -589,7 +583,7 @@ export function CreateEventModal({
         {/* ── Left panel: availability grid — only shown once there are guests
             (a solo event has no availability worth previewing). ───────────── */}
         {hasGuests && (
-        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto border-b sm:border-b-0 sm:border-r border-border bg-muted/20 p-5">
+        <div className="flex min-h-0 w-full sm:w-[58%] shrink-0 flex-col gap-3 overflow-y-auto max-sm:overflow-visible border-t sm:border-t-0 sm:border-r border-border bg-muted/20 p-5">
           {/* Availability grid — compact + no self-only tint when no guests */}
           <div className="shrink-0">
             <ScheduleWeekGrid
@@ -630,8 +624,7 @@ export function CreateEventModal({
         )}
 
         {/* ── Right panel: form ──────────────────────────────────────────── */}
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-6">
-          {/* Header */}
+        <div data-testid="create-event-form-panel" className="flex flex-1 flex-col gap-5 overflow-y-auto p-6 max-sm:order-first max-sm:flex-none max-sm:overflow-visible">
           <div className="flex items-center justify-end">
             <button
               type="button"
@@ -682,9 +675,9 @@ export function CreateEventModal({
 
               {/* Title — the one field that carries the modal's heading weight */}
               <input type="hidden" name="title" value={eventTitleOrDefault(title)} />
-              <input
+              <TextInput
+                variant="bare"
                 id="cem-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
@@ -797,18 +790,18 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
-                  className={quietFieldClass}
+                  variant="quiet"
                 />
               </FieldRow>
 
               <FieldRow icon={AlignLeft}>
-                <textarea
+                <TextArea
+                  variant="quiet"
                   id="cem-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(quietFieldClass, "resize-y")}
                 />
               </FieldRow>
 
@@ -860,14 +853,12 @@ export function CreateEventModal({
           ) : (
             /* ── Meeting form ────────────────────────────────────────────── */
             <form onSubmit={submitMeeting} className="flex flex-col gap-5">
-              <input
+              <TextInput
                 id="cem-mtg-title"
-                type="text"
                 aria-label="Title"
                 placeholder="Add title"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className={fieldClass}
               />
 
               {/* Guests */}
@@ -972,7 +963,6 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, selectedStartLocal)}
-                  className={fieldClass}
                 />
               </div>
 
@@ -983,13 +973,12 @@ export function CreateEventModal({
                     <AlignLeft className="h-3 w-3" /> Description
                   </span>
                 </label>
-                <textarea
+                <TextArea
                   id="cem-mtg-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Add description"
                   rows={2}
-                  className={cn(fieldClass, "resize-y")}
                 />
               </div>
 

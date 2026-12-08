@@ -1,11 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+const spaces = vi.hoisted(() => ({
+  projects: {} as Record<string, { archived: boolean; earlierOnly: boolean; pastReader: boolean }>,
+  offerings: {} as Record<string, { archived: boolean; pastReader: boolean; instructor: boolean }>,
+}));
+vi.mock("~/lib/space-access.server", () => ({
+  projectSpaceState: async (_user: string, id: string) => spaces.projects[id] ?? { archived: false, earlierOnly: false, pastReader: false },
+  offeringSpaceState: async (_user: string, id: string) => spaces.offerings[id] ?? { archived: false, pastReader: false, instructor: false },
+}));
 vi.mock("~/drive/lib/drive.server", () => ({
   loadDriveScope: vi.fn(),
   buildLinkedProcessMap: vi.fn(),
 }));
 vi.mock("~/lib/auth", () => ({ isImpersonating: vi.fn() }));
-vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn() }));
+vi.mock("~/drive/lib/item-owners.server", () => ({ withOwnerNames: vi.fn(async (scopes: unknown) => scopes) }));
+vi.mock("~/lib/roles", () => ({ isProjectMember: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn(), favoritePageWorkspaces: vi.fn() }));
 vi.mock("~/drive/lib/drive-shared.server", () => ({ loadSharedWithMe: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/drive-roots.server", () => ({
@@ -16,11 +27,12 @@ vi.mock("~/drive/lib/drive-roots.server", () => ({
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 import { isImpersonating } from "~/lib/auth";
 import type { AuthSuccess } from "~/lib/auth";
-import { favoritePageIds } from "~/lib/user-pages.server";
+import { favoritePageIds, favoritePageWorkspaces } from "~/lib/user-pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { findAllRoots, ensureAllRoots } from "~/drive/lib/drive-roots.server";
+import { isProjectMember } from "~/lib/roles";
 import { loadSharedWithMe } from "~/drive/lib/drive-shared.server";
-import { favoriteSpaceItems, liftOrphans, loadDriveScopes } from "~/drive/lib/drive-scopes.server";
+import { favoriteSpaceItems, liftOrphans, loadDriveScopeContents, loadDriveScopeList, loadDriveScopes } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 
 const VIEWER = { ok: true, user: { sub: "viewer" } } as unknown as AuthSuccess;
@@ -75,8 +87,8 @@ describe("liftOrphans", () => {
   });
 });
 
-// The Core, Hiring and Mentorship spaces are the contents of real root folders.
-describe("loadDriveScopes: process-root spaces", () => {
+// Core is its own workspace; Mentorship is a limited root folder carved out of the Lab load.
+describe("loadDriveScopes: Core and Mentorship spaces", () => {
   const doc = (id: string, parentFolderId: string | null): DriveItem => ({
     type: "doc",
     id,
@@ -87,25 +99,26 @@ describe("loadDriveScopes: process-root spaces", () => {
     href: `/documents/${id}`,
   });
 
-  // Lab tree as the Lab loader returns it for a Core viewer.
-  const LAB: DriveItem[] = [
+  const CORE: DriveItem[] = [
     folder("coreRoot", null),
     folder("agreements", "coreRoot"),
     doc("template", "agreements"),
     doc("coreNote", "coreRoot"),
-    folder("hiringRoot", null),
-    folder("hiringForms", "hiringRoot"),
+    folder("hiringFolder", "coreRoot"),
+    folder("hiringForms", "hiringFolder"),
+  ];
+  const LAB: DriveItem[] = [
     folder("mentorRoot", null),
     doc("mentorNote", "mentorRoot"),
     folder("general", null),
     doc("generalDoc", "general"),
   ];
 
-  const ROOTS = { coreRoot: "coreRoot", hiringRoot: "hiringRoot", mentorRoot: "mentorRoot" };
+  const ROOTS = { coreRoot: "coreRoot", mentorRoot: "mentorRoot" };
 
-  function load(opts: { isCore?: boolean; labItems?: DriveItem[] } = {}) {
+  function load(opts: { isCore?: boolean; labItems?: DriveItem[]; coreItems?: DriveItem[] } = {}) {
     vi.mocked(loadDriveScope).mockImplementation(async ({ scope }: any) =>
-      scope.kind === "Lab" ? (opts.labItems ?? LAB) : [],
+      scope.kind === "Lab" ? (opts.labItems ?? LAB) : scope.kind === "Core" ? (opts.coreItems ?? CORE) : [],
     );
     return loadDriveScopes({
       auth: VIEWER,
@@ -127,43 +140,49 @@ describe("loadDriveScopes: process-root spaces", () => {
     vi.mocked(isImpersonating).mockReturnValue(false);
     vi.mocked(loadSharedWithMe).mockResolvedValue([]);
     vi.mocked(findAllRoots).mockResolvedValue({
-      byKey: { core: "coreRoot", hiring: "hiringRoot", mentorship: "mentorRoot" },
+      byKey: { core: "coreRoot", mentorship: "mentorRoot" },
       ids: Object.values(ROOTS),
     });
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
   });
 
-  it("lists the Core root's children at the top level and leaves the root out", async () => {
+  it("loads Core from the Core workspace, lists the root's children at the top level and leaves the root out", async () => {
     const scopes = await load();
     const core = scopes.find((s) => s.id === "core")!;
-    expect(ids(scopes, "core")).toEqual(["agreements", "coreNote", "template"]);
+    expect(loadDriveScope).toHaveBeenCalledWith(expect.objectContaining({ scope: { kind: "Core" } }));
+    expect(ids(scopes, "core")).toEqual(["agreements", "coreNote", "hiringFolder", "hiringForms", "template"]);
     expect(core.items.find((i) => i.id === "agreements")?.parentFolderId).toBeNull();
     expect(core.items.find((i) => i.id === "coreNote")?.parentFolderId).toBeNull();
     expect(core.items.find((i) => i.id === "template")?.parentFolderId).toBe("agreements");
   });
 
-  it("points the scope's rootFolderId at the root so New and Move land inside it", async () => {
+  it("shows Hiring as a folder inside Core, not as a drive of its own", async () => {
+    const scopes = await load();
+    expect(scopes.find((s) => s.id === "hiring")).toBeUndefined();
+    const core = scopes.find((s) => s.id === "core")!;
+    expect(core.items.find((i) => i.id === "hiringFolder")).toMatchObject({ type: "folder", parentFolderId: null });
+    expect(core.items.find((i) => i.id === "hiringForms")?.parentFolderId).toBe("hiringFolder");
+  });
+
+  it("points each scope's rootFolderId at its root so New and Move land inside it", async () => {
     const scopes = await load();
     expect(scopes.find((s) => s.id === "core")?.rootFolderId).toBe("coreRoot");
-    expect(scopes.find((s) => s.id === "hiring")?.rootFolderId).toBe("hiringRoot");
     expect(scopes.find((s) => s.id === "mentorship")?.rootFolderId).toBe("mentorRoot");
   });
 
-  it("builds Hiring and Mentorship from their own roots with their audience labels", async () => {
+  it("labels Core and Mentorship with their audience", async () => {
     const scopes = await load();
-    expect(ids(scopes, "hiring")).toEqual(["hiringForms"]);
     expect(ids(scopes, "mentorship")).toEqual(["mentorNote"]);
     expect(scopes.find((s) => s.id === "core")?.scopeAudience).toBe("Core only");
-    expect(scopes.find((s) => s.id === "hiring")?.scopeAudience).toBe("Core only");
     expect(scopes.find((s) => s.id === "mentorship")?.scopeAudience).toBe("Mentors");
   });
 
-  it("keeps every root, and its subtree, out of General", async () => {
+  it("keeps the Mentorship root and its subtree out of General", async () => {
     const scopes = await load();
     expect(ids(scopes, "lab")).toEqual(["general", "generalDoc"]);
   });
 
-  it("gives a viewer who cannot view a root no space for it, but still hides it from General", async () => {
+  it("gives a viewer who cannot view the Core root no Core space", async () => {
     vi.mocked(getPageAccess).mockImplementation(async (_u: string, pageId: string) => ({
       canView: pageId === "mentorRoot",
       canEdit: false,
@@ -171,8 +190,6 @@ describe("loadDriveScopes: process-root spaces", () => {
     }));
     const scopes = await load({ isCore: false });
     expect(scopes.map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "mentorship"]);
-    expect(scopes.find((s) => s.id === "hiring")).toBeUndefined();
-    expect(ids(scopes, "lab")).not.toContain("hiringRoot");
     expect(ids(scopes, "lab")).not.toContain("mentorRoot");
   });
 
@@ -186,12 +203,12 @@ describe("loadDriveScopes: process-root spaces", () => {
     vi.mocked(findAllRoots)
       .mockResolvedValueOnce({ byKey: {}, ids: [] })
       .mockResolvedValueOnce({
-        byKey: { core: "coreRoot", hiring: "hiringRoot", mentorship: "mentorRoot" },
+        byKey: { core: "coreRoot", mentorship: "mentorRoot" },
         ids: Object.values(ROOTS),
       });
     const scopes = await load();
     expect(ensureAllRoots).toHaveBeenCalledWith("viewer");
-    expect(scopes.map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "core", "hiring", "mentorship"]);
+    expect(scopes.map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "core", "mentorship"]);
   });
 
   it("never creates roots on behalf of a non-Core viewer", async () => {
@@ -213,22 +230,30 @@ describe("loadDriveScopes: process-root spaces", () => {
     expect(scopes.map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab"]);
   });
 
-  it("keeps the forms the Lab load returns inside the Core root's space, re-rooting one filed on the root", async () => {
-    const labItems = [
+  it("keeps the forms the Core load returns inside Core's space, re-rooting one filed on the root", async () => {
+    const coreItems = [
       folder("coreRoot", null),
       folder("agreements", "coreRoot"),
-      folder("general", null),
       form("formAtRoot", "coreRoot"),
       form("formInFolder", "agreements"),
-      form("formElsewhere", "general"),
     ];
-    const scopes = await load({ labItems });
+    const labItems = [folder("general", null), form("formElsewhere", "general")];
+    const scopes = await load({ coreItems, labItems });
     const core = scopes.find((s) => s.id === "core")!;
     expect(core.items.find((i) => i.id === "formAtRoot")?.parentFolderId).toBeNull();
     expect(core.items.find((i) => i.id === "formInFolder")?.parentFolderId).toBe("agreements");
     expect(core.items.find((i) => i.id === "formElsewhere")).toBeUndefined();
     expect(scopes.find((s) => s.id === "lab")!.items.some((i) => i.id === "formElsewhere")).toBe(true);
     expect(scopes.find((s) => s.id === "lab")!.items.some((i) => i.id === "formInFolder")).toBe(false);
+  });
+
+  it("does not load the Core workspace when only the Lab is asked for", async () => {
+    vi.mocked(loadDriveScope).mockResolvedValue([]);
+    await loadDriveScopeContents(
+      { auth: VIEWER, projectWorkspaces: [], educationWorkspaces: [], canManageAgreements: true, isCore: true, request: new Request("http://localhost/drive") },
+      ["lab"],
+    );
+    expect(vi.mocked(loadDriveScope).mock.calls.map(([o]: any) => o.scope.kind)).toEqual(["Lab"]);
   });
 });
 
@@ -410,7 +435,7 @@ describe("loadDriveScopes: Favorites space", () => {
 // The Lab load is the slow leg; everything that doesn't need its items starts
 // alongside it instead of after it.
 describe("loadDriveScopes: what starts without waiting for the Lab load", () => {
-  const ROOTS = { core: "coreRoot", hiring: "hiringRoot", mentorship: "mentorRoot" };
+  const ROOTS = { core: "coreRoot", mentorship: "mentorRoot" };
   const folderItem = (id: string, parentFolderId: string | null): DriveItem => ({
     type: "folder",
     id,
@@ -421,17 +446,23 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     href: `/documents/${id}`,
   });
 
+  let coreItems: DriveItem[] = [];
   let labResolve: ((items: DriveItem[]) => void) | undefined;
   const finishLab = async (items: DriveItem[]) => {
     await vi.waitFor(() => expect(labResolve).toBeDefined());
     labResolve!(items);
   };
 
-  function start(opts: { isCore?: boolean; projects?: string[] } = {}) {
+  function start(opts: { isCore?: boolean; projects?: string[]; core?: DriveItem[]; withOwners?: boolean } = {}) {
     const isCore = opts.isCore ?? true;
     labResolve = undefined;
+    coreItems = opts.core ?? [];
     vi.mocked(loadDriveScope).mockImplementation(({ scope }: any) =>
-      scope.kind === "Lab" ? new Promise<DriveItem[]>((resolve) => (labResolve = resolve)) : Promise.resolve([]),
+      scope.kind === "Lab"
+        ? new Promise<DriveItem[]>((resolve) => (labResolve = resolve))
+        : scope.kind === "Core"
+          ? Promise.resolve(coreItems)
+          : Promise.resolve([]),
     );
     return loadDriveScopes({
       auth: VIEWER,
@@ -439,6 +470,7 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
       educationWorkspaces: [{ key: "off1", label: "Offering", kind: "education" as const }],
       canManageAgreements: isCore,
       isCore,
+      withOwners: opts.withOwners,
       request: new Request("http://localhost/drive"),
     });
   }
@@ -456,7 +488,7 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
   it("checks the roots while the Lab load is pending", async () => {
     const pending = start();
     await vi.waitFor(() => {
-      expect(getPageAccess).toHaveBeenCalledTimes(3);
+      expect(getPageAccess).toHaveBeenCalledTimes(2);
     });
     await finishLab([]);
     await pending;
@@ -466,7 +498,7 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     const pending = start({ projects: ["p1", "p2"] });
     await vi.waitFor(() => {
       const kinds = vi.mocked(loadDriveScope).mock.calls.map(([o]: any) => o.scope.kind);
-      expect(kinds.sort()).toEqual(["EducationOffering", "Lab", "Member", "Project", "Project"]);
+      expect(kinds.sort()).toEqual(["Core", "EducationOffering", "Lab", "Member", "Project", "Project"]);
     });
     await finishLab([]);
     await pending;
@@ -485,24 +517,80 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     expect(loadsFor("EducationOffering")[0].linkedProcessMap).toBe(map);
   });
 
-  it("shows each form where the Lab load put it: General, or inside a root's space", async () => {
-    const pending = start();
+  it("shows each form where its load put it: General, or inside Core's space", async () => {
+    const pending = start({
+      core: [folderItem("coreRoot", null), folderItem("coreFolder", "coreRoot"), form("inCore", "coreFolder")],
+    });
     await vi.waitFor(() => expect(loadDriveScope).toHaveBeenCalled());
     await finishLab([
-      folderItem("coreRoot", null),
-      folderItem("coreFolder", "coreRoot"),
-      folderItem("hiringRoot", null),
       folderItem("mentorRoot", null),
       folderItem("general", null),
       form("unfiled", null),
       form("inGeneral", "general"),
-      form("inCore", "coreFolder"),
     ]);
     const scopes = await pending;
     const ids = (id: string) => scopes.find((s) => s.id === id)!.items.map((i) => i.id).sort();
 
     expect(ids("lab")).toEqual(["general", "inGeneral", "unfiled"]);
     expect(ids("core")).toEqual(["coreFolder", "inCore"]);
+  });
+
+  it("marks a project row editable only for members, and never movable or deletable", async () => {
+    vi.mocked(isProjectMember).mockImplementation((async (_u: string, pid: string) => pid === "p1") as never);
+    const pending = start({ isCore: false, projects: ["p1", "p2"] });
+    await finishLab([]);
+    const rows = (await pending).find((s) => s.id === "projects")!.items;
+    expect(rows.find((i) => i.id === "p1")?.can).toEqual({ edit: true, organize: false, delete: false, share: false });
+    expect(rows.find((i) => i.id === "p2")?.can?.edit).toBe(false);
+  });
+
+  it("keeps a project row editable for Core once the project has ended, and read-only for team members and earlier-term members", async () => {
+    spaces.projects = {
+      ended: { archived: true, earlierOnly: false, pastReader: true },
+      earlier: { archived: false, earlierOnly: true, pastReader: true },
+    };
+    try {
+      vi.mocked(isProjectMember).mockResolvedValue(true);
+      const pending = start({ isCore: true, projects: ["ended", "earlier", "now"] });
+      await finishLab([]);
+      const rows = (await pending).find((s) => s.id === "projects")!.items;
+      expect(rows.find((i) => i.id === "ended")?.can?.edit).toBe(true);
+      expect(rows.find((i) => i.id === "earlier")?.can?.edit).toBe(true);
+      expect(rows.find((i) => i.id === "now")?.can?.edit).toBe(true);
+      vi.mocked(isProjectMember).mockResolvedValue(true);
+      const member = start({ isCore: false, projects: ["ended", "earlier", "now"] });
+      await finishLab([]);
+      const memberRows = (await member).find((s) => s.id === "projects")!.items;
+      expect(memberRows.map((i) => [i.id, i.can?.edit])).toEqual([["ended", false], ["earlier", false], ["now", true]]);
+    } finally {
+      spaces.projects = {};
+    }
+  });
+
+  it("makes a course row read-only once the course has ended", async () => {
+    spaces.offerings = { off1: { archived: true, pastReader: true, instructor: true } };
+    try {
+      const { isOfferingManager } = await import("~/lib/offering-manager.server");
+      vi.mocked(isOfferingManager).mockResolvedValue(true);
+      const pending = start({ isCore: false });
+      await finishLab([]);
+      expect((await pending).find((s) => s.id === "education")!.items.find((i) => i.id === "off1")?.can?.edit).toBe(false);
+    } finally {
+      spaces.offerings = {};
+    }
+  });
+
+  it("names item owners only when asked", async () => {
+    const owners = await import("~/drive/lib/item-owners.server");
+    vi.mocked(owners.withOwnerNames).mockClear();
+    const plain = start({ isCore: false });
+    await finishLab([]);
+    await plain;
+    expect(owners.withOwnerNames).not.toHaveBeenCalled();
+    const named = start({ isCore: false, withOwners: true });
+    await finishLab([]);
+    await named;
+    expect(owners.withOwnerNames).toHaveBeenCalledTimes(1);
   });
 
   it("keeps General's forms for a viewer who isn't Core", async () => {
@@ -513,11 +601,11 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
     expect(scopes.find((s) => s.id === "lab")!.items.map((i) => i.id)).toEqual(["unfiled"]);
   });
 
-  it("keeps a form inside a root's space for a viewer who isn't Core", async () => {
+  it("keeps a form inside Core's space for a viewer who can open the Core root", async () => {
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true });
-    const pending = start({ isCore: false });
+    const pending = start({ isCore: false, core: [folderItem("coreRoot", null), form("inCore", "coreRoot")] });
     await vi.waitFor(() => expect(loadDriveScope).toHaveBeenCalled());
-    await finishLab([folderItem("coreRoot", null), form("inCore", "coreRoot")]);
+    await finishLab([]);
     const scopes = await pending;
     expect(scopes.find((s) => s.id === "core")!.items.map((i) => i.id)).toEqual(["inCore"]);
   });
@@ -538,8 +626,148 @@ describe("loadDriveScopes: what starts without waiting for the Lab load", () => 
           setTimeout(() => resolve({ canView: true, canEdit: true, canComment: true }), rootId === "coreRoot" ? 20 : 1),
         )) as never,
     );
-    const pending = start();
-    await finishLab([folderItem("coreRoot", null), folderItem("hiringRoot", null), folderItem("mentorRoot", null)]);
-    expect((await pending).map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "education", "core", "hiring", "mentorship"]);
+    const pending = start({ core: [folderItem("coreRoot", null)] });
+    await vi.waitFor(() => expect(loadDriveScope).toHaveBeenCalled());
+    await finishLab([folderItem("mentorRoot", null)]);
+    expect((await pending).map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "education", "core", "mentorship"]);
+  });
+});
+
+describe("loading one drive at a time", () => {
+  const item = (id: string, parentFolderId: string | null = null): DriveItem => ({
+    type: "doc",
+    id,
+    title: id,
+    parentFolderId,
+    iconEmoji: null,
+    updatedAt: new Date(0),
+    href: `/documents/${id}`,
+  });
+  const args = (over: Record<string, unknown> = {}) => ({
+    auth: VIEWER,
+    projectWorkspaces: [{ key: "mine1", label: "Mine", kind: "project" as const }],
+    otherProjectWorkspaces: [{ key: "other1", label: "Other", kind: "project" as const }],
+    educationWorkspaces: [{ key: "course1", label: "Course", kind: "education" as const }],
+    canManageAgreements: true,
+    isCore: true,
+    request: new Request("http://localhost/drive"),
+    ...over,
+  });
+  const kindsLoaded = () => vi.mocked(loadDriveScope).mock.calls.map(([o]: any) => `${o.scope.kind}:${o.scope.projectId ?? o.scope.offeringId ?? ""}`).sort();
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(buildLinkedProcessMap).mockResolvedValue(new Map() as any);
+    vi.mocked(favoritePageIds).mockResolvedValue(new Set());
+    vi.mocked(isImpersonating).mockReturnValue(false);
+    vi.mocked(loadSharedWithMe).mockResolvedValue([item("shared-doc")]);
+    vi.mocked(findAllRoots).mockResolvedValue({
+      byKey: { core: "coreRoot", mentorship: "mentorRoot" },
+      ids: ["coreRoot", "mentorRoot"],
+    });
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true });
+    vi.mocked(loadDriveScope).mockImplementation(async ({ scope }: any) => {
+      if (scope.kind === "Member") return [item("mine-doc")];
+      if (scope.kind === "Lab") return [folder("mentorRoot", null), item("mentor-note", "mentorRoot"), item("lab-doc")];
+      if (scope.kind === "Core") return [folder("coreRoot", null), item("core-note", "coreRoot")];
+      if (scope.kind === "Project") return [item(`${scope.projectId}-doc`)];
+      return [item("course-doc")];
+    });
+  });
+
+  it("lists every drive the viewer has without loading any of them", async () => {
+    const list = await loadDriveScopeList(args());
+    expect(list.map((s) => s.id)).toEqual(["mine", "favorites", "shared", "lab", "projects", "projects-all", "education", "core", "mentorship"]);
+    expect(list.every((s) => s.items.length === 0 && s.loaded === false)).toBe(true);
+    expect(loadDriveScope).not.toHaveBeenCalled();
+    expect(loadSharedWithMe).not.toHaveBeenCalled();
+  });
+
+  it("keeps what the drive list needs: names, audience and a process root's folder", async () => {
+    const list = await loadDriveScopeList(args());
+    expect(list.find((s) => s.id === "core")).toMatchObject({ label: "Core", rootFolderId: "coreRoot", scopeAudience: "Core only" });
+    expect(list.find((s) => s.id === "projects-all")).toMatchObject({ label: "All projects" });
+  });
+
+  it("leaves out All projects when the viewer is on every project, and Projects when on none", async () => {
+    expect((await loadDriveScopeList(args({ otherProjectWorkspaces: [] }))).map((s) => s.id)).not.toContain("projects-all");
+    expect((await loadDriveScopeList(args({ projectWorkspaces: [] }))).map((s) => s.id)).not.toContain("projects");
+  });
+
+  it("loads only My Drive for My Drive", async () => {
+    const [mine] = await loadDriveScopeContents(args(), ["mine"]);
+    expect(mine.items.map((i) => i.id)).toEqual(["mine-doc"]);
+    expect(kindsLoaded()).toEqual(["Member:"]);
+    expect(loadSharedWithMe).not.toHaveBeenCalled();
+  });
+
+  it("loads only the viewer's own projects for Projects, and the others for All projects", async () => {
+    const [projects] = await loadDriveScopeContents(args(), ["projects"]);
+    expect(kindsLoaded()).toEqual(["Project:mine1"]);
+    expect(projects.items.map((i) => i.id).sort()).toEqual(["mine1", "mine1-doc"]);
+    vi.mocked(loadDriveScope).mockClear();
+    const [all] = await loadDriveScopeContents(args(), ["projects-all"]);
+    expect(kindsLoaded()).toEqual(["Project:other1"]);
+    expect(all.items.map((i) => i.id).sort()).toEqual(["other1", "other1-doc"]);
+  });
+
+  it("loads the Lab once for the Lab and Mentorship together, and Core from its own workspace", async () => {
+    const out = await loadDriveScopeContents(args(), ["lab", "mentorship", "core"]);
+    expect(kindsLoaded()).toEqual(["Core:", "Lab:"]);
+    expect(out.map((s) => s.id)).toEqual(["lab", "core", "mentorship"]);
+    expect(out.find((s) => s.id === "core")!.items.map((i) => i.id)).toEqual(["core-note"]);
+    expect(out.find((s) => s.id === "mentorship")!.items.map((i) => i.id)).toEqual(["mentor-note"]);
+    expect(out.find((s) => s.id === "lab")!.items.map((i) => i.id)).toEqual(["lab-doc"]);
+  });
+
+  it("loads only the Core workspace for Core", async () => {
+    await loadDriveScopeContents(args(), ["core"]);
+    expect(kindsLoaded()).toEqual(["Core:"]);
+  });
+
+  it("builds Favorites from the Core workspace when a favorite lives there", async () => {
+    vi.mocked(favoritePageIds).mockResolvedValue(new Set(["core-note"]));
+    vi.mocked(favoritePageWorkspaces).mockResolvedValue({ member: false, lab: false, core: true, projects: new Set(), offerings: new Set() });
+    const [favorites] = await loadDriveScopeContents(args(), ["favorites"]);
+    expect(kindsLoaded()).toEqual(["Core:"]);
+    expect(favorites.items.map((i) => i.id)).toEqual(["core-note"]);
+  });
+
+  it("loads only Education for Education", async () => {
+    await loadDriveScopeContents(args(), ["education"]);
+    expect(kindsLoaded()).toEqual(["EducationOffering:course1"]);
+  });
+
+  it("returns nothing for a drive the viewer does not have", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canEdit: false, canComment: false });
+    expect(await loadDriveScopeContents(args({ isCore: false }), ["core"])).toEqual([]);
+    expect(await loadDriveScopeContents(args(), ["nope"])).toEqual([]);
+  });
+
+  it("builds Favorites from only the drives the favorites live in", async () => {
+    vi.mocked(favoritePageIds).mockResolvedValue(new Set(["mine-doc", "other1-doc"]));
+    vi.mocked(favoritePageWorkspaces).mockResolvedValue({ member: true, lab: false, core: false, projects: new Set(["other1"]), offerings: new Set() });
+    const [favorites] = await loadDriveScopeContents(args(), ["favorites"]);
+    expect(kindsLoaded()).toEqual(["Member:", "Project:other1"]);
+    expect(favorites.items.map((i) => i.id).sort()).toEqual(["mine-doc", "other1-doc"]);
+  });
+
+  it("does not look up favorite workspaces for another drive", async () => {
+    await loadDriveScopeContents(args(), ["mine"]);
+    expect(favoritePageWorkspaces).not.toHaveBeenCalled();
+  });
+
+  it("still loads everything for the move picker", async () => {
+    const all = await loadDriveScopes(args());
+    expect(kindsLoaded()).toEqual(["Core:", "EducationOffering:course1", "Lab:", "Member:", "Project:mine1", "Project:other1"]);
+    expect(all.find((s) => s.id === "projects")!.items.map((i) => i.id)).toContain("mine1-doc");
+    expect(all.every((s) => s.loaded === undefined)).toBe(true);
+  });
+
+  it("loads nothing personal while an admin is impersonating", async () => {
+    vi.mocked(isImpersonating).mockReturnValue(true);
+    const [mine] = await loadDriveScopeContents(args(), ["mine"]);
+    expect(mine.items).toEqual([]);
+    expect(loadDriveScope).not.toHaveBeenCalled();
   });
 });

@@ -1,10 +1,8 @@
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMemberOrAlum } from "~/lib/roles";
 import { createLabPage, pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
-import { isRoot, ROOT_DELETE_ERROR, CLEARED_FOLDER_TYPE } from "~/drive/lib/drive-roots";
-import { archiveDescendants } from "~/drive/lib/page-trash.server";
 import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../../pagination";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
@@ -103,6 +101,7 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
   }
 
   const kind = input.kind ?? "FreeForm";
+  let workspace: "Lab" | "Core" = "Lab";
 
   const fromTemplateId =
     input.fromTemplatePageId && input.fromTemplatePageId !== "" ? input.fromTemplatePageId : null;
@@ -123,11 +122,12 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
     if (
       !parent ||
       parent.archivedAt !== null ||
-      parent.workspaceType !== "Lab" ||
+      (parent.workspaceType !== "Lab" && parent.workspaceType !== "Core") ||
       parent.workspaceId !== null
     ) {
       throw new LabDocumentError("Parent folder not found", 404);
     }
+    workspace = parent.workspaceType;
     if (parent.kind !== "Folder") {
       throw new LabDocumentError("Documents can only nest inside a folder", 400);
     }
@@ -153,7 +153,7 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
       sourcePageId: fromTemplateId,
       createdById: callerId,
       titleOverride: input.title.trim(),
-      workspaceTypeOverride: "Lab",
+      workspaceTypeOverride: workspace,
       workspaceIdOverride: null,
       parentPageIdOverride: input.parentPageId ?? null,
     });
@@ -165,47 +165,8 @@ export async function runCreateLabDocument(callerId: string, input: CreateInput)
     createdById: callerId,
     kind,
     parentPageId: input.parentPageId ?? null,
+    ...(workspace === "Core" ? { workspace } : {}),
   });
 
   return { id: page.id };
-}
-
-// ─── trash (via manage_drive_trash) ──────────────────────────────────────────
-
-type DeleteInput = { pageId: string };
-
-export async function runDeleteLabDocument(callerId: string, input: DeleteInput) {
-  const page = await prisma.page.findUnique({
-    where: { id: input.pageId },
-    select: {
-      id: true,
-      workspaceType: true,
-      workspaceId: true,
-      archivedAt: true,
-      createdById: true,
-      folderType: true,
-    },
-  });
-
-  if (!page || page.workspaceType !== "Lab" || page.workspaceId !== null) {
-    throw new LabDocumentError("Document not found", 404);
-  }
-  if (page.archivedAt !== null) {
-    throw new LabDocumentError("Document is already archived", 400);
-  }
-  if (isRoot(page)) throw new LabDocumentError(ROOT_DELETE_ERROR, 400);
-
-  const core = await isCore(callerId);
-  if (!core && page.createdById !== callerId) {
-    throw new LabDocumentError("Forbidden", 403);
-  }
-
-  const at = new Date();
-  const archivedDescendants = await archiveDescendants(input.pageId, at, CLEARED_FOLDER_TYPE);
-  await prisma.page.update({
-    where: { id: input.pageId },
-    data: { archivedAt: at, ...CLEARED_FOLDER_TYPE },
-  });
-
-  return { ok: true as const, archivedDescendants };
 }

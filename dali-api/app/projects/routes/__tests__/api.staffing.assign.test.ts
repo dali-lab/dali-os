@@ -4,6 +4,10 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), forbidden: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -13,6 +17,7 @@ vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn()
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.staffing.assign";
 
 const USER = "user-lead";
@@ -30,7 +35,7 @@ const tx = {
     updateMany: vi.fn(),
     create: vi.fn(),
   },
-  projectAssignment: { deleteMany: vi.fn() },
+  projectAssignment: { findMany: vi.fn(), deleteMany: vi.fn() },
 };
 
 const mockPrisma = prisma as unknown as {
@@ -61,6 +66,10 @@ beforeEach(() => {
     findUnique: vi.fn().mockResolvedValue({ id: CYCLE, termId: TERM }),
   };
   tx.staffingAssignment.deleteMany.mockResolvedValue({ count: 0 });
+  tx.staffingAssignment.updateMany.mockResolvedValue({ count: 1 });
+  tx.projectAssignment.findMany.mockResolvedValue([
+    { id: "pa1", userId: MEMBER, projectId: PROJ_A, termId: TERM, domainId: DOMAIN, level: "P2" },
+  ]);
   mockPrisma.project = { findUnique: vi.fn().mockResolvedValue({ id: PROJ_B }) };
   mockPrisma.domain = { count: vi.fn().mockResolvedValue(1) };
   mockPrisma.$transaction = vi.fn(async (cb: (t: typeof tx) => unknown) => cb(tx));
@@ -88,9 +97,14 @@ describe("POST /api/staffing/assign — leaving a project drops the roster row",
       data: { status: "Declined" },
     });
     // The canonical roster row for the source project is removed immediately.
-    expect(tx.projectAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { userId: MEMBER, projectId: PROJ_A, termId: TERM },
-    });
+    expect(tx.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: MEMBER, projectId: PROJ_A, termId: TERM } }),
+    );
+    expect(tx.projectAssignment.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["pa1"] } } });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "project.assignment.removed",
+      "staffing.assignment.proposed",
+    ]);
     // A fresh Proposed row lands on the destination project.
     expect(tx.staffingAssignment.create).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -133,9 +147,14 @@ describe("POST /api/staffing/assign — leaving a project drops the roster row",
       },
       data: { status: "Declined" },
     });
-    expect(tx.projectAssignment.deleteMany).toHaveBeenCalledWith({
-      where: { userId: MEMBER, projectId: PROJ_A, termId: TERM },
-    });
+    expect(tx.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: MEMBER, projectId: PROJ_A, termId: TERM } }),
+    );
+    expect(tx.projectAssignment.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["pa1"] } } });
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual([
+      "project.assignment.removed",
+      "staffing.assignment.proposed",
+    ]);
     expect(tx.staffingAssignment.create).not.toHaveBeenCalled();
   });
 
@@ -150,6 +169,7 @@ describe("POST /api/staffing/assign — leaving a project drops the roster row",
 
     expect(tx.projectAssignment.deleteMany).not.toHaveBeenCalled();
     expect(tx.staffingAssignment.updateMany).not.toHaveBeenCalled();
+    expect(vi.mocked(emit).mock.calls.map((c) => c[1].type)).toEqual(["staffing.assignment.proposed"]);
     expect(tx.staffingAssignment.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ projectId: PROJ_B, status: "Proposed" }),

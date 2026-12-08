@@ -5,7 +5,8 @@ import { QuestPhone } from "./QuestPhone";
 import { DialogueBox, type DialogueSpec } from "./DialogueBox";
 import { buildAvatarSprite, type AvatarConfig, type AvatarSprites } from "./pixel-avatar";
 import { ART, AVATAR_ASSETS } from "./assets";
-import { onboardingExitPath } from "~/alumni/lib/alumni-onboarding";
+import { onboardingExitPath, withNext, worthALookItems, type WorthALookItem } from "~/alumni/lib/alumni-onboarding";
+import { usePixelNavigate } from "~/components/pixel-transition/PixelTransition";
 import { questPercent, type QuestionContext, type QuestProfile } from "~/alumni/lib/quest";
 import { LAB_SERVERS, SERVER_CAPACITY, serverStatus, type LabServerId } from "./servers";
 import "./alumni-game.css";
@@ -23,17 +24,25 @@ export function LabSceneView({
   profile: initialProfile,
   questCtx,
   questAccepted: initiallyAccepted,
+  questEnabled = true,
+  userId,
   chatLog,
   next = null,
+  worthALook = null,
 }: {
   avatar: AvatarConfig;
   playerName: string;
   profile: QuestProfile;
   questCtx: QuestionContext;
   questAccepted: boolean;
+  questEnabled?: boolean;
+  userId: string;
   chatLog: { from: "tim" | "you"; text: string }[];
   next?: string | null;
+  worthALook?: { connect: { title: string; detail: string }; peers: { detail: string } } | null;
 }) {
+  const pixelNavigate = usePixelNavigate();
+  const worthItems: WorthALookItem[] = worthALook ? worthALookItems(worthALook) : [];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<LabScene | null>(null);
   const [hint, setHint] = useState<string | null>(null);
@@ -44,12 +53,12 @@ export function LabSceneView({
   const [profile, setProfile] = useState(initialProfile);
   const [sprite, setSprite] = useState<AvatarSprites | null>(null);
   const [dialogue, setDialogue] = useState<DialogueSpec | null>(null);
+  const [metTim, setMetTim] = useState(false);
   const [log, setLog] = useState(chatLog);
   const appendMessages = (ms: { from: "tim" | "you"; text: string }[]) =>
     setLog((prev) => [...prev, ...ms]);
   const [server, setServer] = useState<LabServerId>("lab-1");
   const [counts, setCounts] = useState<Record<string, number>>({});
-  const lastGoodServer = useRef<LabServerId>("lab-1");
   const spriteCache = useRef(new Map<string, AvatarSprites>());
   const acceptedRef = useRef(accepted);
   acceptedRef.current = accepted;
@@ -79,6 +88,9 @@ export function LabSceneView({
   function timDialogue(): DialogueSpec {
     const portrait = ART["npc-tim.gif"];
     const first = playerName || "there";
+    if (!questEnabled) {
+      return { name: "Tim", portrait, lines: [`hi ${first}!  good to see you around the lab`] };
+    }
     if (questPercent(profileRef.current) >= 100) {
       return {
         name: "Tim",
@@ -157,6 +169,7 @@ export function LabSceneView({
         },
         onNpc: (id) => {
           if (id === "tim") {
+            setMetTim(true);
             setDialogue(timDialogue());
           } else {
             setDialogue({ name: "Lorie", portrait: ART["npc-lorie.gif"], lines: LORIE_LINES });
@@ -179,8 +192,8 @@ export function LabSceneView({
 
   // Tim carries the quest "?" until the player accepts.
   useEffect(() => {
-    sceneRef.current?.setMarker("tim", !accepted);
-  }, [accepted, sprite]);
+    sceneRef.current?.setMarker("tim", questEnabled && !accepted);
+  }, [accepted, sprite, questEnabled]);
 
   // Presence heartbeat: reports our position, learns everyone else's on this
   // server, and keeps the per-server head counts fresh.
@@ -198,17 +211,17 @@ export function LabSceneView({
         });
         const data = (await res.json().catch(() => null)) as {
           ok?: boolean;
+          server?: LabServerId;
           counts?: Record<string, number>;
           players?: { id: string; name: string; avatar: AvatarConfig; x: number; y: number }[];
         } | null;
         if (cancelled || !data) return;
         if (data.counts) setCounts(data.counts);
-        if (res.status === 409) {
-          setServer(lastGoodServer.current);
+        if (!data.ok || !data.players) return;
+        if (data.server && data.server !== server) {
+          setServer(data.server);
           return;
         }
-        if (!data.ok || !data.players) return;
-        lastGoodServer.current = server;
         const players: RemotePlayerState[] = [];
         for (const p of data.players) {
           const key = JSON.stringify(p.avatar);
@@ -248,8 +261,18 @@ export function LabSceneView({
     <div className="ag-lab">
       <canvas ref={canvasRef} className="ag-lab-canvas" />
       <div className="ag-lab-topbar">
-        <Link to={onboardingExitPath(next)} className="ag-lab-exit">
+        <Link
+          to={onboardingExitPath(next)}
+          className="ag-lab-exit"
+          onClick={(e) => {
+            e.preventDefault();
+            pixelNavigate("leave", onboardingExitPath(next), e.currentTarget);
+          }}
+        >
           ← Leave the lab
+        </Link>
+        <Link to={withNext("/alumni/welcome", next)} className="ag-lab-exit">
+          Edit avatar
         </Link>
       </div>
       <div className="ag-lab-bottomleft">
@@ -287,7 +310,12 @@ export function LabSceneView({
       ) : hint && !phoneOpen && !dialogue ? (
         <div className="ag-lab-hint">{hint}</div>
       ) : null}
-      {accepted && percent < 100 ? (
+      {questEnabled && !accepted && !metTim && sprite ? (
+        <div className="ag-find-tim" role="status">
+          Tim has questions about your alumni profile.
+        </div>
+      ) : null}
+      {questEnabled && accepted && percent < 100 ? (
         <button type="button" className="ag-quest-tracker" onClick={() => setPhoneOpen(true)}>
           <span className="ag-quest-tracker-mark">?</span>
           <span className="ag-quest-tracker-label">
@@ -307,8 +335,9 @@ export function LabSceneView({
           }}
         />
       ) : null}
-      {phoneOpen ? (
+      {phoneOpen && questEnabled ? (
         <QuestPhone
+          userId={userId}
           profile={profile}
           ctx={questCtx}
           accepted={accepted}
@@ -317,6 +346,8 @@ export function LabSceneView({
           onAccepted={() => setAccepted(true)}
           onProfileChange={setProfile}
           onClose={() => setPhoneOpen(false)}
+          worthALook={worthItems}
+          onLeave={(to, from) => pixelNavigate("leave", to, from)}
         />
       ) : null}
     </div>

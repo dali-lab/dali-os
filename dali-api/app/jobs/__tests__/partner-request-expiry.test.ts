@@ -1,9 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/partners/lib/partner-activity.server", () => ({ logPartnerActivity: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { runPartnerRequestExpiry } from "~/jobs/partner-request-expiry.server";
 
@@ -17,6 +22,7 @@ const NOW = new Date("2026-10-06T12:00:00Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(prisma));
   mockPrisma.partnerMeetingRequest.findMany.mockResolvedValue([]);
   mockPrisma.partnerMeetingRequest.update.mockResolvedValue({});
   mockLogActivity.mockResolvedValue(undefined);
@@ -47,7 +53,20 @@ describe("runPartnerRequestExpiry", () => {
       body: "Request expired",
       metadata: { requestId: "r1", expired: true },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "partner.meeting_request.expired",
+      entityId: "r1",
+      actor: { kind: "system" },
+      data: { applicationId: "a1" },
+    });
     expect(result.items).toBe(1);
+  });
+
+  it("emits nothing when an expiry write throws", async () => {
+    mockPrisma.partnerMeetingRequest.findMany.mockResolvedValue([{ id: "r1", applicationId: "a1", contactId: "c1" }]);
+    mockPrisma.partnerMeetingRequest.update.mockRejectedValue(new Error("boom"));
+    await expect(runPartnerRequestExpiry({ now: NOW, lastSuccessAt: null, settings: {} })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("handles a request with no applicationId (project-page request)", async () => {

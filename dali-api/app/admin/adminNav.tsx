@@ -1,5 +1,7 @@
 import {
+  AppWindow,
   BarChart3,
+  Bot,
   Clock,
   Compass,
   DoorOpen,
@@ -28,7 +30,7 @@ import { clusterTrail, type NavCluster, type NavSection } from "~/lib/cluster-na
 // in-page tabs. A section is a NavCluster and its tabs are NavSections, so the
 // breadcrumb trail, the command palette and the sidebar all read this one list.
 
-export type AdminAlertKey = "messaging" | "platform";
+export type AdminAlertKey = "messaging" | "platform" | "infrastructure";
 
 export type AdminSection = Omit<NavCluster, "hubPath"> & {
   /** The section's own URL. It redirects to the first tab the viewer can open. */
@@ -63,11 +65,12 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     key: "accounts",
     label: "Accounts",
     path: "/admin/accounts",
-    description: "Every account on the site, support-mode sign-in, and who can reach it.",
+    description: "Who can sign in to DALI OS, from where, and the service accounts that act on their own.",
     icon: UserCog,
     sections: [
       { key: "users", label: "Site users", to: "/admin/accounts/users", icon: Users, adminOnly: true, description: "Every account on the site. Log in as anyone for support and testing." },
       { key: "security", label: "Security", to: "/admin/accounts/security", icon: ShieldBan, description: "Blocked addresses and trusted networks for sign-in." },
+      { key: "service-accounts", label: "Service accounts", to: "/admin/accounts/service-accounts", icon: Bot, adminOnly: true, description: "Accounts that act on their own, like a kiosk or the website, with their keys and webhooks." },
     ],
   }),
   section({
@@ -99,13 +102,23 @@ export const ADMIN_SECTIONS: AdminSection[] = [
     key: "platform",
     label: "Platform",
     path: "/admin/platform",
-    description: "Background jobs, the Fly.io and Neon fleet, and feature rollouts.",
-    icon: Server,
+    description: "Background jobs and feature rollouts.",
+    icon: AppWindow,
     alert: "platform",
     sections: [
       { key: "jobs", label: "Jobs", to: "/admin/platform/jobs", icon: Clock, description: "Background job status and controls." },
-      { key: "infrastructure", label: "Infrastructure", to: "/admin/platform/infrastructure", icon: Server, flag: "infra-dashboard", description: "The Fly.io and Neon fleet across lab projects." },
       { key: "flags", label: "Feature flags", to: "/admin/platform/flags", icon: Flag, description: "Roll features out to everyone, roles, or named people." },
+    ],
+  }),
+  section({
+    key: "infrastructure",
+    label: "Infrastructure",
+    path: "/admin/infrastructure",
+    description: "The Fly apps and Neon databases behind lab projects, and what needs a person.",
+    icon: Server,
+    alert: "infrastructure",
+    sections: [
+      { key: "infrastructure", label: "Infrastructure", to: "/admin/infrastructure", icon: Server, flag: "infra-dashboard", description: "The Fly apps and Neon databases behind lab projects, and what needs a person." },
     ],
   }),
   section({

@@ -67,7 +67,7 @@ test.describe('Projects: epics, stories and tasks', () => {
     expect(story.ok()).toBe(true);
     const { id: storyId } = (await story.json()) as { id: string };
     const created = await page.request.post(`/api/projects/${PROJECT_ID}/tasks`, {
-      data: { title: TASK, status: 'Todo', dueAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), storyId, epicId },
+      data: { title: TASK, status: 'Todo', storyId, epicId },
     });
     expect(created.ok()).toBe(true);
 

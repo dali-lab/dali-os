@@ -3,6 +3,7 @@ title: Projects
 summary: Find a project, read its page and tabs, see who can edit what, change project settings, and preview the partner and public views.
 paths: [/projects, /projects/:id, /projects/:id/partner-view, /projects/:id/public-view]
 keywords: [project, hub, project page, progress, drive, project details, settings, showcase, dali.website, partner view, public view, template, team, challenge, new project]
+questions: ["How do I find a project?","Who can change what on a project?","How do I publish a project showcase?"]
 ---
 
 Projects are the lab's client work. The [Projects hub](/projects) lists every project, and each project has its own page with its plan, tasks, files and details. For the tasks themselves, see [Tasks and the project board](/help/articles/tasks). For files, see [Project files and sharing](/help/articles/project-files).
@@ -27,7 +28,7 @@ The top of the page shows the project's icon, name, terms and roles. Below it is
 
 - **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
 - **Drive**: the project's documents and files.
-- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators.
+- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators. Under **Additional details**, **Team email group** shows the project's team address once one exists.
 - **Mentorship**: only visible to lab mentors and Core.
 
 Opening a project from a link to the old Overview or Tasks tabs lands you on **Project details** or **Progress**.
@@ -39,6 +40,10 @@ Opening a project from a link to the old Overview or Tasks tabs lands you on **P
 - **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Core also reassigns a team member's level from the Team section.
 
 Core principal investigators are listed per term under **Principal Investigators** on **Project details**.
+
+## Team email group
+
+When Core finalizes staffing for a project with **Create team email group** ticked, the project gets a Google Group named after it, like `project-alpha-team@dali.dartmouth.edu`, and everyone confirmed on the roster who has a DALI email is added. Running finalize again adds anyone new. The step only runs in production. See [Running staffing](/help/articles/running-staffing).
 
 ## Project settings
 

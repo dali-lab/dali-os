@@ -3,6 +3,7 @@ import { Calendar, ChevronLeft, ChevronRight } from "lucide-react";
 import { Popover } from "~/components/ui/floating";
 import { MonthGrid, dateKey, shiftDay } from "~/components/ui/MonthGrid";
 import { Button } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
 import { labWeekOf, utcDayMs } from "~/lib/lab-weeks.shared";
 import { useProgress } from "./context";
@@ -166,7 +167,8 @@ export function DeadlineMenu({
               </li>
             ))}
           </ul>
-          <input
+          <TextInput
+            size="sm"
             value={typed}
             onChange={(e) => {
               setTyped(e.target.value);
@@ -181,7 +183,7 @@ export function DeadlineMenu({
             aria-label="Type a date"
             aria-invalid={typedError}
             placeholder="Next Friday, Nov 14, 11/14"
-            className="h-8 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40"
+            className="h-8"
           />
           {typedError && <p className="text-xs text-destructive">That date was not recognized.</p>}
           <Button variant="ghost" size="sm" onClick={() => setGrid(true)}>

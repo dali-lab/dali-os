@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: { featureFlag: { findMany: vi.fn(async () => []) } },
@@ -15,15 +15,19 @@ vi.mock("~/lib/app-env", () => ({
 vi.mock("~/lib/feature-flags.server", () => ({
   isFeatureEnabledForEveryone: vi.fn(async () => true),
 }));
+vi.mock("~/lib/api-key-auth.server", () => ({ authenticateApiKey: vi.fn() }));
 
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
+import { authenticateApiKey } from "~/lib/api-key-auth.server";
+import { apiError } from "~/lib/api-v1.server";
 import { handleWebsiteMeetingRequest } from "../public-meeting-request.server";
 
 const mockEnqueue = enqueueOutbound as unknown as ReturnType<typeof vi.fn>;
 const mockFlag = isFeatureEnabledForEveryone as unknown as ReturnType<typeof vi.fn>;
 
-const SECRET = "test-showcase-secret";
+const mockAuth = authenticateApiKey as unknown as ReturnType<typeof vi.fn>;
+const KEY = "dali_sak_publicsitekey";
 const body = {
   name: "Jordan Lee",
   email: "jordan@example.com",
@@ -35,30 +39,28 @@ const body = {
   notes: "Hoping to start in Winter.",
 };
 
-function req(payload: unknown, opts: { secret?: string | null; method?: string; raw?: string } = {}) {
+function req(payload: unknown, opts: { key?: string | null; method?: string; raw?: string } = {}) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const secret = opts.secret === undefined ? SECRET : opts.secret;
-  if (secret) headers["x-showcase-secret"] = secret;
-  return new Request("http://localhost/api/public/partner-meeting-requests", {
+  const key = opts.key === undefined ? KEY : opts.key;
+  if (key) headers.Authorization = `Bearer ${key}`;
+  return new Request("http://localhost/api/v1/public/partner-meeting-requests", {
     method: opts.method ?? "POST",
     headers,
     body: (opts.method ?? "POST") === "POST" ? (opts.raw ?? JSON.stringify(payload)) : undefined,
   });
 }
 
-let savedSecret: string | undefined;
 beforeEach(() => {
   vi.clearAllMocks();
   mockFlag.mockResolvedValue(true);
-  savedSecret = process.env.SHOWCASE_API_SECRET;
-  process.env.SHOWCASE_API_SECRET = SECRET;
-});
-afterEach(() => {
-  if (savedSecret === undefined) delete process.env.SHOWCASE_API_SECRET;
-  else process.env.SHOWCASE_API_SECRET = savedSecret;
+  mockAuth.mockImplementation(async (request: Request) =>
+    request.headers.get("Authorization") === `Bearer ${KEY}`
+      ? { ok: true }
+      : { ok: false, response: apiError(401, "This API key is not valid.") },
+  );
 });
 
-describe("POST /api/public/partner-meeting-requests", () => {
+describe("POST /api/v1/public/partner-meeting-requests", () => {
   it("emails partners@ from the Partners sender with the request details", async () => {
     const res = await handleWebsiteMeetingRequest(req(body));
     expect(res.status).toBe(200);
@@ -136,15 +138,20 @@ describe("POST /api/public/partner-meeting-requests", () => {
     expect(mockEnqueue.mock.calls[0][0].bodyHtml).not.toContain("white-space:pre-wrap");
   });
 
-  it("rejects a missing or wrong secret without sending", async () => {
-    expect((await handleWebsiteMeetingRequest(req(body, { secret: null }))).status).toBe(401);
-    expect((await handleWebsiteMeetingRequest(req(body, { secret: "nope" }))).status).toBe(401);
+  it("rejects a missing or wrong key without sending", async () => {
+    expect((await handleWebsiteMeetingRequest(req(body, { key: null }))).status).toBe(401);
+    expect((await handleWebsiteMeetingRequest(req(body, { key: "dali_sak_wrong" }))).status).toBe(401);
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
-  it("fails closed when the secret isn't configured", async () => {
-    delete process.env.SHOWCASE_API_SECRET;
-    expect((await handleWebsiteMeetingRequest(req(body))).status).toBe(503);
+  it("asks for a public_site key and ignores the old shared-secret header", async () => {
+    const legacy = new Request("http://localhost/api/v1/public/partner-meeting-requests", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-showcase-secret": "anything" },
+      body: JSON.stringify(body),
+    });
+    expect((await handleWebsiteMeetingRequest(legacy)).status).toBe(401);
+    expect(mockAuth).toHaveBeenCalledWith(legacy, { surface: "public" });
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 

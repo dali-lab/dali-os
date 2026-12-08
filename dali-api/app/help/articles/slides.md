@@ -4,6 +4,7 @@ summary: Create a slide deck in Drive, edit its slides, and preview it full scre
 flag: drive-slides
 paths: [/slides/:pageId]
 keywords: [slides, deck, presentation, present, preview]
+questions: ["How do I create a slide deck?","How do I add a chart or table to a slide?","How do I download a deck as a PDF?"]
 ---
 
 A slide deck is a presentation you build and show inside DALI OS. Slide decks are only available when they are turned on for you.

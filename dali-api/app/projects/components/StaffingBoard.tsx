@@ -10,6 +10,7 @@ import {
   buildBoard,
   matchesBoardSearch,
   projectFinalizeState,
+  projectsInView,
   resolveAssignmentDomains,
   UNASSIGNED,
   type MemberCardModel,
@@ -17,8 +18,10 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, ArrowUpRight, CheckCircle2, Search, X } from "lucide-react";
+import { AlertCircle, ArrowUpRight, CheckCircle2, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { TextInput } from "~/components/ui/TextInput";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { Tooltip } from "~/components/ui/floating";
@@ -324,6 +327,11 @@ export function StaffingBoard({
   });
 
   const projectIds = useMemo(() => projects.map((p) => p.id), [projects]);
+  const shownProjects = useMemo(
+    () => projectsInView(projects, searchParams.get("project")),
+    [projects, searchParams],
+  );
+  const filteredProject = shownProjects.length < projects.length ? shownProjects[0] : null;
 
   // Board search narrows which members render. memberById stays UNfiltered so
   // drag / placement / add-member still see the whole roster.
@@ -408,14 +416,15 @@ export function StaffingBoard({
   }, [board, externalCardsByProject]);
 
   function handleDragEnd(event: DragEndEvent) {
-    if (!canManage) return;
     const overId = event.over?.id;
     if (!overId || typeof overId !== "string") return;
     const data = event.active.data.current as { userId?: string; fromColumn?: string } | undefined;
-    const userId = data?.userId;
-    const fromColumn = data?.fromColumn ?? UNASSIGNED;
-    if (!userId) return;
+    if (!data?.userId) return;
+    moveMember(data.userId, data.fromColumn ?? UNASSIGNED, overId);
+  }
 
+  function moveMember(userId: string, fromColumn: string, overId: string) {
+    if (!canManage) return;
     const member = memberById.get(userId);
     if (!member) return;
 
@@ -650,7 +659,7 @@ export function StaffingBoard({
       headerExtra: <span />,
       renderEmpty: emptyDropTarget,
     },
-    ...projects.map<KanbanColumn<MemberCardModel>>((p) => {
+    ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
       const tone = p.status === "Active" ? "active" : "dim";
       // Roster cards first, then external-mentor cards pinned at the end.
       const cards = [
@@ -766,17 +775,13 @@ export function StaffingBoard({
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none"
-              aria-hidden
-            />
-            <input
-              type="search"
+            <SearchInput
+              size="sm"
+              containerClassName="w-56 sm:w-72"
               value={boardQuery}
               onChange={(e) => setBoardQuery(e.target.value)}
               placeholder="Search people, domains, application…"
               aria-label="Search the board"
-              className="w-56 sm:w-72 text-sm pl-9 pr-8 py-1.5 border border-border rounded-full bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
             />
             {boardQuery && (
               <button
@@ -793,6 +798,25 @@ export function StaffingBoard({
             <span className="text-xs text-muted-foreground whitespace-nowrap">
               {visibleMembers.length} of {membersForBoard.length} shown
             </span>
+          )}
+          {filteredProject && (
+            <button
+              type="button"
+              className={filterPillClass()}
+              aria-label={`Show every project, not only ${filteredProject.name}`}
+              onClick={() =>
+                setSearchParams(
+                  (prev) => {
+                    prev.delete("project");
+                    return prev;
+                  },
+                  { replace: true },
+                )
+              }
+            >
+              Only {filteredProject.name}
+              <X className="w-3.5 h-3.5 text-muted-foreground" aria-hidden />
+            </button>
           )}
         </div>
         <div className="flex items-center gap-3 flex-wrap">
@@ -912,6 +936,15 @@ export function StaffingBoard({
                     : () => void removeFromProject(card.userId, card.columnKey, cardName(card))
             }
             draggable={canManage}
+            moveTargets={
+              canManage && !card.isExternalMentor
+                ? [
+                    { key: UNASSIGNED, label: "Unassigned" },
+                    ...projects.map((p) => ({ key: p.id, label: p.name })),
+                  ].filter((t) => t.key !== card.columnKey)
+                : undefined
+            }
+            onMove={(to) => moveMember(card.userId, card.columnKey, to)}
             dragHandleProps={dragHandleProps}
             isDragging={isDragging}
             mentorSlot={(() => {
@@ -1113,14 +1146,14 @@ function TermChannelBanner({ termId, termCode }: { termId: string; termCode: str
       </div>
       <div className="flex items-center gap-2 flex-shrink-0">
         <span className="text-sm text-muted-foreground">#</span>
-        <input
-          type="text"
+        <TextInput
+          size="sm"
           value={channel}
           disabled={running}
           onChange={(e) => setChannel(e.target.value)}
           placeholder="26x"
           aria-label="Term channel name"
-          className="w-32 px-2 py-1 text-sm border border-border bg-background text-foreground disabled:opacity-60 focus:outline-none focus:ring-2 rounded-os-item focus:ring-os-accent/40"
+          className="w-32"
         />
         <Tooltip content="Creates the Slack channel and invites all Core, Admins, and everyone staffed this term">
           <Button

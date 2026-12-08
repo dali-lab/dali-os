@@ -1,8 +1,9 @@
 ---
 title: Getting started
 summary: What DALI OS is for, how the sidebar and page bar work, what Home shows, and how to open a document beside the page you are on.
-paths: [/, /notifications, /calendar, /email, /drive, /projects, /members, /profile, /settings, /help]
+paths: [/, /email, /help]
 keywords: [sidebar, home, page bar, favorites, navigation, side panel, tour, focus mode, new member, rail]
+questions: ["What does Home show?","How do the sidebar and page bar work?","How do I open a document beside the page I am on?"]
 ---
 
 DALI OS is where the lab runs its work: projects and tasks, the calendar, documents and files, people, education, hiring and more. You sign in once and move between all of it from one sidebar.
@@ -45,7 +46,7 @@ The bar across the top of each page shows where you are.
 - **Back and forward arrows** move through pages you have visited. They appear in the desktop app only. A browser has its own.
 - The section icon and breadcrumb show the section and page. Click a crumb to open it.
 - Page-specific buttons, such as presence avatars, appear on the right.
-- **Open this page's guide** appears on pages that have a short guide. Click it to read the guide in place of the page, and close it to go back.
+- **Help** opens the help article for the page you are on beside the page. **Open in Help** in the panel opens it full page.
 - The star adds the page to your favorites.
 - **More actions** (the three dots) holds **Copy link**. Press ⌘⇧C to copy the link without opening the menu. In a browser, it also holds **Open in desktop app**.
 

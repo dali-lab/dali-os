@@ -13,6 +13,7 @@ import {
 } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { isInFloatingLayer } from "./outside";
 
 const MARGIN = 8;
@@ -45,6 +46,8 @@ export function AnchoredCard({
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
   const [overPos, setOverPos] = useState<{ left: number; top: number } | null>(null);
   const over = placement === "over";
+  const narrow = useIsMobile();
+  const anchored = !!anchor && !narrow;
 
   const { refs, floatingStyles, context, elements } = useFloating({
     open: true,
@@ -65,7 +68,7 @@ export function AnchoredCard({
   // card a beat after the first render, and a ref would miss that.
   const floatingEl = elements.floating;
   useLayoutEffect(() => {
-    if (!over || !anchor) {
+    if (!over || !anchored || !anchor) {
       setOverPos(null);
       return;
     }
@@ -84,7 +87,7 @@ export function AnchoredCard({
       ro.disconnect();
       window.removeEventListener("resize", place);
     };
-  }, [over, anchor, floatingEl]);
+  }, [over, anchored, anchor, floatingEl]);
 
   useLayoutEffect(() => {
     refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);
@@ -128,11 +131,11 @@ export function AnchoredCard({
 
   const style = dragPos
     ? { position: "fixed" as const, left: dragPos.left, top: dragPos.top }
-    : over && anchor
+    : over && anchored
       ? overPos
         ? { position: "fixed" as const, left: overPos.left, top: overPos.top }
-        : { position: "fixed" as const, left: anchor.left, top: anchor.top, visibility: "hidden" as const }
-      : anchor
+        : { position: "fixed" as const, left: anchor!.left, top: anchor!.top, visibility: "hidden" as const }
+      : anchored
         ? floatingStyles
         : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
 
@@ -149,7 +152,12 @@ export function AnchoredCard({
               startDrag(e);
             },
           })}
-          className={cn("fixed", Z.modal, className)}
+          className={cn(
+            "fixed",
+            Z.modal,
+            className,
+            "max-md:max-h-[calc(100dvh-80px)] max-md:max-w-[calc(100vw-16px)] max-md:overflow-y-auto",
+          )}
           style={style}
         >
           {children}

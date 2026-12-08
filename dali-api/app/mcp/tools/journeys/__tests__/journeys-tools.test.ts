@@ -32,7 +32,8 @@ vi.mock("~/collab/blocknote-server", () => ({
 import { JOURNEYS_TOOLS } from "../index";
 import { mod } from "~/journeys/lib/__tests__/fixtures";
 
-const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request: new Request("http://x") } as never;
+const request = new Request("http://x");
+const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request } as never;
 const tool = (name: string) => JOURNEYS_TOOLS.find((t) => t.def.name === name)!;
 const call = (name: string, args: Record<string, unknown>) => tool(name).run(ctx, args);
 
@@ -99,7 +100,7 @@ describe("manage_journey", () => {
     server.findDomain.mockResolvedValue({ id: "dom" });
     server.createJourney.mockResolvedValue({ ok: true, id: "new" });
     const out = (await call("manage_journey", { action: "create", domain: "fullstack", title: "Git basics" })) as Record<string, unknown>;
-    expect(server.createJourney).toHaveBeenCalledWith(expect.anything(), "dom");
+    expect(server.createJourney).toHaveBeenCalledWith(expect.anything(), "dom", request);
     expect(state.draft.title).toBe("Git basics");
     expect(out).toMatchObject({ ok: true, journeyId: "new", editUrl: "/journeys/fullstack/new/edit" });
   });
@@ -120,7 +121,7 @@ describe("manage_journey", () => {
     server.loadJourneyById.mockResolvedValue({ id: "j", draft: state.draft, version: "v1" });
     server.publishJourney.mockResolvedValue({ ok: true, version: "v2" });
     await call("manage_journey", { action: "publish", journeyId: "j" });
-    expect(server.publishJourney).toHaveBeenCalledWith(expect.anything(), "j", state.draft, "v1");
+    expect(server.publishJourney).toHaveBeenCalledWith(expect.anything(), "j", state.draft, "v1", request);
   });
 
   it("requires per-action fields", async () => {
@@ -299,7 +300,7 @@ describe("manage_journey_access", () => {
     server.loadAccessEntries.mockResolvedValue([{ id: "j", title: "J", role: "owner", people: [{ id: "u2", name: "Ana", email: "ana@x", role: "editor" }] }]);
     const out = await call("manage_journey_access", { action: "add", journeyId: "j", email: "Ana@X", role: "editor" });
     expect(db.user.findFirst.mock.calls[0][0].where.OR[0]).toEqual({ daliEmail: "ana@x" });
-    expect(server.addCollaborator).toHaveBeenCalledWith(expect.anything(), "j", "u2", "editor");
+    expect(server.addCollaborator).toHaveBeenCalledWith(expect.anything(), "j", "u2", "editor", request);
     expect(out).toMatchObject({ people: [{ userId: "u2", role: "editor" }] });
   });
 

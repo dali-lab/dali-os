@@ -56,6 +56,7 @@ vi.mock("../agent-presence.server", () => ({
 type Hooks = Record<string, (arg: any) => Promise<any>>;
 
 async function boot() {
+  delete (globalThis as { __daliCollabServer?: unknown }).__daliCollabServer;
   vi.resetModules();
   const mod = await import("../server");
   const server = mod.startCollabServer();
@@ -72,6 +73,7 @@ const auth = (config: Hooks, over: Record<string, unknown> = {}) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delete (globalThis as { __daliCollabServer?: unknown }).__daliCollabServer;
   delete process.env.REDIS_URL;
   delete process.env.COLLAB_PORT;
   m.listen.mockResolvedValue(undefined);
@@ -97,6 +99,16 @@ describe("startCollabServer", () => {
     expect(mod.startCollabServer()).toBe(server);
     expect(mod.getCollabServer()).toBe(server);
     expect(m.ctor).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses the running server when the module is reloaded, instead of binding the port again", async () => {
+    const { server } = await boot();
+    vi.resetModules();
+    const reloaded = await import("../server");
+    expect(reloaded.startCollabServer()).toBe(server);
+    expect(reloaded.getCollabServer()).toBe(server);
+    expect(m.ctor).toHaveBeenCalledTimes(1);
+    expect(m.listen).toHaveBeenCalledTimes(1);
   });
 
   it("getCollabServer is null before start", async () => {

@@ -4,6 +4,7 @@ summary: Decide which partner projects continue next term, see how many team spo
 audience: [core, admin]
 paths: [/core/partners/renewals, /core/partners/planning, /core/partners/reports, /core/partners/referrals, /core/partners/referrals/:id]
 keywords: [renewal, maintenance, maintaining, hosting, return, returning project, reopen, continue, not continuing, planning, capacity, headcount, spots, reports, funnel, fees, referral, bounty, PI, principal investigator]
+questions: ["How do I decide which partner projects continue next term?","How do I see how many team spots partners are asking for?","Where do I read the pipeline reports?"]
 ---
 
 These pages sit next to the partner board in Core. Open [Partners](/core/partners) and use the tabs across the top: **Applications**, **Renewals**, **Planning**, **Directory**, **Referrals** and **Reports**. Only Core can see them.

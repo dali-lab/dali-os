@@ -10,6 +10,7 @@ import { renderEmailTemplate } from "~/email/lib/templates.server";
 import { emailTemplateDef, type EmailTemplateKey } from "~/email/lib/registry";
 import { htmlToPlainText } from "~/lib/email";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
+import { buildInviteHistory, type InviteHistory } from "~/alumni/lib/alumni-onboarding";
 
 export const ALUMNI_INVITE_TTL_MS = ALUMNI_INVITE_TTL_SECONDS * 1000;
 export const FRESH_LINK_COOLDOWN_MS = 10 * 60_000;
@@ -151,4 +152,22 @@ export async function sendLaunchInvite(args: {
     await prisma.alumniInvite.deleteMany({ where: { id: invite.id } });
     throw err;
   }
+}
+
+export async function loadInviteHistory(userId: string): Promise<InviteHistory> {
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: {
+      classYear: true,
+      projectAssignments: {
+        select: {
+          project: { select: { id: true, name: true } },
+          term: { select: { id: true, code: true, sortKey: true } },
+          domain: { select: { id: true, displayName: true, code: true } },
+        },
+      },
+      coreAssignments: { select: { term: { select: { id: true, code: true, sortKey: true } } } },
+    },
+  });
+  return buildInviteHistory({ classYear: user.classYear, assignments: user.projectAssignments, core: user.coreAssignments });
 }

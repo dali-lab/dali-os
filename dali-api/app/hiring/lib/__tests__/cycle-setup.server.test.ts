@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 vi.mock("~/hiring/lib/core-hiring.server", () => ({
@@ -8,6 +14,7 @@ vi.mock("~/hiring/lib/core-hiring.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emitMany } from "~/lib/events/emit.server";
 import { currentTerm } from "~/lib/roles";
 import { getCoreDomain, defaultCoreReviewerIds } from "~/hiring/lib/core-hiring.server";
 import {
@@ -32,12 +39,27 @@ let tx: any;
 beforeEach(() => {
   vi.clearAllMocks();
   tx = {
-    cycleReviewer: { deleteMany: vi.fn(), createMany: vi.fn() },
-    domainApplicationCycle: { deleteMany: vi.fn(), createMany: vi.fn() },
+    cycleReviewer: {
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn(),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) =>
+        data.map((d: any, i: number) => ({ id: `new-${i}`, ...d })),
+      ),
+    },
+    domainApplicationCycle: {
+      deleteMany: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      createManyAndReturn: vi.fn().mockImplementation(async ({ data }: any) => data),
+    },
+    applicationReview: { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn() },
   };
   db.$transaction = vi.fn(async (fn: (t: any) => unknown) => fn(tx));
   db.domain = { findMany: vi.fn().mockResolvedValue([]) };
-  db.cycleReviewer = { findMany: vi.fn().mockResolvedValue([]), createMany: vi.fn(), deleteMany: vi.fn() };
+  db.cycleReviewer = {
+    findMany: vi.fn().mockResolvedValue([]),
+    createManyAndReturn: tx.cycleReviewer.createManyAndReturn,
+    deleteMany: vi.fn(),
+  };
   db.dALIMember = { findMany: vi.fn().mockResolvedValue([]) };
   db.domainApplicationCycle = { findMany: vi.fn().mockResolvedValue([]), createMany: vi.fn() };
   db.domainApplication = { findFirst: vi.fn().mockResolvedValue(null) };
@@ -92,29 +114,56 @@ describe("handleMemberSetupIntent", () => {
       const res = await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1","d2","d3"]' }), "c1", "Interns");
 
       expect(res).toEqual({ ok: true });
-      expect(tx.domainApplicationCycle.createMany).toHaveBeenCalledWith({
+      expect(tx.domainApplicationCycle.createManyAndReturn).toHaveBeenCalledWith({
         data: [{ applicationCycleId: "c1", domainId: "d3" }],
       });
-      expect(tx.cycleReviewer.createMany).toHaveBeenCalledWith({
+      expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+        {
+          type: "hiring.cycle.domain.updated",
+          entityId: "d3",
+          actor: { kind: "system" },
+          data: { cycleId: "c1", domainId: "d3", change: "added", fields: [] },
+          request: undefined,
+        },
+      ]);
+      expect(tx.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
         data: [
           { userId: "u1", applicationCycleId: "c1", domainId: "d3" },
           { userId: "u2", applicationCycleId: "c1", domainId: "d3" },
         ],
         skipDuplicates: true,
       });
+      expect(vi.mocked(emitMany).mock.calls[1]![1].map((e: any) => e.type)).toEqual([
+        "hiring.cycle.reviewer.added",
+        "hiring.cycle.reviewer.added",
+      ]);
       expect(tx.cycleReviewer.deleteMany).not.toHaveBeenCalled();
     });
 
     it("removes dropped domains together with their reviewers", async () => {
-      await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1"]' }), "c1", "Interns");
+      tx.cycleReviewer.findMany.mockResolvedValue([{ id: "r2", userId: "u2", domainId: "d2" }]);
+      tx.domainApplicationCycle.findMany.mockResolvedValue([{ domainId: "d2" }]);
+      await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1"]' }), "c1", "Interns", { userId: "lead-1" });
 
-      expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({
-        where: { applicationCycleId: "c1", domainId: { in: ["d2"] } },
-      });
+      expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r2"] } } });
+      expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+        expect.objectContaining({
+          type: "hiring.cycle.reviewer.removed",
+          entityId: "r2",
+          actor: { kind: "member", userId: "lead-1" },
+        }),
+      ]);
       expect(tx.domainApplicationCycle.deleteMany).toHaveBeenCalledWith({
         where: { applicationCycleId: "c1", domainId: { in: ["d2"] } },
       });
-      expect(tx.domainApplicationCycle.createMany).not.toHaveBeenCalled();
+      expect(vi.mocked(emitMany).mock.calls[1]![1]).toEqual([
+        expect.objectContaining({
+          type: "hiring.cycle.domain.updated",
+          entityId: "d2",
+          data: { cycleId: "c1", domainId: "d2", change: "removed", fields: [] },
+        }),
+      ]);
+      expect(tx.domainApplicationCycle.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it("refuses with 409 to remove a domain applicants already picked", async () => {
@@ -136,8 +185,8 @@ describe("handleMemberSetupIntent", () => {
 
       await handleMemberSetupIntent("set-target-domains", form({ domainIds: '["d1","d2","d3"]' }), "c1", "Interns");
 
-      expect(tx.domainApplicationCycle.createMany).toHaveBeenCalled();
-      expect(tx.cycleReviewer.createMany).not.toHaveBeenCalled();
+      expect(tx.domainApplicationCycle.createManyAndReturn).toHaveBeenCalled();
+      expect(tx.cycleReviewer.createManyAndReturn).not.toHaveBeenCalled();
     });
   });
 
@@ -147,7 +196,7 @@ describe("handleMemberSetupIntent", () => {
 
       expect(await handleMemberSetupIntent("add-reviewer-pool", form({ userId: "u1" }), "c1", "Interns")).toEqual({ ok: true });
 
-      expect(db.cycleReviewer.createMany).toHaveBeenCalledWith({
+      expect(tx.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
         data: [
           { userId: "u1", applicationCycleId: "c1", domainId: "d1" },
           { userId: "u1", applicationCycleId: "c1", domainId: "d2" },
@@ -161,14 +210,19 @@ describe("handleMemberSetupIntent", () => {
 
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({ error: "Pick at least one domain first." });
-      expect(db.cycleReviewer.createMany).not.toHaveBeenCalled();
+      expect(tx.cycleReviewer.createManyAndReturn).not.toHaveBeenCalled();
     });
   });
 
   it("remove-reviewer-pool drops the member from every domain of the cycle", async () => {
+    tx.cycleReviewer.findMany.mockResolvedValue([{ id: "r1", userId: "u1", domainId: "d1" }]);
     expect(await handleMemberSetupIntent("remove-reviewer-pool", form({ userId: "u1" }), "c1", "Interns")).toEqual({ ok: true });
 
-    expect(db.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { userId: "u1", applicationCycleId: "c1" } });
+    expect(tx.cycleReviewer.findMany.mock.calls.at(-1)![0].where).toEqual({ userId: "u1", applicationCycleId: "c1" });
+    expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["r1"] } } });
+    expect(vi.mocked(emitMany).mock.calls[0]![1]).toEqual([
+      expect.objectContaining({ type: "hiring.cycle.reviewer.removed", entityId: "r1" }),
+    ]);
   });
 
   describe("reset-default-reviewers", () => {
@@ -195,8 +249,7 @@ describe("handleMemberSetupIntent", () => {
       const res = await handleMemberSetupIntent("reset-default-reviewers", form({}), "c1", "LabMembers");
 
       expect(res).toEqual({ ok: true, resetCount: 2 });
-      expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { applicationCycleId: "c1" } });
-      expect(tx.cycleReviewer.createMany).toHaveBeenCalledWith({
+      expect(tx.cycleReviewer.createManyAndReturn).toHaveBeenCalledWith({
         data: [
           { userId: "u1", applicationCycleId: "c1", domainId: "core" },
           { userId: "u2", applicationCycleId: "c1", domainId: "core" },
@@ -209,9 +262,10 @@ describe("handleMemberSetupIntent", () => {
       vi.mocked(getCoreDomain).mockResolvedValue({ id: "core" } as any);
       vi.mocked(defaultCoreReviewerIds).mockResolvedValue([]);
 
+      tx.cycleReviewer.findMany.mockResolvedValue([{ id: "old", userId: "u9", domainId: "core" }]);
       expect(await handleMemberSetupIntent("reset-default-reviewers", form({}), "c1", "LabMembers")).toEqual({ ok: true, resetCount: 0 });
-      expect(tx.cycleReviewer.deleteMany).toHaveBeenCalled();
-      expect(tx.cycleReviewer.createMany).not.toHaveBeenCalled();
+      expect(tx.cycleReviewer.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["old"] } } });
+      expect(tx.cycleReviewer.createManyAndReturn).not.toHaveBeenCalled();
     });
   });
 });

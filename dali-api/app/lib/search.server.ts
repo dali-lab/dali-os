@@ -11,22 +11,21 @@ import { statusLabelFor } from "~/lib/task-status-labels";
 import {
   buildUrl,
   computeHiringVisibility,
-  GUIDE_PAGES,
   MIN_QUERY_LENGTH,
   PER_CATEGORY_CAP,
   pageKindLabel,
   matchScore,
   rankResults,
+  type Rankable,
   searchPageKind,
   type SearchResult,
   type SearchResultType,
 } from "~/lib/search";
 import { searchPageContent } from "~/lib/doc-search.server";
-import { parseStoredSections } from "~/drive/lib/page-doc-sections.server";
-import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
-import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
-import { HELP_ARTICLES } from "~/lib/help-articles";
+import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { docPages } from "~/docs/library";
+import { extractHeadings } from "~/docs/model";
 import { visibleHelpArticles } from "~/help/library.server";
 import { searchResourcesPages } from "~/resources/lib/resources-search.server";
 import { categorize } from "~/lib/file-type";
@@ -83,8 +82,8 @@ function searchSources(opts: SearchOpts, q: string): SearchSource[] {
     { type: "task", enabled: true, run: (b) => searchTasks(q, b, roles.isCore) },
     { type: "education", enabled: true, run: (b) => searchOfferings(q, b) },
     { type: "document", enabled: true, run: (b) => searchDocuments(opts.userId, q, b, opts.request) },
-    { type: "guide", enabled: true, run: (b) => searchGuides(q, b) },
     { type: "helpArticle", enabled: true, run: (b) => searchHelpArticles(opts, q, b) },
+    { type: "devDoc", enabled: DEVELOPER_ACCESS.allow(roles), run: (b) => searchDevDocs(q, b) },
     { type: "resources", enabled: true, run: (b) => searchResourcesPages(opts, q, b) },
     { type: "document", enabled: true, run: (b) => searchProjectFiles(opts.userId, q, b, opts.request) },
     { type: "application", enabled: true, run: (b) => searchApplications(opts.userId, roles, q, b) },
@@ -489,75 +488,73 @@ async function searchDocuments(
   }));
 }
 
-// Flatten a guide's authored content into one searchable string: each section's
-// title plus its body text (legacy ProseMirror bodies convert to blocks first).
-function guideContentText(row: { sections: unknown }): string {
-  return parseStoredSections(row.sections)
-    .map((s) => `${s.title} ${blocksToPlainText(ensureBlocks(s.body))}`)
-    .join(" ");
+type BodyRankable = Rankable & { body: string };
+
+function rankWithBody(entries: BodyRankable[], q: string, cap: number): SearchResult[] {
+  const strong = rankResults(entries, q, cap);
+  if (strong.length >= cap) return strong;
+  const seen = new Set(strong.map((r) => r.id));
+  const weak = rankResults(
+    entries.filter((e) => !seen.has(e.result.id)).map((e) => ({ ...e, text: [], secondary: [e.body] })),
+    q,
+    cap - strong.length,
+  );
+  return [...strong, ...weak];
 }
 
-async function searchGuides(q: string, b: SearchBudget): Promise<SearchResult[]> {
-  // The guide set is fixed and tiny (GUIDE_PAGES), so load the authored rows and
-  // rank in memory. A guide still ranks on its declared title/keywords before
-  // anyone has opened it to create its PageDoc row.
-  const rows = await prisma.pageDoc.findMany({
-    where: { pageKey: { in: GUIDE_PAGES.map((g) => g.pageKey) } },
-    select: { pageKey: true, title: true, sections: true },
-  });
-  const byKey = new Map(rows.map((r) => [r.pageKey, r]));
-
-  const ranked = rankResults(
-    GUIDE_PAGES.map((g) => {
-      const row = byKey.get(g.pageKey);
-      const title = row?.title?.trim() || g.title;
-      return {
-        result: {
-          type: "guide" as const,
-          id: g.pageKey,
-          title,
-          subtitle: "Guide",
-          url: buildUrl.guide(g.pageKey),
-        },
-        text: [title],
-        secondary: [...(g.keywords ?? []), row ? guideContentText(row) : ""],
-      };
-    }),
-    q,
-    b.cap,
-  );
-  return withExtras(ranked, (r) => {
-    const row = byKey.get(r.id);
-    const snippet = row && titleMissed(r.title, q) ? excerpt(guideContentText(row), q) : "";
-    return snippet ? { snippet } : {};
-  });
+function docSnippet(r: SearchResult, q: string, summary: string, body: string) {
+  if (!titleMissed(r.title, q)) return {};
+  const snippet = excerpt(summary, q) || excerpt(body, q) || excerpt(summary, "");
+  return snippet ? { snippet } : {};
 }
 
 async function searchHelpArticles(opts: SearchOpts, q: string, b: SearchBudget): Promise<SearchResult[]> {
   const articles = await visibleHelpArticles({ userId: opts.userId, roles: opts.roles, request: opts.request });
-  const covered = new Set(articles.map((a) => a.slug));
-  const pages = HELP_ARTICLES.filter((c) => !covered.has(c.slug));
-  const all = [...articles, ...pages];
-  const ranked = rankResults(
-    all.map((a) => ({
+  const byId = new Map(articles.map((a) => [a.slug, a]));
+  const ranked = rankWithBody(
+    articles.map((a) => ({
       result: {
         type: "helpArticle" as const,
         id: a.slug,
         title: a.title,
         subtitle: "Help",
-        url: "url" in a ? a.url : a.href,
+        url: a.url,
       },
       text: [a.title],
-      secondary: [a.summary, ...(a.keywords ?? [])],
+      secondary: [a.summary, ...(a.keywords ?? []), ...extractHeadings(a.body).map((h) => h.text)],
+      body: a.body,
     })),
     q,
     b.cap,
   );
-  const summaryById = new Map(all.map((a) => [a.slug, a.summary]));
   return withExtras(ranked, (r) => {
-    const summary = summaryById.get(r.id);
-    const snippet = summary && titleMissed(r.title, q) ? excerpt(summary, q) || excerpt(summary, "") : "";
-    return snippet ? { snippet } : {};
+    const a = byId.get(r.id);
+    return a ? docSnippet(r, q, a.summary, a.body) : {};
+  });
+}
+
+async function searchDevDocs(q: string, b: SearchBudget): Promise<SearchResult[]> {
+  const pages = [...docPages().values()];
+  const bySlug = new Map(pages.map((p) => [p.slug, p]));
+  const ranked = rankWithBody(
+    pages.map((p) => ({
+      result: {
+        type: "devDoc" as const,
+        id: p.slug,
+        title: p.title,
+        subtitle: "Developer docs",
+        url: buildUrl.devDoc(p.slug),
+      },
+      text: [p.title],
+      secondary: [p.description, ...extractHeadings(p.body).map((h) => h.text)],
+      body: p.body,
+    })),
+    q,
+    b.cap,
+  );
+  return withExtras(ranked, (r) => {
+    const p = bySlug.get(r.id);
+    return p ? docSnippet(r, q, p.description, p.body) : {};
   });
 }
 

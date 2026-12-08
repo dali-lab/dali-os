@@ -94,10 +94,16 @@ describe("useDriveDnd: row drags", () => {
     expect(calls.onMove).not.toHaveBeenCalled();
   });
 
-  it("treats a folder drop in another drive as a cross-drive move", () => {
+  it("lands a drop on a folder in another drive in that folder", () => {
     const { calls, result } = setup();
     act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: "x", destScopeId: "mine" })));
-    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")]);
+    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")], "x");
+  });
+
+  it("sends a drop on another drive's top level with no folder", () => {
+    const { calls, result } = setup();
+    act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: null, destScopeId: "mine" })));
+    expect(calls.onMoveToScope).toHaveBeenCalledWith("lab", "mine", [byId("d1")], null);
   });
 
   it("drops a row onto a notebook, but never a notebook onto itself", () => {
@@ -194,5 +200,41 @@ describe("useDriveDnd: drag-to-upload", () => {
     (e.dataTransfer as unknown as { types: string[] }).types = ["text/plain"];
     act(() => result.current.onFileDragEnter(e));
     expect(result.current.uploadOver).toBe(false);
+  });
+});
+
+
+describe("useDriveDnd: capabilities", () => {
+  const VIEW = { edit: false, organize: false, delete: false, share: false };
+  const FULL = { edit: true, organize: true, delete: true, share: true };
+  const withCan = (it: DriveItem, can: object) => ({ ...it, can }) as DriveItem;
+
+  it("moves nothing when the dragged item is one the viewer cannot move", () => {
+    const { calls, result } = setup();
+    const dragged = withCan(byId("d1"), VIEW);
+    act(() => result.current.handleDragEnd(end({ item: dragged, scopeId: "lab" }, { destFolderId: "f1", destScopeId: "lab" })));
+    expect(calls.onMove).not.toHaveBeenCalled();
+  });
+
+  it("drops a read-only folder as a target", () => {
+    const readOnly = withCan(byId("f1"), VIEW);
+    const { calls, result } = setup({ scopes: [{ ...lab, items: lab.items.map((i) => (i.id === "f1" ? readOnly : i)) }, mine] });
+    act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: "f1", destScopeId: "lab" })));
+    expect(calls.onMove).not.toHaveBeenCalled();
+    expect(calls.onMoveToScope).not.toHaveBeenCalled();
+  });
+
+  it("sends only the movable items of a dragged selection", () => {
+    const stuck = withCan(byId("d2"), VIEW);
+    const free = withCan(byId("d1"), FULL);
+    const { calls, result } = setup({ selected: new Set(["d1", "d2"]), selectedItems: [free, stuck] });
+    act(() => result.current.handleDragEnd(end({ item: free, scopeId: "lab" }, { destFolderId: "f1", destScopeId: "lab" })));
+    expect(calls.onMove).toHaveBeenCalledWith("lab", [free], "f1");
+  });
+
+  it("still moves an item that carries no capabilities", () => {
+    const { calls, result } = setup();
+    act(() => result.current.handleDragEnd(end({ item: byId("d1"), scopeId: "lab" }, { destFolderId: "f1", destScopeId: "lab" })));
+    expect(calls.onMove).toHaveBeenCalledTimes(1);
   });
 });

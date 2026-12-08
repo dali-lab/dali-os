@@ -36,7 +36,9 @@ export type EventDef = {
     | "Partners"
     | "People"
     | "Community"
-    | "Expenses";
+    | "Expenses"
+    | "Developer"
+    | "Infrastructure";
   label: string;
   description: string;
   // The in-app row IS the workflow surface (RSVP buttons, form todo,
@@ -199,6 +201,28 @@ export const EVENT_TYPES = {
     description: "A day before and at the moment a task you're assigned is due.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
+  "api-key.expiring": {
+    kind: "General",
+    area: "Developer",
+    label: "API key expiring",
+    description: "A week before one of your API keys, or a key on a service account you answer for, expires.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "webhook.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Webhook turned off",
+    description: "When a webhook you own, or one on a service account you answer for, is turned off after repeated failures.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "service-account.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Service account turned off",
+    description: "When the member responsible for a service account leaves the lab and its account is turned off.",
+    adminOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
   "alumni.outreach_no_reply": {
     kind: "General",
     area: "Tasks",
@@ -275,14 +299,7 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "Documents",
     label: "Mentions",
-    description: "When someone @mentions you in a document, guide, or comment.",
-    defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
-  },
-  "pagedoc.maintainer_assigned": {
-    kind: "General",
-    area: "Documents",
-    label: "Guide maintainer role",
-    description: "When you're made the maintainer of a page's guide.",
+    description: "When someone @mentions you in a document or comment.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
   "document.shared_with_you": {
@@ -385,6 +402,15 @@ export const EVENT_TYPES = {
     coreOnly: true,
     timeSensitive: true,
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Instant" },
+  },
+  "infra.quota_threshold": {
+    kind: "General",
+    area: "Infrastructure",
+    label: "Database near its limit",
+    description: "When a project database reaches 75% and again at 90% of a monthly compute or transfer limit.",
+    coreOnly: true,
+    timeSensitive: true,
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "partner.stale": {
     kind: "General",
@@ -709,7 +735,7 @@ export const EVENT_TYPES = {
     kind: "General",
     area: "People",
     label: "Coffee chat invites",
-    description: "When someone anonymously invites you to a coffee chat.",
+    description: "When someone invites you to a coffee chat.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -720,11 +746,18 @@ export const EVENT_TYPES = {
     description: "When a coffee chat invite is accepted, whether you sent it or accepted it.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "coffee_chat.declined": {
+    kind: "General",
+    area: "People",
+    label: "Coffee chat declined",
+    description: "When someone declines a coffee chat invite you sent.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "resume_review.invite": {
     kind: "General",
     area: "People",
     label: "Resume review requests",
-    description: "When someone anonymously asks you to review their resume.",
+    description: "When someone asks you to review their resume.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -733,6 +766,13 @@ export const EVENT_TYPES = {
     area: "People",
     label: "Resume review accepted",
     description: "When a resume review request is accepted, whether you sent it or accepted it.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "resume_review.declined": {
+    kind: "General",
+    area: "People",
+    label: "Resume review declined",
+    description: "When someone declines a resume review request you sent.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "gallery.comment": {
@@ -858,6 +898,10 @@ export const EVENT_TYPES = {
 export type EventType = keyof typeof EVENT_TYPES;
 
 export const EVENT_TYPE_KEYS = Object.keys(EVENT_TYPES) as EventType[];
+
+export const CORE_ONLY_EVENT_TYPES = EVENT_TYPE_KEYS.filter(
+  (key) => (EVENT_TYPES[key] as EventDef).coreOnly === true,
+);
 
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && value in EVENT_TYPES;

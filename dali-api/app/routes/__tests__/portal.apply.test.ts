@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -24,6 +28,7 @@ vi.mock("~/hiring/lib/email-variables", async () => {
   };
 });
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { enqueueOutbound } from "~/lib/outbound.server";
@@ -121,6 +126,7 @@ beforeEach(() => {
     findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({}),
   };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).cycleDomainForm = {
     findMany: vi.fn().mockResolvedValue([]),
   };
@@ -210,6 +216,11 @@ describe("POST /portal/apply (submit) word-count validation", () => {
     expect(mockPrisma.applicationStatusUpdate.create).toHaveBeenCalledWith({
       data: { applicationId: APP_ID, userId: USER_ID, newStatus: "Submitted" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
+      type: "hiring.application.submitted",
+      entityId: APP_ID,
+      actor: { kind: "member", userId: USER_ID },
+    }));
   });
 
   it("ignores textarea questions without a maxWords limit", async () => {
@@ -680,7 +691,12 @@ describe("POST /portal/apply (update-domains) — multi-challenge", () => {
 
     expect(mockPrisma.domainApplication.create).toHaveBeenCalledWith({
       data: { applicationId: APP_ID, domainId: DOMAIN_B, challengeFormVersionId: FV_B1, answers: {} },
+      select: { id: true },
     });
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
+      expect.objectContaining({ type: "hiring.domain_application.updated", actor: expect.objectContaining({ userId: expect.any(String) }), request: expect.any(Request) }),
+    );
   });
 
   it("clears answers when the applicant switches the picked challenge for a domain", async () => {

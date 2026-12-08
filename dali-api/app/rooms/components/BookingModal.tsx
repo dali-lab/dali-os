@@ -8,6 +8,7 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
 import { atTime, type ScheduleItem } from "~/rooms/lib/timeline";
+import { TextInput } from "~/components/ui/TextInput";
 
 export type BookingRoom = { id: string; name: string };
 
@@ -181,8 +182,7 @@ export function BookingModal({
         )}
         <label className="os-field-group">
           <span>What for</span>
-          <input
-            type="text"
+          <TextInput
             maxLength={200}
             placeholder="Optional"
             value={title}

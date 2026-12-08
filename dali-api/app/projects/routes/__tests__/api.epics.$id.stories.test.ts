@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -9,6 +13,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { action } from "~/projects/routes/api.epics.$id.stories";
 
 const EPIC_ID = "epic-1";
@@ -30,7 +35,8 @@ function call(method: string, body?: unknown, rawBody?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true } as any);
+  vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
   m.epic = { findUnique: vi.fn().mockResolvedValue({ id: EPIC_ID, projectId: PROJECT_ID }) };
   m.userStory = {
     findFirst: vi.fn().mockResolvedValue(null),
@@ -59,6 +65,25 @@ describe("access", () => {
     expect(res.status).toBe(403);
     expect(requireProjectEditAccess).toHaveBeenCalledWith(expect.any(Request), PROJECT_ID);
     expect(m.userStory.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("events", () => {
+  it("emits story.created in the same transaction as the insert", async () => {
+    await call("POST", { title: "x" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "story.created",
+      entityId: "new-story",
+      actor: { kind: "member", userId: "u1" },
+      data: { projectId: PROJECT_ID, epicId: EPIC_ID },
+      request: expect.any(Request),
+    });
+  });
+
+  it("emits nothing when the insert throws", async () => {
+    m.userStory.create.mockRejectedValue(new Error("boom"));
+    await expect(call("POST", { title: "x" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

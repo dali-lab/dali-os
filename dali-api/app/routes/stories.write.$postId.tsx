@@ -11,17 +11,18 @@ import {
   type DocSyncState,
 } from "~/components/doc";
 import { blogPostRoomName } from "~/collab/roomName";
-import { prisma } from "~/lib/db.server";
 import { isAiEnabled } from "~/lib/ai.server";
 import { DEFAULT_BLOG_COVER, blogListing } from "~/blog/lib/blog-preview";
 import {
   blogStatus,
   canChangeBlogAudience,
+  deleteBlogPosts,
   loadBlogPost,
   pinBlogPostToTop,
   publishBlogPost,
   unpinBlogPost,
   unpublishBlogPost,
+  updateBlogPostDetails,
 } from "~/blog/lib/blog-post.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { useOsChrome } from "~/components/os-chrome";
@@ -32,6 +33,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { Toggle } from "~/components/ui/Toggle";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { TextArea } from "~/components/ui/TextArea";
 
 export const meta: Route.MetaFunction = () => [{ title: "Write · DALI OS" }];
 
@@ -63,20 +65,21 @@ export async function action({ request, params }: Route.ActionArgs) {
   const { viewer, post, canEdit, canApprove } = await loadBlogPost(request, params.postId!);
   if (!canEdit) throw new Response("Forbidden", { status: 403 });
   const form = await request.formData();
-  const where = { id: post.id };
 
   switch (form.get("intent")) {
     case "title": {
       const title = String(form.get("title") ?? "").trim();
       if (!title) return Response.json({ error: "Title is required" }, { status: 400 });
-      await prisma.blogPost.update({ where, data: { title } });
+      await updateBlogPostDetails(post.id, { title }, viewer.user.sub, { request });
       return { ok: true };
     }
     case "summary":
-      await prisma.blogPost.update({
-        where,
-        data: { summary: String(form.get("summary") ?? "").trim() || null },
-      });
+      await updateBlogPostDetails(
+        post.id,
+        { summary: String(form.get("summary") ?? "").trim() || null },
+        viewer.user.sub,
+        { request },
+      );
       return { ok: true };
     case "cover": {
       const url = String(form.get("url") ?? "");
@@ -84,36 +87,35 @@ export async function action({ request, params }: Route.ActionArgs) {
       if (url && !url.startsWith("/api/upload/raw?key=uploads%2F")) {
         return Response.json({ error: "Invalid image" }, { status: 400 });
       }
-      await prisma.blogPost.update({ where, data: { customCoverUrl: url || null } });
+      await updateBlogPostDetails(post.id, { customCoverUrl: url || null }, viewer.user.sub, { request });
       return { ok: true };
     }
     case "visibility":
       if (!canChangeBlogAudience(post, canApprove)) {
         return Response.json({ error: "Move it back to a draft first." }, { status: 400 });
       }
-      await prisma.blogPost.update({
-        where,
-        data: { visibility: form.get("public") === "1" ? "Public" : "Internal" },
-      });
+      await updateBlogPostDetails(
+        post.id,
+        { visibility: form.get("public") === "1" ? "Public" : "Internal" },
+        viewer.user.sub,
+        { request },
+      );
       return { ok: true };
     case "publish": {
       if (form.get("published") !== "1") {
-        await unpublishBlogPost(post.id);
+        await unpublishBlogPost(post.id, viewer.user.sub, { request });
         return { ok: true };
       }
-      const status = await publishBlogPost(post, { id: viewer.user.sub, canApprove });
+      const status = await publishBlogPost(post, { id: viewer.user.sub, canApprove }, { request });
       return { ok: true, submitted: status === "review" };
     }
     case "pin":
       if (!viewer.core) throw new Response("Forbidden", { status: 403 });
-      if (form.get("pinned") === "1") await pinBlogPostToTop(post.id);
-      else await unpinBlogPost(post.id);
+      if (form.get("pinned") === "1") await pinBlogPostToTop(post.id, viewer.user.sub, { request });
+      else await unpinBlogPost(post.id, viewer.user.sub, { request });
       return { ok: true };
     case "delete":
-      await prisma.$transaction([
-        prisma.collabDocument.deleteMany({ where: { name: blogPostRoomName(post.id) } }),
-        prisma.blogPost.delete({ where }),
-      ]);
+      await deleteBlogPosts([post.id], viewer.user.sub, { request });
       return redirect("/stories");
     default:
       throw new Response("Bad request", { status: 400 });
@@ -145,8 +147,9 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
   }, []);
 
   return (
-    <textarea
+    <TextArea
       ref={ref}
+      variant="bare"
       rows={1}
       aria-label="Title"
       defaultValue={title === "Untitled" ? "" : title}
@@ -164,7 +167,7 @@ function TitleField({ title, onSave }: { title: string; onSave: (title: string) 
       }}
       // Same inline gutter as the editor below (its block-handle column),
       // so the title sits flush with the body text.
-      className="block w-full resize-none overflow-hidden bg-transparent px-3 sm:px-[54px] font-heading text-5xl font-semibold leading-tight text-foreground outline-none placeholder:text-os-muted"
+      className="overflow-hidden px-3 sm:px-[54px] font-heading text-5xl font-semibold leading-tight text-foreground"
     />
   );
 }
@@ -339,7 +342,7 @@ export default function BlogWritePage() {
 
           <label className="flex flex-col gap-1.5">
             <span>Summary</span>
-            <textarea
+            <TextArea
               rows={4}
               value={summary}
               placeholder={post.derivedExcerpt || "Shown under the headline"}

@@ -7,6 +7,7 @@ vi.mock("~/lib/roles", () => ({}));
 vi.mock("~/lib/groups.server", () => ({}));
 vi.mock("~/lib/feature-flags.server", () => ({}));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/app-env", () => ({ getApiBaseUrl: () => "https://dali.example" }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({ buildEncryptedTokens: vi.fn(() => "encrypted-blob") }));
 vi.mock("~/lib/google-oauth", () => {
@@ -20,6 +21,7 @@ vi.mock("~/email/lib/access.server", async () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { logAuditEvent } from "~/lib/audit";
 import { buildEncryptedTokens } from "~/calendar/lib/google-calendar.server";
 import { exchangeGoogleCode, GoogleOAuthError, resolveGoogleEmail } from "~/lib/google-oauth";
 import { expectedConnectAddress } from "~/email/lib/access.server";
@@ -90,9 +92,17 @@ describe("completeMailConnect", () => {
     db.mailAccount.upsert.mockResolvedValue({ id: "acct1" });
   });
 
+  it("audits the connection with the kind and no token", async () => {
+    await completeMailConnect(req());
+    expect(logAuditEvent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ action: "email.account.connect", userId: "u1", targetId: "acct1", metadata: { kind: "Personal" } }),
+    );
+  });
+
   const expectNothingStored = () => {
     expect(db.mailAccount.upsert).not.toHaveBeenCalled();
     expect(db.mailAccountConnection.upsert).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
   };
 
   it("sends signed-out users to login without touching Google", async () => {

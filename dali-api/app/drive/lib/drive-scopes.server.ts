@@ -5,13 +5,18 @@
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 import type { DriveItem, ProjectPageRow, ProjectFileRow } from "~/drive/lib/drive.server";
 import { isImpersonating, type AuthSuccess } from "~/lib/auth";
-import { favoritePageIds } from "~/lib/user-pages.server";
+import { favoritePageIds, favoritePageWorkspaces } from "~/lib/user-pages.server";
 import { withChildCounts } from "~/drive/lib/drive-counts.server";
 import { loadSharedWithMe } from "~/drive/lib/drive-shared.server";
-import { FAVORITES_SPACE_KEY, visibleDriveSpaces } from "~/drive/lib/drive-spaces";
+import { ALL_PROJECTS_SPACE_KEY, FAVORITES_SPACE_KEY, visibleDriveSpaces } from "~/drive/lib/drive-spaces";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { ensureAllRoots, findAllRoots, type RootKey } from "~/drive/lib/drive-roots.server";
 import type { RoleFlags } from "~/lib/nav-areas";
+import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
+import { isProjectMember } from "~/lib/roles";
+import { isOfferingManager } from "~/lib/offering-manager.server";
+import { NO_CAN } from "~/drive/lib/item-can";
+import { withOwnerNames } from "~/drive/lib/item-owners.server";
 
 // Tag each doc/folder/form item with whether the viewer has favorited it (drives
 // the inline star). Files/agreements aren't page-favoritable, so they pass
@@ -31,7 +36,7 @@ export type DriveTreeScope = {
   items: DriveItem[];
   /** DB parent that this scope's top level maps to. null for My Drive/Lab/
    *  projects (top level = parentPageId null); set to the root folder id for
-   *  the process-root drives (Core, Hiring, Mentorship), so creates/moves land
+   *  the process-root drives (Core, Mentorship), so creates/moves land
    *  inside the root. */
   rootFolderId?: string | null;
   /**
@@ -40,6 +45,8 @@ export type DriveTreeScope = {
    * `Page.scopeKind` + resolved group audience in Wave 2; unpopulated in Wave 0.
    */
   scopeAudience?: string | null;
+  /** False on a drive-list entry whose contents have not been fetched yet. */
+  loaded?: boolean;
 };
 
 // Given a flat item list and a root folder id, return the ids of the root plus
@@ -116,7 +123,6 @@ export function favoriteSpaceItems(pools: DriveItem[][], favIds: Set<string>): D
 
 const ROOT_AUDIENCE: Record<RootKey, string> = {
   core: "Core only",
-  hiring: "Core only",
   mentorship: "Mentors",
 };
 
@@ -125,7 +131,7 @@ const ROOT_AUDIENCE: Record<RootKey, string> = {
 // already exist.
 async function resolveLiveRoots(userSub: string, isCore: boolean) {
   const found = await findAllRoots();
-  const missing = (["core", "hiring", "mentorship"] as const).some((k) => !found.byKey[k]);
+  const missing = (["core", "mentorship"] as const).some((k) => !found.byKey[k]);
   if (!isCore || !missing) return found;
   try {
     await ensureAllRoots(userSub);
@@ -143,29 +149,13 @@ type WorkspaceOut = {
   projectIconEmoji?: string | null;
 };
 
-/**
- * Load all DriveScopes for the Browse lens. Registry-driven: iterates
- * `visibleDriveSpaces(roleFlags)` and dispatches on each space's backing
- * strategy. My Drive, General (Lab-wide), Projects and Education materialise
- * per their strategy; Core, Hiring and Mentorship are the contents of their
- * root folder, shown only to viewers who can view that root.
- *
- * Forms are Pages (kind Form) and arrive inside each scope's page load, so a
- * form sits wherever its page does and follows page access: no cross-scope
- * de-dup is needed. A form whose folder was archived or deleted is lifted to
- * its scope's top level by the loader.
- */
-export async function loadDriveScopes({
-  auth,
-  projectWorkspaces,
-  educationWorkspaces,
-  canManageAgreements,
-  isCore,
-  request,
-}: {
+export type DriveScopeArgs = {
   /** The viewer's already-resolved session; its `user.sub` is the viewer. */
   auth: AuthSuccess;
+  /** The viewer's own projects: the "Projects" drive. */
   projectWorkspaces: WorkspaceOut[];
+  /** Every other project, behind the "All projects" drive. */
+  otherProjectWorkspaces?: WorkspaceOut[];
   /** Education offerings the viewer can access (enrolled / instructor / Core). */
   educationWorkspaces: WorkspaceOut[];
   /** Whether to include agreement templates in the Lab scope (= isCore). */
@@ -173,7 +163,40 @@ export async function loadDriveScopes({
   /** Whether the viewer is Core — gates the Core drive space. */
   isCore: boolean;
   request: Request;
-}): Promise<DriveTreeScope[]> {
+  /** Name each item's owner (the Owner column of the spaces layout). */
+  withOwners?: boolean;
+};
+
+/**
+ * The Browse lens's DriveScopes. Registry-driven: iterates
+ * `visibleDriveSpaces(roleFlags)` and dispatches on each space's backing
+ * strategy. My Drive, General (Lab-wide), Projects and Education materialise
+ * per their strategy; Core is its own workspace and Mentorship is a limited
+ * root folder in Lab, each shown only to viewers who can view its root. Hiring
+ * is an ordinary folder inside Core.
+ *
+ * `only` names the drives to fill (the rest are not loaded and not returned);
+ * `listOnly` returns every drive with no contents, marked `loaded: false`.
+ *
+ * Forms are Pages (kind Form) and arrive inside each scope's page load, so a
+ * form sits wherever its page does and follows page access: no cross-scope
+ * de-dup is needed. A form whose folder was archived or deleted is lifted to
+ * its scope's top level by the loader.
+ */
+async function loadScopes(
+  {
+    auth,
+    projectWorkspaces,
+    otherProjectWorkspaces = [],
+    educationWorkspaces,
+    canManageAgreements,
+    isCore,
+    request,
+    withOwners = false,
+  }: DriveScopeArgs,
+  mode: { only: ReadonlySet<string> | null; listOnly?: boolean },
+): Promise<DriveTreeScope[]> {
+  const { only, listOnly = false } = mode;
   // Build the minimal RoleFlags needed by the drive-spaces gates. The registry
   // gates only read `isCore` (the Core space is Core-only); the other fields
   // default to false (safe: we'd only under-show, never over-show).
@@ -193,10 +216,11 @@ export async function loadDriveScopes({
   const spaces = visibleDriveSpaces(roleFlags);
   const userSub = auth.user.sub;
 
-  const projectIds = projectWorkspaces.map((w) => w.key);
-  const projectNames = new Map(projectWorkspaces.map((w) => [w.key, w.label]));
+  const mineProjectIds = projectWorkspaces.map((w) => w.key);
+  const otherProjectIds = otherProjectWorkspaces.map((w) => w.key);
+  const projectNames = new Map([...projectWorkspaces, ...otherProjectWorkspaces].map((w) => [w.key, w.label]));
   const projectEmojis = new Map(
-    projectWorkspaces.map((w) => [w.key, w.projectIconEmoji ?? null]),
+    [...projectWorkspaces, ...otherProjectWorkspaces].map((w) => [w.key, w.projectIconEmoji ?? null]),
   );
   const educationIds = educationWorkspaces.map((w) => w.key);
   const educationNames = new Map(educationWorkspaces.map((w) => [w.key, w.label]));
@@ -206,7 +230,23 @@ export async function loadDriveScopes({
   // none of its contents — nothing personal is even queried.
   const hidePersonal = isImpersonating(auth);
 
-  const processSpaces = spaces.filter((s) => s.backing === "process-root" && s.rootKey);
+  const processSpaces = spaces.filter((s) => (s.backing === "process-root" || s.backing === "core-workspace") && s.rootKey);
+
+  const wants = (key: string) => !listOnly && (only === null || only.has(key));
+  const favoriteNeeds = !listOnly && only?.has(FAVORITES_SPACE_KEY) ? await favoritePageWorkspaces(userSub) : null;
+  const needMember = wants("mine") || (favoriteNeeds?.member ?? false);
+  const needShared = wants("shared") || wants(FAVORITES_SPACE_KEY);
+  const needLab = wants("lab") || wants("mentorship") || (favoriteNeeds?.lab ?? false);
+  const needCore = wants("core") || (favoriteNeeds?.core ?? false);
+  const loadProjectIds = [
+    ...(wants("projects") ? mineProjectIds : []),
+    ...(wants(ALL_PROJECTS_SPACE_KEY) ? otherProjectIds : []),
+    ...[...(favoriteNeeds?.projects ?? [])].filter((id) => projectNames.has(id)),
+  ].filter((id, i, all) => all.indexOf(id) === i);
+  const loadEducationIds = [
+    ...(wants("education") ? educationIds : []),
+    ...[...(favoriteNeeds?.offerings ?? [])].filter((id) => educationNames.has(id)),
+  ].filter((id, i, all) => all.indexOf(id) === i);
 
   // Signal ②: build process linkages once for the whole load (no per-row queries).
   const linkedProcessMapPending = buildLinkedProcessMap();
@@ -228,29 +268,36 @@ export async function loadDriveScopes({
     memberItems,
     sharedItems,
     labItems,
+    coreItems,
     liveRoots,
     rootAccess,
     ...scopeItemArrays
   ] = await Promise.all([
     favoritePageIds(userSub),
-    hidePersonal
+    hidePersonal || !needMember
       ? Promise.resolve<DriveItem[]>([])
       : loadDriveScope({ userSub, scope: { kind: "Member" }, request }),
-    hidePersonal
+    hidePersonal || !needShared
       ? Promise.resolve<DriveItem[]>([])
       : loadSharedWithMe({ userSub, request }),
-    linkedProcessMapPending.then((linkedProcessMap) =>
-      loadDriveScope({
-        userSub,
-        scope: { kind: "Lab" },
-        canManageAgreements: isCore,
-        request,
-        linkedProcessMap,
-      }),
-    ),
+    needLab
+      ? linkedProcessMapPending.then((linkedProcessMap) =>
+          loadDriveScope({
+            userSub,
+            scope: { kind: "Lab" },
+            request,
+            linkedProcessMap,
+          }),
+        )
+      : Promise.resolve<DriveItem[]>([]),
+    needCore
+      ? linkedProcessMapPending.then((linkedProcessMap) =>
+          loadDriveScope({ userSub, scope: { kind: "Core" }, request, linkedProcessMap }),
+        )
+      : Promise.resolve<DriveItem[]>([]),
     liveRootsPending,
     rootAccessPending,
-    ...projectIds.map((projectId) =>
+    ...loadProjectIds.map((projectId) =>
       linkedProcessMapPending.then((linkedProcessMap) =>
         loadDriveScope({
           userSub,
@@ -260,7 +307,7 @@ export async function loadDriveScopes({
         }),
       ),
     ),
-    ...educationIds.map((offeringId) =>
+    ...loadEducationIds.map((offeringId) =>
       linkedProcessMapPending.then((linkedProcessMap) =>
         loadDriveScope({
           userSub,
@@ -271,13 +318,30 @@ export async function loadDriveScopes({
       ),
     ),
   ]);
-  const projectItemArrays = scopeItemArrays.slice(0, projectIds.length);
-  const educationItemArrays = scopeItemArrays.slice(projectIds.length);
+  const [projectEditableList, educationEditableList] = await Promise.all([
+    Promise.all(
+      loadProjectIds.map(async (pid) => {
+        if (isCore) return true;
+        const space = await projectSpaceState(userSub, pid, request);
+        return !space.archived && !space.earlierOnly && Boolean(await isProjectMember(userSub, pid, request));
+      }),
+    ),
+    Promise.all(
+      loadEducationIds.map(async (oid) => {
+        const space = await offeringSpaceState(userSub, oid, request);
+        return (isCore || !space.archived) && Boolean(await isOfferingManager(userSub, oid));
+      }),
+    ),
+  ]);
+  const projectItems = new Map(loadProjectIds.map((pid, i) => [pid, scopeItemArrays[i]]));
+  const projectEditable = new Map(loadProjectIds.map((pid, i) => [pid, projectEditableList[i]]));
+  const educationItems = new Map(loadEducationIds.map((oid, i) => [oid, scopeItemArrays[loadProjectIds.length + i]]));
+  const educationEditable = new Map(loadEducationIds.map((oid, i) => [oid, educationEditableList[i]]));
 
-  // Carve every root's subtree out of the Lab load, whichever process owns it:
-  // a Mentorship root must never show as a folder in General, and a viewer who
-  // cannot open a root has no space for it either. The root itself is dropped
-  // and its children re-rooted to the space's top level.
+  // Carve every root's subtree out of its workspace load: a Mentorship root
+  // must never show as a folder in General, and a viewer who cannot open a root
+  // has no space for it either. The root itself is dropped and its children
+  // re-rooted to the space's top level.
   const carved = new Set<string>();
   const rootSpaceItems = new Map<RootKey, DriveItem[]>();
   const visibleRootIds = new Map<RootKey, string>();
@@ -288,10 +352,11 @@ export async function loadDriveScopes({
     if (!visible) continue;
     const { key, rootId } = visible;
     visibleRootIds.set(key, rootId);
-    const inRoot = subtreeIds(labItems, rootId);
+    const pool = key === "core" ? coreItems : labItems;
+    const inRoot = subtreeIds(pool, rootId);
     rootSpaceItems.set(
       key,
-      labItems
+      pool
         .filter((it) => inRoot.has(it.id) && it.id !== rootId)
         .map((it) => (it.parentFolderId === rootId ? { ...it, parentFolderId: null } : it)),
     );
@@ -306,8 +371,41 @@ export async function loadDriveScopes({
   );
 
   const filteredLab = labVisibleItems;
-  const filteredProjects = projectItemArrays;
-  const filteredEducation = educationItemArrays;
+
+  // One synthetic top-level folder per workspace; each workspace's real items
+  // are reparented so their root-level parentFolderId points at it, letting
+  // the browser drill in. Items already nested under a real folder keep theirs.
+  const groupItems = (
+    ids: string[],
+    pool: Map<string, DriveItem[]>,
+    editable: Map<string, boolean>,
+    folder: (id: string) => { title: string; iconEmoji: string | null; href: string },
+  ): DriveItem[] => {
+    const out: DriveItem[] = [];
+    for (const id of ids) {
+      out.push({
+        type: "folder",
+        id,
+        ...folder(id),
+        parentFolderId: null,
+        system: true,
+        can: { ...NO_CAN, edit: editable.get(id) ?? false },
+        updatedAt: new Date(0),
+        sizeBytes: null,
+        favorited: false,
+        linkedProcess: null,
+      } as DriveItem);
+      for (const item of pool.get(id) ?? []) {
+        out.push(item.parentFolderId === null ? { ...item, parentFolderId: id } : item);
+      }
+    }
+    return out;
+  };
+  const projectFolder = (id: string) => ({
+    title: projectNames.get(id) ?? "Project",
+    iconEmoji: projectEmojis.get(id) ?? null,
+    href: `/projects/${id}`,
+  });
 
   // Build the output by iterating the registry in display order.
   // Signal ③: populate scopeAudience per the space definition.
@@ -329,10 +427,10 @@ export async function loadDriveScopes({
           id: FAVORITES_SPACE_KEY,
           label: space.label,
           iconEmoji: null,
-          items: hidePersonal
+          items: hidePersonal || listOnly
             ? []
             : favoriteSpaceItems(
-                [memberItems, sharedItems, labItems, ...projectItemArrays, ...educationItemArrays],
+                [memberItems, sharedItems, labItems, coreItems, ...projectItems.values(), ...educationItems.values()],
                 favIds,
               ),
           scopeAudience: "Your favorites",
@@ -359,6 +457,7 @@ export async function loadDriveScopes({
         });
         break;
 
+      case "core-workspace":
       case "process-root": {
         const key = space.rootKey!;
         const rootId = visibleRootIds.get(key);
@@ -375,92 +474,52 @@ export async function loadDriveScopes({
       }
 
       case "workspace-multi":
-        if (space.key === "projects" && projectIds.length > 0) {
-          // Build one "Projects" top-level scope whose top-level items are
-          // synthetic folder rows (one per project). Each project's real items
-          // are then reparented so their root-level parentFolderId points at
-          // the synthetic project folder id, letting the browser drill in.
-          const syntheticProjectItems: DriveItem[] = [];
-          for (let i = 0; i < projectIds.length; i++) {
-            const pid = projectIds[i];
-            const projectItems = filteredProjects[i];
-
-            // Synthetic folder row for this project (id = projectId, no parent).
-            syntheticProjectItems.push({
-              type: "folder",
-              id: pid,
-              title: projectNames.get(pid) ?? "Project",
-              iconEmoji: projectEmojis.get(pid) ?? null,
-              parentFolderId: null,
-              system: true,
-              href: `/projects/${pid}`,
-              updatedAt: new Date(0),
-              sizeBytes: null,
-              favorited: false,
-              linkedProcess: null,
-            } as DriveItem);
-
-            // Real items: reparent those whose top-level parentFolderId is null
-            // so they land inside the synthetic project folder. Items already
-            // nested under a real folder keep their real parentFolderId.
-            for (const item of projectItems) {
-              syntheticProjectItems.push(
-                item.parentFolderId === null
-                  ? { ...item, parentFolderId: pid }
-                  : item,
-              );
-            }
-          }
-
+        if ((space.key === "projects" ? mineProjectIds : space.key === ALL_PROJECTS_SPACE_KEY ? otherProjectIds : []).length > 0) {
+          const ids = space.key === "projects" ? mineProjectIds : otherProjectIds;
           result.push({
-            id: "projects",
-            label: "Projects",
+            id: space.key,
+            label: space.label,
             iconEmoji: null,
-            items: tagFavorites(syntheticProjectItems, favIds),
+            items: tagFavorites(groupItems(ids, projectItems, projectEditable, projectFolder), favIds),
             scopeAudience: "Project members",
           });
         } else if (space.key === "education" && educationIds.length > 0) {
-          // Same pattern: one "Education" scope with per-offering synthetic folders.
-          const syntheticEducationItems: DriveItem[] = [];
-          for (let i = 0; i < educationIds.length; i++) {
-            const oid = educationIds[i];
-            const offeringItems = filteredEducation[i];
-
-            syntheticEducationItems.push({
-              type: "folder",
-              id: oid,
-              title: educationNames.get(oid) ?? "Offering",
-              iconEmoji: null,
-              parentFolderId: null,
-              system: true,
-              href: `/education/${oid}`,
-              updatedAt: new Date(0),
-              sizeBytes: null,
-              favorited: false,
-              linkedProcess: null,
-            } as DriveItem);
-
-            for (const item of offeringItems) {
-              syntheticEducationItems.push(
-                item.parentFolderId === null
-                  ? { ...item, parentFolderId: oid }
-                  : item,
-              );
-            }
-          }
-
           result.push({
             id: "education",
             label: "Education",
             iconEmoji: null,
-            items: tagFavorites(syntheticEducationItems, favIds),
+            items: tagFavorites(
+              groupItems(educationIds, educationItems, educationEditable, (id) => ({
+                title: educationNames.get(id) ?? "Offering",
+                iconEmoji: null,
+                href: `/education/${id}`,
+              })),
+              favIds,
+            ),
             scopeAudience: "Enrolled members",
           });
         }
         break;
     }
   }
-  return result.map((scope) => ({ ...scope, items: withChildCounts(scope.items) }));
+  const wanted = only === null || listOnly ? result : result.filter((scope) => only.has(scope.id));
+  const shaped = wanted.map((scope) => (listOnly ? { ...scope, items: [], loaded: false } : { ...scope, items: withChildCounts(scope.items) }));
+  return withOwners && !listOnly ? withOwnerNames(shaped) : shaped;
+}
+
+/** Every drive with its contents, for the move picker. */
+export function loadDriveScopes(args: DriveScopeArgs): Promise<DriveTreeScope[]> {
+  return loadScopes(args, { only: null });
+}
+
+/** The drive list: every drive the viewer has, with no contents. */
+export function loadDriveScopeList(args: DriveScopeArgs): Promise<DriveTreeScope[]> {
+  return loadScopes(args, { only: null, listOnly: true });
+}
+
+/** The named drives with their contents, loading what they share once; a drive the viewer does not have is left out. */
+export function loadDriveScopeContents(args: DriveScopeArgs, scopeIds: string[]): Promise<DriveTreeScope[]> {
+  return loadScopes(args, { only: new Set(scopeIds) });
 }
 
 /**

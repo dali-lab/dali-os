@@ -4,6 +4,7 @@ summary: How Core sets up and runs a cycle, from opening applications through de
 audience: [core, admin]
 paths: [/hiring/lead, /hiring/lead/cycle/:id, /hiring/lead/internal-cycle/:id, /hiring/waitlists, /hiring/onboarding, /hiring/library, /hiring/drive-folders, /hiring/rubrics/:id, /hiring/confidentiality-agreements/:id, /hiring/cycles/:cycleId/confidentiality]
 keywords: [cycle, application window, waitlist, onboarding, rubric, agreement, confidentiality, release decisions, drive folders, library, complete cycle]
+questions: ["How do I create a hiring cycle?","How do I release decisions to applicants?","How do I run a waitlist?"]
 ---
 
 Core runs hiring from the **Hiring** area. The **Cycles**, **Waitlists** and **Onboarding** tabs are Core-only. **Library** is for Core and admins, and **Drive folders** is Core-only. Domain leads and reviewers use other tabs; see [Leading a domain in hiring](/help/articles/domain-leads) and [Reviewing and interviewing applicants](/help/articles/hiring).

@@ -22,7 +22,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadAgreementsNeedsCore } from "~/signing/lib/needs-core.server";
 import { AgreementsConsole } from "~/signing/components/AgreementsConsole";
 import { SCOPES, AUDIENCES, CADENCES, REMIND_THROTTLE_MS } from "~/signing/lib/document-config";
-import { uniqueAgreementSlug } from "~/signing/lib/document.server";
+import { createSigningDocument } from "~/signing/lib/document.server";
 
 export const handle = coreHandle("agreements");
 
@@ -73,16 +73,15 @@ export async function action({ request }: Route.ActionArgs) {
       (await resolveFilingFolder(singletonSlot("Core", "Agreements"), auth.user.sub)
         .then((r) => r.folderId)
         .catch(() => null));
-    const doc = await prisma.signingDocument.create({
-      data: {
-        name,
-        slug: await uniqueAgreementSlug(name),
-        gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
-        audience: AUDIENCES.includes(audience) ? audience : "Manual",
-        cadence: CADENCES.includes(cadence) ? cadence : "Once",
-        kind,
-        folderPageId,
-      },
+    const doc = await createSigningDocument({
+      name,
+      gateScope: SCOPES.includes(gateScope) ? gateScope : "None",
+      audience: AUDIENCES.includes(audience) ? audience : "Manual",
+      cadence: CADENCES.includes(cadence) ? cadence : "Once",
+      kind,
+      folderPageId,
+      actorId: auth.user.sub,
+      request,
     });
     // Land on the Drive-namespaced route so the browser opens the agreement in
     // the Drive rather than the admin URL.

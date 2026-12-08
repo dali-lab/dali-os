@@ -6,6 +6,7 @@
 // See referral-quiz.ts for the quiz content and payouts, and
 // referrals.server.ts for the persistence helpers.
 
+import { Radio } from "~/components/ui/Radio";
 import { useMemo, useState } from "react";
 import { Form, redirect, useLoaderData } from "react-router";
 import {
@@ -209,34 +210,31 @@ function Quiz({ actionData }: { actionData: ActionData | undefined }) {
                   const selected = picked[q.id] === c.id;
                   const wasWrong = isWrong && selected;
                   return (
-                    <label
+                    <Radio
                       key={c.id}
+                      name={`q:${q.id}`}
+                      value={c.id}
+                      required
+                      checked={selected}
+                      onChange={() =>
+                        setPicked((p) => ({ ...p, [q.id]: c.id }))
+                      }
                       className={cn(
-                        "flex cursor-pointer items-start gap-3 rounded-md border border-os-container px-3 py-2 transition hover:bg-os-container/30",
+                        "w-full rounded-md border border-os-container px-3 py-2 transition hover:bg-os-container/30",
                         selected && "bg-os-container/40",
                       )}
-                    >
-                      <input
-                        type="radio"
-                        name={`q:${q.id}`}
-                        value={c.id}
-                        required
-                        checked={selected}
-                        onChange={() =>
-                          setPicked((p) => ({ ...p, [q.id]: c.id }))
-                        }
-                        className="mt-1"
-                      />
-                      <div className="flex min-w-0 flex-1 flex-col">
-                        <span className="text-sm text-foreground">{c.label}</span>
-                        {wasWrong && c.explanation && (
-                          <span className="mt-1 flex items-start gap-1 text-xs text-os-amber">
-                            <X className="mt-0.5 h-3 w-3 shrink-0" />
-                            {c.explanation}
-                          </span>
-                        )}
-                      </div>
-                    </label>
+                      label={
+                        <>
+                          <span>{c.label}</span>
+                          {wasWrong && c.explanation && (
+                            <span className="mt-1 flex items-start gap-1 text-xs text-os-amber">
+                              <X className="mt-0.5 h-3 w-3 shrink-0" />
+                              {c.explanation}
+                            </span>
+                          )}
+                        </>
+                      }
+                    />
                   );
                 })}
               </div>

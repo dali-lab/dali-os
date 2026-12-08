@@ -20,15 +20,18 @@ vi.mock("~/lib/doc-comments.server", () => ({
     }
   },
   createDocComment: vi.fn().mockResolvedValue({ id: "c1" }),
+  updateDocCommentBody: vi.fn().mockResolvedValue(undefined),
+  deleteDocComment: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { deleteDocComment, updateDocCommentBody } from "~/lib/doc-comments.server";
 import { isCore } from "~/lib/roles";
 import { runManageComment } from "~/mcp/tools/docs/manage-comment";
 
 const db = prisma as any;
 const chip = { type: "mention", userId: "u3", label: "ada" };
-const row = (bodyJson?: unknown) => ({ id: "c1", authorId: "u1", targetType: "pagedoc", targetId: "p1", parentId: null, bodyJson });
+const row = (bodyJson?: unknown) => ({ id: "c1", authorId: "u1", targetType: "doc", targetId: "p1", parentId: null, bodyJson });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -40,11 +43,26 @@ describe("manage_comment edit keeps @mention chips", () => {
   it("rebuilds the chips for the new text", async () => {
     db.docComment.findUnique.mockResolvedValue(row([{ type: "text", text: "hi " }, chip]));
     await runManageComment("u1", { action: "edit", commentId: "c1", body: "hello @ada" });
-    expect(db.docComment.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { body: "hello @ada", bodyJson: [{ type: "text", text: "hello " }, chip] } });
+    expect(updateDocCommentBody).toHaveBeenCalledWith({
+      comment: expect.objectContaining({ id: "c1" }),
+      body: "hello @ada",
+      bodyJson: [{ type: "text", text: "hello " }, chip],
+      actorId: "u1",
+    });
   });
   it("leaves a plain comment's bodyJson alone", async () => {
     db.docComment.findUnique.mockResolvedValue(row());
     await runManageComment("u1", { action: "edit", commentId: "c1", body: "hello" });
-    expect(db.docComment.update).toHaveBeenCalledWith({ where: { id: "c1" }, data: { body: "hello" } });
+    expect(updateDocCommentBody).toHaveBeenCalledWith({
+      comment: expect.objectContaining({ id: "c1" }),
+      body: "hello",
+      bodyJson: undefined,
+      actorId: "u1",
+    });
+  });
+  it("deletes through the owner as the caller", async () => {
+    db.docComment.findUnique.mockResolvedValue(row());
+    await runManageComment("u1", { action: "delete", commentId: "c1" });
+    expect(deleteDocComment).toHaveBeenCalledWith({ comment: expect.objectContaining({ id: "c1" }), actorId: "u1" });
   });
 });

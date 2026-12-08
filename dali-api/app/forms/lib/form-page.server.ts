@@ -6,6 +6,7 @@
 // them; readers may use either side meanwhile.
 
 import { prisma, Prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { FormAudience, LinkAccess, WorkspaceType } from "~/generated/prisma/client";
 
 export function linkAccessForAudience(audience: FormAudience): LinkAccess {
@@ -23,8 +24,7 @@ export function linkAccessForAudience(audience: FormAudience): LinkAccess {
 
 type Workspace = { workspaceType: WorkspaceType; workspaceId: string | null };
 
-// A form takes the workspace of the folder it sits in; an unplaced form is a
-// Lab page, which is where the Drive has always shown it.
+
 async function workspaceForFolder(folderPageId: string | null): Promise<Workspace> {
   if (!folderPageId) return { workspaceType: "Lab", workspaceId: null };
   const folder = await prisma.page.findUnique({
@@ -43,10 +43,14 @@ async function nextPosition(ws: Workspace, parentPageId: string | null): Promise
   return last ? last.position + 1 : 0;
 }
 
+export type FormWriteCtx = { request?: Request; tx?: EventTx };
+
 export type CreateFormInput = Omit<Prisma.FormCreateInput, "page" | "createdBy"> & {
   name: string;
   createdById: string;
   folderPageId?: string | null;
+  /** The drive for a form with no folder; without it a form with no folder is a Lab page. */
+  workspace?: Workspace;
 };
 
 // Creates the Form and its Page in one statement. Accepts everything
@@ -56,82 +60,134 @@ export type CreateFormInput = Omit<Prisma.FormCreateInput, "page" | "createdBy">
 export async function createForm<S extends Prisma.FormSelect = { id: true }>(
   input: CreateFormInput,
   select?: S,
+  ctx: FormWriteCtx = {},
 ): Promise<Prisma.FormGetPayload<{ select: S }>> {
-  const { name, createdById, folderPageId = null, ...rest } = input;
-  const ws = await workspaceForFolder(folderPageId);
+  const { name, createdById, folderPageId = null, workspace, ...rest } = input;
+  const ws = workspace ?? (await workspaceForFolder(folderPageId));
   const audience = (rest.audience ?? "Members") as FormAudience;
   const groupIds = Array.isArray(rest.audienceGroupIds)
     ? rest.audienceGroupIds
     : (rest.audienceGroupIds?.set ?? []);
-  return prisma.form.create({
-    data: {
-      ...rest,
-      name,
-      folderPageId,
-      createdBy: { connect: { id: createdById } },
-      page: {
-        create: {
-          ...ws,
-          parentPageId: folderPageId,
-          title: name,
-          kind: "Form",
-          position: await nextPosition(ws, folderPageId),
-          createdById,
-          lastEditedById: createdById,
-          archivedAt: rest.archivedAt ?? null,
-          linkAccess: linkAccessForAudience(audience),
-          linkPermission: "View",
-          shares:
-            audience === "Groups" && groupIds.length > 0
-              ? {
-                  create: groupIds.map((gid) => ({
-                    principalType: "Group" as const,
-                    principalId: gid,
-                    permission: "View" as const,
-                    createdById,
-                  })),
-                }
-              : undefined,
+  const position = await nextPosition(ws, folderPageId);
+  return withEventsTx(ctx.tx, async (db) => {
+    const created = (await db.form.create({
+      data: {
+        ...rest,
+        name,
+        folderPageId,
+        createdBy: { connect: { id: createdById } },
+        page: {
+          create: {
+            ...ws,
+            parentPageId: folderPageId,
+            title: name,
+            kind: "Form",
+            position,
+            createdById,
+            lastEditedById: createdById,
+            archivedAt: rest.archivedAt ?? null,
+            linkAccess: linkAccessForAudience(audience),
+            linkPermission: "View",
+            shares:
+              audience === "Groups" && groupIds.length > 0
+                ? {
+                    create: groupIds.map((gid) => ({
+                      principalType: "Group" as const,
+                      principalId: gid,
+                      permission: "View" as const,
+                      createdById,
+                    })),
+                  }
+                : undefined,
+          },
         },
       },
-    },
-    select: (select ?? { id: true }) as S,
-  }) as Promise<Prisma.FormGetPayload<{ select: S }>>;
+      select: { ...(select ?? {}), id: true } as Prisma.FormSelect,
+    })) as unknown as { id: string };
+    await emit(db, {
+      type: "form.created",
+      entityId: created.id,
+      actor: memberActor(createdById),
+      data: { folderPageId },
+      request: ctx.request,
+    });
+    return created as unknown as Prisma.FormGetPayload<{ select: S }>;
+  });
 }
 
-export async function renameForm(id: string, name: string): Promise<void> {
-  await prisma.$transaction([
-    prisma.form.update({ where: { id }, data: { name } }),
-    prisma.page.update({ where: { id }, data: { title: name } }),
-  ]);
+function windowData(data: Prisma.FormUncheckedUpdateInput) {
+  const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : v === null ? null : undefined);
+  return {
+    ...(data.opensAt !== undefined ? { opensAt: iso(data.opensAt) } : {}),
+    ...(data.closesAt !== undefined ? { closesAt: iso(data.closesAt) } : {}),
+  };
 }
 
-export async function setFormIcon(id: string, iconEmoji: string | null): Promise<void> {
-  await prisma.page.update({ where: { id }, data: { iconEmoji } });
+export async function updateFormFields(
+  id: string,
+  data: Prisma.FormUncheckedUpdateInput,
+  actorId: string,
+  ctx: FormWriteCtx & { page?: Prisma.PageUncheckedUpdateInput; fields?: string[] } = {},
+): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.form.update({ where: { id }, data });
+    if (ctx.page) await db.page.update({ where: { id }, data: ctx.page });
+    await emit(db, {
+      type: "form.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { fields: ctx.fields ?? Object.keys(data), ...windowData(data) },
+      request: ctx.request,
+    });
+  });
 }
 
-export async function moveForm(id: string, folderPageId: string | null): Promise<void> {
-  const ws = await workspaceForFolder(folderPageId);
-  await prisma.$transaction([
-    prisma.form.update({ where: { id }, data: { folderPageId } }),
-    prisma.page.update({
-      where: { id },
-      data: { parentPageId: folderPageId, ...ws, position: await nextPosition(ws, folderPageId) },
-    }),
-  ]);
+export async function renameForm(id: string, name: string, actorId: string, ctx: FormWriteCtx = {}): Promise<void> {
+  await updateFormFields(id, { name }, actorId, { ...ctx, page: { title: name } });
 }
 
-export async function setFormArchived(id: string, archivedAt: Date | null): Promise<void> {
-  await prisma.$transaction([
-    prisma.form.update({ where: { id }, data: { archivedAt } }),
-    prisma.page.update({ where: { id }, data: { archivedAt } }),
-  ]);
+export async function setFormIcon(
+  id: string,
+  iconEmoji: string | null,
+  actorId: string,
+  ctx: FormWriteCtx = {},
+): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.page.update({ where: { id }, data: { iconEmoji } });
+    await emit(db, {
+      type: "form.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { fields: ["iconEmoji"] },
+      request: ctx.request,
+    });
+  });
+}
+
+export async function setFormArchived(
+  id: string,
+  archivedAt: Date | null,
+  actorId: string,
+  ctx: FormWriteCtx = {},
+): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.form.update({ where: { id }, data: { archivedAt } });
+    await db.page.update({ where: { id }, data: { archivedAt } });
+    if (archivedAt) {
+      await emit(db, { type: "form.archived", entityId: id, actor: memberActor(actorId), data: {}, request: ctx.request });
+    } else {
+      await emit(db, { type: "form.restored", entityId: id, actor: memberActor(actorId), data: {}, request: ctx.request });
+    }
+  });
 }
 
 // Deleting the Page cascades to the Form row, and from there to versions and
 // submissions. Callers check formDeletionBlockers first.
-export async function deleteForm(id: string): Promise<void> {
-  await prisma.page.delete({ where: { id } });
+export async function deleteForm(id: string, actorId: string, ctx: FormWriteCtx = {}): Promise<void> {
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.page.delete({ where: { id } });
+    await emit(db, { type: "form.deleted", entityId: id, actor: memberActor(actorId), data: {}, request: ctx.request });
+  });
 }
 
 // Mirrors the fill audience onto the page: general access for the broad
@@ -141,23 +197,31 @@ export async function setFormAudience(
   audience: FormAudience,
   groupIds: string[],
   actorId: string,
+  ctx: FormWriteCtx = {},
 ): Promise<void> {
   const ids = audience === "Groups" ? [...new Set(groupIds)] : [];
-  await prisma.$transaction([
-    prisma.form.update({ where: { id }, data: { audience, audienceGroupIds: ids } }),
-    prisma.page.update({
+  await withEventsTx(ctx.tx, async (db) => {
+    await db.form.update({ where: { id }, data: { audience, audienceGroupIds: ids } });
+    await db.page.update({
       where: { id },
       data: { linkAccess: linkAccessForAudience(audience), linkPermission: "View" },
-    }),
-    prisma.pageShare.deleteMany({
+    });
+    await db.pageShare.deleteMany({
       where: { pageId: id, principalType: "Group", ...(ids.length ? { principalId: { notIn: ids } } : {}) },
-    }),
-    ...ids.map((gid) =>
-      prisma.pageShare.upsert({
+    });
+    for (const gid of ids) {
+      await db.pageShare.upsert({
         where: { pageId_principalType_principalId: { pageId: id, principalType: "Group", principalId: gid } },
         update: { permission: "View" },
         create: { pageId: id, principalType: "Group", principalId: gid, permission: "View", createdById: actorId },
-      }),
-    ),
-  ]);
+      });
+    }
+    await emit(db, {
+      type: "form.audience_changed",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { audience, groupIds: ids },
+      request: ctx.request,
+    });
+  });
 }

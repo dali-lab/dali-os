@@ -19,10 +19,18 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   saveBasedIn: vi.fn(),
   saveHometown: vi.fn(),
   saveStudy: vi.fn(),
-  saveWorkSlot: vi.fn(),
+  saveJob: vi.fn(),
+  removeJob: vi.fn(),
+  confirmDetails: vi.fn(),
 }));
-vi.mock("~/alumni/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
-vi.mock("~/alumni/lib/legacy-roles.server", () => ({ setLegacyRole: vi.fn() }));
+vi.mock("~/alumni/lib/alumni-game.server", () => ({ confirmQuestFields: vi.fn() }));
+vi.mock("~/members/lib/profile-page.server", () => ({ importExperiences: vi.fn() }));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
+vi.mock("~/members/lib/legacy-roles.server", () => ({
+  setLegacyRole: vi.fn(),
+  unsetLegacyRole: vi.fn(),
+  saveOverallRoles: vi.fn(),
+}));
 vi.mock("~/members/lib/contact-email.server", () => ({
   listContactEmailOptions: vi.fn(),
   runContactEmailIntent: vi.fn(),
@@ -66,10 +74,14 @@ import {
   saveBasedIn,
   saveHometown,
   saveStudy,
-  saveWorkSlot,
+  saveJob,
+  removeJob,
+  confirmDetails,
 } from "~/alumni/lib/alumni-onboarding.server";
-import { setLegacyRole } from "~/alumni/lib/legacy-roles.server";
-import { reportHistoryCorrection } from "~/alumni/lib/alumni-history.server";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
+import { confirmQuestFields } from "~/alumni/lib/alumni-game.server";
+import { importExperiences } from "~/members/lib/profile-page.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { ProfileValidationError } from "~/members/lib/profile-update.server";
 import { action, loader } from "../alumni.onboarding";
 
@@ -210,6 +222,7 @@ describe("action", () => {
 
   it("advance saves step 1 as reached, and save-about saves step 2 only on success", async () => {
     await post({ intent: "advance" });
+    expect(confirmDetails).toHaveBeenCalledWith("u1");
     expect(advanceOnboardingStep).toHaveBeenLastCalledWith("u1", "about");
     vi.mocked(advanceOnboardingStep).mockClear();
 
@@ -226,6 +239,12 @@ describe("action", () => {
     await post({ intent: "finish" });
     expect(advanceOnboardingStep).not.toHaveBeenCalled();
     expect(backToStart).not.toHaveBeenCalled();
+  });
+
+  it("rejects a student @dartmouth.edu address on the email step before the shared path runs", async () => {
+    const res = await post({ intent: "choose-contact-email", address: "ada.22@dartmouth.edu" });
+    expect(res.status).toBe(400);
+    expect(runContactEmailIntent).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown intent", async () => {
@@ -256,19 +275,48 @@ describe("action", () => {
     expect(reportHistoryCorrection).toHaveBeenCalledTimes(1);
   });
 
-  it("saves a job slot and rejects an unknown slot", async () => {
-    const res = await post({ intent: "save-work", slot: "before", id: "w1", position: "Intern", company: "Etsy", year: "2023" });
-    expect(await res.json()).toEqual({ ok: true });
-    expect(saveWorkSlot).toHaveBeenCalledWith("u1", {
-      slot: "before",
+  it("saves a job with its years and a current flag", async () => {
+    const res = await post({
+      intent: "save-work",
       id: "w1",
       position: "Intern",
       company: "Etsy",
-      year: "2023",
+      location: "Brooklyn",
+      endYear: "2023",
     });
-    const bad = await post({ intent: "save-work", slot: "someday", position: "x", company: "y" });
-    expect(bad.status).toBe(400);
-    expect(saveWorkSlot).toHaveBeenCalledTimes(1);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(saveJob).toHaveBeenCalledWith("u1", {
+      id: "w1",
+      position: "Intern",
+      company: "Etsy",
+      location: "Brooklyn",
+      current: false,
+      startYear: "",
+      endYear: "2023",
+    });
+    await post({ intent: "save-work", position: "Designer", company: "Spotify", current: "on" });
+    expect(saveJob).toHaveBeenLastCalledWith("u1", expect.objectContaining({ id: undefined, current: true }));
+  });
+
+  it("removes a job scoped to the signed-in alum", async () => {
+    await post({ intent: "remove-work", id: "w1" });
+    expect(removeJob).toHaveBeenCalledWith("u1", "w1");
+  });
+
+  it("saves the overall roles, and unsets a project's role when the pick is empty", async () => {
+    await post({ intent: "save-roles", domainIds: '["d1","d2"]' });
+    expect(saveOverallRoles).toHaveBeenCalledWith("u1", ["d1", "d2"]);
+    await post({ intent: "set-role", projectId: "p1", domainId: "" });
+    expect(unsetLegacyRole).toHaveBeenCalledWith("u1", "p1");
+    expect(setLegacyRole).not.toHaveBeenCalled();
+  });
+
+  it("imports the checked jobs for the signed-in alum only", async () => {
+    vi.mocked(importExperiences).mockResolvedValue({ imported: 2 });
+    const res = await post({ intent: "import-experiences", jobs: "[]" });
+    expect(await res.json()).toEqual({ imported: 2 });
+    expect(vi.mocked(importExperiences).mock.calls[0]![1]).toBe("u1");
+    expect(vi.mocked(importExperiences).mock.calls[0]![2]).toBe("u1");
   });
 
   it("saves interests with the topic list parsed from JSON", async () => {
@@ -306,10 +354,14 @@ describe("action", () => {
     expect(finishOnboarding).toHaveBeenCalledWith("u1", {
       coffeeChats: true,
       resumeReviews: true,
-      partnerReferrals: false,
       mentoring: false,
       speaking: true,
     });
+  });
+
+  it("ignores a partnerReferrals value sent with finish", async () => {
+    await post({ intent: "finish", partnerReferrals: "on" });
+    expect(vi.mocked(finishOnboarding).mock.calls.at(-1)![1]).not.toHaveProperty("partnerReferrals");
   });
 
   it("saves a role for a project that has none on record", async () => {
@@ -337,8 +389,8 @@ describe("action", () => {
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Pick up to 10 topics." });
 
-    vi.mocked(saveWorkSlot).mockRejectedValue(new BadRequestError("Add a role and a company."));
-    const work = await post({ intent: "save-work", slot: "now" });
+    vi.mocked(saveJob).mockRejectedValue(new BadRequestError("Add a role and a company."));
+    const work = await post({ intent: "save-work" });
     expect(work.status).toBe(400);
     expect(await work.json()).toEqual({ error: "Add a role and a company." });
   });

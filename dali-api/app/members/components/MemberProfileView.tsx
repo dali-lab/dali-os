@@ -57,13 +57,14 @@ import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
+import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
 import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
-import { DateField } from "~/components/ui/DateField";
+import { BirthdayField } from "~/components/ui/BirthdayField";
 import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -90,6 +91,8 @@ import { formatLastActive } from "~/lib/presence";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewBadge, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { attendanceCopy } from "~/education/lib/session-time";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 // A member reads as a project does: the same hero (the photo as this page's
 // icon, the name at 32px, its labelled clusters to the right), the same tab
@@ -124,12 +127,12 @@ export function MemberProfileView({
     isStaff,
     isAlumni,
     projectHistory,
+    rolesView,
     pendingReviews,
     showReviewsRow,
     isSelf,
     resume,
-    coffeeChatSent,
-    resumeReviewSent,
+    requests,
     openTo,
     canEdit,
     canManageEligibility,
@@ -223,8 +226,7 @@ export function MemberProfileView({
         photoUrlResolved={photoUrlResolved}
         canEdit={canEdit}
         isSelf={isSelf}
-        coffeeChatSent={coffeeChatSent}
-        resumeReviewSent={resumeReviewSent}
+        requests={requests}
         openTo={openTo}
         isStaff={isStaff}
         isAlumni={isAlumni}
@@ -294,6 +296,7 @@ export function MemberProfileView({
               pendingReviews={pendingReviews}
               showReviewsRow={showReviewsRow}
               canEditLevel={canManageEligibility}
+              rolesView={rolesView}
             />
 
             {hasEducation && data.education && (
@@ -337,8 +340,7 @@ function MemberHeader({
   photoUrlResolved,
   canEdit,
   isSelf,
-  coffeeChatSent,
-  resumeReviewSent,
+  requests,
   openTo,
   isStaff,
   isAlumni,
@@ -351,8 +353,7 @@ function MemberHeader({
   photoUrlResolved: string | null;
   canEdit: boolean;
   isSelf: boolean;
-  coffeeChatSent: boolean;
-  resumeReviewSent: boolean;
+  requests: ProfilePageData["requests"];
   openTo: ProfilePageData["openTo"];
   isStaff: boolean;
   isAlumni: boolean;
@@ -362,7 +363,7 @@ function MemberHeader({
   showBirthday: boolean;
 }) {
   return (
-    <header className="flex items-center gap-7">
+    <header className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-7">
       <ProfilePhotoAvatar
         userId={member.id}
         name={`${member.firstName} ${member.lastName}`}
@@ -371,9 +372,8 @@ function MemberHeader({
         size="lg"
       />
 
-      <div className="min-w-0 flex flex-col gap-3 flex-1">
-        {/* Name row */}
-        <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0 flex flex-col gap-3 flex-1 w-full sm:w-auto">
+        <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
           <div className="min-w-0 flex flex-col gap-1">
             <h1 className="font-heading text-[32px] font-medium text-foreground leading-none">
               {member.firstName} {member.lastName}
@@ -386,8 +386,7 @@ function MemberHeader({
             isSelf={isSelf}
             openTo={openTo}
             firstName={member.firstName}
-            coffeeChatSent={coffeeChatSent}
-            resumeReviewSent={resumeReviewSent}
+            requests={requests}
           />
         </div>
 
@@ -621,11 +620,9 @@ function AboutCard({
           {editing ? (
             <>
               <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
-                <input
+                <TextInput
                   name="pronouns"
-                  type="text"
                   defaultValue={member.pronouns ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
@@ -633,67 +630,54 @@ function AboutCard({
                 label="Handle"
                 infoTip={<InfoTip content="How people @mention you" />}
               >
-                <input
+                <TextInput
                   name="handle"
-                  type="text"
                   defaultValue={member.handle ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID">
-                <input
+                <TextInput
                   name="netId"
-                  type="text"
                   defaultValue={member.netId ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<GraduationCap className={ic} />} label="Majors">
-                <input
+                <TextInput
                   name="majors"
-                  type="text"
                   placeholder="Separate with commas"
                   defaultValue={member.majors.join(", ")}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<GraduationCap className={ic} />} label="Minors">
-                <input
+                <TextInput
                   name="minors"
-                  type="text"
                   placeholder="Separate with commas"
                   defaultValue={member.minors.join(", ")}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<GraduationCap className={ic} />}
                 label="Class year"
               >
-                <input
+                <TextInput
                   name="classYear"
                   type="number"
                   defaultValue={member.classYear?.toString() ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<MapPin className={ic} />} label="Hometown">
-                <input
+                <TextInput
                   name="hometown"
-                  type="text"
                   defaultValue={member.hometown ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<MapPinned className={ic} />} label="Based in">
                 <BasedInField value={member} />
               </DetailEditRow>
               <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
-                <DateField
-                  mode="date"
+                <BirthdayField
                   name="birthday"
                   defaultValue={birthdayInputValue(member.birthday)}
-                  ariaLabel="Birthday"
                   className="w-full"
                 />
               </DetailEditRow>
@@ -701,11 +685,10 @@ function AboutCard({
                 icon={<Utensils className={ic} />}
                 label="Dietary restrictions"
               >
-                <textarea
+                <TextArea
                   name="dietaryRestrictions"
                   rows={2}
                   defaultValue={member.dietaryRestrictions ?? ""}
-                  className="w-full resize-y"
                 />
               </DetailEditRow>
             </>
@@ -809,22 +792,20 @@ function AlumniDetailsCard({
             <>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 Ask me about
-                <input
-                  type="text"
+                <TextInput
                   value={topicsText}
                   onChange={(e) => setTopicsText(e.target.value)}
                   placeholder="Grad school, moving to New York"
-                  className="w-full"
                 />
                 <span className="text-os-muted">Separate topics with commas.</span>
               </label>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 A fun fact
-                <input name="funFact" type="text" defaultValue={member.funFact ?? ""} className="w-full" />
+                <TextInput name="funFact" defaultValue={member.funFact ?? ""} />
               </label>
               <label className="flex flex-col gap-1 text-xs text-os-grey">
                 Outside of work
-                <input name="outsideOfWork" type="text" defaultValue={member.outsideOfWork ?? ""} className="w-full" />
+                <TextInput name="outsideOfWork" defaultValue={member.outsideOfWork ?? ""} />
               </label>
               <div className="flex flex-col gap-2">
                 <span className="text-xs text-os-grey">Open to</span>
@@ -929,23 +910,20 @@ function ContactCard({
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Phone className={ic} />} label="Phone">
-                <input
+                <TextInput
                   name="phoneNumber"
-                  type="text"
                   inputMode="tel"
                   defaultValue={member.phoneNumber ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<Globe className={ic} />}
                 label="Personal site"
               >
-                <input
+                <TextInput
                   name="personalSite"
                   type="url"
                   defaultValue={member.personalSite ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow icon={<Clock className={ic} />} label="Time zone">
@@ -958,22 +936,19 @@ function ContactCard({
                 icon={<Github className={ic} />}
                 label="GitHub username"
               >
-                <input
+                <TextInput
                   name="githubUsername"
-                  type="text"
                   defaultValue={member.githubUsername ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
               <DetailEditRow
                 icon={<Linkedin className={ic} />}
                 label="LinkedIn URL"
               >
-                <input
+                <TextInput
                   name="linkedinUrl"
                   type="url"
                   defaultValue={member.linkedinUrl ?? ""}
-                  className="w-full"
                 />
               </DetailEditRow>
             </>
@@ -1620,12 +1595,14 @@ function ActivitySection({
   pendingReviews,
   showReviewsRow,
   canEditLevel,
+  rolesView,
 }: {
   isSelf: boolean;
   projectHistory: ProfilePageData["projectHistory"];
   pendingReviews: number;
   showReviewsRow: boolean;
   canEditLevel: boolean;
+  rolesView: ProfilePageData["rolesView"];
 }) {
   const { panel, sectionShell, sectionTitle } = useOsChrome();
   const location = useLocation();
@@ -1660,6 +1637,13 @@ function ActivitySection({
             "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
         )}
       >
+        {rolesView ? (
+          <div className="flex flex-col gap-3 pb-3 border-b border-os-container" id="alumni-roles">
+            <SubHeading>Roles</SubHeading>
+            <RolesSection roles={rolesView} />
+            <ReportCorrection />
+          </div>
+        ) : null}
         <SubHeading>
           Projects
           <InfoTip content="P1 = entry level, P2 = intermediate, P3 = senior. Levels are set by Core and reflect eligibility in each domain. Increasing a level requires the member's eligibility to be promoted first." />
@@ -2140,12 +2124,11 @@ function EmailListEdit({
       {entries.map((email, i) => (
         <div key={i} className="flex items-center gap-1.5">
           {primaryRadio(`entry:${i}`, email)}
-          <input
+          <TextInput
             name="personalEmail"
             type="email"
             value={email}
             onChange={(e) => update(i, e.target.value)}
-            className="w-full"
           />
           <button
             type="button"
@@ -2202,19 +2185,15 @@ function TimeZoneField({
   const options =
     defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
   return (
-    <select
+    <Select
       name={name}
       defaultValue={defaultValue}
-      aria-label="Time zone"
-      className="w-full"
-    >
-      <option value="">Not set</option>
-      {options.map((z) => (
-        <option key={z} value={z}>
-          {z.replace(/_/g, " ")}
-        </option>
-      ))}
-    </select>
+      ariaLabel="Time zone"
+      options={[
+        { value: "", label: "Not set" },
+        ...options.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
+      ]}
+    />
   );
 }
 

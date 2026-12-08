@@ -1,5 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ requireMember: vi.fn() }));
@@ -21,6 +25,7 @@ vi.mock("~/hiring/lib/applicant-groups.server", () => ({
   applicantPortalPath: (_applicants: string, cycleId: string) => `/fellowship/${cycleId}`,
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { requireMember } from "~/lib/roles";
@@ -96,6 +101,7 @@ beforeEach(() => {
     findFirst: vi.fn().mockResolvedValue(null),
     create: vi.fn().mockResolvedValue({}),
   };
+  mockPrisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
 });
 
 afterEach(() => {
@@ -114,14 +120,34 @@ describe("handleInternalCyclePortalAction: per-domain windows", () => {
   it("drops a closed domain from a saved draft and keeps the open one", async () => {
     const res = await handleInternalCyclePortalAction(post("save-draft", ["web", "engs"]), "Interns", CYCLE_ID);
     expect(res).toEqual({ saved: true });
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
   });
 
   it("submits with only the open domain when a closed one was also picked", async () => {
     const res = await handleInternalCyclePortalAction(post("submit", ["web", "engs"]), "Interns", CYCLE_ID);
     expect(res).toEqual({ submitted: true });
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
     expect(mockPrisma.applicationStatusUpdate.create).toHaveBeenCalledOnce();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, expect.objectContaining({
+      type: "hiring.application.submitted",
+      entityId: "app-1",
+      data: { cycleId: CYCLE_ID, domainIds: ["engs"] },
+    }));
+  });
+
+  it("emits no second submission event when the application was already submitted", async () => {
+    mockPrisma.applicationStatusUpdate.findFirst.mockResolvedValue({ id: "s" });
+    await handleInternalCyclePortalAction(post("submit", ["engs"]), "Interns", CYCLE_ID);
+    expect(mockPrisma.applicationStatusUpdate.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses a submit whose every picked domain has closed, writing nothing", async () => {
@@ -139,7 +165,11 @@ describe("handleInternalCyclePortalAction: per-domain windows", () => {
 
   it("ignores a domain that isn't one of the cycle's ready domains", async () => {
     await handleInternalCyclePortalAction(post("save-draft", ["staged", "engs"]), "Interns", CYCLE_ID);
-    expect(reconcileDomainApplications).toHaveBeenCalledWith({ applicationId: "app-1", domainIds: ["engs"] });
+    expect(reconcileDomainApplications).toHaveBeenCalledWith({
+      applicationId: "app-1",
+      domainIds: ["engs"],
+      by: { cycleId: CYCLE_ID, actorId: "u1", request: expect.any(Request) },
+    });
   });
 });
 

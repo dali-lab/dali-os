@@ -30,7 +30,7 @@ import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
-import { logAuditEvent } from "~/lib/audit";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { cn } from "~/lib/cn";
 import { useOsChrome } from "~/components/os-chrome";
 import {
@@ -53,6 +53,8 @@ import {
   PARTNER_CHANNEL_LABELS,
   isPartnerChannel,
 } from "../lib/partner-contact";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = (data as { contact?: { name: string } } | undefined)?.contact?.name;
@@ -163,22 +165,17 @@ export async function action({ request, params }: Route.ActionArgs) {
     const preferredChannel = isPartnerChannel(preferredChannelRaw) ? preferredChannelRaw : null;
 
     try {
-      await prisma.partnerContact.update({
-        where: { id: contact.id },
-        data: { name, email, title, phone, linkedinUrl, affiliation, notes, preferredChannel },
-      });
+      await updatePartnerContact(
+        contact.id,
+        { name, email, title, phone, linkedinUrl, affiliation, notes, preferredChannel },
+        { actorUserId: auth.user.sub, request },
+      );
     } catch (e) {
       if ((e as { code?: string })?.code === "P2002") {
         return { error: "Another partner contact already uses that email address." };
       }
       throw e;
     }
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: auth.user.sub,
-      targetId: contact.id,
-      request,
-    });
     return { ok: true };
   }
 
@@ -214,38 +211,35 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
       <div className={cn(OS_DETAIL_CARD, "pb-2 pt-1", formClass, "grid grid-cols-[max-content_1fr]")}>
         <input type="hidden" name="intent" value="contact-details" />
         <DetailEditRow icon={<User className={ic} />} label="Name">
-          <input name="name" type="text" defaultValue={contact.name} required className="w-full" />
+          <TextInput name="name" type="text" defaultValue={contact.name} required />
         </DetailEditRow>
         <DetailEditRow icon={<AtSign className={ic} />} label="Email">
-          <input
+          <TextInput
             name="email"
             type="email"
             defaultValue={contact.email ?? ""}
             required
-            className="w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<Briefcase className={ic} />} label="Title">
-          <input name="title" type="text" defaultValue={contact.title ?? ""} className="w-full" />
+          <TextInput name="title" type="text" defaultValue={contact.title ?? ""} />
         </DetailEditRow>
         <DetailEditRow icon={<Phone className={ic} />} label="Phone">
-          <input name="phone" type="text" defaultValue={contact.phone ?? ""} className="w-full" />
+          <TextInput name="phone" type="text" defaultValue={contact.phone ?? ""} />
         </DetailEditRow>
         <DetailEditRow icon={<Linkedin className={ic} />} label="LinkedIn">
-          <input
+          <TextInput
             name="linkedinUrl"
             type="url"
             defaultValue={contact.linkedinUrl ?? ""}
             placeholder="https://"
-            className="w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<Landmark className={ic} />} label="Affiliation">
-          <input
+          <TextInput
             name="affiliation"
             type="text"
             defaultValue={contact.affiliation ?? ""}
-            className="w-full"
           />
         </DetailEditRow>
         <DetailEditRow icon={<MessageSquare className={ic} />} label="Preferred channel">
@@ -263,7 +257,7 @@ function ContactDetailsFields({ contact, editing }: { contact: LoaderContact; ed
             <Pencil className={ic} />
             Notes
           </span>
-          <textarea name="notes" defaultValue={contact.notes ?? ""} rows={3} className="w-full" />
+          <TextArea name="notes" defaultValue={contact.notes ?? ""} rows={3} />
         </div>
       </div>
     );

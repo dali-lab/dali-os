@@ -34,7 +34,7 @@ beforeEach(() => {
 describe("settings.general action", () => {
   it("resets the wallet pass and pushes the update to installed passes", async () => {
     expect(await post({ intent: "revoke-wallet-pass" })).toBeNull();
-    expect(rotateWalletSecret).toHaveBeenCalledWith("u1");
+    expect(rotateWalletSecret).toHaveBeenCalledWith("u1", { actorId: "u1", request: expect.any(Request) });
     expect(pushWalletPassUpdate).toHaveBeenCalledWith("u1");
   });
 

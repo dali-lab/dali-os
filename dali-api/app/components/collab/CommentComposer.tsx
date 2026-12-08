@@ -1,4 +1,4 @@
-// The one comment composer for every doc/file/guide comment surface: an
+// The one comment composer for every doc and file comment surface: an
 // avatar, a borderless line that grows with the draft, and the @/send
 // affordances on the right. CommentsRail and DocCommentsPanel both use it for
 // their top-level composer and their per-thread replies.

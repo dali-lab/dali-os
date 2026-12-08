@@ -60,7 +60,9 @@ export async function newNotebookPath(
   const { actorId, projectId, request } = input;
   const space = projectId
     ? { slot: projectSlot(projectId), workspaceType: "Project", workspaceId: projectId }
-    : { slot: singletonSlot(input.isCoreMeeting ? "Core" : "Lab", "Meetings"), workspaceType: "Lab", workspaceId: null };
+    : input.isCoreMeeting
+      ? { slot: singletonSlot("Core", "Meetings"), workspaceType: "Core", workspaceId: null }
+      : { slot: singletonSlot("Lab", "Meetings"), workspaceType: "Lab", workspaceId: null };
   const receiverId = await findReceiver(space.slot);
   if (receiverId) {
     return formatFiledPath(
