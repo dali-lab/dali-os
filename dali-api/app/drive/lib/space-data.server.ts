@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { cachedTerms } from "~/lib/reference-cache.server";
 import { ALL_PROJECTS_SPACE_KEY } from "~/drive/lib/drive-spaces";
+import { loadEducationWorkspaces } from "~/drive/lib/drive-hub.server";
 import type { PastSpace, SpaceFacts, SpaceKind, SpacesColumnData } from "~/drive/lib/space-ui";
 
 type Viewer = { userId: string; isCore: boolean };
@@ -10,7 +11,7 @@ type Viewer = { userId: string; isCore: boolean };
 export async function loadSpacesColumn({ userId, isCore, termId }: Viewer & { termId: string | null }): Promise<SpacesColumnData> {
   const term = termId ?? (await currentTerm())?.id ?? null;
   const live = { status: { not: "Archived" as const } };
-  const [projects, allProjectsCount, courses, past] = await Promise.all([
+  const [projects, allProjectsCount, courses, past, allCourses] = await Promise.all([
     prisma.project.findMany({
       where: { ...live, assignments: { some: { userId, ...(term ? { termId: term } : {}) } } },
       orderBy: { name: "asc" },
@@ -32,12 +33,14 @@ export async function loadSpacesColumn({ userId, isCore, termId }: Viewer & { te
       select: { id: true, title: true, iconEmoji: true },
     }),
     countPast({ userId, isCore }),
+    isCore ? loadEducationWorkspaces({ userId, isCore, termId }) : [],
   ]);
   return {
     showCore: isCore,
     projects: projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji })),
     allProjectsCount,
     courses: courses.map((c) => ({ id: c.id, name: c.title, iconEmoji: c.iconEmoji })),
+    allCoursesCount: allCourses.length,
     pastCount: past,
   };
 }

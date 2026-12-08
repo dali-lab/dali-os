@@ -14,7 +14,7 @@ This is what Drive looks like with spaces turned on. A list of spaces sits on th
 - **My Drive**: only you can see it.
 - **Lab**: everyone in the lab can see it.
 - **Core**: shown to Core and Admin only.
-- **Your projects** and **Your courses**: the projects and courses you are on this term, one space each. **All projects** opens every other project, with the number next to it.
+- **Projects** and **Courses**: the projects and courses you are on this term, one space each. **All projects** opens every other project, with the number next to it. Core and Admin also get **All courses**, which opens every course this term.
 - **Past** lists spaces from projects and courses that have ended. **Trash** opens the Trash.
 
 ## Open a space

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { HardDrive, Home, Lock, Trash2, Users, Shield } from "lucide-react";
+import { GraduationCap, HardDrive, Home, Lock, Trash2, Users, Shield } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { areaInk } from "~/lib/nav-areas";
 import type { SpaceLink, SpacesColumnData } from "~/drive/lib/space-ui";
@@ -11,6 +11,7 @@ export type ActiveSpace =
   | { kind: "other" }
   | { kind: "mine" | "lab" | "core" }
   | { kind: "all-projects" }
+  | { kind: "all-courses" }
   | { kind: "project" | "course"; id: string };
 
 const ROW =
@@ -50,7 +51,7 @@ export function SpacesColumn({
   data: SpacesColumnData;
   active: ActiveSpace;
   onHome: () => void;
-  onSpace: (target: { kind: "mine" | "lab" | "core" | "all-projects" } | { kind: "project" | "course"; id: string }) => void;
+  onSpace: (target: { kind: "mine" | "lab" | "core" | "all-projects" | "all-courses" } | { kind: "project" | "course"; id: string }) => void;
   onPast: () => void;
   onTrash: () => void;
 }) {
@@ -89,7 +90,7 @@ export function SpacesColumn({
         </Row>
       )}
 
-      <Label>Your projects</Label>
+      <Label>Projects</Label>
       {spaceRows("project", data.projects)}
       <Row testid="drive-space-all-projects" active={isActive(active, "all-projects")} onClick={() => onSpace({ kind: "all-projects" })}>
         <Users className="h-4 w-4 shrink-0" />
@@ -97,10 +98,17 @@ export function SpacesColumn({
         <Count n={data.allProjectsCount} />
       </Row>
 
-      {data.courses.length > 0 && (
+      {(data.courses.length > 0 || data.allCoursesCount > 0) && (
         <>
-          <Label>Your courses</Label>
+          <Label>Courses</Label>
           {spaceRows("course", data.courses)}
+          {data.allCoursesCount > 0 && (
+            <Row testid="drive-space-all-courses" active={isActive(active, "all-courses")} onClick={() => onSpace({ kind: "all-courses" })}>
+              <GraduationCap className="h-4 w-4 shrink-0" />
+              All courses
+              <Count n={data.allCoursesCount} />
+            </Row>
+          )}
         </>
       )}
 
