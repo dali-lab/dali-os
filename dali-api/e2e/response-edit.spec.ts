@@ -54,11 +54,11 @@ async function seed(): Promise<Fixture> {
       await q(`INSERT INTO "ProjectDomain" ("projectId", "domainId") VALUES ($1, $2) ON CONFLICT DO NOTHING`, [p.id, domain.id]);
     }
 
-    const makeForm = async (id: string, name: string, questions: unknown[], blocks: unknown[]) => {
+    const makeForm = async (id: string, name: string, questions: unknown[], blocks: unknown[] | null) => {
       await q(`INSERT INTO "Page" (id, "workspaceType", title, kind, "createdById", "updatedAt") VALUES ($1, 'Lab', $2, 'Form', $3, now())`, [id, name, admin.id]);
       await q(
         `INSERT INTO "Form" (id, name, "createdById", "updatedAt", published, "rankedChoiceBlocks") VALUES ($1, $2, $3, now(), true, $4)`,
-        [id, name, admin.id, JSON.stringify({ version: 1, blocks })],
+        [id, name, admin.id, blocks ? JSON.stringify({ version: 1, blocks }) : null],
       );
       return one(
         `INSERT INTO "FormVersion" (id, "formId", "versionNumber", questions, "createdById") VALUES (gen_random_uuid()::text, $1, 1, $2, $3) RETURNING id`,
@@ -84,8 +84,8 @@ async function seed(): Promise<Fixture> {
       { key: 'prefs', type: 'pageBreak', required: false, data: { label: 'Preferences' } },
       { key: 'with', type: 'text', required: false, data: { label: 'Is there anyone you would like to be in a project with?' } },
     ];
-    const bidBlocks = [1, 2, 3].map((n) => ({ choiceKey: `p${n}`, followUpKeys: [`p${n}a`, `p${n}b`] }));
-    const bidVersion = await makeForm(BIDS_FORM, 'Project Bids Form 26F (e2e)', bidQuestions, bidBlocks);
+    // No ranked choices yet: the first test sets them up from Settings.
+    const bidVersion = await makeForm(BIDS_FORM, 'Project Bids Form 26F (e2e)', bidQuestions, null);
     await q(
       `INSERT INTO "StaffingCycleFormBinding" (id, "staffingCycleId", slot, "formId", "formVersionId", "updatedAt", "updatedById", "columnMapping")
        VALUES (gen_random_uuid()::text, $1, 'project-bids', $2, $3, now(), $4, $5)
@@ -180,13 +180,14 @@ const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
 
-async function dragHandle(page: Page, from: Locator, to: Locator) {
+async function dragHandle(page: Page, from: Locator, to: Locator, midway?: () => Promise<void>) {
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2 + 8, { steps: 4 });
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2 + 12, { steps: 12 });
+  await midway?.();
   await page.mouse.up();
 }
 
@@ -197,22 +198,50 @@ test.beforeAll(async () => {
   fixture = await seed();
 });
 
+test('Core sets up the ranked choices once, from the form\'s settings', async ({ page, loginAs }) => {
+  await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
+  await page.goto(`/forms/edit/${BIDS_FORM}`);
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByText('Form settings', { exact: true }).click();
+  const settings = page.getByRole('dialog').filter({ hasText: 'Ranked choices' });
+  await settings.getByRole('button', { name: 'Fill in from this form' }).click();
+  await expect(settings.getByText('Choice 3', { exact: true })).toBeVisible();
+  await settings.getByText('Ranked choices', { exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, '1-settings-ranked-choices');
+  await settings.getByRole('button', { name: 'Save ranked choices' }).click();
+  await expect(settings.getByRole('button', { name: 'Save ranked choices' })).toBeHidden();
+
+  const db = new pg.Client(DATABASE_URL);
+  await db.connect();
+  try {
+    const { rows } = await db.query(`SELECT "rankedChoiceBlocks" FROM "Form" WHERE id = $1`, [BIDS_FORM]);
+    expect(rows[0].rankedChoiceBlocks).toEqual({
+      version: 1,
+      blocks: [1, 2, 3].map((n) => ({ choiceKey: `p${n}`, followUpKeys: [`p${n}a`, `p${n}b`] })),
+    });
+  } finally {
+    await db.end();
+  }
+});
+
 test('Core reorders a member\'s project bids from the staffing board, with mouse and keyboard', async ({ page, loginAs }) => {
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   await page.goto(`/core/project-bids?term=${fixture.termId}`);
   await page.getByRole('button', { name: 'Bruno Fixture', exact: true }).click();
+  await shot(page, '2-board-drawer');
   await page.getByRole('button', { name: 'Edit response' }).click();
 
   const dialog = editor(page);
   await expect(dialog.locator('[data-rank-card]')).toHaveCount(3);
   await expect.poll(() => rankLabels(dialog)).toEqual(['ITC Faculty-student engagement tool', 'Evergreen', 'SimpleWaiver']);
-  await shot(page, '1-editor-open');
+  await shot(page, '3-editor-open');
 
   // Mouse: drag ITC from first to last.
   await dragHandle(
     page,
     dialog.getByRole('button', { name: 'Drag ITC Faculty-student engagement tool to reorder' }),
     dialog.locator('[data-rank-card="3"]'),
+    () => shot(page, '4-dragging'),
   );
   await expect.poll(() => rankLabels(dialog)).toEqual(['Evergreen', 'SimpleWaiver', 'ITC Faculty-student engagement tool']);
 
@@ -230,7 +259,7 @@ test('Core reorders a member\'s project bids from the staffing board, with mouse
 
   await dialog.locator('[data-rank-card="1"] button[aria-expanded]').click();
   await expect(dialog.locator('[data-rank-card="1"] textarea').first()).toHaveValue('Evergreen excites me');
-  await shot(page, '2-reordered-expanded');
+  await shot(page, '5-reordered-expanded');
 
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
@@ -245,9 +274,13 @@ test('Core reorders a member\'s project bids from the staffing board, with mouse
 
   await page.reload();
   await expect(page.locator('tbody tr', { hasText: 'Bruno Fixture' })).toContainText('Evergreen');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit response' })).toBeHidden();
+  await shot(page, '6-board-after-save');
+  await page.getByRole('button', { name: 'Bruno Fixture', exact: true }).click();
   await page.getByRole('button', { name: 'Edit response' }).click();
   await expect.poll(() => rankLabels(editor(page))).toEqual(['Evergreen', 'SimpleWaiver', 'ITC Faculty-student engagement tool']);
-  await shot(page, '3-after-reload');
+  await shot(page, '7-after-reload');
 });
 
 test('Core reorders choices on an engineering bids form from its results', async ({ page, loginAs }) => {
@@ -259,7 +292,7 @@ test('Core reorders choices on an engineering bids form from its results', async
   const dialog = editor(page);
   await expect.poll(() => rankLabels(dialog)).toEqual(['BRIC Installations', 'Smart Microscope', 'Pathology QC Device']);
   await dialog.getByRole('button', { name: 'Move Smart Microscope up' }).click();
-  await shot(page, '4-engineering-form');
+  await shot(page, '8-engineering-form');
   await dialog.getByRole('button', { name: 'Save changes' }).click();
   await expect(dialog).toBeHidden();
 
