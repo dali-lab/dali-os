@@ -28,6 +28,9 @@ import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations, occurrenceKey, deleteScope } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -281,13 +284,7 @@ export function EventComposer({
     if (!ev?.eventId) return;
     const effectiveScope = deleteScope(isRecurring, scope);
     setSteppedAside(true);
-    const ok = await dialog.confirm({
-      title: title.trim()
-        ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : tracked
-          ? "Stop tracking this meeting?"
-          : "Delete this event?",
-      description: tracked
+    const deleteBody = tracked
         ? STOP_TRACKING_DESCRIPTION
         : !isRecurring
         ? canManageMeeting
@@ -297,7 +294,19 @@ export function EventComposer({
           ? "Every occurrence of this repeating event is deleted, past and future."
           : effectiveScope === "following"
             ? "This occurrence and every one after it are deleted. Earlier ones stay."
-            : "Only this occurrence is deleted. The rest of the series stays.",
+            : "Only this occurrence is deleted. The rest of the series stays.";
+    const notes = !tracked ? guestCtx?.notes : null;
+    const ok = await dialog.confirm({
+      title: title.trim()
+        ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
+        : tracked
+          ? "Stop tracking this meeting?"
+          : "Delete this event?",
+      description: notes ? (
+        <NotesConfirmBody body={deleteBody} notes={[notesStayLine(notes.count, notes.path)]} />
+      ) : (
+        deleteBody
+      ),
       confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
       tone: "destructive",
     });
@@ -368,6 +377,36 @@ export function EventComposer({
           <fetcher.Form
             method="post"
             onSubmit={(e) => {
+              const form = e.currentTarget;
+              const change = guestCtx?.notes ? guestChanges(guestCtx.meeting.participantUserIds, resolvedParticipantIds) : null;
+              if (change && (change.added.length > 0 || change.removed.length > 0)) {
+                e.preventDefault();
+                setSteppedAside(true);
+                const nameOf = (id: string) => {
+                  const u = guestUsersById.get(id);
+                  return (u && (fullName(u) || u.daliEmail)) || "Someone";
+                };
+                void confirmGuestChange(dialog, {
+                  added: change.added.map(nameOf),
+                  removed: change.removed.map(nameOf),
+                  meetingTitle: eventTitleOrDefault(title),
+                  everyWeek: isRecurring && scope === "all",
+                  rescheduled: Boolean(base && startIso !== base.startIso),
+                }).then((ok) => {
+                  if (!ok) {
+                    setSteppedAside(false);
+                    return;
+                  }
+                  if (closeOnSubmit) {
+                    submitBackground("event-update", new FormData(form));
+                    onClose();
+                  } else {
+                    setSteppedAside(false);
+                    fetcher.submit(new FormData(form), { method: "post" });
+                  }
+                });
+                return;
+              }
               if (!closeOnSubmit) return;
               e.preventDefault();
               submitBackground(editing ? "event-update" : "event-create", new FormData(e.currentTarget));
@@ -441,6 +480,9 @@ export function EventComposer({
                       <TimeComboField value={endTime} onChange={setEndTime} ariaLabel="End time" className="min-w-0 flex-1" />
                     </div>
                   </div>
+                )}
+                {guestCtx?.notes && base && startIso !== base.startIso && (
+                  <p className="text-xs text-os-grey">{RESCHEDULE_NOTES_LINE}</p>
                 )}
                 {/* The popover is too narrow for the availability grid; hand
                     off to the full editor, which draws it beside the form. */}

@@ -23,7 +23,10 @@ vi.mock("~/calendar/lib/calendar-participants.server", () => ({
   loadParticipantOptions: vi.fn(async () => ({ users: [], groups: [], mentorPairs: [] })),
 }));
 
+vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ meetingNotesPlace: vi.fn(async () => null) }));
+
 import { requireAuth } from "~/lib/auth";
+import { meetingNotesPlace } from "~/calendar/lib/meeting-notes-stream.server";
 import { prisma } from "~/lib/db.server";
 import { loader } from "~/calendar/routes/api.scheduled-meetings.$id.edit-context";
 
@@ -62,6 +65,34 @@ beforeEach(() => {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "org1", type: "member" } } as never);
   findMeeting.mockResolvedValue(meeting());
   findException.mockResolvedValue(null);
+});
+
+describe("edit-context notes", () => {
+  it("is null for a meeting with no notes", async () => {
+    expect(((await load()) as unknown as { notes: unknown }).notes).toBeNull();
+  });
+
+  it("names how many pages the meeting has and where they are filed", async () => {
+    vi.mocked(meetingNotesPlace).mockResolvedValueOnce({
+      count: 6,
+      notebookId: "nb1",
+      notebookTitle: "Sync",
+      folderPath: "General › Meetings",
+      path: "General › Meetings › Sync",
+    });
+    expect(((await load()) as unknown as { notes: unknown }).notes).toEqual({ count: 6, path: "General › Meetings" });
+  });
+
+  it("falls back to the notebook path when it sits at the top of its space", async () => {
+    vi.mocked(meetingNotesPlace).mockResolvedValueOnce({
+      count: 1,
+      notebookId: "nb1",
+      notebookTitle: "Sync",
+      folderPath: "",
+      path: "General › Sync",
+    });
+    expect(((await load()) as unknown as { notes: unknown }).notes).toEqual({ count: 1, path: "General › Sync" });
+  });
 });
 
 describe("edit-context start time", () => {

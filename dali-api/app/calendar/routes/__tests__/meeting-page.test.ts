@@ -22,12 +22,16 @@ vi.mock("~/lib/display-scan.server", () => ({
   startDisplayScan: vi.fn(),
   stopDisplayScan: vi.fn(),
 }));
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
+vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ loadNotesStream: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
+import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { action, loader } from "~/calendar/routes/calendar.meeting.$id";
 
@@ -82,6 +86,41 @@ beforeEach(() => {
   mockPrisma.meetingAttendance.findMany.mockResolvedValue([
     { userId: "member-1", present: false, user: { firstName: "Bo", lastName: "Ng", daliEmail: null } },
   ]);
+});
+
+describe("meeting page — notes stream", () => {
+  const stream = { notebook: null, audience: null, rows: [], earlierCount: 0, showingEarlier: false };
+
+  it("loads nothing with the flag off", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const d = (await load()) as unknown as { notesStream: unknown };
+    expect(d.notesStream).toBeNull();
+    expect(loadNotesStream).not.toHaveBeenCalled();
+  });
+
+  it("hands the viewer's stream to the page with the flag on", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(simpleFilingEnabled).mockResolvedValueOnce(true);
+    vi.mocked(loadNotesStream).mockResolvedValueOnce(stream);
+    const d = (await load("?occurrence=2026-01-12T15:00:00.000Z")) as unknown as {
+      notesStream: unknown;
+      earlierSearch: string;
+    };
+    expect(d.notesStream).toBe(stream);
+    expect(loadNotesStream).toHaveBeenCalledWith(
+      expect.objectContaining({ meetingId: "m1", viewerId: "organizer-1", earlier: false }),
+    );
+    expect(new URLSearchParams(d.earlierSearch).get("earlier")).toBe("1");
+    expect(new URLSearchParams(d.earlierSearch).get("occurrence")).toBe("2026-01-12T15:00:00.000Z");
+  });
+
+  it("asks for the longer history when the viewer chose to see earlier weeks", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(simpleFilingEnabled).mockResolvedValueOnce(true);
+    vi.mocked(loadNotesStream).mockResolvedValueOnce(stream);
+    await load("?earlier=1");
+    expect(loadNotesStream).toHaveBeenCalledWith(expect.objectContaining({ earlier: true }));
+  });
 });
 
 describe("meeting page — one occurrence of a recurring meeting", () => {
@@ -436,10 +475,35 @@ describe("meeting page — access gate", () => {
     expect(mockPrisma.meetingAttendance.findMany).not.toHaveBeenCalled();
   });
 
-  it("404s a cancelled meeting", async () => {
+  it("opens a cancelled meeting read-only to someone who could open it before", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    const d = (await load()) as unknown as Record<string, unknown>;
+    expect(d).toMatchObject({
+      cancelled: true,
+      canAddNote: false,
+      canStartNote: false,
+      canInvite: false,
+      canAddWhiteboard: false,
+      canSetProject: false,
+      ipadScan: null,
+      checkInUrl: null,
+      proposals: [],
+    });
+    expect(mockPrisma.meetingAttendance.createMany).not.toHaveBeenCalled();
+  });
+
+  it("still 404s a cancelled meeting for a lab member who was never invited", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
     expect(await status()).toBe(404);
+  });
+
+  it("does not offer self check-in setup on a cancelled meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    expect(((await load()) as unknown as { canEnableSelfCheckIn: boolean }).canEnableSelfCheckIn).toBe(false);
   });
 
   it("404s a lab member who is not invited, does not manage it, and it is not lab-wide", async () => {

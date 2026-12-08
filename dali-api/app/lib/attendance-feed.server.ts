@@ -20,6 +20,7 @@ export interface AttendanceCard {
   viewerPresent: boolean;
   canManage: boolean;
   canEdit: boolean;
+  recurring: boolean;
   attendees: {
     id: string;
     name: string;
@@ -76,6 +77,7 @@ async function buildCards(
         title: true,
         selectedAt: true,
         durationMinutes: true,
+        recurrenceRule: true,
         meetingType: true,
         meetingTypeLabel: true,
         isCoreMeeting: true,
@@ -138,6 +140,7 @@ async function buildCards(
           viewerPresent: rows.find((a) => a.userId === userId)?.present ?? false,
           canManage,
           canEdit,
+          recurring: m.recurrenceRule !== null,
           attendees: rows.map((a) => ({
             id: a.user.id,
             name: fullName(a.user) || a.user.daliEmail || a.user.id,
