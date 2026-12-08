@@ -246,7 +246,7 @@ function summarizeOne(
           return {
             kind: "group",
             label: groupName.get(governingShares[0].principalId) || "A group",
-            permission: governingShares[0].permission,
+            permission: highest([governingShares[0].permission]),
             viaScope: true,
           };
         }
