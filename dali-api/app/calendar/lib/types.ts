@@ -204,6 +204,8 @@ export type EventBookingDTO = {
   note: string | null;
 };
 
+export type RepeatTermDTO = { code: string; startDate: string; endDate: string };
+
 export type EventMeetingDTO = {
   meetingId: string;
   /** Confirmed bookings (from a booking link) the viewer hosts on this meeting. */
@@ -239,6 +241,10 @@ export type EventMeetingDTO = {
   /** Whether the viewer (organizer or Core) may invite more people to the
    *  meeting — including after it has happened. Gates the popover's "Invite". */
   canInvite: boolean;
+  /** "Weekly on Thursday · no end date", for a recurring meeting. */
+  repeatLine?: string;
+  /** Set for a manager when this series outlived the term it started in. */
+  endNotice?: { termCode: string; message: string };
   /** Route the toggles post to. Unset means the current route, which is right
    *  on the calendar page; a page that shows the same popover without owning
    *  the calendar action names "/calendar" here. */
@@ -370,6 +376,8 @@ export type LoaderData = {
   // the selectable set (current + upcoming) for the term picker in the modal;
   // memberClasses feeds the manager (all current+upcoming terms);
   // classDestinations are the add form's target options (any linked Google calendars).
+  /** Every term, for the repeat field's "End of term" default. */
+  repeatTerms: RepeatTermDTO[];
   classTerm: { id: string; code: string } | null;
   classTerms: { id: string; code: string }[];
   memberClasses: MemberClassDTO[];
@@ -529,4 +537,5 @@ export type SchedulingData = ParticipantOptions & Pick<
   | "myRoles"
   | "weekStartIso"
   | "defaultEventDest"
+  | "repeatTerms"
 >;

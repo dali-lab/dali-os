@@ -3145,6 +3145,8 @@ model ScheduledMeeting {
   // silences all three surfaces for everyone on this series.
   recordPrompt Boolean @default(true)
 
+  endNoticeSnoozedUntil DateTime?
+
   exceptions            MeetingException[]
   notifications         Notification[]
   reminderLogs          MeetingReminderLog[]

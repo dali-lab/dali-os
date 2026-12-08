@@ -1,4 +1,6 @@
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
+import { endNoticeFor, repeatLine } from "~/calendar/lib/series-end";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
 import { isLabMember } from "~/lib/roles";
 import type { ScopeType } from "~/generated/prisma/client";
@@ -149,6 +151,7 @@ export async function meetingsForExternalEvents(
       createdAt: true,
       durationMinutes: true,
       recurrenceRule: true,
+      endNoticeSnoozedUntil: true,
       exceptions: {
         select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
       },
@@ -204,6 +207,8 @@ export async function meetingsForExternalEvents(
   // recurring meeting resolves through its master (or, detached, its stable
   // iCalUID) — then down to its own occurrence.
   const byEventId = new Map<string, EventMeetingDTO>();
+  const terms = meetings.some((m) => m.recurrenceRule) ? await repeatTermOptions() : [];
+  const now = new Date();
   for (const e of events) {
     if (!e.eventId) continue;
     const m = matchMeetingForEvent(e, byICalUID, byExternalId);
@@ -221,8 +226,19 @@ export async function meetingsForExternalEvents(
       guestEmail: b.guestEmail,
       note: b.note,
     }));
+    const seriesStart = m.selectedAt ?? m.createdAt;
+    const endNotice = endNoticeFor({
+      recurrenceRule: m.recurrenceRule,
+      selectedAt: m.selectedAt,
+      snoozedUntil: m.endNoticeSnoozedUntil,
+      terms,
+      now,
+      canManage: isOrganizer || canMarkCoreMeeting,
+    });
     byEventId.set(e.eventId, {
       ...(bookings.length > 0 ? { bookings } : {}),
+      ...(m.recurrenceRule ? { repeatLine: repeatLine(m.recurrenceRule, seriesStart) } : {}),
+      ...(endNotice ? { endNotice: { termCode: endNotice.termCode, message: endNotice.message } } : {}),
       meetingId: m.id,
       occurrenceStart: occurrence.originalStart.toISOString(),
       notePageId: noteForOccurrence(m.notePages, occurrence.originalStart)?.id ?? null,
