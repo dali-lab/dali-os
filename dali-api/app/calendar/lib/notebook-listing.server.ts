@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
-import { getPageAccessBulk, PAGE_ACCESS_SELECT, resolvePageGeneralAccess } from "~/lib/pageAccess.server";
+import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
+import type { NotebookWho } from "~/components/notebooks/notebook-picker";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import { meetingNotebookIdentity, type NotebookMeeting } from "~/calendar/lib/meeting-notebook.server";
 import { suggestNotebooks, type NotebookCandidate } from "~/calendar/lib/notebook-suggest";
@@ -43,13 +45,7 @@ export type ListedNotebook = {
   who: NotebookWho;
 };
 
-export type NotebookWho = "lab" | "project" | "core" | "invited";
-
-async function whoCanOpen(page: Parameters<typeof resolvePageGeneralAccess>[0]): Promise<NotebookWho> {
-  if (page.workspaceType === "Project") return "project";
-  if (page.workspaceType === "Core") return "core";
-  return (await resolvePageGeneralAccess(page)).linkAccess === "LabMembers" ? "lab" : "invited";
-}
+export type { NotebookWho };
 
 export type NotebookSpace = { workspaceType: "Lab" | "Project" | "Core"; workspaceId: string | null };
 

@@ -20,7 +20,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { MeetingNoteFields, useMeetingNote } from "~/calendar/components/MeetingNoteFields";
 import type { DefaultNotebookResult } from "~/calendar/components/meeting-note";
-import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM } from "~/calendar/lib/series-notebook";
+import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM, SERIES_UNSET_CONFIRM } from "~/calendar/lib/series-notebook";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
 import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
@@ -322,7 +322,8 @@ export function EditMeetingModal({
   async function save() {
     if (!canSave) return;
     const newNotebook = changedSeriesNotebook(note.state.place, note.state.auto, seriesNotebookId.current);
-    if (newNotebook && !(await dialog.confirm({ ...SERIES_CHANGE_CONFIRM }))) return;
+    const confirmCopy = newNotebook?.notebookId ? SERIES_CHANGE_CONFIRM : SERIES_UNSET_CONFIRM;
+    if (newNotebook && !(await dialog.confirm({ ...confirmCopy }))) return;
     setSaving(true);
     setSaveError(null);
     const originalStart = ctx?.meeting.startTime ? Date.parse(ctx.meeting.startTime) : NaN;
@@ -376,7 +377,7 @@ export function EditMeetingModal({
         setSaving(false);
         return;
       }
-      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook, "future");
+      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook.notebookId, "future");
       if (json.gcalError) {
         toast.error(`Saved, but Google Calendar wasn't updated: ${json.gcalError}`);
       }

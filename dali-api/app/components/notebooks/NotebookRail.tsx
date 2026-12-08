@@ -11,6 +11,12 @@ import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floati
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
+import {
+  AUDIENCE_CHANGE_TITLE,
+  audienceChangeBody,
+  audienceChanges,
+  type NotebookWho,
+} from "~/components/notebooks/notebook-picker";
 import { useNoteTemplates } from "~/components/notebooks/use-note-templates";
 import { useNotebookRailState, type NotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import {
@@ -48,6 +54,8 @@ export type NotebookView = {
   canManage: boolean;
   workspaceType: string;
   workspaceId: string | null;
+  /** Who can open the notebook, for the warning before a note moves to another audience. */
+  who?: NotebookWho;
   /** The folder the notebook sits in; null at the top of its workspace. */
   folderId: string | null;
   templateId: string | null;
@@ -570,10 +578,18 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           heading="Move to notebook"
           excludeId={notebook.id}
           projectId={notebook.projectId}
-          space={{ workspaceType: notebook.workspaceType, workspaceId: notebook.workspaceId }}
+          showWho
           onClose={() => setPicking(false)}
           onPick={async (target) => {
             setPicking(false);
+            if (audienceChanges(notebook, target)) {
+              const ok = await dialog.confirm({
+                title: AUDIENCE_CHANGE_TITLE,
+                description: target.who ? audienceChangeBody(target.who, target.title) : `Moving “${tab.label}” to ${target.title} changes who can open it.`,
+                confirmLabel: "Move",
+              });
+              if (!ok) return;
+            }
             await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), (data) => {
               toast.success(`Moved to ${target.title}`);
               navigate(`/documents/${tab.id}`);
@@ -772,7 +788,8 @@ export function NoteLocationLine({
   showControls: boolean;
 }) {
   const info = notebook.meetingInfo ?? null;
-  if (!editViaMeeting && !(showControls && notebook.canEdit) && !info?.restricted && !info?.rule) return null;
+  const lone = showControls && notebook.canManage && notebook.tabs.length === 1 ? notebook.tabs[0]! : null;
+  if (!editViaMeeting && !(showControls && notebook.canEdit) && !lone && !info?.restricted && !info?.rule) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
@@ -784,6 +801,7 @@ export function NoteLocationLine({
       )}
       {info?.rule && <SeriesRuleLine rule={info.rule} />}
       {showControls && <NotebookControls notebook={notebook} />}
+      {lone && <TabMenu notebook={notebook} tab={lone} current />}
     </div>
   );
 }

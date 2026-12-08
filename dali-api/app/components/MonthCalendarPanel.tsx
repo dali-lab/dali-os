@@ -1,12 +1,14 @@
 import { Link } from "react-router";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
-import type { WeekEventKind } from "~/components/WeekCalendarPanel";
 import { cn } from "~/lib/cn";
 
-// Month companion to WeekCalendarPanel. A month can't carry an hour grid, so
-// each day is a list of chips instead of positioned blocks. Cells are inert:
-// the only thing that navigates is a meeting chip, which opens its notes.
-// Paged by `?month=<n>` the same way the week grid is paged by `?week=<n>`.
+// Each day is a list of chips. Cells are inert: the only thing that navigates
+// is a meeting chip, which opens its notes. Paged by `?month=<n>`.
+
+// "epic"/"story" are deadline markers, not bookings: a project's planning
+// dates dropped onto the same grid as its meetings. They wear the timeline's
+// level hues so a deadline reads the same in both views.
+export type MonthEventKind = "general" | "meeting" | "epic" | "story";
 
 export type MonthDayDTO = {
   /** Day-of-month number. */
@@ -20,7 +22,7 @@ export type MonthDayDTO = {
 
 export type MonthEvent = {
   id: string;
-  kind: WeekEventKind;
+  kind: MonthEventKind;
   /** Index into the panel's day cells. */
   dayIdx: number;
   label: string;
@@ -30,9 +32,7 @@ export type MonthEvent = {
 };
 
 const DAY_HEADS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-// Same source-keyed tints as the week grid, so an event reads the same colour
-// in both views. Dark text is fixed rather than themed — it is only ever on
-// these light fills.
+// Dark text is fixed rather than themed: it is only ever on these light fills.
 const EVENT_TEXT = "text-[hsl(203_38%_18%)]";
 const EVENT_FILLS: Record<MonthEvent["kind"], string> = {
   general: `bg-accent-teal-light ${EVENT_TEXT}`,
@@ -185,7 +185,7 @@ export function MonthCalendarPanel({
                     key={ev.id}
                     to={ev.href}
                     prefetch="intent"
-                    title={`${title} — open notes`}
+                    title={`${title}, open notes`}
                     className={cn(chip, "hover:underline")}
                   >
                     {text}

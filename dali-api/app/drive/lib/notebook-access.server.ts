@@ -87,6 +87,7 @@ export async function addToNotebook(pageId: string, notebookId: string, actorId:
     select: {
       ...PAGE_ACCESS_SELECT,
       kind: true,
+      meetingNoteId: true,
       projectAsOverview: { select: { id: true } },
       projectAsPRD: { select: { id: true } },
     },
@@ -103,5 +104,9 @@ export async function addToNotebook(pageId: string, notebookId: string, actorId:
     throw new NotebookError("Course documents can't be added to a notebook", 400);
   }
   if (page.id === notebook.id) throw new NotebookError("A notebook can't be added to itself", 400);
+  const leavesSpace = page.workspaceType !== notebook.workspaceType || page.workspaceId !== notebook.workspaceId;
+  if (page.meetingNoteId && leavesSpace && !(await canManageSharing(notebook, actorId))) {
+    throw new NotebookError("You can't share that notebook, so a meeting note can't move into it from another space", 403);
+  }
   await moveIntoNotebook(pageId, notebookId, undefined, actorId);
 }

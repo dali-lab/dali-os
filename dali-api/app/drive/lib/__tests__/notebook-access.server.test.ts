@@ -8,7 +8,8 @@ vi.mock("~/lib/pages.server", () => ({ moveIntoNotebook: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canManageSharing } from "~/lib/page-share-access.server";
-import { loadShareableNotebook, NotebookError } from "~/drive/lib/notebook-access.server";
+import { addToNotebook, loadShareableNotebook, NotebookError } from "~/drive/lib/notebook-access.server";
+import { moveIntoNotebook } from "~/lib/pages.server";
 
 const m = prisma as any;
 const notebook = { id: "nb1", kind: "Notebook", archivedAt: null, workspaceType: "Core", workspaceId: null };
@@ -59,5 +60,51 @@ describe("loadShareableNotebook", () => {
     m.page.findUnique.mockResolvedValue({ ...notebook, archivedAt: new Date() });
 
     expect((await rejection(loadShareableNotebook("nb1", "u1"))).status).toBe(404);
+  });
+});
+
+describe("addToNotebook for a meeting note", () => {
+  const note = { id: "p1", kind: "FreeForm", archivedAt: null, workspaceType: "Lab", workspaceId: null, meetingNoteId: "m1" };
+  const core = { ...notebook, workspaceType: "Core" };
+  const lab = { ...notebook, workspaceType: "Lab" };
+
+  function setup(target: Record<string, unknown>, page: Record<string, unknown> = note) {
+    m.page.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
+      where.id === "nb1" ? target : page,
+    );
+  }
+
+  it("moves it into another space when the actor can share that notebook", async () => {
+    setup(core);
+
+    await addToNotebook("p1", "nb1", "u1");
+
+    expect(moveIntoNotebook).toHaveBeenCalledWith("p1", "nb1", undefined, "u1");
+  });
+
+  it("refuses a move out of its space into a notebook the actor cannot share", async () => {
+    setup(core);
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    expect((await rejection(addToNotebook("p1", "nb1", "u1"))).status).toBe(403);
+    expect(moveIntoNotebook).not.toHaveBeenCalled();
+  });
+
+  it("does not ask about sharing for a move inside its space", async () => {
+    setup(lab);
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    await addToNotebook("p1", "nb1", "u1");
+
+    expect(moveIntoNotebook).toHaveBeenCalled();
+  });
+
+  it("does not ask about sharing for a plain document leaving its space", async () => {
+    setup(core, { ...note, meetingNoteId: null });
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    await addToNotebook("p1", "nb1", "u1");
+
+    expect(moveIntoNotebook).toHaveBeenCalled();
   });
 });

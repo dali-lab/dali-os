@@ -51,6 +51,7 @@ import { useRecordingEditor } from "~/components/meeting-recorder/use-recording-
 import { EnhanceReviewContext } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
 import { canManageNotebook } from "~/calendar/lib/notebooks.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
 import { nextNoteTargets } from "~/calendar/lib/notebook-series.server";
 import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
 import { useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
@@ -240,7 +241,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   let notebook: NotebookView | null = null;
   let noteLocation: { location: ItemLocation; tabLabel: string } | null = null;
   if (page.parent?.kind === "Notebook") {
-    const [tabRows, notebookAccess, nextNotes, notebookManager, notebookPlace, terms] = await Promise.all([
+    const [tabRows, notebookAccess, nextNotes, notebookManager, notebookPlace, terms, notebookWho] = await Promise.all([
       prisma.page.findMany({
         where: { parentPageId: page.parent.id, OR: [{ archivedAt: null }, { id: page.id }] },
         orderBy: { meetingOccurrenceStart: "desc" },
@@ -257,6 +258,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       canManageNotebook(auth.user.sub, page.parent, request),
       notebookItemLocation(page.parent, auth.user.sub, request),
       termWindows(),
+      whoCanOpen(page.parent),
     ]);
     noteLocation = {
       location: notebookPlace,
@@ -284,6 +286,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       : null;
     notebook = {
       ...notebookShell(page.parent, { canEdit: canEditNotebook, manager: notebookManager && !trashed, nextNotes }),
+      who: notebookWho,
       ...(meetingInfo ? { meetingInfo } : {}),
       tabs: visible.map((t, i) => {
         let date: string | null = null;

@@ -23,7 +23,6 @@ export async function noteMeetingInfo(input: {
     select: {
       organizerId: true,
       participantUserIds: true,
-      guestEmails: true,
       scopeType: true,
       scopeId: true,
       notebookId: true,
@@ -34,21 +33,25 @@ export async function noteMeetingInfo(input: {
   const restricted =
     notebook.workspaceType === "Lab" && (await resolvePageGeneralAccess(notebook)).linkAccess !== "LabMembers";
   const [invited, rule] = await Promise.all([
-    restricted ? invitedPeople(meeting) : null,
+    restricted ? invitedPeople(meeting, notebook.id) : null,
     meeting.notebookId === notebook.id ? seriesRuleOf(meetingId, viewerId, request) : null,
   ]);
-  return { restricted: invited, rule };
+  return { restricted: invited, rule: rule ? { ...rule, meetingId } : null };
 }
 
-async function invitedPeople(meeting: {
-  organizerId: string;
-  participantUserIds: string[];
-  guestEmails: string[];
-  scopeType: string;
-  scopeId: string | null;
-}): Promise<NonNullable<NoteMeetingInfo["restricted"]>> {
-  const members = meeting.scopeType === "Group" && meeting.scopeId ? await resolveGroupMembers(meeting.scopeId) : [];
+async function invitedPeople(
+  meeting: { organizerId: string; participantUserIds: string[]; scopeType: string; scopeId: string | null },
+  notebookId: string,
+): Promise<NonNullable<NoteMeetingInfo["restricted"]>> {
+  const [members, shares] = await Promise.all([
+    meeting.scopeType === "Group" && meeting.scopeId ? resolveGroupMembers(meeting.scopeId) : [],
+    prisma.pageShare.findMany({
+      where: { pageId: notebookId, principalType: "User" },
+      select: { principalId: true },
+    }),
+  ]);
   const ids = [...new Set([meeting.organizerId, ...meeting.participantUserIds, ...members])];
+  const total = new Set([...ids, ...shares.map((s) => s.principalId)]).size;
   const users = await prisma.user.findMany({
     where: { id: { in: ids.slice(0, FACES) } },
     select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
@@ -68,5 +71,5 @@ async function invitedPeople(meeting: {
         : [];
     }),
   );
-  return { total: ids.length + meeting.guestEmails.length, people };
+  return { total, people };
 }

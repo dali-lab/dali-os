@@ -280,7 +280,7 @@ function LegacyMeetingNoteFields({
     fetchDefaultNotebook({ meetingId, scopeGroupId, invite, pairMenteeId })
       .then((def) => {
         if (cancelled) return;
-        note.applyDefault(def);
+        note.applyDefault(surface === "edit" && def.kind !== "series" ? { ...def, kind: "new", notebook: null } : def);
         onLoaded.current?.(def);
       })
       .catch(() => {

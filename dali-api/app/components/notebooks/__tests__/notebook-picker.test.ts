@@ -1,5 +1,44 @@
 import { describe, it, expect } from "vitest";
-import { notebookQueryString, notebookStats, notebookWhoLabel } from "~/components/notebooks/notebook-picker";
+import {
+  audienceChangeBody,
+  audienceChanges,
+  notebookQueryString,
+  notebookStats,
+  notebookWhoLabel,
+} from "~/components/notebooks/notebook-picker";
+
+describe("audienceChanges", () => {
+  const lab = { workspaceType: "Lab", workspaceId: null, who: "lab" as const };
+  it("is false inside one space with the same audience", () => {
+    expect(audienceChanges(lab, { ...lab })).toBe(false);
+  });
+  it("is true between a lab-wide and a restricted General notebook", () => {
+    expect(audienceChanges(lab, { ...lab, who: "invited" })).toBe(true);
+  });
+  it("is true when the space changes", () => {
+    expect(audienceChanges(lab, { workspaceType: "Core", workspaceId: null, who: "core" })).toBe(true);
+  });
+  it("tells two projects apart and treats one project as unchanged", () => {
+    const a = { workspaceType: "Project", workspaceId: "p1", who: "project" as const };
+    expect(audienceChanges(a, { ...a })).toBe(false);
+    expect(audienceChanges(a, { ...a, workspaceId: "p2" })).toBe(true);
+    expect(audienceChanges(lab, a)).toBe(true);
+  });
+  it("does not guess when a General audience is unknown", () => {
+    expect(audienceChanges({ workspaceType: "Lab", workspaceId: null }, lab)).toBe(false);
+  });
+});
+
+describe("audienceChangeBody", () => {
+  it("names the new audience", () => {
+    expect(audienceChangeBody("lab", "Retro")).toBe("Everyone in the lab will be able to open “Retro”.");
+    expect(audienceChangeBody("core", "Retro")).toBe("Only Core will be able to open “Retro”.");
+    expect(audienceChangeBody("project", "Retro")).toBe("The project team will be able to open “Retro”.");
+    expect(audienceChangeBody("invited", "Retro")).toBe(
+      "Only the people the notebook is shared with will be able to open “Retro”.",
+    );
+  });
+});
 
 describe("notebookQueryString", () => {
   it("is empty with nothing to narrow by", () => {

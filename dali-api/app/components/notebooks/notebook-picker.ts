@@ -61,6 +61,30 @@ export function notebookWhoLabel(who: NotebookWho | undefined): string | null {
   return who ? WHO_LABEL[who] : null;
 }
 
+export const AUDIENCE_CHANGE_TITLE = "Who can open it changes";
+
+const WHO_AFTER: Record<NotebookWho, (name: string) => string> = {
+  lab: (name) => `Everyone in the lab will be able to open “${name}”.`,
+  project: (name) => `The project team will be able to open “${name}”.`,
+  core: (name) => `Only Core will be able to open “${name}”.`,
+  invited: (name) => `Only the people the notebook is shared with will be able to open “${name}”.`,
+};
+
+export function audienceChangeBody(to: NotebookWho, name: string): string {
+  return WHO_AFTER[to](name);
+}
+
+type Place = { workspaceType: string; workspaceId: string | null; who?: NotebookWho };
+
+/** The audience a move would change: another project, another kind of space, or another lab-wide/restricted setting. */
+export function audienceChanges(from: Place, to: Place): boolean {
+  if (from.workspaceType === "Project" || to.workspaceType === "Project") {
+    return from.workspaceType !== to.workspaceType || from.workspaceId !== to.workspaceId;
+  }
+  if (from.workspaceType !== to.workspaceType) return true;
+  return from.who !== undefined && to.who !== undefined && from.who !== to.who;
+}
+
 /** "3 notes · last Oct 9, 2026"; just the count for a notebook with no dated note. */
 export function notebookStats(row: { tabCount: number; lastNoteAt: string | null }): string {
   const notes = `${row.tabCount} ${row.tabCount === 1 ? "note" : "notes"}`;

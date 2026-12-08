@@ -35,6 +35,7 @@ export function NotebookPicker({
   preloaded,
   variant = "dialog",
   fileable = false,
+  showWho,
 }: {
   open: boolean;
   onClose: () => void;
@@ -55,6 +56,8 @@ export function NotebookPicker({
   variant?: "dialog" | "panel";
   /** Lists only notebooks the viewer could also share, each with who can open it. */
   fileable?: boolean;
+  /** Shows who can open each notebook; on by default for a fileable list. */
+  showWho?: boolean;
 }) {
   const titleId = useId();
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -115,8 +118,8 @@ export function NotebookPicker({
           {query.trim() ? "No notebooks match." : "You have no notebooks yet."}
         </p>
       )}
-      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} showWho={fileable} />
-      <NotebookGroup label="Recent" rows={recent} onPick={onPick} showWho={fileable} />
+      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} showWho={showWho ?? fileable} />
+      <NotebookGroup label="Recent" rows={recent} onPick={onPick} showWho={showWho ?? fileable} />
     </div>
   );
 
