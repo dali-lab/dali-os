@@ -2,7 +2,7 @@ import { trashPage } from "~/drive/lib/page-trash.server";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { createNotebookTab, ensureMeetingNotebook } from "~/lib/pages.server";
-import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
+import { ensureSubfolder, resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { pageDocName } from "~/collab/roomName";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -78,6 +78,8 @@ export async function ensurePairNotebook(input: PairKey & { actorId: string }): 
     resolveFilingFolder(singletonSlot("Mentorship", "MentorNotebooks"), input.actorId),
   ]);
 
+  const termFolderId = filing.folderId && term ? await ensureSubfolder(filing.folderId, term.code, input.actorId) : filing.folderId;
+
   const notebook = await ensureMeetingNotebook({
     key,
     title: pairNotebookTitle(
@@ -88,7 +90,7 @@ export async function ensurePairNotebook(input: PairKey & { actorId: string }): 
     createdById: input.actorId,
     workspaceType: "Lab",
     workspaceId: null,
-    parentPageId: filing.folderId,
+    parentPageId: termFolderId,
     restricted: true,
   });
   await grantAuthorAndCoreEdit(notebook.id, input.mentorId, input.actorId);
