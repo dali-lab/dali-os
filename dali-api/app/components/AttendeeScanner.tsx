@@ -112,10 +112,13 @@ function waitForFirstFrame(video: HTMLVideoElement): Promise<void> {
 
 export function AttendeeScanner({
   meetingId,
+  occurrenceStart,
   disabled,
   onMarked,
 }: {
   meetingId: string;
+  /** The occurrence on screen (ISO original start); omitted, a scan counts for the one happening now. */
+  occurrenceStart?: string;
   disabled?: boolean;
   /** Called with the member's id once the server has marked them present. */
   onMarked?: (userId: string) => void;
@@ -151,7 +154,7 @@ export function AttendeeScanner({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({ memberToken: token }),
+          body: JSON.stringify({ memberToken: token, ...(occurrenceStart ? { occurrence: occurrenceStart } : {}) }),
         });
         const body = (await res.json().catch(() => null)) as {
           ok?: boolean;
@@ -170,7 +173,7 @@ export function AttendeeScanner({
         busyRef.current = false;
       }
     },
-    [meetingId],
+    [meetingId, occurrenceStart],
   );
 
   // Clear the feedback card a beat after each scan so the next person can go.

@@ -1,5 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
+import type { NotebookWho } from "~/components/notebooks/notebook-picker";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { meetingNotebookIdentity, type NotebookMeeting } from "~/calendar/lib/meeting-notebook.server";
 import { suggestNotebooks, type NotebookCandidate } from "~/calendar/lib/notebook-suggest";
 import { formatFiledPath, notebookLocationPartsBulk } from "~/lib/note-path.server";
@@ -39,7 +42,10 @@ export type ListedNotebook = {
   tabCount: number;
   lastNoteAt: string | null;
   suggested: boolean;
+  who: NotebookWho;
 };
+
+export type { NotebookWho };
 
 export type NotebookSpace = { workspaceType: "Lab" | "Project" | "Core"; workspaceId: string | null };
 
@@ -54,6 +60,8 @@ export async function listNotebooks(input: {
   q?: string | null;
   projectId?: string | null;
   meetingId?: string | null;
+  /** Only notebooks the actor could also share: the ones a meeting may point at. */
+  fileable?: boolean;
   request?: Request;
 }): Promise<ListedNotebook[]> {
   const q = input.q?.trim();
@@ -69,7 +77,11 @@ export async function listNotebooks(input: {
     select: { ...PAGE_ACCESS_SELECT, title: true, notebookKey: true },
   });
   const access = await getPageAccessBulk(input.actorId, rows, input.request);
-  const editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  let editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  if (input.fileable) {
+    const shareable = await Promise.all(editable.map((r) => canManageSharing(r, input.actorId)));
+    editable = editable.filter((_, i) => shareable[i]);
+  }
   if (editable.length === 0) return [];
   const ids = editable.map((r) => r.id);
 
@@ -144,6 +156,9 @@ export async function listNotebooks(input: {
     input.actorId,
     input.request,
   );
+  const who = new Map(
+    await Promise.all(ranked.map(async (r) => [r.id, await whoCanOpen(pageById.get(r.id)!)] as const)),
+  );
   return ranked.map((r) => ({
     id: r.id,
     title: r.title,
@@ -154,5 +169,6 @@ export async function listNotebooks(input: {
     tabCount: r.tabCount,
     lastNoteAt: r.lastNoteAt?.toISOString() ?? null,
     suggested: r.suggested,
+    who: who.get(r.id) ?? "invited",
   }));
 }

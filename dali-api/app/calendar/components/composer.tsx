@@ -21,13 +21,22 @@ import { cn } from "~/lib/cn";
 import { localDayTimeToIso } from "~/calendar/lib/event-block";
 import { eventTitleOrDefault } from "~/calendar/lib/event-title";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
-import { isTrackedMeeting, STOP_TRACKING_DESCRIPTION, STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
+import {
+  isTrackedMeeting,
+  STOP_TRACKING_DESCRIPTION,
+  STOP_TRACKING_LABEL,
+  TRACKED_SAVES_TO_GOOGLE,
+  trackedEditBlockedMessage,
+} from "~/calendar/lib/stop-tracking";
 import type { LoaderData, ExternalEventDTO } from "~/calendar/lib/types";
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations } from "~/calendar/lib/composer-fields";
+import { isoToZonedFields, isoToDateInput, addDaysToDate, eventDestinations, occurrenceKey, deleteScope } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -76,6 +85,10 @@ export function EventComposer({
   const meetingId = editing ? ev?.meeting?.meetingId ?? null : null;
   const canManageMeeting = Boolean(meetingId && ev?.meeting?.canInvite);
   const tracked = isTrackedMeeting(ev?.meeting);
+  const passThrough = tracked && Boolean(ev?.meeting?.trackedEdit?.passThrough);
+  const [access, setAccess] = useState<{ editable: boolean; message: string } | null>(null);
+  const trackedLocked = tracked && !(passThrough && access?.editable);
+  const trackedMessage = access?.message ?? ev?.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage();
 
   const [title, setTitle] = useState(base?.title ?? "");
   const [allDay, setAllDay] = useState(base?.allDay ?? false);
@@ -89,6 +102,7 @@ export function EventComposer({
   const [repeat, setRepeat] = useState<RepeatSpec>(NO_REPEAT);
   // A recurring instance carries recurringEventId; editing it prompts for scope.
   const isRecurring = Boolean(ev?.recurringEventId);
+  const originalStartIso = occurrenceKey(ev);
   const [scope, setScope] = useState<"this" | "following" | "all">("this");
   // Saving a single event, one occurrence, or a new event changes nothing but
   // that block, so the form closes on submit and the grid draws the change
@@ -202,6 +216,23 @@ export function EventComposer({
     };
   }, [canManageMeeting, meetingId]);
 
+  useEffect(() => {
+    if (!passThrough || !meetingId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/scheduled-meetings/${meetingId}/edit-access`, { credentials: "include" });
+        const json = (await res.json()) as { editable: boolean; message: string };
+        if (!cancelled && res.ok) setAccess(json);
+      } catch {
+        if (!cancelled) setAccess({ editable: false, message: trackedEditBlockedMessage() });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [passThrough, meetingId]);
+
   const guestUsersById = useMemo(
     () => new Map((guestCtx?.options.users ?? []).map((u) => [u.id, u])),
     [guestCtx],
@@ -271,22 +302,17 @@ export function EventComposer({
     (!canManageMeeting || guestCtx !== null);
   // A meeting the viewer manages is editable even when its Google copy isn't
   // theirs to write — the save routes through the DALI update path.
-  const canEdit = Boolean(ev?.writable) || canManageMeeting;
+  const canEdit = (Boolean(ev?.writable) || canManageMeeting) && !trackedLocked;
   const submitting = fetcher.state !== "idle";
 
   // A recurring event's scope selector decides how much goes, so the confirm
   // restates it rather than leaving the reader to remember which radio is set.
-  async function confirmDeleteEvent() {
+  async function confirmDeleteEvent(stopOnly = false) {
     if (!ev?.eventId) return;
-    const effectiveScope = isRecurring ? scope : "this";
+    const stops = tracked && (trackedLocked || stopOnly);
+    const effectiveScope = deleteScope(isRecurring && !stops, scope);
     setSteppedAside(true);
-    const ok = await dialog.confirm({
-      title: title.trim()
-        ? `${tracked ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
-        : tracked
-          ? "Stop tracking this meeting?"
-          : "Delete this event?",
-      description: tracked
+    const deleteBody = stops
         ? STOP_TRACKING_DESCRIPTION
         : !isRecurring
         ? canManageMeeting
@@ -296,8 +322,20 @@ export function EventComposer({
           ? "Every occurrence of this repeating event is deleted, past and future."
           : effectiveScope === "following"
             ? "This occurrence and every one after it are deleted. Earlier ones stay."
-            : "Only this occurrence is deleted. The rest of the series stays.",
-      confirmLabel: tracked ? STOP_TRACKING_LABEL : "Delete",
+            : "Only this occurrence is deleted. The rest of the series stays.";
+    const notes = !stops ? guestCtx?.notes : null;
+    const ok = await dialog.confirm({
+      title: title.trim()
+        ? `${stops ? STOP_TRACKING_LABEL : "Delete"} "${title.trim()}"?`
+        : stops
+          ? "Stop tracking this meeting?"
+          : "Delete this event?",
+      description: notes ? (
+        <NotesConfirmBody body={deleteBody} notes={[notesStayLine(notes.count, notes.path)]} />
+      ) : (
+        deleteBody
+      ),
+      confirmLabel: stops ? STOP_TRACKING_LABEL : "Delete",
       tone: "destructive",
     });
     if (!ok) {
@@ -310,7 +348,9 @@ export function EventComposer({
       eventId: ev.eventId ?? "",
       scope: effectiveScope,
       recurringEventId: ev.recurringEventId ?? "",
-      originalStartIso: ev.startIso ?? "",
+      iCalUID: ev.iCalUID ?? "",
+      originalStartIso: originalStartIso ?? "",
+      ...(stops ? { stopTracking: "1" } : {}),
     });
     onClose();
   }
@@ -367,6 +407,36 @@ export function EventComposer({
           <fetcher.Form
             method="post"
             onSubmit={(e) => {
+              const form = e.currentTarget;
+              const change = guestCtx?.notes ? guestChanges(guestCtx.meeting.participantUserIds, resolvedParticipantIds) : null;
+              if (change && (change.added.length > 0 || change.removed.length > 0)) {
+                e.preventDefault();
+                setSteppedAside(true);
+                const nameOf = (id: string) => {
+                  const u = guestUsersById.get(id);
+                  return (u && (fullName(u) || u.daliEmail)) || "Someone";
+                };
+                void confirmGuestChange(dialog, {
+                  added: change.added.map(nameOf),
+                  removed: change.removed.map(nameOf),
+                  meetingTitle: eventTitleOrDefault(title),
+                  everyWeek: isRecurring && scope === "all",
+                  rescheduled: Boolean(base && startIso !== base.startIso),
+                }).then((ok) => {
+                  if (!ok) {
+                    setSteppedAside(false);
+                    return;
+                  }
+                  if (closeOnSubmit) {
+                    submitBackground("event-update", new FormData(form));
+                    onClose();
+                  } else {
+                    setSteppedAside(false);
+                    fetcher.submit(new FormData(form), { method: "post" });
+                  }
+                });
+                return;
+              }
               if (!closeOnSubmit) return;
               e.preventDefault();
               submitBackground(editing ? "event-update" : "event-create", new FormData(e.currentTarget));
@@ -376,6 +446,7 @@ export function EventComposer({
           >
             <input type="hidden" name="intent" value={editing ? "event-update" : "event-create"} />
             {editing && ev?.eventId && <input type="hidden" name="eventId" value={ev.eventId} />}
+            {editing && ev?.iCalUID && <input type="hidden" name="iCalUID" value={ev.iCalUID} />}
             {canManageMeeting && (
               <input type="hidden" name="meetingScope" value={JSON.stringify(meetingScope)} />
             )}
@@ -392,7 +463,7 @@ export function EventComposer({
             {isRecurring && ev?.recurringEventId && (
               <input type="hidden" name="recurringEventId" value={ev.recurringEventId} />
             )}
-            {isRecurring && ev?.startIso && <input type="hidden" name="originalStartIso" value={ev.startIso} />}
+            {isRecurring && originalStartIso && <input type="hidden" name="originalStartIso" value={originalStartIso} />}
             {loggingWork && role && (
               <>
                 <input type="hidden" name="isWork" value="1" />
@@ -440,6 +511,9 @@ export function EventComposer({
                       <TimeComboField value={endTime} onChange={setEndTime} ariaLabel="End time" className="min-w-0 flex-1" />
                     </div>
                   </div>
+                )}
+                {guestCtx?.notes && base && startIso !== base.startIso && (
+                  <p className="text-xs text-os-grey">{RESCHEDULE_NOTES_LINE}</p>
                 )}
                 {/* The popover is too narrow for the availability grid; hand
                     off to the full editor, which draws it beside the form. */}
@@ -546,7 +620,7 @@ export function EventComposer({
             </div>
 
             {/* Repeat */}
-            {isRecurring ? (
+            {isRecurring && !trackedLocked ? (
               <div className="flex items-start gap-3">
                 <Repeat className="mt-0.5 h-4 w-4 shrink-0 text-os-grey" />
                 <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
@@ -615,9 +689,10 @@ export function EventComposer({
             ) : null}
 
             {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
-            {editing && !canEdit && (
-              <p className="text-xs text-os-grey">This event is read-only.</p>
+            {editing && !canEdit && !(passThrough && access === null) && (
+              <p className="text-xs text-os-grey">{tracked ? trackedMessage : "This event is read-only."}</p>
             )}
+            {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
               <button
@@ -635,8 +710,18 @@ export function EventComposer({
                     onClick={() => void confirmDeleteEvent()}
                     className="rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
                   >
-                    {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                    {trackedLocked ? STOP_TRACKING_LABEL : "Delete"}
                   </button>
+                  {tracked && !trackedLocked && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void confirmDeleteEvent(true)}
+                      className="ml-2 rounded-os-item border border-os-container px-3 py-1.5 text-sm font-medium text-destructive transition-colors hover:border-destructive/40 disabled:opacity-50"
+                    >
+                      {STOP_TRACKING_LABEL}
+                    </button>
+                  )}
                 </div>
               )}
             </div>

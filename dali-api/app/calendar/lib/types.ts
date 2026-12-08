@@ -226,6 +226,9 @@ export type EventMeetingDTO = {
   /** Whether DALI pushed the Google event or only tracked it. A tracked
    *  meeting's cancel reads "Stop tracking": the Google event isn't DALI's to delete. */
   googleEventOrigin: "Created" | "Tracked" | null;
+  /** A tracked meeting's blocked-edit copy, and whether edits can pass through
+   *  to Google for anyone whose own Google account can edit the event. */
+  trackedEdit?: { message: string; passThrough: boolean };
   /** Whether the viewer already has a TimeEntry for this meeting. */
   onTimesheet: boolean;
   isCoreMeeting: boolean;
@@ -272,6 +275,7 @@ export type EventRsvpTarget =
       /** Master id when this is one instance of a series — a DALI meeting
        *  records the master, so the mirror back to its invite needs it. */
       recurringEventId: string | null;
+      iCalUID?: string | null;
     }
   | { via: "notification"; status: RsvpStatus; notificationId: string };
 
@@ -298,6 +302,8 @@ export type ExternalEventDTO = {
   writable?: boolean;
   /** Master event id when this is one instance of a recurring event. */
   recurringEventId?: string | null;
+  /** Google's shared id for the event and its series; how an action finds the DALI meeting behind it. */
+  iCalUID?: string | null;
   // ── In-app (DALI) block editing ──
   /** When set, this "event" is a ManualBlock edited through the same composer —
    *  its writes target the block (destination = local), not Google. */
@@ -346,6 +352,7 @@ export type LoaderData = {
   hasPersistedWorkingHours: boolean;
   calendarLinks: CalendarLinkDTO[];
   generalCalendar: GeneralCalendarState;
+  generalCalendarName: string;
   weekStartIso: string;
   weekEndIso: string;
   // The unified screen's active view + the exact range the loader fetched for
@@ -449,6 +456,9 @@ export type EventBlock = {
    *  composer, anchored to the block's on-screen rect (passed through so the
    *  composer pops up next to the event, Google-Calendar style). */
   onEdit?: (anchor?: DOMRect) => void;
+  /** Why Edit is unavailable (a tracked Google event); the popover shows Edit
+   *  disabled with this as its tooltip, and the block can't be dragged. */
+  editLockedReason?: string;
   /** Detail-popover "Duplicate" — clones this event into a fresh composer
    *  (create mode) anchored to the block. */
   onDuplicate?: (anchor?: DOMRect) => void;

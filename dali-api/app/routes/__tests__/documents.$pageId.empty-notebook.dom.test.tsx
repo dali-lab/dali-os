@@ -27,12 +27,16 @@ const notebook: NotebookView = {
 let container: HTMLDivElement;
 let root: Root;
 
-async function mount() {
+async function mount(over: Partial<NotebookView> = {}) {
   const Stub = createRoutesStub([
     {
       path: "/",
       Component: () =>
-        createElement(ToastProvider, null, createElement(DialogProvider, null, createElement(EmptyNotebook, { notebook }))),
+        createElement(
+          ToastProvider,
+          null,
+          createElement(DialogProvider, null, createElement(EmptyNotebook, { notebook: { ...notebook, ...over } })),
+        ),
     },
   ]);
   container = document.createElement("div");
@@ -60,6 +64,14 @@ describe("EmptyNotebook", () => {
     expect(container.textContent).toContain("No notes yet. Add one from the menu.");
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
     expect(container.querySelector(".bn-editor, [contenteditable='true']")).toBeNull();
+  });
+
+  it("does not point a viewer at a menu they do not have", async () => {
+    await mount({ canEdit: false, canManage: false });
+
+    expect(container.textContent).toContain("No notes yet.");
+    expect(container.textContent).not.toContain("menu");
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(false);
   });
 
   it("pictures the empty notebook above its message, hidden from screen readers", async () => {

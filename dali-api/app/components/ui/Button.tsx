@@ -2,6 +2,7 @@ import type { ButtonHTMLAttributes, Ref } from "react";
 import { cn } from "~/lib/cn";
 
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "destructive";
+export type ButtonTone = "danger";
 export type ButtonSize = "xs" | "sm" | "md";
 
 const BASE =
@@ -34,6 +35,7 @@ export function buttonClasses(
   size: ButtonSize = "md",
   className?: string,
   solid = false,
+  tone?: ButtonTone,
 ): string {
   // The `dali-btn--*` markers carry the button's *role and size* in the
   // markup, which the utility classes above only encode as colours/padding.
@@ -44,8 +46,10 @@ export function buttonClasses(
     BASE,
     `dali-btn dali-btn--${variant} dali-btn--size-${size}`,
     solid && "dali-btn--solid",
+    tone === "danger" && "dali-btn--danger",
     VARIANTS[variant],
     SIZES[size],
+    tone === "danger" && "text-destructive",
     className,
   );
 }
@@ -55,6 +59,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   size?: ButtonSize;
   /** Full-strength brand fill inside the dali.os shell, where primary is otherwise pastel. */
   solid?: boolean;
+  /** Danger ink on a quiet variant, for an action that cancels or removes. */
+  tone?: ButtonTone;
   /** React 19 forwards `ref` as a plain prop; typed here so callers can pass one. */
   ref?: Ref<HTMLButtonElement>;
 }
@@ -63,6 +69,7 @@ export function Button({
   variant = "primary",
   size = "md",
   solid,
+  tone,
   className,
   type = "button",
   ...props
@@ -70,7 +77,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={buttonClasses(variant, size, className, solid)}
+      className={buttonClasses(variant, size, className, solid, tone)}
       {...props}
     />
   );

@@ -9,6 +9,7 @@ import { Z } from "~/components/ui/z";
 import {
   fetchNotebookRows,
   notebookStats,
+  notebookWhoLabel,
   type NotebookListState,
   type NotebookRow,
   type PickedNotebook,
@@ -33,6 +34,8 @@ export function NotebookPicker({
   excludeId,
   preloaded,
   variant = "dialog",
+  fileable = false,
+  showWho,
 }: {
   open: boolean;
   onClose: () => void;
@@ -51,6 +54,10 @@ export function NotebookPicker({
   /** "panel" renders the picker as a plain pane for a host that grows
    *  sideways (ModalSidePanel) instead of stacking a dialog. */
   variant?: "dialog" | "panel";
+  /** Lists only notebooks the viewer could also share, each with who can open it. */
+  fileable?: boolean;
+  /** Shows who can open each notebook; on by default for a fileable list. */
+  showWho?: boolean;
 }) {
   const titleId = useId();
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -64,7 +71,7 @@ export function NotebookPicker({
     setFetched((f) => ({ ...f, status: "loading" }));
     const timer = setTimeout(async () => {
       try {
-        const rows = await fetchNotebookRows(query, { projectId, meetingId, space });
+        const rows = await fetchNotebookRows(query, { projectId, meetingId, space, fileable });
         if (!cancelled) setFetched({ rows, status: "ready" });
       } catch {
         if (!cancelled) setFetched((f) => ({ ...f, status: "error" }));
@@ -74,7 +81,7 @@ export function NotebookPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, usePreloaded, query, projectId, meetingId, space?.workspaceType, space?.workspaceId]);
+  }, [open, usePreloaded, query, projectId, meetingId, space?.workspaceType, space?.workspaceId, fileable]);
 
   // A pane has no Modal to take initialFocusRef, so it focuses its own search.
   useEffect(() => {
@@ -111,8 +118,8 @@ export function NotebookPicker({
           {query.trim() ? "No notebooks match." : "You have no notebooks yet."}
         </p>
       )}
-      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} />
-      <NotebookGroup label="Recent" rows={recent} onPick={onPick} />
+      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} showWho={showWho ?? fileable} />
+      <NotebookGroup label="Recent" rows={recent} onPick={onPick} showWho={showWho ?? fileable} />
     </div>
   );
 
@@ -184,10 +191,12 @@ function NotebookGroup({
   label,
   rows,
   onPick,
+  showWho,
 }: {
   label: string;
   rows: NotebookRow[];
   onPick: (notebook: PickedNotebook) => void;
+  showWho: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
@@ -206,6 +215,7 @@ function NotebookGroup({
                   workspaceType: row.workspaceType,
                   workspaceId: row.workspaceId,
                   parentPageId: row.parentPageId,
+                  ...(row.who ? { who: row.who } : {}),
                 })
               }
               className="flex w-full flex-col px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
@@ -214,6 +224,9 @@ function NotebookGroup({
               <span className="truncate text-xs text-muted-foreground">
                 {row.path} · {notebookStats(row)}
               </span>
+              {showWho && notebookWhoLabel(row.who) && (
+                <span className="truncate text-xs text-muted-foreground">{notebookWhoLabel(row.who)}</span>
+              )}
             </button>
           </li>
         ))}

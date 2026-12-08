@@ -77,7 +77,7 @@ export async function buildProjectCalendar(opts: {
       selectedAt: true,
       durationMinutes: true,
       recurrenceRule: true,
-      notePages: { select: { id: true, meetingOccurrenceStart: true } },
+      notePages: { where: { archivedAt: null }, select: { id: true, meetingOccurrenceStart: true } },
       exceptions: {
         select: {
           originalStart: true,

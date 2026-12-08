@@ -53,7 +53,7 @@ export function SectionHeader({
 // Shown while the shared DALI General Calendar isn't on any linked Google
 // account. One account → subscribe straight away; several → let the member pick
 // which one it lands on.
-export function GeneralCalendarPrompt({ links }: { links: CalendarLinkDTO[] }) {
+export function GeneralCalendarPrompt({ links, calendarName }: { links: CalendarLinkDTO[]; calendarName: string }) {
   const fetcher = useFetcher<{ error?: string }>();
   const [picking, setPicking] = useState(false);
   const accounts = links.filter((l) => l.provider === "Google");
@@ -71,7 +71,7 @@ export function GeneralCalendarPrompt({ links }: { links: CalendarLinkDTO[] }) {
         "rounded-os-item",
       )}
     >
-      <p className="text-xs text-foreground">Add the DALI General Calendar</p>
+      <p className="text-xs text-foreground">Add {calendarName}</p>
       {picking && accounts.length > 1 ? (
         <div className="flex flex-col gap-1">
           {accounts.map((a) => (

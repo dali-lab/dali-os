@@ -23,7 +23,7 @@ vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ card: "", cardPad: "", heading: "", headingIcon: "" }),
 }));
 
-const { WorkingHoursCard } = await import("~/calendar/components/settings-cards");
+const { WorkingHoursCard, GeneralCalendarPrompt } = await import("~/calendar/components/settings-cards");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -100,5 +100,20 @@ describe("WorkingHoursCard reset", () => {
     fetcherState = { state: "submitting", formData: fd };
     await render();
     expect(times()).toEqual(["09:00 AM"]);
+  });
+});
+
+describe("GeneralCalendarPrompt", () => {
+  const links = [{ id: "l1", provider: "Google", externalEmail: "ada@example.edu" }] as never;
+
+  it("names the calendar it is given", async () => {
+    await act(async () => root.render(createElement(GeneralCalendarPrompt, { links, calendarName: "the Studio Calendar" })));
+    expect(container.textContent).toContain("Add the Studio Calendar");
+    expect(container.textContent).not.toContain("General Calendar");
+  });
+
+  it("shows nothing without a Google account", async () => {
+    await act(async () => root.render(createElement(GeneralCalendarPrompt, { links: [] as never, calendarName: "the lab calendar" })));
+    expect(container.textContent).toBe("");
   });
 });

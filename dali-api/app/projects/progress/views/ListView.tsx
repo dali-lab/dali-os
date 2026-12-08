@@ -2,10 +2,11 @@ import { boardPolicy } from "~/projects/lib/board-policy";
 import { OutreachBulkBar } from "~/alumni/components/outreach/OutreachBulkBar";
 import { useOutreachOptional } from "~/alumni/components/outreach/outreach-context";
 import { alumNameOf, classYearLabel, daysSince } from "~/alumni/lib/outreach-model";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRevalidator } from "react-router";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { useRowSelection } from "~/hooks/useRowSelection";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { useToast } from "~/components/ui/toast";
@@ -132,7 +133,6 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
   const isOutreach = boardKind === "AlumniOutreach";
   const statusLabels = boardPolicy(boardKind).statusLabels;
   const [sort, setSort] = useState<ListSort>(() => defaultListSort(boardKind));
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState(false);
 
   const sprints = useMemo(() => flattenSprints(data.terms), [data.terms]);
@@ -161,27 +161,8 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
     [tasks, sprint.all, sprint.selected, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
-  const visibleIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
-  const selectedIds = useMemo(() => rows.filter((r) => selected.has(r.id)).map((r) => r.id), [rows, selected]);
-  const allSelected = rows.length > 0 && selectedIds.length === rows.length;
-
-  useEffect(() => {
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => visibleIds.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [visibleIds]);
-
-  const clear = useCallback(() => setSelected(new Set()), []);
-
-  useEffect(() => {
-    if (selected.size === 0) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) clear();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selected.size, clear]);
+  const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
+  const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
 
   async function apply(req: BulkRequest) {
     if (selectedIds.length === 0) return;
@@ -189,7 +170,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
     try {
       const res = await postBulk(projectId, selectedIds, req);
       if (res.failed > 0) {
-        setSelected(new Set(res.results.filter((r) => !r.ok).map((r) => r.taskId)));
+        replace(res.results.filter((r) => !r.ok).map((r) => r.taskId));
         const first = res.results.find((r) => !r.ok)?.error;
         toast.error(`${res.failed} of ${res.results.length} tasks could not be updated${first ? `: ${first}` : "."}`);
       } else {
@@ -201,15 +182,6 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
     } finally {
       setBusy(false);
     }
-  }
-
-  function toggle(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
   }
 
   const onSort = (key: ListSort["key"]) => setSort((cur) => nextListSort(cur, key));
@@ -227,7 +199,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                     aria-label="Select all tasks"
                     checked={allSelected}
                     disabled={rows.length === 0}
-                    onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)))}
+                    onChange={toggleAll}
                   />
                 </th>
               )}
@@ -258,7 +230,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
                 >
                   {canEdit && (
                     <td className={cn(TD, "w-10")}>
-                      <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={() => toggle(t.id)} />
+                      <Checkbox tone="os" aria-label={`Select ${isOutreach ? alumNameOf(t, outreach?.alumni ?? new Map()) : t.title}`} checked={isSelected} onChange={onRowChange(t.id)} />
                     </td>
                   )}
                   {!isOutreach && <td className={cn(TD, "min-w-[14rem]")}>

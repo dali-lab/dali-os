@@ -6,6 +6,7 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
 }));
+vi.mock("~/calendar/lib/series-offer.server", () => ({ seriesOfferAfterMove: vi.fn(async () => null) }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -35,6 +36,7 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
 import { requireMemberSession } from "~/lib/auth";
 import * as lib from "~/calendar/lib/notebooks.server";
 import { logAuditEvent } from "~/lib/audit";
+import { seriesOfferAfterMove } from "~/calendar/lib/series-offer.server";
 import { action, loader } from "~/routes/api.notebooks.$id";
 
 const NotebookError = lib.NotebookError;
@@ -99,6 +101,18 @@ describe("POST /api/notebooks/:id", () => {
   it("add-page", async () => {
     expect((await post({ intent: "add-page", pageId: "d1" })).status).toBe(200);
     expect(lib.addToNotebook).toHaveBeenCalledWith("d1", "nb1", "u1");
+  });
+
+  it("add-page leaves the body as it was when there is no series offer", async () => {
+    expect(await (await post({ intent: "add-page", pageId: "d1" })).json()).toEqual({ ok: true });
+  });
+
+  it("add-page carries the series offer for a repeating meeting note", async () => {
+    const offer = { meetingId: "m1", meetingTitle: "Sync", notebookId: "nb1", notebookTitle: "Notes", occurrenceStart: null };
+    vi.mocked(seriesOfferAfterMove).mockResolvedValueOnce(offer);
+    const body = await (await post({ intent: "add-page", pageId: "d1" })).json();
+    expect(body).toEqual({ ok: true, seriesOffer: offer });
+    expect(seriesOfferAfterMove).toHaveBeenCalledWith("d1", "nb1", "u1", expect.any(Request));
   });
 
   it("merge-into reports how many tabs moved", async () => {

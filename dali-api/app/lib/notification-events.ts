@@ -162,6 +162,27 @@ export const EVENT_TYPES = {
     staleAfterMs: 3 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
+  "meeting.cancelled_in_google": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meetings deleted in Google Calendar",
+    description: "When a meeting you organize was deleted in Google Calendar, so DALI OS cancelled it too.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "meeting.google_conflict": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meeting changed in DALI OS and Google Calendar",
+    description: "When a meeting you organize was edited in both places and DALI OS kept the Google Calendar version.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "meeting.google_delete_unconfirmed": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meeting may be deleted in Google Calendar",
+    description: "When a meeting you organize may have been deleted in Google Calendar and needs your check.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
   "meeting.transcript_ready": {
     kind: "General",
     area: "Meetings",

@@ -25,9 +25,9 @@ import { useOsChrome } from "~/components/os-chrome";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
-import { useDialog } from "~/components/ui/dialog";
 import { Menu, Select } from "~/components/ui/floating";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
+import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
 import { AbsenceNoteButton, ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
 import {
   attendeeSortOptions,
@@ -261,7 +261,6 @@ function EventCard({
   sort: AttendeeSort;
 }) {
   const tz = useUserTimeZone();
-  const dialog = useDialog();
   const cancelFetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -277,20 +276,7 @@ function EventCard({
   const onNoteSaved = (userId: string, note: string | null) =>
     setNotes((prev) => ({ ...prev, [userId]: note }));
 
-  async function cancelEvent() {
-    const ok = await dialog.confirm({
-      title: "Cancel this event?",
-      description: `"${event.title}" will be removed for everyone invited, and disappears from Attendance. This can't be undone.`,
-      confirmLabel: "Cancel event",
-      cancelLabel: "Keep event",
-      tone: "destructive",
-    });
-    if (!ok) return;
-    cancelFetcher.submit(null, {
-      method: "post",
-      action: `/api/scheduled-meetings/${event.meetingId}/cancel`,
-    });
-  }
+  const cancelEvent = useCancelAttendanceEvent(event, cancelFetcher);
 
   return (
     <li className="rounded-os-card bg-os-container/40 overflow-hidden">

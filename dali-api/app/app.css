@@ -2239,6 +2239,10 @@ html.os-shell > body::-webkit-scrollbar-track {
   background: var(--color-os-hover);
   color: var(--color-os-fg);
 }
+.os-shell .dali-btn--secondary.dali-btn--danger,
+.os-shell .dali-btn--ghost.dali-btn--danger {
+  color: var(--color-os-red);
+}
 .os-shell .dali-btn--ghost {
   color: var(--color-os-grey);
   font-weight: 500;

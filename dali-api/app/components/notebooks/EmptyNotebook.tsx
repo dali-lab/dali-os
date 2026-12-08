@@ -8,7 +8,7 @@ export function EmptyNotebook({ notebook }: { notebook: NotebookView }) {
       <NotebookRail notebook={notebook} currentId={notebook.id} />
       <div className={`${card} flex min-w-0 flex-1 flex-col items-center justify-center gap-4 p-10`}>
         <NotesArt />
-        <p className="text-sm text-muted-foreground">No notes yet. Add one from the menu.</p>
+        <p className="text-sm text-muted-foreground">{notebook.canEdit ? "No notes yet. Add one from the menu." : "No notes yet."}</p>
       </div>
     </div>
   );

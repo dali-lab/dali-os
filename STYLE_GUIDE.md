@@ -327,7 +327,8 @@ Buttons are 13px with an 8px corner.
 
 `<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
 8px corner, 13px, a fixed 32px height (36px for `size="md"`), primary on the
-pastel accent, secondary outlined, ghost quiet. Use it freely.
+pastel accent, secondary outlined, ghost quiet. `tone="danger"` turns a
+secondary or ghost label to the danger ink (`--color-os-red`) without filling it. Use it freely.
 
 Secondary actions on cards and list rows ("Open", "Mark as read") are
 icon-only `IconButton`s in the card's top right. Choices the user must make

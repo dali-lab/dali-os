@@ -1,4 +1,5 @@
 import { redirect } from "react-router";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
 import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
@@ -9,7 +10,7 @@ import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMemberOrA
 import { resolveTermFilter } from "~/lib/terms";
 import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
-import { generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { generalCalendarName, generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { meetingLinkRedirect } from "~/calendar/lib/meeting-link.server";
@@ -319,6 +320,7 @@ export async function loadCalendarData(
     allDay: e.allDay,
     writable: e.writable,
     recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
     description: e.description,
     location: e.location,
     organizerName: e.organizerName,
@@ -357,6 +359,7 @@ export async function loadCalendarData(
     hasPersistedWorkingHours: hasAnyPersisted,
     calendarLinks,
     generalCalendar,
+    generalCalendarName: generalCalendarName(),
     weekStartIso: weekStart.toISOString(),
     weekEndIso: weekEnd.toISOString(),
     view,
@@ -400,5 +403,6 @@ export async function loadCalendarData(
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
     ...(bookingLinks ? { bookingLinks } : {}),
   };
+  reconcileAfterResponse([...eventMeetings.values()].map((m) => m.meetingId));
   return data;
 }

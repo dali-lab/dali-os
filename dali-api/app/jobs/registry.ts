@@ -74,6 +74,7 @@ export function resolveJobSettings(
 
 import { runTaskDueReminders } from "~/jobs/task-due-reminders.server";
 import { runMeetingReminders } from "~/jobs/meeting-reminders.server";
+import { runGoogleMeetingSync } from "~/calendar/lib/google-reconcile.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 import { runSessionFeedbackSweep } from "~/jobs/session-feedback-sweep.server";
 import { runSessionReminderSweep } from "~/jobs/session-reminder-sweep.server";
@@ -123,6 +124,7 @@ import {
   runDriveTrashPurge,
 } from "~/jobs/drive-trash-purge.server";
 
+
 export const JOBS: JobDefinition[] = [
   {
     name: "task-due-reminders",
@@ -147,6 +149,23 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runMeetingReminders,
+  },
+  {
+    name: "google-meeting-sync",
+    description:
+      "Reads Google-backed meetings from Google Calendar and updates their time, cancelled and moved occurrences, title and guests in DALI. Does nothing unless the google-reconcile flag is on for everyone.",
+    intervalMinutes: 15,
+    settings: [
+      {
+        key: "maxMeetings",
+        label: "Meetings read per run",
+        unit: "meetings",
+        min: 1,
+        max: 200,
+        default: 40,
+      },
+    ],
+    handler: runGoogleMeetingSync,
   },
   {
     name: "scheduled-announcements",

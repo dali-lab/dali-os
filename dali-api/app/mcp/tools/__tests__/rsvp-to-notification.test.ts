@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   updateGoogleAttendeeRsvp: vi.fn(),
+  respondToGoogleEventAsSelf: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
+import { respondToGoogleEventAsSelf, updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
 import {
   runRsvpToNotification,
   RSVP_TO_NOTIFICATION_TOOL,
@@ -18,6 +19,7 @@ const mockPrisma = prisma as unknown as {
     findUnique: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
   };
+  userCalendarLink: { findFirst: ReturnType<typeof vi.fn> };
 };
 
 const CALLER = { id: "u1", daliEmail: "u1@dali.dartmouth.edu", dartmouthEmail: null };
@@ -52,6 +54,50 @@ describe("rsvp_to_notification", () => {
       response: "accepted",
     });
     expect(mockPrisma.notification.update).toHaveBeenCalled();
+  });
+
+  it("writes to the meeting's own calendar, not the organizer's primary", async () => {
+    mockPrisma.notification.findUnique.mockResolvedValue({
+      id: "n1",
+      recipientUserId: "u1",
+      scheduledMeetingId: "m1",
+      scheduledMeeting: {
+        externalEventId: "ev-1",
+        organizerCalendarLinkId: "cl-1",
+        organizerCalendarId: "team@group.calendar.google.com",
+        googleEventOrigin: "Created",
+      },
+    });
+    mockPrisma.notification.update.mockResolvedValue({});
+
+    await runRsvpToNotification(CALLER, { notificationId: "n1", response: "accepted" });
+
+    expect(updateGoogleAttendeeRsvp).toHaveBeenCalledWith(
+      expect.objectContaining({ linkId: "cl-1", calendarId: "team@group.calendar.google.com" }),
+    );
+  });
+
+  it("answers a tracked meeting on the caller's own link and skips Google when they have none", async () => {
+    mockPrisma.notification.findUnique.mockResolvedValue({
+      id: "n1",
+      recipientUserId: "u1",
+      scheduledMeetingId: "m1",
+      scheduledMeeting: {
+        externalEventId: "ev-1",
+        organizerCalendarLinkId: "trackers-link",
+        organizerCalendarId: "primary",
+        googleEventOrigin: "Tracked",
+      },
+    });
+    mockPrisma.notification.update.mockResolvedValue({});
+    mockPrisma.userCalendarLink.findFirst.mockResolvedValueOnce({ id: "own-link" }).mockResolvedValueOnce(null);
+
+    await runRsvpToNotification(CALLER, { notificationId: "n1", response: "accepted" });
+    expect(respondToGoogleEventAsSelf).toHaveBeenCalledWith({ linkId: "own-link", eventId: "ev-1", response: "accepted" });
+
+    await runRsvpToNotification(CALLER, { notificationId: "n1", response: "accepted" });
+    expect(respondToGoogleEventAsSelf).toHaveBeenCalledTimes(1);
+    expect(updateGoogleAttendeeRsvp).not.toHaveBeenCalled();
   });
 
   it("records the in-app RSVP when Google push fails", async () => {

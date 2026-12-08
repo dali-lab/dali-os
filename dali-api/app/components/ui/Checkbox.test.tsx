@@ -22,6 +22,19 @@ afterEach(() => {
 });
 
 describe("Checkbox / Radio / Toggle", () => {
+  it("Checkbox keeps a shift-click from starting a text selection, and leaves a plain press alone", () => {
+    mount(createElement(Checkbox, { "aria-label": "Row", checked: false, onChange: () => {} }));
+    const label = container.querySelector("label")!;
+    const shift = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey: true });
+    const plain = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+    act(() => {
+      label.dispatchEvent(shift);
+      label.dispatchEvent(plain);
+    });
+    expect(shift.defaultPrevented).toBe(true);
+    expect(plain.defaultPrevented).toBe(false);
+  });
+
   it("Checkbox renders a real native checkbox carrying name + checked (form-submittable)", () => {
     mount(createElement(Checkbox, { name: "opt", checked: true, onChange: () => {}, label: "Opt" }));
     const input = container.querySelector("input[type='checkbox'][name='opt']") as HTMLInputElement;

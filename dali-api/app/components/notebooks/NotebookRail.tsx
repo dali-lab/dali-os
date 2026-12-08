@@ -11,6 +11,12 @@ import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floati
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
+import {
+  AUDIENCE_CHANGE_TITLE,
+  audienceChangeBody,
+  audienceChanges,
+  type NotebookWho,
+} from "~/components/notebooks/notebook-picker";
 import { useNoteTemplates } from "~/components/notebooks/use-note-templates";
 import { useNotebookRailState, type NotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import {
@@ -24,6 +30,9 @@ import {
 } from "~/components/notebooks/notebook-requests";
 import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
+import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
+import { restrictedLine, ruleLine, seriesOfferOf, type NoteMeetingInfo } from "~/components/notebooks/note-meeting-info";
+import { NoteFaces } from "~/calendar/components/NoteFaces";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { TextInput } from "~/components/ui/TextInput";
@@ -45,6 +54,8 @@ export type NotebookView = {
   canManage: boolean;
   workspaceType: string;
   workspaceId: string | null;
+  /** Who can open the notebook, for the warning before a note moves to another audience. */
+  who?: NotebookWho;
   /** The folder the notebook sits in; null at the top of its workspace. */
   folderId: string | null;
   templateId: string | null;
@@ -52,6 +63,8 @@ export type NotebookView = {
   /** The next meeting occurrence without a note, for the series that files here. */
   nextNotes: Array<{ meetingId: string; meetingTitle: string; occurrenceStart: string }>;
   tabs: NotebookTab[];
+  /** Simple filing: who can open the notebook and where the meeting's new pages go. */
+  meetingInfo?: NoteMeetingInfo | null;
 };
 
 /** Runs a notebook request, then toasts any failure or hands back to `onDone`. */
@@ -453,14 +466,26 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
   );
 }
 
-function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: NotebookTab; current: boolean }) {
+function TabMenu({
+  notebook,
+  tab,
+  current,
+  lone = false,
+}: {
+  notebook: NotebookView;
+  tab: NotebookTab;
+  current: boolean;
+  lone?: boolean;
+}) {
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const run = useNotebookRequest();
+  const { offerKeepHere } = useSeriesNotebook();
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState(false);
+  const [templating, setTemplating] = useState(false);
 
   async function rename() {
     const next = await dialog.prompt({
@@ -523,12 +548,12 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           <button
             type="button"
             aria-label={`Options for ${tab.label}`}
-            className={cn(
+            className={lone ? buttonClasses("ghost", "xs") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
               current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
-            <EllipsisVertical className="h-4 w-4" aria-hidden />
+            {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
           </button>
         }
       >
@@ -536,9 +561,14 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
         {!tab.isNote && (
           <Menu.Item onSelect={() => setDating(true)}>{tab.date ? "Change date…" : "Set date…"}</Menu.Item>
         )}
-        {tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {!lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
         <Menu.Item onSelect={() => setPicking(true)}>Move to notebook…</Menu.Item>
-        <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        {lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {lone ? (
+          <Menu.Item onSelect={() => setTemplating(true)}>Set template…</Menu.Item>
+        ) : (
+          <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        )}
         {notebook.canEdit && (
           <>
             <Menu.Separator />
@@ -548,6 +578,17 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           </>
         )}
       </Menu>
+      {templating && (
+        <SetTemplateModal
+          notebook={notebook}
+          onClose={() => setTemplating(false)}
+          onSaved={() => {
+            setTemplating(false);
+            toast.success("Template updated");
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {dating && (
         <SetNoteDateModal
           tab={tab}
@@ -564,13 +605,23 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           heading="Move to notebook"
           excludeId={notebook.id}
           projectId={notebook.projectId}
-          space={{ workspaceType: notebook.workspaceType, workspaceId: notebook.workspaceId }}
+          showWho
           onClose={() => setPicking(false)}
           onPick={async (target) => {
             setPicking(false);
-            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), () => {
+            if (audienceChanges(notebook, target)) {
+              const ok = await dialog.confirm({
+                title: AUDIENCE_CHANGE_TITLE,
+                description: target.who ? audienceChangeBody(target.who, target.title) : `Moving “${tab.label}” to ${target.title} changes who can open it.`,
+                confirmLabel: "Move",
+              });
+              if (!ok) return;
+            }
+            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), (data) => {
               toast.success(`Moved to ${target.title}`);
               navigate(`/documents/${tab.id}`);
+              const offer = seriesOfferOf(data);
+              if (offer) offerKeepHere(offer);
             });
           }}
         />
@@ -763,11 +814,39 @@ export function NoteLocationLine({
   editViaMeeting: boolean;
   showControls: boolean;
 }) {
-  if (!editViaMeeting && !(showControls && notebook.canEdit)) return null;
+  const info = notebook.meetingInfo ?? null;
+  const lone = showControls && notebook.canManage && notebook.tabs.length === 1 ? notebook.tabs[0]! : null;
+  if (!editViaMeeting && !(showControls && notebook.canEdit) && !lone && !info?.restricted && !info?.rule) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
-      {showControls && <NotebookControls notebook={notebook} />}
+      {info?.restricted && (
+        <span className="inline-flex items-center gap-2" data-testid="note-restricted">
+          <NoteFaces people={info.restricted.people} total={info.restricted.total} />
+          <span>{restrictedLine(info.restricted.total)}</span>
+        </span>
+      )}
+      {info?.rule && <SeriesRuleLine rule={info.rule} />}
+      {showControls && <NotebookControls notebook={notebook} show={lone ? "add" : "all"} />}
+      {lone && <TabMenu notebook={notebook} tab={lone} current lone />}
     </div>
+  );
+}
+
+function SeriesRuleLine({ rule }: { rule: NonNullable<NoteMeetingInfo["rule"]> }) {
+  const { unsetNotebook } = useSeriesNotebook();
+  return (
+    <span className="inline-flex items-center gap-2" data-testid="note-series-rule">
+      <span>{ruleLine(rule)}</span>
+      {rule.canStop && (
+        <button
+          type="button"
+          onClick={() => void unsetNotebook(rule.meetingId)}
+          className="text-os-accent underline underline-offset-2 hover:text-os-accent-hover"
+        >
+          Stop
+        </button>
+      )}
+    </span>
   );
 }

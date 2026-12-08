@@ -1,7 +1,12 @@
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
-import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
-import { resolveOccurrence, type Occurrence, type OccurrenceMeeting } from "~/calendar/lib/meeting-occurrences";
+import { createTimeEntry } from "~/calendar/lib/time-entry-writes.server";
+import {
+  CHECK_IN_GRACE_MIN,
+  resolveOccurrence,
+  type Occurrence,
+  type OccurrenceMeeting,
+} from "~/calendar/lib/meeting-occurrences";
 
 /** A meeting's occurrence for `at` (see resolveOccurrence), reading its
  *  exceptions only when there's a series for them to retime. */
@@ -58,14 +63,35 @@ export async function ensureOccurrenceRoster(
   if (tracked) await seedMeetingRoster(meeting, occurrenceStart);
 }
 
+async function isCancelledAt(
+  meeting: { id: string; status: string; durationMinutes: number },
+  at: Date,
+): Promise<boolean> {
+  if (meeting.status === "Cancelled") return true;
+  const graceMs = CHECK_IN_GRACE_MIN * 60_000;
+  const cancelled = await prisma.meetingException.findFirst({
+    where: {
+      scheduledMeetingId: meeting.id,
+      cancelled: true,
+      originalStart: {
+        gte: new Date(at.getTime() - meeting.durationMinutes * 60_000 - graceMs),
+        lte: new Date(at.getTime() + graceMs),
+      },
+    },
+    select: { id: true },
+  });
+  return cancelled !== null;
+}
+
 export type MarkMeetingAttendanceResult =
   | { ok: true }
   | { ok: false; error: string; status: number };
 
 /**
  * Toggle whether a participant was present at one occurrence of a meeting,
- * keeping TimeEntry in sync: present -> upsert a Meeting-sourced TimeEntry for
- * that user and occurrence; not present -> delete it. Shared by the
+ * keeping TimeEntry in sync: present -> create a Meeting-sourced TimeEntry for
+ * that user and occurrence when none exists. Hours already logged are never
+ * overwritten or deleted here, since nothing says who logged them. Shared by the
  * organizer-facing attendance-toggle route (api.scheduled-meetings.$id.attendance.ts)
  * and the self-check-in route (api.scheduled-meetings.$id.check-in.ts) so the
  * upsert/delete logic isn't duplicated between "someone else marks you present"
@@ -86,12 +112,14 @@ export async function markMeetingAttendance(
   // Walk-ins: add a roster row for someone who wasn't invited instead of
   // rejecting them. Scan stations pass this for SelfCheckIn events, where
   // any DALI member who shows up counts.
-  opts: { addIfMissing?: boolean } = {},
+  // refuseCancelled: scans only; a cancelled meeting or occurrence takes no check-ins.
+  opts: { addIfMissing?: boolean; refuseCancelled?: boolean } = {},
 ): Promise<MarkMeetingAttendanceResult> {
   const meeting = await prisma.scheduledMeeting.findUnique({
     where: { id: meetingId },
     select: {
       id: true,
+      status: true,
       projectId: true,
       organizerId: true,
       participantUserIds: true,
@@ -103,6 +131,9 @@ export async function markMeetingAttendance(
     },
   });
   if (!meeting) return { ok: false, error: "Not found", status: 404 };
+  if (opts.refuseCancelled && (await isCancelledAt(meeting, occurrence ?? new Date()))) {
+    return { ok: false, error: "This meeting is cancelled", status: 400 };
+  }
 
   // On the roster = invited now, or on some occurrence's attendance already
   // (a tracked event's roster can hold people its Google guest list doesn't).
@@ -146,22 +177,25 @@ export async function markMeetingAttendance(
 
   if (present) {
     const hasTime = meeting.selectedAt !== null;
-    const times = {
-      projectId: meeting.projectId,
-      date: hasTime ? occ.start : meeting.createdAt,
-      hours: (occ.end.getTime() - occ.start.getTime()) / 3_600_000,
-      startTime: hasTime ? occ.start : null,
-      endTime: hasTime ? occ.end : null,
-    };
-    await upsertTimeEntry(
-      { scheduledMeetingId_occurrenceStart_userId: key },
-      { ...key, source: "Meeting", ...times },
-      times,
-      memberActor(markedByUserId),
-      tx,
-    );
-  } else {
-    await deleteTimeEntriesWhere(key, memberActor(markedByUserId), tx);
+    const logged = await tx.timeEntry.findUnique({
+      where: { scheduledMeetingId_occurrenceStart_userId: key },
+      select: { id: true },
+    });
+    if (!logged) {
+      await createTimeEntry(
+        {
+          ...key,
+          source: "Meeting",
+          projectId: meeting.projectId,
+          date: hasTime ? occ.start : meeting.createdAt,
+          hours: (occ.end.getTime() - occ.start.getTime()) / 3_600_000,
+          startTime: hasTime ? occ.start : null,
+          endTime: hasTime ? occ.end : null,
+        },
+        memberActor(markedByUserId),
+        tx,
+      );
+    }
   }
   });
 

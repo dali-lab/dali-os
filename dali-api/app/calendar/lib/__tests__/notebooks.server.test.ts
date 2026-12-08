@@ -209,6 +209,25 @@ describe("createNotebook", () => {
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
+  it("starts a General notebook restricted when asked, and only a General one", async () => {
+    pages({ folder1: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
+    await createNotebook({ ...lab, parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).toEqual({
+      title: "Standups",
+      createdById: "u1",
+      parentPageId: "folder1",
+      kind: "Notebook",
+      restricted: true,
+    });
+  });
+
+  it("does not pass restricted for a Core notebook", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    pages({ folder1: { workspaceType: "Core", workspaceId: null, kind: "Folder", archivedAt: null } });
+    await createNotebook({ ...lab, workspaceType: "Core", parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).not.toHaveProperty("restricted");
+  });
+
   it("trims the title and refuses an empty one", async () => {
     await createNotebook({ ...lab, title: "  Standups  " });
     expect(vi.mocked(createLabPage).mock.calls[0][0].title).toBe("Standups");

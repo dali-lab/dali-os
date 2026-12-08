@@ -44,7 +44,7 @@ import { markMeetingAttendance } from "~/calendar/lib/meeting-roster.server";
 import { walletTokensConfigured, memberIdFromToken, verifyWalletToken } from "~/wallet/lib/wallet-token.server";
 import { runMarkMeetingAttendance, MARK_MEETING_ATTENDANCE_DEF } from "~/mcp/tools/calendar-extra/mark-meeting-attendance";
 
-const runScanAttendee = (callerId: string, input: { meetingId: string; memberToken: string }) =>
+const runScanAttendee = (callerId: string, input: { meetingId: string; memberToken: string; occurrenceStart?: string }) =>
   runMarkMeetingAttendance(callerId, input);
 
 const mockPrisma = prisma as unknown as {
@@ -103,7 +103,22 @@ describe("mark_meeting_attendance with memberToken", () => {
     vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
     const out = await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok" });
     expect(out.ok).toBe(true);
-    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u-member", true, "u-org", expect.any(Date));
+    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u-member", true, "u-org", expect.any(Date), {
+      refuseCancelled: true,
+    });
+  });
+
+  it("scans into the occurrence it is given", async () => {
+    vi.mocked(walletTokensConfigured).mockReturnValue(true);
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({ id: "m1", organizerId: "u-org", projectId: null });
+    vi.mocked(memberIdFromToken).mockReturnValue("u-member");
+    mockPrisma.user.findUnique.mockResolvedValue({ id: "u-member", firstName: "D", lastName: "B", photoUrl: null, walletPassSecret: "s" });
+    vi.mocked(verifyWalletToken).mockReturnValue({ ok: true, memberId: "u-member" });
+    vi.mocked(markMeetingAttendance).mockResolvedValue({ ok: true });
+    await runScanAttendee("u-org", { meetingId: "m1", memberToken: "tok", occurrenceStart: "2026-09-17T15:00:00.000Z" });
+    expect(markMeetingAttendance).toHaveBeenCalledWith("m1", "u-member", true, "u-org", new Date("2026-09-17T15:00:00.000Z"), {
+      refuseCancelled: true,
+    });
   });
 
   it("throws McpInvalidError when wallet tokens not configured", async () => {

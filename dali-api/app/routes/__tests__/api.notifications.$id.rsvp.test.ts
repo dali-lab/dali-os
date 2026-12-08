@@ -6,12 +6,12 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify-stream.server", () => ({ publishNotificationChange: vi.fn() }));
-vi.mock("~/calendar/lib/google-calendar.server", () => ({ updateGoogleAttendeeRsvp: vi.fn() }));
+vi.mock("~/calendar/lib/google-calendar.server", () => ({ updateGoogleAttendeeRsvp: vi.fn(), respondToGoogleEventAsSelf: vi.fn() }));
 vi.mock("~/calendar/lib/external-cache.server", () => ({ markCalendarChanged: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
+import { respondToGoogleEventAsSelf, updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { action } from "~/routes/api.notifications.$id.rsvp";
 
@@ -82,5 +82,44 @@ describe("POST /api/notifications/:id/rsvp", () => {
     const res = await run();
     expect(res.status).toBe(403);
     expect(db.notification.update).not.toHaveBeenCalled();
+  });
+
+  it("writes to the calendar the meeting lives on, not the organizer's primary", async () => {
+    db.notification.findUnique.mockResolvedValue({
+      id: "n1",
+      recipientUserId: USER_ID,
+      scheduledMeetingId: "m1",
+      scheduledMeeting: {
+        externalEventId: "g1",
+        organizerCalendarLinkId: "l1",
+        organizerCalendarId: "team@group.calendar.google.com",
+        googleEventOrigin: "Created",
+      },
+    });
+    await run();
+    expect(updateGoogleAttendeeRsvp).toHaveBeenCalledWith(
+      expect.objectContaining({ linkId: "l1", calendarId: "team@group.calendar.google.com", eventId: "g1" }),
+    );
+  });
+
+  it("answers a tracked meeting on the responder's own link, not through the tracker's", async () => {
+    db.notification.findUnique.mockResolvedValue({
+      id: "n1",
+      recipientUserId: USER_ID,
+      scheduledMeetingId: "m1",
+      scheduledMeeting: {
+        externalEventId: "g1",
+        organizerCalendarLinkId: "trackers-link",
+        organizerCalendarId: "primary",
+        googleEventOrigin: "Tracked",
+      },
+    });
+    db.userCalendarLink = { findFirst: vi.fn().mockResolvedValue({ id: "own-link" }) };
+
+    const res = await run();
+
+    expect(updateGoogleAttendeeRsvp).not.toHaveBeenCalled();
+    expect(respondToGoogleEventAsSelf).toHaveBeenCalledWith({ linkId: "own-link", eventId: "g1", response: "accepted" });
+    expect(await res.json()).toEqual({ ok: true, gcalError: null });
   });
 });

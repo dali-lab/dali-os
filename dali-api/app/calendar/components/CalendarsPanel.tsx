@@ -98,7 +98,7 @@ export function CalendarsPanel({
             It renders nothing once the calendar is on one of their accounts, and
             nothing at all when no Google account is connected. */}
         {data.generalCalendar === "missing" && (
-          <GeneralCalendarPrompt links={data.calendarLinks} />
+          <GeneralCalendarPrompt links={data.calendarLinks} calendarName={data.generalCalendarName} />
         )}
 
         {googleLinks.length === 0 ? (

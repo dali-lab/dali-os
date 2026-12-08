@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFetcher, useNavigate } from "react-router";
-import { filedNoteFrom, type FiledNoteResponse } from "~/calendar/lib/filed-note";
+import { filedNoteFrom, filedWhere, type FiledNoteResponse } from "~/calendar/lib/filed-note";
 import { useFiledNoteToast } from "~/calendar/lib/useFiledNoteToast";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 
@@ -35,6 +35,7 @@ export function MeetingNoteOpenWatcher() {
       void offerFutureFiling(meetingId, {
         notebookId: data.notebookId ?? null,
         seriesNotebookId: data.seriesNotebookId ?? null,
+        notebookTitle: filed ? filedWhere(filed).title : undefined,
       });
     }
   }, [state, data, formData, navigate, showFiledNote, offerFutureFiling]);

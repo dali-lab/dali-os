@@ -559,9 +559,12 @@ export const prisma = {
   meetingException: {
     findMany: vi.fn().mockResolvedValue([]),
     findUnique: vi.fn(),
+    findFirst: vi.fn().mockResolvedValue(null),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   meetingReminderLog: {
     create: vi.fn(),
+    count: vi.fn(),
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   gmailIntegration: {

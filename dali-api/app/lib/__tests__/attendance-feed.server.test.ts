@@ -134,6 +134,15 @@ describe("loadAttendanceFeed", () => {
     await expect(loadAttendanceFeed(viewer, {})).resolves.toMatchObject({ items: [] });
   });
 
+  it.each([
+    ["a repeating meeting", "FREQ=WEEKLY", true],
+    ["a one-off", null, false],
+  ])("marks %s so the card knows whether to cancel one date", async (_label, recurrenceRule, recurring) => {
+    setup([meeting("m1", [attendanceRow(hoursAgo(2))], { recurrenceRule })], [], ["m1"]);
+    const { items } = await loadAttendanceFeed(viewer, {});
+    expect(items[0]!.recurring).toBe(recurring);
+  });
+
   it("withholds absence notes from a viewer who cannot manage the event", async () => {
     setup([meeting("m1", [attendanceRow(hoursAgo(2), "ada", "excused")])], [], ["m1"]);
     const { items } = await loadAttendanceFeed(viewer, {});
