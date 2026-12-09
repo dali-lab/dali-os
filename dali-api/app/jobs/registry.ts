@@ -78,6 +78,7 @@ import { runGoogleMeetingSync } from "~/calendar/lib/google-reconcile.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 import { runSessionFeedbackSweep } from "~/jobs/session-feedback-sweep.server";
 import { runSessionReminderSweep } from "~/jobs/session-reminder-sweep.server";
+import { runSessionInviteSync } from "~/jobs/session-invite-sync.server";
 import { runDailyDigest, runWeeklyDigest } from "~/lib/notification-digest.server";
 import { runReleaseNotesRecap } from "~/jobs/release-notes-recap.server";
 import { runReleaseNotesDraft } from "~/jobs/release-notes-draft.server";
@@ -196,6 +197,14 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runSessionFeedbackSweep,
+  },
+  {
+    name: "session-invite-sync",
+    description:
+      "Sends approved students a Google Calendar invite for each upcoming education session, from the Education sender, and keeps the invites in step when sessions change. Prod only.",
+    intervalMinutes: 5,
+    enabledByDefault: false,
+    handler: runSessionInviteSync,
   },
   {
     name: "session-reminder-sweep",

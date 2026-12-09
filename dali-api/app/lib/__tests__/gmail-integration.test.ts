@@ -10,6 +10,7 @@ import {
   isSenderConnected,
   noteSenderHealth,
   getHiringCalendarSender,
+  getCalendarSender,
 } from "~/lib/gmail-integration.server";
 
 const mockPrisma = prisma as unknown as {
@@ -176,5 +177,24 @@ describe("getHiringCalendarSender", () => {
     mockPrisma.gmailIntegration.findFirst.mockResolvedValue(null);
 
     expect(await getHiringCalendarSender("applications@example.edu")).toBeNull();
+  });
+});
+
+describe("getCalendarSender", () => {
+  it("returns the purpose's own sender only when Calendar was granted, with no fallback", async () => {
+    mockPrisma.gmailIntegration.findFirst.mockResolvedValue({ id: "e1", oauthTokens: "edu-token", sendAsEmail: "edu@example.edu" });
+    expect(await getCalendarSender("Education")).toEqual({ id: "e1", refreshToken: "edu-token", sendAsEmail: "edu@example.edu" });
+    expect(mockPrisma.gmailIntegration.findFirst).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.gmailIntegration.findFirst.mock.calls[0][0].where).toEqual({
+      purpose: "Education",
+      enabled: true,
+      scopes: { has: "https://www.googleapis.com/auth/calendar" },
+    });
+  });
+
+  it("returns null when the purpose has no calendar-capable sender", async () => {
+    mockPrisma.gmailIntegration.findFirst.mockResolvedValue(null);
+    expect(await getCalendarSender("Education")).toBeNull();
+    expect(mockPrisma.gmailIntegration.findFirst).toHaveBeenCalledTimes(1);
   });
 });

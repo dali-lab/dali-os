@@ -12,6 +12,8 @@ import { createOfferingApplicationForm } from "./application-form.server";
 import type { OfferingStatus, OfferingType } from "~/generated/prisma/client";
 import { isMultiSession, isOfferingType } from "./offering-type";
 import { parseCompletionRule } from "./completion-rule";
+import { expandSessionRepeat } from "./session-repeat";
+import { checkSessionJourneyModules } from "./journey-link.server";
 import { APPLICATION_TZ, shiftWallClock, toWallClock, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
@@ -425,7 +427,7 @@ function parseCoverUrl(formData: FormData): string | null | false {
   return false;
 }
 
-type ActionResult = { ok: true; id?: string } | { error: string; status: number };
+type ActionResult = { ok: true; id?: string; count?: number } | { error: string; status: number };
 
 const bad = (error: string, status = 400): ActionResult => ({ error, status });
 
@@ -456,6 +458,11 @@ function validateRegistrationWindow(o: {
  * attendance, assignments, and CE credits key off `sessionId`, so it's safe.
  * Zero sessions → dates set to null (offering is a draft stub).
  */
+async function queueInviteCancellations(db: EventTx, eventIds: (string | null)[]): Promise<void> {
+  const data = eventIds.filter((id): id is string => !!id).map((eventId) => ({ eventId }));
+  if (data.length > 0) await db.educationInviteCancellation.createMany({ data, skipDuplicates: true });
+}
+
 export async function recomputeOfferingDates(offeringId: string, tx?: EventTx): Promise<void> {
   const sessions = await prisma.educationSession.findMany({
     where: { offeringId },
@@ -755,6 +762,11 @@ export async function runOfferingAction(
         return bad("Only Draft offerings can be deleted — archive instead");
       await withEvents(async (db) => {
         await db.instructorAssignment.deleteMany({ where: { offeringId } });
+        const invited = await db.educationSession.findMany({
+          where: { offeringId, inviteEventId: { not: null } },
+          select: { inviteEventId: true },
+        });
+        await queueInviteCancellations(db, invited.map((s) => s.inviteEventId));
         await db.educationSession.deleteMany({ where: { offeringId } });
         await db.educationOffering.delete({ where: { id: offeringId } });
         await emit(db, {
@@ -774,35 +786,63 @@ export async function runOfferingAction(
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
       if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
+      const recurrence = String(formData.get("recurrence") ?? "").trim();
+      const slots = recurrence ? expandSessionRepeat(datetime, endsAt, recurrence) : null;
+      if (slots?.length === 0) return bad("That repeat doesn't produce any sessions");
+      const modules = formData.has("journeyModulesField")
+        ? await checkSessionJourneyModules(offeringId, formData.getAll("journeyModuleId").map(String).filter(Boolean))
+        : null;
+      if (modules && "error" in modules) return bad(modules.error, modules.status);
       const last = await prisma.educationSession.findFirst({
         where: { offeringId },
         orderBy: { sequence: "desc" },
         select: { sequence: true },
       });
-      const session = await withEvents(async (db) => {
-        const row = await db.educationSession.create({
-          data: {
-            offeringId,
-            sequence: (last?.sequence ?? 0) + 1,
-            title: String(formData.get("title") ?? "").trim() || null,
-            datetime,
-            endsAt,
-            location: String(formData.get("location") ?? "").trim() || null,
-            notes: String(formData.get("notes") ?? "").trim() || null,
-          },
-          select: { id: true },
-        });
-        await emit(db, {
-          type: "education.session.created",
-          entityId: row.id,
-          actor: memberActor(actorId),
-          data: { offeringId },
-          request,
-        });
+      const shared = {
+        offeringId,
+        title: String(formData.get("title") ?? "").trim() || null,
+        location: String(formData.get("location") ?? "").trim() || null,
+        notes: String(formData.get("notes") ?? "").trim() || null,
+        recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
+        ...(modules ? { journeyModuleIds: modules.ids } : {}),
+      };
+      let sequence = last?.sequence ?? 0;
+      const ids = await withEvents(async (db) => {
+        const rows = slots
+          ? await db.educationSession.createManyAndReturn({
+              data: slots.map((s) => ({ ...shared, sequence: (sequence += 1), datetime: s.datetime, endsAt: s.endsAt })),
+              select: { id: true },
+            })
+          : [
+              await db.educationSession.create({
+                data: { ...shared, sequence: sequence + 1, datetime, endsAt },
+                select: { id: true },
+              }),
+            ];
+        if (slots) {
+          await emitMany(
+            db,
+            rows.map((row) => ({
+              type: "education.session.created" as const,
+              entityId: row.id,
+              actor: memberActor(actorId),
+              data: { offeringId },
+              request,
+            })),
+          );
+        } else {
+          await emit(db, {
+            type: "education.session.created",
+            entityId: rows[0]!.id,
+            actor: memberActor(actorId),
+            data: { offeringId },
+            request,
+          });
+        }
         await recomputeOfferingDates(offeringId, db);
-        return row;
+        return rows.map((r) => r.id);
       });
-      return { ok: true, id: session.id };
+      return slots ? { ok: true, id: ids[0]!, count: ids.length } : { ok: true, id: ids[0]! };
     }
 
     case "generate-sessions": {
@@ -919,6 +959,10 @@ export async function runOfferingAction(
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
       if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
+      const modules = formData.has("journeyModulesField")
+        ? await checkSessionJourneyModules(offeringId, formData.getAll("journeyModuleId").map(String).filter(Boolean))
+        : null;
+      if (modules && "error" in modules) return bad(modules.error, modules.status);
       const data = {
         title: String(formData.get("title") ?? "").trim() || null,
         datetime,
@@ -926,6 +970,7 @@ export async function runOfferingAction(
         location: String(formData.get("location") ?? "").trim() || null,
         notes: String(formData.get("notes") ?? "").trim() || null,
         recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
+        ...(modules ? { journeyModuleIds: modules.ids } : {}),
       };
       await withEvents(async (db) => {
         await db.educationSession.update({ where: { id: sessionId }, data });
@@ -939,13 +984,14 @@ export async function runOfferingAction(
       const sessionId = String(formData.get("sessionId") ?? "");
       const session = await prisma.educationSession.findUnique({
         where: { id: sessionId },
-        select: { offeringId: true, _count: { select: { attendances: true } } },
+        select: { offeringId: true, inviteEventId: true, _count: { select: { attendances: true } } },
       });
       if (!session || session.offeringId !== offeringId)
         return bad("Session not found", 404);
       if (session._count.attendances > 0)
         return bad("This session has attendance records and can't be deleted");
       await withEvents(async (db) => {
+        await queueInviteCancellations(db, [session.inviteEventId]);
         await db.educationSession.delete({ where: { id: sessionId } });
         await emit(db, {
           type: "education.session.deleted",

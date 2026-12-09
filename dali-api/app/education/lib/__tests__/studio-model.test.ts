@@ -38,6 +38,7 @@ describe("resolveStudioSection", () => {
   it("maps old flat-tab links onto the studio", () => {
     expect(resolveStudioSection("details")).toBe("overview");
     expect(resolveStudioSection("roster")).toBe("attendance");
+    expect(resolveStudioSection("journey")).toBe("journey");
     expect(resolveStudioSection("announcements")).toBe("discussion");
     expect(resolveStudioSection("materials")).toBe("curriculum");
     expect(resolveStudioSection("assignments")).toBe("curriculum");

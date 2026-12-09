@@ -568,6 +568,40 @@ describe("getHubData", () => {
     db.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Intro", descriptionDocId: null });
     expect((await getHubData(args))!.offering.descriptionHtml).toBe("");
   });
+
+  it("gives each session its linked journey modules", async () => {
+    db.educationSession.findMany.mockResolvedValue([
+      { id: "s1", sequence: 1, title: null, datetime: new Date(), endsAt: null, location: null, notes: null,
+        recordingUrl: null, checkInOpenAt: null, journeyModuleIds: ["m2"] },
+    ]);
+    const out = (await getHubData(args))!;
+    expect(db.educationSession.findMany.mock.calls[0][0].select.journeyModuleIds).toBe(true);
+    expect(out.sessions[0]!.journeyModuleIds).toEqual(["m2"]);
+  });
+
+  it("lists the paired journey's modules with this student's progress and links", async () => {
+    db.educationOffering.findUnique
+      .mockResolvedValueOnce({ id: "off-1", title: "Intro", descriptionDocId: null })
+      .mockResolvedValueOnce({
+        journey: {
+          id: "j1",
+          published: { title: "Live", modules: [{ id: "m1", title: "Live module" }] },
+          domain: { code: "DESIGN" },
+          progress: [
+            {
+              completed: ["m2"],
+              version: { content: { title: "Pinned", modules: [{ id: "m1", title: "Plan this story" }, { id: "m2", title: " " }] } },
+            },
+          ],
+        },
+      });
+    const out = (await getHubData(args))!;
+    expect(out.journey).toMatchObject({ title: "Pinned", done: 1, total: 2, started: true });
+    expect(out.journey!.modules).toEqual([
+      { id: "m1", title: "Plan this story", href: "/journeys/design/j1/m1", done: false },
+      { id: "m2", title: "Untitled module", href: "/journeys/design/j1/m2", done: true },
+    ]);
+  });
 });
 
 __txBefore(() => {

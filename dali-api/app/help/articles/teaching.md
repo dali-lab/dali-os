@@ -3,7 +3,7 @@ title: Teaching an offering
 summary: Run an education offering as an instructor or Core member, from setup and sessions to grading, applications and close-out.
 audience: [instructor, core]
 paths: [/education/certificate-templates, /education/manage/new, /education/manage/:offeringId, /education/manage/assignments/:assignmentId, /education/offerings]
-keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments]
+keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments, journey, modules, progress]
 questions: ["How do I create an offering?","How do I grade assignments?","How do I close out an offering?"]
 ---
 
@@ -27,7 +27,17 @@ On the **Details** tab you can edit the course details and description (**Save d
 
 ## Sessions
 
-On the **Sessions** tab, click **Add session** for one at a time, or **Generate weekly series** to create a run of sessions on chosen weekdays. Each session has a topic, start and end, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+The **Sessions** tab shows your sessions on a calendar. Switch between **Month**, **Week** and **List**. Click a day or **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward. Click a session to edit it, take attendance or see its materials. Each session has a topic, date, start and end times, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+
+When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
+
+## Course journey
+
+A course can have one journey as its self-paced curriculum. Pair it under **Curriculum** in the **Journey** section. Choose **Also in Journeys** to list it for everyone in its domain, or keep it to the course so only enrolled students, instructors and the journey's editors can open it.
+
+Once a journey is paired, link its modules to the sessions they go with. Pick them under **Journey modules** when you add or edit a session. A repeating session gives every repeat the same modules. In the **List** view each session shows its modules and how many students have finished each one. Students see the linked modules on that session in their course hub.
+
+**Journey progress**, under Run, shows every approved student against each module: a check for a finished module, a dot when they have done part of it, such as a quiz or a lab waiting for review, and when they were last active. Hover over a cell for details.
 
 ## Materials
 

@@ -151,6 +151,19 @@ export async function getHiringCalendarSender(
   return row ? { id: row.id, refreshToken: row.oauthTokens } : null;
 }
 
+/** A purpose's own sender when it was granted Calendar access. No fallback to
+ *  another purpose, so invites never come from an unrelated mailbox. */
+export async function getCalendarSender(
+  purpose: EmailSendPurpose,
+): Promise<{ id: string; refreshToken: string; sendAsEmail: string } | null> {
+  const row = await prisma.gmailIntegration.findFirst({
+    where: { purpose, enabled: true, scopes: { has: GOOGLE_CALENDAR_SCOPE } },
+    orderBy: { linkedAt: "desc" },
+    select: { id: true, oauthTokens: true, sendAsEmail: true },
+  });
+  return row ? { id: row.id, refreshToken: row.oauthTokens, sendAsEmail: row.sendAsEmail } : null;
+}
+
 /** All integrations for the admin Email Senders page, newest first. */
 export async function listSenderIntegrations() {
   return prisma.gmailIntegration.findMany({
