@@ -11,6 +11,7 @@ import { interpolateVars } from "~/lib/template-variables";
 import { normalizeEmailAddress } from "~/lib/user-email.server";
 import { renderFramedEmail } from "~/email/lib/layout.server";
 import { emailTemplateDef } from "~/email/lib/registry";
+import { previewLine } from "~/email/lib/template-mail";
 import { getEmailTemplate } from "~/email/lib/templates.server";
 import { alumContactAddress, isDartmouthAddress } from "./alumni-invite-batch.server";
 
@@ -119,7 +120,7 @@ export async function sendOutreachEmail(args: {
 
   const bodyHtml = bodyToHtml(escapeHtml(body));
   const mail = renderFramedEmail(
-    { subject, preheader: subject, bodyHtml, text: htmlToPlainText(bodyHtml) },
+    { subject, preheader: previewLine(bodyHtml, subject), bodyHtml, text: htmlToPlainText(bodyHtml) },
     { footer: emailTemplateDef(OUTREACH_TEMPLATE_KEY).footer, blocksSeed: OUTREACH_TEMPLATE_KEY },
   );
   const { deduped } = await enqueueOutbound({

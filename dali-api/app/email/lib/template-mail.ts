@@ -1,6 +1,6 @@
 import { decodeEntities, htmlToPlainText, stripTags } from "~/lib/email";
 
-import { renderFramedEmailAt } from "~/email/lib/layout";
+import { escapeAttr, renderFramedEmailAt } from "~/email/lib/layout";
 import { renderMemberEmailDocument } from "~/email/lib/member-email";
 import { MEMBER_COLORS as C, MEMBER_FONT, primaryButton, secondaryButton } from "~/email/lib/member-frame";
 import { notificationCopyDef, type NotificationCopyKey } from "~/email/lib/notification-copy";
@@ -85,6 +85,15 @@ export function letterBody(source: string): string {
     .replace(/<code>/g, `<code style="font-family:${MONO};font-size:14px;">`);
 }
 
+const PREVIEW_MAX = 140;
+
+export function previewLine(html: string, fallback: string): string {
+  const lines = [...dropBlanks(html).matchAll(/<p>([\s\S]*?)<\/p>/g)].flatMap((m) => m[1].split(/<br\s*\/?>/));
+  if (lines.length > 0 && GREETING.test(plain(lines[0]))) lines.shift();
+  const flat = lines.map(plain).filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
+  return escapeAttr(flat ? flat.slice(0, PREVIEW_MAX) : fallback);
+}
+
 export function renderTemplateMailAt(
   baseUrl: string,
   key: EmailTemplateKey,
@@ -104,7 +113,7 @@ export function renderTemplateMailAt(
     baseUrl,
     {
       subject: rendered.subject,
-      preheader: rendered.subject,
+      preheader: previewLine(rendered.html, rendered.subject),
       bodyHtml: letterBody(rendered.html),
       text: htmlToPlainText(dropBlanks(rendered.html)),
     },
