@@ -35,6 +35,7 @@ import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server
 import { OPEN_OFFERING, OPEN_PROJECT } from "~/lib/__tests__/space-access.mock";
 import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
+  admittedByOwnSharing,
   getPageAccess,
   getPageAccessBulk,
   governingScopeMap,
@@ -1115,5 +1116,47 @@ describe("ended project and course spaces", () => {
     expect(await getPageAccess("lab-member", eduPage())).toEqual(view);
     vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
     expect(await getPageAccess("stranger", eduPage())).toEqual(denied());
+  });
+});
+
+describe("admittedByOwnSharing", () => {
+  const form = (over: Record<string, unknown> = {}) =>
+    page({ id: "form", parentPageId: "core", scopeKind: null, workspaceType: "Core", linkAccess: "LabMembers", ...over });
+
+  it("admits a lab member through the page's own Members access inside a limited folder", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    const get = tree([node("core", null, { workspaceType: "Core", scopeKind: "Private" }), form()]);
+    expect(await getPageAccess("viewer", get("form"))).toEqual(denied());
+    expect(await admittedByOwnSharing("viewer", get("form"))).toBe(true);
+  });
+
+  it("refuses someone outside the lab on a Members page", async () => {
+    expect(await admittedByOwnSharing("viewer", form())).toBe(false);
+  });
+
+  it("admits any signed-in account on a SignedIn page", async () => {
+    expect(await admittedByOwnSharing("viewer", form({ linkAccess: "SignedIn" }))).toBe(true);
+  });
+
+  it("refuses everyone on a Restricted or Inherit page with no share on it", async () => {
+    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    expect(await admittedByOwnSharing("viewer", form({ linkAccess: "Restricted" }))).toBe(false);
+    expect(await admittedByOwnSharing("viewer", form({ linkAccess: "Inherit" }))).toBe(false);
+  });
+
+  it("admits a person or group named on the page itself", async () => {
+    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1", archivedAt: null }] as any);
+    mockPrisma.pageShare.findFirst.mockResolvedValue({ id: "s1" });
+    expect(await admittedByOwnSharing("viewer", form({ linkAccess: "Restricted" }))).toBe(true);
+    expect(mockPrisma.pageShare.findFirst).toHaveBeenCalledWith({
+      where: {
+        pageId: "form",
+        OR: [
+          { principalType: "User", principalId: "viewer" },
+          { principalType: "Group", principalId: { in: ["g1"] } },
+        ],
+      },
+      select: { id: true },
+    });
   });
 });
