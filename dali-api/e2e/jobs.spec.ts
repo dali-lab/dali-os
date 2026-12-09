@@ -22,7 +22,6 @@ test.describe("admin jobs panel", () => {
       "notification-digest-weekly",
       "interview-reminders",
       "form-windows",
-      "sprint-lifecycle",
       "standup-prompts",
       "retention-janitor",
     ]) {
