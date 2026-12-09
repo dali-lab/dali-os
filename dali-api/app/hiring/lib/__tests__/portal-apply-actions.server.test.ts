@@ -40,6 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.application = {
     findFirst: vi.fn().mockResolvedValue({ id: "app-1", applicationCycleId: "cycle-1" }),
+    findUnique: vi.fn().mockResolvedValue(null),
     update: vi.fn().mockResolvedValue({}),
   };
   db.domainApplication = {
@@ -132,6 +133,39 @@ describe("save-draft", () => {
     expect(db.domainApplication.updateMany).toHaveBeenCalledWith({
       where: { id: "da-1", applicationId: "app-1" },
       data: { answers: { q: "a" } },
+    });
+  });
+
+  it("drops a file that wasn't uploaded to its question and keeps the rest of the draft", async () => {
+    const cv = { key: "cv", type: "file", required: false, data: { label: "CV" } };
+    const portfolio = { key: "portfolio", type: "file", required: false, data: { label: "Portfolio", maxFiles: 3 } };
+    db.application.findUnique.mockResolvedValue({
+      answers: { portfolio: ["uploads/older/kept.pdf"] },
+      applicationFormVersion: { questions: [cv, portfolio] },
+      domainApplications: [
+        { id: "da-1", answers: {}, continuedInterestAnswers: null, challengeFormVersion: { questions: [{ ...cv, key: "deck" }] } },
+      ],
+    });
+    const own = "uploads/applications/portfolio/0b4c-new.pdf";
+    await runPortalApplyAction(
+      post({
+        intent: "save-draft",
+        applicationId: "app-1",
+        answers: JSON.stringify({
+          name: "Ada",
+          cv: "uploads/drive-files/someone-else.pdf",
+          portfolio: JSON.stringify(["uploads/older/kept.pdf", own, "uploads/applications/cv/wrong-question.pdf"]),
+        }),
+        domainAnswers: JSON.stringify([{ domainApplicationId: "da-1", answers: { deck: "uploads/lab-files/x.pdf" } }]),
+      }),
+    );
+    expect(db.application.update).toHaveBeenCalledWith({
+      where: { id: "app-1" },
+      data: { answers: { name: "Ada", cv: "", portfolio: JSON.stringify(["uploads/older/kept.pdf", own]) } },
+    });
+    expect(db.domainApplication.updateMany).toHaveBeenCalledWith({
+      where: { id: "da-1", applicationId: "app-1" },
+      data: { answers: { deck: "" } },
     });
   });
 });

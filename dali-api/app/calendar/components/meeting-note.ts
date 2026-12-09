@@ -30,7 +30,7 @@ export function pickerSpaceOf(space: NoteSpace): { workspaceType: string; worksp
     : { workspaceType: space.workspaceType, workspaceId: space.workspaceId };
 }
 
-export type PlaceNotebook = Pick<PickedNotebook, "id" | "title" | "path"> & {
+export type PlaceNotebook = Pick<PickedNotebook, "id" | "title" | "path" | "who"> & {
   workspaceType: string | null;
   workspaceId: string | null;
 };
@@ -57,6 +57,12 @@ export type MeetingNoteState = {
   auto: boolean;
   /** The organizer removed the notebook, so a default must not fill it back in. */
   dismissed?: boolean;
+  /** Simple filing: who can open a new General notebook. */
+  audience?: "invitees" | "lab";
+  /** Simple filing: where a new notebook would be saved, from the server. */
+  newPath?: string | null;
+  /** Simple filing: the organizer chose a new notebook over the series' own. */
+  fresh?: boolean;
 };
 
 export const emptyMeetingNote: MeetingNoteState = {
@@ -79,24 +85,27 @@ export type DefaultNotebookResult = {
 
 export type NoteInvite = { projectId: string | null; coreInvited: boolean };
 
-type InvitedGroup = Pick<GroupOption, "projectId" | "systemKey" | "name">;
+type InvitedGroup = Pick<GroupOption, "projectId" | "systemKey" | "name" | "canFile">;
 
-export function inviteOf(invited: Pick<GroupOption, "projectId" | "systemKey">[]): NoteInvite {
+export function inviteOf(invited: Pick<GroupOption, "projectId" | "systemKey" | "canFile">[]): NoteInvite {
   const only = invited.length === 1 ? invited[0]! : null;
   return {
-    projectId: only?.projectId ?? null,
+    projectId: only?.canFile === false ? null : (only?.projectId ?? null),
     coreInvited: invited.some((g) => g.systemKey === "core"),
   };
 }
 
 export function inviteSpaceOf(invited: InvitedGroup[]): NoteSpace {
   const only = invited.length === 1 ? invited[0]! : null;
-  if (only?.projectId) return { workspaceType: "Project", workspaceId: only.projectId, label: only.name };
-  if (invited.some((g) => g.systemKey === "core")) return CORE_SPACE;
+  if (only?.projectId && only.canFile !== false) {
+    return { workspaceType: "Project", workspaceId: only.projectId, label: only.name };
+  }
+  if (invited.some((g) => g.systemKey === "core" && g.canFile !== false)) return CORE_SPACE;
   return GENERAL_SPACE;
 }
 
 export function spaceOfGroup(g: InvitedGroup): NoteSpace | null {
+  if (g.canFile === false) return null;
   if (g.systemKey === "core") return CORE_SPACE;
   if (g.projectId) return { workspaceType: "Project", workspaceId: g.projectId, label: g.name };
   return null;
@@ -120,6 +129,7 @@ export function notebookChoiceOf(s: MeetingNoteState): NotebookChoice | null {
     templatePageId: s.place.templatePageId,
     space: spaceChoiceOf(s.place.space),
     ...(s.place.folder?.id ? { folderPageId: s.place.folder.id } : {}),
+    ...(s.audience && !s.place.space.core && s.place.space.workspaceType === "Lab" ? { audience: s.audience } : {}),
   };
 }
 
@@ -230,6 +240,53 @@ export function withDefault(s: MeetingNoteState, def: DefaultNotebookResult): Me
     reason: DEFAULT_REASONS[def.kind],
     auto: true,
   };
+}
+
+/** Simple filing: the notebook a meeting starts on. The series' own when it has one, else a new notebook in the invite's space. */
+export function withSimpleDefault(
+  s: MeetingNoteState,
+  def: DefaultNotebookResult,
+  space: NoteSpace,
+  title: string,
+): MeetingNoteState {
+  if ((s.place && !s.auto) || s.dismissed) return s;
+  const base = { ...s, auto: true, newPath: def.newPath, audience: s.audience ?? "invitees" };
+  if (def.kind === "series" && def.notebook && !s.fresh) {
+    return {
+      ...base,
+      place: { kind: "existing", notebook: { ...def.notebook, workspaceType: null, workspaceId: null } },
+      reason: SERIES_REASON,
+    };
+  }
+  const was = s.place?.kind === "new" ? s.place : null;
+  return {
+    ...base,
+    place: {
+      kind: "new",
+      title: was?.titleEdited ? was.title : title,
+      titleEdited: was?.titleEdited ?? false,
+      templatePageId: was && was.space.workspaceId === space.workspaceId ? was.templatePageId : null,
+      space,
+    },
+    reason: null,
+  };
+}
+
+/** Simple filing: back to a new notebook for this meeting, after looking at others. */
+export function withNewForMeeting(s: MeetingNoteState, space: NoteSpace, title: string): MeetingNoteState {
+  return {
+    ...s,
+    place: { kind: "new", title, titleEdited: false, templatePageId: null, space },
+    reason: null,
+    auto: true,
+    fresh: true,
+    dismissed: false,
+    audience: s.audience ?? "invitees",
+  };
+}
+
+export function withAudience(s: MeetingNoteState, audience: "invitees" | "lab"): MeetingNoteState {
+  return { ...s, audience };
 }
 
 export function clearPlace(s: MeetingNoteState): MeetingNoteState {

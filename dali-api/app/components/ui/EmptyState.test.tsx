@@ -33,6 +33,13 @@ describe("EmptyState", () => {
     expect(renderToStaticMarkup(<EmptyState />)).not.toContain("<p");
   });
 
+  it.each(["starred", "recent"] as const)("draws the %s art with its accent badge", (art) => {
+    const html = renderToStaticMarkup(<EmptyState art={art}>Empty</EmptyState>);
+    expect(html).toContain(`data-empty-state-art="${art}"`);
+    expect(html).toContain("bg-os-accent");
+    expect(html).toContain(art === "starred" ? "lucide-star" : "lucide-clock");
+  });
+
   it("keeps the default art unmarked by a variant", () => {
     const html = renderToStaticMarkup(<EmptyState>Empty</EmptyState>);
     expect(html).toContain("data-empty-state-art");

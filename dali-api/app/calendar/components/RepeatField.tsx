@@ -2,6 +2,8 @@ import { DateField } from "~/components/ui/DateField";
 import { Select, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
+import { formatDay, termEndHint, termForStart, termYmd, type TermLite } from "~/calendar/lib/series-end";
+import { useEffect, useMemo } from "react";
 
 // The calendar's one recurrence control — used by Create Meeting and by both
 // manual-block popovers. It edits a small structured spec rather than an RRULE
@@ -30,6 +32,7 @@ export type MonthlyMode = "onDay" | "onWeekday";
 export type RepeatEnd =
   | { type: "never" }
   | { type: "on"; date: string } // "YYYY-MM-DD", the last day it may occur
+  | { type: "term"; code: string; date: string } // the term's last day, stored as a plain UNTIL
   | { type: "after"; count: number };
 
 export type RepeatSpec = {
@@ -63,11 +66,24 @@ const FREQ_OPTIONS: { value: RepeatFreq; label: string }[] = [
   { value: "yearly", label: "Yearly" },
 ];
 
-const END_SEGMENTS: { value: RepeatEnd["type"]; label: string }[] = [
-  { value: "never", label: "Never" },
-  { value: "on", label: "On date" },
-  { value: "after", label: "After" },
-];
+const TERM_DEFAULT_FREQS: RepeatFreq[] = ["daily", "weekly", "monthly"];
+
+export function endAfterFreqChange(
+  value: RepeatSpec,
+  freq: RepeatFreq,
+  terms: TermLite[] | undefined,
+  anchorDate: string | undefined,
+): RepeatEnd {
+  const fromNone = value.freq === "none" && value.end.type === "never";
+  if (fromNone && TERM_DEFAULT_FREQS.includes(freq)) return termEnd(terms, anchorDate) ?? value.end;
+  if (value.end.type === "term" && !TERM_DEFAULT_FREQS.includes(freq)) return { type: "never" };
+  return value.end;
+}
+
+function termEnd(terms: TermLite[] | undefined, anchorDate: string | undefined): RepeatEnd | null {
+  const term = anchorDate ? termForStart(terms ?? [], anchorDate) : null;
+  return term ? { type: "term", code: term.code, date: termYmd(term.endDate) } : null;
+}
 
 const UNIT_LABEL: Record<Exclude<RepeatFreq, "none">, [string, string]> = {
   daily: ["day", "days"],
@@ -148,7 +164,7 @@ export function repeatSpecToRRule(spec: RepeatSpec, anchorLocal?: string): strin
   }
   if (spec.end.type === "after") {
     parts.push(`COUNT=${clampInt(spec.end.count, 1, MAX_REPEAT_COUNT)}`);
-  } else if (spec.end.type === "on") {
+  } else if (spec.end.type === "on" || spec.end.type === "term") {
     const until = untilStamp(spec.end.date);
     if (until) parts.push(`UNTIL=${until}`);
   }
@@ -159,6 +175,7 @@ export function RepeatField({
   value,
   onChange,
   anchorLocal,
+  terms,
   labelClassName,
   fieldClassName,
 }: {
@@ -169,6 +186,8 @@ export function RepeatField({
    * the weekday when Weekly is chosen and to floor the "On date" picker.
    */
   anchorLocal?: string;
+  /** Lets Ends default to the term the series starts in. Omit for no term option. */
+  terms?: TermLite[];
   labelClassName: string;
   fieldClassName: string;
 }) {
@@ -189,6 +208,39 @@ export function RepeatField({
     },
   ];
 
+  const startTerm = anchorDate ? termForStart(terms ?? [], anchorDate) : null;
+  const startTermCode = startTerm?.code;
+  const startTermEnd = startTerm ? termYmd(startTerm.endDate) : null;
+
+  useEffect(() => {
+    if (value.end.type !== "term") return;
+    if (!startTerm) return onChange({ ...value, end: { type: "never" } });
+    if (value.end.code !== startTerm.code || value.end.date !== startTermEnd) {
+      onChange({ ...value, end: { type: "term", code: startTerm.code, date: startTermEnd! } });
+    }
+  }, [startTermCode, startTermEnd, value.end.type]);
+
+  const hint = useMemo(() => {
+    if (value.end.type !== "term" || !anchorLocal || !startTerm) return null;
+    const rule = repeatSpecToRRule({ ...value, end: { type: "never" } }, anchorLocal);
+    return rule ? termEndHint({ rule, anchorLocal, term: startTerm })?.text ?? null : null;
+  }, [value.end.type, value.freq, value.interval, value.byDay, value.monthlyMode, anchorLocal, startTermCode]);
+
+  const endOptions = [
+    ...(startTerm
+      ? [
+          {
+            value: "term",
+            label: `End of term · ${startTerm.code}`,
+            description: `Last day ${formatDay(termYmd(startTerm.endDate), false)}`,
+          },
+        ]
+      : []),
+    { value: "on", label: "On a date" },
+    { value: "after", label: "After a number of meetings" },
+    { value: "never", label: "Never", description: "Keeps going through breaks", separatorBefore: true },
+  ];
+
   function pickFreq(freq: RepeatFreq) {
     // Weekly with no days chosen would silently fall back to the start's
     // weekday, so seed it visibly instead.
@@ -196,7 +248,8 @@ export function RepeatField({
       freq === "weekly" && value.byDay.length === 0 && anchorDay !== null
         ? [anchorDay]
         : value.byDay;
-    onChange({ ...value, freq, byDay });
+    const end = endAfterFreqChange(value, freq, terms, anchorDate);
+    onChange({ ...value, freq, byDay, end });
   }
 
   function toggleDay(day: number) {
@@ -210,6 +263,7 @@ export function RepeatField({
 
   function pickEnd(type: RepeatEnd["type"]) {
     if (type === "never") return onChange({ ...value, end: { type: "never" } });
+    if (type === "term") return onChange({ ...value, end: termEnd(terms, anchorDate) ?? { type: "never" } });
     if (type === "after") return onChange({ ...value, end: { type: "after", count: 5 } });
     onChange({ ...value, end: { type: "on", date: value.end.type === "on" ? value.end.date : "" } });
   }
@@ -306,11 +360,12 @@ export function RepeatField({
               <Select
                 value={value.end.type}
                 onChange={(v) => pickEnd(v as RepeatEnd["type"])}
-                options={END_SEGMENTS.map((s) => ({ value: s.value, label: s.label }))}
+                options={endOptions}
                 ariaLabel="When the repeat ends"
                 buttonClassName="inline-flex h-8 w-full items-center justify-between gap-1 rounded-md border border-border bg-background px-2 text-sm text-foreground transition-colors hover:bg-muted/40"
               />
 
+              {hint && <p className={HINT}>{hint}</p>}
               {value.end.type === "on" && (
                 <DateField
                   mode="date"

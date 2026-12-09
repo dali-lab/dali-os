@@ -65,6 +65,9 @@ export type GroupOption = {
   // mark a meeting as a Core meeting when the Core group is invited, instead of
   // a manual checkbox.
   systemKey: string | null;
+  // False when the viewer can't file notes in this group's space (Core's, or a
+  // project they are not on). Absent means no restriction.
+  canFile?: boolean;
 };
 
 /** A mentee the viewer mentors this term, for suggesting the pair's notebook on a 1:1. */
@@ -75,6 +78,7 @@ export type UserOption = {
   firstName: string;
   lastName: string;
   daliEmail: string | null;
+  photoUrl?: string | null;
 };
 
 export type ProjectOption = { id: string; name: string };
@@ -175,6 +179,10 @@ export type EventAttendeeDTO = {
   status: RsvpStatus;
   organizer?: boolean;
   optional?: boolean;
+  /** The guest's address, when Google has one. */
+  email?: string;
+  /** Set when the guest is a DALI member; the name is then their full name. */
+  photoUrl?: string | null;
 };
 
 /** An outbound link on an event's detail popover. `kind` decides how it is
@@ -204,6 +212,8 @@ export type EventBookingDTO = {
   note: string | null;
 };
 
+export type RepeatTermDTO = { code: string; startDate: string; endDate: string };
+
 export type EventMeetingDTO = {
   meetingId: string;
   /** Confirmed bookings (from a booking link) the viewer hosts on this meeting. */
@@ -221,6 +231,9 @@ export type EventMeetingDTO = {
   /** Whether DALI pushed the Google event or only tracked it. A tracked
    *  meeting's cancel reads "Stop tracking": the Google event isn't DALI's to delete. */
   googleEventOrigin: "Created" | "Tracked" | null;
+  /** A tracked meeting's blocked-edit copy, and whether edits can pass through
+   *  to Google for anyone whose own Google account can edit the event. */
+  trackedEdit?: { message: string; passThrough: boolean };
   /** Whether the viewer already has a TimeEntry for this meeting. */
   onTimesheet: boolean;
   isCoreMeeting: boolean;
@@ -239,6 +252,10 @@ export type EventMeetingDTO = {
   /** Whether the viewer (organizer or Core) may invite more people to the
    *  meeting — including after it has happened. Gates the popover's "Invite". */
   canInvite: boolean;
+  /** "Weekly on Thursday · no end date", for a recurring meeting. */
+  repeatLine?: string;
+  /** Set for a manager when this series outlived the term it started in. */
+  endNotice?: { termCode: string; message: string };
   /** Route the toggles post to. Unset means the current route, which is right
    *  on the calendar page; a page that shows the same popover without owning
    *  the calendar action names "/calendar" here. */
@@ -263,6 +280,7 @@ export type EventRsvpTarget =
       /** Master id when this is one instance of a series — a DALI meeting
        *  records the master, so the mirror back to its invite needs it. */
       recurringEventId: string | null;
+      iCalUID?: string | null;
     }
   | { via: "notification"; status: RsvpStatus; notificationId: string };
 
@@ -289,6 +307,8 @@ export type ExternalEventDTO = {
   writable?: boolean;
   /** Master event id when this is one instance of a recurring event. */
   recurringEventId?: string | null;
+  /** Google's shared id for the event and its series; how an action finds the DALI meeting behind it. */
+  iCalUID?: string | null;
   // ── In-app (DALI) block editing ──
   /** When set, this "event" is a ManualBlock edited through the same composer —
    *  its writes target the block (destination = local), not Google. */
@@ -337,6 +357,7 @@ export type LoaderData = {
   hasPersistedWorkingHours: boolean;
   calendarLinks: CalendarLinkDTO[];
   generalCalendar: GeneralCalendarState;
+  generalCalendarName: string;
   weekStartIso: string;
   weekEndIso: string;
   // The unified screen's active view + the exact range the loader fetched for
@@ -370,6 +391,8 @@ export type LoaderData = {
   // the selectable set (current + upcoming) for the term picker in the modal;
   // memberClasses feeds the manager (all current+upcoming terms);
   // classDestinations are the add form's target options (any linked Google calendars).
+  /** Every term, for the repeat field's "End of term" default. */
+  repeatTerms: RepeatTermDTO[];
   classTerm: { id: string; code: string } | null;
   classTerms: { id: string; code: string }[];
   memberClasses: MemberClassDTO[];
@@ -438,6 +461,9 @@ export type EventBlock = {
    *  composer, anchored to the block's on-screen rect (passed through so the
    *  composer pops up next to the event, Google-Calendar style). */
   onEdit?: (anchor?: DOMRect) => void;
+  /** Why Edit is unavailable (a tracked Google event); the popover shows Edit
+   *  disabled with this as its tooltip, and the block can't be dragged. */
+  editLockedReason?: string;
   /** Detail-popover "Duplicate" — clones this event into a fresh composer
    *  (create mode) anchored to the block. */
   onDuplicate?: (anchor?: DOMRect) => void;
@@ -529,4 +555,5 @@ export type SchedulingData = ParticipantOptions & Pick<
   | "myRoles"
   | "weekStartIso"
   | "defaultEventDest"
+  | "repeatTerms"
 >;

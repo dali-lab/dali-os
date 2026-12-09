@@ -50,6 +50,12 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
+    key: "google-reconcile",
+    label: "Google Calendar sync into meetings",
+    description:
+      "Every 15 minutes, and when a meeting opens, DALI reads each Google-backed meeting from Google Calendar and updates its time, cancelled and moved occurrences, title and guests to match. Only the whole-lab setting counts, because background jobs act for everyone. Turning it off stops new changes; the write log keeps the before and after of each one. Ships off.",
+  },
+  {
     key: "release-notes",
     label: "Release notes",
     description:
@@ -178,6 +184,18 @@ export const FEATURE_FLAGS = [
     label: "Alumni onboarding on sign-in",
     description:
       "Alumni who have not finished onboarding land on the onboarding start screen, or the step they saved, right after signing in, with their requested page kept for Finish later. Ships off.",
+  },
+  {
+    key: "accept-after-cycle",
+    label: "Accept after the cycle",
+    description:
+      "Core can add an applicant to a Students cycle that is under review or completed and accept them: their answers to the cycle's own application form are saved and they get the Accepted email with their DALI account. Ships off.",
+  },
+  {
+    key: "meeting-notes-simple-filing",
+    label: "Simple meeting note filing",
+    description:
+      "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

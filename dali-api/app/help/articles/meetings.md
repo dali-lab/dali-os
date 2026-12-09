@@ -51,9 +51,22 @@ Only invited people, the organizer, Core and members of the meeting's project ca
 
 Only the organizer and Core can edit or cancel a meeting.
 
-- **Edit**: on the meeting page click **Edit event**. You can change the title, guests, time, location and description, then **Save changes**. On a repeating meeting, an edit from this form applies to the whole series.
-- **Cancel**: open the event on the calendar and click **Delete**, or use **Event options**, then **Cancel event**, on the [Attendance](/attendance) page. Guests are told and it can't be undone. For a repeating meeting you choose how much to cancel.
+- **Edit**: on the meeting page click **Edit event**. You can change the title, guests, time, location and description, then **Save changes**. On a repeating meeting, an edit from this form applies to the whole series. When a meeting has notes, changing the guests asks you to confirm, and says who can open the notes afterwards.
+- **Cancel**: open the event on the calendar and click **Delete**, or use **Event options**, then **Cancel event**, on the [Attendance](/attendance) page. Guests are told and it can't be undone. For a repeating meeting you choose how much to cancel. On the Attendance page, **Cancel event** on a repeating meeting cancels only that date. Notes already taken stay where they are, open to the same people, and the note shows that the meeting was cancelled.
 - A Google event that was only **Track in DALI OS** can be untracked with **Stop tracking**. The Google event stays.
+
+## Repeat a meeting
+
+Set **Repeat** to **Daily**, **Weekly** or **Monthly** and **Ends** is filled in as **End of term**, using the term the first meeting falls in. If the first meeting is in a break, it uses the next term. The form says how many meetings that makes and when the last one is, and how many fall in the break. You can change **Ends** to **On a date**, **After a number of meetings** or **Never**. **Never** keeps the meeting going through breaks. Yearly meetings start with **Never**.
+
+## End a repeating meeting
+
+When a series with no end date is still going after the term it started in has ended, the organizer and Core see a notice when they open the meeting from the calendar. Everyone else just sees the repeat line, such as "Weekly on Thursday · no end date".
+
+- **End series**: choose **After the last meeting of** the term, **After today**, or **On a date**, then click **End series**. Later meetings come off the calendar for every guest, in Google Calendar too.
+- **Keep it going**: hides the notice until the end of the next term.
+
+Meetings that already happened keep their notes, recordings and attendance. If you pick an end before a meeting that has notes, a recording or marked attendance, the series ends after the latest of those meetings instead, and the choice tells you which one.
 
 ## Check in
 

@@ -9,6 +9,8 @@ import { updateFormFields } from "~/forms/lib/form-page.server";
 import { createFormVersion } from "~/forms/lib/form-version.server";
 import { sendFormReminder } from "~/forms/lib/form-tracker.server";
 import { ensureStaffingCycle } from "./staffing-cycle";
+import { loadTermIntents } from "./bid-intent.server";
+import { isIntentFilter, matchesIntentFilter } from "./bid-intent";
 import { isSlot, SLOTS, type Slot } from "./form-slots";
 import {
   bindingState,
@@ -232,6 +234,40 @@ export async function reopenTermForm(args: {
   return publishForTerm(found.binding, args.window ?? {}, args.now ?? new Date(), args.actorId, "reopen");
 }
 
+const MAX_OTHER_BID_FORMS = 10;
+
+/** Other forms whose responses also count as a bid for this term. Each must be
+ *  a form no term is bound to, so its responses aren't counted twice. */
+export async function setOtherBidForms(args: {
+  actorId: string;
+  termId: string;
+  formIds: string[];
+}): Promise<Result<{ otherBidFormIds: string[] }>> {
+  const denied = await guard(args.actorId);
+  if (denied) return denied;
+  const binding = await findBinding("project-bids", args.termId);
+  if (!binding) return fail("That term has no project bids form.", 404);
+  const formIds = [...new Set(args.formIds.filter(Boolean))];
+  if (formIds.length > MAX_OTHER_BID_FORMS) return fail(`Pick at most ${MAX_OTHER_BID_FORMS} forms.`);
+  if (formIds.includes(binding.formId)) return fail("That's already this term's bid form.");
+  if (formIds.length > 0) {
+    const [forms, bound] = await Promise.all([
+      prisma.form.findMany({ where: { id: { in: formIds } }, select: { id: true } }),
+      prisma.staffingCycleFormBinding.findFirst({
+        where: { formId: { in: formIds } },
+        select: { form: { select: { name: true } } },
+      }),
+    ]);
+    if (forms.length !== formIds.length) return fail("One of those forms doesn't exist.", 404);
+    if (bound) return fail(`${bound.form.name} is already a term form, so its responses count there.`);
+  }
+  await prisma.staffingCycleFormBinding.update({
+    where: { id: binding.id },
+    data: { otherBidFormIds: formIds },
+  });
+  return { ok: true, otherBidFormIds: formIds };
+}
+
 /** Level up triage: the request leaves Needs Core and the member isn't told. */
 export async function dismissLevelUpRequest(args: {
   actorId: string;
@@ -271,7 +307,7 @@ function windowFrom(form: FormData): TermFormWindow {
   };
 }
 
-/** One action for every Term forms route. Intents: open, close, reopen, dismiss, remind. */
+/** One action for every Term forms route. Intents: open, close, reopen, dismiss, remind, other-bid-forms. */
 export async function handleTermFormsAction(request: Request): Promise<Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
@@ -305,15 +341,25 @@ export async function handleTermFormsAction(request: Request): Promise<Response>
   if (intent === "dismiss") {
     return respond(await dismissLevelUpRequest({ actorId, submissionId: String(form.get("submissionId") ?? "") }));
   }
+  if (intent === "other-bid-forms") {
+    return respond(await setOtherBidForms({ actorId, termId, formIds: form.getAll("formId").map(String) }));
+  }
   if (intent === "remind") {
     if (!isSlot(slot)) return Response.json({ error: "Unknown form." }, { status: 400 });
     const binding = await findBinding(slot, termId);
     if (!binding) return Response.json({ error: "That term has no form." }, { status: 404 });
+    const group = form.get("intentGroup");
+    let include: ((userId: string) => boolean) | undefined;
+    if (slot === "project-bids" && isIntentFilter(group) && group !== "all") {
+      const intents = await loadTermIntents(binding.term.id);
+      include = (userId) => matchesIntentFilter(intents.get(userId) ?? "none", group);
+    }
     const result = await sendFormReminder({
       formId: binding.formId,
       actorId,
       message: String(form.get("message") ?? ""),
       request,
+      include,
     });
     return "error" in result
       ? Response.json({ error: result.error }, { status: result.status })

@@ -4,6 +4,7 @@ import {
   PAGE_ACCESS_SELECT,
   type PageShape,
 } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { moveIntoNotebook } from "~/lib/pages.server";
 
 export class NotebookError extends Error {
@@ -42,6 +43,15 @@ export async function loadEditableNotebook(notebookId: string, actorId: string, 
   return notebook;
 }
 
+/** A live notebook a meeting may point at: the actor could share it themselves, so the meeting's grants hand out nothing they could not. */
+export async function loadShareableNotebook(notebookId: string, actorId: string, request?: Request) {
+  const notebook = await loadEditableNotebook(notebookId, actorId, request);
+  if (!(await canManageSharing(notebook, actorId))) {
+    throw new NotebookError("You can't share this notebook, so a meeting can't point at it", 403);
+  }
+  return notebook;
+}
+
 export async function canManageNotebook(
   userId: string,
   notebook: { id: string; createdById?: string | null } & PageShape,
@@ -77,6 +87,7 @@ export async function addToNotebook(pageId: string, notebookId: string, actorId:
     select: {
       ...PAGE_ACCESS_SELECT,
       kind: true,
+      meetingNoteId: true,
       projectAsOverview: { select: { id: true } },
       projectAsPRD: { select: { id: true } },
     },
@@ -93,5 +104,9 @@ export async function addToNotebook(pageId: string, notebookId: string, actorId:
     throw new NotebookError("Course documents can't be added to a notebook", 400);
   }
   if (page.id === notebook.id) throw new NotebookError("A notebook can't be added to itself", 400);
+  const leavesSpace = page.workspaceType !== notebook.workspaceType || page.workspaceId !== notebook.workspaceId;
+  if (page.meetingNoteId && leavesSpace && !(await canManageSharing(notebook, actorId))) {
+    throw new NotebookError("You can't share that notebook, so a meeting note can't move into it from another space", 403);
+  }
   await moveIntoNotebook(pageId, notebookId, undefined, actorId);
 }

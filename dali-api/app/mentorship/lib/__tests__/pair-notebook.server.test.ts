@@ -22,6 +22,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/pages.server", () => ({ ensureMeetingNotebook: vi.fn(), createNotebookTab: vi.fn() }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
+  ensureSubfolder: vi.fn(),
   singletonSlot: vi.fn((processType: string, folderType: string) => ({ processType, folderType })),
 }));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
@@ -30,7 +31,7 @@ vi.mock("~/collab/write", () => ({ replaceCollabDocContent: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
 import { createNotebookTab, ensureMeetingNotebook } from "~/lib/pages.server";
-import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
+import { ensureSubfolder, resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
 import { replaceCollabDocContent } from "~/collab/write";
 import {
   archiveMentorNotePage,
@@ -62,6 +63,7 @@ beforeEach(() => {
   m.term.findUnique.mockResolvedValue({ code: "26F" });
   m.groupDefinition.findUnique.mockResolvedValue({ id: "g_core" });
   vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "root_m", viaReceiver: false });
+  vi.mocked(ensureSubfolder).mockResolvedValue("term_folder");
   vi.mocked(ensureMeetingNotebook).mockResolvedValue({ id: "nb1" });
   vi.mocked(createNotebookTab).mockResolvedValue({ id: "tab1" });
   m.pageShare.upsert.mockResolvedValue({});
@@ -97,8 +99,8 @@ describe("ensurePairNotebook", () => {
     expect(m.pageShare.upsert).not.toHaveBeenCalled();
   });
 
-  it("creates a restricted Lab notebook under the mentor-notebooks folder, keyed and titled by the pair", async () => {
-    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "f_26f", viaReceiver: true });
+  it("creates a restricted Lab notebook under the term folder, keyed and titled by the pair", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "f_recv", viaReceiver: true });
 
     await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
 
@@ -112,15 +114,51 @@ describe("ensurePairNotebook", () => {
       createdById: "u_core",
       workspaceType: "Lab",
       workspaceId: null,
-      parentPageId: "f_26f",
+      parentPageId: "term_folder",
       restricted: true,
     });
   });
 
-  it("files into the Mentorship root when no receiver folder is marked", async () => {
+  it("makes the term subfolder under the receiver, named by the pair's term code", async () => {
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: "f_recv", viaReceiver: true });
+
     await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
 
+    expect(ensureSubfolder).toHaveBeenCalledWith("f_recv", "26F", "u_core");
+  });
+
+  it("makes the term subfolder under the Mentorship root when no receiver folder is marked", async () => {
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(ensureSubfolder).toHaveBeenCalledWith("root_m", "26F", "u_core");
+  });
+
+  it("files at the filing folder itself when the term row is gone or there is no folder", async () => {
+    m.term.findUnique.mockResolvedValue(null);
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
     expect(vi.mocked(ensureMeetingNotebook).mock.calls[0][0]).toMatchObject({ parentPageId: "root_m" });
+
+    m.term.findUnique.mockResolvedValue({ code: "26F" });
+    vi.mocked(resolveFilingFolder).mockResolvedValue({ folderId: null, viaReceiver: false });
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+    expect(vi.mocked(ensureMeetingNotebook).mock.calls[1][0]).toMatchObject({ parentPageId: null });
+    expect(ensureSubfolder).not.toHaveBeenCalled();
+  });
+
+  it("leaves the notebook's access unchanged: still restricted with the same shares", async () => {
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(vi.mocked(ensureMeetingNotebook).mock.calls[0][0]).toMatchObject({ restricted: true });
+    expect(m.pageShare.upsert).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes no folder when the notebook already exists", async () => {
+    m.page.findUnique.mockResolvedValue({ id: "nb_old", archivedAt: null });
+
+    await ensurePairNotebook({ ...PAIR, actorId: "u_core" });
+
+    expect(ensureSubfolder).not.toHaveBeenCalled();
+    expect(resolveFilingFolder).not.toHaveBeenCalled();
   });
 
   it("starts a fresh notebook when the old one for the key is in the trash", async () => {

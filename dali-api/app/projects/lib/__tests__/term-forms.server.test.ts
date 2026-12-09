@@ -44,6 +44,7 @@ function binding(o: {
   closedAt?: Date | null;
   expected?: string[];
   mapping?: unknown;
+  others?: string[];
 }) {
   return {
     id: o.id,
@@ -55,6 +56,7 @@ function binding(o: {
     openedAt: o.openedAt ?? null,
     closedAt: o.closedAt ?? null,
     expectedUserIds: o.expected ?? [],
+    otherBidFormIds: o.others ?? [],
     columnMapping: o.mapping ?? null,
     staffingCycle: { term: o.term },
     form: {
@@ -68,7 +70,11 @@ function binding(o: {
   };
 }
 
-function setup(bindings: ReturnType<typeof binding>[], opts: { next?: typeof T27W | null; subs?: unknown[]; roster?: string[] } = {}) {
+function setup(
+  bindings: ReturnType<typeof binding>[],
+  opts: { next?: typeof T27W | null; subs?: unknown[]; roster?: string[]; intents?: { userId: string; status: string }[] } = {},
+) {
+  db.intentToWork.findMany.mockResolvedValue(opts.intents ?? []);
   db.staffingCycleFormBinding.findMany.mockResolvedValue(bindings);
   db.term.findUnique.mockImplementation(async ({ where }: any) =>
     [T26F, T27W, T27S].find((t) => t.id === where.id) ?? null,
@@ -196,6 +202,26 @@ describe("open state", () => {
     expect(row(rows, "intent-to-work")).toMatchObject({ term: { code: "27W" }, collecting: true });
   });
 
+  it("stays open and collecting after its form is edited past the bound version", async () => {
+    setup([
+      binding({ id: "b27w", slot: "project-bids", term: T27W, formId: "main27w", versionId: "v1", latest: "v5", published: true, closesAt: new Date("2026-12-13"), updatedAt: "2026-12-03" }),
+      binding({ id: "b26f", slot: "project-bids", term: T26F, formId: "main26f", versionId: "w1", latest: "w1", updatedAt: "2026-08-21" }),
+    ]);
+    const now = new Date("2026-12-08");
+    const page = await loadTermFormPage("project-bids", "t27w", now);
+    expect(page!.row).toMatchObject({ state: "open", collecting: true });
+    expect((await listOpenSlotForms(now)).map((f) => f.slot)).toContain("project-bids");
+  });
+
+  it("when an edited form is bound to two terms, the later term collects", async () => {
+    setup([
+      binding({ id: "old", slot: "intent-to-work", term: T26F, formId: "f", versionId: "v1", latest: "v3", published: true, updatedAt: "2026-11-30" }),
+      binding({ id: "new", slot: "intent-to-work", term: T27W, formId: "f", versionId: "v2", latest: "v3", published: true, updatedAt: "2026-10-01" }),
+    ]);
+    const page = await loadTermFormPage("intent-to-work", "t27w", new Date("2026-12-04"));
+    expect(page!.row).toMatchObject({ state: "open", collecting: true });
+  });
+
   it("carries the per-term dates from the binding", async () => {
     setup([
       binding({ id: "b", slot: "project-bids", term: T27W, openedAt: new Date("2026-12-02"), closedAt: new Date("2026-12-13"), closesAt: new Date("2026-12-13") }),
@@ -256,6 +282,90 @@ describe("expected roster", () => {
     const r = row(await loadTermFormsOverview(new Date("2026-12-04")), "level-up");
     expect(r.counts).toMatchObject({ expected: null, missing: null });
     expect(db.user.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("project bids against intent", () => {
+  const bidSubs = (bound: string[], other: string[]) =>
+    db.formSubmission.findMany.mockImplementation(async ({ where }: any) => {
+      if (where.OR) {
+        const otherClause = where.OR.find((c: any) => c.formId);
+        return [...bound, ...(otherClause ? other : [])].map((userId) => ({ userId }));
+      }
+      return bound.map((userId) => ({ userId, reviewedAt: null }));
+    });
+
+  it("expects the roster plus anyone who said yes or unsure, and counts bids on other bid forms", async () => {
+    setup([binding({ id: "b", slot: "project-bids", term: T27W, published: true, others: ["engs"] })], {
+      roster: ["ada", "grace"],
+      intents: [
+        { userId: "ada", status: "Returning" },
+        { userId: "core-kim", status: "Returning" },
+        { userId: "lin", status: "Unsure" },
+        { userId: "off-ola", status: "Off" },
+        { userId: "eng-eve", status: "Returning" },
+      ],
+    });
+    bidSubs(["grace"], ["eng-eve"]);
+    const r = row(await loadTermFormsOverview(new Date("2026-12-04")), "project-bids");
+    expect(r.counts?.responded).toBe(1);
+    expect(r.counts?.expected).toBe(5);
+    expect([...r.counts!.missingUserIds].sort()).toEqual(["ada", "core-kim", "lin"]);
+    expect(db.intentToWork.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { termId: "t27w" } }));
+  });
+
+  it("only counts other-form responses that no term claimed, and asks for none without other forms", async () => {
+    setup([binding({ id: "b", slot: "project-bids", term: T27W, published: true, others: ["engs"] })], { roster: ["ada"] });
+    bidSubs([], []);
+    await loadTermFormsOverview(new Date("2026-12-04"));
+    expect(db.formSubmission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          userId: { not: null },
+          OR: [{ staffingCycleId: "cyc-t27w", slot: "project-bids" }, { formId: { in: ["engs"] }, staffingCycleId: null }],
+        },
+      }),
+    );
+
+    vi.clearAllMocks();
+    setup([binding({ id: "b", slot: "project-bids", term: T27W, published: true })], { roster: ["ada"] });
+    bidSubs([], []);
+    await loadTermFormsOverview(new Date("2026-12-04"));
+    expect(db.formSubmission.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: { not: null }, OR: [{ staffingCycleId: "cyc-t27w", slot: "project-bids" }] } }),
+    );
+  });
+
+  it("uses intent alone for a term closed before roster snapshots existed", async () => {
+    setup([binding({ id: "b", slot: "project-bids", term: T27W })], {
+      intents: [{ userId: "ada", status: "Returning" }, { userId: "grace", status: "Returning" }],
+    });
+    bidSubs(["ada"], []);
+    const r = row(await loadTermFormsOverview(new Date("2026-12-14")), "project-bids");
+    expect(r.counts).toMatchObject({ expected: 2, missing: 1, missingUserIds: ["grace"] });
+  });
+
+  it("the latest intent wins when a term was asked about in more than one cycle", async () => {
+    setup([binding({ id: "b", slot: "project-bids", term: T27W, published: true })], {
+      intents: [{ userId: "ada", status: "Returning" }, { userId: "ada", status: "Off" }],
+    });
+    bidSubs([], []);
+    const r = row(await loadTermFormsOverview(new Date("2026-12-04")), "project-bids");
+    expect(r.counts).toMatchObject({ expected: 0, missingUserIds: [] });
+    expect(db.intentToWork.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ updatedAt: "asc" }, { id: "asc" }] }),
+    );
+  });
+
+  it("the reminder roster treats other-form bidders as responded", async () => {
+    setup([binding({ id: "b", slot: "project-bids", term: T27W, formId: "main", published: true, others: ["engs"] })], {
+      roster: ["ada"],
+      intents: [{ userId: "eng-eve", status: "Returning" }],
+    });
+    bidSubs([], ["eng-eve"]);
+    const roster = await resolveFormRoster("main");
+    expect(roster).toMatchObject({ slot: "project-bids", userIds: ["ada", "eng-eve"] });
+    expect([...roster!.respondedIds]).toEqual(["eng-eve"]);
   });
 });
 

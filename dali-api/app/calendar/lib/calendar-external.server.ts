@@ -1,10 +1,14 @@
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
+import { endNoticeFor, repeatLine } from "~/calendar/lib/series-end";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
 import { isLabMember } from "~/lib/roles";
 import type { ScopeType } from "~/generated/prisma/client";
 import { type CalendarEvent, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
+import { type AttendeePeople, emailKey } from "~/calendar/lib/attendee-people.server";
 import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
-import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForEvent, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { googleInstanceOriginalStart, googleSeriesBase, googleSeriesBaseUID, matchMeetingForInstance, noteForOccurrence, resolveOccurrence } from "~/calendar/lib/meeting-occurrences";
+import { trackedBlockedMessages, trackedPassThroughEnabled } from "~/calendar/lib/tracked-edit.server";
 import type { EventAttendeeDTO, EventLinkDTO, EventMeetingDTO, RsvpStatus } from "~/calendar/lib/types";
 
 // Google's responseStatus vocabulary → the labels the detail popover shows,
@@ -23,14 +27,20 @@ export const GOOGLE_RSVP_LABEL: Record<
 // Shared external-event → DTO mappers (both the busy read and the full
 // calendar-crud read produce the same attendee/link shapes).
 export function externalAttendees(
-  atts: { name: string; responseStatus: "accepted" | "declined" | "tentative" | "needsAction"; organizer?: boolean; optional?: boolean }[] | undefined,
+  atts: { name: string; email?: string; responseStatus: "accepted" | "declined" | "tentative" | "needsAction"; organizer?: boolean; optional?: boolean }[] | undefined,
+  people?: AttendeePeople,
 ): EventAttendeeDTO[] | undefined {
-  return atts?.map((a) => ({
-    name: a.name,
-    status: GOOGLE_RSVP_LABEL[a.responseStatus],
-    organizer: a.organizer,
-    optional: a.optional,
-  }));
+  return atts?.map((a) => {
+    const member = a.email ? people?.get(emailKey(a.email)) : undefined;
+    return {
+      name: member?.name ?? a.name,
+      status: GOOGLE_RSVP_LABEL[a.responseStatus],
+      organizer: a.organizer,
+      optional: a.optional,
+      ...(a.email ? { email: a.email } : {}),
+      ...(member ? { photoUrl: member.photoUrl } : {}),
+    };
+  });
 }
 export function externalLinks(meetingUrl?: string, htmlLink?: string): EventLinkDTO[] {
   return [
@@ -137,22 +147,26 @@ export async function meetingsForExternalEvents(
     },
     select: {
       id: true,
+      continuesFromId: true,
       organizerId: true,
       externalEventId: true,
       iCalUID: true,
       googleEventOrigin: true,
+      organizerCalendarId: true,
+      googleOrganizerEmail: true,
       isCoreMeeting: true,
       meetingType: true,
-      notebookId: true,
+      notebook: { select: { archivedAt: true } },
       participantUserIds: true,
       selectedAt: true,
       createdAt: true,
       durationMinutes: true,
       recurrenceRule: true,
+      endNoticeSnoozedUntil: true,
       exceptions: {
         select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
       },
-      notePages: { select: { id: true, meetingOccurrenceStart: true } },
+      notePages: { where: { archivedAt: null }, select: { id: true, meetingOccurrenceStart: true } },
       whiteboardPage: { select: { id: true } },
       timeEntries: { where: { userId }, select: { occurrenceStart: true } },
       bookings: {
@@ -204,11 +218,16 @@ export async function meetingsForExternalEvents(
   // recurring meeting resolves through its master (or, detached, its stable
   // iCalUID) — then down to its own occurrence.
   const byEventId = new Map<string, EventMeetingDTO>();
+  const trackedMeetings = meetings.filter((m) => m.googleEventOrigin === "Tracked");
+  const trackedMessages = trackedMeetings.length > 0 ? await trackedBlockedMessages(trackedMeetings) : new Map<string, string>();
+  const passThrough = trackedMeetings.length > 0 && (await trackedPassThroughEnabled());
+  const terms = meetings.some((m) => m.recurrenceRule) ? await repeatTermOptions() : [];
+  const now = new Date();
   for (const e of events) {
     if (!e.eventId) continue;
-    const m = matchMeetingForEvent(e, byICalUID, byExternalId);
-    if (!m) continue;
     const at = googleInstanceOriginalStart(e.eventId, e.recurringEventId) ?? new Date(e.startIso);
+    const m = matchMeetingForInstance(e, at, byICalUID, byExternalId, meetings);
+    if (!m) continue;
     const occurrence = resolveOccurrence(m, m.exceptions, at);
     const key = occurrence.originalStart.getTime();
     const isOrganizer = m.organizerId === userId;
@@ -221,14 +240,26 @@ export async function meetingsForExternalEvents(
       guestEmail: b.guestEmail,
       note: b.note,
     }));
+    const seriesStart = m.selectedAt ?? m.createdAt;
+    const endNotice = endNoticeFor({
+      recurrenceRule: m.recurrenceRule,
+      selectedAt: m.selectedAt,
+      snoozedUntil: m.endNoticeSnoozedUntil,
+      terms,
+      now,
+      canManage: isOrganizer || canMarkCoreMeeting,
+    });
     byEventId.set(e.eventId, {
       ...(bookings.length > 0 ? { bookings } : {}),
+      ...(m.recurrenceRule ? { repeatLine: repeatLine(m.recurrenceRule, seriesStart) } : {}),
+      ...(endNotice ? { endNotice: { termCode: endNotice.termCode, message: endNotice.message } } : {}),
       meetingId: m.id,
       occurrenceStart: occurrence.originalStart.toISOString(),
       notePageId: noteForOccurrence(m.notePages, occurrence.originalStart)?.id ?? null,
       whiteboardPageId: m.whiteboardPage?.id ?? null,
       hasType: m.meetingType != null,
       googleEventOrigin: m.googleEventOrigin,
+      ...(m.googleEventOrigin === "Tracked" ? { trackedEdit: { message: trackedMessages.get(m.id)!, passThrough } } : {}),
       onTimesheet: m.timeEntries.some((t) => t.occurrenceStart?.getTime() === key),
       isCoreMeeting: m.isCoreMeeting,
       canMarkCoreMeeting,
@@ -237,7 +268,7 @@ export async function meetingsForExternalEvents(
       // Once the meeting has notes, anyone in it opens the next occurrence's.
       canAddNote: isOrganizer || canMarkCoreMeeting,
       canOpenNote:
-        ((m.meetingType != null && m.notePages.length > 0) || !!m.notebookId) &&
+        ((m.meetingType != null && m.notePages.length > 0) || m.notebook?.archivedAt === null) &&
         (isOrganizer ||
           canMarkCoreMeeting ||
           m.participantUserIds.includes(userId) ||

@@ -7,7 +7,7 @@ import { prisma } from "~/lib/db.server";
 import { BadRequestError } from "~/lib/http-error";
 import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { confirmQuestFields, loadQuestState, markAlumniOnboarded } from "~/alumni/lib/alumni-game.server";
+import { confirmQuestFields, loadQuestState, markAlumniOnboarded, unconfirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { QUEST_FIELDS, filledCount } from "~/alumni/lib/quest";
 import { impersonationAllowsWrites, isImpersonating, requireAuth } from "~/lib/auth";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -26,7 +26,7 @@ import {
   type FormStep,
   type OnboardingStep,
 } from "~/alumni/lib/alumni-onboarding";
-import { openToPatch, type OpenToChoices } from "~/members/lib/open-to";
+import { onboardingOpenTo, openToPatch, type OpenToChoices } from "~/members/lib/open-to";
 import { loadRolesView, type RolesView } from "~/members/lib/legacy-roles.server";
 
 export async function advanceOnboardingStep(userId: string, step: FormStep) {
@@ -131,7 +131,7 @@ export type OnboardingData = {
   openTo: OpenToChoices;
   photoUrl: string | null;
   nameTag: { name: string; subtitle: string | null };
-  worthALook: { connect: { title: string; detail: string }; peers: { detail: string } };
+  worthALook: { connect: { title: string; detail: string }; peers: { detail: string; to: string } };
 };
 
 function toJob(row: {
@@ -155,36 +155,42 @@ function toJob(row: {
   };
 }
 
+function firstProjectOf(
+  rows: readonly { project: { id: string; name: string }; term: { sortKey: number } }[],
+): { id: string; name: string } | undefined {
+  return [...rows].sort((a, b) => a.term.sortKey - b.term.sortKey)[0]?.project;
+}
+
 async function worthALookFor(
   userId: string,
   city: string | null,
-  projectIds: string[],
-  firstProject: string | undefined,
+  firstProject: { id: string; name: string } | undefined,
 ): Promise<OnboardingData["worthALook"]> {
   const [nearby, peers] = await Promise.all([
     city
       ? prisma.user.count({ where: { ...LAB_MEMBER_WHERE, id: { not: userId }, currentLocationCity: city } })
       : Promise.resolve(0),
-    projectIds.length > 0
+    firstProject
       ? prisma.user.count({
           where: {
             ...LAB_MEMBER_WHERE,
             id: { not: userId },
-            projectAssignments: { some: { projectId: { in: projectIds } } },
+            projectAssignments: { some: { projectId: firstProject.id } },
           },
         })
       : Promise.resolve(0),
   ]);
   return {
     connect: {
-      title: city ? `Alumni in ${city}` : "Alumni near you",
-      detail: nearby > 0 ? `${nearby} nearby on Map` : "See who is around on Map",
+      title: city ? `Alumni in ${city}` : "Alumni on the Map",
+      detail: !city ? "See where DALI alumni live now" : nearby > 0 ? `${nearby} nearby on Map` : "See who is around on Map",
     },
     peers: {
       detail:
         peers > 0 && firstProject
-          ? `${pluralize(peers, "person", "people")} who also worked on ${firstProject}`
+          ? `${pluralize(peers, "person", "people")} who also worked on ${firstProject.name}`
           : "Find people who worked on the same projects",
+      to: firstProject ? `/community?project=${encodeURIComponent(firstProject.id)}` : "/community",
     },
   };
 }
@@ -197,9 +203,7 @@ export async function loadWorthALook(userId: string): Promise<OnboardingData["wo
       projectAssignments: { select: { project: { select: { id: true, name: true } }, term: { select: { id: true, sortKey: true } }, domain: { select: { id: true, displayName: true } } } },
     },
   });
-  const dali = summarizeDali(user.projectAssignments);
-  const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
-  return worthALookFor(userId, user.currentLocationCity, projectIds, dali.projectNames[0]);
+  return worthALookFor(userId, user.currentLocationCity, firstProjectOf(user.projectAssignments));
 }
 
 export async function loadOnboarding(userId: string): Promise<OnboardingData> {
@@ -247,13 +251,12 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
   });
 
   const dali = summarizeDali(user.projectAssignments);
-  const projectIds = [...new Set(user.projectAssignments.map((a) => a.project.id))];
   const city = user.currentLocationCity;
 
   const [photoUrl, roles, worthALook] = await Promise.all([
     resolvePhotoUrl(user.photoUrl),
     loadRolesView(userId),
-    worthALookFor(userId, city, projectIds, dali.projectNames[0]),
+    worthALookFor(userId, city, firstProjectOf(user.projectAssignments)),
   ]);
 
   const fullName = `${user.firstName} ${user.lastName}`.trim();
@@ -292,12 +295,7 @@ export async function loadOnboarding(userId: string): Promise<OnboardingData> {
     funFact: user.funFact ?? "",
     outsideOfWork: user.outsideOfWork ?? "",
     askMeAbout: user.askMeAbout,
-    openTo: {
-      coffeeChats: user.openToCoffeeChats,
-      resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
-      mentoring: user.openToMentoring,
-      speaking: user.openToSpeaking,
-    },
+    openTo: onboardingOpenTo(user),
     photoUrl,
     nameTag: {
       name: classTag(fullName, user.classYear),
@@ -340,11 +338,14 @@ export async function saveAbout(
     personalSite?: string;
     birthday?: string;
     dietaryRestrictions?: string;
+    dietaryNone?: boolean;
   },
 ) {
+  const { dietaryNone, ...fields } = about;
   const linkedinUrl = about.linkedinUrl === undefined ? undefined : normalizeLinkedinUrl(about.linkedinUrl);
   if (linkedinUrl === null) throw new BadRequestError(LINKEDIN_SHAPE_HINT);
-  await updateProfileFields(userId, { ...about, linkedinUrl }, { allowNetId: false });
+  await updateProfileFields(userId, { ...fields, linkedinUrl }, { allowNetId: false });
+  const dietChosen = dietaryNone === true || (fields.dietaryRestrictions ?? "").trim() !== "";
   await confirmQuestFields(userId, [
     "funFact",
     "outsideOfWork",
@@ -352,8 +353,9 @@ export async function saveAbout(
     "linkedinUrl",
     "personalSite",
     "birthday",
-    "dietaryRestrictions",
+    ...(dietChosen ? ["dietaryRestrictions"] : []),
   ]);
+  if (!dietChosen && fields.dietaryRestrictions !== undefined) await unconfirmQuestFields(userId, ["dietaryRestrictions"]);
 }
 
 export async function saveStudy(

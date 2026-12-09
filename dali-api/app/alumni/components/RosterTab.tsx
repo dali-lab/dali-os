@@ -11,6 +11,7 @@ import { SortableTh } from "~/components/ui/SortableTh";
 import { Select } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { useRowSelection } from "~/hooks/useRowSelection";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { cn } from "~/lib/cn";
 import { BarButton, BulkBarShell } from "~/projects/progress/list/bulk-bar-parts";
@@ -67,7 +68,6 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
   const [yearParam, setYearParam] = useSearchParamState("year");
   const [sort, setSort] = useState<RosterSort>(DEFAULT_ROSTER_SORT);
   const [columns, setColumns] = useState<Record<RosterColumn, boolean>>({ stage: true, contact: true, invite: true, lastSignIn: true });
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [inviting, setInviting] = useState<string[] | null>(null);
   const outreach = useOutreachOptional();
   const [adding, setAdding] = useState<string[] | null>(null);
@@ -81,13 +81,12 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
     () => sortRosterRows(filterRosterRows(rows, { stage, classYear, query }), sort),
     [rows, stage, classYear, query, sort],
   );
+  const shownIds = useMemo(() => shown.map((r) => r.id), [shown]);
+  const { selected, allSelected, clear, toggleAll, onRowChange } = useRowSelection(shownIds);
   const selectedRows = useMemo(() => shown.filter((r) => selected.has(r.id)), [shown, selected]);
   const plan = useMemo(() => planSelection(selectedRows), [selectedRows]);
   const shownPlan = useMemo(() => planSelection(shown), [shown]);
   const visibleColumns = ROSTER_COLUMNS.filter((c) => columns[c]);
-  const allSelected = shown.length > 0 && selectedRows.length === shown.length;
-
-  const clear = () => setSelected(new Set());
   const refresh = () => revalidator.revalidate();
 
   async function sendNewLinks() {
@@ -209,7 +208,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                   aria-label="Select all alumni"
                   checked={allSelected}
                   disabled={shown.length === 0}
-                  onChange={() => setSelected(allSelected ? new Set() : new Set(shown.map((r) => r.id)))}
+                  onChange={toggleAll}
                 />
               </th>
               <SortableTh className={TH} label="Name" sortKey="name" sort={sort} onSort={(k) => setSort((c) => nextRosterSort(c, k))} />
@@ -250,13 +249,7 @@ export function RosterTab({ rows }: { rows: RosterRow[] }) {
                     tone="os"
                     aria-label={`Select ${r.name}`}
                     checked={selected.has(r.id)}
-                    onChange={() =>
-                      setSelected((prev) => {
-                        const next = new Set(prev);
-                        if (!next.delete(r.id)) next.add(r.id);
-                        return next;
-                      })
-                    }
+                    onChange={onRowChange(r.id)}
                   />
                 </td>
                 <td className={TD}>

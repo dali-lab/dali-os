@@ -14,6 +14,7 @@ vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   currentTerm: vi.fn(),
 }));
+vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(async () => []) }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   getValidAccessTokenForLink: vi.fn(),
   listCalendarsForLink: vi.fn(),

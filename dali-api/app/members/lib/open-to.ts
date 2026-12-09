@@ -39,3 +39,37 @@ export function openToPatch(choices: OpenToChoices) {
     speaking: choices.speaking,
   };
 }
+
+export const NOTHING_OPEN: OpenToChoices = { coffeeChats: false, resumeReviews: false, mentoring: false, speaking: false };
+
+export function onboardingOpenTo(
+  user: {
+    openToCoffeeChats: boolean;
+    openToResumeReviews: boolean;
+    openToPortfolioReviews: boolean;
+    openToMentoring: boolean;
+    openToSpeaking: boolean;
+    alumniConfirmedFields: readonly string[];
+  },
+): OpenToChoices {
+  if (!user.alumniConfirmedFields.includes("openTo")) return NOTHING_OPEN;
+  return {
+    coffeeChats: user.openToCoffeeChats,
+    resumeReviews: user.openToResumeReviews || user.openToPortfolioReviews,
+    mentoring: user.openToMentoring,
+    speaking: user.openToSpeaking,
+  };
+}
+
+export function openToLine(choices: OpenToChoices): string | null {
+  const nouns: Record<keyof OpenToChoices, string> = {
+    coffeeChats: "coffee chats",
+    resumeReviews: "resume reviews",
+    mentoring: "mentoring",
+    speaking: "talks at lab events",
+  };
+  const on = OPEN_TO_CHOICES.filter((c) => choices[c.key]).map((c) => nouns[c.key]);
+  if (on.length === 0) return null;
+  const joined = on.length === 1 ? on[0] : `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}`;
+  return joined.charAt(0).toUpperCase() + joined.slice(1);
+}

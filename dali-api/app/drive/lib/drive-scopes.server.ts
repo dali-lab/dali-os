@@ -81,6 +81,12 @@ function subtreeIds(items: DriveItem[], rootId: string): Set<string> {
  *  inside an unscoped Lab folder: it's carved out of the Lab space and lands in
  *  Core with a parent Core doesn't hold, vanishing from the Drive entirely.
  *  Lifting those to the space's top level keeps them reachable. Pure. */
+export function latestUpdate(items: Array<{ updatedAt: Date | string }>): Date {
+  let latest = 0;
+  for (const item of items) latest = Math.max(latest, new Date(item.updatedAt).getTime() || 0);
+  return new Date(latest);
+}
+
 export function liftOrphans(items: DriveItem[]): DriveItem[] {
   const present = new Set(items.map((it) => it.id));
   return items.map((it) =>
@@ -383,6 +389,7 @@ async function loadScopes(
   ): DriveItem[] => {
     const out: DriveItem[] = [];
     for (const id of ids) {
+      const contents = pool.get(id) ?? [];
       out.push({
         type: "folder",
         id,
@@ -390,12 +397,12 @@ async function loadScopes(
         parentFolderId: null,
         system: true,
         can: { ...NO_CAN, edit: editable.get(id) ?? false },
-        updatedAt: new Date(0),
+        updatedAt: latestUpdate(contents),
         sizeBytes: null,
         favorited: false,
         linkedProcess: null,
       } as DriveItem);
-      for (const item of pool.get(id) ?? []) {
+      for (const item of contents) {
         out.push(item.parentFolderId === null ? { ...item, parentFolderId: id } : item);
       }
     }

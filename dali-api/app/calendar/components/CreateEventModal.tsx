@@ -1,3 +1,4 @@
+import { noteFacesOfUsers } from "~/calendar/lib/note-suggest-input";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { AlignLeft, CalendarDays, Clock, MapPin, Repeat, UsersRound, X } from "lucide-react";
@@ -243,6 +244,8 @@ export function CreateEventModal({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resolvedParticipantIds.join("\0"), data.groups, data.mentorPairs, data.currentUserId, selectedGroupIds.join("\0"), scopeGroupId],
   );
+
+  const noteFaces = useMemo(() => noteFacesOfUsers(data.users), [data.users]);
 
   // Send the invite from a specific calendar, not just an account — the same
   // sub-calendars the event destination offers. Starts on the event default
@@ -790,13 +793,12 @@ export function CreateEventModal({
                   startIso={startIso}
                   endIso={endIso}
                   recurrenceRule={repeatSpecToRRule(repeat, repeatAnchorLocal)}
-                  variant="quiet"
+                  variant="field"
                 />
               </FieldRow>
 
               <FieldRow icon={AlignLeft}>
                 <TextArea
-                  variant="quiet"
                   id="cem-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
@@ -812,6 +814,7 @@ export function CreateEventModal({
                     value={repeat}
                     onChange={setRepeat}
                     anchorLocal={repeatAnchorLocal}
+                    terms={data.repeatTerms}
                     labelClassName="sr-only"
                     fieldClassName={`${quietFieldClass} inline-flex items-center justify-between gap-1`}
                   />
@@ -928,6 +931,7 @@ export function CreateEventModal({
                 value={repeat}
                 onChange={setRepeat}
                 anchorLocal={selectedStartLocal}
+                terms={data.repeatTerms}
                 labelClassName={labelClass}
                 fieldClassName={fieldClass}
               />
@@ -1009,6 +1013,8 @@ export function CreateEventModal({
                       labelClass={labelClass}
                       meetingTitle={title}
                       suggest={filingSuggestions}
+                      people={noteFaces}
+                      guestCount={allGuestEmails.length}
                     />
                   )}
                   {timesheetSection}

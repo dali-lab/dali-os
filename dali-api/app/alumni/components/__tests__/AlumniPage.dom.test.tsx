@@ -167,6 +167,18 @@ describe("Alumni page", () => {
     expect(bar.textContent).toContain("1 row not eligible for a send");
   });
 
+  it("selects a range with shift-click and every shown row with Cmd+A", async () => {
+    await render();
+    const box = (name: string) => container.querySelector<HTMLInputElement>(`tbody input[aria-label="Select ${name}"]`)!;
+    await click(box("Ada"));
+    await act(async () => box("Edsger").dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })));
+    const bar = () => container.querySelector("[data-testid=roster-bulk-bar]");
+    expect(bar()!.textContent).toContain("3 selected");
+    expect(box("Grace").checked).toBe(false);
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true, cancelable: true })));
+    expect(bar()!.textContent).toContain("4 selected");
+  });
+
   it("sends new links for the rows that need one", async () => {
     await render();
     const boxes = [...container.querySelectorAll<HTMLInputElement>("tbody input[type=checkbox]")];

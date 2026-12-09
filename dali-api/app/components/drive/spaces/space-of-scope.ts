@@ -12,7 +12,7 @@ function workspaceOf(scope: ScopeLike, folderId: string | null) {
   return id && node ? { id, name: node.title, iconEmoji: node.iconEmoji } : null;
 }
 
-const GROUP_LABELS: Record<string, string> = { projects: "Your projects", "projects-all": "All projects", education: "Courses" };
+const GROUP_LABELS: Record<string, string> = { projects: "Your projects", "projects-all": "All projects", education: "All courses" };
 
 /** What the space page header shows for the drive and folder in the URL. */
 export function describeSpace(scope: ScopeLike | null, folderId: string | null): HeaderSpace | null {
@@ -39,7 +39,7 @@ export function activeSpaceFor(scope: ScopeLike | null, folderId: string | null)
   }
   if (scope.id === "education") {
     const ws = workspaceOf(scope, folderId);
-    return ws ? { kind: "course", id: ws.id } : { kind: "other" };
+    return ws ? { kind: "course", id: ws.id } : { kind: "all-courses" };
   }
   return { kind: "other" };
 }

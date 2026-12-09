@@ -783,6 +783,18 @@ describe("patchGoogleCalendarEvent", () => {
     expect(body.conferenceData.createRequest.requestId).toMatch(/^dali-/);
   });
 
+  it("sends null for a cleared location or description, the text for a set one, and nothing for one left out", async () => {
+    mockValidToken();
+    const cleared = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "", description: "  " });
+    expect(JSON.parse(cleared.mock.calls[0][1].body as string)).toEqual({ location: null, description: null });
+
+    mockValidToken();
+    const set = mockFetchOnce({});
+    await patchGoogleCalendarEvent({ linkId: "link1", eventId: "evt1", location: "Room 1" });
+    expect(JSON.parse(set.mock.calls[0][1].body as string)).toEqual({ location: "Room 1" });
+  });
+
   it("sends no conference fields on a plain patch", async () => {
     mockValidToken();
     const fetchMock = mockFetchOnce({});
@@ -848,6 +860,34 @@ describe("createGoogleCalendarEvent guest visibility", () => {
       guestsCanSeeOtherGuests: false,
     });
     expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).guestsCanSeeOtherGuests).toBe(false);
+  });
+
+  it("stores private properties on the event, and sends none when not given", async () => {
+    const tokens = {
+      oauthTokens: encryptedTokens({
+        accessToken: "good",
+        refreshToken: "r1",
+        expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
+      }),
+    };
+    const base = {
+      linkId: "link1",
+      summary: "Sync",
+      startIso: "2026-08-12T18:00:00.000Z",
+      endIso: "2026-08-12T18:30:00.000Z",
+      attendees: [{ email: "a@example.edu" }],
+    };
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const withProps = mockFetchOnce({ id: "evt9" });
+    await createGoogleCalendarEvent({ ...base, privateProperties: { daliContinuesFrom: "evt1" } });
+    expect(JSON.parse(withProps.mock.calls[0][1].body as string).extendedProperties).toEqual({
+      private: { daliContinuesFrom: "evt1" },
+    });
+
+    prismaMock.userCalendarLink.findUnique.mockResolvedValueOnce(tokens);
+    const without = mockFetchOnce({ id: "evt10" });
+    await createGoogleCalendarEvent(base);
+    expect(JSON.parse(without.mock.calls[0][1].body as string)).not.toHaveProperty("extendedProperties");
   });
 });
 

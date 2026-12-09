@@ -32,6 +32,7 @@ import {
   canManageNotebook,
   loadEditableNotebook,
   loadManageableNotebook,
+  loadShareableNotebook,
   NotebookError,
   notebookRowSelect,
 } from "~/drive/lib/notebook-access.server";
@@ -40,6 +41,7 @@ export {
   canManageNotebook,
   loadEditableNotebook,
   loadManageableNotebook,
+  loadShareableNotebook,
   NotebookError,
   notebookErrorResponse,
 } from "~/drive/lib/notebook-access.server";
@@ -99,6 +101,8 @@ export async function createNotebook(input: {
   parentPageId: string | null;
   templatePageId: string | null;
   actorId: string;
+  /** General only: open to the people it is shared with instead of the folder's readers. */
+  restricted?: boolean;
 }): Promise<{ id: string }> {
   const title = input.title.trim();
   if (!title) throw new NotebookError("A notebook needs a name", 400);
@@ -155,6 +159,7 @@ export async function createNotebook(input: {
           createdById: input.actorId,
           parentPageId: input.parentPageId,
           kind: "Notebook",
+          ...(input.restricted && input.workspaceType === "Lab" ? { restricted: true } : {}),
           ...(input.workspaceType === "Core" ? { workspace: "Core" as const } : {}),
         });
 
@@ -436,7 +441,7 @@ export async function setSeriesNotebook(
   });
   if (!meeting || meeting.status === "Cancelled") throw new NotebookError("Meeting not found", 404);
   await assertOrganizerOrCore(meeting.organizerId, actorId, "change a meeting's notebook");
-  if (notebookId) await loadEditableNotebook(notebookId, actorId);
+  if (notebookId) await loadShareableNotebook(notebookId, actorId);
 
   await withEvents(async (tx) => {
     await tx.scheduledMeeting.update({ where: { id: meeting.id }, data: { notebookId } });

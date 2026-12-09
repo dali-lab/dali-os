@@ -4,8 +4,11 @@ import { Link, useFetcher, useRevalidator } from "react-router";
 import {
   Building2, Wifi, Users, FileText, Pencil, Copy, Trash2,
   Check, HelpCircle, X, Video, ExternalLink, Clock, Shapes,
+  ChevronDown, MoreHorizontal, NotebookPen,
 } from "lucide-react";
-import { Tooltip, isInFloatingLayer } from "~/components/ui/floating";
+import { Tooltip, isInFloatingLayer, Menu } from "~/components/ui/floating";
+import { Avatar } from "~/components/ui/Avatar";
+import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
@@ -23,6 +26,7 @@ import { AddMeetingWhiteboardButton } from "~/calendar/components/AddMeetingWhit
 import { TrackEventButton } from "~/calendar/components/TrackEventButton";
 import { IssueIcon } from "~/calendar/components/IssueIcon";
 import { BookingPopoverInfo } from "~/calendar/components/BookingPopoverInfo";
+import { SeriesEndNotice } from "~/calendar/components/SeriesEndNotice";
 import { LinkArtIcon } from "~/components/LinkArt";
 import { RSVP_STATUS_FROM_RESPONSE } from "~/calendar/lib/optimistic-layer";
 import type {
@@ -30,7 +34,7 @@ import type {
 } from "~/calendar/lib/types";
 import {
   HOURS, HOUR_PX, INITIAL_SCROLL_CENTER_HOUR, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
-  DAY_KEYS, ATTENDEE_DOT, GUESTS_COLLAPSED, OFFHOURS_STYLE,
+  DAY_KEYS, GUESTS_COLLAPSED, OFFHOURS_STYLE,
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
@@ -68,7 +72,7 @@ export function useNow(intervalMs = 60_000): Date | null {
 const RSVP_CHOICES = [
   { response: "accepted", status: "Accepted", label: "Going", icon: Check },
   { response: "tentative", status: "Tentative", label: "Maybe", icon: HelpCircle },
-  { response: "declined", status: "Declined", label: "Can't make it", icon: X },
+  { response: "declined", status: "Declined", label: "Can't go", icon: X },
 ] as const satisfies readonly {
   response: RsvpResponse;
   status: RsvpStatus;
@@ -98,54 +102,84 @@ function DetailSection({
   );
 }
 
+const GUEST_STATUS: Record<
+  RsvpStatus,
+  { label: string; icon: React.ComponentType<{ className?: string }>; className: string }
+> = {
+  Accepted: { label: "going", icon: Check, className: "text-os-green" },
+  Declined: { label: "can't go", icon: X, className: "text-os-red" },
+  Tentative: { label: "maybe", icon: HelpCircle, className: "text-os-amber" },
+  Pending: { label: "awaiting", icon: Clock, className: "text-os-muted" },
+};
+
+function GuestStatusIcon({ status }: { status: RsvpStatus }) {
+  const s = GUEST_STATUS[status];
+  return (
+    <Tooltip content={s.label}>
+      <span className="inline-flex" role="img" aria-label={s.label}>
+        <s.icon className={cn("h-3.5 w-3.5", s.className)} />
+      </span>
+    </Tooltip>
+  );
+}
+
 export function EventGuestList({ attendees }: { attendees: EventAttendeeDTO[] }) {
   const [expanded, setExpanded] = useState(false);
   const accepted = attendees.filter((a) => a.status === "Accepted").length;
-  const declined = attendees.filter((a) => a.status === "Declined").length;
-  const pending = attendees.filter((a) => a.status === "Pending").length;
-  const shown = expanded ? attendees : attendees.slice(0, GUESTS_COLLAPSED);
-  const summary = [
-    `${accepted} accepted`,
-    declined > 0 ? `${declined} declined` : null,
-    pending > 0 ? `${pending} awaiting` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
-    <DetailSection label={`${attendees.length} ${attendees.length === 1 ? "guest" : "guests"}`}>
-      <p className="mb-2 text-[13px] text-os-grey">{summary}</p>
-      <ul className="space-y-1.5">
-        {shown.map((a, i) => (
-          <li key={`${a.name}-${i}`} className="flex items-center gap-2 text-[13px]">
-            <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${ATTENDEE_DOT[a.status]}`} />
-            <Tooltip content={a.name}>
-              <span
-                className={`truncate ${a.status === "Declined" ? "text-os-grey line-through" : "text-foreground"}`}
-              >
-                {a.name}
+    <section className="mt-3 border-t border-os-container pt-2">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onPointerDown={(ev) => ev.stopPropagation()}
+        onClick={() => setExpanded((v) => !v)}
+        className="-mx-2 flex h-9 w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 text-left transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none"
+      >
+        <span className="flex shrink-0 -space-x-1.5">
+          {attendees.slice(0, GUESTS_COLLAPSED).map((a, i) => (
+            <span key={`${a.name}-${i}`} className="rounded-full ring-2 ring-os-card">
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
+            </span>
+          ))}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[13px] text-os-grey">
+          <span className="font-semibold text-foreground">
+            {attendees.length} {attendees.length === 1 ? "guest" : "guests"}
+          </span>{" "}
+          · {accepted} going
+        </span>
+        <ChevronDown
+          className={cn("h-4 w-4 shrink-0 text-os-muted transition-transform", expanded && "rotate-180")}
+          aria-hidden
+        />
+      </button>
+      {expanded && (
+        <ul className="mb-1 mt-0.5 flex flex-col">
+          {attendees.map((a, i) => (
+            <li key={`${a.name}-${i}`} className="flex h-7 items-center gap-2 text-[13px]">
+              <Avatar name={a.name} photoUrl={a.photoUrl} size="xs" />
+              <Tooltip content={a.email && a.email !== a.name ? `${a.name} · ${a.email}` : a.name}>
+                <span
+                  data-testid="guest-name"
+                  className={cn(
+                    "min-w-0 flex-1 truncate",
+                    a.status === "Declined" ? "text-os-muted line-through" : "text-foreground",
+                  )}
+                >
+                  {a.name}
+                </span>
+              </Tooltip>
+              <span className="flex shrink-0 items-center justify-end gap-1.5">
+                {a.optional && <span className="text-[11px] text-os-grey">optional</span>}
+                {a.organizer && <span className="text-[11px] text-os-muted">organizer</span>}
+                <GuestStatusIcon status={a.status} />
               </span>
-            </Tooltip>
-            {a.organizer && (
-              <span className="shrink-0 text-[11px] text-os-grey">organizer</span>
-            )}
-            {a.optional && (
-              <span className="shrink-0 text-[11px] text-os-grey">optional</span>
-            )}
-          </li>
-        ))}
-      </ul>
-      {attendees.length > GUESTS_COLLAPSED && (
-        <button
-          type="button"
-          onPointerDown={(ev) => ev.stopPropagation()}
-          onClick={() => setExpanded((v) => !v)}
-          className="mt-2 text-[13px] font-medium text-os-accent hover:underline"
-        >
-          {expanded ? "Show fewer" : `Show all ${attendees.length}`}
-        </button>
+            </li>
+          ))}
+        </ul>
       )}
-    </DetailSection>
+    </section>
   );
 }
 
@@ -206,6 +240,7 @@ export function EventRsvpControl({
           destination: `${rsvp.linkId}:${rsvp.calendarId ?? ""}`,
           eventId: rsvp.eventId,
           recurringEventId: rsvp.recurringEventId ?? "",
+          iCalUID: rsvp.iCalUID ?? "",
           response,
         },
         { method: "post" },
@@ -266,8 +301,11 @@ export function EventRsvpControl({
   const showPropose = meetingId && rsvp.via === "notification";
 
   return (
-    <DetailSection label="Going?">
-      <div className="flex flex-wrap gap-1.5">
+    <section className="mt-3.5">
+      <p className="text-[13px] font-semibold text-foreground">
+        {status === "Pending" ? "Are you going?" : "Your answer"}
+      </p>
+      <div className="mt-2 flex gap-0.5 rounded-os-item bg-os-well p-0.5">
         {RSVP_CHOICES.map((choice) => {
           const active = status === choice.status;
           return (
@@ -275,23 +313,21 @@ export function EventRsvpControl({
               key={choice.response}
               type="button"
               disabled={busy}
+              aria-pressed={active}
               onClick={() => answer(choice.response)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors disabled:opacity-60",
+                "flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[8px] text-[13px] transition-[background-color,color,transform] duration-100 ease-out disabled:opacity-60 motion-safe:active:scale-[0.97] motion-reduce:transition-none",
                 active
-                  ? "border-os-accent bg-os-accent/15 text-os-accent"
-                  : "border-os-container bg-os-well text-foreground hover:border-os-container-hi",
+                  ? "bg-os-card font-semibold text-foreground shadow-[0_0_0_1px_var(--color-os-container)]"
+                  : "text-os-grey hover:bg-os-hover hover:text-foreground",
               )}
             >
-              <choice.icon className="h-3.5 w-3.5" />
+              <choice.icon className={cn("h-3.5 w-3.5", active && "text-os-accent")} />
               {choice.label}
             </button>
           );
         })}
       </div>
-      {status === "Pending" && (
-        <p className="mt-1.5 text-[12px] text-os-grey">You haven&rsquo;t replied yet.</p>
-      )}
       {(error ?? fetcher.data?.error) && (
         <p className="mt-1.5 text-[12px] text-os-red">{error ?? fetcher.data?.error}</p>
       )}
@@ -341,7 +377,7 @@ export function EventRsvpControl({
           </ModalFooter>
         </Modal>
       )}
-    </DetailSection>
+    </section>
   );
 }
 
@@ -364,6 +400,10 @@ type EventDetailBodyProps = {
   eventStartIso?: string;
   /** Renders the close button in the header. */
   onClose?: () => void;
+  /** Icon buttons in the header, before Close — edit and the overflow menu. */
+  headerActions?: React.ReactNode;
+  /** Right side of the "Organized by" footer row — the timesheet toggle. */
+  footerEnd?: React.ReactNode;
   footer?: React.ReactNode;
 };
 
@@ -383,6 +423,8 @@ export function EventDetailBody({
   meetingId,
   eventStartIso,
   onClose,
+  headerActions,
+  footerEnd,
   footer,
 }: EventDetailBodyProps) {
   const videoLink = links?.find((l) => l.kind === "video");
@@ -407,19 +449,21 @@ export function EventDetailBody({
             <span className="truncate">{sourceLabel}</span>
           </p>
         )}
-        {organizerName && (
-          <p className="mt-1 text-[13px] text-os-grey">Organized by {organizerName}</p>
-        )}
       </div>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close event details"
-          className="-mt-1 -mr-1 shrink-0 rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </button>
+      {(headerActions || onClose) && (
+        <span className="-mt-1 -mr-1 flex shrink-0 items-center">
+          {headerActions}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close event details"
+              className="rounded-os-item p-1.5 text-os-grey transition-colors hover:bg-os-container hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </span>
       )}
     </div>
 
@@ -429,7 +473,7 @@ export function EventDetailBody({
         target="_blank"
         rel="noreferrer noopener"
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-os-accent px-4 py-2 text-[13px] font-semibold text-os-bg transition-colors hover:bg-os-accent-hover"
+        className="mt-3.5 flex h-9 w-full items-center justify-center gap-2 rounded-os-item bg-os-accent px-4 text-[13px] font-semibold text-os-bg transition-[background-color,transform] duration-100 ease-out hover:bg-os-accent-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
       >
         <Video className="h-4 w-4" />
         {videoLink.label}
@@ -476,6 +520,18 @@ export function EventDetailBody({
       </div>
     )}
     {footer}
+    {(organizerName || footerEnd) && (
+      <div className="mt-3.5 border-t border-os-container pt-2">
+        {organizerName && (
+          <Tooltip content={organizerName}>
+            <p data-testid="event-organizer" className="line-clamp-2 text-xs text-os-muted [overflow-wrap:anywhere]">
+              Organized by <span className="font-medium text-os-grey">{organizerName}</span>
+            </p>
+          </Tooltip>
+        )}
+        {footerEnd && <div className={cn("flex min-h-7 items-center justify-end", organizerName && "mt-1.5")}>{footerEnd}</div>}
+      </div>
+    )}
     </>
   );
 }
@@ -531,6 +587,28 @@ export function CalendarEventDetailPopover({
       window.removeEventListener("scroll", place, true);
     };
   }, [anchorEl, title, timeRange, location, description, attendees, links]);
+
+  // Springs in from the anchored side once placed, like the rest of the
+  // floating layer.
+  const entered = useRef(false);
+  const placed = pos != null;
+  useEffect(() => {
+    if (!placed || entered.current) return;
+    entered.current = true;
+    const card = cardRef.current;
+    if (!card || typeof card.animate !== "function") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const fromLeft = anchorEl ? card.getBoundingClientRect().left >= anchorEl.getBoundingClientRect().left : true;
+    card.style.transformOrigin = fromLeft ? "left center" : "right center";
+    card.animate(
+      [
+        { opacity: 0, transform: "scale(0.96)" },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: 180, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placed]);
 
   if (typeof document === "undefined") return null;
 
@@ -591,6 +669,11 @@ export function CalendarEventDetailPopover({
 export const popoverActionBtn =
   "inline-flex items-center gap-1.5 rounded-full border border-os-container bg-os-well px-3 py-1.5 text-[13px] font-medium text-foreground transition-colors hover:border-os-container-hi";
 
+/** A full-width row in the detail popover's meeting section — the note,
+ *  attendance and whiteboard entries all wear it. */
+export const popoverRowBtn =
+  "-mx-2 flex w-[calc(100%+1rem)] items-center gap-2.5 rounded-os-item px-2 py-1 text-left text-[13px] font-medium leading-5 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-hover motion-safe:active:scale-[0.985] motion-reduce:transition-none";
+
 // Per-meeting controls in the event detail popover: log the meeting on your own
 // timesheet. The timesheet toggle writes
 // through the calendar route action, so a success revalidates the loader and
@@ -604,7 +687,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
     : meeting.onTimesheet;
 
   return (
-    <div className="mt-3 flex flex-col gap-2.5 rounded-os-item bg-os-well px-3 py-2.5 text-[13px]">
+    <div className="flex shrink-0 flex-col items-end gap-1" onPointerDown={(ev) => ev.stopPropagation()}>
       <Toggle
         checked={onTimesheet}
         disabled={timesheetFetcher.state === "submitting"}
@@ -619,7 +702,7 @@ export function MeetingDetailToggles({ meeting }: { meeting: NonNullable<EventBl
             { method: "post", action: meeting.actionPath },
           )
         }
-        label="Add to timesheet"
+        label="Timesheet"
       />
       {timesheetFetcher.data?.error && (
         <p className="text-[12px] text-os-red">{timesheetFetcher.data.error}</p>
@@ -980,7 +1063,9 @@ export function WeekGridEvent({
         displayBufferAfter === 0 ? "rounded-b-md" : ""
       } ${border} ${bufferBg} overflow-hidden ${
         movable ? (isDragging ? "cursor-grabbing" : "cursor-grab") : clickable ? "cursor-pointer" : ""
-      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${e.pending ? " pointer-events-none opacity-60" : ""}${
+      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${clickable || movable ? " hover:z-30" : ""}${
+        detailOpen && opensDetail ? " z-30" : ""
+      }${e.pending ? " pointer-events-none opacity-60" : ""}${
         e.dimmed ? " opacity-30" : ""
       } transition-opacity`}
       style={{
@@ -1050,7 +1135,8 @@ export function WeekGridEvent({
       <div
         ref={setAnchorEl}
         className={cn(
-          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden transition-shadow",
+          "absolute left-0 right-0 px-1.5 py-1 text-xs font-semibold leading-tight overflow-hidden",
+          "transition-[box-shadow,transform,filter] duration-150 ease-out motion-reduce:transition-none",
           displayBufferBefore === 0 && "rounded-t-md",
           displayBufferAfter === 0 && "rounded-b-md",
           // The inset left bar reads as a stray grey stripe on a hollow block
@@ -1063,11 +1149,26 @@ export function WeekGridEvent({
               : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
           skin.className,
           (clickable || movable) &&
-            (skin.outlined
-              ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20"
-              : skin.pastel
-                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_2px_5px_-1px_rgba(0,0,0,0.25)]"
-                : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_2px_5px_-1px_rgba(0,0,0,0.25)]"),
+            cn(
+              "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
+              skin.outlined
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
+                : skin.pastel
+                  ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
+                  : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_4px_10px_-3px_rgba(0,0,0,0.3)]",
+            ),
+          // The open block stays lifted while its popover is up, so the pair
+          // reads as one raised surface.
+          detailOpen &&
+            opensDetail &&
+            cn(
+              "motion-safe:-translate-y-px",
+              skin.outlined
+                ? "ring-2 ring-inset ring-foreground/20 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
+                : skin.pastel
+                  ? "ring-2 ring-inset ring-foreground/15 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
+                  : "ring-2 ring-inset ring-white/60 shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_6px_14px_-4px_rgba(0,0,0,0.35)]",
+            ),
         )}
         style={{
           top: displayBufferBefore * HOUR_PX,
@@ -1134,122 +1235,119 @@ export function WeekGridEvent({
           meetingId={e.meeting?.meetingId}
           eventStartIso={eventStartIso}
           onClose={() => setDetailOpen(false)}
+          headerActions={
+            (e.onEdit || e.onDuplicate || e.onDelete) && (
+              <span onPointerDown={(ev) => ev.stopPropagation()} className="flex items-center">
+                {e.onEdit && e.editLockedReason && (
+                  <Tooltip content={e.editLockedReason} placement="bottom">
+                    <span className="inline-flex">
+                      <IconButton label="Edit event" icon={Pencil} disabled />
+                    </span>
+                  </Tooltip>
+                )}
+                {e.onEdit && !e.editLockedReason && (
+                  <IconButton
+                    label="Edit event"
+                    icon={Pencil}
+                    onClick={(ev) => {
+                      // The composer opens where this popover card sits, so
+                      // editing reads as the card flipping into edit mode.
+                      const card = (ev.currentTarget as HTMLElement).closest("[role=dialog]");
+                      const anchor = card?.getBoundingClientRect() ?? anchorEl?.getBoundingClientRect();
+                      setDetailOpen(false);
+                      e.onEdit?.(anchor);
+                    }}
+                  />
+                )}
+                {(e.onDuplicate || e.onDelete) && (
+                  <Menu align="right" ariaLabel="More event actions" trigger={<IconButton label="More" icon={MoreHorizontal} />}>
+                    {e.onDuplicate && (
+                      <Menu.Item
+                        onSelect={() => {
+                          const anchor = anchorEl?.getBoundingClientRect();
+                          setDetailOpen(false);
+                          e.onDuplicate?.(anchor);
+                        }}
+                      >
+                        <Copy className="h-3.5 w-3.5 text-os-grey" /> Duplicate
+                      </Menu.Item>
+                    )}
+                    {e.onDelete && (
+                      // Recurring events route to the composer, which asks for the
+                      // scope and confirms there. One-off deletes confirm here.
+                      <Menu.Item onSelect={() => void requestDelete()}>
+                        <span className="flex items-center gap-2 text-destructive">
+                          <Trash2 className="h-3.5 w-3.5" /> {tracked ? STOP_TRACKING_LABEL : "Delete"}
+                          {e.recurring ? "…" : ""}
+                        </span>
+                      </Menu.Item>
+                    )}
+                  </Menu>
+                )}
+              </span>
+            )
+          }
+          footerEnd={e.meeting ? <MeetingDetailToggles meeting={e.meeting} /> : undefined}
           footer={
             <>
               <BookingPopoverInfo bookings={e.meeting?.bookings} />
+              {e.meeting && <SeriesEndNotice meeting={e.meeting} />}
               {e.meeting && (
                 <div
-                  className="mt-3.5 border-t border-os-container pt-3"
+                  className="mt-3 border-t border-os-container pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
-                  <div className="flex flex-wrap gap-2">
-                    <Link
-                      to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
-                      className={popoverActionBtn}
-                    >
-                      <Users className="h-3.5 w-3.5 text-os-grey" /> Attendance
+                  {e.meeting.notePageId ? (
+                    <Link to={`/documents/${e.meeting.notePageId}`} className={popoverRowBtn}>
+                      <NotebookPen className="h-4 w-4 shrink-0 text-os-grey" /> Meeting note
                     </Link>
-                    {e.meeting.notePageId ? (
-                      <Link
-                        to={`/documents/${e.meeting.notePageId}`}
-                        className={popoverActionBtn}
-                      >
-                        <FileText className="h-3.5 w-3.5 text-os-grey" /> Meeting note
-                      </Link>
-                    ) : e.meeting.canOpenNote ? (
-                      <OpenMeetingNoteButton
-                        meetingId={e.meeting.meetingId}
-                        occurrenceStart={e.meeting.occurrenceStart}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : e.meeting.canAddNote ? (
-                      <AddMeetingNoteButton
-                        meetingId={e.meeting.meetingId}
-                        meetingTitle={e.label}
-                        occurrenceStart={e.meeting.occurrenceStart}
-                        isCoreMeeting={e.meeting.isCoreMeeting}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : null}
-                    {e.meeting.whiteboardPageId ? (
-                      <Link
-                        to={`/whiteboard/${e.meeting.whiteboardPageId}`}
-                        className={popoverActionBtn}
-                      >
-                        <Shapes className="h-3.5 w-3.5 text-os-grey" /> Whiteboard
-                      </Link>
-                    ) : e.meeting.canAddWhiteboard ? (
-                      <AddMeetingWhiteboardButton
-                        meetingId={e.meeting.meetingId}
-                        isCoreMeeting={e.meeting.isCoreMeeting}
-                        hasType={e.meeting.hasType}
-                        actionPath={e.meeting.actionPath}
-                        className={popoverActionBtn}
-                      />
-                    ) : null}
-                  </div>
-                  <MeetingDetailToggles meeting={e.meeting} />
+                  ) : e.meeting.canOpenNote ? (
+                    <OpenMeetingNoteButton
+                      meetingId={e.meeting.meetingId}
+                      occurrenceStart={e.meeting.occurrenceStart}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : e.meeting.canAddNote ? (
+                    <AddMeetingNoteButton
+                      meetingId={e.meeting.meetingId}
+                      meetingTitle={e.label}
+                      occurrenceStart={e.meeting.occurrenceStart}
+                      isCoreMeeting={e.meeting.isCoreMeeting}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : null}
+                  <Link
+                    to={meetingOccurrenceHref(e.meeting.meetingId, e.meeting.occurrenceStart)}
+                    className={popoverRowBtn}
+                  >
+                    <Users className="h-4 w-4 shrink-0 text-os-grey" /> Attendance
+                  </Link>
+                  {e.meeting.whiteboardPageId ? (
+                    <Link to={`/whiteboard/${e.meeting.whiteboardPageId}`} className={popoverRowBtn}>
+                      <Shapes className="h-4 w-4 shrink-0 text-os-grey" /> Whiteboard
+                    </Link>
+                  ) : e.meeting.canAddWhiteboard ? (
+                    <AddMeetingWhiteboardButton
+                      meetingId={e.meeting.meetingId}
+                      isCoreMeeting={e.meeting.isCoreMeeting}
+                      hasType={e.meeting.hasType}
+                      actionPath={e.meeting.actionPath}
+                      className={popoverRowBtn}
+                    />
+                  ) : null}
                 </div>
               )}
               {!e.meeting && e.trackable && (
                 // An external event with nothing behind it yet. Tracking it is
-                // what gives the popover the note + attendance row above.
+                // what gives the popover the note + attendance rows.
                 <div
-                  className="mt-3.5 border-t border-os-container pt-3"
+                  className="mt-3 border-t border-os-container pt-2"
                   onPointerDown={(ev) => ev.stopPropagation()}
                 >
-                  <TrackEventButton trackable={e.trackable} className={popoverActionBtn} />
+                  <TrackEventButton trackable={e.trackable} className={popoverRowBtn} />
                 </div>
-              )}
-              {(e.onEdit || e.onDuplicate || e.onDelete) && (
-              <div
-                className="mt-3.5 flex items-center gap-1.5 border-t border-os-container pt-3"
-                onPointerDown={(ev) => ev.stopPropagation()}
-              >
-                {e.onEdit && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const anchor = anchorEl?.getBoundingClientRect();
-                      setDetailOpen(false);
-                      e.onEdit?.(anchor);
-                    }}
-                    className={popoverActionBtn}
-                  >
-                    <Pencil className="h-3.5 w-3.5 text-os-grey" /> Edit
-                  </button>
-                )}
-                {e.onDuplicate && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const anchor = anchorEl?.getBoundingClientRect();
-                      setDetailOpen(false);
-                      e.onDuplicate?.(anchor);
-                    }}
-                    className={popoverActionBtn}
-                  >
-                    <Copy className="h-3.5 w-3.5 text-os-grey" /> Duplicate
-                  </button>
-                )}
-                {e.onDelete && (
-                  <div className="ml-auto">
-                    {/* Recurring events route to the composer, which asks for the
-                        scope and confirms there. One-off deletes confirm here. */}
-                    <button
-                      type="button"
-                      onClick={() => void requestDelete()}
-                      className={cn(popoverActionBtn, "text-destructive hover:border-destructive/40")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />{" "}
-                      {tracked ? STOP_TRACKING_LABEL : "Delete"}
-                      {e.recurring ? "…" : ""}
-                    </button>
-                  </div>
-                )}
-              </div>
               )}
             </>
           }

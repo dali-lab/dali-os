@@ -2,7 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const prisma = vi.hoisted(() => ({
   userAvailabilitySettings: { findUnique: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findMany: vi.fn() },
+  userEmail: { findMany: vi.fn() },
   workingHoursDay: { findMany: vi.fn() },
   userCalendarLink: { findMany: vi.fn() },
   memberClass: { findMany: vi.fn() },
@@ -25,9 +26,15 @@ vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/calendar/lib/repeat-terms.server", () => ({ repeatTermOptions: vi.fn(async () => [{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]) }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/calendar/lib/booking-links-sidebar.server", () => ({ loadSidebarBookingLinks: vi.fn(async () => undefined) }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn(async () => null) }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileAfterResponse: vi.fn() }));
+vi.mock("~/calendar/lib/calendar-external.server", async (orig) => {
+  const actual = await orig<typeof import("~/calendar/lib/calendar-external.server")>();
+  return { ...actual, meetingsForExternalEvents: vi.fn(actual.meetingsForExternalEvents) };
+});
 vi.mock("~/calendar/lib/google-calendar.server", () => ({
   fetchCalendarEvents: vi.fn(),
   getValidAccessTokenForLink: vi.fn(),
@@ -40,6 +47,8 @@ import { isLabMemberOrAlum, currentTerm, getUserRoleInstances, canViewForms, isC
 import { resolveTermFilter } from "~/lib/terms";
 import { fetchCalendarEvents, getValidAccessTokenForLink, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { invalidateExternalCache } from "~/calendar/lib/external-cache.server";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
+import { meetingsForExternalEvents } from "~/calendar/lib/calendar-external.server";
 import { loadCalendarData } from "~/calendar/lib/calendar-loader.server";
 import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
@@ -138,7 +147,14 @@ describe("loadCalendarData", () => {
     expect(data.hasDirectory).toBe(true);
     expect(data.classTerm).toEqual({ id: "t1", code: "26F" });
     expect(getUserRoleInstances).toHaveBeenCalledWith(USER, "t1", request);
+    expect(data.repeatTerms).toEqual([{ code: "26F", startDate: "2026-09-23T00:00:00.000Z", endDate: "2026-11-25T00:00:00.000Z" }]);
     expect(getUserRoles).not.toHaveBeenCalled();
+  });
+
+  it("hands the meetings behind the visible events to the Google reconcile, to run after the response", async () => {
+    vi.mocked(meetingsForExternalEvents).mockResolvedValueOnce(new Map([["ev1", { meetingId: "m7" }]]) as never);
+    await run();
+    expect(reconcileAfterResponse).toHaveBeenCalledWith(["m7"]);
   });
 
   it("reports a Google failure as ingestionError and still returns the rest of the page", async () => {
@@ -279,6 +295,59 @@ describe("loadCalendarData window and cookies", () => {
 
     expect(d.defaultEventDurationMin).toBe(60);
     expect(d.defaultEventDest).toBeNull();
+  });
+});
+
+describe("loadCalendarData guests", () => {
+  const guestEvent: Record<string, any> = event({
+    organizerName: "ada.lovelace@dartmouth.edu",
+    organizerEmail: "ada.lovelace@dartmouth.edu",
+    attendees: [
+      { name: "ada.lovelace@dartmouth.edu", email: "ada.lovelace@dartmouth.edu", responseStatus: "accepted", organizer: true },
+      { name: "Bo Diddley", email: "bo@example.com", responseStatus: "needsAction" },
+      { name: "cy@example.com", email: "cy@example.com", responseStatus: "tentative" },
+    ],
+  });
+
+  beforeEach(() => {
+    prisma.user.findMany.mockResolvedValue([
+      {
+        id: "m1",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        photoUrl: "https://img.test/ada.jpg",
+        daliEmail: null,
+        dartmouthEmail: "ada.lovelace@dartmouth.edu",
+        personalEmail: null,
+        email: "ada.lovelace@dartmouth.edu",
+      },
+    ]);
+    prisma.userEmail.findMany.mockResolvedValue([]);
+  });
+
+  it("names and pictures member guests and the organizer, and leaves non-members alone", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    const data = await run();
+    const [first] = data.externalEvents;
+    expect(first.organizerName).toBe("Ada Lovelace");
+    expect(first.attendees).toEqual([
+      expect.objectContaining({ name: "Ada Lovelace", photoUrl: "https://img.test/ada.jpg", email: "ada.lovelace@dartmouth.edu", organizer: true }),
+      expect.objectContaining({ name: "Bo Diddley", email: "bo@example.com", status: "Pending" }),
+      expect.objectContaining({ name: "cy@example.com", email: "cy@example.com", status: "Tentative" }),
+    ]);
+    expect(first.attendees[1]).not.toHaveProperty("photoUrl");
+  });
+
+  it("looks members up once for the whole window, not once per event", async () => {
+    vi.mocked(fetchCalendarEvents).mockResolvedValue([guestEvent, event({ eventId: "ev2", attendees: guestEvent.attendees })] as never);
+    await run();
+    expect(prisma.user.findMany).toHaveBeenCalledTimes(1);
+    expect(prisma.userEmail.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not query members when no event has guests", async () => {
+    await run();
+    expect(prisma.user.findMany).not.toHaveBeenCalled();
   });
 });
 

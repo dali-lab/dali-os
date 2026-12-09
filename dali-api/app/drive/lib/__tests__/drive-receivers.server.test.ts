@@ -33,6 +33,8 @@ import {
   acceptsReceiver,
   clearReceiver,
   clearTypeIfLeavingRoot,
+  ensureLabMeetingsReceiver,
+  ensureSubfolder,
   findReceiver,
   isUnderRoot,
   projectSlot,
@@ -418,6 +420,86 @@ describe("resolveFilingFolder", () => {
     expect(ensureRoot).not.toHaveBeenCalled();
   });
 
+  describe("ensureLabMeetingsReceiver", () => {
+    const tx = { $executeRaw: vi.fn(), page: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() } };
+    const mark = { folderType: "Meetings", processType: "Lab", processId: "lab" };
+
+    beforeEach(() => {
+      m.page.findFirst.mockReset().mockResolvedValue(null);
+      tx.$executeRaw.mockReset().mockResolvedValue(1);
+      tx.page.findFirst.mockReset().mockResolvedValue(null);
+      tx.page.update.mockReset().mockResolvedValue({});
+      tx.page.create.mockReset().mockResolvedValue({ id: "made" });
+      m.$transaction.mockImplementation(async (fn: unknown) => (typeof fn === "function" ? fn(tx) : Promise.all(fn as Promise<unknown>[])));
+    });
+
+    it("returns the marked receiver without opening a transaction", async () => {
+      m.page.findFirst.mockResolvedValue({ id: "recv" });
+
+      expect(await ensureLabMeetingsReceiver("u1")).toBe("recv");
+      expect(m.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("makes an open General Meetings folder at the top level and marks it", async () => {
+      tx.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ position: 6 });
+
+      expect(await ensureLabMeetingsReceiver("u1")).toBe("made");
+
+      expect(tx.page.create).toHaveBeenCalledWith({
+        data: {
+          workspaceType: "Lab",
+          workspaceId: null,
+          parentPageId: null,
+          title: "Meetings",
+          kind: "Folder",
+          position: 7,
+          createdById: "u1",
+          linkAccess: "LabMembers",
+          linkPermission: "Edit",
+          ...mark,
+        },
+        select: { id: true },
+      });
+    });
+
+    it("adopts a live top-level Meetings folder and leaves its sharing alone", async () => {
+      tx.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "theirs" });
+
+      expect(await ensureLabMeetingsReceiver("u1")).toBe("theirs");
+
+      expect(tx.page.update).toHaveBeenCalledWith({ where: { id: "theirs" }, data: mark });
+      expect(tx.page.create).not.toHaveBeenCalled();
+    });
+
+    it("only looks for an unmarked, live, top-level General folder to adopt", async () => {
+      tx.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: "theirs" });
+      await ensureLabMeetingsReceiver("u1");
+
+      expect(tx.page.findFirst.mock.calls[1]![0].where).toEqual({
+        workspaceType: "Lab",
+        workspaceId: null,
+        parentPageId: null,
+        kind: "Folder",
+        title: "Meetings",
+        archivedAt: null,
+        folderType: null,
+      });
+    });
+
+    it("returns the receiver another request marked while this one waited on the lock", async () => {
+      tx.page.findFirst.mockResolvedValueOnce({ id: "raced" });
+
+      expect(await ensureLabMeetingsReceiver("u1")).toBe("raced");
+      expect(tx.page.update).not.toHaveBeenCalled();
+      expect(tx.page.create).not.toHaveBeenCalled();
+    });
+
+    it("takes the lock before deciding", async () => {
+      await ensureLabMeetingsReceiver("u1");
+      expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe("a project with no Meetings receiver", () => {
     const tx = { $queryRaw: vi.fn(), page: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() } };
     const mark = { folderType: "Meetings", processType: "Project", processId: "p1" };
@@ -479,6 +561,72 @@ describe("resolveFilingFolder", () => {
     it("locks the project row before deciding", async () => {
       await resolveFilingFolder(projectSlot("p1"), "u1");
       expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    });
+  });
+});
+
+describe("ensureSubfolder", () => {
+  const tx = { $executeRaw: vi.fn(), page: { findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn() } };
+
+  beforeEach(() => {
+    tx.$executeRaw.mockReset().mockResolvedValue(1);
+    tx.page.findFirst.mockReset().mockResolvedValue(null);
+    tx.page.findUniqueOrThrow.mockReset().mockResolvedValue({ workspaceType: "Lab", workspaceId: null });
+    tx.page.create.mockReset().mockResolvedValue({ id: "made" });
+    m.$transaction.mockImplementation(async (fn: unknown) => (typeof fn === "function" ? fn(tx) : Promise.all(fn as Promise<unknown>[])));
+  });
+
+  it("makes a plain folder that inherits access and sets no scope or receiver marks", async () => {
+    tx.page.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ position: 3 });
+
+    expect(await ensureSubfolder("recv", "26F", "u1")).toBe("made");
+
+    expect(tx.page.create).toHaveBeenCalledWith({
+      data: {
+        workspaceType: "Lab",
+        workspaceId: null,
+        parentPageId: "recv",
+        title: "26F",
+        kind: "Folder",
+        position: 4,
+        createdById: "u1",
+        linkAccess: "Inherit",
+      },
+      select: { id: true },
+    });
+  });
+
+  it("reuses a live unmarked folder with that title under the parent", async () => {
+    tx.page.findFirst.mockResolvedValueOnce({ id: "have" });
+
+    expect(await ensureSubfolder("recv", "26F", "u1")).toBe("have");
+
+    expect(tx.page.create).not.toHaveBeenCalled();
+    expect(tx.page.findFirst.mock.calls[0]![0].where).toEqual({
+      parentPageId: "recv",
+      kind: "Folder",
+      title: "26F",
+      archivedAt: null,
+      folderType: null,
+    });
+  });
+
+  it("takes a lock keyed on the parent and title before looking", async () => {
+    await ensureSubfolder("recv", "26F", "u1");
+
+    expect(tx.$executeRaw).toHaveBeenCalledTimes(1);
+    expect(tx.$executeRaw.mock.calls[0]!.slice(1)).toEqual(["subfolder:recv:26F"]);
+  });
+
+  it("starts at position 0 in an empty parent and follows the parent's workspace", async () => {
+    tx.page.findUniqueOrThrow.mockResolvedValue({ workspaceType: "Project", workspaceId: "p1" });
+
+    await ensureSubfolder("recv", "26X", "u1");
+
+    expect(tx.page.create.mock.calls[0]![0].data).toMatchObject({
+      workspaceType: "Project",
+      workspaceId: "p1",
+      position: 0,
     });
   });
 });

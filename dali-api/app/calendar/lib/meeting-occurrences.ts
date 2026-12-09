@@ -5,11 +5,11 @@
 // the reminder-log idempotency key) alongside the effective start/end after
 // any override.
 
-import rrulePkg from "rrule";
+import * as rruleNs from "rrule";
 import { APPLICATION_TZ, fromWallClock, toWallClock } from "~/lib/timezone";
 import type { MeetingType } from "~/generated/prisma/client";
 
-const { RRule, rrulestr } = rrulePkg as unknown as {
+const { RRule, rrulestr } = ((rruleNs as { default?: unknown }).default ?? rruleNs) as {
   RRule: typeof import("rrule").RRule;
   rrulestr: typeof import("rrule").rrulestr;
 };
@@ -213,6 +213,9 @@ export function googleInstanceOriginalStart(eventId: string, recurringEventId?: 
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+export const googleInstanceId = (masterId: string, originalStart: Date): string =>
+  `${masterId}_${rruleUntilBasic(originalStart)}`;
+
 const SERIES_SPLIT_SUFFIX = /_R\d{8}(?:T\d{6}Z?)?$/;
 
 /** Google's "this and following" split ids append `_R<stamp>` to the original series id. */
@@ -265,6 +268,52 @@ export function matchMeetingForEvent<M>(
     if (byBase) return byBase;
   }
   return null;
+}
+
+type LineageRow = { id: string; continuesFromId?: string | null; selectedAt: Date | null; iCalUID: string | null };
+
+const LINEAGE_SLACK_MS = 12 * 60 * 60_000;
+
+/**
+ * A series continued from one Google master (a time change) is several rows
+ * sharing its iCalUID: the parent holds the weeks before the cut, each
+ * continuation the weeks from its own start. Picks the row whose range holds an
+ * instance's original start. Rows that don't share the matched row's iCalUID,
+ * such as an `_R` split's own row, are never candidates.
+ */
+export function lineageRowAt<M extends LineageRow>(matched: M, rows: Iterable<M>, at: Date | null): M {
+  if (!matched.iCalUID) return matched;
+  const same = [...rows].filter((r) => r.iCalUID === matched.iCalUID);
+  const ids = new Set(same.map((r) => r.id));
+  const linked = same.filter(
+    (r) => (r.continuesFromId && ids.has(r.continuesFromId)) || same.some((o) => o.continuesFromId === r.id),
+  );
+  if (linked.length < 2 || !linked.some((r) => r.id === matched.id)) return matched;
+  const byId = new Map(linked.map((r) => [r.id, r]));
+  const depth = (r: M): number => {
+    let d = 0;
+    for (let c: M | undefined = r; c?.continuesFromId && byId.has(c.continuesFromId); c = byId.get(c.continuesFromId)) d += 1;
+    return d;
+  };
+  const ordered = [...linked].sort((a, b) => depth(a) - depth(b));
+  if (!at) return ordered[ordered.length - 1]!;
+  let pick = ordered[0]!;
+  for (const r of ordered) {
+    if (r.selectedAt && r.selectedAt.getTime() - LINEAGE_SLACK_MS <= at.getTime()) pick = r;
+  }
+  return pick;
+}
+
+/** matchMeetingForEvent, then the row of the lineage that owns the instance's original start. */
+export function matchMeetingForInstance<M extends LineageRow>(
+  event: { eventId?: string | null; recurringEventId?: string | null; iCalUID?: string | null },
+  at: Date | null,
+  byICalUID: Map<string, M>,
+  byExternalId: Map<string, M>,
+  rows: Iterable<M>,
+): M | null {
+  const matched = matchMeetingForEvent(event, byICalUID, byExternalId);
+  return matched ? lineageRowAt(matched, rows, at) : null;
 }
 
 /** The note among a meeting's notePages that belongs to one occurrence. */
@@ -411,6 +460,14 @@ export function ownsGoogleEvent(meeting: {
 }): boolean {
   if (meeting.googleEventOrigin === "Tracked") return false;
   return !(meeting.externalEventId && googleSeriesBase(meeting.externalEventId) !== meeting.externalEventId);
+}
+
+/** True when the rule's UNTIL falls before `instant`, so the series has nothing left from then on. */
+export function ruleEndedBefore(rule: string, instant: Date): boolean {
+  const m = /(?:^|[;:])UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})Z?)?(?:;|$)/i.exec(rule);
+  if (!m) return false;
+  const until = Date.UTC(+m[1]!, +m[2]! - 1, +m[3]!, +(m[4] ?? 23), +(m[5] ?? 59), +(m[6] ?? 59));
+  return until < instant.getTime();
 }
 
 /** Whether a meeting still has an occurrence ahead of `now`. A series is treated

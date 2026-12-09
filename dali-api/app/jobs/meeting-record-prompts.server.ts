@@ -11,6 +11,8 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { expandOccurrences, noteForOccurrence, rruleUntilBasic } from "~/calendar/lib/meeting-occurrences";
+import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
+import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { isGoogleEventCancelled } from "~/calendar/lib/google-calendar.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -56,8 +58,13 @@ async function cancelledOnGoogle(meeting: GoogleBacked, originalStart: Date): Pr
 
 export async function runMeetingRecordPrompts({ now, settings }: JobContext): Promise<JobResult> {
   const leadMs = settings.leadMinutes * MINUTE_MS;
-  const meetings = await prisma.scheduledMeeting.findMany({
-    where: { status: "Confirmed", selectedAt: { not: null }, recordPrompt: true },
+  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
+  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
+  const leadEnd = now.getTime() + leadMs;
+  const meetings = await listMeetingsWithOccurrenceIn({
+    windowStart,
+    windowEnd,
+    where: { recordPrompt: true },
     select: {
       id: true,
       title: true,
@@ -74,12 +81,7 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
       notePages: { select: { id: true, meetingOccurrenceStart: true } },
       project: { select: { recordingPolicy: true } },
     },
-    take: 500,
   });
-
-  const windowStart = new Date(now.getTime() - BAND_BEFORE_MS);
-  const windowEnd = new Date(now.getTime() + BAND_AFTER_MS);
-  const leadEnd = now.getTime() + leadMs;
 
   let sent = 0;
   for (const meeting of meetings) {
@@ -90,13 +92,34 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
     // pick), so there's no reasonable "Record" destination to offer yet.
     if (!meeting.meetingType && meeting.notePages.length === 0) continue;
 
-    const occurrences = expandOccurrences(
+    let occurrences = expandOccurrences(
       meeting,
       meeting.exceptions,
       windowStart,
       windowEnd,
     ).filter((o) => o.start.getTime() >= now.getTime() && o.start.getTime() <= leadEnd);
     if (occurrences.length === 0) continue;
+
+    if (meeting.externalEventId) {
+      const claimed = await prisma.meetingReminderLog.count({
+        where: {
+          scheduledMeetingId: meeting.id,
+          kind: "RecordPrompt",
+          occurrenceStart: { in: occurrences.map((o) => o.originalStart) },
+        },
+      });
+      if (claimed < occurrences.length && (await reconcileBeforeSend(meeting.id, true))) {
+        const fresh = await prisma.scheduledMeeting.findUnique({
+          where: { id: meeting.id },
+          select: { status: true, selectedAt: true, durationMinutes: true, recurrenceRule: true, exceptions: true },
+        });
+        if (!fresh || fresh.status !== "Confirmed") continue;
+        occurrences = expandOccurrences(fresh, fresh.exceptions, windowStart, windowEnd).filter(
+          (o) => o.start.getTime() >= now.getTime() && o.start.getTime() <= leadEnd,
+        );
+        if (occurrences.length === 0) continue;
+      }
+    }
 
     for (const occ of occurrences) {
       if (sent >= CAP) break;

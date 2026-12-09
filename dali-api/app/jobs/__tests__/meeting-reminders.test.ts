@@ -2,15 +2,18 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileBeforeSend: vi.fn(async () => false) }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { runMeetingReminders } from "~/jobs/meeting-reminders.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
   Record<string, ReturnType<typeof vi.fn>>
 >;
+const mockReconcile = reconcileBeforeSend as unknown as ReturnType<typeof vi.fn>;
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
 
 const NOW = new Date("2026-07-15T15:00:00Z");
@@ -37,11 +40,68 @@ beforeEach(() => {
   mockPrisma.user.findMany.mockResolvedValue([]); // recipient-timezone lookup
   mockPrisma.meetingReminderLog = {
     create: vi.fn().mockResolvedValue({}),
+    count: vi.fn().mockResolvedValue(0),
   } as never;
+  mockReconcile.mockResolvedValue(false);
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
 });
 
 describe("runMeetingReminders", () => {
+  describe("a meeting backed by a Google event", () => {
+    const google = () => meeting({ externalEventId: "gev1" });
+
+    it("reads Google first when someone has not been reminded, then reminds from the refreshed times", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([google()]);
+      mockReconcile.mockResolvedValue(true);
+      const moved = new Date(IN_10_MIN.getTime() + 2 * 60_000);
+      mockPrisma.scheduledMeeting.findUnique = vi.fn().mockResolvedValue({
+        status: "Confirmed",
+        selectedAt: IN_10_MIN,
+        durationMinutes: 30,
+        recurrenceRule: null,
+        exceptions: [{ originalStart: IN_10_MIN, overrideStart: moved, overrideDurationMin: null, cancelled: false }],
+      });
+
+      const result = await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+      expect(mockReconcile).toHaveBeenCalledWith("m1", true);
+      expect(result.items).toBe(3);
+      expect(mockNotify.mock.calls[0]![0].message.dueAt).toEqual(moved);
+    });
+
+    it("sends nothing when Google says the occurrence is cancelled", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([google()]);
+      mockReconcile.mockResolvedValue(true);
+      mockPrisma.scheduledMeeting.findUnique = vi.fn().mockResolvedValue({
+        status: "Confirmed",
+        selectedAt: IN_10_MIN,
+        durationMinutes: 30,
+        recurrenceRule: null,
+        exceptions: [{ originalStart: IN_10_MIN, overrideStart: null, overrideDurationMin: null, cancelled: true }],
+      });
+      expect((await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } })).items).toBe(0);
+
+      mockPrisma.scheduledMeeting.findUnique = vi.fn().mockResolvedValue({ status: "Cancelled" });
+      expect((await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } })).items).toBe(0);
+    });
+
+    it("reminds on database state when Google is unreachable", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([google()]);
+      mockReconcile.mockResolvedValue(false);
+      expect((await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } })).items).toBe(3);
+    });
+
+    it("does not read Google when everyone was already reminded or the meeting has no Google event", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([google()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(3);
+      await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(0);
+      await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+      expect(mockReconcile).not.toHaveBeenCalled();
+    });
+  });
+
   it("reminds organizer and participants for an occurrence starting within 15 minutes", async () => {
     const result = await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
 
@@ -61,6 +121,32 @@ describe("runMeetingReminders", () => {
         }),
       }),
     );
+  });
+
+  it("scans only meetings that can occur in the look-ahead band, ordered, without a fixed row cap", async () => {
+    await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+    const scan = mockPrisma.scheduledMeeting.findMany.mock.calls[0]![0];
+    expect(scan).toMatchObject({
+      where: { status: "Confirmed", OR: expect.any(Array) },
+      orderBy: { id: "asc" },
+    });
+    expect(scan).not.toHaveProperty("take", 500);
+    expect(scan.where.OR[1]).toEqual({
+      recurrenceRule: { not: null },
+      selectedAt: { not: null, lte: new Date(NOW.getTime() + 16 * 3_600_000) },
+    });
+  });
+
+  it("never loads a series whose rule ended before the band", async () => {
+    mockPrisma.scheduledMeeting.findMany
+      .mockResolvedValueOnce([{ id: "old", recurrenceRule: "FREQ=WEEKLY;UNTIL=20260101T045959Z" }])
+      .mockResolvedValue([]);
+
+    const result = await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+    expect(result.items).toBe(0);
+    expect(mockPrisma.scheduledMeeting.findMany).toHaveBeenCalledTimes(1);
   });
 
   it("ignores meetings starting beyond the lead window or already started", async () => {

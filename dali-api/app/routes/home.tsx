@@ -15,8 +15,9 @@ import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
 import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
 import Timeline from "~/components/home/timeline/Timeline";
-import type { TimelineEvent, TimelineTerm } from "~/components/home/timeline/term-timeline";
-import { loadHomeEvents, loadTermProjects } from "~/members/lib/home-timeline.server";
+import { termGapLine, type ProjectPeer, type TermGap, type TimelineEvent, type TimelineTerm } from "~/components/home/timeline/term-timeline";
+import { loadHomeEvents, loadOpenTo, loadProjectPeers, loadTermGap, loadTermProjects } from "~/members/lib/home-timeline.server";
+import { AlumniOpenToCard } from "~/components/home/AlumniOpenToCard";
 import { buttonClasses } from "~/components/ui/Button";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { BirthdayLine, type BirthdayPerson } from "~/components/home/BirthdayLine";
@@ -28,6 +29,7 @@ import { resultIcon } from "~/components/CommandPalette";
 import { MIN_QUERY_LENGTH, type SearchResult } from "~/lib/search";
 import { Avatar } from "~/components/ui/Avatar";
 import {
+  APPLICATION_TZ,
   getZonedHourFraction,
   resolveUserTimeZone,
 } from "~/lib/timezone";
@@ -61,6 +63,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
 
   const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
+  const openTo = alumniHome && me?.alumniOnboardedAt ? await loadOpenTo(auth.user.sub) : null;
 
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
@@ -68,7 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Time-of-day greeting, resolved server-side in the viewer's own zone: the
   // browser's clock would disagree with every other time on the page (all of
   // which are formatted in `tz`) and would differ between render and hydration.
-  const greetingHour = getZonedHourFraction(new Date(), tz);
+  const greetingHour = getZonedHourFraction(new Date(), alumniHome ? APPLICATION_TZ : tz);
   const greeting = isBirthdayToday(me?.birthday ?? null, new Date())
     ? "Happy birthday"
     : greetingHour < 12
@@ -87,6 +90,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     birthdays,
     alumniHome,
     alumniProfile,
+    openTo,
     timeline,
     tz,
     now: Date.now(),
@@ -96,17 +100,21 @@ export async function loader({ request }: Route.LoaderArgs) {
 async function loadTimeline(
   userId: string,
   request: Request,
-): Promise<{ events: TimelineEvent[]; term: TimelineTerm | null }> {
+): Promise<{ events: TimelineEvent[]; term: TimelineTerm | null; gap: TermGap | null; peers: ProjectPeer[] }> {
   const term = await currentTermStrict(request);
   const startMs = term ? Date.UTC(term.startDate.getUTCFullYear(), term.startDate.getUTCMonth(), term.startDate.getUTCDate()) : 0;
   const endMs = term ? Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate()) : 0;
   const index = term ? labWeekNumber(easternToday(), { startMs, endMs }) : 0;
-  const [events, projects] = await Promise.all([
+  const [events, projects, gap, peers] = await Promise.all([
     loadHomeEvents({ id: userId, isAlumni: true }),
     term && index >= 1 ? loadTermProjects(userId, term.id) : null,
+    term ? null : loadTermGap(),
+    loadProjectPeers(userId),
   ]);
   return {
     events,
+    gap,
+    peers,
     term:
       term && projects
         ? {
@@ -212,7 +220,7 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, timeline, tz, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, openTo, timeline, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
@@ -222,15 +230,16 @@ export default function Home() {
         <BakerHero
           now={now}
           greeting={`${greeting}, ${firstName}`}
-          detail={week ? `Week ${week.index} of ${week.term}` : undefined}
+          detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
           action={
             <Link to="/projects" className={buttonClasses("primary", "md")}>
-              See this term's projects
+              {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
             </Link>
           }
         />
         {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
-        {timeline && <Timeline events={timeline.events} term={timeline.term} tz={tz} />}
+        {openTo && <AlumniOpenToCard openTo={openTo} />}
+        {timeline && <Timeline events={timeline.events} term={timeline.term} peers={timeline.peers} tz={tz} />}
       </div>
     );
   }

@@ -6,7 +6,12 @@ vi.mock("~/lib/db.server", () => ({
     scheduledMeeting: { findMany: vi.fn(), findUnique: vi.fn() },
   },
 }));
-vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn(), PAGE_ACCESS_SELECT: { id: true } }));
+vi.mock("~/lib/pageAccess.server", () => ({
+  getPageAccessBulk: vi.fn(),
+  PAGE_ACCESS_SELECT: { id: true },
+  resolvePageGeneralAccess: vi.fn(async () => ({ linkAccess: "LabMembers", linkPermission: "Edit" })),
+}));
+vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn(async () => true) }));
 vi.mock("~/lib/note-path.server", () => ({
   formatFiledPath: (parts: string[]) => parts.join(" ▸ "),
   notebookLocationPartsBulk: vi.fn(
@@ -15,7 +20,8 @@ vi.mock("~/lib/note-path.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { getPageAccessBulk } from "~/lib/pageAccess.server";
+import { getPageAccessBulk, resolvePageGeneralAccess } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { notebookLocationPartsBulk } from "~/lib/note-path.server";
 import { meetingNotebookIdentity } from "~/calendar/lib/meeting-notebook.server";
 import { listNotebooks, MAX_LISTED } from "~/calendar/lib/notebook-listing.server";
@@ -150,6 +156,7 @@ describe("listNotebooks", () => {
         tabCount: 4,
         lastNoteAt: "2026-09-12T15:00:00.000Z",
         suggested: false,
+        who: "lab",
       },
     ]);
   });
@@ -302,5 +309,56 @@ describe("listNotebooks scoped to a space", () => {
     const where = m.page.findMany.mock.calls[0][0].where;
     expect(where).not.toHaveProperty("workspaceType");
     expect(where).not.toHaveProperty("workspaceId");
+  });
+
+  describe("who can open each notebook", () => {
+    it("says the project team for a project notebook and Core for a Core one", async () => {
+      m.page.findMany.mockResolvedValueOnce([
+        nb("p", { workspaceType: "Project", workspaceId: "p1" }),
+        nb("c", { workspaceType: "Core" }),
+      ]);
+      access(["p", "c"]);
+
+      const out = await listNotebooks({ actorId: "u1" });
+
+      expect(Object.fromEntries(out.map((r) => [r.id, r.who]))).toEqual({ p: "project", c: "core" });
+      expect(resolvePageGeneralAccess).not.toHaveBeenCalled();
+    });
+
+    it("says everyone in the lab for an open General notebook and invited for a restricted one", async () => {
+      m.page.findMany.mockResolvedValueOnce([nb("open"), nb("closed")]);
+      access(["open", "closed"]);
+      vi.mocked(resolvePageGeneralAccess).mockImplementation((async (p: { id: string }) => ({
+        linkAccess: p.id === "open" ? "LabMembers" : "Restricted",
+        linkPermission: "Edit",
+      })) as never);
+
+      const out = await listNotebooks({ actorId: "u1" });
+
+      expect(Object.fromEntries(out.map((r) => [r.id, r.who]))).toEqual({ open: "lab", closed: "invited" });
+    });
+  });
+
+  describe("fileable", () => {
+    it("drops notebooks the viewer can edit but not share", async () => {
+      m.page.findMany.mockResolvedValueOnce([nb("a"), nb("b")]);
+      access(["a", "b"]);
+      vi.mocked(canManageSharing).mockImplementation((async (p: { id: string }) => p.id === "a") as never);
+
+      const out = await listNotebooks({ actorId: "u1", fileable: true });
+
+      expect(out.map((r) => r.id)).toEqual(["a"]);
+    });
+
+    it("keeps every editable notebook when not asked", async () => {
+      m.page.findMany.mockResolvedValueOnce([nb("a"), nb("b")]);
+      access(["a", "b"]);
+      vi.mocked(canManageSharing).mockResolvedValue(false);
+
+      const out = await listNotebooks({ actorId: "u1" });
+
+      expect(out.map((r) => r.id).sort()).toEqual(["a", "b"]);
+      expect(canManageSharing).not.toHaveBeenCalled();
+    });
   });
 });

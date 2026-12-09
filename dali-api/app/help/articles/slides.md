@@ -11,7 +11,7 @@ A slide deck is a presentation you build and show inside DALI OS. Slide decks ar
 
 ## Create one
 
-In [Drive](/drive), open the drive or folder where it should live, click **New**, choose **New slide deck**, and name it.
+In [Drive](/drive), open the drive or folder where it should live, click **New**, choose **New slide deck**, then **Blank deck**, and name it.
 
 ## Edit a deck
 
@@ -110,7 +110,7 @@ You can keep decks and single slides for the lab to start from.
 
 - **Save a whole deck**: open the **⋯** menu and choose **Save as template**. Name it and choose who can use it: the whole lab, or, for a deck in a project, that project. The template keeps the deck's theme and every slide, without speaker notes or comments.
 - **Save slides to the library**: right-click a slide in the list (or several selected slides) and choose **Save slide to library**.
-- **Start a deck from a template**: in [Drive](/drive), click **New** and choose **New deck from template**, then pick a deck.
+- **Start a deck from a template**: in [Drive](/drive), click **New**, choose **New slide deck**, then **From template**, and pick a deck.
 - **Add saved slides to a deck**: click the arrow beside **New slide** and open the **Library** tab. Click a saved slide or deck to add its slides after the slide you are on. Adding them is one step for **Undo**.
 - **Delete a template**: open the **Library** tab and click the bin beside it. Only the person who saved it, or Core, can delete it.
 

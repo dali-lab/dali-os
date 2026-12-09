@@ -16,7 +16,7 @@ The page lists events you organize or are invited to. Core members see the same 
 - Each card shows the event name, date, organizer and a bar with **checked in / invited**, such as 8/12.
 - Click a card to open its lists. **Checked in** shows each person with the time they checked in. **Not submitted** shows everyone who has not.
 - The clipboard button (**Check in or mark attendance**) opens the meeting page.
-- Organizers and Core also get **Event options**, with **Edit event** and **Cancel event**. Cancelling removes the event for everyone invited, including every date of a repeating event, and can't be undone.
+- Organizers and Core also get **Event options**, with **Edit event** and **Cancel event**. Cancelling removes the event for everyone invited and can't be undone. On a repeating event it cancels only that date.
 
 Everyone invited to an event can see who has checked in. Only the organizer, Core and members of the meeting's project can add or read **absence notes**, which explain why someone was out. Use the note button next to a name under **Not submitted**.
 

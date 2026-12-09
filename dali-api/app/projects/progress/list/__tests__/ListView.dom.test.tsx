@@ -186,6 +186,32 @@ describe("ListView", () => {
     expect(bar()).toBeNull();
   });
 
+  it("selects a range with shift-click and all rows with Cmd+A", async () => {
+    await render();
+    const order = titles();
+    await click(checkbox(`Select ${order[0]}`));
+    await act(async () => {
+      checkbox(`Select ${order[2]}`).dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    });
+    expect(bar()!.textContent).toContain("3 selected");
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "a", metaKey: true, cancelable: true }));
+    });
+    expect(bar()!.textContent).toContain("3 selected");
+  });
+
+  it("leaves Cmd+A alone for viewers who cannot edit", async () => {
+    await render("/?view=list", false);
+    const e = new KeyboardEvent("keydown", { key: "a", metaKey: true, cancelable: true });
+    await act(async () => {
+      window.dispatchEvent(e);
+    });
+    expect(e.defaultPrevented).toBe(false);
+  });
+
   it("sends To backlog for the selected tasks and clears the selection", async () => {
     await render();
     await click(checkbox("Select Zeta task"));

@@ -12,10 +12,12 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn() }));
 vi.mock("~/lib/reference-cache.server", () => ({ cachedTerms: vi.fn() }));
+vi.mock("~/drive/lib/drive-hub.server", () => ({ loadEducationWorkspaces: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { cachedTerms } from "~/lib/reference-cache.server";
+import { loadEducationWorkspaces } from "~/drive/lib/drive-hub.server";
 import { loadPastSpaces, loadSpaceFacts, loadSpacesColumn } from "../space-data.server";
 
 const db = prisma as any;
@@ -32,6 +34,7 @@ beforeEach(() => {
   db.page.groupBy.mockResolvedValue([]);
   db.projectFile.groupBy.mockResolvedValue([]);
   db.user.findMany.mockResolvedValue([]);
+  vi.mocked(loadEducationWorkspaces).mockResolvedValue([]);
 });
 
 describe("loadSpacesColumn", () => {
@@ -65,6 +68,22 @@ describe("loadSpacesColumn", () => {
     expect(where.status).toEqual({ not: "Archived" });
     expect(where.projectTerms).toEqual({ some: { termId: "t-now" } });
     expect(where.assignments).toEqual({ none: { userId: "u1", termId: "t-now" } });
+  });
+
+  it("counts every course drive for Core and Admin, under the same term as the drive", async () => {
+    vi.mocked(loadEducationWorkspaces).mockResolvedValue([
+      { key: "o1", label: "Intro", kind: "education" },
+      { key: "o2", label: "Design", kind: "education" },
+    ]);
+    const out = await loadSpacesColumn({ userId: "u1", isCore: true, termId: "t-picked" });
+    expect(out.allCoursesCount).toBe(2);
+    expect(loadEducationWorkspaces).toHaveBeenCalledWith({ userId: "u1", isCore: true, termId: "t-picked" });
+  });
+
+  it("gives everyone else no All courses count and skips the lookup", async () => {
+    const out = await loadSpacesColumn({ userId: "u1", isCore: false, termId: null });
+    expect(out.allCoursesCount).toBe(0);
+    expect(loadEducationWorkspaces).not.toHaveBeenCalled();
   });
 
   it("shows the Core space to Core and Admin only", async () => {

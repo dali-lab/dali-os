@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useState } from "react";
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useRevalidator } from "react-router";
 import { EllipsisVertical, FilePlus, FileText, List, MoreHorizontal, PanelLeftClose, Plus } from "lucide-react";
@@ -11,8 +11,14 @@ import { Combobox, InfoTip, Menu, Select, Tooltip } from "~/components/ui/floati
 import { useToast } from "~/components/ui/toast";
 import { Truncated } from "~/components/ui/Truncated";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
+import {
+  AUDIENCE_CHANGE_TITLE,
+  audienceChangeBody,
+  audienceChanges,
+  type NotebookWho,
+} from "~/components/notebooks/notebook-picker";
 import { useNoteTemplates } from "~/components/notebooks/use-note-templates";
-import { useRailCollapsed } from "~/components/notebooks/use-rail-collapsed";
+import { useNotebookRailState, type NotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import {
   detachRequest,
   notebookRequest,
@@ -24,6 +30,9 @@ import {
 } from "~/components/notebooks/notebook-requests";
 import { DateField } from "~/components/ui/DateField";
 import { useOpenMeetingNote } from "~/calendar/components/AddMeetingNoteModal";
+import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
+import { restrictedLine, ruleLine, seriesOfferOf, type NoteMeetingInfo } from "~/components/notebooks/note-meeting-info";
+import { NoteFaces } from "~/calendar/components/NoteFaces";
 import { cn } from "~/lib/cn";
 import { formatDateShort } from "~/lib/display";
 import { TextInput } from "~/components/ui/TextInput";
@@ -45,6 +54,8 @@ export type NotebookView = {
   canManage: boolean;
   workspaceType: string;
   workspaceId: string | null;
+  /** Who can open the notebook, for the warning before a note moves to another audience. */
+  who?: NotebookWho;
   /** The folder the notebook sits in; null at the top of its workspace. */
   folderId: string | null;
   templateId: string | null;
@@ -52,6 +63,8 @@ export type NotebookView = {
   /** The next meeting occurrence without a note, for the series that files here. */
   nextNotes: Array<{ meetingId: string; meetingTitle: string; occurrenceStart: string }>;
   tabs: NotebookTab[];
+  /** Simple filing: who can open the notebook and where the meeting's new pages go. */
+  meetingInfo?: NoteMeetingInfo | null;
 };
 
 /** Runs a notebook request, then toasts any failure or hands back to `onDone`. */
@@ -453,14 +466,26 @@ function NotebookTitle({ notebook }: { notebook: NotebookView }) {
   );
 }
 
-function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: NotebookTab; current: boolean }) {
+function TabMenu({
+  notebook,
+  tab,
+  current,
+  lone = false,
+}: {
+  notebook: NotebookView;
+  tab: NotebookTab;
+  current: boolean;
+  lone?: boolean;
+}) {
   const dialog = useDialog();
   const toast = useToast();
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const run = useNotebookRequest();
+  const { offerKeepHere } = useSeriesNotebook();
   const [picking, setPicking] = useState(false);
   const [dating, setDating] = useState(false);
+  const [templating, setTemplating] = useState(false);
 
   async function rename() {
     const next = await dialog.prompt({
@@ -523,12 +548,12 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           <button
             type="button"
             aria-label={`Options for ${tab.label}`}
-            className={cn(
+            className={lone ? buttonClasses("ghost", "xs") : cn(
               "shrink-0 rounded-full p-1 transition-opacity hover:bg-os-container-hi focus-visible:opacity-100 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100",
               current ? "text-os-accent" : "text-os-grey hover:text-foreground lg:opacity-0 lg:touch:opacity-100",
             )}
           >
-            <EllipsisVertical className="h-4 w-4" aria-hidden />
+            {lone ? <MoreHorizontal className="h-4 w-4" aria-hidden /> : <EllipsisVertical className="h-4 w-4" aria-hidden />}
           </button>
         }
       >
@@ -536,9 +561,14 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
         {!tab.isNote && (
           <Menu.Item onSelect={() => setDating(true)}>{tab.date ? "Change date…" : "Set date…"}</Menu.Item>
         )}
-        {tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {!lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
         <Menu.Item onSelect={() => setPicking(true)}>Move to notebook…</Menu.Item>
-        <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        {lone && tab.isNote && <Menu.Item onSelect={() => void detach()}>Detach from meeting</Menu.Item>}
+        {lone ? (
+          <Menu.Item onSelect={() => setTemplating(true)}>Set template…</Menu.Item>
+        ) : (
+          <Menu.Item onSelect={() => void remove()}>Remove from notebook</Menu.Item>
+        )}
         {notebook.canEdit && (
           <>
             <Menu.Separator />
@@ -548,6 +578,17 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           </>
         )}
       </Menu>
+      {templating && (
+        <SetTemplateModal
+          notebook={notebook}
+          onClose={() => setTemplating(false)}
+          onSaved={() => {
+            setTemplating(false);
+            toast.success("Template updated");
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {dating && (
         <SetNoteDateModal
           tab={tab}
@@ -564,13 +605,23 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
           heading="Move to notebook"
           excludeId={notebook.id}
           projectId={notebook.projectId}
-          space={{ workspaceType: notebook.workspaceType, workspaceId: notebook.workspaceId }}
+          showWho
           onClose={() => setPicking(false)}
           onPick={async (target) => {
             setPicking(false);
-            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), () => {
+            if (audienceChanges(notebook, target)) {
+              const ok = await dialog.confirm({
+                title: AUDIENCE_CHANGE_TITLE,
+                description: target.who ? audienceChangeBody(target.who, target.title) : `Moving “${tab.label}” to ${target.title} changes who can open it.`,
+                confirmLabel: "Move",
+              });
+              if (!ok) return;
+            }
+            await run(notebookRequest(target.id, { intent: "add-page", pageId: tab.id }), (data) => {
               toast.success(`Moved to ${target.title}`);
               navigate(`/documents/${tab.id}`);
+              const offer = seriesOfferOf(data);
+              if (offer) offerKeepHere(offer);
             });
           }}
         />
@@ -582,40 +633,76 @@ function TabMenu({ notebook, tab, current }: { notebook: NotebookView; tab: Note
 // A notebook's notes as side tabs, the way a Google Doc lists its tabs: one
 // document in the Drive, one tab per meeting. Collapsing only applies at lg and
 // up, where the rail is a column; below that it stays a horizontal tab scroller.
-export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; currentId: string }) {
+type TabMark = { top: number; left: number; width: number; height: number };
+/** The open tab's last position per notebook, so the highlight slides from it
+ *  when opening another note remounts the rail. */
+const LAST_MARKS = new Map<string, TabMark>();
+
+export function NotebookRail({
+  notebook,
+  currentId,
+  rail,
+}: {
+  notebook: NotebookView;
+  currentId: string;
+  /** The page's shared rail state, when the button that opens the rail lives
+   *  elsewhere (above the note's title). Omitted, the rail keeps its own. */
+  rail?: NotebookRailState;
+}) {
   const { card } = useOsChrome();
-  const { collapsed, setCollapsed } = useRailCollapsed();
-  const count = notebook.tabs.length;
+  const own = useNotebookRailState();
+  const { collapsed, sliding, collapse } = rail ?? own;
+  const listRef = useRef<HTMLUListElement | null>(null);
+  const remembered = LAST_MARKS.get(notebook.id) ?? null;
+  const [mark, setMark] = useState<TabMark | null>(remembered);
+  const [markReady, setMarkReady] = useState(Boolean(remembered));
+  const firstMeasure = useRef(true);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = list.querySelector<HTMLElement>('[data-current="true"]');
+      const next = el ? { top: el.offsetTop, left: el.offsetLeft, width: el.offsetWidth, height: el.offsetHeight } : null;
+      const apply = () =>
+        setMark((prev) =>
+          prev && next && prev.top === next.top && prev.left === next.left && prev.width === next.width && prev.height === next.height
+            ? prev
+            : next,
+        );
+      if (next) LAST_MARKS.set(notebook.id, next);
+      if (firstMeasure.current && remembered) {
+        firstMeasure.current = false;
+        requestAnimationFrame(apply);
+      } else {
+        firstMeasure.current = false;
+        apply();
+      }
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [currentId, notebook.tabs, notebook.id, collapsed]);
+  useEffect(() => {
+    if (mark && !markReady) setMarkReady(true);
+  }, [mark, markReady]);
   return (
     <nav
       aria-label={notebook.title}
       className={cn(
         "flex min-w-0 shrink-0 flex-col gap-3 lg:sticky lg:top-4",
-        // Collapsed, the pill stands on the page by itself: a card around it
-        // made a third nested surface.
-        // Expanded, mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
-        collapsed
-          ? cn(card, "p-3 lg:w-auto lg:items-start lg:border-0 lg:bg-transparent lg:p-0")
-          : cn(card, "p-3 lg:mt-4 lg:w-60"),
+        // Collapsed, the rail is gone at lg and up: the button above the
+        // note's title opens it, and the page keeps the width. Below lg it
+        // stays the horizontal tab scroller.
+        // mt-4 matches the pt-4 DocumentEditor puts above the doc card so the two tops line up.
+        cn(card, "p-3 lg:mt-4 lg:w-60"),
+        collapsed && "lg:hidden",
+        // Opened from its button, the card slides in from the left edge.
+        sliding && !collapsed && "os-enter-slide-left",
       )}
     >
-      {/* pt-2 matches the doc top bar's py-2 so the pill centers on that row. */}
-      {collapsed && (
-        <div data-testid="notebook-rail-strip" className="hidden flex-col items-center pt-2 lg:flex">
-          <button
-            type="button"
-            aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
-            onClick={() => setCollapsed(false)}
-            className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-colors hover:bg-os-container-hi focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
-          >
-            <List className="h-4 w-4" aria-hidden />
-            <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
-              {count}
-            </span>
-          </button>
-        </div>
-      )}
-      <div className={cn("contents", collapsed && "lg:hidden")}>
+      <div className="contents">
         {/* The name keeps most of the row (only the two quiet icons beside
             it); Add lives as its own row at the foot of the tab list. */}
         <div className="flex items-center gap-1">
@@ -625,10 +712,21 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
             label="Hide tabs"
             icon={PanelLeftClose}
             className="hidden shrink-0 lg:inline-flex"
-            onClick={() => setCollapsed(true)}
+            onClick={collapse}
           />
         </div>
-        <ul className="flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-y-auto">
+        <ul ref={listRef} className="relative flex gap-1 overflow-x-auto lg:max-h-[70vh] lg:flex-col lg:gap-0.5 lg:overflow-x-hidden lg:overflow-y-auto">
+          {mark && (
+            <span
+              aria-hidden
+              data-testid="notebook-rail-mark"
+              className={cn(
+                "pointer-events-none absolute rounded-os-item bg-os-accent/25 motion-reduce:transition-none",
+                markReady && "transition-[top,left,width,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)]",
+              )}
+              style={{ top: mark.top, left: mark.left, width: mark.width, height: mark.height }}
+            />
+          )}
           {notebook.tabs.map((tab, i) => {
             const current = tab.id === currentId;
             const newWeek = tab.week !== null && tab.week !== notebook.tabs[i - 1]?.week;
@@ -647,9 +745,10 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
                   </li>
                 )}
                 <li
+                  data-current={current ? "true" : undefined}
                   className={cn(
-                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-colors",
-                    current ? "bg-os-accent/25" : "hover:bg-os-container",
+                    "group relative flex shrink-0 items-center rounded-os-item pr-1 transition-[background-color,transform] duration-100 motion-safe:active:scale-[0.985]",
+                    !current && "hover:bg-os-container",
                   )}
                 >
                   <Link
@@ -681,6 +780,28 @@ export function NotebookRail({ notebook, currentId }: { notebook: NotebookView; 
   );
 }
 
+/** The folded rail as a button above the note's title: its tab count, and a
+ *  click that slides the tabs back in from the left. Only at lg and up, where
+ *  the rail is a column; renders nothing while the rail is open. */
+export function NotebookRailToggle({ count, rail }: { count: number; rail: NotebookRailState }) {
+  if (!rail.collapsed) return null;
+  return (
+    <div data-testid="notebook-rail-strip" className="hidden lg:flex">
+      <button
+        type="button"
+        aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
+        onClick={rail.expand}
+        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+      >
+        <List className="h-4 w-4" aria-hidden />
+        <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">
+          {count}
+        </span>
+      </button>
+    </div>
+  );
+}
+
 /** What sits under a note's title besides the shell's trail: why a meeting lets the
  *  viewer edit, and, for a one-note notebook whose rail is hidden, the same Add and
  *  ⋯ menus the rail would carry. Nothing at all otherwise. */
@@ -693,11 +814,39 @@ export function NoteLocationLine({
   editViaMeeting: boolean;
   showControls: boolean;
 }) {
-  if (!editViaMeeting && !(showControls && notebook.canEdit)) return null;
+  const info = notebook.meetingInfo ?? null;
+  const lone = showControls && notebook.canManage && notebook.tabs.length === 1 ? notebook.tabs[0]! : null;
+  if (!editViaMeeting && !(showControls && notebook.canEdit) && !lone && !info?.restricted && !info?.rule) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm text-os-grey" data-testid="note-location">
       {editViaMeeting && <InfoTip content="You can edit because you're on this meeting." />}
-      {showControls && <NotebookControls notebook={notebook} />}
+      {info?.restricted && (
+        <span className="inline-flex items-center gap-2" data-testid="note-restricted">
+          <NoteFaces people={info.restricted.people} total={info.restricted.total} />
+          <span>{restrictedLine(info.restricted.total)}</span>
+        </span>
+      )}
+      {info?.rule && <SeriesRuleLine rule={info.rule} />}
+      {showControls && <NotebookControls notebook={notebook} show={lone ? "add" : "all"} />}
+      {lone && <TabMenu notebook={notebook} tab={lone} current lone />}
     </div>
+  );
+}
+
+function SeriesRuleLine({ rule }: { rule: NonNullable<NoteMeetingInfo["rule"]> }) {
+  const { unsetNotebook } = useSeriesNotebook();
+  return (
+    <span className="inline-flex items-center gap-2" data-testid="note-series-rule">
+      <span>{ruleLine(rule)}</span>
+      {rule.canStop && (
+        <button
+          type="button"
+          onClick={() => void unsetNotebook(rule.meetingId)}
+          className="text-os-accent underline underline-offset-2 hover:text-os-accent-hover"
+        >
+          Stop
+        </button>
+      )}
+    </span>
   );
 }

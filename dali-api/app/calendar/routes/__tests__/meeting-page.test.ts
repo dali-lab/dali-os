@@ -22,12 +22,30 @@ vi.mock("~/lib/display-scan.server", () => ({
   startDisplayScan: vi.fn(),
   stopDisplayScan: vi.fn(),
 }));
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
+vi.mock("~/calendar/lib/meeting-notes-stream.server", () => ({ loadNotesStream: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileForPageLoad: vi.fn(async () => {}) }));
+vi.mock("~/calendar/lib/google-sync-state.server", () => ({
+  loadGoogleSyncState: vi.fn(async () => null),
+  keepMaybeDeletedMeeting: vi.fn(),
+  cancelMaybeDeletedMeeting: vi.fn(),
+}));
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 vi.mock("qrcode", () => ({ default: { toString: vi.fn().mockResolvedValue("<svg/>") } }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
+import {
+  cancelMaybeDeletedMeeting,
+  keepMaybeDeletedMeeting,
+  loadGoogleSyncState,
+} from "~/calendar/lib/google-sync-state.server";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
+import { reconcileForPageLoad } from "~/calendar/lib/google-reconcile.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
+import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
 import { getActiveDisplayScan, startDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { action, loader } from "~/calendar/routes/calendar.meeting.$id";
 
@@ -82,6 +100,101 @@ beforeEach(() => {
   mockPrisma.meetingAttendance.findMany.mockResolvedValue([
     { userId: "member-1", present: false, user: { firstName: "Bo", lastName: "Ng", daliEmail: null } },
   ]);
+});
+
+describe("meeting page — Google refresh", () => {
+  it("refreshes the meeting from Google before reading it, so the page shows Google's version", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const order: string[] = [];
+    vi.mocked(reconcileForPageLoad).mockImplementationOnce(async () => void order.push("reconcile"));
+    mockPrisma.scheduledMeeting.findUnique.mockImplementationOnce(async () => (order.push("read"), meeting()));
+    await load();
+    expect(reconcileForPageLoad).toHaveBeenCalledWith("m1");
+    expect(order).toEqual(["reconcile", "read"]);
+  });
+
+  it("does not refresh for a signed-out visitor", async () => {
+    mockAuth.mockResolvedValue({ ok: false });
+    await load().catch(() => {});
+    expect(reconcileForPageLoad).not.toHaveBeenCalled();
+  });
+});
+
+describe("meeting page — tracked edits", () => {
+  const fields = async () =>
+    (await load()) as unknown as { editLockedReason: string | null; savesToGoogle: boolean };
+  const organizer = () => mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+
+  it("carries the blocked copy when the viewer can't edit the tracked event in Google", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: "Time, title and guests come from another Google Calendar." });
+
+    expect(await fields()).toMatchObject({
+      editLockedReason: "Time, title and guests come from another Google Calendar.",
+      savesToGoogle: false,
+    });
+    expect(trackedEditAccess).toHaveBeenCalledWith("m1", "organizer-1");
+  });
+
+  it("unlocks Edit and says it saves to Google when the viewer can edit", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+    vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l", calendarId: "primary", stored: false });
+
+    expect(await fields()).toMatchObject({ editLockedReason: null, savesToGoogle: true });
+  });
+
+  it("asks nothing of Google for a meeting DALI created", async () => {
+    organizer();
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Created", externalEventId: "g1" }));
+
+    expect(await fields()).toMatchObject({ editLockedReason: null, savesToGoogle: false });
+    expect(trackedEditAccess).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of Google for a viewer who can't edit the meeting anyway", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ googleEventOrigin: "Tracked", externalEventId: "g1" }));
+
+    expect(await fields()).toMatchObject({ editLockedReason: null });
+    expect(trackedEditAccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("meeting page — notes stream", () => {
+  const stream = { notebook: null, audience: null, rows: [], earlierCount: 0, showingEarlier: false };
+
+  it("loads nothing with the flag off", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    const d = (await load()) as unknown as { notesStream: unknown };
+    expect(d.notesStream).toBeNull();
+    expect(loadNotesStream).not.toHaveBeenCalled();
+  });
+
+  it("hands the viewer's stream to the page with the flag on", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(simpleFilingEnabled).mockResolvedValueOnce(true);
+    vi.mocked(loadNotesStream).mockResolvedValueOnce(stream);
+    const d = (await load("?occurrence=2026-01-12T15:00:00.000Z")) as unknown as {
+      notesStream: unknown;
+      earlierSearch: string;
+    };
+    expect(d.notesStream).toBe(stream);
+    expect(loadNotesStream).toHaveBeenCalledWith(
+      expect.objectContaining({ meetingId: "m1", viewerId: "organizer-1", earlier: false }),
+    );
+    expect(new URLSearchParams(d.earlierSearch).get("earlier")).toBe("1");
+    expect(new URLSearchParams(d.earlierSearch).get("occurrence")).toBe("2026-01-12T15:00:00.000Z");
+  });
+
+  it("asks for the longer history when the viewer chose to see earlier weeks", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(simpleFilingEnabled).mockResolvedValueOnce(true);
+    vi.mocked(loadNotesStream).mockResolvedValueOnce(stream);
+    await load("?earlier=1");
+    expect(loadNotesStream).toHaveBeenCalledWith(expect.objectContaining({ earlier: true }));
+  });
 });
 
 describe("meeting page — one occurrence of a recurring meeting", () => {
@@ -436,10 +549,35 @@ describe("meeting page — access gate", () => {
     expect(mockPrisma.meetingAttendance.findMany).not.toHaveBeenCalled();
   });
 
-  it("404s a cancelled meeting", async () => {
+  it("opens a cancelled meeting read-only to someone who could open it before", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    const d = (await load()) as unknown as Record<string, unknown>;
+    expect(d).toMatchObject({
+      cancelled: true,
+      canAddNote: false,
+      canStartNote: false,
+      canInvite: false,
+      canAddWhiteboard: false,
+      canSetProject: false,
+      ipadScan: null,
+      checkInUrl: null,
+      proposals: [],
+    });
+    expect(mockPrisma.meetingAttendance.createMany).not.toHaveBeenCalled();
+  });
+
+  it("still 404s a cancelled meeting for a lab member who was never invited", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
     expect(await status()).toBe(404);
+  });
+
+  it("does not offer self check-in setup on a cancelled meeting", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
+    expect(((await load()) as unknown as { canEnableSelfCheckIn: boolean }).canEnableSelfCheckIn).toBe(false);
   });
 
   it("404s a lab member who is not invited, does not manage it, and it is not lab-wide", async () => {
@@ -490,5 +628,49 @@ describe("meeting page — access gate", () => {
     const d = (await load()) as unknown as { liveRecordingName: string | null; activeRecording: { id: string } | null };
     expect(d.liveRecordingName).toBe("Ada Lovelace");
     expect(d.activeRecording).toEqual({ id: "rec1", userId: "u9" });
+  });
+});
+
+describe("meeting page — Google sync rows", () => {
+  const post = (intent: string) => {
+    const body = new FormData();
+    body.set("intent", intent);
+    return action({
+      request: new Request("http://localhost/calendar/meeting/m1", { method: "POST", body }),
+      params: { id: "m1" },
+      context: {},
+    } as never) as Promise<Response>;
+  };
+
+  it("loads the sync state for the viewer, with Core passed through", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true });
+    const state = { updated: null, continuation: null, unreachable: null, maybeDeleted: { text: "x" } };
+    vi.mocked(loadGoogleSyncState).mockResolvedValueOnce(state);
+    expect(await load()).toMatchObject({ googleSync: state });
+    expect(loadGoogleSyncState).toHaveBeenCalledWith({ meetingId: "m1", viewerId: "organizer-1", isCore: true });
+  });
+
+  it("keeps a maybe-deleted meeting for the signed-in viewer", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(keepMaybeDeletedMeeting).mockResolvedValue({ ok: true });
+    expect((await post("keep-maybe-deleted")).status).toBe(200);
+    expect(keepMaybeDeletedMeeting).toHaveBeenCalledWith("m1", "organizer-1");
+    expect(cancelMaybeDeletedMeeting).not.toHaveBeenCalled();
+  });
+
+  it("cancels a maybe-deleted meeting for the signed-in viewer", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
+    vi.mocked(cancelMaybeDeletedMeeting).mockResolvedValue({ ok: true });
+    expect((await post("cancel-maybe-deleted")).status).toBe(200);
+    expect(cancelMaybeDeletedMeeting).toHaveBeenCalledWith("m1", "organizer-1");
+  });
+
+  it("returns the refusal from the action", async () => {
+    mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
+    vi.mocked(cancelMaybeDeletedMeeting).mockResolvedValue({ ok: false, error: "Forbidden", status: 403 });
+    const res = await post("cancel-maybe-deleted");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "Forbidden" });
   });
 });

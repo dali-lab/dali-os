@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { OPEN_TO_CHOICES, openToPatch, parseJsonList } from "../open-to";
+import { NOTHING_OPEN, OPEN_TO_CHOICES, onboardingOpenTo, openToLine, openToPatch, parseJsonList } from "../open-to";
 
 describe("open-to choices", () => {
   it("lists the four tiles, without Partner referrals in order", () => {
@@ -35,5 +35,41 @@ describe("openToPatch", () => {
       resumeReviews: false,
       portfolioReviews: false,
     });
+  });
+});
+
+describe("onboardingOpenTo", () => {
+  const columns = {
+    openToCoffeeChats: true,
+    openToResumeReviews: false,
+    openToPortfolioReviews: true,
+    openToMentoring: false,
+    openToSpeaking: true,
+  };
+
+  it("offers nothing on before the alum answers, even with Coffee chats on by default", () => {
+    expect(onboardingOpenTo({ ...columns, alumniConfirmedFields: ["funFact"] })).toEqual(NOTHING_OPEN);
+  });
+
+  it("keeps what the alum chose once they answered", () => {
+    expect(onboardingOpenTo({ ...columns, alumniConfirmedFields: ["openTo"] })).toEqual({
+      coffeeChats: true,
+      resumeReviews: true,
+      mentoring: false,
+      speaking: true,
+    });
+  });
+});
+
+describe("openToLine", () => {
+  it("is null with nothing on", () => {
+    expect(openToLine(NOTHING_OPEN)).toBeNull();
+  });
+
+  it("lists what is on in tile order, in a sentence", () => {
+    expect(openToLine({ ...NOTHING_OPEN, coffeeChats: true })).toBe("Coffee chats");
+    expect(openToLine({ coffeeChats: true, resumeReviews: true, mentoring: false, speaking: true })).toBe(
+      "Coffee chats, resume reviews and talks at lab events",
+    );
   });
 });

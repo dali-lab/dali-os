@@ -6,6 +6,7 @@ import { modKey } from "~/lib/shortcuts";
 import { gridStepBlocks, perRowFromTops, type GridBlock } from "~/components/drive/grid-nav";
 import { openRowIdAt, type ColumnLevel } from "~/components/drive/ColumnView";
 import { canDo } from "~/drive/lib/item-can";
+import { canRenameInPlace } from "~/components/drive/item-menu";
 import { isPreviewable, type ViewMode } from "~/components/drive/browser-items";
 import type { RowActions } from "~/components/drive/row-types";
 import type { DriveItemEntry } from "~/components/drive/use-drive-selection";
@@ -134,7 +135,7 @@ export function useDriveKeyboard(o: DriveKeyboardOptions) {
       return;
     }
     if (e.key === "F2") {
-      if (o.focusEntry && canDo(o.focusEntry.item, "edit")) {
+      if (o.focusEntry && canRenameInPlace(o.focusEntry.item)) {
         o.getInternalScopeActions(o.focusEntry.scopeId).onRename(o.focusEntry.item);
       }
       return;

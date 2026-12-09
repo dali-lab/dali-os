@@ -1,5 +1,6 @@
 import { useEffect, type CSSProperties } from "react";
 import { Link, useFetcher } from "react-router";
+import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
@@ -7,7 +8,10 @@ import { areaInk, areaTint } from "~/lib/nav-areas";
 import { eventDateBlock } from "~/members/lib/community-view";
 import {
   eventMeta,
+  peerLine,
+  peerName,
   projectsLine,
+  type ProjectPeer,
   weekStates,
   type TimelineEvent,
   type TimelineTerm,
@@ -27,10 +31,12 @@ const WEEK_CLASS: Record<WeekState, string> = {
 export default function Timeline({
   events,
   term,
+  peers = [],
   tz,
 }: {
   events: TimelineEvent[];
   term: TimelineTerm | null;
+  peers?: ProjectPeer[];
   tz: string;
 }) {
   const tones = { "--area-tint": areaTint("community"), "--area-ink": areaInk("community") } as CSSProperties;
@@ -41,7 +47,12 @@ export default function Timeline({
       data-testid="home-timeline"
     >
       <ComingUp events={events} tz={tz} />
-      {term && <TermProgress term={term} />}
+      {(term || peers.length > 0) && (
+        <div className="flex flex-col gap-8">
+          {term && <TermProgress term={term} />}
+          {peers.length > 0 && <ProjectPeers peers={peers} />}
+        </div>
+      )}
     </div>
   );
 }
@@ -56,12 +67,18 @@ function ComingUp({ events, tz }: { events: TimelineEvent[]; tz: string }) {
         </Link>
       </div>
       {events.length === 0 ? (
-        <p className="border-t border-os-well py-3 text-sm text-os-grey">
-          Nothing is coming up yet.{" "}
-          <Link to="/community" className="font-semibold text-[var(--area-ink)] hover:underline">
-            Host an event in Map
+        <div className="flex items-center gap-4 border-t border-os-well py-3.5">
+          <span className="size-11 shrink-0 rounded border-[1.5px] border-dashed border-os-container-hi" aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="text-[15px] font-bold leading-[18px] text-os-fg">No alumni events on the calendar</span>
+            <span className="text-[13px] leading-4 text-os-grey">
+              Any alum can host one, like drinks in their city. DALI events show up here once Core posts them.
+            </span>
+          </span>
+          <Link to="/community" className="shrink-0 text-[13px] font-bold text-[var(--area-ink)] hover:underline">
+            Host an event
           </Link>
-        </p>
+        </div>
       ) : (
         <ul>
           {events.map((e) => (
@@ -159,6 +176,32 @@ function TermProgress({ term }: { term: TimelineTerm }) {
       </ol>
       <div className="text-xs text-os-muted">{term.startLabel}</div>
       {line && <p className="pt-2 text-sm leading-5 text-os-grey">{line}</p>}
+    </section>
+  );
+}
+
+function ProjectPeers({ peers }: { peers: ProjectPeer[] }) {
+  return (
+    <section aria-label="From your projects" className="flex flex-col">
+      <div className="flex items-baseline justify-between pb-2">
+        <h2 className={SECTION_LABEL}>From your projects</h2>
+        <Link to="/community" className="text-[13px] font-semibold text-[var(--area-ink)] hover:underline">
+          Map
+        </Link>
+      </div>
+      <ul>
+        {peers.map((p) => (
+          <li key={p.id} className="border-t border-os-well">
+            <Link to={`/members/${p.id}`} className="group flex items-center gap-3 py-2.5">
+              <Avatar name={p.name} size="sm" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate text-sm font-bold text-os-fg group-hover:underline">{peerName(p)}</span>
+                <span className="truncate text-xs text-os-grey">{peerLine(p)}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

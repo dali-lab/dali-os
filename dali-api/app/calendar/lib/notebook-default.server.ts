@@ -1,8 +1,10 @@
 import { prisma } from "~/lib/db.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { DRIVE_SPACES } from "~/drive/lib/drive-spaces";
 import { findReceiver, projectSlot, singletonSlot } from "~/drive/lib/drive-receivers.server";
 import { formatFiledPath, notebookLocationParts } from "~/lib/note-path.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { pairNotebookKey } from "~/mentorship/lib/pair-notebook.server";
 import { findMentorPair } from "~/mentorship/lib/pair-suggestion.server";
 
@@ -47,6 +49,14 @@ async function viewable<T extends NonNullable<NotebookRow>>(rows: T[], actorId: 
   return rows.filter((r) => access.get(r.id)?.canView);
 }
 
+/** Notebooks a new meeting may point at: the actor can edit and share them (see loadShareableNotebook). */
+async function fileable<T extends NonNullable<NotebookRow>>(rows: T[], actorId: string, request?: Request) {
+  const access = await getPageAccessBulk(actorId, rows, request);
+  const editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  const shareable = await Promise.all(editable.map((r) => canManageSharing(r, actorId)));
+  return editable.filter((_, i) => shareable[i]);
+}
+
 async function describe(row: NonNullable<NotebookRow>, actorId: string, request?: Request) {
   const parts = await notebookLocationParts(row, actorId, request);
   return { id: row.id, title: row.title, path: formatFiledPath(parts) };
@@ -58,6 +68,7 @@ export async function newNotebookPath(
   input: Pick<DefaultNotebookInput, "actorId" | "projectId" | "isCoreMeeting" | "request">,
 ): Promise<string> {
   const { actorId, projectId, request } = input;
+  const simple = await simpleFilingEnabled(actorId, request);
   const space = projectId
     ? { slot: projectSlot(projectId), workspaceType: "Project", workspaceId: projectId }
     : input.isCoreMeeting
@@ -74,13 +85,13 @@ export async function newNotebookPath(
     );
   }
   if (!projectId && input.isCoreMeeting) return DRIVE_SPACES.find((s) => s.key === "core")?.label ?? "Core";
-  return formatFiledPath(
-    await notebookLocationParts(
-      { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
-      actorId,
-      request,
-    ),
+  if (!projectId && simple) return formatFiledPath(["General", "Meetings"]);
+  const parts = await notebookLocationParts(
+    { parentPageId: null, workspaceType: space.workspaceType, workspaceId: space.workspaceId },
+    actorId,
+    request,
   );
+  return formatFiledPath(projectId && simple ? [...parts, "Meetings"] : parts);
 }
 
 /**
@@ -91,6 +102,7 @@ export async function newNotebookPath(
 export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promise<DefaultNotebook> {
   const { actorId, request } = input;
   const newPath = () => newNotebookPath(input);
+  const simple = await simpleFilingEnabled(actorId, request);
 
   if (input.meetingId) {
     const series = await loadSeries(input.meetingId);
@@ -102,7 +114,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
   // Only a single-group invite stores its group, so a UserList invite has no
   // history. The spec keyed history on the set of invited groups; this is the
   // deliberate first cut until that key is stored.
-  if (input.scopeType === "Group" && input.groupId) {
+  if (!simple && input.scopeType === "Group" && input.groupId) {
     const recent = await prisma.scheduledMeeting.findMany({
       where: {
         scopeType: "Group",
@@ -115,14 +127,14 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
       select: { notebook: { select: { ...notebookSelect, kind: true, archivedAt: true } } },
     });
     const rows = recent.flatMap((m) => (m.notebook ? [m.notebook] : []));
-    const seen = new Set((await viewable(rows, actorId, request)).map((r) => r.id));
+    const seen = new Set((await fileable(rows, actorId, request)).map((r) => r.id));
     const pick = rows.find((r) => seen.has(r.id));
     if (pick) {
       return { kind: "history", notebook: await describe(pick, actorId, request), newPath: await newPath() };
     }
   }
 
-  if (input.pairMenteeId) {
+  if (!simple && input.pairMenteeId) {
     const pair = await findMentorPair(actorId, input.pairMenteeId, request);
     const existing = pair
       ? await prisma.page.findUnique({
@@ -131,7 +143,7 @@ export async function resolveDefaultNotebook(input: DefaultNotebookInput): Promi
         })
       : null;
     if (existing && existing.kind === "Notebook" && existing.archivedAt === null) {
-      if ((await viewable([existing], actorId, request)).length > 0) {
+      if ((await fileable([existing], actorId, request)).length > 0) {
         return { kind: "pair", notebook: await describe(existing, actorId, request), newPath: await newPath() };
       }
     }

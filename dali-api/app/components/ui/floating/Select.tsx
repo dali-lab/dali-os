@@ -36,6 +36,8 @@ export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** Draws a divider above this option. */
+  separatorBefore?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
 };
@@ -240,7 +242,11 @@ export function Select<T extends string = string>({
                 const isSelected = o.value === selected;
                 const isActive = i === activeIndex;
                 return (
-                  <li key={o.value} role="none">
+                  <li
+                    key={o.value}
+                    role="none"
+                    className={o.separatorBefore ? "mt-1 border-t border-os-container pt-1" : undefined}
+                  >
                     <button
                       type="button"
                       role="option"

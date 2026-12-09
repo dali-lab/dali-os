@@ -5,6 +5,7 @@ import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { isCore } from "~/lib/roles";
+import { resolveGroupMembers } from "~/lib/groups.server";
 import { updateScheduledMeeting, type ScheduledMeetingScope } from "~/calendar/lib/scheduled-meeting.server";
 import { notify } from "~/lib/notify.server";
 import { acceptTimeProposal, declineTimeProposal } from "~/calendar/lib/meeting-proposals.server";
@@ -60,6 +61,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       scopeId: true,
       participantUserIds: true,
       organizerId: true,
+      recurrenceRule: true,
     },
   });
 
@@ -80,7 +82,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   // accept: rebuild scope then reschedule
   let scope: ScheduledMeetingScope;
   if (meeting.scopeType === "Group" && meeting.scopeId) {
-    scope = { type: "Group", groupId: meeting.scopeId };
+    const members = new Set(await resolveGroupMembers(meeting.scopeId));
+    const extraUserIds = meeting.participantUserIds.filter((id) => !members.has(id));
+    scope = { type: "Group", groupId: meeting.scopeId, ...(extraUserIds.length > 0 ? { extraUserIds } : {}) };
   } else if (meeting.scopeType === "UserList") {
     scope = { type: "UserList", participantUserIds: meeting.participantUserIds };
   } else {
@@ -92,6 +96,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     durationMinutes: meeting.durationMinutes,
     scope,
     startTime: proposal.proposedStart.toISOString(),
+    recurrenceRule: meeting.recurrenceRule,
     editScope: "all",
   });
 

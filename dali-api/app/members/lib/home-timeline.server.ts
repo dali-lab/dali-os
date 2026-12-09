@@ -2,7 +2,9 @@ import { prisma } from "~/lib/db.server";
 import { listUpcomingMeetings } from "~/calendar/lib/upcoming-meetings-list.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { fullName } from "~/lib/display";
-import type { TimelineEvent, TimelineProjects } from "~/components/home/timeline/term-timeline";
+import { LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
+import type { OpenToChoices } from "~/members/lib/open-to";
+import type { TermGap, TimelineEvent, TimelineProjects, ProjectPeer } from "~/components/home/timeline/term-timeline";
 
 export const TIMELINE_EVENT_LIMIT = 3;
 const DALI_WINDOW_DAYS = 90;
@@ -83,4 +85,78 @@ export async function loadTermProjects(userId: string, termId: string): Promise<
     }),
   ]);
   return { count, oldProject: mine?.project.name ?? null };
+}
+
+export async function loadTermGap(now: Date = new Date()): Promise<TermGap | null> {
+  const [next, last] = await Promise.all([
+    prisma.term.findFirst({ where: { startDate: { gt: now } }, orderBy: { startDate: "asc" }, select: { code: true, startDate: true } }),
+    prisma.term.findFirst({ where: { endDate: { lt: now } }, orderBy: { endDate: "desc" }, select: { code: true } }),
+  ]);
+  if (!next) return null;
+  return { next: next.code, nextStarts: next.startDate.toISOString(), last: last?.code ?? null };
+}
+
+export const PROJECT_PEER_LIMIT = 3;
+
+export async function loadProjectPeers(userId: string): Promise<ProjectPeer[]> {
+  const mine = await prisma.projectAssignment.findMany({
+    where: { userId, project: { kind: "Standard" } },
+    select: { projectId: true, termId: true },
+  });
+  if (mine.length === 0) return [];
+  const sameTerm = new Set(mine.map((a) => `${a.projectId}:${a.termId}`));
+  const rows = await prisma.projectAssignment.findMany({
+    where: {
+      userId: { not: userId },
+      projectId: { in: [...new Set(mine.map((a) => a.projectId))] },
+      user: LAB_MEMBER_WHERE,
+    },
+    orderBy: { term: { sortKey: "desc" } },
+    select: {
+      projectId: true,
+      termId: true,
+      project: { select: { name: true } },
+      term: { select: { code: true } },
+      user: { select: { id: true, firstName: true, lastName: true, classYear: true, currentLocationCity: true } },
+    },
+  });
+  const ranked = [...rows].sort(
+    (a, b) => Number(sameTerm.has(`${b.projectId}:${b.termId}`)) - Number(sameTerm.has(`${a.projectId}:${a.termId}`)),
+  );
+  const seen = new Set<string>();
+  const peers: ProjectPeer[] = [];
+  for (const r of ranked) {
+    if (seen.has(r.user.id)) continue;
+    seen.add(r.user.id);
+    peers.push({
+      id: r.user.id,
+      name: fullName(r.user),
+      classYear: r.user.classYear,
+      city: r.user.currentLocationCity,
+      project: r.project.name,
+      term: r.term.code,
+      sameTerm: sameTerm.has(`${r.projectId}:${r.termId}`),
+    });
+    if (peers.length === PROJECT_PEER_LIMIT) break;
+  }
+  return peers;
+}
+
+export async function loadOpenTo(userId: string): Promise<OpenToChoices> {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      openToCoffeeChats: true,
+      openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToMentoring: true,
+      openToSpeaking: true,
+    },
+  });
+  return {
+    coffeeChats: u?.openToCoffeeChats ?? false,
+    resumeReviews: Boolean(u?.openToResumeReviews || u?.openToPortfolioReviews),
+    mentoring: u?.openToMentoring ?? false,
+    speaking: u?.openToSpeaking ?? false,
+  };
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
+import { Clock, Star } from "lucide-react";
 
-export type EmptyStateArt = "default" | "columns" | "search" | "pairs";
+export type EmptyStateArt = "default" | "columns" | "search" | "pairs" | "starred" | "recent";
 
 const COLUMN_BARS = ["bg-[var(--os-status-todo-edge)]", "bg-[var(--os-status-progress-edge)]", "bg-[var(--os-status-done-edge)]"];
 
@@ -61,6 +62,55 @@ function PairsArt() {
   );
 }
 
+function IconBadge({ icon }: { icon: ReactNode }) {
+  return (
+    <div className="absolute -bottom-2.5 -right-2.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-os-accent text-os-bg">
+      {icon}
+    </div>
+  );
+}
+
+function StarredArt() {
+  return (
+    <div
+      data-empty-state-art="starred"
+      className="relative flex h-14 w-24 flex-col gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi p-2"
+      aria-hidden
+    >
+      <Row className="opacity-60" />
+      <div className="flex items-center gap-1.5 opacity-40">
+        <div className="h-2.5 w-2 rounded-[2px] bg-os-container-hi" />
+        <div className="h-1 w-8 rounded-full bg-os-container" />
+      </div>
+      <IconBadge icon={<Star className="h-3 w-3 fill-current" />} />
+    </div>
+  );
+}
+
+function Sheet({ className }: { className: string }) {
+  return (
+    <div className={`flex w-[26px] flex-col gap-1 rounded-t-[4px] bg-os-card px-1 py-[5px] ${className}`}>
+      <div className="h-[3px] w-3.5 rounded-full bg-os-container-hi" />
+      <div className="h-[3px] rounded-full bg-os-container" />
+      <div className="h-[3px] rounded-full bg-os-container" />
+    </div>
+  );
+}
+
+function RecentArt() {
+  return (
+    <div
+      data-empty-state-art="recent"
+      className="relative flex h-14 w-24 items-end justify-center gap-1.5 rounded-lg border-2 border-dashed border-os-container-hi px-2"
+      aria-hidden
+    >
+      <Sheet className="h-[34px] opacity-60" />
+      <Sheet className="h-[42px] opacity-40" />
+      <IconBadge icon={<Clock className="h-3 w-3" strokeWidth={2.5} />} />
+    </div>
+  );
+}
+
 function DefaultArt() {
   return (
     <div
@@ -99,6 +149,10 @@ export function EmptyState({
         <SearchArt />
       ) : art === "pairs" ? (
         <PairsArt />
+      ) : art === "starred" ? (
+        <StarredArt />
+      ) : art === "recent" ? (
+        <RecentArt />
       ) : (
         <DefaultArt />
       )}

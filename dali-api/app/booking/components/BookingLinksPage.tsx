@@ -219,7 +219,7 @@ export function BookingLinksPage({ data }: { data: BookingLinksPageData }) {
   const rows = groupBookings(data.bookings, data.links);
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-8 px-4 py-6 md:px-6">
+    <div className="flex w-full flex-col gap-8 px-4 py-6 md:px-6">
       <BookingPageBar url={data.bookingPageUrl} onCopy={() => actions.copyLink(data.bookingPageUrl)} />
       {data.links.length === 0 ? (
         <FirstVisit hoursSummary={data.hoursSummary} onCreateGeneral={actions.createGeneral} creating={actions.creating} />

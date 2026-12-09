@@ -618,8 +618,11 @@ export default [
   route("api/scheduled-meetings", "calendar/routes/api.scheduled-meetings.ts"),
   route("api/scheduled-meetings/:id/update", "calendar/routes/api.scheduled-meetings.$id.update.ts"),
   route("api/scheduled-meetings/:id/edit-context", "calendar/routes/api.scheduled-meetings.$id.edit-context.ts"),
+  route("api/scheduled-meetings/:id/edit-access", "calendar/routes/api.scheduled-meetings.$id.edit-access.ts"),
   route("api/scheduled-meetings/:id/attendees", "calendar/routes/api.scheduled-meetings.$id.attendees.ts"),
   route("api/scheduled-meetings/:id/cancel", "calendar/routes/api.scheduled-meetings.$id.cancel.ts"),
+  route("api/scheduled-meetings/:id/notes", "calendar/routes/api.scheduled-meetings.$id.notes.ts"),
+  route("api/scheduled-meetings/:id/end-series", "calendar/routes/api.scheduled-meetings.$id.end-series.ts"),
   route("api/scheduled-meetings/:id/attendance", "calendar/routes/api.scheduled-meetings.$id.attendance.ts"),
   route("api/scheduled-meetings/:id/notebook", "calendar/routes/api.scheduled-meetings.$id.notebook.ts"),
   route("api/scheduled-meetings/:id/check-in", "calendar/routes/api.scheduled-meetings.$id.check-in.ts"),
@@ -897,6 +900,7 @@ export default [
 
   // Hiring API — cycles, scheduling, applications, reviews, decisions, interviews, delibs
   route("api/hiring/cycles/:cycleId/status", "hiring/routes/api.cycles.$cycleId.status.ts"),
+  route("api/hiring/cycles/:cycleId/accept-after-cycle", "hiring/routes/api.cycles.$cycleId.accept-after-cycle.ts"),
   route("api/hiring/cycles/:cycleId/interview-config", "hiring/routes/api.cycles.$cycleId.interview-config.ts"),
   route("api/hiring/cycles/:cycleId/reviewers", "hiring/routes/api.cycles.$cycleId.reviewers.ts"),
   route("api/hiring/cycles/:cycleId/reviewers/:reviewerId", "hiring/routes/api.cycles.$cycleId.reviewers.$reviewerId.ts"),

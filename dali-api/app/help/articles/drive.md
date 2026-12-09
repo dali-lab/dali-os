@@ -35,14 +35,14 @@ Use the **Search Drive** box in the toolbar to search across every drive you can
 
 Open a drive or folder, then click **New**.
 
-- **New document**, **New whiteboard** and **New slide deck** create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
+- **New document**, **New whiteboard** and **New slide deck** (then **Blank deck**) create an "Untitled" item in the folder you are viewing and open it right away. Rename it from its page.
 - **New folder** creates "New folder" and lets you type its name in the row.
 - **New notebook** and **New form** ask for a name first.
 - **New agreement** and **New rubric** appear in Core, for Core members. A new rubric goes in the Hiring folder unless you are viewing a folder inside it. Both ask for a name, then create the item in the folder you are viewing and open it.
 - **From template…** starts a document from a template (not offered in My Drive).
 - **Upload files** picks files from your computer. You can also drag files into the folder.
 
-**New** is greyed out on the list of drives, in **Favorites** and in **Shared with me**. Open a drive or folder first. Notebooks need a project or offering to live in.
+**New** is greyed out on the list of drives, in **Favorites** and in **Shared with me**. Open a drive or folder first. A notebook can live in General, in a project or in Core. Education has no notebooks.
 
 At the top of **Projects** and **Education**, **New** and **Upload files** are greyed out and say to open a project or course first. Open one, then create or upload there.
 

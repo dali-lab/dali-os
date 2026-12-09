@@ -94,7 +94,7 @@ function get(query = "") {
 
 describe("GET /api/notebooks", () => {
   const listed = [
-    { id: "nb1", title: "Weekly", path: "Lab ▸ Meetings", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z", suggested: true },
+    { id: "nb1", title: "Weekly", path: "Lab ▸ Meetings", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z", suggested: true, who: "lab" as const },
   ];
 
   beforeEach(() => {
@@ -117,6 +117,13 @@ describe("GET /api/notebooks", () => {
     expect(listNotebooks).toHaveBeenCalledWith(
       expect.objectContaining({ actorId: "u1", q: "week", projectId: "p1", meetingId: "m1" }),
     );
+  });
+
+  it("asks for only notebooks the viewer can share when fileable=1", async () => {
+    await get("?fileable=1");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: true }));
+    await get("");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: false }));
   });
 
   it("passes the workspace through", async () => {

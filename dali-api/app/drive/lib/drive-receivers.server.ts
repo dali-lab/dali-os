@@ -332,6 +332,66 @@ export async function resolveFilingFolder(
 }
 
 const PROJECT_MEETINGS_TITLE = "Meetings";
+const LAB_MEETINGS_LOCK = "lab-meetings-receiver";
+
+/** The Lab Meetings receiver, made when missing: a live top-level General
+ *  folder already titled Meetings is adopted, else one is created. The folder's
+ *  own sharing is left as it is. */
+export async function ensureLabMeetingsReceiver(createdById: string): Promise<string> {
+  const slot = singletonSlot("Lab", "Meetings");
+  const found = await findReceiver(slot);
+  if (found) return found;
+  return withEvents(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${LAB_MEETINGS_LOCK}))`;
+    const marked = await tx.page.findFirst({
+      where: { processType: slot.processType, processId: slot.processId, folderType: slot.folderType, archivedAt: null },
+      select: { id: true },
+    });
+    if (marked) return marked.id;
+    const mark = { folderType: slot.folderType, processType: slot.processType, processId: slot.processId };
+    const existing = await tx.page.findFirst({
+      where: {
+        workspaceType: "Lab",
+        workspaceId: null,
+        parentPageId: null,
+        kind: "Folder",
+        title: PROJECT_MEETINGS_TITLE,
+        archivedAt: null,
+        folderType: null,
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (existing) {
+      await tx.page.update({ where: { id: existing.id }, data: mark });
+      return existing.id;
+    }
+    const last = await tx.page.findFirst({
+      where: { workspaceType: "Lab", workspaceId: null, parentPageId: null },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const folder = await createPage(
+      {
+        data: {
+          workspaceType: "Lab",
+          workspaceId: null,
+          parentPageId: null,
+          title: PROJECT_MEETINGS_TITLE,
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          linkAccess: "LabMembers",
+          linkPermission: "Edit",
+          ...mark,
+        },
+        actor: SYSTEM,
+      },
+      tx,
+    );
+    return folder.id;
+  });
+}
 
 /** A project with no Meetings receiver gets one made at its top level, so the
  *  folder a project's notebooks land in is the same folder its members can
@@ -379,6 +439,46 @@ async function ensureProjectMeetingsReceiver(projectId: string, createdById: str
           position: last ? last.position + 1 : 0,
           createdById,
           ...mark,
+        },
+        actor: SYSTEM,
+      },
+      tx,
+    );
+    return folder.id;
+  });
+}
+
+/** A plain subfolder of `parentId` with the given title, made on first use. It sets no
+ *  access of its own, so it takes whatever the parent gives. */
+export async function ensureSubfolder(parentId: string, title: string, createdById: string): Promise<string> {
+  return withEvents(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`subfolder:${parentId}:${title}`}))`;
+    const existing = await tx.page.findFirst({
+      where: { parentPageId: parentId, kind: "Folder", title, archivedAt: null, folderType: null },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+    const parent = await tx.page.findUniqueOrThrow({
+      where: { id: parentId },
+      select: { workspaceType: true, workspaceId: true },
+    });
+    const last = await tx.page.findFirst({
+      where: { parentPageId: parentId, archivedAt: null },
+      orderBy: { position: "desc" },
+      select: { position: true },
+    });
+    const folder = await createPage(
+      {
+        data: {
+          workspaceType: parent.workspaceType,
+          workspaceId: parent.workspaceId,
+          parentPageId: parentId,
+          title,
+          kind: "Folder",
+          position: last ? last.position + 1 : 0,
+          createdById,
+          linkAccess: "Inherit",
         },
         actor: SYSTEM,
       },

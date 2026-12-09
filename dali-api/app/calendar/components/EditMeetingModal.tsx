@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { TRACKED_SAVES_TO_GOOGLE } from "~/calendar/lib/stop-tracking";
 import { createPortal } from "react-dom";
 import { useRevalidator } from "react-router";
 import { AlignLeft, Clock, MapPin, UsersRound } from "lucide-react";
@@ -20,12 +21,15 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { MeetingNoteFields, useMeetingNote } from "~/calendar/components/MeetingNoteFields";
 import type { DefaultNotebookResult } from "~/calendar/components/meeting-note";
-import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM } from "~/calendar/lib/series-notebook";
+import { changedSeriesNotebook, SERIES_CHANGE_CONFIRM, SERIES_UNSET_CONFIRM } from "~/calendar/lib/series-notebook";
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
 import { newPendingId, usePendingSubmissions } from "~/calendar/lib/pending-submissions";
-import type { MentorPairOption, WhDay } from "~/calendar/lib/types";
+import type { MentorPairOption, UserOption, WhDay } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { confirmGuestChange } from "~/calendar/components/NotesConfirmBody";
+import { guestChanges, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
+import { fullName } from "~/lib/display";
 
 // Shape of GET /api/scheduled-meetings/:id/edit-context.
 export type EditContext = {
@@ -38,6 +42,7 @@ export type EditContext = {
   };
   // Per-guest RSVP (userId → response), from the meeting's invite notifications.
   responsesByUserId?: Record<string, "Accepted" | "Declined" | "Tentative">;
+  notes?: { count: number; path: string } | null;
   meeting: {
     id: string;
     title: string;
@@ -54,15 +59,18 @@ export type EditContext = {
     googleSynced: boolean;
     organizerId: string;
     upcoming: boolean;
+    editLockedReason?: string | null;
+    savesToGoogle?: boolean;
   };
   options: {
-    users: { id: string; firstName: string; lastName: string; daliEmail: string | null }[];
+    users: UserOption[];
     groups: {
       id: string;
       name: string;
       memberIds: string[];
       projectId: string | null;
       systemKey: string | null;
+      canFile?: boolean;
     }[];
     mentorPairs?: MentorPairOption[];
   };
@@ -318,10 +326,35 @@ export function EditMeetingModal({
     durationMinutes > 0 &&
     !saving;
 
+  const rescheduled =
+    !!ctx?.meeting.startTime &&
+    date !== "" &&
+    startTime !== "" &&
+    (Date.parse(`${date}T${startTime}`) !== Date.parse(ctx.meeting.startTime) ||
+      durationMinutes !== ctx.meeting.durationMinutes);
+
   async function save() {
     if (!canSave) return;
+    if (ctx?.notes) {
+      const { added, removed } = guestChanges(ctx.meeting.participantUserIds, resolvedParticipantIds);
+      if (added.length > 0 || removed.length > 0) {
+        const nameOf = (id: string) => {
+          const u = usersById.get(id);
+          return (u && (fullName(u) || u.daliEmail)) || "Someone";
+        };
+        const ok = await confirmGuestChange(dialog, {
+          added: added.map(nameOf),
+          removed: removed.map(nameOf),
+          meetingTitle: eventTitleOrDefault(title),
+          everyWeek: !!ctx.meeting.recurrenceRule,
+          rescheduled,
+        });
+        if (!ok) return;
+      }
+    }
     const newNotebook = changedSeriesNotebook(note.state.place, note.state.auto, seriesNotebookId.current);
-    if (newNotebook && !(await dialog.confirm({ ...SERIES_CHANGE_CONFIRM }))) return;
+    const confirmCopy = newNotebook?.notebookId ? SERIES_CHANGE_CONFIRM : SERIES_UNSET_CONFIRM;
+    if (newNotebook && !(await dialog.confirm({ ...confirmCopy }))) return;
     setSaving(true);
     setSaveError(null);
     const originalStart = ctx?.meeting.startTime ? Date.parse(ctx.meeting.startTime) : NaN;
@@ -375,7 +408,7 @@ export function EditMeetingModal({
         setSaving(false);
         return;
       }
-      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook, "future");
+      if (newNotebook) await applySeriesNotebook(meetingId, newNotebook.notebookId, "future");
       if (json.gcalError) {
         toast.error(`Saved, but Google Calendar wasn't updated: ${json.gcalError}`);
       }
@@ -412,6 +445,8 @@ export function EditMeetingModal({
           <div className="h-10 rounded-[10px] bg-muted/40" />
           <div className="h-20 rounded-[10px] bg-muted/40" />
         </div>
+      ) : ctx.meeting.editLockedReason ? (
+        <p className="text-sm text-muted-foreground">{ctx.meeting.editLockedReason}</p>
       ) : (
         <div className="flex flex-col gap-6 sm:flex-row">
         {hasGuests && (
@@ -504,6 +539,9 @@ export function EditMeetingModal({
                 This event repeats — changes apply to the whole series.
               </p>
             )}
+            {rescheduled && ctx.notes && (
+              <p className="mt-1.5 text-xs text-muted-foreground">{RESCHEDULE_NOTES_LINE}</p>
+            )}
           </div>
 
           {/* Location */}
@@ -561,7 +599,11 @@ export function EditMeetingModal({
         </div>
       )}
 
-      {ctx && !loadError && (
+      {ctx && !loadError && ctx.meeting.savesToGoogle && (
+        <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>
+      )}
+
+      {ctx && !loadError && !ctx.meeting.editLockedReason && (
         <ModalFooter onCancel={onClose} cancelLabel="Cancel">
           <button
             type="button"

@@ -5,6 +5,7 @@ import { isFormOpen } from "~/forms/lib/form-publish.server";
 import { SLOTS, type Slot } from "./form-slots";
 import { parseColumnMapping } from "./slot-roles";
 import { resolveTargetPromotions } from "./level-up-targets.server";
+import { bidExpectedIds, loadBidderIds, loadTermIntents } from "./bid-intent.server";
 
 export const TERM_FORM_SLOTS: Slot[] = ["intent-to-work", "level-up", "project-bids"];
 export const ROSTER_SLOTS: readonly Slot[] = ["intent-to-work", "project-bids"];
@@ -26,6 +27,7 @@ export type TermFormBindingView = {
   openedAt: string | null;
   closedAt: string | null;
   hasMapping: boolean;
+  otherBidFormIds: string[];
 };
 
 export type TermFormCounts = {
@@ -69,6 +71,7 @@ export type BindingRecord = {
   openedAt: Date | null;
   closedAt: Date | null;
   expectedUserIds: string[];
+  otherBidFormIds: string[];
   columnMapping: unknown;
 };
 
@@ -85,6 +88,7 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
       openedAt: true,
       closedAt: true,
       expectedUserIds: true,
+      otherBidFormIds: true,
       columnMapping: true,
       staffingCycle: {
         select: {
@@ -120,6 +124,7 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
     openedAt: r.openedAt,
     closedAt: r.closedAt,
     expectedUserIds: r.expectedUserIds,
+    otherBidFormIds: r.otherBidFormIds,
     columnMapping: r.columnMapping,
   }));
 }
@@ -127,15 +132,18 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
 /** The binding currently receiving fills for a slot: the newest whose pinned
  *  version is the form's latest (or unpinned). */
 export function pickCollecting(bindings: BindingRecord[], slot: string): BindingRecord | null {
-  return (
-    bindings
-      .filter(
-        (b) =>
-          b.slot === slot &&
-          (b.formVersionId == null || b.latestVersionId == null || b.formVersionId === b.latestVersionId),
-      )
-      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null
-  );
+  const byForm = new Map<string, BindingRecord[]>();
+  for (const b of bindings) {
+    if (b.slot === slot) byForm.set(b.formId, [...(byForm.get(b.formId) ?? []), b]);
+  }
+  const candidates = [...byForm.values()].flatMap((group) => {
+    const current = group.filter(
+      (b) => b.formVersionId == null || b.latestVersionId == null || b.formVersionId === b.latestVersionId,
+    );
+    // Editing a bound form makes versions no binding pins; fills then go to its latest term's binding.
+    return current.length > 0 ? current : [group.sort((a, b) => b.term.sortKey - a.term.sortKey)[0]];
+  });
+  return candidates.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null;
 }
 
 export function bindingState(b: BindingRecord, collecting: boolean, now: Date): TermFormState {
@@ -183,13 +191,18 @@ export async function computeCounts(
     where: { staffingCycleId: b.cycleId, slot: b.slot },
     select: { userId: true, reviewedAt: true },
   });
-  const submitterIds = new Set(subs.flatMap((s) => (s.userId ? [s.userId] : [])));
+  let submitterIds = new Set(subs.flatMap((s) => (s.userId ? [s.userId] : [])));
 
   let expected: number | null = null;
   let missingUserIds: string[] = [];
   let missing: number | null = null;
   if (isRosterSlot(b.slot)) {
-    const ids = expectedIdsFor(b, state, state === "open" || state === "scheduled" ? await roster.get() : []);
+    let ids = expectedIdsFor(b, state, state === "open" || state === "scheduled" ? await roster.get() : []);
+    if (b.slot === "project-bids") {
+      const [intents, bidders] = await Promise.all([loadTermIntents(b.term.id), loadBidderIds(b)]);
+      ids = bidExpectedIds(ids, intents);
+      submitterIds = bidders;
+    }
     if (ids) {
       expected = ids.length;
       missingUserIds = ids.filter((id) => !submitterIds.has(id));
@@ -229,6 +242,7 @@ function viewOf(b: BindingRecord): TermFormBindingView {
     openedAt: b.openedAt?.toISOString() ?? null,
     closedAt: b.closedAt?.toISOString() ?? null,
     hasMapping: parseColumnMapping(b.columnMapping) !== null,
+    otherBidFormIds: b.otherBidFormIds,
   };
 }
 
@@ -379,8 +393,13 @@ export async function resolveFormRoster(
   const collecting = pickCollecting(mine, slot);
   if (!collecting) return null;
   const state = bindingState(collecting, true, new Date());
-  const userIds = expectedIdsFor(collecting, state, state === "open" || state === "scheduled" ? await loadExpectedRoster() : []);
-  if (!userIds) return null;
+  const roster = expectedIdsFor(collecting, state, state === "open" || state === "scheduled" ? await loadExpectedRoster() : []);
+  if (slot === "project-bids") {
+    const [intents, bidders] = await Promise.all([loadTermIntents(collecting.term.id), loadBidderIds(collecting)]);
+    const userIds = bidExpectedIds(roster, intents);
+    return userIds ? { slot, cycleId: collecting.cycleId, userIds, respondedIds: bidders } : null;
+  }
+  if (!roster) return null;
   const subs = await prisma.formSubmission.findMany({
     where: { staffingCycleId: collecting.cycleId, slot },
     select: { userId: true },
@@ -388,7 +407,7 @@ export async function resolveFormRoster(
   return {
     slot,
     cycleId: collecting.cycleId,
-    userIds,
+    userIds: roster,
     respondedIds: new Set(subs.flatMap((s) => (s.userId ? [s.userId] : []))),
   };
 }

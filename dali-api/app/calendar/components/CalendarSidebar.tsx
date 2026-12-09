@@ -463,7 +463,7 @@ function CalendarSidebarContent({
 
   return (
     <>
-      {/* One group, not two: the rail's gap-5 plus MiniMonth's own p-2 left the
+      {/* One group, not two: the rail's gap plus MiniMonth's own p-2 left the
           switcher floating well clear of the month it belongs to. */}
       <div className="flex flex-col gap-1">
         <ViewSwitcher view={view} onChangeView={onChangeView} />
@@ -510,7 +510,7 @@ function CalendarSidebarContent({
               while the state still says they need it. */}
           {data.generalCalendar === "missing" && (
             <div className="px-1 pt-1">
-              <GeneralCalendarPrompt links={data.calendarLinks} />
+              <GeneralCalendarPrompt links={data.calendarLinks} calendarName={data.generalCalendarName} />
             </div>
           )}
         </div>
@@ -614,7 +614,7 @@ export function CalendarSidebar(props: CalendarSidebarProps) {
           grid without it. -ml-1 pl-1 (and the extra 0.25rem of width) give the
           left edge the same room: the rail clips at its padding box, so a
           focused field's ring lost its left side. */}
-      <aside className="hidden w-[16.25rem] min-h-0 min-w-0 shrink-0 flex-col gap-5 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-4 lg:flex">
+      <aside className="hidden w-[16.25rem] min-h-0 min-w-0 shrink-0 flex-col gap-7 overflow-x-hidden overflow-y-auto -ml-1 pl-1 pr-4 lg:flex">
         <CalendarSidebarContent {...props} />
       </aside>
 
@@ -632,7 +632,7 @@ export function CalendarSidebar(props: CalendarSidebarProps) {
           <div
             role="dialog"
             aria-label="Calendars"
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-5 overflow-y-auto bg-card px-4 py-5 shadow-xl"
+            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-7 overflow-y-auto bg-card px-4 py-5 shadow-xl"
           >
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-foreground">Calendars</span>

@@ -133,6 +133,12 @@ export const NO_PEOPLE_FILTERS: PeopleFilters = {
   activeThisWeek: false,
 };
 
+export function peopleFiltersFromSearch(params: URLSearchParams, projectIds: readonly string[]): PeopleFilters {
+  const known = new Set(projectIds);
+  const picked = params.getAll("project").filter((id) => known.has(id));
+  return picked.length > 0 ? { ...NO_PEOPLE_FILTERS, projectIds: [...new Set(picked)] } : NO_PEOPLE_FILTERS;
+}
+
 export function hasPeopleFilters(f: PeopleFilters): boolean {
   return (
     f.who !== "all" ||

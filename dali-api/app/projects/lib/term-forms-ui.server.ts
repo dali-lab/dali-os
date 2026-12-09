@@ -5,6 +5,8 @@ import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import type { Slot } from "./form-slots";
 import { termFormsEnabled, withQuery } from "./term-forms-flag.server";
+import { loadBidderIds, loadTermIntents } from "./bid-intent.server";
+import type { IntentAnswer } from "./bid-intent";
 
 export type TermFormsAccess = { userId: string; canManage: boolean };
 
@@ -58,9 +60,12 @@ export async function loadReuseSource(slot: Slot): Promise<ReuseSource | null> {
   };
 }
 
-export type MissingPerson = { userId: string; name: string; email: string | null };
+export type MissingPerson = { userId: string; name: string; email: string | null; intent?: IntentAnswer };
 
-export async function loadMissingPeople(userIds: string[]): Promise<MissingPerson[]> {
+export async function loadMissingPeople(
+  userIds: string[],
+  intents?: Map<string, IntentAnswer>,
+): Promise<MissingPerson[]> {
   if (userIds.length === 0) return [];
   const users = await prisma.user.findMany({
     where: { id: { in: userIds } },
@@ -71,6 +76,37 @@ export async function loadMissingPeople(userIds: string[]): Promise<MissingPerso
       userId: u.id,
       name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.daliEmail || u.dartmouthEmail || "Member",
       email: u.daliEmail ?? u.dartmouthEmail ?? null,
+      ...(intents ? { intent: intents.get(u.id) ?? ("none" as const) } : {}),
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type BidIntentView = {
+  hasIntent: boolean;
+  /** Bid for the term without saying yes to it. */
+  oddBidders: MissingPerson[];
+  otherBidForms: { id: string; name: string }[];
+};
+
+export async function loadBidIntentView(b: {
+  cycleId: string;
+  termId: string;
+  otherBidFormIds: string[];
+}): Promise<{ view: BidIntentView; intents: Map<string, IntentAnswer> }> {
+  const [intents, bidders, forms] = await Promise.all([
+    loadTermIntents(b.termId),
+    loadBidderIds(b),
+    b.otherBidFormIds.length
+      ? prisma.form.findMany({ where: { id: { in: b.otherBidFormIds } }, select: { id: true, name: true } })
+      : Promise.resolve([]),
+  ]);
+  const odd = [...bidders].filter((id) => intents.get(id) !== "yes");
+  return {
+    intents,
+    view: {
+      hasIntent: intents.size > 0,
+      oddBidders: await loadMissingPeople(odd, intents),
+      otherBidForms: b.otherBidFormIds.flatMap((id) => forms.filter((f) => f.id === id)),
+    },
+  };
 }

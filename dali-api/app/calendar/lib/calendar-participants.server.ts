@@ -1,7 +1,8 @@
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { listAllGroups } from "~/lib/groups.server";
 import { listMentorPairs } from "~/mentorship/lib/pair-suggestion.server";
-import { currentTermMemberWhere } from "~/lib/roles";
+import { currentTermMemberWhere, isCore } from "~/lib/roles";
 import { listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import type { CalendarLinkDTO, GroupOption, MentorPairOption, SubCalendarDTO, UserOption } from "~/calendar/lib/types";
 
@@ -71,7 +72,7 @@ export async function loadParticipantOptions(
   viewerId: string,
 ): Promise<{ groups: GroupOption[]; users: UserOption[]; mentorPairs: MentorPairOption[] }> {
   const memberWhere = await currentTermMemberWhere(request);
-  const [groups, users, mentorPairs] = await Promise.all([
+  const [groups, users, mentorPairs, viewerIsCore, viewerProjects] = await Promise.all([
     listAllGroups().then((rows) =>
       rows
         .filter((r) => !r.archived)
@@ -87,11 +88,19 @@ export async function loadParticipantOptions(
     ),
     prisma.user.findMany({
       where: memberWhere,
-      select: { id: true, firstName: true, lastName: true, daliEmail: true },
+      select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     }),
     listMentorPairs(viewerId, request),
+    isCore(viewerId, request),
+    prisma.projectAssignment.findMany({ where: { userId: viewerId }, select: { projectId: true } }),
   ]);
+  const memberOf = new Set(viewerProjects.map((a) => a.projectId));
+  for (const g of groups as GroupOption[]) {
+    const canFile =
+      g.systemKey === "core" ? viewerIsCore : g.projectId ? viewerIsCore || memberOf.has(g.projectId) : true;
+    if (!canFile) g.canFile = false;
+  }
   const knownUserIds = new Set(users.map((u) => u.id));
   const missingMemberIds = Array.from(
     new Set(groups.flatMap((g) => g.memberIds).filter((id) => !knownUserIds.has(id))),
@@ -99,8 +108,15 @@ export async function loadParticipantOptions(
   const extraGroupMembers = missingMemberIds.length
     ? await prisma.user.findMany({
         where: { id: { in: missingMemberIds } },
-        select: { id: true, firstName: true, lastName: true, daliEmail: true },
+        select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
       })
     : [];
-  return { groups, users: [...users, ...extraGroupMembers], mentorPairs };
+  const photoUrls = new Map<string, string | null>();
+  const everyone = await Promise.all(
+    [...users, ...extraGroupMembers].map(async (u) => {
+      if (!photoUrls.has(u.id)) photoUrls.set(u.id, await resolvePhotoUrl(u.photoUrl));
+      return { ...u, photoUrl: photoUrls.get(u.id) ?? null };
+    }),
+  );
+  return { groups, users: everyone, mentorPairs };
 }

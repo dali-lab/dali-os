@@ -140,3 +140,30 @@ describe("NotebookPicker new row", () => {
     expect(newButton()).toBeTruthy();
   });
 });
+
+describe("NotebookPicker fileable", () => {
+  it("asks for fileable notebooks and says who can open each", async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => ({ notebooks: [row("a", { who: "lab" }), row("b", { who: "invited" })] }),
+    });
+    mount({ fileable: true, meetingId: "m1" });
+    await act(async () => vi.runAllTimersAsync());
+    expect(fetchMock.mock.calls[0]![0]).toBe("/api/notebooks?meetingId=m1&fileable=1");
+    expect(document.body.textContent).toContain("Everyone in the lab can open it");
+    expect(document.body.textContent).toContain("Only people it is shared with can open it");
+  });
+
+  it("hands the notebook's audience to the caller on pick", async () => {
+    const onPick = vi.fn();
+    mount({ onPick, fileable: true, preloaded: { rows: [row("a", { who: "project" })], status: "ready" } });
+    act(() => (document.body.querySelector("li button") as HTMLButtonElement).click());
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ id: "a", who: "project" }));
+  });
+
+  it("says nothing about access when not asked", async () => {
+    mount({ preloaded: { rows: [row("a", { who: "lab" })], status: "ready" } });
+    await act(async () => vi.runAllTimersAsync());
+    expect(document.body.textContent).not.toContain("can open it");
+  });
+});

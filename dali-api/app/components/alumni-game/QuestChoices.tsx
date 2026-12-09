@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   ROLE_SKIP_LABEL,
   classYearChoices,
+  confirmLabel,
   isChoiceFieldKey,
   isRecordConfirmKey,
   type ChoiceFieldKey,
@@ -18,6 +19,10 @@ import { TextInput } from "~/components/ui/TextInput";
 import { birthdayTextToIso, formatBirthdayDigits, isoToBirthdayText } from "~/lib/birthday";
 
 
+export const QUEST_CHOICE_ARM_MS = 400;
+
+export const BIRTHDAY_RETRY_REPLY = "hmm, that date doesn't look right.  MM/DD/YYYY works, like 04/18/2001";
+
 export type ChoiceValue = Record<string, unknown>;
 
 export type QuestChoicesProps = {
@@ -30,6 +35,7 @@ export type QuestChoicesProps = {
   onChoose: (field: ChoiceFieldKey, value: ChoiceValue, roleLabel?: string) => void;
   onConfirmCode: (address: string, code: string) => void;
   onTypeInstead: (you: string, tim: string) => void;
+  onNote?: (you: string, tim: string) => void;
   onSkip?: () => void;
 };
 
@@ -231,10 +237,12 @@ function BirthdayPicker({
   busy,
   initial = "",
   onDone,
+  onInvalid,
 }: {
   busy: boolean;
   initial?: string;
   onDone: (v: ChoiceValue) => void;
+  onInvalid?: (text: string) => void;
 }) {
   const [text, setText] = useState(initial);
   const iso = birthdayTextToIso(text);
@@ -243,7 +251,10 @@ function BirthdayPicker({
       className="ag-phone-input"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!iso) return;
+        if (!iso) {
+          if (text.trim() !== "") onInvalid?.(text.trim());
+          return;
+        }
         const [year, month, day] = iso.split("-").map(Number);
         onDone({ month, day, year });
       }}
@@ -262,7 +273,7 @@ function BirthdayPicker({
         aria-invalid={(text.replace(/\D/g, "").length === 8 && !iso) || undefined}
         autoFocus
       />
-      <button type="submit" disabled={busy || !iso}>
+      <button type="submit" disabled={busy || text.trim() === ""}>
         Send
       </button>
     </form>
@@ -303,7 +314,7 @@ function OpenToPicker({
       </div>
       <div className="ag-choices-pinned">
         <Choice primary disabled={busy} onClick={() => onDone({ ...on })}>
-          done
+          {Object.values(on).some(Boolean) ? "done" : "none for now"}
         </Choice>
       </div>
     </>
@@ -463,7 +474,7 @@ function RecordConfirm({
   return (
     <div className="ag-choices-list">
       <Choice primary disabled={busy} onClick={onYes}>
-        {`yep, ${value.length > 60 ? `${value.slice(0, 57)}...` : value}`}
+        {confirmLabel(value)}
       </Choice>
       <Choice disabled={busy} onClick={onNo}>
         that's not right
@@ -475,8 +486,16 @@ function RecordConfirm({
 const NOT_RIGHT_REPLY = "no problem!  what should it say?";
 
 export function QuestChoices(props: QuestChoicesProps) {
-  const { field, ctx, busy, awaitingCode, round, onChoose, onConfirmCode, onTypeInstead, onSkip, onAttach } = props;
+  const { field, ctx, awaitingCode, round, onChoose, onConfirmCode, onTypeInstead, onNote, onSkip, onAttach } = props;
   const [editing, setEditing] = useState(false);
+  const [settled, setSettled] = useState(false);
+  const setKey = [field, editing, awaitingCode, round?.phase, round?.projects[0]?.projectId].join("|");
+  useEffect(() => {
+    setSettled(false);
+    const timer = setTimeout(() => setSettled(true), QUEST_CHOICE_ARM_MS);
+    return () => clearTimeout(timer);
+  }, [setKey]);
+  const busy = props.busy || !settled;
   if (!isChoiceFieldKey(field)) return null;
   const record = isRecordConfirmKey(field) ? ctx?.record?.[field] : undefined;
   const choose = (value: ChoiceValue, roleLabel?: string) => onChoose(field, value, roleLabel);
@@ -613,7 +632,14 @@ export function QuestChoices(props: QuestChoicesProps) {
         );
         break;
       case "birthday":
-        body = <BirthdayPicker busy={busy} initial={record ?? ""} onDone={choose} />;
+        body = (
+          <BirthdayPicker
+            busy={busy}
+            initial={record ?? ""}
+            onDone={choose}
+            onInvalid={(text) => onNote?.(text, BIRTHDAY_RETRY_REPLY)}
+          />
+        );
         break;
       case "dietaryRestrictions":
         body = (

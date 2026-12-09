@@ -428,4 +428,97 @@ describe("handleTermFormsAction", () => {
     expect(res.status).toBe(200);
     expect(db.formSubmission.update).toHaveBeenCalled();
   });
+
+  describe("reminding one intent group on project bids", () => {
+    beforeEach(() => {
+      db.staffingCycleFormBinding.findMany.mockResolvedValue([
+        bindingRow({ id: "bids", slot: "project-bids", term: T27W, formId: "main", published: true }),
+      ]);
+      db.intentToWork.findMany.mockResolvedValue([
+        { userId: "ada", status: "Returning" },
+        { userId: "lin", status: "Unsure" },
+      ]);
+      m.sendFormReminder.mockResolvedValue({ ok: true, sent: 1 });
+    });
+
+    it("narrows recipients on the server to the chosen group", async () => {
+      await handleTermFormsAction(post({ intent: "remind", slot: "project-bids", termId: "t27w", message: "Bid", intentGroup: "yes" }));
+      const { include, formId } = m.sendFormReminder.mock.calls[0][0];
+      expect(formId).toBe("main");
+      expect(["ada", "lin", "nobody"].filter(include)).toEqual(["ada"]);
+    });
+
+    it("reminds everyone missing for the 'all' group, an unknown group, or another slot", async () => {
+      for (const intentGroup of ["all", "bogus"]) {
+        await handleTermFormsAction(post({ intent: "remind", slot: "project-bids", termId: "t27w", message: "Bid", intentGroup }));
+      }
+      expect(m.sendFormReminder.mock.calls.map((c) => c[0].include)).toEqual([undefined, undefined]);
+      expect(db.intentToWork.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("other bid forms", () => {
+    const postForms = (formIds: string[]) => {
+      const body = new FormData();
+      body.set("intent", "other-bid-forms");
+      body.set("termId", "t27w");
+      for (const id of formIds) body.append("formId", id);
+      return new Request("https://os.example/core/term-forms", { method: "POST", body });
+    };
+
+    beforeEach(() => {
+      db.staffingCycleFormBinding.findMany.mockResolvedValue([
+        bindingRow({ id: "bids", slot: "project-bids", term: T27W, formId: "main", published: true }),
+      ]);
+      db.form.findMany.mockImplementation(async ({ where }: any) => where.id.in.map((id: string) => ({ id })));
+      db.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
+    });
+
+    it("saves the listed forms once each", async () => {
+      const res = await handleTermFormsAction(postForms(["engs", "engs", "design"]));
+      expect(await res.json()).toEqual({ ok: true, otherBidFormIds: ["engs", "design"] });
+      expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+        where: { id: "bids" },
+        data: { otherBidFormIds: ["engs", "design"] },
+      });
+    });
+
+    it("clears the list when no form is sent", async () => {
+      const res = await handleTermFormsAction(postForms([]));
+      expect(res.status).toBe(200);
+      expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({ where: { id: "bids" }, data: { otherBidFormIds: [] } });
+    });
+
+    it("refuses members who can't manage staffing", async () => {
+      m.canManage.mockResolvedValue(false);
+      expect((await handleTermFormsAction(postForms(["engs"]))).status).toBe(403);
+      expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+    });
+
+    it("refuses a term with no bid form, the term's own form, a missing form, or one a term is bound to", async () => {
+      db.staffingCycleFormBinding.findMany.mockResolvedValue([]);
+      expect((await handleTermFormsAction(postForms(["engs"]))).status).toBe(404);
+
+      db.staffingCycleFormBinding.findMany.mockResolvedValue([
+        bindingRow({ id: "bids", slot: "project-bids", term: T27W, formId: "main", published: true }),
+      ]);
+      expect((await handleTermFormsAction(postForms(["main"]))).status).toBe(400);
+
+      db.form.findMany.mockResolvedValue([]);
+      expect((await handleTermFormsAction(postForms(["gone"]))).status).toBe(404);
+
+      db.form.findMany.mockResolvedValue([{ id: "intent" }]);
+      db.staffingCycleFormBinding.findFirst.mockResolvedValue({ form: { name: "Intent to Work" } });
+      const res = await handleTermFormsAction(postForms(["intent"]));
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("Intent to Work is already a term form, so its responses count there.");
+
+      expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+    });
+
+    it("caps the list", async () => {
+      const ids = Array.from({ length: 11 }, (_, i) => `f${i}`);
+      expect((await handleTermFormsAction(postForms(ids))).status).toBe(400);
+    });
+  });
 });

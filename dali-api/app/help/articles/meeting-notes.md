@@ -20,24 +20,32 @@ Under **Meeting notes** you choose where the notes go:
 
 For a repeating meeting, every occurrence adds its own note to the same notebook.
 
-If a meeting has no note yet, the organizer or Core can open the meeting page and click **Add meeting notes**, choose where the notes go, and click **Create note**. Once a meeting keeps notes, an occurrence without a note shows a **Meeting note** button that creates it. The organizer or Core can change a meeting's notebook later with the pencil next to **Notebook** on the meeting page, or clear it with the **X**.
+If a meeting has no note yet, the organizer or Core can click **Add meeting note** on the meeting's calendar popover or the meeting page. It opens on a list of notebooks: pick one, or choose **New notebook** and name it. Then click **Add note**, and you land on the new note. Once a meeting keeps notes, an occurrence without a note shows a **Meeting note** button that creates it. The organizer or Core can change a meeting's notebook later with the pencil next to **Notebook** on the meeting page, or clear it with the **X**. The same works in **Edit event**: change the notebook under **Meeting note**, or click the **X** and save to stop filing the meeting in a notebook. Notes already taken stay where they are. **Edit event** shows only the notebook the meeting really files in, never a guess.
 
-To find a note, open the meeting from [Calendar](/calendar) and click **Open meeting note**, or look in the notebook in Drive.
+To find a note, click the meeting on [Calendar](/calendar) and choose **Meeting note**, open the meeting and click **Open meeting note**, or look in the notebook in Drive.
+
+## Move or detach a note
+
+A notebook with several notes lists them as tabs. Each tab has a menu with **Detach from meeting**, **Move to notebook…** and **Remove from notebook**. A notebook with a single note has no tabs, so the same menu sits under the note's title. You need to be able to manage the notebook to use it.
+
+- **Detach from meeting** turns the note into a plain document in the folder the notebook is in. It is no longer the meeting's note.
+- **Remove from notebook** moves the note to the folder the notebook is in.
+- **Move to notebook…** lists every notebook you can edit, in General, in a project or in Core. If the notebook you pick is open to different people, you are asked first: **Who can open it changes** names who will be able to open the note there. A meeting note can only leave its space for a notebook you could also share.
 
 ## Record a meeting
 
 You can record from any document you can edit, usually the meeting's note.
 
 1. Open the note. While a meeting is on, the organizer and Core may also see a banner on the meeting page that says **This meeting is starting. Record it?** in the browser. Click **Record** to jump to the note, or **Not now**.
-2. Click **Record** in the meeting strip under the top bar of the note. The strip also shows the meeting's time and room and an **Attendance** button with how many people came out of how many were expected. On a meeting's whiteboard the same strip has **Record**, which opens the note and starts there.
+2. Click the microphone button (**Record**) in the top bar of the note. Next to it, **Attendance** shows how many people came out of how many were expected, and opens the full roster beside the note. Under the note's title, **Who's here** shows everyone invited as a face you can tap to mark them present. On a meeting's whiteboard the same strip has **Record**, which opens the note and starts there.
 3. In **Record this meeting**, choose your **Microphone**. In a browser you can switch on **Include call audio from a browser tab** and share the tab with the call, so everyone on the call is captured. In the DALI OS desktop app the recording includes system audio and your microphone, so there is nothing to share.
 4. Click **Start recording**.
 
 Tell everyone in the meeting you are recording. A **Recording** badge with your name shows on the meeting page while it runs. Do not record meetings where protected information, such as patient or student records, will be discussed.
 
-The timer sits inside the red **Stop recording** button. Click it when you finish. On other pages, a small recording badge in the top bar shows the timer and links back to the note. The person who started the recording, or Core, can use the bin button (**Discard recording**) to throw it away. If your microphone is silent or no call audio is coming through, a notice appears while you record so you can fix it.
+While you record, the top bar shows a red timer. Click it to open the recording panel beside the note, where the clock, the microphone and call audio levels, and **Stop** are. Click **Stop** when you finish. On other pages, a small recording badge in the top bar shows the timer and links back to the note. The person who started the recording, or Core, can use the bin button (**Discard recording**) to throw it away. If your microphone is silent or no call audio is coming through, a notice appears while you record so you can fix it.
 
-Core or Admin can turn recording off for a project: open the project, click **Project settings** (the gear), and switch off **Allow recording this project's meetings** under **Meeting recording**. In that project's meetings there is no **Record** button, and the **This meeting is starting** banner does not appear. Once a recording has a transcript, anyone who can open the note can open it, from **Transcript** in the note's meeting strip.
+Core or Admin can turn recording off for a project: open the project, click **Project settings** (the gear), and switch off **Allow recording this project's meetings** under **Meeting recording**. In that project's meetings there is no **Record** button, and the **This meeting is starting** banner does not appear. Once a recording has a transcript, anyone who can open the note can open it, from the **Transcript** button in the note's top bar.
 
 ## Turn the recording into notes
 

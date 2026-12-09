@@ -94,7 +94,6 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({
 }));
 vi.mock("~/calendar/lib/meeting-occurrences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/calendar/lib/meeting-occurrences")>()),
-  ownsGoogleEvent: vi.fn(),
   parseOccurrenceParam: vi.fn((v: unknown) => (v ? { parsed: v } : undefined)),
 }));
 vi.mock("~/lib/note-path.server", () => ({ meetingNotePath: vi.fn() }));
@@ -107,8 +106,10 @@ vi.mock("~/rooms/lib/rooms.server", () => ({
   truncateEventRoomBookings: vi.fn(),
 }));
 vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.fn() }));
+vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
 import { deleteTimeEntriesWhere, updateTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { requireAuth } from "~/lib/auth";
 import { resolveRoleRef } from "~/lib/roles";
@@ -147,6 +148,25 @@ function post(fields: Record<string, string>) {
 }
 
 const base = { destination: "l1:cal1", startIso: START, endIso: END, title: "  Office hours  " };
+
+// The meeting row the event resolves to: its externalEventId is whatever series id the lookup asked for.
+function meetingRow(extra: Record<string, unknown> = {}) {
+  db.scheduledMeeting!.findMany!.mockImplementation((async ({ where }: { where: { OR: { externalEventId: { in: string[] } }[] } }) => {
+    const ids = where.OR[0]!.externalEventId.in;
+    return [
+      {
+        id: "m1",
+        title: "Sync",
+        selectedAt: new Date(START),
+        recurrenceRule: "FREQ=WEEKLY",
+        iCalUID: null,
+        googleEventOrigin: "Created",
+        ...extra,
+        externalEventId: (extra.externalEventId as string | undefined) ?? ids[ids.length - 1],
+      },
+    ];
+  }) as never);
+}
 const SERIES = ["RRULE:FREQ=WEEKLY;COUNT=10"];
 
 beforeEach(() => {
@@ -154,7 +174,7 @@ beforeEach(() => {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
   vi.spyOn(console, "error").mockImplementation(() => {});
   db.userCalendarLink!.findFirst!.mockResolvedValue({ id: "l1" });
-  db.scheduledMeeting!.findFirst!.mockResolvedValue(null);
+  db.scheduledMeeting!.findMany!.mockResolvedValue([]);
   db.roomBooking = { findMany: vi.fn(async () => []) };
   vi.mocked(deleteTimeEntriesWhere).mockResolvedValue([]);
   vi.mocked(updateTimeEntriesWhere).mockResolvedValue([]);
@@ -235,15 +255,18 @@ describe("event-rsvp", () => {
   });
 
   it("brings the matching invite notification along, looking up by the series master for an instance", async () => {
-    db.scheduledMeeting!.findFirst!.mockResolvedValue({ id: "m1" });
+    meetingRow();
     db.notification!.updateMany!.mockResolvedValue({ count: 1 });
 
     await post({ ...rsvp, eventId: "master_20261109T140000Z", recurringEventId: "master", response: "tentative" });
 
-    expect(db.scheduledMeeting!.findFirst).toHaveBeenCalledWith({
-      where: { externalEventId: { in: ["master_20261109T140000Z", "master"] } },
-      select: { id: true },
-    });
+    expect(db.scheduledMeeting!.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          OR: [{ externalEventId: { in: ["master_20261109T140000Z", "master"] } }],
+        }),
+      }),
+    );
     expect(db.notification!.updateMany).toHaveBeenCalledWith({
       where: { scheduledMeetingId: "m1", recipientUserId: "u1" },
       data: { rsvp: "Tentative", rsvpAt: expect.any(Date), readAt: expect.any(Date) },
@@ -252,7 +275,7 @@ describe("event-rsvp", () => {
   });
 
   it("does not poke the desktop badge when no notification changed", async () => {
-    db.scheduledMeeting!.findFirst!.mockResolvedValue({ id: "m1" });
+    meetingRow();
     db.notification!.updateMany!.mockResolvedValue({ count: 0 });
 
     await post(rsvp);
@@ -323,7 +346,7 @@ describe("event-delete", () => {
 
   describe("when the event is a DALI meeting", () => {
     beforeEach(() => {
-      db.scheduledMeeting!.findFirst!.mockResolvedValue({ id: "m1" });
+      meetingRow();
     });
 
     it("cancels it through DALI as the user (allowing Core) instead of deleting from Google directly", async () => {
@@ -336,10 +359,14 @@ describe("event-delete", () => {
       });
 
       expect(res).toBeNull();
-      expect(db.scheduledMeeting!.findFirst).toHaveBeenCalledWith({
-        where: { externalEventId: { in: ["master_20261109T140000Z", "master"] }, status: { not: "Cancelled" } },
-        select: { id: true },
-      });
+      expect(db.scheduledMeeting!.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            status: { not: "Cancelled" },
+            OR: [{ externalEventId: { in: ["master_20261109T140000Z", "master"] } }],
+          },
+        }),
+      );
       expect(cancelScheduledMeeting).toHaveBeenCalledWith("m1", "u1", {
         allowCore: true,
         scope: "following",
@@ -347,6 +374,26 @@ describe("event-delete", () => {
         occurrenceEventId: "master_20261109T140000Z",
       });
       expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("takes the occurrence from the instance id, not from what the browser sent", async () => {
+      await post({
+        ...del,
+        eventId: "master_20261109T140000Z",
+        recurringEventId: "master",
+        scope: "this",
+        originalStartIso: "2026-11-09T18:00:00.000Z",
+      });
+
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ occurrenceStart: START });
+    });
+
+    it("falls back to the browser's occurrence for an id that carries none, and drops one that isn't a date", async () => {
+      await post({ ...del, eventId: "detached", recurringEventId: "master", scope: "this", originalStartIso: START });
+      await post({ ...del, eventId: "detached", recurringEventId: "master", scope: "this", originalStartIso: "soon" });
+
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ occurrenceStart: START });
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[1]![2]).toMatchObject({ occurrenceStart: undefined });
     });
 
     it("defaults to cancelling the whole meeting", async () => {
@@ -362,6 +409,56 @@ describe("event-delete", () => {
 
       expect(res!.status).toBe(403);
       expect(await res!.json()).toEqual({ error: "Only the organizer" });
+    });
+
+    it("cancels a one-off event as the whole meeting whatever scope the browser sent", async () => {
+      await post({ ...del, scope: "this", originalStartIso: START });
+
+      expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ scope: "all" });
+    });
+
+    it("refuses to cancel through an event that only matches by the _R base id", async () => {
+      meetingRow({ externalEventId: "master" });
+
+      const res = await post({
+        ...del,
+        eventId: "master_R20261012T130000_20261109T140000Z",
+        recurringEventId: "master_R20261012T130000",
+        scope: "all",
+      });
+
+      expect(res!.status).toBe(409);
+      expect(cancelScheduledMeeting).not.toHaveBeenCalled();
+      expect(deleteGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    describe("on a tracked meeting", () => {
+      it("stops tracking when the viewer can't edit in Google", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: "blocked" });
+
+        await post({ ...del, scope: "all" });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).not.toHaveProperty("inGoogle");
+      });
+
+      it("cancels in Google when the viewer can edit there", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+        await post({ ...del, scope: "this", recurringEventId: "master", originalStartIso: START });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).toMatchObject({ scope: "this", inGoogle: true });
+      });
+
+      it("stops tracking, not Google, when the viewer asks for it even if they can edit", async () => {
+        meetingRow({ googleEventOrigin: "Tracked" });
+        vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+        await post({ ...del, scope: "all", stopTracking: "1" });
+
+        expect(vi.mocked(cancelScheduledMeeting).mock.calls[0]![2]).not.toHaveProperty("inGoogle");
+      });
     });
 
     it("works without any calendar destination", async () => {
@@ -430,7 +527,7 @@ describe("event-move", () => {
   it("passes the all-day flag and time zone to the raw Google patch and skips the meeting path", async () => {
     await post({ ...move, allDay: "1", timeZone: "America/New_York" });
 
-    expect(db.scheduledMeeting!.findFirst).not.toHaveBeenCalled();
+    expect(db.scheduledMeeting!.findMany).not.toHaveBeenCalled();
     expect(patchGoogleCalendarEvent).toHaveBeenCalledWith(
       expect.objectContaining({ allDay: true, timeZone: "America/New_York" }),
     );
@@ -798,15 +895,101 @@ describe("event-update on a DALI meeting (composer)", () => {
   };
 
   beforeEach(() => {
-    db.scheduledMeeting!.findFirst!.mockResolvedValue({ id: "m1", recurrenceRule: "FREQ=WEEKLY" });
+    meetingRow();
   });
 
-  it("finds the meeting by the event or its series master", async () => {
-    await post({ ...edit, recurringEventId: "master" });
+  it("finds the meeting by the event, its series master, the _R base id and the iCalUID", async () => {
+    await post({ ...edit, recurringEventId: "master", iCalUID: "uid-1@google.com" });
 
-    expect(db.scheduledMeeting!.findFirst).toHaveBeenCalledWith({
-      where: { externalEventId: { in: ["ev1", "master"] }, status: { not: "Cancelled" } },
-      select: { id: true, recurrenceRule: true },
+    expect(db.scheduledMeeting!.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          status: { not: "Cancelled" },
+          OR: [
+            { externalEventId: { in: ["ev1", "master"] } },
+            { iCalUID: { in: ["uid-1@google.com"] } },
+          ],
+        },
+      }),
+    );
+  });
+
+  it("matches a meeting by iCalUID when the event id is another attendee's copy", async () => {
+    meetingRow({ externalEventId: "organizer-copy", iCalUID: "uid-1@google.com" });
+
+    expect(await post({ ...edit, iCalUID: "uid-1@google.com" })).toBeNull();
+    expect(updateScheduledMeeting).toHaveBeenCalled();
+  });
+
+  describe("when Google owns the event", () => {
+    const BLOCKED = "Time, title and guests come from another Google Calendar.";
+    const noAccess = () => vi.mocked(trackedEditAccess).mockResolvedValue({ editable: false, message: BLOCKED });
+    const access = () =>
+      vi.mocked(trackedEditAccess).mockResolvedValue({ editable: true, linkId: "l2", calendarId: "primary", stored: false });
+
+    it("rejects an edit of a tracked meeting the viewer can't edit in Google with a 409 and writes nothing", async () => {
+      meetingRow({ googleEventOrigin: "Tracked" });
+      noAccess();
+
+      const res = await post({ ...edit, scope: "following", recurringEventId: "master", originalStartIso: START });
+
+      expect(res!.status).toBe(409);
+      expect(await res!.json()).toEqual({ error: BLOCKED });
+      expect(trackedEditAccess).toHaveBeenCalledWith("m1", "u1");
+      expect(updateScheduledMeeting).not.toHaveBeenCalled();
+      expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("hands a tracked edit to the update path when the viewer's Google account can edit", async () => {
+      meetingRow({ googleEventOrigin: "Tracked" });
+      access();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: true, meeting: {}, gcalError: null } as never);
+
+      expect(await post({ ...edit, scope: "this", recurringEventId: "master", originalStartIso: START })).toBeNull();
+
+      expect(updateScheduledMeeting).toHaveBeenCalledWith(
+        "m1",
+        "u1",
+        expect.objectContaining({ editScope: "this", occurrenceStart: START, occurrenceEventId: "ev1" }),
+      );
+      expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
+    });
+
+    it("returns the update path's 409 when Google refuses a tracked edit", async () => {
+      meetingRow({ googleEventOrigin: "Tracked" });
+      access();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: false, error: BLOCKED, status: 409 });
+
+      const res = await post(edit);
+
+      expect(res!.status).toBe(409);
+      expect(await res!.json()).toEqual({ error: BLOCKED });
+    });
+
+    it("never checks Google access for a meeting DALI created", async () => {
+      meetingRow();
+      vi.mocked(updateScheduledMeeting).mockResolvedValue({ ok: true, meeting: {}, gcalError: null } as never);
+
+      await post(edit);
+
+      expect(trackedEditAccess).not.toHaveBeenCalled();
+    });
+
+    it("rejects an edit that only matches by the _R base id, without a raw Google patch", async () => {
+      meetingRow({ externalEventId: "master" });
+
+      const res = await post({
+        ...edit,
+        eventId: "master_R20261012T130000_20261109T140000Z",
+        recurringEventId: "master_R20261012T130000",
+      });
+
+      expect(res!.status).toBe(409);
+      expect(await res!.json()).toEqual({
+        error: "This part of the series isn't tracked in DALI yet. Change it in Google Calendar.",
+      });
+      expect(updateScheduledMeeting).not.toHaveBeenCalled();
+      expect(patchGoogleCalendarEvent).not.toHaveBeenCalled();
     });
   });
 
@@ -837,6 +1020,21 @@ describe("event-update on a DALI meeting (composer)", () => {
       "u1",
       expect.objectContaining({ recurrenceRule: undefined, editScope: "this", occurrenceStart: START }),
     );
+  });
+
+  it("keys an edit of a moved occurrence by the original start in its instance id", async () => {
+    await post({
+      ...edit,
+      eventId: "master_20261109T140000Z",
+      recurringEventId: "master",
+      scope: "following",
+      originalStartIso: "2026-11-09T18:00:00.000Z",
+    });
+
+    expect(vi.mocked(updateScheduledMeeting).mock.calls[0]![2]).toMatchObject({
+      editScope: "following",
+      occurrenceStart: START,
+    });
   });
 
   it("normalises the guest scope from the wire and drops junk", async () => {

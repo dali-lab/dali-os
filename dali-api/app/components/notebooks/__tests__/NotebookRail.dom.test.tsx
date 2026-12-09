@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { Outlet, createRoutesStub } from "react-router";
-import { NotebookRail, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
+import { NotebookRail, NotebookRailToggle, NoteLocationLine, type NotebookView } from "~/components/notebooks/NotebookRail";
 import { NotebookPicker } from "~/components/notebooks/NotebookPicker";
-import { NOTEBOOK_RAIL_COLLAPSED_KEY } from "~/components/notebooks/use-rail-collapsed";
+import { NOTEBOOK_RAIL_COLLAPSED_KEY, useNotebookRailState } from "~/components/notebooks/use-rail-collapsed";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 
@@ -384,45 +384,65 @@ describe("NotebookRail note date", () => {
 
 describe("NotebookRail collapse", () => {
   const strip = () => container.querySelector('[data-testid="notebook-rail-strip"]');
+  // The page mounts the rail and the button that opens it on one shared state.
+  const railPage = () =>
+    mount(() => {
+      const state = useNotebookRailState();
+      return createElement(
+        "div",
+        null,
+        createElement(NotebookRailToggle, { count: 3, rail: state }),
+        createElement(NotebookRail, { notebook, currentId: "nb1", rail: state }),
+      );
+    });
 
-  it("starts expanded with a Hide tabs button and no strip", async () => {
-    await rail();
+  it("starts expanded with a Hide tabs button and no button above the title", async () => {
+    await railPage();
     expect(strip()).toBeNull();
     expect(byLabel("Hide tabs")).toBeTruthy();
     expect(window.localStorage.getItem(NOTEBOOK_RAIL_COLLAPSED_KEY)).toBeNull();
   });
 
   it("only offers Hide tabs at lg and up", async () => {
-    await rail();
+    await railPage();
     expect(byLabel("Hide tabs")!.className).toContain("hidden");
     expect(byLabel("Hide tabs")!.className).toContain("lg:inline-flex");
   });
 
-  it("collapses to the strip and remembers it", async () => {
-    await rail();
+  it("collapses to the button, hides the rail at lg and up, and remembers it", async () => {
+    await railPage();
     await click(byLabel("Hide tabs")!);
     expect(strip()).toBeTruthy();
+    expect(nav().className).toContain("lg:hidden");
     expect(window.localStorage.getItem("dali:notebook-rail:collapsed")).toBe("1");
   });
 
-  it("expands again and clears the key", async () => {
+  it("expands again from the button, clears the key, and slides the card in", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
+    expect(nav().className).not.toContain("os-enter-slide-left");
     await click(byLabel("Show 3 tabs")!);
     expect(strip()).toBeNull();
     expect(window.localStorage.getItem(NOTEBOOK_RAIL_COLLAPSED_KEY)).toBeNull();
+    expect(nav().className).not.toContain("lg:hidden");
+    expect(nav().className).toContain("os-enter-slide-left");
   });
 
-  it("renders the strip on first load when the key is 1, with the tab count", async () => {
+  it("does not play the slide on a plain page load, expanded or not", async () => {
+    await railPage();
+    expect(nav().className).not.toContain("os-enter-slide-left");
+  });
+
+  it("renders the button on first load when the key is 1, with the tab count", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     expect(strip()).toBeTruthy();
     expect(container.querySelector('[data-testid="notebook-rail-count"]')?.textContent).toBe("3");
   });
 
-  it("collapses to one flat pill holding the list glyph and the count, with no card around it", async () => {
+  it("is one flat pill holding the list glyph and the count, in the flow rather than overflowing the rail", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     const pill = byLabel("Show 3 tabs")!;
     expect(pill.className).toContain("rounded-full");
     expect(pill.querySelector("svg.lucide-list")).toBeTruthy();
@@ -430,44 +450,45 @@ describe("NotebookRail collapse", () => {
     expect(strip()!.querySelectorAll("button")).toHaveLength(1);
     // One surface: nothing inside the pill paints its own background.
     for (const el of pill.querySelectorAll("*")) expect(el.className.toString()).not.toMatch(/\bbg-/);
-    expect(nav().className).toContain("lg:bg-transparent");
-    expect(nav().className).toContain("lg:border-0");
+    // It used to overflow a zero-width rail, where the article covered its right half.
+    expect(nav().contains(strip())).toBe(false);
+    expect(nav().className).not.toContain("lg:w-0");
   });
 
-  it("keeps the card while expanded", async () => {
-    await rail();
-    expect(nav().className).not.toContain("lg:bg-transparent");
-    expect(nav().className).toContain("bg-os-card");
-  });
-
-  it("drops the expanded card by the doc canvas's top padding so the two tops line up", async () => {
-    await rail();
-    expect(nav().className).toContain("lg:mt-4");
-  });
-
-  it("leaves the collapsed pill where it was", async () => {
+  it("is only a button at lg and up, where the rail is a column", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
-    expect(nav().className).not.toContain("lg:mt-4");
+    await railPage();
+    expect(strip()!.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(strip()!.className).toContain("lg:flex");
+  });
+
+  it("keeps the card while expanded, dropped by the canvas's top padding so the two tops line up", async () => {
+    await railPage();
+    expect(nav().className).toContain("bg-os-card");
+    expect(nav().className).toContain("lg:mt-4");
+    expect(nav().className).toContain("lg:w-60");
+    expect(nav().className).not.toContain("lg:hidden");
   });
 
   it("ignores any other stored value", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "0");
-    await rail();
+    await railPage();
     expect(strip()).toBeNull();
   });
 
-  it("keeps the tabs in the document below lg, hiding them only at lg and up", async () => {
+  it("keeps the tabs in the document below lg, hiding the rail only at lg and up", async () => {
     window.localStorage.setItem(NOTEBOOK_RAIL_COLLAPSED_KEY, "1");
-    await rail();
+    await railPage();
     const list = nav().querySelector("ul")!;
     expect(list.querySelectorAll("a")).toHaveLength(3);
-    const wrapper = list.parentElement!;
-    expect(wrapper.className).toContain("contents");
-    expect(wrapper.className).toContain("lg:hidden");
-    expect(wrapper.className).not.toMatch(/(^|\s)hidden(\s|$)/);
-    expect(strip()!.className).toMatch(/(^|\s)hidden(\s|$)/);
-    expect(strip()!.className).toContain("lg:flex");
+    expect(nav().className).toContain("lg:hidden");
+    expect(nav().className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
+  it("still works on its own, keeping its own state, when nothing shares one", async () => {
+    await rail();
+    await click(byLabel("Hide tabs")!);
+    expect(nav().className).toContain("lg:hidden");
   });
 });
 
@@ -480,7 +501,9 @@ describe("NotebookRail tab list", () => {
     const [open, ...rest] = items().filter((li) => li.querySelector("a"));
     expect(linkOf(open).getAttribute("aria-current")).toBe("page");
     expect(open.className).toContain("rounded-os-item");
-    expect(open.className).toContain("bg-os-accent/25");
+    expect(open.getAttribute("data-current")).toBe("true");
+    expect(open.className).not.toContain("bg-os-accent/25");
+    expect(document.querySelector('[data-testid="notebook-rail-mark"]')!.className).toContain("bg-os-accent/25");
     expect(linkOf(open).className).toContain("text-os-accent");
     expect(linkOf(open).querySelector("svg")).toBeNull();
     expect(rest).toHaveLength(2);
@@ -628,17 +651,92 @@ describe("NotebookRail Move to notebook", () => {
     expect(byLabel("Options for Oct 6")).toBeNull();
   });
 
-  it("opens a picker scoped to the notebook's space that leaves the current notebook out", async () => {
+  it("opens a picker across every space that leaves the current notebook out", async () => {
     await rail({ workspaceType: "Project", workspaceId: "p1" });
     await menuItem("Options for Oct 6", "Move to notebook");
 
     expect(picker()?.textContent).toContain("Move to notebook");
     const listing = vi.mocked(fetch).mock.calls.map((c) => String(c[0])).find((u) => u.startsWith("/api/notebooks"))!;
-    const params = new URLSearchParams(listing.split("?")[1]);
-    expect(params.get("workspaceType")).toBe("Project");
-    expect(params.get("workspaceId")).toBe("p1");
+    const params = new URLSearchParams(listing.split("?")[1] ?? "");
+    expect(params.get("workspaceType")).toBeNull();
     expect(picker()?.textContent).toContain("Retro");
     expect(picker()?.textContent).not.toContain("Weekly sync");
+  });
+
+  describe("into another audience", () => {
+    const row = (over: Record<string, unknown>) => ({
+      id: "nb9",
+      title: "Core notes",
+      path: "Core",
+      workspaceType: "Core",
+      workspaceId: null,
+      parentPageId: null,
+      tabCount: 1,
+      lastNoteAt: null,
+      suggested: false,
+      who: "core",
+      ...over,
+    });
+    const list = (rows: unknown[]) =>
+      vi.mocked(fetch).mockImplementation((async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          posts.push({ url, body: JSON.parse(init.body as string) });
+          return new Response(JSON.stringify({ ok: true }));
+        }
+        return new Response(JSON.stringify({ notebooks: rows, templates: [] }));
+      }) as never);
+    const pick = async (title: string) => {
+      await menuItem("Options for Oct 13", "Move to notebook");
+      await click([...picker()!.querySelectorAll("button")].find((b) => b.textContent?.includes(title))!);
+    };
+    const confirmButton = (label: string) =>
+      [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+
+    it("lists notebooks outside the note's space with who can open each", async () => {
+      list([row({})]);
+      await rail({ who: "lab" });
+      await menuItem("Options for Oct 13", "Move to notebook");
+
+      expect(picker()?.textContent).toContain("Core notes");
+      expect(picker()?.textContent).toContain("Core can open it");
+    });
+
+    it("warns before a move to another space and names the new audience", async () => {
+      list([row({})]);
+      await rail({ who: "lab" });
+      await pick("Core notes");
+
+      expect(document.body.textContent).toContain("Who can open it changes");
+      expect(document.body.textContent).toContain("Only Core will be able to open “Core notes”.");
+      expect(posts).toEqual([]);
+    });
+
+    it("moves after the warning is accepted", async () => {
+      list([row({})]);
+      await rail({ who: "lab" });
+      await pick("Core notes");
+      await click(confirmButton("Move")!);
+
+      expect(posts).toEqual([{ url: "/api/notebooks/nb9", body: { intent: "add-page", pageId: "p2" } }]);
+    });
+
+    it("leaves the note where it is when the warning is declined", async () => {
+      list([row({})]);
+      await rail({ who: "lab" });
+      await pick("Core notes");
+      await click(confirmButton("Cancel")!);
+
+      expect(posts).toEqual([]);
+    });
+
+    it("does not warn for a notebook with the same audience", async () => {
+      list([row({ id: "nb2", title: "Retro", workspaceType: "Lab", who: "lab" })]);
+      await rail({ who: "lab" });
+      await pick("Retro");
+
+      expect(document.body.textContent).not.toContain("Who can open it changes");
+      expect(posts).toEqual([{ url: "/api/notebooks/nb2", body: { intent: "add-page", pageId: "p2" } }]);
+    });
   });
 
   it("moves the note into the pick and says where it went", async () => {
@@ -650,6 +748,73 @@ describe("NotebookRail Move to notebook", () => {
     expect(posts).toEqual([{ url: "/api/notebooks/nb2", body: { intent: "add-page", pageId: "p2" } }]);
     expect(document.body.textContent).toContain("Moved to Retro");
     expect(picker()).toBeNull();
+  });
+});
+
+describe("NotebookRail keep future notes here", () => {
+  const offer = { meetingId: "m1", meetingTitle: "Weekly sync", notebookId: "nb2", notebookTitle: "Retro", occurrenceStart: "2026-10-13T15:00:00.000Z" };
+  const pickRetro = async () => {
+    await rail();
+    await menuItem("Options for Oct 13", "Move to notebook");
+    const dialog = document.body.querySelector('[role="dialog"]')!;
+    await click([...dialog.querySelectorAll("button")].find((b) => b.textContent?.includes("Retro"))!);
+  };
+  const button = (label: string) => [...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === label);
+
+  beforeEach(() => {
+    vi.mocked(fetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        posts.push({ url, body: JSON.parse(init.body as string) });
+        return new Response(JSON.stringify(url === "/api/notebooks/nb2" ? { ok: true, seriesOffer: offer } : { ok: true }));
+      }
+      return new Response(
+        JSON.stringify({
+          notebooks: [
+            { id: "nb2", title: "Retro", path: "Lab", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 1, lastNoteAt: null, suggested: false },
+          ],
+          templates: [],
+        }),
+      );
+    }) as never);
+  });
+
+  it("asks once the move answers with an offer", async () => {
+    await pickRetro();
+
+    const text = document.body.textContent!;
+    expect(text).toContain("Moved Oct 13, 2026 to Retro.");
+    expect(text).toContain("Keep future notes from Weekly sync here?");
+    expect(button("Just this page")).toBeTruthy();
+    expect(button("Keep here")).toBeTruthy();
+  });
+
+  it("Keep here points the series at the notebook for later meetings only", async () => {
+    await pickRetro();
+    await click(button("Keep here")!);
+
+    expect(posts).toContainEqual({
+      url: "/api/scheduled-meetings/m1/notebook",
+      body: { notebookId: "nb2", scope: "future" },
+    });
+  });
+
+  it("Just this page changes nothing", async () => {
+    await pickRetro();
+    await click(button("Just this page")!);
+
+    expect(posts.map((p) => p.url)).toEqual(["/api/notebooks/nb2"]);
+    expect(button("Keep here")).toBeUndefined();
+  });
+
+  it("asks nothing when the move answers with no offer", async () => {
+    vi.mocked(fetch).mockImplementation((async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") return new Response(JSON.stringify({ ok: true }));
+      return new Response(JSON.stringify({ notebooks: [{ id: "nb2", title: "Retro", path: "Lab", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 1, lastNoteAt: null, suggested: false }], templates: [] }));
+    }) as never);
+    await pickRetro();
+
+    expect(document.body.textContent).toContain("Moved to Retro");
+    expect(document.body.textContent).not.toContain("Keep future notes");
   });
 });
 
@@ -816,6 +981,75 @@ describe("NoteLocationLine", () => {
     expect(byLabel("More information")).toBeNull();
   });
 
+  describe("a lone note", () => {
+    const lone = { ...notebook, tabs: [notebook.tabs[0]!] };
+    const items = async () => {
+      await click(byLabel("Options for Oct 6")!);
+      return [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim());
+    };
+
+    it("carries one menu for a manager, with the note and notebook actions in order", async () => {
+      await line({ notebook: lone });
+      expect(byLabel("Notebook options")).toBeNull();
+      expect(await items()).toEqual([
+        "Rename…",
+        "Move to notebook…",
+        "Detach from meeting",
+        "Set template…",
+        "Move to Trash",
+      ]);
+    });
+
+    it("offers the date, not Detach, on a note that is not a meeting note", async () => {
+      const plain = { ...lone, tabs: [{ ...notebook.tabs[2]! }] };
+      await line({ notebook: plain });
+      await click(byLabel("Options for Agenda")!);
+      const labels = [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim());
+      expect(labels).toEqual(["Rename…", "Set date…", "Move to notebook…", "Set template…", "Move to Trash"]);
+    });
+
+    it("opens the template dialog from the menu", async () => {
+      await line({ notebook: lone });
+      await menuItem("Options for Oct 6", "Set template…");
+      expect(document.body.textContent).toContain("Notebook template");
+    });
+
+    it("keeps the Add menu beside it", async () => {
+      await line({ notebook: lone });
+      expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
+    });
+
+    it("trashes the note and leaves for the Drive, as the server trashes the empty notebook with it", async () => {
+      await line({ notebook: lone });
+      await menuItem("Options for Oct 6", "Move to Trash");
+      await click([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
+        (b) => b.textContent?.trim() === "Move to Trash",
+      )!);
+      expect(posts).toEqual([{ url: "/api/notebooks/nb1", body: { intent: "trash-note", pageId: "nb1" } }]);
+      expect(container.textContent).toContain("drive");
+    });
+
+    it("asks before detaching, then sends the detach", async () => {
+      await line({ notebook: lone });
+      await menuItem("Options for Oct 6", "Detach from meeting");
+      expect(document.body.textContent).toContain("Detach from the meeting?");
+      await click([...document.body.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Detach")!);
+
+      expect(posts).toHaveLength(1);
+      expect(posts[0]!.url).toContain("nb1");
+    });
+
+    it("is not offered to someone who cannot manage", async () => {
+      await line({ notebook: { ...lone, canManage: false } });
+      expect(byLabel("Options for Oct 6")).toBeNull();
+    });
+
+    it("is not offered when the rail is showing", async () => {
+      await line({ showControls: false, notebook: lone });
+      expect(byLabel("Options for Oct 6")).toBeNull();
+    });
+  });
+
   it("carries the Add menu only when it stands in for the hidden rail", async () => {
     await line();
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
@@ -823,6 +1057,63 @@ describe("NoteLocationLine", () => {
     container.remove();
     await line({ showControls: false });
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(false);
+  });
+
+  describe("meeting info", () => {
+    const people = [
+      { id: "u1", name: "Ada Lovelace" },
+      { id: "u2", name: "Grace Hopper" },
+    ];
+    const withInfo = (meetingInfo: NotebookView["meetingInfo"]) => ({ notebook: { ...notebook, meetingInfo }, showControls: false });
+    const rule = { meetingId: "m1", notebookTitle: "Weekly sync", setByName: "Ada Lovelace", setAt: "2026-09-20T12:00:00.000Z", canStop: true };
+
+    it("shows the faces and a count for a notebook only the people invited can open", async () => {
+      await line(withInfo({ restricted: { total: 4, people }, rule: null }));
+
+      const restricted = container.querySelector('[data-testid="note-restricted"]')!;
+      expect(restricted.textContent).toContain("Only these 4 people can open it.");
+      expect(restricted.querySelectorAll("li").length).toBe(3);
+      expect(restricted.querySelector('[title="Grace Hopper"]')).toBeTruthy();
+    });
+
+    it("says where the meeting's new pages go, and who set that", async () => {
+      await line(withInfo({ restricted: null, rule }));
+
+      expect(container.querySelector('[data-testid="note-series-rule"]')!.textContent).toContain(
+        "New pages go to Weekly sync. Set by Ada Lovelace on Sep 20, 2026.",
+      );
+    });
+
+    it("offers Stop only to someone who may clear it", async () => {
+      await line(withInfo({ restricted: null, rule }));
+      const stop = () => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Stop");
+      expect(stop()).toBeTruthy();
+      act(() => root.unmount());
+      container.remove();
+      await line(withInfo({ restricted: null, rule: { ...rule, canStop: false } }));
+      expect(stop()).toBeUndefined();
+    });
+
+    it("Stop clears the series notebook after a confirm", async () => {
+      await line(withInfo({ restricted: null, rule }));
+      vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ ok: true })));
+
+      await click([...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Stop")!);
+      await click([...document.body.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent?.trim() === "Unset")!);
+
+      const call = vi.mocked(fetch).mock.calls.find((c) => String(c[0]).endsWith("/api/scheduled-meetings/m1/notebook"))!;
+      expect(JSON.parse(call[1]!.body as string)).toEqual({ notebookId: null, scope: "future" });
+    });
+
+    it("draws the line even without controls or a meeting edit tip", async () => {
+      await line(withInfo({ restricted: { total: 2, people }, rule: null }));
+      expect(el()).not.toBeNull();
+    });
+
+    it("draws nothing for a notebook open to everyone with no series rule", async () => {
+      await line(withInfo({ restricted: null, rule: null }));
+      expect(el()).toBeNull();
+    });
   });
 
   it("renders nothing when there is neither a tip nor a menu to show", async () => {

@@ -286,6 +286,95 @@ describe("runOfferingAction: update-offering", () => {
   });
 });
 
+describe("runOfferingAction: cover and photos", () => {
+  const update = {
+    intent: "update-offering",
+    offeringId: "o1",
+    title: "T",
+    capacity: "20",
+    registrationOpensAt: "2026-09-01T09:00",
+    registrationClosesAt: "2026-09-10T09:00",
+  };
+  beforeEach(() => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "Old", sessions: [] });
+  });
+
+  it.each([
+    ["pattern:dots", "pattern:dots"],
+    ["uploads/offering-covers/abc.png", "uploads/offering-covers/abc.png"],
+    ["", null],
+  ])("saves a cover of %j", async (coverUrl, saved) => {
+    expect(await runOfferingAction(fd({ ...update, coverUrl }), "U")).toEqual({ ok: true, id: "o1" });
+    expect(offeringDb.update.mock.calls[0][0].data.coverUrl).toBe(saved);
+  });
+
+  it("rejects a cover outside the offering covers folder", async () => {
+    expect(
+      await runOfferingAction(fd({ ...update, coverUrl: "uploads/project-images/p1/x.png" }), "U"),
+    ).toEqual({ error: "Invalid cover", status: 400 });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves the cover and emoji alone when the form doesn't send them", async () => {
+    await runOfferingAction(fd(update), "U");
+    const data = offeringDb.update.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("coverUrl");
+    expect(data).not.toHaveProperty("iconEmoji");
+  });
+
+  it("rejects a cover on create too", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const created = await runOfferingAction(
+      fd({
+        intent: "create-offering",
+        type: "Workshop",
+        title: "T",
+        capacity: "10",
+        registrationOpensAt: "2026-09-01T09:00",
+        registrationClosesAt: "2026-09-10T09:00",
+        coverUrl: "https://example.com/x.png",
+      }),
+      "U",
+    );
+    expect(created).toEqual({ error: "Invalid cover", status: 400 });
+    expect(offeringDb.create).not.toHaveBeenCalled();
+  });
+
+  it("saves the photo list in order for a manager", async () => {
+    const keys = ["uploads/offering-photos/a.png", "uploads/offering-photos/b.png"];
+    expect(await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: keys }), "U")).toEqual({
+      ok: true,
+      id: "o1",
+    });
+    expect(offeringDb.update.mock.calls[0][0]).toEqual({ where: { id: "o1" }, data: { photoKeys: keys } });
+  });
+
+  it("clears the photos when none are sent", async () => {
+    await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1" }), "U");
+    expect(offeringDb.update.mock.calls[0][0].data).toEqual({ photoKeys: [] });
+  });
+
+  it("rejects photos outside the offering photos folder, and more than 20", async () => {
+    expect(
+      await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: ["uploads/other/x.png"] }), "U"),
+    ).toEqual({ error: "Invalid photo", status: 400 });
+    const many = Array.from({ length: 21 }, (_, i) => `uploads/offering-photos/${i}.png`);
+    expect(await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: many }), "U")).toEqual({
+      error: "Up to 20 photos",
+      status: 400,
+    });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses photos from someone who doesn't manage the offering", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    expect(
+      await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: ["uploads/offering-photos/a.png"] }), "U"),
+    ).toEqual({ error: "Forbidden", status: 403 });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("runOfferingAction: set-status", () => {
   const load = (status: string, extra: Record<string, unknown> = {}) =>
     offeringDb.findUnique.mockResolvedValue({
@@ -620,6 +709,8 @@ describe("reads", () => {
     type: "Miniseries",
     title: `T-${id}`,
     iconEmoji: null,
+    coverUrl: null,
+    photoKeys: [],
     status: "Published",
     capacity: 10,
     requiresReview: true,
@@ -646,6 +737,33 @@ describe("reads", () => {
       expect(out[0].instructors[0]).toEqual({ userId: "i1", name: "Grace Hopper", photoUrl: "resolved:k1" });
       expect(out[0].instructorNames).toEqual(["Grace Hopper"]);
       expect(appDb.findMany).not.toHaveBeenCalled();
+    });
+
+    it("adds archived offerings when asked, for the member catalog's Past section", async () => {
+      offeringDb.findMany.mockResolvedValue([]);
+      appDb.groupBy.mockResolvedValue([]);
+      await listCatalog(undefined, { includeArchived: true });
+      expect(offeringDb.findMany.mock.calls[0][0].where).toEqual({
+        status: { in: ["Published", "Archived"] },
+      });
+    });
+
+    it("returns a viewable cover and each distinct session location", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("o1", {
+          coverUrl: "uploads/offering-covers/c.png",
+          sessions: [
+            { id: "s1", datetime: new Date(), location: " DALI Lab " },
+            { id: "s2", datetime: new Date(), location: "DALI Lab" },
+            { id: "s3", datetime: new Date(), location: null },
+          ],
+        }),
+        offeringRow("o2", { coverUrl: "pattern:dots" }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      const out = await listCatalog();
+      expect(out[0]).toMatchObject({ coverSrc: "resolved:uploads/offering-covers/c.png", locations: ["DALI Lab"] });
+      expect(out[1]).toMatchObject({ coverSrc: "pattern:dots", locations: [] });
     });
 
     it("counts only unsubmitted, not-yet-due assignments for offerings the user is Approved in", async () => {
