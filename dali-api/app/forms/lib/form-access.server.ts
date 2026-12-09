@@ -3,7 +3,7 @@
 // Fill = View on the page, build (and responses) = Edit.
 
 import { prisma } from "~/lib/db.server";
-import { getPageAccess, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { admittedByOwnSharing, getPageAccess, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
 
 async function loadFormPage(formId: string) {
@@ -52,6 +52,8 @@ export async function fillAccessByPage(formId: string, userId: string | null, re
   if (page.linkAccess === "Public") return "ok";
   if (!userId) return "login";
   if ((await getPageAccess(userId, page, request)).canView) return "ok";
+  // A private folder limits who manages a form, not who may respond to it.
+  if (await admittedByOwnSharing(userId, page, request)) return "ok";
   // Staffing hides Share on the forms it manages, so it grants the fill itself.
   const staffingBinding = await prisma.staffingCycleFormBinding.findFirst({
     where: { formId },
