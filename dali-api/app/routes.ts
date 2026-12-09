@@ -297,7 +297,7 @@ export default [
     // Internal applicant portal — Interns cycles (Fellowship, intern →
     // full-time) and Lab members cycles (member → Core). Authenticated member
     // routes (not under /portal) so members use their existing session rather
-    // than the CAS flow built for external applicants. Both render the shared
+    // than the public portal built for external applicants. Both render the shared
     // internal-cycle portal. :cycleId is optional: without it the portal shows
     // the one open cycle, or a chooser when several are open.
     // Core's portal lives at /core/apply, not /core: the nav-regroup Core hub

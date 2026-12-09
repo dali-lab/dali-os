@@ -51,6 +51,8 @@ export function LabSceneView({
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [accepted, setAccepted] = useState(initiallyAccepted);
   const [profile, setProfile] = useState(initialProfile);
+  const [rolesRound, setRolesRound] = useState(questCtx.rolesRound ?? null);
+  const [pendingEmailCode, setPendingEmailCode] = useState(questCtx.pendingEmailCode ?? null);
   const [sprite, setSprite] = useState<AvatarSprites | null>(null);
   const [dialogue, setDialogue] = useState<DialogueSpec | null>(null);
   const [metTim, setMetTim] = useState(false);
@@ -339,12 +341,14 @@ export function LabSceneView({
         <QuestPhone
           userId={userId}
           profile={profile}
-          ctx={questCtx}
+          ctx={{ ...questCtx, rolesRound, pendingEmailCode }}
           accepted={accepted}
           messages={log}
           appendMessages={appendMessages}
           onAccepted={() => setAccepted(true)}
           onProfileChange={setProfile}
+          onRoundChange={setRolesRound}
+          onAwaitingCodeChange={setPendingEmailCode}
           onClose={() => setPhoneOpen(false)}
           worthALook={worthItems}
           onLeave={(to, from) => pixelNavigate("leave", to, from)}

@@ -19,7 +19,6 @@ import {
   questProgress,
   loadQuestState,
   confirmQuestField,
-  addQuestWorkExperience,
   skipQuestField,
   setPreferredEmail,
   confirmQuestFields,
@@ -35,6 +34,8 @@ import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { updateProfileFields, ProfileConflictError } from "~/members/lib/profile-update.server";
+import { matchCityText } from "~/lib/places/cities.server";
+import { isStudentAddress } from "~/alumni/lib/alumni-onboarding";
 
 const MAX_ANSWER_LENGTH = 300;
 
@@ -182,18 +183,64 @@ function scriptedExtraction(asked: QuestField, value: string): Extraction | null
   }
 }
 
-// Birthday answers arrive as prose ("june 5 2001"); profile writes want
-// YYYY-MM-DD. Null = unparseable, the route probes instead of saving.
-function parseBirthdayText(value: string): string | null {
-  const iso = value.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (iso) return value.trim();
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  const y = d.getFullYear();
-  if (y < 1900 || y > 2100) return null;
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+const MONTH_NAMES = [
+  "january", "february", "march", "april", "may", "june",
+  "july", "august", "september", "october", "november", "december",
+];
+
+function monthNumber(word: string): number {
+  if (word.length < 3) return 0;
+  return MONTH_NAMES.findIndex((m) => m.startsWith(word)) + 1;
+}
+
+function isoDate(year: number, month: number, day: number): string | null {
+  if (year < 1900 || year > 2100 || month < 1 || month > 12) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export function parseBirthdayText(value: string): string | null {
+  const text = value
+    .trim()
+    .toLowerCase()
+    .replace(/(\d)(st|nd|rd|th)\b/g, "$1")
+    .replace(/[,.]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  let m = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return isoDate(Number(m[1]), Number(m[2]), Number(m[3]));
+  m = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return isoDate(Number(m[3]), Number(m[1]), Number(m[2]));
+  m = text.match(/^([a-z]+) (\d{1,2}) (\d{4})$/);
+  if (m) return isoDate(Number(m[3]), monthNumber(m[1]), Number(m[2]));
+  m = text.match(/^(\d{1,2}) ([a-z]+) (\d{4})$/);
+  if (m) return isoDate(Number(m[3]), monthNumber(m[2]), Number(m[1]));
+  return null;
+}
+
+const sameText = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+async function saveTypedJob(
+  userId: string,
+  slot: "now" | "before",
+  job: { company: string; position: string; year: string },
+): Promise<void> {
+  const jobs = await prisma.workExperience.findMany({
+    where: { userId },
+    orderBy: [{ endDate: { sort: "desc", nulls: "first" } }, { startDate: { sort: "desc", nulls: "last" } }],
+    select: { id: true, company: true, position: true, endDate: true },
+  });
+  const matches = (j: (typeof jobs)[number]) => sameText(j.company, job.company) && sameText(j.position, job.position);
+  let id = "";
+  if (slot === "now") {
+    const current = jobs.find((j) => j.endDate === null);
+    if (current && matches(current)) return;
+    id = current?.id ?? "";
+  } else if (jobs.some((j) => j.endDate !== null && matches(j) && String(j.endDate.getUTCFullYear()) === job.year.trim())) {
+    return;
+  }
+  await saveWorkSlot(userId, { slot, id, company: job.company, position: job.position, year: job.year });
 }
 
 function scriptedProbe(asked: QuestField): string {
@@ -212,6 +259,11 @@ function scriptedProbe(asked: QuestField): string {
       if (asked.key === "linkedinUrl") return `hmm that doesn't look like a linkedin profile!  ${LINKEDIN_SHAPE_HINT}`;
       return `hmm I didn't quite catch that!  ${asked.question}`;
   }
+}
+
+async function currentUsableEmail(userId: string): Promise<string | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+  return user?.email && !isStudentAddress(user.email) ? user.email : null;
 }
 
 // Applies one extraction. Returns the key that now counts as filled, or null.
@@ -236,6 +288,16 @@ async function applyExtraction(
         if (!normalized) return null;
         value = normalized;
       }
+      if (ex.key === "currentLocation") {
+        const city = matchCityText(value);
+        if (!city) return null;
+        await updateProfileFields(
+          userId,
+          { currentLocation: value, currentLocationGeonameId: String(city.geonameId) },
+          { allowNetId: false },
+        );
+        return ex.key;
+      }
       await updateProfileFields(userId, { [ex.key]: value }, { allowNetId: false });
       return ex.key;
     }
@@ -244,13 +306,7 @@ async function applyExtraction(
       return ex.key;
     case "pastWork": {
       if (ex.company && ex.position) {
-        await saveWorkSlot(userId, {
-          slot: "before",
-          id: "",
-          company: ex.company,
-          position: ex.position,
-          year: ex.year ?? "",
-        });
+        await saveTypedJob(userId, "before", { company: ex.company, position: ex.position, year: ex.year ?? "" });
       }
       await confirmQuestField(userId, "pastWork");
       return "pastWork";
@@ -268,20 +324,20 @@ async function applyExtraction(
       return "name";
     }
     case "email": {
-      if (ex.email) {
-        if ((await setPreferredEmail(userId, ex.email, request)) === "code_sent") {
-          const address = ex.email.trim().toLowerCase();
-          outcome.awaitingCode = address;
-          outcome.notice = `a code is on its way to ${address}, so check your inbox!  type the 6 digits below`;
-          return null;
-        }
+      const address = ex.email ?? (await currentUsableEmail(userId));
+      if (!address) return null;
+      if ((await setPreferredEmail(userId, address, request)) === "code_sent") {
+        const normalized = address.trim().toLowerCase();
+        outcome.awaitingCode = normalized;
+        outcome.notice = `a code is on its way to ${normalized}, so check your inbox!  type the 6 digits below`;
+        return null;
       }
       await confirmQuestField(userId, "email");
       return "email";
     }
     case "work": {
       if (ex.company && ex.position) {
-        await addQuestWorkExperience(userId, ex.company, ex.position);
+        await saveTypedJob(userId, "now", { company: ex.company, position: ex.position, year: "" });
       }
       await confirmQuestField(userId, "work");
       return "work";
@@ -541,12 +597,12 @@ export async function answerQuest(opts: {
       ? "got it, I've flagged that for the team to fix!"
       : undefined;
   const startedRoles = understood?.do === "history" && !savedField && ctx.rolesRound !== null;
-  const rejectedLinkedin = understood?.do === "text" && understood.key === "linkedinUrl" && !savedField;
+  const refused = !savedField && understood !== null && understood.do !== "none" && understood.do !== "history";
   const say = outcome.notice
     ? outcome.notice
     : startedRoles
       ? `${flagged ? `${flagged}  ` : ""}${ROLES_OVERALL_QUESTION}`
-      : rejectedLinkedin
+      : refused
         ? scriptedProbe(asked)
         : (interpreted?.reply ??
           (savedField ? scriptedSay(asked, profile, ctx, flagged) : scriptedProbe(asked)));

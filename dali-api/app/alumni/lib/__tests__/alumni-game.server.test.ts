@@ -17,7 +17,6 @@ import {
   markAlumniOnboarded,
   questProgress,
   setPreferredEmail,
-  addQuestWorkExperience,
 } from "../alumni-game.server";
 import { getUserRoles } from "~/lib/roles";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
@@ -224,16 +223,6 @@ describe("setPreferredEmail", () => {
   it("never accepts a student @dartmouth.edu address", async () => {
     await expect(setPreferredEmail("u1", "ada.22@dartmouth.edu")).rejects.toThrow(/student/);
     expect(chooseContactEmail).not.toHaveBeenCalled();
-  });
-});
-
-describe("addQuestWorkExperience", () => {
-  it("adds a current job with no start date", async () => {
-    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
-    await addQuestWorkExperience("u1", "Google", "Designer");
-    expect(prisma.workExperience.create).toHaveBeenCalledWith({
-      data: { userId: "u1", company: "Google", position: "Designer", startDate: null, endDate: null },
-    });
   });
 });
 

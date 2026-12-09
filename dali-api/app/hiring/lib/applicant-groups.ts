@@ -15,7 +15,7 @@ export const APPLICANTS_LABELS: Record<CycleApplicants, string> = {
 };
 
 /** Interns and Lab members apply through a member-authed portal with a single
- *  cycle-level form; Students apply through the public CAS portal. */
+ *  cycle-level form; Students apply through the public portal. */
 export function isMemberApplicants(a: CycleApplicants): boolean {
   return a !== "Students";
 }

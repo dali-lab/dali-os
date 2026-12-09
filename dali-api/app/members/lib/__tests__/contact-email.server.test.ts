@@ -29,6 +29,7 @@ import {
   chooseContactEmail,
   confirmContactEmail,
   listContactEmailOptions,
+  pendingContactCode,
   runContactEmailIntent,
 } from "~/members/lib/contact-email.server";
 
@@ -54,10 +55,11 @@ beforeEach(() => {
   db.userEmail.findUnique.mockResolvedValue(null as never);
   db.userEmail.findFirst.mockResolvedValue(null as never);
   db.auditLog.count.mockResolvedValue(0 as never);
-  db.verification.findFirst.mockImplementation((async ({ where }: { where: { identifier: string | { startsWith: string } } }) => {
+  db.verification.findFirst.mockImplementation((async ({ where }: { where: { identifier: string | { startsWith: string }; expiresAt?: { gt: Date } } }) => {
     const id = where.identifier;
     const match = typeof id === "string" ? stored?.identifier === id : stored?.identifier.startsWith(id.startsWith);
-    return match ? stored : null;
+    const live = !where.expiresAt || (stored !== null && stored.expiresAt > where.expiresAt.gt);
+    return match && live ? stored : null;
   }) as never);
   db.verification.create.mockImplementation((async ({ data }: { data: { identifier: string; value: string; expiresAt: Date } }) => {
     stored = { id: "v1", createdAt: new Date(), ...data };
@@ -114,7 +116,7 @@ describe("listContactEmailOptions", () => {
 
   it("returns nothing for an unknown user", async () => {
     db.user.findUnique.mockResolvedValue(null as never);
-    expect(await listContactEmailOptions("u1")).toEqual({ options: [], preselected: null });
+    expect(await listContactEmailOptions("u1")).toEqual({ options: [], preselected: null, pending: null });
   });
 });
 
@@ -322,5 +324,32 @@ describe("adoptInviteAddress", () => {
     db.user.findFirst.mockResolvedValue({ id: "u2" } as never);
     await expect(adoptInviteAddress("u1", "ada@example.com")).resolves.toBeUndefined();
     expect(db.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("pendingContactCode", () => {
+  beforeEach(() => {
+    db.user.findUnique.mockResolvedValue(user() as never);
+  });
+
+  it("names the address a live code was sent to, for the options list too", async () => {
+    expect(await pendingContactCode("u1")).toBeNull();
+    await chooseContactEmail({ userId: "u1", address: "Ada@New.com" });
+    expect(await pendingContactCode("u1")).toBe("ada@new.com");
+    expect((await listContactEmailOptions("u1")).pending).toBe("ada@new.com");
+  });
+
+  it("forgets the code once it is used, expired or out of tries", async () => {
+    await chooseContactEmail({ userId: "u1", address: "ada@new.com" });
+    await confirmContactEmail({ userId: "u1", address: "ada@new.com", code: codeFromMail() });
+    expect(await pendingContactCode("u1")).toBeNull();
+
+    await chooseContactEmail({ userId: "u1", address: "ada@new.com" });
+    stored!.expiresAt = new Date(Date.now() - 1000);
+    expect(await pendingContactCode("u1")).toBeNull();
+
+    stored!.expiresAt = new Date(Date.now() + 60_000);
+    stored!.value = `${stored!.value.split(":")[0]}:${CONTACT_CODE_MAX_ATTEMPTS}`;
+    expect(await pendingContactCode("u1")).toBeNull();
   });
 });

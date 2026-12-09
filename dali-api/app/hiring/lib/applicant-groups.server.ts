@@ -34,7 +34,7 @@ export interface AcceptResult {
 
 export interface ApplicantGroupConfig {
   // Can this user apply to a cycle for this group? Null = anyone who reaches
-  // the portal (Students: any CAS-authed applicant).
+  // the portal (Students: any signed-in applicant).
   eligible: ((userId: string) => Promise<boolean>) | null;
   // Everyone eligible: recipients for the "cycle is open" fan-out. Null = no
   // fan-out (Students hear about cycles from the public site).
