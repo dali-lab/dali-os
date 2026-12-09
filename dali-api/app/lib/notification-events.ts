@@ -189,6 +189,7 @@ export const EVENT_TYPES = {
     label: "Transcript ready",
     description:
       "After a meeting you recorded, when its transcript is ready and hasn't been added to the note.",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "room.booking_bumped": {
@@ -272,21 +273,14 @@ export const EVENT_TYPES = {
     area: "Tasks",
     label: "Task status changes",
     description: "When someone moves a task you're assigned to a new status.",
-    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+    staleAfterMs: 7 * 24 * 3_600_000,
+    defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
   },
   "task.github_update": {
     kind: "General",
     area: "Tasks",
     label: "GitHub task updates",
     description: "When a linked GitHub issue closes or reopens one of your tasks.",
-    defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
-  },
-  "project.sprint_closed": {
-    kind: "General",
-    area: "Tasks",
-    label: "Sprint wrap-ups",
-    description:
-      "When a sprint on one of your projects ends — a summary of what got done and where unfinished tasks rolled to.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "collab.comment_reply": {
@@ -314,6 +308,8 @@ export const EVENT_TYPES = {
     area: "Documents",
     label: "New file versions",
     description: "When a new version of a file you commented on or are working on is uploaded.",
+    coalesceWindowMs: 60 * 60_000,
+    coalesceNoun: "version",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "pagedoc.mention": {
@@ -742,6 +738,7 @@ export const EVENT_TYPES = {
     description: "When someone reacts to a story you wrote.",
     coalesceWindowMs: 60 * 60_000,
     coalesceNoun: "reaction",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
   },
   "alumni.history_correction": {
@@ -812,6 +809,7 @@ export const EVENT_TYPES = {
     description: "When someone reacts to a photo you posted to the gallery.",
     coalesceWindowMs: 60 * 60_000,
     coalesceNoun: "reaction",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
   },
   "community.event_nearby": {
