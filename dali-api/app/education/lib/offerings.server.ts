@@ -12,6 +12,7 @@ import { createOfferingApplicationForm } from "./application-form.server";
 import type { OfferingStatus, OfferingType } from "~/generated/prisma/client";
 import { isMultiSession, isOfferingType } from "./offering-type";
 import { parseCompletionRule } from "./completion-rule";
+import { checkSessionJourneyModules } from "./journey-link.server";
 import { APPLICATION_TZ, shiftWallClock, toWallClock, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
@@ -919,6 +920,10 @@ export async function runOfferingAction(
       if (!datetime) return bad("Session date/time is required");
       const endsAt = parseDate(formData.get("endsAt"));
       if (endsAt && endsAt <= datetime) return bad("Session end must be after its start");
+      const modules = formData.has("journeyModulesField")
+        ? await checkSessionJourneyModules(offeringId, formData.getAll("journeyModuleId").map(String).filter(Boolean))
+        : null;
+      if (modules && "error" in modules) return bad(modules.error, modules.status);
       const data = {
         title: String(formData.get("title") ?? "").trim() || null,
         datetime,
@@ -926,6 +931,7 @@ export async function runOfferingAction(
         location: String(formData.get("location") ?? "").trim() || null,
         notes: String(formData.get("notes") ?? "").trim() || null,
         recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
+        ...(modules ? { journeyModuleIds: modules.ids } : {}),
       };
       await withEvents(async (db) => {
         await db.educationSession.update({ where: { id: sessionId }, data });

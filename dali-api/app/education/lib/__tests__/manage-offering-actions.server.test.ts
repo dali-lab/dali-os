@@ -82,8 +82,8 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 28 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(28);
+  it("registers the 29 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(29);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
   });

@@ -19,7 +19,7 @@ import { notesForOffering } from "~/education/lib/student-notes.server";
 import { listCertificateTemplates, getOfferingCertificateBinding } from "~/education/lib/certificate-templates.server";
 import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
-import { getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
+import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
 import { prisma } from "~/lib/db.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 
@@ -222,10 +222,14 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     performanceByApp[appId][sub.assignmentId] = { grade: sub.grade, score: sub.score };
   }
 
-  const journey = await getOfferingJourney(offeringId);
+  const [journey, journeyActivity] = await Promise.all([
+    getOfferingJourney(offeringId),
+    getJourneyActivity(offeringId),
+  ]);
 
   return {
     journey,
+    journeyActivity,
     pairableJourneys: journey ? [] : await listPairableJourneys(),
     publishedForms,
     feedbackBindings,

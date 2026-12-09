@@ -5117,6 +5117,9 @@ model EducationSession {
   // page workspace instead. Kept for a possible per-session doc link later.
   materialsDocId String?
   recordingUrl   String?
+  // Modules of the offering's paired journey that go with this session.
+  // Ids not in the current journey are ignored on read.
+  journeyModuleIds String[] @default([])
 
   // Stamped when an instructor opens self-check-in for this session (students
   // scan a projected QR to mark themselves Present). Null = closed. Read

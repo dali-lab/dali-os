@@ -23,10 +23,12 @@ export function LifecycleBar({ stage }: { stage: OfferingStage }) {
 export function StudioRail({
   section,
   badges = {},
+  hidden = [],
   onNav,
 }: {
   section: StudioSection;
   badges?: Partial<Record<StudioSection, string>>;
+  hidden?: StudioSection[];
   onNav: (s: StudioSection) => void;
 }) {
   return (
@@ -34,7 +36,7 @@ export function StudioRail({
       {STUDIO_GROUPS.map((g) => (
         <div key={g.label} className="flex shrink-0 items-center gap-1 md:flex-col md:items-stretch md:gap-0.5">
           <div className="hidden px-2 pb-1 text-[11px] font-bold uppercase tracking-widest text-os-muted md:block">{g.label}</div>
-          {g.items.map((it) => (
+          {g.items.filter((it) => !hidden.includes(it.key)).map((it) => (
             <button
               key={it.key}
               type="button"
