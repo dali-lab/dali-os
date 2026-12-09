@@ -33,12 +33,14 @@ vi.mock("~/education/lib/access.server", () => ({
 }));
 vi.mock("~/education/lib/notifications.server", () => ({ notifyExternalInstructorInvite: vi.fn() }));
 vi.mock("~/education/lib/application-form.server", () => ({ createOfferingApplicationForm: vi.fn() }));
+vi.mock("~/education/lib/journey-link.server", () => ({ checkSessionJourneyModules: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager, manageableOfferingIds } from "~/education/lib/access.server";
 import { createOfferingApplicationForm } from "~/education/lib/application-form.server";
+import { checkSessionJourneyModules } from "~/education/lib/journey-link.server";
 import {
   runOfferingAction,
   registrationOpen,
@@ -658,6 +660,48 @@ describe("runOfferingAction: sessions", () => {
     });
   });
 
+  describe("add-session journey modules", () => {
+    it("links the chosen modules to the new session", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: ["m1", "m2"] });
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.create.mockResolvedValue({ id: "s1" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: ["m1", "m2"] });
+      expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", ["m1", "m2"]);
+      expect(sessionDb.create.mock.calls[0][0].data.journeyModuleIds).toEqual(["m1", "m2"]);
+    });
+
+    it("links the modules to every repeat", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: ["m1"] });
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.createManyAndReturn.mockResolvedValue([{ id: "s1" }, { id: "s2" }]);
+      await run({
+        intent: "add-session",
+        datetime: "2026-10-28T18:30",
+        recurrence: "RRULE:FREQ=WEEKLY;COUNT=2",
+        journeyModulesField: "1",
+        journeyModuleId: "m1",
+      });
+      const rows = sessionDb.createManyAndReturn.mock.calls[0][0].data;
+      expect(rows.map((r: { journeyModuleIds: string[] }) => r.journeyModuleIds)).toEqual([["m1"], ["m1"]]);
+    });
+
+    it("refuses modules that fail the journey check and creates nothing", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ error: "That module isn't in this offering's journey.", status: 400 });
+      expect(
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: "nope" }),
+      ).toEqual({ error: "That module isn't in this offering's journey.", status: 400 });
+      expect(sessionDb.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves modules alone when the form has no module field", async () => {
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.create.mockResolvedValue({ id: "s1" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
+      expect(checkSessionJourneyModules).not.toHaveBeenCalled();
+      expect(sessionDb.create.mock.calls[0][0].data).not.toHaveProperty("journeyModuleIds");
+    });
+  });
+
   describe("update-session", () => {
     const upd = (over: Record<string, string> = {}) =>
       run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", ...over });
@@ -692,6 +736,35 @@ describe("runOfferingAction: sessions", () => {
         recordingUrl: "https://zoom.example/rec",
       });
       expect(sessionDb.findMany).toHaveBeenCalled();
+    });
+
+    it("replaces the session's modules, including clearing them all", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: [] });
+      expect(await upd({ journeyModulesField: "1" })).toEqual({ ok: true, id: "s1" });
+      expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", []);
+      expect(sessionDb.update.mock.calls[0][0].data.journeyModuleIds).toEqual([]);
+      expect(emit).toHaveBeenCalledWith(p, expect.objectContaining({
+        type: "education.session.updated",
+        data: expect.objectContaining({ fields: expect.arrayContaining(["journeyModuleIds"]) }),
+      }));
+    });
+
+    it("refuses modules that fail the journey check and saves nothing", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ error: "Pair a journey with this offering first.", status: 400 });
+      expect(await upd({ journeyModulesField: "1", journeyModuleId: "m1" })).toEqual({
+        error: "Pair a journey with this offering first.",
+        status: 400,
+      });
+      expect(sessionDb.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps the session's modules when the form has no module field", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      await upd();
+      expect(checkSessionJourneyModules).not.toHaveBeenCalled();
+      expect(sessionDb.update.mock.calls[0][0].data).not.toHaveProperty("journeyModuleIds");
     });
   });
 

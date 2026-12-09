@@ -427,7 +427,7 @@ function parseCoverUrl(formData: FormData): string | null | false {
   return false;
 }
 
-type ActionResult = { ok: true; id?: string } | { error: string; status: number };
+type ActionResult = { ok: true; id?: string; count?: number } | { error: string; status: number };
 
 const bad = (error: string, status = 400): ActionResult => ({ error, status });
 
@@ -789,6 +789,10 @@ export async function runOfferingAction(
       const recurrence = String(formData.get("recurrence") ?? "").trim();
       const slots = recurrence ? expandSessionRepeat(datetime, endsAt, recurrence) : null;
       if (slots?.length === 0) return bad("That repeat doesn't produce any sessions");
+      const modules = formData.has("journeyModulesField")
+        ? await checkSessionJourneyModules(offeringId, formData.getAll("journeyModuleId").map(String).filter(Boolean))
+        : null;
+      if (modules && "error" in modules) return bad(modules.error, modules.status);
       const last = await prisma.educationSession.findFirst({
         where: { offeringId },
         orderBy: { sequence: "desc" },
@@ -800,6 +804,7 @@ export async function runOfferingAction(
         location: String(formData.get("location") ?? "").trim() || null,
         notes: String(formData.get("notes") ?? "").trim() || null,
         recordingUrl: String(formData.get("recordingUrl") ?? "").trim() || null,
+        ...(modules ? { journeyModuleIds: modules.ids } : {}),
       };
       let sequence = last?.sequence ?? 0;
       const ids = await withEvents(async (db) => {
@@ -814,15 +819,26 @@ export async function runOfferingAction(
                 select: { id: true },
               }),
             ];
-        const events = rows.map((row) => ({
-          type: "education.session.created" as const,
-          entityId: row.id,
-          actor: memberActor(actorId),
-          data: { offeringId },
-          request,
-        }));
-        if (slots) await emitMany(db, events);
-        else await emit(db, events[0]!);
+        if (slots) {
+          await emitMany(
+            db,
+            rows.map((row) => ({
+              type: "education.session.created" as const,
+              entityId: row.id,
+              actor: memberActor(actorId),
+              data: { offeringId },
+              request,
+            })),
+          );
+        } else {
+          await emit(db, {
+            type: "education.session.created",
+            entityId: rows[0]!.id,
+            actor: memberActor(actorId),
+            data: { offeringId },
+            request,
+          });
+        }
         await recomputeOfferingDates(offeringId, db);
         return rows.map((r) => r.id);
       });

@@ -9,10 +9,13 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import {
+  checkSessionJourneyModules,
+  getJourneyActivity,
   getOfferingJourney,
   listPairableJourneys,
   pairJourney,
   setJourneyPublicized,
+  setSessionJourneyModules,
   unpairJourney,
 } from "../journey-link.server";
 
@@ -147,5 +150,139 @@ describe("listPairableJourneys", () => {
     expect(db.onboardingJourney.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { offering: null } }),
     );
+  });
+});
+
+const pairedJourney = (modules: unknown[]) => ({ journey: { id: "j1", draft: { modules: [] }, published: { modules } } });
+
+describe("checkSessionJourneyModules", () => {
+  it("accepts modules from the paired journey, deduped", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney([{ id: "a" }, { id: "b" }]) as never);
+    expect(await checkSessionJourneyModules("off1", ["a", "b", "a"])).toEqual({ ids: ["a", "b"] });
+  });
+
+  it("reads the draft when the journey isn't published", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({
+      journey: { draft: { modules: [{ id: "d" }] }, published: null },
+    } as never);
+    expect(await checkSessionJourneyModules("off1", ["d"])).toEqual({ ids: ["d"] });
+  });
+
+  it("refuses a module that isn't in the journey", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney([{ id: "a" }]) as never);
+    expect(await checkSessionJourneyModules("off1", ["a", "x"])).toEqual({
+      error: "That module isn't in this offering's journey.",
+      status: 400,
+    });
+  });
+
+  it("refuses modules without a paired journey, but allows clearing", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ journey: null } as never);
+    expect(await checkSessionJourneyModules("off1", ["a"])).toMatchObject({ status: 400 });
+    expect(await checkSessionJourneyModules("off1", [])).toEqual({ ids: [] });
+  });
+});
+
+describe("setSessionJourneyModules", () => {
+  it("saves the modules and records the session update", async () => {
+    db.educationSession.findUnique.mockResolvedValue({ offeringId: "off1" } as never);
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney([{ id: "a" }]) as never);
+    expect(await setSessionJourneyModules("off1", "s1", ["a"], "u1")).toEqual({ ok: true });
+    expect(db.educationSession.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { journeyModuleIds: ["a"] } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "education.session.updated",
+      entityId: "s1",
+      actor: { kind: "member", userId: "u1" },
+      data: { offeringId: "off1", fields: ["journeyModuleIds"] },
+      request: undefined,
+    });
+  });
+
+  it("404s for a session of another offering", async () => {
+    db.educationSession.findUnique.mockResolvedValue({ offeringId: "other" } as never);
+    expect(await setSessionJourneyModules("off1", "s1", ["a"], "u1")).toMatchObject({ status: 404 });
+    db.educationSession.findUnique.mockResolvedValue(null);
+    expect(await setSessionJourneyModules("off1", "s1", ["a"], "u1")).toMatchObject({ status: 404 });
+    expect(db.educationSession.update).not.toHaveBeenCalled();
+  });
+
+  it("saves nothing when a module fails the check", async () => {
+    db.educationSession.findUnique.mockResolvedValue({ offeringId: "off1" } as never);
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney([{ id: "a" }]) as never);
+    expect(await setSessionJourneyModules("off1", "s1", ["x"], "u1")).toMatchObject({ status: 400 });
+    expect(db.educationSession.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("getJourneyActivity", () => {
+  const modules = [
+    { id: "a", title: "Setup", quiz: { questions: [] } },
+    { id: "b", title: "", studio: { kind: "canvas", criteria: [] } },
+  ];
+
+  it("is null without a paired journey", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ journey: null } as never);
+    expect(await getJourneyActivity("off1")).toBeNull();
+  });
+
+  it("skips progress lookups when nobody is enrolled", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney(modules) as never);
+    db.educationApplication.findMany.mockResolvedValue([]);
+    expect(await getJourneyActivity("off1")).toMatchObject({ students: [] });
+    expect(db.onboardingJourneyProgress.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rolls up each approved student's modules, labs, quizzes and last activity", async () => {
+    db.educationOffering.findUnique.mockResolvedValue(pairedJourney(modules) as never);
+    db.educationApplication.findMany.mockResolvedValue([
+      { id: "app1", applicantUserId: "u1", applicant: { firstName: "Ada", lastName: "Lovelace" } },
+      { id: "app2", applicantUserId: "u2", applicant: { firstName: "Alan", lastName: "Turing" } },
+    ] as never);
+    db.onboardingJourneyProgress.findMany.mockResolvedValue([
+      {
+        userId: "u1",
+        completed: ["a", "a#quiz", "b#lab", "gone"],
+        createdAt: new Date("2026-09-01"),
+        updatedAt: new Date("2026-09-03"),
+      },
+    ] as never);
+    db.onboardingLabSubmission.findMany.mockResolvedValue([
+      { userId: "u1", moduleId: "b", status: "Submitted", updatedAt: new Date("2026-09-05") },
+    ] as never);
+
+    const result = await getJourneyActivity("off1");
+
+    expect(db.educationApplication.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { offeringId: "off1", status: "Approved" } }),
+    );
+    expect(result!.modules).toEqual([
+      { id: "a", title: "Setup", hasLab: false, hasQuiz: true },
+      { id: "b", title: "Untitled module", hasLab: true, hasQuiz: false },
+    ]);
+    expect(result!.students).toEqual([
+      {
+        applicationId: "app1",
+        name: "Ada Lovelace",
+        startedAt: new Date("2026-09-01"),
+        lastActiveAt: new Date("2026-09-05"),
+        done: 1,
+        modules: {
+          a: { done: true, lab: false, quiz: true, labStatus: null },
+          b: { done: false, lab: true, quiz: false, labStatus: "Submitted" },
+        },
+      },
+      {
+        applicationId: "app2",
+        name: "Alan Turing",
+        startedAt: null,
+        lastActiveAt: null,
+        done: 0,
+        modules: {
+          a: { done: false, lab: false, quiz: false, labStatus: null },
+          b: { done: false, lab: false, quiz: false, labStatus: null },
+        },
+      },
+    ]);
   });
 });

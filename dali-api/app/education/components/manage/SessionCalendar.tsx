@@ -1,3 +1,4 @@
+import type { KeyboardEvent } from "react";
 import { cn } from "~/lib/cn";
 import { formatTimeRange, groupByDay, monthDays, monthOf, weekDays, type LocalSession } from "./session-calendar";
 
@@ -42,27 +43,37 @@ function DayCell({
   muted: boolean;
   tall: boolean;
   onOpen: (id: string) => void;
-  onNew: (day: string) => void;
+  onNew?: (day: string) => void;
 }) {
   const shown = tall ? sessions : sessions.slice(0, MAX_MONTH_CHIPS);
   const hidden = sessions.length - shown.length;
+  const cellClass = cn(
+    "group flex min-w-0 flex-col gap-1 border-b border-r border-os-container p-1.5",
+    tall ? "min-h-64" : "min-h-28",
+    muted && "bg-os-well/60",
+  );
+  const add = onNew
+    ? {
+        role: "button",
+        tabIndex: 0,
+        "aria-label": `Add a session on ${day}`,
+        onClick: () => onNew(day),
+        onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onNew(day);
+          }
+        },
+      }
+    : {};
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Add a session on ${day}`}
-      onClick={() => onNew(day)}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onNew(day);
-        }
-      }}
+      {...add}
       className={cn(
-        "group flex min-w-0 cursor-pointer flex-col gap-1 border-b border-r border-os-container p-1.5 transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent",
-        tall ? "min-h-64" : "min-h-28",
-        muted && "bg-os-well/60",
+        cellClass,
+        onNew &&
+          "cursor-pointer transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent",
       )}
     >
       <span
@@ -94,7 +105,7 @@ export function SessionCalendar({
   today: string;
   sessions: CalendarSession[];
   onOpen: (id: string) => void;
-  onNew: (day: string) => void;
+  onNew?: (day: string) => void;
 }) {
   const byDay = groupByDay(sessions);
   const anchor = monthOf(focusDay);

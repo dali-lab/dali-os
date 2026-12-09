@@ -48,6 +48,12 @@ vi.mock("~/education/lib/certificates.server", () => ({
   previewCloseOut: vi.fn(),
 }));
 vi.mock("~/education/lib/feedback.server", () => ({ setFormBinding: vi.fn() }));
+vi.mock("~/education/lib/journey-link.server", () => ({
+  pairJourney: vi.fn(),
+  unpairJourney: vi.fn(),
+  setJourneyPublicized: vi.fn(),
+  setSessionJourneyModules: vi.fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
@@ -58,6 +64,7 @@ import { runOfferingAction } from "~/education/lib/offerings.server";
 import { decideApplication } from "~/education/lib/decisions.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
+import { setSessionJourneyModules } from "~/education/lib/journey-link.server";
 import {
   MANAGE_CONTENT_ACTIONS,
   isManageContentIntent,
@@ -155,6 +162,41 @@ describe("content intents", () => {
     const res = (await run({ intent: "bind-certificate-template", templateId: "t1" })) as Response;
     expect(res.status).toBe(403);
     expect(bindOfferingCertificateTemplate).not.toHaveBeenCalled();
+  });
+});
+
+describe("set-session-modules", () => {
+  const postModules = (moduleIds: string[]) =>
+    runManageOfferingAction(
+      new Request("http://localhost/education/manage/off1", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams([
+          ["intent", "set-session-modules"],
+          ["sessionId", "s1"],
+          ...moduleIds.map((id) => ["moduleId", id]),
+        ]).toString(),
+      }),
+      "off1",
+    );
+
+  it("passes every chosen module for the URL offering and the actor", async () => {
+    vi.mocked(setSessionJourneyModules).mockResolvedValue({ ok: true });
+    expect(await postModules(["m1", "m2"])).toEqual({ ok: true });
+    expect(setSessionJourneyModules).toHaveBeenCalledWith("off1", "s1", ["m1", "m2"], "u1", expect.any(Request));
+  });
+
+  it("maps a refusal to its status", async () => {
+    vi.mocked(setSessionJourneyModules).mockResolvedValue({ error: "Session not found.", status: 404 });
+    const res = (await postModules(["m1"])) as Response;
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "Session not found." });
+  });
+
+  it("is for offering managers only", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    expect(((await postModules(["m1"])) as Response).status).toBe(403);
+    expect(setSessionJourneyModules).not.toHaveBeenCalled();
   });
 });
 

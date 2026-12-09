@@ -47,7 +47,7 @@ To back out, click **Withdraw** on the offering page and confirm. If you were ap
 Once you are approved, click **Open course hub** on the offering page (or open the course from your Education page). The hub has four tabs:
 
 - **Overview**: the course description, any feedback your instructor left you, and your certificate once you have it.
-- **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. A badge on this tab counts assignments you still need to turn in.
+- **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. Switch between **List**, **Month** and **Week**, and click a session on the calendar to see everything for it. If the course has a journey, a session can list the journey modules that go with it: click **Start module** to open one, or **Review module** for one you have finished. A badge on this tab counts assignments you still need to turn in.
 - **Discussions**: post a question or reply to the class, and read announcements from your instructors. Announcements also notify everyone enrolled, by email depending on their notification settings.
 - **People**: your instructors and classmates.
 

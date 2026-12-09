@@ -133,3 +133,65 @@ describe("SessionsTab calendar", () => {
     expect(buttons().filter((b) => b.textContent === "Edit")).toHaveLength(2);
   });
 });
+
+describe("SessionsTab journey modules", () => {
+  const journey = {
+    id: "j1",
+    title: "Product design",
+    modules: [
+      { id: "m1", title: "Plan this story" },
+      { id: "m2", title: "Sketch it" },
+    ],
+  };
+  const activity = {
+    modules: [],
+    students: [
+      { applicationId: "a1", modules: { m1: { done: true } } },
+      { applicationId: "a2", modules: { m1: { done: false } } },
+    ],
+  };
+  const withJourney = (sessions: unknown[]) =>
+    ({ ...(makeData(sessions) as object), journey, journeyActivity: activity }) as never;
+  const linked = [
+    { ...twoSessions[0]!, journeyModuleIds: ["m1"] },
+    twoSessions[1]!,
+  ];
+  const moduleInputs = () =>
+    Array.from(document.body.querySelectorAll<HTMLInputElement>('input[type="hidden"][name="journeyModuleId"]')).map(
+      (i) => i.value,
+    );
+
+  it("the edit dialog shows the session's linked modules as a form field", async () => {
+    await mount(withJourney(linked));
+    await click(buttonByText(/1\. Kickoff/));
+    expect(document.body.textContent).toContain("Journey modules");
+    expect(hidden("journeyModulesField")).toBe("1");
+    expect(moduleInputs()).toEqual(["m1"]);
+    expect(document.body.textContent).toContain("Module 1: Plan this story");
+    expect(document.body.textContent).not.toContain("Journey modules:");
+  });
+
+  it("the new session dialog offers the field with nothing linked", async () => {
+    await mount(withJourney(linked));
+    await click(buttonByText(/^Add session$/));
+    expect(hidden("intent")).toBe("add-session");
+    expect(hidden("journeyModulesField")).toBe("1");
+    expect(moduleInputs()).toEqual([]);
+    expect(document.body.textContent).toContain("None linked");
+  });
+
+  it("without a paired journey there is no module field", async () => {
+    await mount(makeData(linked));
+    await click(buttonByText(/1\. Kickoff/));
+    expect(hidden("journeyModulesField")).toBeUndefined();
+    expect(document.body.textContent).not.toContain("Journey modules");
+  });
+
+  it("the list view shows each session's modules with how many students finished them", async () => {
+    await mount(withJourney(linked));
+    await click(buttons().find((b) => b.textContent === "List"));
+    expect(document.body.textContent).toContain("Journey modules:");
+    expect(document.body.textContent).toContain("Plan this story1/2 done");
+    expect(document.body.querySelector('[aria-label="Unlink Plan this story from this session"]')).toBeTruthy();
+  });
+});

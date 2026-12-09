@@ -153,7 +153,7 @@ export function SessionDialog({
           </label>
         </div>
 
-        {!isNew && journeyModules && (
+        {journeyModules && (
           <div className={FIELD_COL}>
             <span className="os-field-label">Journey modules</span>
             <input type="hidden" name="journeyModulesField" value="1" />
@@ -166,6 +166,9 @@ export function SessionDialog({
               emptyLabel="This journey has no modules yet"
               ariaLabel="Journey modules"
             />
+            {rule && draft.journeyModuleIds.length > 0 && (
+              <p className="text-xs text-os-grey">Every repeat gets these modules. Change any session afterward.</p>
+            )}
           </div>
         )}
 
