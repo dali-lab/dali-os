@@ -49,8 +49,11 @@ Core or Admin can turn recording off for a project: open the project, click **Pr
 
 ## Turn the recording into notes
 
-After you stop, DALI OS transcribes the recording and a bar appears on the note. 
-When it says **Transcript ready**:
+After you stop, DALI OS transcribes the recording and a bar appears on the note.
+
+If you recorded the meeting and AI notes are available, DALI OS writes the notes for you on your open note as soon as the transcript is ready. It does the same when you open the note later and have not used the transcript yet. It sends your typed notes and the transcript to the AI provider.
+
+Everyone else sees the bar with **Transcript ready**:
 
 - **Insert transcript** adds the transcript to the note as it is.
 - **Write notes** (or **Enhance notes**, if you already typed something) has AI write the notes from the transcript and whatever you typed. It sends your typed notes and the transcript to the AI provider. If AI notes are not available, the button reads **Insert transcript**.

@@ -489,7 +489,7 @@ describe("latestRecording pickup (Fix 1B: a finished recording reaches any viewe
     expect(box.current!.open).toBe(false);
   });
 
-  it("never auto-runs Enhance in the background, for the owner or anyone else (specs/archive/meeting-recording-rail.md Step 2: cut)", async () => {
+  it("does not auto-run Enhance when a Done recording is picked up without AI known to be on", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).includes("/api/ai/meeting-notes/enhance")) return jsonRes({ error: "unexpected" }, 500);
       return jsonRes({
@@ -1172,7 +1172,7 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
   });
 
   it("generates, locks, applies, and persists priorBlocks from onApplyEnhance's result in a follow-up call", async () => {
-    window.localStorage.setItem(backupKey("doc-enhance-1"), JSON.stringify({ id: "r1", link: "l", aiEnabled: true }));
+    window.localStorage.setItem(backupKey("doc-enhance-1"), JSON.stringify({ id: "r1", link: "l", aiEnabled: false }));
     const posted: { url: string; body: Record<string, unknown> }[] = [];
     vi.stubGlobal("fetch", stubEnhanceFlow(posted));
     const onApplyEnhance = vi.fn(() => ({ ok: true, priorBlocks: { b1: { id: "b1" } } }));
@@ -1199,7 +1199,7 @@ describe("useMeetingRecording.enhanceNow (specs/archive/meeting-recording-rail.m
   });
 
   it("sends hasMarks:true to the generate endpoint while a mark is already pending", async () => {
-    window.localStorage.setItem(backupKey("doc-enhance-2"), JSON.stringify({ id: "r2", link: "l", aiEnabled: true }));
+    window.localStorage.setItem(backupKey("doc-enhance-2"), JSON.stringify({ id: "r2", link: "l", aiEnabled: false }));
     const posted: { url: string; body: Record<string, unknown> }[] = [];
     vi.stubGlobal("fetch", stubEnhanceFlow(posted));
     const onApplyEnhance = vi.fn(() => ({ ok: true }));
