@@ -1,0 +1,215 @@
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Form } from "react-router";
+import { Repeat } from "lucide-react";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { Button } from "~/components/ui/Button";
+import { DateField } from "~/components/ui/DateField";
+import { TimeField } from "~/components/ui/TimeField";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { MultiSelect } from "~/components/ui/floating";
+import { useConfirmSubmit } from "~/components/ui/dialog";
+import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/calendar/components/RepeatField";
+import type { TermLite } from "~/calendar/lib/series-end";
+import { FIELD_COL } from "./manage-ui";
+import { formatDayLabel, minutesOf, timeFromMinutes } from "./session-calendar";
+
+export type SessionDraft = {
+  date: string;
+  start: string;
+  end: string;
+  title: string;
+  location: string;
+  recordingUrl: string;
+  notes: string;
+  journeyModuleIds: string[];
+};
+
+export type SessionDialogState =
+  | { kind: "new"; draft: SessionDraft }
+  | { kind: "edit"; sessionId: string; label: string; draft: SessionDraft; deletable: boolean };
+
+export function SessionDialog({
+  state,
+  onClose,
+  terms,
+  connected,
+  journeyModules,
+}: {
+  state: SessionDialogState | null;
+  onClose: () => void;
+  terms: TermLite[];
+  connected?: ReactNode;
+  journeyModules?: { id: string; title: string }[] | null;
+}) {
+  const titleId = useId();
+  const formId = useId();
+  const confirmDelete = useConfirmSubmit()({
+    title: "Delete this session?",
+    description: "Students won't see it on the course page anymore.",
+    confirmLabel: "Delete",
+    tone: "destructive",
+  });
+  const [draft, setDraft] = useState<SessionDraft | null>(state?.draft ?? null);
+  const [repeat, setRepeat] = useState<RepeatSpec>(NO_REPEAT);
+
+  useEffect(() => {
+    setDraft(state?.draft ?? null);
+    setRepeat(NO_REPEAT);
+  }, [state]);
+
+  if (!state || !draft) return null;
+  const isNew = state.kind === "new";
+  const set = (patch: Partial<SessionDraft>) => setDraft({ ...draft, ...patch });
+
+  const setStart = (start: string) => {
+    if (!start) return set({ start });
+    const duration = draft.end && draft.start ? minutesOf(draft.end) - minutesOf(draft.start) : 60;
+    set({ start, end: timeFromMinutes(minutesOf(start) + Math.max(duration, 15)) });
+  };
+
+  const anchor = draft.date && draft.start ? `${draft.date}T${draft.start}` : draft.date;
+  const rule = isNew ? repeatSpecToRRule(repeat, anchor) : null;
+  const close = () => queueMicrotask(onClose);
+
+  return (
+    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-xl")}>
+      <ModalHeader
+        titleId={titleId}
+        title={draft.date ? formatDayLabel(draft.date) : "Pick a date"}
+        subtitle={isNew ? "New session" : state.label}
+        onClose={onClose}
+      />
+      <Form id={formId} method="post" onSubmit={close} className="os-form flex flex-col gap-4">
+        <input type="hidden" name="intent" value={isNew ? "add-session" : "update-session"} />
+        {!isNew && <input type="hidden" name="sessionId" value={state.sessionId} />}
+        <input type="hidden" name="datetime" value={draft.date && draft.start ? `${draft.date}T${draft.start}` : ""} />
+        <input type="hidden" name="endsAt" value={draft.date && draft.end ? `${draft.date}T${draft.end}` : ""} />
+        {rule && <input type="hidden" name="recurrence" value={rule} />}
+
+        <label className={FIELD_COL}>
+          <span className="os-field-label">Topic</span>
+          <TextInput
+            name="title"
+            value={draft.title}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="e.g. Intro to soldering"
+          />
+        </label>
+
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <div className={FIELD_COL}>
+            <span className="os-field-label">Date</span>
+            <DateField mode="date" value={draft.date} onChange={(date) => set({ date })} className="w-full" ariaLabel="Session date" />
+          </div>
+          <div className={FIELD_COL}>
+            <span className="os-field-label">Starts</span>
+            <TimeField value={draft.start} onChange={setStart} className="w-full" ariaLabel="Start time" />
+          </div>
+          <div className={FIELD_COL}>
+            <span className="os-field-label">Ends</span>
+            <TimeField value={draft.end} onChange={(end) => set({ end })} className="w-full" ariaLabel="End time" />
+          </div>
+        </div>
+
+        {isNew && (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-start gap-2">
+              <Repeat className="mt-2 h-4 w-4 shrink-0 text-os-grey" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <RepeatField
+                  value={repeat}
+                  onChange={setRepeat}
+                  anchorLocal={anchor}
+                  terms={terms}
+                  labelClassName="sr-only"
+                  fieldClassName="h-9 w-full max-w-xs rounded-lg px-3 text-sm"
+                />
+              </div>
+            </div>
+            {rule && (
+              <p className="pl-6 text-xs text-os-grey">
+                Each repeat becomes its own session, up to 60. Rename or move any of them afterward.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className={FIELD_COL}>
+            <span className="os-field-label">Location</span>
+            <TextInput name="location" value={draft.location} onChange={(e) => set({ location: e.target.value })} placeholder="Sudikoff 007" />
+          </label>
+          <label className={FIELD_COL}>
+            <span className="os-field-label">Recording URL</span>
+            <TextInput
+              type="url"
+              name="recordingUrl"
+              value={draft.recordingUrl}
+              onChange={(e) => set({ recordingUrl: e.target.value })}
+              placeholder="Optional"
+            />
+          </label>
+        </div>
+
+        {!isNew && journeyModules && (
+          <div className={FIELD_COL}>
+            <span className="os-field-label">Journey modules</span>
+            <input type="hidden" name="journeyModulesField" value="1" />
+            <MultiSelect
+              name="journeyModuleId"
+              values={draft.journeyModuleIds}
+              onChange={(journeyModuleIds) => set({ journeyModuleIds })}
+              options={journeyModules.map((m, i) => ({ value: m.id, label: `Module ${i + 1}: ${m.title}` }))}
+              placeholder="None linked"
+              emptyLabel="This journey has no modules yet"
+              ariaLabel="Journey modules"
+            />
+          </div>
+        )}
+
+        <label className={FIELD_COL}>
+          <span className="os-field-label">Notes for students</span>
+          <TextArea
+            name="notes"
+            rows={3}
+            value={draft.notes}
+            onChange={(e) => set({ notes: e.target.value })}
+            placeholder="Prep work, what to bring, links. Students see this on the course page."
+          />
+        </label>
+      </Form>
+
+      {connected && <div className="mt-5">{connected}</div>}
+
+      <div className="mt-6 flex items-center justify-between gap-2">
+        <div>
+          {!isNew && state.deletable && (
+            <Form
+              method="post"
+              onSubmit={async (e) => {
+                await confirmDelete(e);
+                if (!e.defaultPrevented) close();
+              }}
+            >
+              <input type="hidden" name="intent" value="delete-session" />
+              <input type="hidden" name="sessionId" value={state.sessionId} />
+              <Button type="submit" variant="ghost" tone="danger">
+                Delete
+              </Button>
+            </Form>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form={formId} disabled={!draft.date || !draft.start}>
+            {isNew ? (rule ? "Add sessions" : "Add session") : "Save"}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

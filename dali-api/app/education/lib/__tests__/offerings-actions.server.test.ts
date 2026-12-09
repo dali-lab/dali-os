@@ -7,6 +7,7 @@ vi.mock("~/lib/db.server", () => {
       educationOffering: model("findUnique", "findMany", "create", "update", "delete", "count"),
       educationSession: model("findUnique", "findFirst", "findMany", "create", "createManyAndReturn", "update", "delete", "deleteMany"),
       educationApplication: model("findMany", "groupBy"),
+      educationInviteCancellation: model("createMany"),
       educationAssignment: model("findMany"),
       educationSubmission: model("findMany"),
       instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
@@ -465,6 +466,7 @@ describe("runOfferingAction: delete-offering", () => {
     expect(p.instructorAssignment.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(sessionDb.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(offeringDb.delete).toHaveBeenCalledWith({ where: { id: "o1" } });
+    expect(p.educationInviteCancellation.createMany).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
       type: "education.offering.deleted",
       entityId: "o1",
@@ -472,6 +474,22 @@ describe("runOfferingAction: delete-offering", () => {
       data: { type: "Workshop" },
       request: undefined,
       auditMetadata: { title: "T" },
+    });
+  });
+});
+
+describe("runOfferingAction: delete-offering invites", () => {
+  it("queues calendar invites of a draft that was published before", async () => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
+    sessionDb.findMany.mockResolvedValue([{ inviteEventId: "ev1" }, { inviteEventId: "ev2" }]);
+    await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U-Ada");
+    expect(sessionDb.findMany).toHaveBeenCalledWith({
+      where: { offeringId: "o1", inviteEventId: { not: null } },
+      select: { inviteEventId: true },
+    });
+    expect(p.educationInviteCancellation.createMany).toHaveBeenCalledWith({
+      data: [{ eventId: "ev1" }, { eventId: "ev2" }],
+      skipDuplicates: true,
     });
   });
 });
@@ -523,6 +541,43 @@ describe("runOfferingAction: sessions", () => {
       sessionDb.create.mockResolvedValue({ id: "s1" });
       await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
       expect(sessionDb.create.mock.calls[0][0].data.sequence).toBe(1);
+    });
+
+    it("expands a repeat into one session per occurrence, numbered in order and keeping the ET wall time", async () => {
+      sessionDb.findFirst.mockResolvedValue({ sequence: 2 });
+      const result = await run({
+        intent: "add-session",
+        datetime: "2026-10-28T18:30",
+        endsAt: "2026-10-28T20:00",
+        title: "Studio",
+        location: "Sudikoff 007",
+        recordingUrl: " https://rec.example/x ",
+        recurrence: "RRULE:FREQ=WEEKLY;COUNT=3",
+      });
+      expect(result).toEqual({ ok: true, id: "s1", count: 3 });
+      expect(sessionDb.create).not.toHaveBeenCalled();
+      const rows = sessionDb.createManyAndReturn.mock.calls[0][0].data;
+      expect(rows.map((r: { sequence: number }) => r.sequence)).toEqual([3, 4, 5]);
+      expect(rows.map((r: { datetime: Date }) => r.datetime.toISOString())).toEqual([
+        "2026-10-28T22:30:00.000Z",
+        "2026-11-04T23:30:00.000Z",
+        "2026-11-11T23:30:00.000Z",
+      ]);
+      for (const r of rows) {
+        expect(r).toMatchObject({ offeringId: "o1", title: "Studio", location: "Sudikoff 007", recordingUrl: "https://rec.example/x" });
+        expect(r.endsAt.getTime() - r.datetime.getTime()).toBe(90 * 60_000);
+      }
+      expect(emitMany).toHaveBeenCalledOnce();
+      expect(vi.mocked(emitMany).mock.calls[0][1]).toHaveLength(3);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("rejects a repeat that produces no sessions", async () => {
+      expect(
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", recurrence: "FREQ=HOURLY" }),
+      ).toEqual({ error: "That repeat doesn't produce any sessions", status: 400 });
+      expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
+      expect(sessionDb.create).not.toHaveBeenCalled();
     });
   });
 
@@ -673,6 +728,17 @@ describe("runOfferingAction: sessions", () => {
         where: { id: "o1" },
         data: { startsAt: null, endsAt: null },
       });
+      expect(p.educationInviteCancellation.createMany).not.toHaveBeenCalled();
+    });
+
+    it("queues the session's calendar invite for cancellation", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", inviteEventId: "ev1", _count: { attendances: 0 } });
+      expect(await del()).toEqual({ ok: true });
+      expect(p.educationInviteCancellation.createMany).toHaveBeenCalledWith({
+        data: [{ eventId: "ev1" }],
+        skipDuplicates: true,
+      });
+      expect(sessionDb.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
     });
   });
 });

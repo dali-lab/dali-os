@@ -1,0 +1,150 @@
+import { prisma } from "~/lib/db.server";
+import { getAppEnv, getFrontendUrl } from "~/lib/app-env";
+import { getGmailAccessToken } from "~/lib/gmail";
+import { getCalendarSender, noteSenderHealth } from "~/lib/gmail-integration.server";
+import {
+  createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+  patchGoogleCalendarEvent,
+} from "~/calendar/lib/google-calendar.server";
+import { recipientEmail } from "~/education/lib/notifications.server";
+import { planSessionInvite, sessionEnd, type InviteEvent } from "~/education/lib/session-invites";
+import type { JobContext, JobResult } from "~/jobs/registry";
+
+const MAX_GOOGLE_CALLS = 60;
+const LOOKBACK_MS = 24 * 3_600_000;
+
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+const isGone = (err: unknown) => /\((404|410)\)/.test(errorMessage(err));
+
+export async function runSessionInviteSync({ now }: JobContext): Promise<JobResult> {
+  if (getAppEnv() !== "prod") return { note: "Session invites only go out from prod" };
+  const sender = await getCalendarSender("Education");
+  if (!sender) return { note: "Connect the Education sender with calendar access in Admin → Email senders" };
+
+  let accessToken: string;
+  try {
+    accessToken = await getGmailAccessToken(sender.refreshToken);
+  } catch (err) {
+    await noteSenderHealth(sender.id, errorMessage(err));
+    throw err;
+  }
+  const auth = { accessToken };
+  const toGoogle = (e: InviteEvent) => ({
+    summary: e.summary,
+    description: e.description,
+    location: e.location,
+    startIso: e.startIso,
+    endIso: e.endIso,
+    attendees: e.attendees.map((email) => ({ email })),
+  });
+
+  let calls = 0;
+  let changed = 0;
+  let failed = 0;
+
+  const cancellations = await prisma.educationInviteCancellation.findMany({
+    orderBy: { createdAt: "asc" },
+    take: MAX_GOOGLE_CALLS,
+  });
+  for (const c of cancellations) {
+    calls += 1;
+    try {
+      await deleteGoogleCalendarEvent({ ...auth, eventId: c.eventId, sendUpdates: "all" });
+      await prisma.educationInviteCancellation.delete({ where: { eventId: c.eventId } });
+      changed += 1;
+    } catch (err) {
+      failed += 1;
+      console.error(`[jobs] session invite cancel ${c.eventId} failed:`, err);
+    }
+  }
+
+  const sessions = await prisma.educationSession.findMany({
+    where: {
+      datetime: { gt: new Date(now.getTime() - LOOKBACK_MS) },
+      OR: [{ offering: { status: "Published", closedOutAt: null } }, { inviteEventId: { not: null } }],
+    },
+    orderBy: { datetime: "asc" },
+    select: {
+      id: true,
+      sequence: true,
+      title: true,
+      datetime: true,
+      endsAt: true,
+      location: true,
+      notes: true,
+      inviteEventId: true,
+      inviteSignature: true,
+      offering: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          closedOutAt: true,
+          applications: {
+            where: { status: "Approved" },
+            select: {
+              applicant: {
+                select: { id: true, firstName: true, daliEmail: true, dartmouthEmail: true, personalEmail: true, netId: true },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+
+  for (const s of sessions) {
+    if (calls >= MAX_GOOGLE_CALLS) break;
+    if (sessionEnd(s) <= now) continue;
+    const plan = planSessionInvite({
+      session: s,
+      live: s.offering.status === "Published" && s.offering.closedOutAt === null,
+      offering: { title: s.offering.title, url: `${getFrontendUrl()}/education/${s.offering.id}` },
+      attendees: s.offering.applications.map((a) => recipientEmail(a.applicant)).filter((e): e is string => !!e),
+      now,
+    });
+    if (plan.kind === "skip") continue;
+    calls += 1;
+    try {
+      if (plan.kind === "delete") {
+        await deleteGoogleCalendarEvent({ ...auth, eventId: plan.eventId, sendUpdates: "all" });
+        await prisma.educationSession.update({
+          where: { id: s.id },
+          data: { inviteEventId: null, inviteSignature: null },
+        });
+      } else {
+        let eventId = plan.kind === "patch" ? plan.eventId : null;
+        if (eventId) {
+          try {
+            await patchGoogleCalendarEvent({ ...auth, eventId, ...toGoogle(plan.event), sendUpdates: "all" });
+          } catch (err) {
+            if (!isGone(err)) throw err;
+            eventId = null;
+          }
+        }
+        if (!eventId) {
+          const created = await createGoogleCalendarEvent({
+            ...auth,
+            ...toGoogle(plan.event),
+            guestsCanSeeOtherGuests: false,
+            privateProperties: { daliEducationSessionId: s.id },
+            sendUpdates: "all",
+          });
+          eventId = created.eventId;
+        }
+        await prisma.educationSession.update({
+          where: { id: s.id },
+          data: { inviteEventId: eventId, inviteSignature: plan.signature },
+        });
+      }
+      changed += 1;
+    } catch (err) {
+      failed += 1;
+      console.error(`[jobs] session invite sync for session ${s.id} failed:`, err);
+    }
+  }
+
+  await noteSenderHealth(sender.id, failed > 0 ? `${failed} session invite updates failed` : null);
+  return { items: changed, note: failed > 0 ? `${failed} failed, retrying next run` : undefined };
+}

@@ -5134,6 +5134,11 @@ model EducationSession {
   // so the reminder job stays idempotent across ticks/retries.
   reminderSentAt DateTime?
 
+  // Google Calendar event on the Education sender's calendar that invites the
+  // approved students, kept in step by the session-invite-sync job.
+  inviteEventId   String?
+  inviteSignature String?
+
   offering        EducationOffering     @relation(fields: [offeringId], references: [id])
   attendances     EducationAttendance[]
   assignments     EducationAssignment[]
@@ -5142,6 +5147,13 @@ model EducationSession {
   formSubmissions FormSubmission[]
 
   @@index([offeringId, sequence])
+}
+
+// Invite events whose session or offering was deleted. The session-invite-sync
+// job cancels each on Google (so students' calendars drop it) and removes the row.
+model EducationInviteCancellation {
+  eventId   String   @id
+  createdAt DateTime @default(now())
 }
 
 // Per Q14b: any User can apply (members can apply to offerings too). Field

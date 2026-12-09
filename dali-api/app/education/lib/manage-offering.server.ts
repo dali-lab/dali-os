@@ -21,6 +21,7 @@ import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
 import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 
 
@@ -228,6 +229,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
   ]);
 
   return {
+    repeatTerms: await repeatTermOptions(),
     journey,
     journeyActivity,
     pairableJourneys: journey ? [] : await listPairableJourneys(),

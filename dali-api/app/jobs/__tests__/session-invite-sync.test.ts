@@ -1,0 +1,175 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({
+  educationSession: { findMany: vi.fn(), update: vi.fn() },
+  educationInviteCancellation: { findMany: vi.fn(), delete: vi.fn() },
+}));
+vi.mock("~/lib/db.server", () => ({ prisma: db }));
+
+const env = vi.hoisted(() => ({ appEnv: "prod" }));
+vi.mock("~/lib/app-env", () => ({
+  getAppEnv: () => env.appEnv,
+  getFrontendUrl: () => "https://os.example",
+}));
+vi.mock("~/lib/gmail", () => ({ getGmailAccessToken: vi.fn() }));
+vi.mock("~/lib/gmail-integration.server", () => ({ getCalendarSender: vi.fn(), noteSenderHealth: vi.fn() }));
+vi.mock("~/calendar/lib/google-calendar.server", () => ({
+  createGoogleCalendarEvent: vi.fn(),
+  patchGoogleCalendarEvent: vi.fn(),
+  deleteGoogleCalendarEvent: vi.fn(),
+}));
+vi.mock("~/education/lib/notifications.server", () => ({
+  recipientEmail: (u: { daliEmail: string | null; dartmouthEmail: string | null }) => u.daliEmail ?? u.dartmouthEmail,
+}));
+
+import { getGmailAccessToken } from "~/lib/gmail";
+import { getCalendarSender, noteSenderHealth } from "~/lib/gmail-integration.server";
+import {
+  createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+  patchGoogleCalendarEvent,
+} from "~/calendar/lib/google-calendar.server";
+import { inviteEvent, inviteSignature } from "~/education/lib/session-invites";
+import { runSessionInviteSync } from "../session-invite-sync.server";
+
+const NOW = new Date("2027-01-10T12:00:00Z");
+const ctx = { now: NOW, lastSuccessAt: null, settings: {} };
+
+const student = (email: string) => ({
+  applicant: { id: email, firstName: "S", daliEmail: null, dartmouthEmail: email, personalEmail: null, netId: null },
+});
+
+const row = (over: Record<string, unknown> = {}, offering: Record<string, unknown> = {}) => ({
+  id: "s1",
+  sequence: 1,
+  title: "Kickoff",
+  datetime: new Date("2027-01-13T23:30:00Z"),
+  endsAt: new Date("2027-01-14T01:00:00Z"),
+  location: "Sudikoff 007",
+  notes: null,
+  inviteEventId: null,
+  inviteSignature: null,
+  offering: {
+    id: "o1",
+    title: "UI/UX",
+    status: "Published",
+    closedOutAt: null,
+    applications: [student("a@dartmouth.edu")],
+    ...offering,
+  },
+  ...over,
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  env.appEnv = "prod";
+  vi.mocked(getCalendarSender).mockResolvedValue({ id: "g1", refreshToken: "rt", sendAsEmail: "edu@example.org" });
+  vi.mocked(getGmailAccessToken).mockResolvedValue("tok");
+  db.educationInviteCancellation.findMany.mockResolvedValue([]);
+  db.educationSession.findMany.mockResolvedValue([]);
+  vi.mocked(createGoogleCalendarEvent).mockResolvedValue({ eventId: "ev1", iCalUID: null, htmlLink: null, meetUrl: null });
+});
+
+describe("session-invite-sync", () => {
+  it("never runs outside prod", async () => {
+    env.appEnv = "staging";
+    expect(await runSessionInviteSync(ctx)).toEqual({ note: "Session invites only go out from prod" });
+    expect(getCalendarSender).not.toHaveBeenCalled();
+    expect(db.educationSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it("does nothing until the Education sender has calendar access", async () => {
+    vi.mocked(getCalendarSender).mockResolvedValue(null);
+    const result = await runSessionInviteSync(ctx);
+    expect(result.note).toMatch(/Education sender/);
+    expect(getCalendarSender).toHaveBeenCalledWith("Education");
+    expect(db.educationSession.findMany).not.toHaveBeenCalled();
+  });
+
+  it("creates an invite as the Education sender, with guests hidden from each other, and stores it", async () => {
+    db.educationSession.findMany.mockResolvedValue([row()]);
+    expect(await runSessionInviteSync(ctx)).toEqual({ items: 1, note: undefined });
+    expect(createGoogleCalendarEvent).toHaveBeenCalledWith({
+      accessToken: "tok",
+      summary: "UI/UX: 1. Kickoff",
+      description: "Course page: https://os.example/education/o1",
+      location: "Sudikoff 007",
+      startIso: "2027-01-13T23:30:00.000Z",
+      endIso: "2027-01-14T01:00:00.000Z",
+      attendees: [{ email: "a@dartmouth.edu" }],
+      guestsCanSeeOtherGuests: false,
+      privateProperties: { daliEducationSessionId: "s1" },
+      sendUpdates: "all",
+    });
+    const expected = inviteEvent(
+      { title: "UI/UX", url: "https://os.example/education/o1" },
+      row() as never,
+      ["a@dartmouth.edu"],
+    );
+    expect(db.educationSession.update).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      data: { inviteEventId: "ev1", inviteSignature: inviteSignature(expected) },
+    });
+    expect(noteSenderHealth).toHaveBeenCalledWith("g1", null);
+  });
+
+  it("adds a newly approved student to an existing invite", async () => {
+    db.educationSession.findMany.mockResolvedValue([
+      row({ inviteEventId: "ev1", inviteSignature: "old" }, { applications: [student("a@dartmouth.edu"), student("b@dartmouth.edu")] }),
+    ]);
+    await runSessionInviteSync(ctx);
+    expect(patchGoogleCalendarEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventId: "ev1",
+        attendees: [{ email: "a@dartmouth.edu" }, { email: "b@dartmouth.edu" }],
+        sendUpdates: "all",
+      }),
+    );
+    expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("recreates an invite whose event was removed on Google", async () => {
+    db.educationSession.findMany.mockResolvedValue([row({ inviteEventId: "gone", inviteSignature: "old" })]);
+    vi.mocked(patchGoogleCalendarEvent).mockRejectedValue(new Error("Google events.patch failed (404): Not Found"));
+    await runSessionInviteSync(ctx);
+    expect(createGoogleCalendarEvent).toHaveBeenCalledOnce();
+    expect(db.educationSession.update.mock.calls[0][0].data.inviteEventId).toBe("ev1");
+  });
+
+  it("cancels the invite when the course is no longer published", async () => {
+    db.educationSession.findMany.mockResolvedValue([row({ inviteEventId: "ev1", inviteSignature: "x" }, { status: "Draft" })]);
+    await runSessionInviteSync(ctx);
+    expect(deleteGoogleCalendarEvent).toHaveBeenCalledWith({ accessToken: "tok", eventId: "ev1", sendUpdates: "all" });
+    expect(db.educationSession.update).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      data: { inviteEventId: null, inviteSignature: null },
+    });
+  });
+
+  it("cancels invites for deleted sessions and clears them once Google confirms", async () => {
+    db.educationInviteCancellation.findMany.mockResolvedValue([{ eventId: "ev9" }, { eventId: "ev10" }]);
+    vi.mocked(deleteGoogleCalendarEvent).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Google events.delete failed (500)"));
+    const result = await runSessionInviteSync(ctx);
+    expect(db.educationInviteCancellation.delete).toHaveBeenCalledExactlyOnceWith({ where: { eventId: "ev9" } });
+    expect(result).toEqual({ items: 1, note: "1 failed, retrying next run" });
+    expect(noteSenderHealth).toHaveBeenCalledWith("g1", "1 session invite updates failed");
+  });
+
+  it("keeps going after one session fails and leaves it to retry", async () => {
+    db.educationSession.findMany.mockResolvedValue([row(), row({ id: "s2", sequence: 2 })]);
+    vi.mocked(createGoogleCalendarEvent)
+      .mockRejectedValueOnce(new Error("Google events.insert failed (500)"))
+      .mockResolvedValueOnce({ eventId: "ev2", iCalUID: null, htmlLink: null, meetUrl: null });
+    expect(await runSessionInviteSync(ctx)).toEqual({ items: 1, note: "1 failed, retrying next run" });
+    expect(db.educationSession.update).toHaveBeenCalledOnce();
+    expect(db.educationSession.update.mock.calls[0][0].where).toEqual({ id: "s2" });
+  });
+
+  it("skips sessions that already ended", async () => {
+    db.educationSession.findMany.mockResolvedValue([
+      row({ datetime: new Date("2027-01-10T10:00:00Z"), endsAt: new Date("2027-01-10T11:00:00Z") }),
+    ]);
+    expect(await runSessionInviteSync(ctx)).toEqual({ items: 0, note: undefined });
+    expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+});

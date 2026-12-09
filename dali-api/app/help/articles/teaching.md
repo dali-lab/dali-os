@@ -27,7 +27,9 @@ On the **Details** tab you can edit the course details and description (**Save d
 
 ## Sessions
 
-On the **Sessions** tab, click **Add session** for one at a time, or **Generate weekly series** to create a run of sessions on chosen weekdays. Each session has a topic, start and end, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+The **Sessions** tab shows your sessions on a calendar. Switch between **Month**, **Week** and **List**. Click a day or **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward. Click a session to edit it, take attendance or see its materials. Each session has a topic, date, start and end times, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+
+When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
 
 ## Materials
 
