@@ -30,22 +30,48 @@ beforeEach(() => {
 });
 
 describe("partnerNotifyRecipients", () => {
-  it("unions env admins, AdminMembership, and the active cycle's CoreAssignment rows", async () => {
+  it("reaches only the active cycle's partner leads when any hold the title", async () => {
     mockEnvIds.mockReturnValue(["env1"]);
     mockCycleTermIds.mockResolvedValue(["t1"]);
-    mockPrisma.adminMembership.findMany.mockResolvedValue([{ userId: "admin1" }]);
-    mockPrisma.coreAssignment.findMany.mockResolvedValue([{ userId: "core1" }, { userId: "admin1" }]);
+    mockPrisma.coreAssignment.findMany.mockResolvedValue([
+      { userId: "lead1" },
+      { userId: "lead2" },
+      { userId: "lead1" },
+    ]);
 
     const ids = await partnerNotifyRecipients();
 
+    expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledTimes(1);
     expect(mockPrisma.coreAssignment.findMany).toHaveBeenCalledWith({
+      where: {
+        termId: { in: ["t1"] },
+        user: { membershipStatus: { not: "Alumni" } },
+        leadTitle: { contains: "partner", mode: "insensitive" },
+      },
+      select: { userId: true },
+    });
+    expect(mockPrisma.adminMembership.findMany).not.toHaveBeenCalled();
+    expect(ids.sort()).toEqual(["lead1", "lead2"]);
+  });
+
+  it("falls back to env admins, AdminMembership, and the active cycle's CoreAssignment rows when no partner lead exists", async () => {
+    mockEnvIds.mockReturnValue(["env1"]);
+    mockCycleTermIds.mockResolvedValue(["t1"]);
+    mockPrisma.adminMembership.findMany.mockResolvedValue([{ userId: "admin1" }]);
+    mockPrisma.coreAssignment.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ userId: "core1" }, { userId: "admin1" }]);
+
+    const ids = await partnerNotifyRecipients();
+
+    expect(mockPrisma.coreAssignment.findMany).toHaveBeenNthCalledWith(2, {
       where: { termId: { in: ["t1"] }, user: { membershipStatus: { not: "Alumni" } } },
       select: { userId: true },
     });
     expect([...new Set(ids)].sort()).toEqual(["admin1", "core1", "env1"]);
   });
 
-  it("skips the CoreAssignment query when no cycle terms are active", async () => {
+  it("skips the CoreAssignment queries when no cycle terms are active", async () => {
     mockCycleTermIds.mockResolvedValue([]);
     await partnerNotifyRecipients();
     expect(mockPrisma.coreAssignment.findMany).not.toHaveBeenCalled();

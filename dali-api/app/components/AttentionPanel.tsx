@@ -110,7 +110,7 @@ function relativeTime(iso: string): string {
 // server-side, so the card would just sit here un-clearable. An answered
 // invite is done too, and shows its verdict on the task list instead.
 export function extraNotifications(
-  tasks: OpenTask[],
+  tasks: { id: string }[],
   notifications: AttentionNotification[],
 ): AttentionNotification[] {
   const taskIds = new Set(tasks.map((t) => t.id));
@@ -139,17 +139,22 @@ export function generalTaskCount(tasks: { eventType?: string | null }[]): number
 }
 
 /**
- * Cards past the loaded pages, per tab. `tasks` and `projectTasks` are every row
- * loaded so far, cleared ones included, so clearing a card doesn't also shrink
- * the unloaded remainder. Task pings past the first page aren't counted: most
- * fold into a project card once loaded.
+ * Cards past the loaded pages, per tab. `tasks`, `notifications` and
+ * `projectTasks` are every row loaded so far, cleared ones included, so
+ * clearing a card doesn't also shrink the unloaded remainder. Task pings past
+ * the first page aren't counted: most fold into a project card once loaded.
  */
 export function unloadedCounts(
-  tasks: { eventType?: string | null }[],
+  tasks: { id: string; eventType?: string | null }[],
+  notifications: AttentionNotification[],
   projectTasks: unknown[],
   totals: FeedTotals = {},
 ): Record<FeedTab, number> {
-  const general = generalTaskCount(tasks);
+  const general =
+    generalTaskCount(tasks) +
+    extraNotifications(tasks, notifications).filter(
+      (n) => !n.readAt && !isProjectWorkEvent(n.eventType),
+    ).length;
   return {
     work: Math.max(0, (totals.projectTasks ?? projectTasks.length) - projectTasks.length),
     admin: Math.max(0, (totals.generalTasks ?? general) - general),
@@ -192,7 +197,7 @@ export function attentionTotal(
 ): number {
   const counts = feedTabCounts(
     splitFeed(tasks, notifications, projectTasks),
-    unloadedCounts(tasks, projectTasks, totals),
+    unloadedCounts(tasks, notifications, projectTasks, totals),
   );
   return counts.work + counts.admin;
 }
@@ -314,7 +319,7 @@ export function TasksDrawer({
   const [tab, setTab] = useState<FeedTab>("work");
   const feed = splitFeed(tasks, notifications, projectTasks);
   const shown = attentionCount(tasks, notifications, projectTasks);
-  const counts = feedTabCounts(feed, unloadedCounts(tasks, projectTasks, totals));
+  const counts = feedTabCounts(feed, unloadedCounts(tasks, notifications, projectTasks, totals));
   const count = counts.work + counts.admin;
 
   return (

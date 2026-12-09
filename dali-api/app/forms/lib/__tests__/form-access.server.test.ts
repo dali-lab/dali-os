@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccess: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({
+  PAGE_ACCESS_SELECT: { id: true },
+  getPageAccess: vi.fn(),
+  admittedByOwnSharing: vi.fn(),
+}));
 vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn(), isLabMemberOrAlum: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
+import { admittedByOwnSharing, getPageAccess } from "~/lib/pageAccess.server";
 import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
 import { canBuildForm, canSeeForm, fillAccessByPage } from "~/forms/lib/form-access.server";
 import { formFillAccess } from "~/forms/lib/public-form";
@@ -51,6 +55,30 @@ describe("the form's page decides", () => {
     expect(await fillAccessByPage("f1", "u1")).toBe("denied");
     vi.mocked(getPageAccess).mockResolvedValue(access({ canView: true }));
     expect(await fillAccessByPage("f1", "u1")).toBe("ok");
+  });
+
+  it("a form filed in a private folder still takes responses from its own audience", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue(access({ canView: false }));
+    vi.mocked(admittedByOwnSharing).mockResolvedValue(true);
+    expect(await fillAccessByPage("f1", "u1")).toBe("ok");
+    expect(admittedByOwnSharing).toHaveBeenCalledWith("u1", page, undefined);
+  });
+
+  it("someone outside both the folder and the form's audience is refused", async () => {
+    vi.mocked(getPageAccess).mockResolvedValue(access({ canView: false }));
+    vi.mocked(admittedByOwnSharing).mockResolvedValue(false);
+    expect(await fillAccessByPage("f1", "u1")).toBe("denied");
+  });
+
+  it("the form's own audience still needs a session", async () => {
+    vi.mocked(admittedByOwnSharing).mockResolvedValue(true);
+    expect(await fillAccessByPage("f1", null)).toBe("login");
+  });
+
+  it("a trashed form is refused even when its audience admits the viewer", async () => {
+    (prisma as any).page.findUnique.mockResolvedValue({ ...page, archivedAt: new Date() });
+    vi.mocked(admittedByOwnSharing).mockResolvedValue(true);
+    expect(await fillAccessByPage("f1", "u1")).toBe("denied");
   });
 
   it("a staffing-bound form admits any current lab member whatever its sharing", async () => {

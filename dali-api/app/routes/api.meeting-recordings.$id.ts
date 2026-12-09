@@ -18,6 +18,7 @@ import type { Route } from "./+types/api.meeting-recordings.$id";
 import { z } from "zod";
 import type { Prisma } from "~/generated/prisma/client";
 import { requireAuth } from "~/lib/auth";
+import { isAiEnabled } from "~/lib/ai.server";
 import { memberActor } from "~/lib/events/actor";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
@@ -145,6 +146,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       enhancedBy: rec.enhancedBy ?? null,
       reviewedAt: (rec.notes as StoredEnhanceNotes | null)?.reviewedAt ?? null,
       lastChunkAt: rec.lastChunkAt?.toISOString() ?? null,
+      aiEnabled: isAiEnabled(),
     });
   }
 

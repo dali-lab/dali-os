@@ -770,6 +770,21 @@ describe("notify — operator-editable copy", () => {
   });
 });
 
+describe("task.status_changed opt-in", () => {
+  it("defaults off in-app so board moves don't fill the inbox", () => {
+    expect(EVENT_TYPES["task.status_changed"].defaults).toEqual({
+      inApp: false,
+      desktop: false,
+      slackDm: false,
+      email: "Off",
+    });
+  });
+
+  it("is no longer joined by a sprint wrap-up event", () => {
+    expect("project.sprint_closed" in EVENT_TYPES).toBe(false);
+  });
+});
+
 describe("community.event_nearby opt-in", () => {
   it("defaults off on every channel", () => {
     expect(EVENT_TYPES["community.event_nearby"].defaults).toEqual({

@@ -608,6 +608,25 @@ export async function getPageAccessBulk(
   return result;
 }
 
+/** Whether the page's own general access, or a share on the page itself, admits the viewer. Folders above are ignored. */
+export async function admittedByOwnSharing(userSub: string, page: PageShape, request?: Request): Promise<boolean> {
+  const groupIds = await groupIdsForUser(userSub, request);
+  const share = await prisma.pageShare.findFirst({
+    where: {
+      pageId: page.id,
+      OR: [
+        { principalType: "User", principalId: userSub },
+        ...(groupIds.length ? [{ principalType: "Group" as const, principalId: { in: groupIds } }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  if (share) return true;
+  if (!page.linkAccess || page.linkAccess === "Inherit") return false;
+  const layer = { linkAccess: page.linkAccess, linkPermission: page.linkPermission ?? "View" };
+  return (await linkTier(layer, userSub, request, new Map())) !== null;
+}
+
 /** The general access in force for a page with Inherit resolved, and Restricted inside a limited folder. */
 export async function resolvePageGeneralAccess(page: PageShape): Promise<GeneralAccess> {
   const chain = (await loadAccessChains([page])).get(page.id) ?? [toLayer(page)];

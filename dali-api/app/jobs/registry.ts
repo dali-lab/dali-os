@@ -82,7 +82,6 @@ import { runDailyDigest, runWeeklyDigest } from "~/lib/notification-digest.serve
 import { runReleaseNotesRecap } from "~/jobs/release-notes-recap.server";
 import { runReleaseNotesDraft } from "~/jobs/release-notes-draft.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
-import { runSprintLifecycle } from "~/jobs/sprint-lifecycle.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 import { runInterviewReminders } from "~/jobs/interview-reminders.server";
@@ -310,13 +309,6 @@ export const JOBS: JobDefinition[] = [
       "Reminds people who haven't responded to a form a day before it closes, for forms with that setting on. Sends once per close time.",
     intervalMinutes: 60,
     handler: runFormReminders,
-  },
-  {
-    name: "sprint-lifecycle",
-    description:
-      "Posts a per-sprint wrap-up (done/total of the tasks due in it) to each project's members and Slack channel the day after a sprint — a term-anchored one-week band — ends. Sprints are computed from the project's terms, so nothing is activated or closed; the dedupKey makes the wrap-up fire once.",
-    intervalMinutes: 60,
-    handler: runSprintLifecycle,
   },
   {
     name: "standup-prompts",

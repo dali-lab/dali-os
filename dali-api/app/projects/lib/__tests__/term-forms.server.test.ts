@@ -202,6 +202,26 @@ describe("open state", () => {
     expect(row(rows, "intent-to-work")).toMatchObject({ term: { code: "27W" }, collecting: true });
   });
 
+  it("stays open and collecting after its form is edited past the bound version", async () => {
+    setup([
+      binding({ id: "b27w", slot: "project-bids", term: T27W, formId: "main27w", versionId: "v1", latest: "v5", published: true, closesAt: new Date("2026-12-13"), updatedAt: "2026-12-03" }),
+      binding({ id: "b26f", slot: "project-bids", term: T26F, formId: "main26f", versionId: "w1", latest: "w1", updatedAt: "2026-08-21" }),
+    ]);
+    const now = new Date("2026-12-08");
+    const page = await loadTermFormPage("project-bids", "t27w", now);
+    expect(page!.row).toMatchObject({ state: "open", collecting: true });
+    expect((await listOpenSlotForms(now)).map((f) => f.slot)).toContain("project-bids");
+  });
+
+  it("when an edited form is bound to two terms, the later term collects", async () => {
+    setup([
+      binding({ id: "old", slot: "intent-to-work", term: T26F, formId: "f", versionId: "v1", latest: "v3", published: true, updatedAt: "2026-11-30" }),
+      binding({ id: "new", slot: "intent-to-work", term: T27W, formId: "f", versionId: "v2", latest: "v3", published: true, updatedAt: "2026-10-01" }),
+    ]);
+    const page = await loadTermFormPage("intent-to-work", "t27w", new Date("2026-12-04"));
+    expect(page!.row).toMatchObject({ state: "open", collecting: true });
+  });
+
   it("carries the per-term dates from the binding", async () => {
     setup([
       binding({ id: "b", slot: "project-bids", term: T27W, openedAt: new Date("2026-12-02"), closedAt: new Date("2026-12-13"), closesAt: new Date("2026-12-13") }),
