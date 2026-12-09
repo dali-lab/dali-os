@@ -791,11 +791,24 @@ export function useMeetingRecording({
   // rail.md "When the rail opens on its own") — the top-bar button already
   // shows "Transcript"; a toast covers the case where nobody's watching.
   const notifiedDoneRef = useRef<string | null>(null);
+  const autoEnhanceEligible =
+    phase === "done" &&
+    Boolean(recordingId) &&
+    canEdit &&
+    aiEnabled &&
+    lines.length > 0 &&
+    (!remote || remote.ownerIsYou) &&
+    !transcriptParam &&
+    !(latestRecording && latestRecording.id === recordingId && !latestRecording.ownerIsYou) &&
+    !insertedAt &&
+    !enhancedAt &&
+    pendingMarks.length === 0 &&
+    !stalePreview;
   useEffect(() => {
     if (phase !== "done" || !recordingId) return;
     if (notifiedDoneRef.current === recordingId) return;
     notifiedDoneRef.current = recordingId;
-    if (!open) toast.info("Transcript ready.");
+    if (!open && !autoEnhanceEligible) toast.info("Transcript ready.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, recordingId]);
 
@@ -806,10 +819,8 @@ export function useMeetingRecording({
   }, [phase, highlightAt, lines.length]);
 
   // ─── Inline review: scan the document for Enhance marks on every change ──
-  // Cut: the owner-only background auto-preview (specs/meeting-recording-
-  // rail.md Step 2: "there is nothing to pre-compute when preview and apply
-  // are the same write, and a background write to a shared note is not
-  // acceptable"). Enhance now runs only on a click (enhanceNow, below).
+  // Enhance only ever starts from the owner's own open page (the auto-start
+  // effect below), never as a server-side or background write to the shared note.
   useEffect(() => {
     if (!subscribeDocumentChanges) return;
     let bump = 0;
@@ -1255,6 +1266,16 @@ export function useMeetingRecording({
       if (live()) setEnhanceBusy(false);
     }
   }
+
+  const autoEnhancedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!autoEnhanceEligible || !recordingId || enhanceBusy) return;
+    if (autoEnhancedRef.current === recordingId) return;
+    if (!getNoteState?.()) return;
+    autoEnhancedRef.current = recordingId;
+    void enhanceNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoEnhanceEligible, recordingId, enhanceBusy, noteVersion]);
 
   /** "Cancel" while generating: stops this run short of writing anything
    *  (the in-flight requests still finish; their results are ignored). */
