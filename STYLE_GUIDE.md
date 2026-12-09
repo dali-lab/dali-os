@@ -17,9 +17,18 @@ Where it lives:
 | `dali-api/app/components/os-page.tsx`           | Hub-page parts: `PageTabRow`, `PageRowControls`, `DetailRow`, `DetailEditRow`, `OS_DETAIL_CARD`, `HeroClusterLabel`                                             |
 | `dali-api/app/components/ui/floating/styles.ts` | Popover, menu, select and filter-pill dress (`OS_SURFACE_CLASS`, `OS_PANEL_CLASS`, `OS_FILTER_PILL_CLASS`)                                                      |
 | `dali-api/app/components/LayoutOS.tsx`          | The member shell: rail, page bar, mobile top bar and drawer, and the per-page accent                                                                            |
-| `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`), `AreaTile`, `RailEdgeHandle`, `rail-model.ts`                                                                        |
+| `dali-api/app/components/shell/`                | `Rail`, `PageBar` (+ `page-bar-slot.tsx`, `OverflowMenu`, `PageBarTitleCrumb`), `AreaTile`, `RailEdgeHandle`, `RoutedPage`, `rail-model.ts`                     |
 | `dali-api/app/lib/nav-areas.ts`                 | The nav sections and their area tones (`AREA_TONES`, `areaTint`, `areaInk`)                                                                                     |
-| `dali-api/app/components/ui/`                   | Shared primitives: `Button`, `IconButton`, `SearchInput`, `Checkbox`, `Radio`, `Toggle`, `DateField`, `TimeField`, `Segmented`, `dialog`, `toast`, `floating/*` |
+| `dali-api/app/components/os-shell-chrome.ts`    | Rail menu and partner-portal rail dress (`osMenuClass`, `osMenuItemClass`, `railRowClass`)                                                                      |
+| `dali-api/app/components/Modal.tsx`             | `Modal`, `ModalHeader`, `ModalFooter`, `MODAL_TITLE_CLASS`                                                                                                      |
+| `dali-api/app/components/ui/`                   | Shared primitives (§6.9): `Button`, `IconButton`, `SearchInput`, `Checkbox`, `Radio`, `Toggle`, `DateField`, `TimeField`, `Segmented`, `dialog`, `toast`, `floating/*` |
+| `dali-api/app/components/ui/z.ts`               | The stacking layers (§4.1)                                                                                                                                      |
+| `dali-api/app/lib/theme.ts`                     | The Appearance setting (`html.light` / `html.dark`)                                                                                                             |
+
+Pixel sizes in this guide are what renders. The root is 15px (§1), so a
+rem-based class renders at 15/16 of its nominal size: `h-8` is 30px, `h-11` is
+41px, `text-sm` is 13px. Literal `px` values render as written. The desktop rail
+is the exception: `.os-rail-scale` puts it back on the 16px grid (§6.7).
 
 `app.css` states each value once. The only `html:root` rules left are the
 utility patches at the end of the file (§2.3, §3); a test
@@ -33,7 +42,7 @@ utility patches at the end of the file (§2.3, §3); a test
 - **Soft, not round.** Cards and dialogs take a 12px corner, controls and
   fields 8px. Full pills are kept for status pills, avatars and toggles.
 - **Compact.** The app sets the root to 15px, so every rem-based utility
-  renders at 15/16 of its nominal size. Controls are 13px type, 32px tall.
+  renders at 15/16 of its nominal size. Controls are 13px type, 32px tall (36px for `size="md"` buttons).
 - **One accent per page.** The accent is the tone of the page's section
   (§2.2, §2.6). A page never mixes two section tones, and status colors come
   from the status palettes, not from another section's tone.
@@ -77,21 +86,33 @@ and a card is a quiet cool step **darker** than it.
 | `os-muted`        | `#78899a` | `#6a6a73` | Tertiary text, placeholders         |
 | `os-green`        | `#0f7a4d` | `#9fe0a8` | Success, active                     |
 | `os-amber`        | `#8f5400` | `#f2b84b` | Warning, in progress                |
-| `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive |
+| `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
+| `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
+
+`text-destructive` / `bg-destructive` (the shadcn alias, 254 files) is **not**
+remapped inside the shell: it is `hsl(0 84% 60%)` in light and `hsl(0 72% 60%)`
+in dark, a different red from `os-red`. Prefer `os-red` in new code.
 
 **The accent has two halves**, both keyed on the page's section. `LayoutOS`
 sets `--mode-accent` (the area's tint) and `--mode-accent-ink` (its ink) from
 the page's own area, or from the rail's selected section on the shared pages
-(calendar, email, drive). Modeless pages (home) fall back to Lab blue.
+(calendar, email, drive). Modeless pages (home) fall back to the Projects
+blue (`#8fb6f2` tint, `#2f5fb5` ink).
 
 | Token                                | Value inside the shell                                                        | Use                                                               |
 | ------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `--color-os-accent` (`bg-os-accent`) | The area tint mixed 70% over white, in both modes                             | Fills: primary buttons, the pressed edit toggle, checked controls |
-| `--os-accent-ink`                    | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, focus, thin selection washes                       |
+| `--color-os-accent-hover`            | The area tint mixed 55% over white                                            | Hover on those fills                                              |
+| `--os-accent-ink`                    | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, thin selection washes                              |
 
-The fill is pastel in both modes, so a label on it is never `os-bg`: primary
-buttons print a near-black warmed by the area's hue. Pages outside the shell
-(the certificate page) keep the older on-white accent in light.
+The fill is pastel in both modes, so a label on it is never `os-bg`. The
+label is the area ink mixed 55% with black, in both modes
+(`color-mix(in srgb, var(--mode-accent-ink) 55%, black)`, what `<Button>`
+prints). `.os-btn-primary` and `chrome.actionBtnPrimary` still print a 70% mix
+in light and `os-bg` in dark; they are being aligned to the 55% label.
+
+Outside the shell (auth screens, the partner portal) `os-accent` is the older
+solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
 
 ### 2.3 Washes, overlays and the accent utilities
 
@@ -99,11 +120,15 @@ buttons print a near-black warmed by the area's hue. Pages outside the shell
   flip with the mode. Don't write `hover:bg-white/5`; it vanishes in light mode.
 - `--color-os-overlay` is the scrim behind a dialog or the mobile nav.
 - `--color-os-shadow` tints every cast shadow.
-- `text-os-accent`, `border-os-accent` (and `/30`–`/60`) and `bg-os-accent/5`
-  through `/25` resolve to `--os-accent-ink`, not the pastel fill, through a
-  patch at the end of `app.css`. Only plain `bg-os-accent` is the fill. New
-  code that wants the ink can write `text-[var(--os-accent-ink)]` and skip the
-  patch.
+- A patch at the end of `app.css` points these utilities at `--os-accent-ink`
+  instead of the pastel fill: `text-os-accent`, `text-os-accent/80`,
+  `border-os-accent` and `/30`, `/35`, `/40`, `/50`, `/60`, and `bg-os-accent/5`,
+  `/10`, `/15`, `/20`, `/25`. It also turns `bg-os-accent text-os-bg` into the
+  70% label in light. Everything else on `os-accent` is the **fill**:
+  `bg-os-accent`, `bg-os-accent/70`, `/90`, every `ring-os-accent` (so focus
+  rings are pastel), `border-os-accent/20`, `outline-`, `stroke-`, `from-` and
+  `via-os-accent`. New code that wants the ink writes
+  `text-[var(--os-accent-ink)]` and skips the patch.
 
 ### 2.4 Category palettes
 
@@ -114,9 +139,15 @@ the variables, not new hues:
 - Task board columns: `--os-status-{backlog,todo,progress,review,done,cancelled}-{fill,ink,edge}`.
   Kanban headers read them through `osStatusAccent()`, which prefers the
   tinted `--os-status-*-header` / `-header-ink` set (a wash of the stage hue
-  over the card, with an 8px stage dot before the title via
-  `.os-board-title`). Hiring views that read the raw set keep solid bands.
+  over the card: the edge at 22% in dark, 40% for backlog and 50% for
+  cancelled; the fill at 28–30% in light, 40% for backlog and cancelled), with
+  an 8px stage dot (`--os-board-dot`) before the title via `.os-board-title`. Hiring views that read the raw set keep solid bands.
 - Categorical chips (see `DomainChips`): `--os-role-{amber,teal,violet,pink,blue,green,orange,magenta,slate,cyan,red,lime,indigo,sand}-{fill,ink}`
+- Smaller sets read only from `app.css`: `--os-partner-{fill,fill-hover,ink}`
+  (the partner type badge), `--os-incomplete-{fill,ink}`, `os-add-bg` /
+  `os-add-bg-hover` (the Add button), `os-sprint-band` and `os-sprint-ink`.
+- Calendar events wear `.event-pastel` on a `.cal-surface`; don't restyle them
+  per view.
 
 - Band header: `os-band` is the ground. Everything on it uses the on-band
   tokens, the same in both modes: `os-on-band` (`#ffffff`, title and chip text,
@@ -141,7 +172,8 @@ the variables, not new hues:
 
 The design honors the Appearance setting (`html.light` / `html.dark`, see
 `lib/theme.ts`). The light block in `app.css` redefines every `--color-os-*`
-variable, so anything built from tokens works in both modes for free. Check
+variable (the accent has its own blocks, §2.2), so anything built from tokens
+works in both modes for free. Check
 every new surface in both.
 
 ### 2.6 Area tones
@@ -184,21 +216,25 @@ Sizes below are rendered pixels at the 15px root.
 
 | Role                       | Class                 | Size / weight                                           |
 | -------------------------- | --------------------- | ------------------------------------------------------- |
-| Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish                       |
+| Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish (`font-os`)           |
 | Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
-| Modal title                | `.os-modal-title`     | 20px, medium                                            |
+| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | `text-xl` (18.75px), heading face; `font-medium` renders semibold because only 600 and 700 are loaded |
 | Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
 | Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
-| Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey                     |
+| Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey (`chrome.fieldLabel` is `text-sm`, 13px) |
+| Tab label (the island)     | `SegmentedTabButtons` | `text-sm` (13px), medium                                |
 | Body                       | `chrome.bodyText`     | `text-sm` (13px), grey                                  |
 | Controls, buttons, menus   |                       | 13px (12px for `--sm`)                                  |
 
 A section title and a panel eyebrow are different jobs: content pages title
 their sections, settings panels label theirs with the eyebrow.
 
-Older pages write titles as literal `font-heading text-4xl`, `text-[32px]` or
-`text-[19px]`. A patch at the end of `app.css` renders those as the page or
-section title above; use the `chrome` strings in new code.
+A page title must name `font-os`: a bare `h1`–`h6` takes the heading face
+from the base layer. Older pages write titles as literal `font-heading
+text-4xl`, `text-[32px]` or `text-[19px]`. A patch at the end of `app.css`
+renders the first two as the page title and the third at the section-title size
+(keeping the heading face); `text-4xl` with `md:text-5xl` or `text-dark-blue`
+is left alone. Use the `chrome` strings in new code.
 
 ---
 
@@ -243,28 +279,38 @@ above the page instead of typing a `z-[NN]` value.
 ## 5. The shell
 
 `LayoutOS` lays out every member page: the rail on the left, then a sticky
-header (the desktop tab strip when tabs are on, then the page bar), then the
-page.
+header (the tab strip, inside the desktop app only, then the page bar), then
+the page.
 
 ### 5.1 Page bar
 
 `shell/PageBar.tsx`. A single row on `os-bg` with a container hairline
-below: 54px tall, 44px under the tab strip.
+below: 54px tall, 41px (`h-11`) under the tab strip.
 
-- **Left:** back/forward (`TablessHistoryNav`), the section's 22px `AreaTile`,
-  then the breadcrumb trail. The trail ends in the page's own title, so a page
-  doesn't repeat its name as a big title unless it's a hub.
-- **Right:** the recording pill, then the page's own actions, presence, the
-  page-doc button, the favorite star and the overflow menu (Copy link, Open in
-  desktop app).
-- Pages put their actions into the bar through `page-bar-slot.tsx` rather than
-  a toolbar row of their own. Bar buttons use `PAGE_BAR_BUTTON` (32px square,
-  `rounded-lg`, grey icon, `bg-os-hover` on hover).
+- **Left:** back/forward (`TablessHistoryNav`, desktop widths only), the
+  section's 22px `AreaTile`, the breadcrumb trail, then the `status` slot. The
+  trail ends in the page's own title, so a page doesn't repeat its name as a
+  big title unless it's a hub.
+- **Right, in this order:** the recording pill, the page's `actions` slot, the
+  `presence` slot, the route's `handle.headerAction` (e.g. the project view
+  switch), **Help** (opens the page's help article in the side panel; only
+  shown when an article matches the path), **Ask** (behind `ask-dali`), the
+  favorite star and the overflow menu. Help and Ask are labelled text buttons
+  (`pageBarTextButton()`).
+- **Overflow menu:** the page's own `PageBarMenuItems`, a separator, the
+  favorite item (mobile only), "Open in desktop app" (desktop-capable browsers)
+  and "Copy link" (⌘⇧C).
+- Pages fill the bar from `page-bar-slot.tsx` rather than a toolbar row of
+  their own: `PageBarPortal slot="status" | "actions" | "presence"`,
+  `PageBarMenuItems`, and `PageBarTitle` (makes the last crumb the title,
+  renameable with `onRename`, optional emoji). Icon buttons use
+  `PAGE_BAR_BUTTON` (`h-8`, 30px square, `rounded-lg`, 18px grey icon,
+  `bg-os-hover` on hover, presses to 0.94).
 
 ### 5.2 Mobile
 
-Below `md` the rail becomes a 56px top bar on `os-nav` (menu, wordmark,
-feedback, search, bell, avatar) and a 276px drawer that slides over an
+Below `md` the rail becomes a 52.5px (`h-14`) top bar on `os-nav` (menu,
+wordmark, feedback, search, the My Tasks link with its count badge, avatar) and a 276px drawer that slides over an
 `os-overlay` scrim. The feedback button moves from its floating corner into
 this bar, so nothing floats over the page. The partner portal's bar has its
 own bell.
@@ -298,12 +344,15 @@ own bell.
   with its content below. Don't nest a card inside a boxed section.
 - One controls row per page: tabs or segmented switch, search, filters, then
   actions. No per-column Add buttons.
-- **Sticky sidebars:** `position: sticky` does not work at page level (the
-  shell's `overflow-x-hidden` becomes the scrollport). Set
-  `handle.fitViewport = true` on the route (see `app/routes/layout.tsx` and
-  `app/calendar/routes/calendar.tsx`), make the page
-  `flex min-h-0 flex-1 flex-col`, and let one
-  `min-h-0 flex-1 md:overflow-y-auto` child scroll.
+- **Sticky sidebars:** the shell clips sideways with `overflow-x-clip`, which
+  is not a scroll container, so page-level `sticky` works. Offset it by the
+  shell header: `md:sticky md:top-[var(--os-shell-header-h)]` (published by
+  `useShellHeaderHeight`; the side panel's `PanelFrame` does this).
+- **Full-height panes:** set `handle.fitViewport = true` on the route (resolved
+  in `shell/RoutedPage.tsx`, used by calendar, booking links and education
+  manage), make the page `flex min-h-0 flex-1 flex-col`, and let one
+  `min-h-0 flex-1 md:overflow-y-auto` child scroll. `flushPane` drops the
+  page's top gutter; `bleedPane` paints edge to edge (the home hero).
 
 ---
 
@@ -320,15 +369,23 @@ Buttons are 13px with an 8px corner.
 | Ghost | `.os-btn-ghost` | Grey text, container fill on hover |
 | Add | `.os-add-btn` (`--sm`, or `chrome.quietBtn`) | Bordered, heavy plus, for "make a new one" |
 | Mode toggle | `.os-edit-btn` + `aria-pressed` | Outlined; fills with the accent when pressed |
-| Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 32px, bordered, `rounded-lg`; accent ink and wash when active |
+| Page action | `chrome.actionBtn(active)` + `chrome.actionIcon` | 30px (`h-8`), bordered, `rounded-lg`; accent ink and wash when active |
 | Page lead action | `chrome.actionBtnPrimary` | `actionBtn` filled with the accent |
-| Page bar | `PAGE_BAR_BUTTON` | 32px icon square, borderless |
-| Icon only | `IconButton` (`ui/IconButton.tsx`) | Label becomes the tooltip and accessible name |
+| Page bar | `PAGE_BAR_BUTTON` | 30px icon square, borderless |
+| Page bar, labelled | `pageBarTextButton(active)` | 30px, 13px grey label (Help, Ask) |
+| Icon only | `IconButton` (`ui/IconButton.tsx`) | Label becomes the tooltip and accessible name; `tone="destructive"`, `shortcut`, `tooltipSide` |
 
 `<Button>` from `ui/Button.tsx` is restyled inside the shell (`.dali-btn`):
 8px corner, 13px, a fixed 32px height (36px for `size="md"`), primary on the
-pastel accent, secondary outlined, ghost quiet. `tone="danger"` turns a
-secondary or ghost label to the danger ink (`--color-os-red`) without filling it. Use it freely.
+pastel accent, secondary outlined, ghost quiet, `destructive` filled red (what
+destructive confirms use). Sizes `xs`, `sm`, `md`. `tone="danger"` turns a
+secondary or ghost label to the danger ink (`--color-os-red`) without filling
+it. For a `<Link>` or a bare submit button, `buttonClasses(variant, size,
+className, solid, tone)` gives the same dress. Use it freely.
+
+`.os-btn-tint` (a half-strength tint with the area ink as the label) and the
+`.os-edit-btn--sm` / `--strong` modifiers exist but have one or two users each;
+don't reach for them in new code.
 
 Secondary actions on cards and list rows ("Open", "Mark as read") are
 icon-only `IconButton`s in the card's top right. Choices the user must make
@@ -361,13 +418,15 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
     email, url, number, password, tel, or `multiline`.
   - `TextInput` / `TextArea`: the bare control when the caption is laid out
     separately. `size` sm, md or lg (lg is 16px type below the `sm`
-    breakpoint, 15px above, so iOS does not zoom on focus; 44px tall);
-    `invalid`, `mono`, `align="right"` (tabular numbers). `variant`: `field`
+    breakpoint, 15px above, so iOS does not zoom on focus; 41px tall);
+    `invalid`, `mono`, `align="right"` (tabular numbers), `chars` (the native
+    `size`). `variant`: `field`
     (well fill, hairline), `quiet` (field geometry, no fill or border at rest;
     hairline on hover, accent border and well fill on focus; for inline
     editors that read as text until touched), `bare` (borderless, transparent,
     inheriting type, for a title, chip or table cell). `tone`: `os`, `guest`
-    (booking pages), `auth` (sign-in forms). `TextArea` adds `resize`, and
+    (booking pages), `auth` (sign-in forms, which ignores `size`). `TextArea`
+    adds `resize`, and
     `autosize` with `maxRows` to grow with its content.
   - The look lives in `.os-input` classes in `@layer components` (`app.css`),
     so caller classes override the base look (`w-24`, `border-os-amber`,
@@ -375,15 +434,17 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
     override, and put `className` only on what is genuinely one-off.
   - `InlineEdit`: a bare (or `variant="quiet"`) field that saves on Enter or
     blur and restores on Escape (page titles, rail names). Skips unchanged and
-    empty values. Takes `id`.
+    empty values unless `allowEmpty`. Also `fit`, `selectOnFocus`, `id`.
   - `Composer`: an autosizing message box. Enter sends, Shift+Enter adds a
     line, IME composition never sends. `trailing` holds the send button. With
     `name` and `defaultValue` and no `onSubmit` it is uncontrolled and Enter
-    submits the enclosing form.
+    submits the enclosing form. `submitKey="mod-enter"` sends on ⌘Enter
+    instead.
   - `NumberField`: a small box for whole or decimal numbers. Controlled with
     `onCommit`, or `name` + `defaultValue` inside a plain form.
   - `SearchInput`: `size` xs to lg; `variant="bare"` inside another surface
-    (command palette, pickers).
+    (command palette, pickers); `leading` swaps the search glyph for a scope
+    chip. Its focus is a soft accent ring, not the border.
   - `CodeInput`: one-time code boxes. `tone="auth"` for sign-in, `"guest"` for
     booking.
   - Choice groups that post with a plain `<Form>`: `Segmented` with `name`
@@ -392,11 +453,14 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Use the shared `SearchInput`, `Select`, `Combobox`, `MultiSelect`,
   `DateField`, `TimeField`, `Checkbox`, `Radio`, `Toggle`. No native `<select>`
   or `window.confirm` in new UI.
-  ESLint bans native `<select>`, text inputs, textareas, checkbox, radio,
-  date and time inputs, and `window.confirm` / `alert` / `prompt` outside
-  `app/components/ui`. Text fields inside editor node views (doc blocks,
-  slides, journey canvas, code editor) stay native and are exempt by path in
-  `dali-api/eslint.config.js`.
+  ESLint (`dali-api/eslint.config.js`, `.tsx` outside tests) bans native
+  `<select>`, textareas, checkbox, radio, date, time, month and week inputs,
+  any `<input>` that isn't `hidden`, `file`, `range` or `color`, and
+  `window.confirm` / `alert` / `prompt`, outside `app/components/ui`. Editor
+  node views keep native text fields and are exempt by path: doc editors and
+  schema, slides, the journey canvas and lab, and `MentionTextInput`. The
+  exemption covers text fields only; selects, choices, dates and `window.*`
+  dialogs stay banned there.
 
 ### 6.3 Dialogs
 
@@ -405,16 +469,25 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
 - Dialogs portal to `<body>` and still get the shell dress: `useOsShellRoot`
   puts `.os-shell` on `<html>`. Write shell rules as `.os-shell .x` so they
   reach portals too.
-- Furniture: `.os-modal-title`, `.os-modal-divider`, `.os-section-header`,
-  `.os-modal-footer` (right-aligned, 12px gap), `.os-icon-btn` for close and
-  edit.
-- Every dialog is `Modal` (`role="dialog"`, `aria-modal`, focus trap, Escape
-  closes the topmost). The scrim is `bg-os-overlay`; pass `placement="top"`
-  for tall cards and `layer={Z.popover}` to open over a popover. Don't
-  hand-roll a portal overlay.
+- Every dialog is `Modal` (`components/Modal.tsx`: `role="dialog"`,
+  `aria-modal`, focus trap, Escape closes the topmost). It takes `labelledBy`
+  (required), `placement` (`center` or `top` for tall cards), `layer`
+  (`Z.popover` to open over a popover), `initialFocusRef`, `disableEscape` and
+  `containerClassName`; the default card is `modalCardClass("max-w-md")`. Pass
+  a width through `modalCardClass(size)`, not a hand-written card. The scrim
+  is `bg-os-overlay`. Don't hand-roll a portal overlay.
+- Furniture: `ModalHeader` (title in `MODAL_TITLE_CLASS`, optional subtitle and
+  `actions`, a `.os-icon-btn` close; `hideClose`, `closeLabel`) and
+  `ModalFooter` (a ghost Cancel then your buttons, `gap-2`, `mt-6`;
+  `cancelLabel`, `cancelDisabled`). `.os-modal-divider` and
+  `.os-section-header` divide a long dialog. The older `.os-modal-title` and
+  `.os-modal-footer` classes have one or two users; don't add more.
+- A side sheet is `Drawer` (`ui/Drawer.tsx`, built on `Modal`): `title`,
+  `headerActions`, a pinned `footer`, `width` 360 or 480.
 - A card anchored beside a clicked rect (calendar composer, booking detail)
   is `AnchoredCard` (`ui/floating/AnchoredCard.tsx`), not a Modal.
-- Confirm, alert and prompt go through `useDialog()` / `useConfirmSubmit()`;
+- Confirm, alert, prompt and pick-one (`dialog.choice({ title, options,
+  selected })`) go through `useDialog()` / `useConfirmSubmit()`;
   feedback through `useToast()`. Never a hand-rolled `<Modal>` confirm, an
   inline "Delete → Confirm delete" button swap, or a two-click armed button.
 
@@ -444,74 +517,92 @@ Nothing is deleted, but the red button and the focus-on-Cancel are the point.
 - Catastrophic and unrecoverable (a project, a database) escalates to
   `dialog.prompt` with `tone: "destructive"` and a `validate` that requires
   typing the name.
-- When the action's failure has nowhere else to land, pass `onConfirm` so the
-  dialog holds open and shows the error inline.
+- When the action's failure has nowhere else to land, pass `onConfirm` (on
+  `confirm` only) so the dialog holds open and shows the error inline.
+- The destructive confirm shows a warning icon (override with `icon`) and
+  focuses Cancel.
 
 ### 6.4 Popovers and menus
 
-`Select`, `Menu`, `ContextMenu`, `Popover` and `Combobox` already wear
-`OS_PANEL_CLASS` / `OS_MENU_ITEM_CLASS`. A hand-rolled popover uses
-`chrome.popover` (`OS_SURFACE_CLASS`). Page toolbar filters use
-`OS_FILTER_PILL_CLASS` plus a width.
+`Select`, `Menu`, `ContextMenu`, `Popover`, `Combobox` and `MultiSelect`
+already wear `OS_PANEL_CLASS` / `OS_MENU_ITEM_CLASS`. A hand-rolled popover
+uses `chrome.popover` (`OS_SURFACE_CLASS`). Page toolbar filters use
+`OS_FILTER_PILL_CLASS` plus a width. The rail's area and account menus are the
+one exception: `osMenuClass` / `osMenuItemClass` in `os-shell-chrome.ts`.
 
 Picking a member is `PersonPicker` (`ui/PersonPicker.tsx`): `mode="multi"` is a searchable `MultiSelect` with removable chips, the default single mode is a `Combobox` that shows the chosen person and takes `onQueryChange` with `filterLocally={false}` when `people` comes from a search. Rows are an avatar, the name and a secondary line (email or handle). Don't hand-roll a member list; mixed pickers that add groups or typed addresses (the calendar `ParticipantPicker`) reuse `PersonLabel` for the member row.
 
 A row of per-column filters (Filter button with count badge, pills, Clear all,
 result count) is `FilterBar` in `app/components/FilterBar.tsx`. Pass it columns
 with a `renderPicker`; `ColumnFilters` (value lists over rows) and the form
-results bar (`ResultsFilterBar`) are built on it.
+results bar (`ResultsFilterBar`) are built on it. A single "Filters" button
+that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
+`FilterField`, `FilterGroup`, `FilterToggleRow` and `FilterPill`, with
+`FilterCountBadge` and `FilterResetButton`.
 
 ### 6.5 Status badges and chips
 
 - Status is **one neutral pill with a colored dot**: `Pill` from
-  `app/components/ui/Pill.tsx` with `dot={tone}` (`size="sm"` for dense rows
-  and tables). Don't tint the whole chip. Existing tinted chips use
+  `app/components/ui/Pill.tsx` with `dot={tone}` (`size` `xs`, `sm` for dense
+  rows and tables, `md`). The dot reads the status edges: `accent` is the
+  progress edge, `success` the done edge, `warning` the review edge, `danger`
+  `os-red`. `outline` is for applicant-facing pages. Don't tint the whole chip. Existing tinted chips use
   `tone={tone}` on the same `Pill` until the look is decided.
 - Tones: `success` (accepted, submitted, completed, open), `accent` (invited,
   scheduled, in review), `warning` (waitlisted, in progress, awaiting),
   `danger` (rejected, cancelled), `neutral` (draft, unknown).
 - The filled `tone` variant is reserved for a section header's readiness pill
   ("Ready", "Locked").
-- Record type badges: `.os-type-badge--{epic,story,task}` (6px corner).
+- Record type badges: `.os-type-badge--{epic,story,task,partner}` (6px corner).
 
 ### 6.6 Lists, tabs and switches
 
 - Linked item rows: `.os-item-list` of `.os-item-row`.
-- View switches: `Segmented` (`ui/Segmented.tsx`), a 10px track with 8px
-  segments and a raised `bg-background shadow-sm` thumb on the active one.
+- View switches: `Segmented` (`ui/Segmented.tsx`), an 8px track
+  (`border-border bg-muted/40`) with a raised `bg-background shadow-sm` thumb
+  (6px corner) on the active one; `pill` rounds both fully. `look` is `track`,
+  `pills` or `tiles`; also `size` sm/md, `fullWidth`, `count`.
 - **The island** is the one page switcher: `SegmentedTabButtons`
   (`ui/SegmentedTabs.tsx`). A recessed `os-well` track (10px, 2px padding) with a
   raised thumb on the open tab (`os-bg`, a 1px `os-container` ring and a soft
-  `os-shadow` drop, 8px corners). Every tab is 30px tall with a 16px lucide icon
-  and a 14px medium label; the open tab is `foreground`, the rest `os-grey`.
+  `os-shadow` drop, 8px corners) that slides between tabs in 200ms. Every tab
+  is 30px tall with a 15px (`h-4`) lucide icon and a 13px (`text-sm`) medium
+  label; the open tab is `foreground`, the rest `os-grey`. `size="sm"` (the
+  calendar rail) drops the fixed height and uses `text-xs`; `count` adds a
+  badge, `stretch` fills the width.
   Tabs that are routes (Partner CRM) pass `href` and render real links with
   `aria-current`, so cmd-click opens a browser tab. Tabs that are a `?tab=`
   param are ARIA tabs with roving focus and arrow, Home and End keys. In-section
   switchers (calendar views, a settings modal) wear the same island.
 - **Page row** (`PageTabRow` in `os-page.tsx`): one row under the header. The
-  island sits on the left, the open tab's own controls on the right, and a
-  settings gear (`IconButton`, label "Settings") pinned far right after a 1px
-  divider, outside the tablist, on every tab. Controls are secondary (ghost, 28px)
-  and at most one primary (an accent pill that keeps its label at every width).
+  island sits on the left, the open tab's own controls on the right, and,
+  when the page passes `onSettings`, a settings gear (`IconButton`, label from
+  `settingsLabel`) pinned far right after a 1px divider, outside the tablist,
+  on every tab. Controls (button, toggle, search, menu or custom) are
+  secondary (ghost, 26px, `h-7`) and at most one primary (an accent pill that
+  keeps its label at every width).
   Tab content can hand its own toolbar to the row with `PageRowControls` inside a
   `PageRowControlsScope`. Nothing above the row changes when the tab changes.
-  The row measures its own width (not the viewport, so a side panel counts):
-  full labels from 921px, icons from 786px, a "⋯" `Menu` from 588px, and below
-  that the controls take their own row under the island. The island never folds
-  and the gear never moves.
+  The row measures its own width (not the viewport, so a side panel counts)
+  and the controls at each density, then picks the first that fits: full
+  labels, then icons, then a "⋯" `Menu`, and otherwise the controls take their
+  own row under the island. There are no fixed breakpoints. The island never
+  folds and the gear never moves.
 - **Band header** (projects, behind `project-band-header`): an `os-band` band
   (navy) with the emoji, title, partner and terms, outlined role chips and team
   avatars on the left, and the cover on the right at 342px by 128px with 12px
   corners, hidden below `md`. A pattern cover paints the band in its card color
   and draws `CoverTile`; an uploaded image fills the box; no cover shows the
   generated art. Editors get a "Change cover" button on hover that opens
-  `CoverStudio` (style, card color, upload, remove). The compact header stays on
-  Partners and Admin pages.
+  `CoverStudio` (style, card color, upload, remove); below `md` that button is
+  a chip in the band. The compact header stays on Partners and Admin pages.
 - `.os-subtab-active` (container fill with an accent stripe) marks the active
-  item in page-doc outlines. The rail uses the sliding area pill instead (§6.7).
+  row in the partner portal's rail (`railRowClass`). The member rail uses the
+  sliding area pill instead (§6.7).
 - Empty states: `EmptyState` (`ui/EmptyState.tsx`, the only one: admin and
-  mentorship use it too), a small dashed card drawn in CSS above an optional
-  bold `title` and one muted line, with optional actions below. Use it for an
+  mentorship use it too), a small dashed illustration drawn in CSS (`art`:
+  `default`, `columns`, `search`, `pairs`, `starred`, `recent`) above an
+  optional bold `title` and one muted line, with optional actions below. Use it for an
   empty folder, board, list or filter result instead of a bare line of text.
 
 ### 6.7 Rail
@@ -520,7 +611,8 @@ The desktop sidebar is `Rail` (`app/components/shell/Rail.tsx`) on `os-nav`
 with a container hairline at its edge, tinted by the active section's area
 tone (§2.6).
 
-- **Geometry.** 264px. It is drawn on the 16px grid the design was made on:
+- **Geometry.** 264px (the mobile drawer is 276px). It is drawn on the 16px
+  grid the design was made on:
   `.os-rail-scale` restates Tailwind's spacing, text and radius variables at
   16px so the rail doesn't shrink with the 15px root. It can be hidden
   (`⌘\`, the edge handle, or the page-bar button), which leaves the toggle in
@@ -528,22 +620,25 @@ tone (§2.6).
 - **Icons.** 18px lucide at `strokeWidth={1.5}`. The lighter stroke is
   deliberate and stays inside the rail; everywhere else keeps the default.
 - **Rows.** 32px tall, `rounded-lg`, 14px type. Inactive rows are grey and
-  wash with `bg-os-hover` on hover; active rows carry the foreground ink.
+  wash with `bg-os-hover` on hover; active rows carry the foreground ink in
+  semibold.
 - **Quick items** (Calendar, Email, pinned pages) are icon-only until active;
   the active row's label morphs open with a 0fr↔1fr grid-track animation.
   Unread state is a 7px accent dot on the icon's top-right corner, ringed in
   `os-nav`, not a dot floating in the row.
-- **Search** is a bordered card button (`os-card` fill, container hairline,
-  `rounded-lg`) with the ⌘K kbd plate at its right edge.
+- **Header.** The wordmark, the bell (with a danger-ink count badge) and the
+  hide toggle (`⌘\`).
+- **Search** is a 36px bordered card button (`os-card` fill, container
+  hairline, `rounded-lg`) with the ⌘K kbd plate at its right edge.
 - **Section switcher.** A card washed with the area tone
   (`color-mix(var(--area) var(--os-area-wash-mix), var(--color-os-card))`,
   hover share `--os-area-wash-mix-hover`), bordered in `var(--area)`, led by
   the section's `AreaTile`.
 - **Subtabs.** One sliding pill marks the active row:
-  `color-mix(var(--area-tint) var(--os-rail-pill-mix), transparent)` with a
-  3px round-ended `var(--area)` stripe on its left edge, animating between
-  rows at 220ms. Row icons tint to `var(--area)` when active or hovered;
-  labels stay in the ink.
+  `color-mix(var(--area-tint) var(--os-rail-pill-mix), transparent)`, with no
+  stripe, animating between rows at 220ms. Row icons tint to `var(--area)`
+  when active or hovered; labels stay in the ink. Count badges wear the area
+  color.
 - **User row.** The avatar is a circle, like every avatar (§6.8).
 
 ### 6.8 Avatars
@@ -551,18 +646,50 @@ tone (§2.6).
 People are circles. `Avatar`, `ProfilePhotoAvatar`, the `PhotoUploadField`
 preview and the rail's user row all use `rounded-full`. Never use a rounded
 square for a person. Initials fallbacks keep the same circle with the tinted
-fill.
+fill. `Avatar` sizes are `xs`, `compact`, `sm`, `md` and `lg`; pass `userId`
+for the presence dot.
+
+### 6.9 Other shared primitives
+
+Reach for these before writing your own (all in `ui/` unless noted):
+
+| Component | Use |
+|---|---|
+| `Checkbox` | `label`, `description`, `size` md or lg (a 20px round check), `shape` auto or square |
+| `Toggle` | A switch over a checkbox: `label`, `description` |
+| `ToggleChip` / `ToggleChipGroup` | `aria-pressed` pills (`on`, `onToggle`, `locked`, `shape` pill or circle); the group takes `options`, a value array and `name` |
+| `DateField` | `mode` date, datetime-local or time; controlled or `name` + `defaultValue`; `min`, `max`. Popover picker on `MonthGrid` |
+| `TimeField` | A typed 12-hour time (`value`, `onChange`, `step`) |
+| `Combobox` / `MultiSelect` (`floating/`) | Searchable single select (`allowCustom`, `onQueryChange`, `filterLocally`) / multi select (`searchable`, `chips`, `name`) |
+| `Tooltip` / `InfoTip` (`floating/`) | `content`, `placement`, `variant` label or rich, 250ms delay; `InfoTip` is a muted ⓘ with a rich tooltip |
+| `AnchoredCard` (`floating/`) | A card beside a clicked rect (§6.3) |
+| `modal-fields` | `Field`, `FieldPair`, `ModalSection`, `PropRow` for dialog forms |
+| `Pager` | `LoadMore` (load-more button with counts) and `PagerLinks` (prev/next links) |
+| `Spinner` | `Loader2` with a required screen-reader `label`; `size` sm/md/lg |
+| `ProgressBar` | `pct`, `tone` accent or success |
+| `Truncated` | One line that shows a tooltip only when cut |
+| `SortableTh` | A sortable table header |
+| `MetaList` | A label/value grid; values can be muted, urgent or positive |
+
+`Card` (`ui/Card.tsx`) is legacy; pages use `chrome.panel`. Other
+`useOsChrome()` keys: `card`, `cardPad`, `iconBtn`, `fieldLabel`,
+`fieldRadius`, `bodyText`. `PageRowControlsBoundary` (`os-page.tsx`) keeps a
+dialog's tab row from showing the page's controls; `Modal` already wraps its
+content in one.
 
 ---
 
 ## 7. Icons
 
-`lucide-react` line icons. 16px in controls (`chrome.actionIcon`), 17px in
-detail rows (`OS_DETAIL_ICON`), 14px in eyebrows (`chrome.headingIcon`), 18px
-in the page bar. Icons are monochrome grey (`text-os-grey`) and go to
+`lucide-react` line icons, sized by class (`h-4` renders 15px): `h-4` in
+controls, `IconButton` and labelled page-bar buttons (`chrome.actionIcon`),
+17px in detail rows (`OS_DETAIL_ICON`), `h-3.5` in eyebrows
+(`chrome.headingIcon`), a literal 18px on page-bar icon buttons (star,
+overflow, share). Icons are monochrome grey (`text-os-grey`) and go to
 `text-foreground` on hover. The rail is the exception twice over: its icons
 run 18px at `strokeWidth={1.5}` (§6.7), and its subtab icons tint to the area
-tone.
+tone. Never use a colored icon alone to mean a state; pair it with a label or
+a `Pill`.
 
 ---
 
@@ -570,8 +697,14 @@ tone.
 
 Keep it quiet. Hover responses run at 75ms (the default transition duration);
 the `.os-*` buttons and fields keep their 0.15s color and border transitions.
-Buttons press to `scale(0.97)`. The rail's pill and label morph at 220ms. No
-entrance animations on app surfaces.
+The Add button and rail rows press to `scale(0.97)`, page-bar buttons to 0.94.
+The rail's pill and label morph at 220ms, the island's thumb slides in 200ms.
+
+Entrances are short and only where content appears in place: floating panels
+(`animate-panel-in`, 120ms), side and detail panels, and the meeting, recorder
+and notebook surfaces (`.os-enter-rise`, `.os-enter-slide`, `.os-pop`,
+220–280ms). No entrance on a page load. Every animation stops under
+`prefers-reduced-motion`.
 
 ---
 
@@ -588,8 +721,8 @@ entrance animations on app surfaces.
 
 ## 10. Accessibility
 
-- Focus: fields show the accent border, buttons a 2px accent ring. Never
-  remove focus without a replacement.
+- Focus: fields show the accent border (`SearchInput` a soft accent ring),
+  buttons a 2px accent ring. Never remove focus without a replacement.
 - Icon-only controls need a label (`IconButton` requires one).
 - Clickable cards are real links or buttons.
 - Touch targets are 40px on touch screens. `IconButton`, `Button` `sm`/`xs`,
@@ -611,13 +744,17 @@ entrance animations on app surfaces.
 ## 11. Checklist for a new page
 
 1. `const chrome = useOsChrome();`
-2. Put page actions in the page bar (`page-bar-slot.tsx`), not a toolbar of
-   their own. One controls row below it, at most.
+2. Put page actions in the page bar (`PageBarPortal slot="actions"`, extra
+   items in `PageBarMenuItems`), not a toolbar of their own. One controls row
+   below it, at most; tabs go through `PageTabRow` and the island.
 3. Box only the objects, in `chrome.panel` with `chrome.panelPad`; sections
    with `chrome.sectionShell` and `chrome.sectionTitle`.
 4. Forms in `chrome.formClass`, every input typed, shared field primitives.
-5. Buttons from §6.1, icon-only secondary actions.
-6. Status as a neutral `Pill` with a dot.
-7. Tokens only, no hex. Accent from `bg-os-accent` (fill) or
+5. Buttons from §6.1, icon-only secondary actions through `IconButton`.
+6. Status as a neutral `Pill` with a dot; empty lists through `EmptyState`.
+7. Dialogs through `Modal` with `ModalHeader` / `ModalFooter`, or
+   `useDialog()`; destructive confirms with a verb label.
+8. Dense controls of your own reach 40px on touch.
+9. Tokens only, no hex. Accent from `bg-os-accent` (fill) or
    `--os-accent-ink` (text, borders). Check light and dark, and two sections.
-8. Short copy, no em dashes.
+10. Short copy, no em dashes.
