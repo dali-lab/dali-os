@@ -6,6 +6,7 @@ import { withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
+import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR, isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
@@ -42,8 +43,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     avatar = DEFAULT_AVATAR;
   }
 
-  const [{ profile, ctx }, chatLog, worthALook] = await Promise.all([
+  const [{ profile, ctx }, pendingEmailCode, chatLog, worthALook] = await Promise.all([
     loadQuestState(userId),
+    pendingContactCode(userId),
     prisma.alumniChatMessage.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
@@ -56,7 +58,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     avatar,
     playerName: auth.user.firstName ?? "",
     profile,
-    questCtx: ctx,
+    questCtx: { ...ctx, pendingEmailCode },
     questEnabled: roles.isAlumni,
     userId,
     questAccepted: row?.questAcceptedAt != null,

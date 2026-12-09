@@ -106,6 +106,8 @@ export function QuestPhone({
   onClose,
   worthALook = [],
   onLeave,
+  onRoundChange,
+  onAwaitingCodeChange,
 }: {
   userId: string;
   profile: QuestProfile;
@@ -118,14 +120,27 @@ export function QuestPhone({
   onClose: () => void;
   worthALook?: WorthALookItem[];
   onLeave?: (to: string, from: Element | null) => void;
+  onRoundChange?: (round: RolesRound | null) => void;
+  onAwaitingCodeChange?: (address: string | null) => void;
 }) {
   const [profile, setProfile] = useState(initialProfile);
   const [asking, setAsking] = useState<QuestFieldKey | null>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [typing, setTyping] = useState(false);
-  const [awaitingCode, setAwaitingCode] = useState<string | null>(null);
-  const [round, setRound] = useState<RolesRound | null>(ctx?.rolesRound ?? null);
+  const [awaitingCode, setAwaitingCodeState] = useState<string | null>(() =>
+    nextQuestField(initialProfile)?.key === "email" ? (ctx?.pendingEmailCode ?? null) : null,
+  );
+  const setAwaitingCode = (address: string | null) => {
+    setAwaitingCodeState(address);
+    onAwaitingCodeChange?.(address);
+  };
+  const [round, setRoundState] = useState<RolesRound | null>(ctx?.rolesRound ?? null);
+  const setRound = (next: RolesRound | null) => {
+    setRoundState(next);
+    onRoundChange?.(next);
+  };
+  const lastAsked = useRef<QuestFieldKey | null>(null);
   const [reading, setReading] = useState<{ startedAt: number; done: boolean } | null>(null);
   const [review, setReview] = useState<ResumeReview | null>(null);
   const [tick, setTick] = useState(0);
@@ -171,8 +186,11 @@ export function QuestPhone({
   }, [accepted]);
 
   useEffect(() => {
-    setTyping(false);
-    setAwaitingCode(null);
+    if (lastAsked.current !== null) {
+      setTyping(false);
+      setAwaitingCode(null);
+    }
+    lastAsked.current = asking;
   }, [asking]);
 
   useEffect(() => {
@@ -199,8 +217,8 @@ export function QuestPhone({
     onAccepted();
   }
 
-  async function submit() {
-    const value = input.trim();
+  async function answer(raw: string) {
+    const value = raw.trim();
     const field = QUEST_FIELDS.find((f) => f.key === asking);
     if (!value || !field || busy) return;
     appendMessages([{ from: "you", text: value }]);
@@ -541,6 +559,7 @@ export function QuestPhone({
               round={round}
               onChoose={choose}
               onConfirmCode={confirmCode}
+              onResendCode={(address) => answer(address)}
               onTypeInstead={typeInstead}
               onNote={(you, reply) =>
                 appendMessages([
@@ -556,7 +575,7 @@ export function QuestPhone({
               className="ag-phone-input"
               onSubmit={(e) => {
                 e.preventDefault();
-                submit();
+                answer(input);
               }}
             >
               <TextInput

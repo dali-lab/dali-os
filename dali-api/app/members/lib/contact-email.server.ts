@@ -23,6 +23,7 @@ export type ContactEmailOption = { address: string; proven: boolean; current: bo
 export type ContactEmailOptions = {
   options: ContactEmailOption[];
   preselected: string | null;
+  pending: string | null;
 };
 
 export type ChooseResult = { status: "unchanged" | "switched" | "code_sent" };
@@ -55,7 +56,7 @@ export async function listContactEmailOptions(userId: string): Promise<ContactEm
       emails: { select: { address: true, verifiedAt: true }, orderBy: { createdAt: "asc" } },
     },
   });
-  if (!user) return { options: [], preselected: null };
+  if (!user) return { options: [], preselected: null, pending: null };
 
   const synthesized = synthesizedAddress(user.netId);
   const current = user.email ? normalizeEmailAddress(user.email) : null;
@@ -81,7 +82,23 @@ export async function listContactEmailOptions(userId: string): Promise<ContactEm
   const newestProven = options
     .filter((o) => o.proven)
     .sort((a, b) => verifiedAt.get(b.address)!.getTime() - verifiedAt.get(a.address)!.getTime())[0];
-  return { options, preselected: newestProven?.address ?? options.find((o) => o.current)?.address ?? null };
+  return {
+    options,
+    preselected: newestProven?.address ?? options.find((o) => o.current)?.address ?? null,
+    pending: await pendingContactCode(userId),
+  };
+}
+
+export async function pendingContactCode(userId: string): Promise<string | null> {
+  const prefix = `contact-email:${userId}:`;
+  const row = await prisma.verification.findFirst({
+    where: { identifier: { startsWith: prefix }, expiresAt: { gt: new Date() } },
+    orderBy: { createdAt: "desc" },
+    select: { identifier: true, value: true },
+  });
+  if (!row) return null;
+  const attempts = Number(row.value.slice(row.value.lastIndexOf(":") + 1));
+  return attempts < CONTACT_CODE_MAX_ATTEMPTS ? row.identifier.slice(prefix.length) : null;
 }
 
 async function assertNotOnAnotherAccount(userId: string, address: string): Promise<void> {

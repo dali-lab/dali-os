@@ -357,6 +357,61 @@ describe("POST /api/alumni-game/quest", () => {
       expect(updateProfileFields).not.toHaveBeenCalled();
     });
 
+    it("keeps the current address on a yes by sending it through the contact email path", async () => {
+      vi.mocked(chooseContactEmail).mockResolvedValue({ status: "unchanged" });
+      db.user.findUnique.mockImplementation((async (args: { select?: Record<string, boolean> }) =>
+        args.select?.email ? { email: "ada@example.com" } : { alumniConfirmedFields: [] }) as never);
+      const res = await post({ intent: "answer", field: "email", value: "yes" });
+      const body = await res.json();
+      expect(chooseContactEmail).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", address: "ada@example.com" }));
+      expect(body.savedField).toBe("email");
+    });
+
+    it("re-asks on a yes when the current address is a student one", async () => {
+      db.user.findUnique.mockImplementation((async (args: { select?: Record<string, boolean> }) =>
+        args.select?.email ? { email: "ada.lovelace.22@dartmouth.edu" } : { alumniConfirmedFields: [] }) as never);
+      const res = await post({ intent: "answer", field: "email", value: "yes" });
+      const body = await res.json();
+      expect(chooseContactEmail).not.toHaveBeenCalled();
+      expect(body.savedField).toBeNull();
+      expect(body.say).toContain("paste the address");
+      expect(db.user.update).not.toHaveBeenCalled();
+    });
+
+    it("writes nothing when the current job is typed again", async () => {
+      db.workExperience.findMany.mockResolvedValue([
+        { id: "w1", company: "Google", position: "Designer", startDate: null, endDate: null },
+      ] as never);
+      const res = await post({ intent: "answer", field: "work", value: "designer at google" });
+      expect((await res.json()).savedField).toBe("work");
+      expect(db.workExperience.create).not.toHaveBeenCalled();
+      expect(db.workExperience.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("replaces the current job on record instead of adding a second current job", async () => {
+      (db as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
+      db.workExperience.findMany.mockResolvedValue([
+        { id: "w1", company: "Acme", position: "Dev", startDate: null, endDate: null },
+      ] as never);
+      db.workExperience.findFirst.mockResolvedValue({ startDate: null, endDate: null } as never);
+      db.workExperience.updateMany.mockResolvedValue({ count: 1 } as never);
+      await post({ intent: "answer", field: "work", value: "designer at Google" });
+      expect(db.workExperience.create).not.toHaveBeenCalled();
+      expect(db.workExperience.updateMany).toHaveBeenCalledWith({
+        where: { id: "w1", userId: "u1" },
+        data: { position: "designer", company: "Google", location: null, startDate: null, endDate: null },
+      });
+    });
+
+    it("writes nothing when the same job before is typed again", async () => {
+      db.workExperience.findMany.mockResolvedValue([
+        { id: "w2", company: "Etsy", position: "Design intern", startDate: null, endDate: new Date(Date.UTC(2023, 0, 1)) },
+      ] as never);
+      const res = await post({ intent: "answer", field: "pastWork", value: "design intern at Etsy, 2023" });
+      expect((await res.json()).savedField).toBe("pastWork");
+      expect(db.workExperience.create).not.toHaveBeenCalled();
+    });
+
     it("creates a work experience row from 'role at company'", async () => {
       const res = await post({ intent: "answer", field: "work", value: "designer at Google" });
       const body = await res.json();
@@ -366,6 +421,7 @@ describe("POST /api/alumni-game/quest", () => {
           userId: "u1",
           company: "Google",
           position: "designer",
+          location: null,
           startDate: null,
           endDate: null,
         },
@@ -419,6 +475,23 @@ describe("POST /api/alumni-game/quest", () => {
         { birthday: "2001-06-05" },
         { allowNetId: false },
       );
+    });
+
+    it("probes instead of guessing a year or rolling over an impossible date", async () => {
+      for (const value of ["june 5", "5", "February 31, 2001", "13/01/2001"]) {
+        const res = await post({ intent: "answer", field: "birthday", value });
+        expect((await res.json()).savedField).toBeNull();
+      }
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
+    it("reads a day-first birthday and ordinal days", async () => {
+      await post({ intent: "answer", field: "birthday", value: "5 June 2001" });
+      await post({ intent: "answer", field: "birthday", value: "june 5th 2001" });
+      expect(vi.mocked(updateProfileFields).mock.calls.map((c) => c[1])).toEqual([
+        { birthday: "2001-06-05" },
+        { birthday: "2001-06-05" },
+      ]);
     });
 
     it("probes instead of saving an unparseable birthday", async () => {
@@ -590,6 +663,34 @@ describe("POST /api/alumni-game/quest", () => {
       );
     });
 
+    it("re-asks instead of confirming when the model says yes to the email with no usable address", async () => {
+      aiReply('{"field":"email","value":"confirmed","work":null,"openTo":null,"reply":"perfect, got it!!"}');
+      const res = await post({ intent: "answer", field: "email", value: "yes" });
+      const body = await res.json();
+      expect(body.savedField).toBeNull();
+      expect(body.say).not.toBe("perfect, got it!!");
+      expect(chooseContactEmail).not.toHaveBeenCalled();
+      expect(db.user.update).not.toHaveBeenCalled();
+    });
+
+    it("saves a typed city only when it is a real city, with its id", async () => {
+      aiReply('{"field":"currentLocation","value":"Seattle","work":null,"openTo":null,"reply":"seattle!! nice"}');
+      const res = await post({ intent: "answer", field: "majors", value: "actually i'm in seattle now" });
+      expect((await res.json()).savedField).toBe("currentLocation");
+      const [, patch] = vi.mocked(updateProfileFields).mock.calls[0];
+      expect(patch).toMatchObject({ currentLocation: "Seattle" });
+      expect(Number((patch as { currentLocationGeonameId: string }).currentLocationGeonameId)).toBeGreaterThan(0);
+    });
+
+    it("re-asks instead of saving a place that is not a city", async () => {
+      aiReply('{"field":"currentLocation","value":"the moon base","work":null,"openTo":null,"reply":"love it, noted!"}');
+      const res = await post({ intent: "answer", field: "currentLocation", value: "the moon base" });
+      const body = await res.json();
+      expect(body.savedField).toBeNull();
+      expect(body.say).not.toBe("love it, noted!");
+      expect(updateProfileFields).not.toHaveBeenCalled();
+    });
+
     it("saves the model's work object as a work experience row", async () => {
       aiReply(
         '{"field":"work","value":null,"work":{"company":"Figma","position":"product designer"},"openTo":null,"reply":"aah figma, so cool!!"}',
@@ -606,6 +707,7 @@ describe("POST /api/alumni-game/quest", () => {
           userId: "u1",
           company: "Figma",
           position: "product designer",
+          location: null,
           startDate: null,
           endDate: null,
         },

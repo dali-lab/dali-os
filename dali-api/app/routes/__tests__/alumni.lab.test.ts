@@ -5,10 +5,12 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-game.server", () => ({ loadQuestState: vi.fn() }));
 vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({ loadWorthALook: vi.fn() }));
+vi.mock("~/members/lib/contact-email.server", () => ({ pendingContactCode: vi.fn(async () => null) }));
 vi.mock("~/components/alumni-game/LabSceneView", () => ({ LabSceneView: () => null }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
+import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
@@ -38,6 +40,13 @@ describe("alumni lab loader", () => {
   it("gives an alum the quest", async () => {
     vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true } as never);
     expect((await load()).questEnabled).toBe(true);
+  });
+
+  it("passes a code that is still waiting to be entered to the phone", async () => {
+    vi.mocked(readOnlyRoles).mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true } as never);
+    vi.mocked(pendingContactCode).mockResolvedValueOnce("ada@new.com");
+    expect((await load()).questCtx.pendingEmailCode).toBe("ada@new.com");
+    expect(pendingContactCode).toHaveBeenCalledWith("u1");
   });
 
   it("lets a Core member, admin or student walk the lab with no quest", async () => {

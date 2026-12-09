@@ -1034,8 +1034,7 @@ export async function runOfferingAction(
         return bad(`No Dartmouth account found for NetID "${netId}"`, 404);
 
       // Upsert by netId: whether they applied first or are invited first, it's
-      // one account. CAS overwrites the name from the authoritative claim on
-      // first login.
+      // one account.
       const invited = await withEvents(async (db) => {
         const user = await db.user.upsert({
           where: { netId },

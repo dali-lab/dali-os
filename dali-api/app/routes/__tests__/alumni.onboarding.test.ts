@@ -103,7 +103,7 @@ beforeEach(() => {
   vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
-  vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null });
+  vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null, pending: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
   vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 18 });
 });
@@ -124,7 +124,7 @@ describe("loader", () => {
   });
 
   it("returns the profile data with the contact email options", async () => {
-    const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com" };
+    const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com", pending: null };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
     expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
@@ -138,10 +138,24 @@ describe("loader", () => {
         { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
       ],
       preselected: "ada.lovelace.22@dartmouth.edu",
+      pending: null,
     });
     const { contactEmail } = (await runLoader()) as { contactEmail: { options: { address: string }[]; preselected: string | null } };
     expect(contactEmail.options.map((o) => o.address)).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
     expect(contactEmail.preselected).toBeNull();
+  });
+
+  it("falls back to the current address when the newest proven one is a student address", async () => {
+    vi.mocked(listContactEmailOptions).mockResolvedValue({
+      options: [
+        { address: "ada@gmail.com", proven: true, current: true },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: false },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+      pending: null,
+    });
+    const { contactEmail } = (await runLoader()) as { contactEmail: { preselected: string | null } };
+    expect(contactEmail.preselected).toBe("ada@gmail.com");
   });
 
   it("returns the saved step and lab progress so the screens can seed from them", async () => {

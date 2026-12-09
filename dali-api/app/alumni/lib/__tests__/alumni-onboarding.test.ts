@@ -22,6 +22,7 @@ import {
   screenForStep,
   wallFilledForScreen,
   withNext,
+  withoutStudentAddresses,
   ONBOARDING_SCREENS,
 } from "../alumni-onboarding";
 
@@ -163,5 +164,34 @@ describe("worthALookItems", () => {
   it("sends Similar alumni to the Map filtered to the named project", () => {
     const items = worthALookItems({ connect: { title: "x", detail: "x" }, peers: { detail: "x", to: "/community?project=p1" } });
     expect(items[2].to).toBe("/community?project=p1");
+  });
+});
+
+describe("withoutStudentAddresses", () => {
+  const options = [
+    { address: "ada@gmail.com", proven: true, current: true },
+    { address: "ada@example.com", proven: true, current: false },
+    { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: false },
+  ];
+
+  it("drops student addresses and keeps a non-student preselection", () => {
+    const r = withoutStudentAddresses({ options, preselected: "ada@example.com" });
+    expect(r.options.map((o) => o.address)).toEqual(["ada@gmail.com", "ada@example.com"]);
+    expect(r.preselected).toBe("ada@example.com");
+  });
+
+  it("falls back to the current address when the preselection is a student address", () => {
+    expect(withoutStudentAddresses({ options, preselected: "ada.lovelace.22@dartmouth.edu" }).preselected).toBe("ada@gmail.com");
+  });
+
+  it("preselects nothing when the current address is the student one", () => {
+    const r = withoutStudentAddresses({
+      options: [
+        { address: "ada@example.com", proven: false, current: false },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+    });
+    expect(r.preselected).toBeNull();
   });
 });

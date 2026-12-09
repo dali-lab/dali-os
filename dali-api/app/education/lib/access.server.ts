@@ -76,7 +76,7 @@ export async function requireEnrollment(
   if (!auth.ok) throw redirectToLogin(request);
 
   // A Dartmouth-auth user who manages this offering (an external instructor, or
-  // Core signed in via CAS) works from the member shell — including the "view as
+  // Core signed in with a Dartmouth address) works from the member shell — including the "view as
   // student" preview — so resolve manager status before the portal bounce
   // instead of redirecting every Dartmouth user unconditionally.
   const isManager =

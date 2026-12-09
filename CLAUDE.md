@@ -12,7 +12,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 - **Background jobs**: in-process 60s runner (`dali-api/app/jobs/`), cross-machine dedup via a Postgres CAS lease on `ScheduledJob` rows (no Redis). Per-job toggles/intervals/settings live in Admin → Jobs.
 - **Outbound messages**: email, Slack DMs and Slack channel posts go through the outbox (`enqueueOutbound()` in `app/lib/outbound.server.ts`), drained by a job, with dedup keys built in `app/lib/outbound-keys.server.ts` (never put a credential or one-time URL in a key; keys outlive message bodies). Don't call `sendEmail` (`app/lib/gmail.ts`) or the Slack client directly from feature code.
 - **Notifications**: three channels (in-app, email/digest, Slack DM) dispatched by `notify()` per user preference, which enqueues email and Slack through the outbox — see "Background jobs & notifications" below. The desktop app layers native banners on the in-app feed: gated per event by the `desktop` sub-preference and flagged urgent via registry `timeSensitive`, resolved at feed-read time (`/api/notifications`), with `/api/notifications/stream` (SSE) for live delivery.
-- **Auth**: Google OAuth, Dartmouth CAS, all on BetterAuth (`app/lib/betterauth.server.ts`). `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions only (cookie or bearer). New auth code targets BetterAuth only.
+- **Auth**: passwordless on BetterAuth (`app/lib/betterauth.server.ts`): email code, magic link and passkeys. No Google OAuth or CAS. `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions only (cookie or bearer). New auth code targets BetterAuth only.
 - **MCP server**: `/mcp` (`app/routes/mcp.ts`), OAuth-scoped `mcp:read` / `mcp:write` / `mcp:admin`. New tools go in `app/mcp/tools/` as an `McpTool` and get spread into `REGISTRY_TOOLS` in `app/mcp/registry.ts`, the only list the route dispatches from. Tools enforce the same role checks as the web routes (reuse `app/mcp/tools/access.ts` and `app/lib/roles`), and writes need `mcp:write`. A tool only Core or Admin can use also goes in `TOOL_AUDIENCE` (`app/mcp/tool-policy.ts`) so `tools/list` hides it from other members; a write that only adds records, or that reaches other people or outside systems, goes in that file's annotation sets.
 - **Help articles**: Markdown in `dali-api/app/help/articles/` (format and writing rules in `app/help/README.md`), served at `/help/articles/<slug>` and read by Ask DALI and MCP clients through `read_help`. Each header can limit an article by audience and feature flag. A PR that changes what members can do or where they do it updates the matching article.
 - **Public API**: `/api/v1/public/*` (`app/public-api/`) serves dali.website server-to-server to a `public_site` service-account key (`requirePublicKey`) and fails closed. It returns a deliberately narrow projection; never widen it to raw models.
@@ -91,7 +91,7 @@ Automation:
 
 ## Auth & data handling
 
-- Do not log auth tokens, JWTs, OAuth codes, session cookies, or CAS tickets.
+- Do not log auth tokens, JWTs, OAuth codes, session cookies, sign-in codes, or magic links.
 - Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `WEBHOOK_SECRET_KEY`, API keys (`dali_pat_*`, `dali_sak_*`), webhook signing secrets, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
 - Don't add routes (or MCP tools) that return the full user table or bypass role checks.
 
