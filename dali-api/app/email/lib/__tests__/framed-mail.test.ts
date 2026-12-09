@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 import { renderAuthEmail, renderFramedEmail } from "~/email/lib/layout.server";
 import { bookingCodeEmail, otpEmail, signInLinkEmail, verifyEmailEmail } from "~/email/lib/auth-email";
 import { renderTemplateMail } from "~/email/lib/template-mail.server";
-import { letterBody } from "~/email/lib/template-mail";
+import { letterBody, previewLine } from "~/email/lib/template-mail";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { EMAIL_TEMPLATE_KEYS } from "~/email/lib/registry";
 import type { TemplateSlot } from "~/hiring/lib/email-variables";
@@ -111,6 +111,49 @@ describe("renderTemplateMail", () => {
     expect(isFramed(mail.html)).toBe(true);
     expect(h1(mail.html)).toBe("Welcome, Ada");
     expect(mail.html).toContain("Notification settings");
+  });
+});
+
+describe("preview line", () => {
+  const preheader = (html: string) => html.match(/<div style="display:none;[^>]*>([\s\S]*?)(?:&zwnj;|<\/div>)/)?.[1] ?? null;
+  const invite = {
+    subject: "DALI OS is open to alumni",
+    html: '<p>Hi Alex,</p>\n<p>DALI OS now has a space for alumni.</p>\n<p><a href="https://x.edu/i">Open your invite</a></p>',
+  };
+
+  it("previews a template mail with its body after the greeting, not its subject", () => {
+    expect(preheader(renderTemplateMail("alumni.invite", invite).html)).toBe(
+      "DALI OS now has a space for alumni. Open your invite",
+    );
+  });
+
+  it("leaves the rendered email the same apart from the preview line", () => {
+    const strip = (html: string) => html.replace(/<div style="display:none;[\s\S]*?<\/div>/, "");
+    const mail = renderTemplateMail("alumni.invite", invite);
+    const before = renderFramedEmail(
+      { subject: invite.subject, preheader: invite.subject, bodyHtml: letterBody(invite.html), text: "" },
+      { blocksSeed: "alumni.invite", headline: invite.subject },
+    );
+    expect(strip(mail.html)).toBe(strip(before.html));
+  });
+
+  it("drops a greeting that shares a paragraph with the first sentence", () => {
+    expect(previewLine("<p>Hi Ada,<br/>Join us as Panelist.</p>", "S")).toBe("Join us as Panelist.");
+  });
+
+  it("keeps a first line that is not a greeting", () => {
+    expect(previewLine("<p>Hello there friends and family of the lab, welcome.</p>", "S")).toBe(
+      "Hello there friends and family of the lab, welcome.",
+    );
+  });
+
+  it("caps the preview at 140 characters and escapes it", () => {
+    expect(previewLine(`<p>${"a".repeat(200)}</p>`, "S")).toHaveLength(140);
+    expect(previewLine("<p>Tom &amp; Jerry &lt;3</p>", "S")).toBe("Tom &amp; Jerry &lt;3");
+  });
+
+  it("falls back to the subject when the body has only a greeting", () => {
+    expect(previewLine("<p>Hi Ada,</p>", "Hello & welcome")).toBe("Hello &amp; welcome");
   });
 });
 

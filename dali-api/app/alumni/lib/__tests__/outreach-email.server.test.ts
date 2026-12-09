@@ -105,6 +105,12 @@ describe("sendOutreachEmail", () => {
     expect(sent.bodyText).toContain("Grace Hopper");
   });
 
+  it("previews the message after the greeting instead of repeating the subject", async () => {
+    await sendOutreachEmail(args);
+    const html = vi.mocked(enqueueOutbound).mock.calls[0]![0].bodyHtml as string;
+    expect(html).toContain("Join &lt;b&gt;us&lt;/b&gt; as Panelist. Grace Hopper&zwnj;");
+  });
+
   it("sets lastContactedAt, then moves Not asked to Asked through moveTask and logs only the subject", async () => {
     const out = await sendOutreachEmail(args);
     expect(out).toEqual({ queued: true, deduped: false, statusMoved: true });
