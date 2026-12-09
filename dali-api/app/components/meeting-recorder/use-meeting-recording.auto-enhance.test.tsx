@@ -211,6 +211,24 @@ describe("auto-enhance for the recording's owner", () => {
     expect(generations(f)).toBe(1);
   });
 
+  it("starts in another browser, with no local backup, when the server says AI is on", async () => {
+    const f = stubFetch(() => doneBody({ aiEnabled: true }));
+    await mount({
+      doc: "ae-other",
+      latestRecording: { id: "rOther", ownerName: "You", ownerIsYou: true, status: "Done", since: new Date().toISOString() },
+    });
+    expect(generations(f)).toBe(1);
+  });
+
+  it("stays manual in another browser when the server says AI is off", async () => {
+    const f = stubFetch(() => doneBody({ aiEnabled: false }));
+    await mount({
+      doc: "ae-other-off",
+      latestRecording: { id: "rOtherOff", ownerName: "You", ownerIsYou: true, status: "Done", since: new Date().toISOString() },
+    });
+    expect(generations(f)).toBe(0);
+  });
+
   it("waits for the note to load before starting", async () => {
     seedBackup("ae-wait", "rWait");
     const f = stubFetch(() => doneBody());

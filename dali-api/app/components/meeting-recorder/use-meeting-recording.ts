@@ -476,7 +476,7 @@ export function useMeetingRecording({
     claimed.current = true;
     setRecordingId(saved.id);
     setLink(saved.link || null);
-    setAiEnabled(saved.aiEnabled);
+    setAiEnabled(data.aiEnabled ?? saved.aiEnabled);
     setChannelsActive(data.channels as Channel[]);
     setRecordedSeconds(data.recordedSeconds);
     setLines(data.lines);
@@ -680,6 +680,7 @@ export function useMeetingRecording({
       if (data.enhancedAt !== undefined) setEnhancedAt(data.enhancedAt ?? null);
       if (data.enhancedBy !== undefined) setEnhancedByName(data.enhancedBy ?? null);
       if (data.reviewedAt !== undefined) setReviewedAt(data.reviewedAt ?? null);
+      if (data.aiEnabled !== undefined) setAiEnabled(data.aiEnabled);
       setProgress(data.status === "Processing" ? (data.progress ?? null) : null);
       if (data.status === "Recording") {
         setAppUnreachable(false);
@@ -737,6 +738,7 @@ export function useMeetingRecording({
       if (data.enhancedAt !== undefined) setEnhancedAt(data.enhancedAt ?? null);
       if (data.enhancedBy !== undefined) setEnhancedByName(data.enhancedBy ?? null);
       if (data.reviewedAt !== undefined) setReviewedAt(data.reviewedAt ?? null);
+      if (data.aiEnabled !== undefined) setAiEnabled(data.aiEnabled);
       setProgress(data.status === "Processing" ? (data.progress ?? null) : null);
       if (data.status === "Done") {
         setLines(data.lines);
