@@ -422,7 +422,7 @@ export default function NotificationsRoute() {
   const feed = splitFeed(tasks, notifications, projectTasks);
   const counts = feedTabCounts(
     feed,
-    unloadedCounts(openMore.items, projectMore.items, {
+    unloadedCounts(openMore.items, data.notifications, projectMore.items, {
       generalTasks: data.generalTaskTotal,
       projectTasks: data.projectTotal,
     }),

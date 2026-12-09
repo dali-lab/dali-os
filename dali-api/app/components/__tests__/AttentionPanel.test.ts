@@ -211,7 +211,7 @@ describe("attentionTotal", () => {
   it("equals the sum of the tab counts", () => {
     const tasks = [task("a"), pingFor("w1"), pingFor("gone")];
     const totals = { generalTasks: 40, projectTasks: 3 };
-    const counts = feedTabCounts(splitFeed(tasks, [], [project("w1")]), unloadedCounts(tasks, [project("w1")], totals));
+    const counts = feedTabCounts(splitFeed(tasks, [], [project("w1")]), unloadedCounts(tasks, [], [project("w1")], totals));
     expect(attentionTotal(tasks, [], [project("w1")], totals)).toBe(counts.work + counts.admin);
   });
 });
@@ -240,19 +240,37 @@ describe("unloadedCounts", () => {
   it("puts unloaded General tasks on General, not the task pings past the page", () => {
     // 77 open tasks, 50 loaded (2 of them General); 10 General in all.
     const loaded = [
-      { eventType: "meeting.invite" },
-      { eventType: "pagedoc.mention" },
-      ...Array.from({ length: 48 }, () => ({ eventType: "task.assigned" })),
+      { id: "g1", eventType: "meeting.invite" },
+      { id: "g2", eventType: "pagedoc.mention" },
+      ...Array.from({ length: 48 }, (_, i) => ({ id: `p${i}`, eventType: "task.assigned" })),
     ];
-    expect(unloadedCounts(loaded, [], { generalTasks: 10 })).toEqual({ work: 0, admin: 8 });
+    expect(unloadedCounts(loaded, [], [], { generalTasks: 10 })).toEqual({ work: 0, admin: 8 });
   });
 
   it("adds unloaded project tasks to Project work", () => {
-    expect(unloadedCounts([], [work("w1")], { projectTasks: 6 })).toEqual({ work: 5, admin: 0 });
+    expect(unloadedCounts([], [], [work("w1")], { projectTasks: 6 })).toEqual({ work: 5, admin: 0 });
   });
 
   it("is zero without server totals", () => {
-    expect(unloadedCounts([{ eventType: "meeting.invite" }], [work("w1")])).toEqual({ work: 0, admin: 0 });
+    expect(unloadedCounts([{ id: "g1", eventType: "meeting.invite" }], [], [work("w1")])).toEqual({ work: 0, admin: 0 });
+  });
+
+  it("does not re-count an unread General notification already loaded in the feed", () => {
+    // 3 open General rows in all; one is a loaded task card, one is loaded via
+    // the notification feed (past the tasks page). Only the third is unloaded.
+    const tasks = [{ id: "t1", eventType: "meeting.invite" }];
+    const loadedExtra = notif({ id: "n-extra", eventType: "document.shared_with_you" });
+    expect(unloadedCounts(tasks, [loadedExtra], [], { generalTasks: 3 })).toEqual({ work: 0, admin: 1 });
+  });
+
+  it("still counts the remainder against read and Tasks-area feed rows", () => {
+    const tasks = [{ id: "t1", eventType: "meeting.invite" }];
+    const readExtra = notif({ id: "n-read", readAt: "2026-09-12T13:00:00.000Z" });
+    const workExtra = notif({ id: "n-work", eventType: "task.comment" });
+    const duplicate = notif({ id: "t1" });
+    expect(
+      unloadedCounts(tasks, [readExtra, workExtra, duplicate], [], { generalTasks: 3 }),
+    ).toEqual({ work: 0, admin: 2 });
   });
 });
 
