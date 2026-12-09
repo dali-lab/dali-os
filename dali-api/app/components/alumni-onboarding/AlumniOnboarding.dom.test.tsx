@@ -57,6 +57,7 @@ const data: OnboardingView = {
       { address: "ada@example.com", proven: false, current: false },
     ],
     preselected: "ada@dali.dartmouth.edu",
+    pending: null,
   },
 };
 
@@ -168,6 +169,14 @@ describe("contact email step", () => {
     expect(container.textContent).toContain("A 6-digit code went to ada@example.com");
     await typeCode("123456");
     expect(posts[1]).toEqual({ intent: "confirm-contact-email", address: "ada@example.com", code: "123456" });
+    expect(container.textContent).toContain("Check your details");
+  });
+
+  it("opens on the code screen when a code is still waiting, after a reload", async () => {
+    mount({ ...data, contactEmail: { ...data.contactEmail, pending: "ada@example.com" } }, { ok: true, status: "switched" });
+    expect(container.textContent).toContain("A 6-digit code went to ada@example.com");
+    await typeCode("123456");
+    expect(posts[0]).toEqual({ intent: "confirm-contact-email", address: "ada@example.com", code: "123456" });
     expect(container.textContent).toContain("Check your details");
   });
 

@@ -210,6 +210,7 @@ export type QuestionContext = {
   fullName?: string | null;
   emails?: string[];
   emailOptions?: { address: string; current: boolean }[];
+  pendingEmailCode?: string | null;
   historyLines?: string[];
   record?: Partial<Record<QuestFieldKey, string>>;
   placeOnRecord?: boolean;

@@ -8,10 +8,10 @@ import { getAppEnv } from "./app-env";
 export const LOGIN_NEXT_COOKIE = "__dali_login_next";
 const LOGIN_NEXT_MAX_AGE = 600; // 10 minutes — matches oauth state cookie TTL
 
-/** Same-origin relative paths only — blocks open redirects. */
+// Browsers read "/\host" as "//host", and drop tabs and newlines before parsing.
 export function isSafeLoginNext(next: string | null | undefined): next is string {
-  if (!next) return false;
-  return next.startsWith("/") && !next.startsWith("//");
+  if (!next || next[0] !== "/" || next[1] === "/" || next[1] === "\\") return false;
+  return !/[\u0000-\u001f\u007f]/.test(next);
 }
 
 export function pickSafeLoginNext(

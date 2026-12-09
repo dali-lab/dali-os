@@ -4,6 +4,7 @@ import { gunzipSync } from "node:zlib";
 import {
   buildIndex,
   cityById,
+  matchFreeText,
   searchIndex,
   type CityHit,
   type CityIndex,
@@ -47,4 +48,8 @@ export function searchCities(
 
 export function getCity(geonameId: number) {
   return cityById(cityIndex(), geonameId);
+}
+
+export function matchCityText(text: string): CityRow | null {
+  return matchFreeText(cityIndex(), text);
 }

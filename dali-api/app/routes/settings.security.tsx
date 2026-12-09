@@ -20,7 +20,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }]
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
-  if (!auth.ok) return { contactEmail: { options: [], preselected: null } };
+  if (!auth.ok) return { contactEmail: { options: [], preselected: null, pending: null } };
   return { contactEmail: await listContactEmailOptions(auth.user.sub) };
 }
 

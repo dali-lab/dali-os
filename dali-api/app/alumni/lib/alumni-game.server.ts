@@ -1,4 +1,3 @@
-import { createWorkExperience } from "~/members/lib/work-experience-writes.server";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
@@ -207,13 +206,6 @@ export async function setPreferredEmail(userId: string, email: string, request?:
   return status === "code_sent" ? "code_sent" : "saved";
 }
 
-export async function addQuestWorkExperience(
-  userId: string,
-  company: string,
-  position: string,
-) {
-  await createWorkExperience({ userId, data: { company, position, startDate: null, endDate: null } });
-}
 
 export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: EventTx) {
   await withEventsTx(tx, async (db) => {

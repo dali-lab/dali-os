@@ -1,4 +1,5 @@
 import { titleCase } from "~/lib/title-case";
+import { isSafeLoginNext } from "~/lib/login-next";
 import { AUTH_TILES, type AuthTile } from "~/components/auth/auth-tiles";
 import { LEGACY_DOMAIN_ID } from "~/lib/prisma-shapes";
 
@@ -47,7 +48,7 @@ export function screenForStep(step: OnboardingStep | null): OnboardingScreen {
 }
 
 export function onboardingExitPath(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
+  return isSafeLoginNext(next) ? next : "/";
 }
 
 export function withNext(path: string, next: string | null | undefined): string {

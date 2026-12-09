@@ -32,7 +32,7 @@ export function ContactEmailPicker({
     start && data.options.some((o) => o.address === start) ? start : data.options.length > 0 ? "" : OTHER,
   );
   const [other, setOther] = useState("");
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<string | null>(data.pending ?? null);
   const [dismissed, setDismissed] = useState<unknown>(null);
   const [codeTry, setCodeTry] = useState(0);
   const handled = useRef<unknown>(null);
