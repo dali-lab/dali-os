@@ -15,6 +15,7 @@ import type { Route } from "./+types/education.compliance";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
+import { resolvePhotoUrl } from "~/lib/photo";
 import {
   ceOfferingsForTerm,
   complianceForTerm,
@@ -60,7 +61,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!(await isCore(auth.user.sub))) return redirect("/education");
 
   const url = new URL(request.url);
-  const { terms, selected, termId } = await resolveTermFilter(request);
+  const { terms, selected, termId } = await resolveTermFilter(request, { default: "started" });
   const effectiveTermId = termId ?? terms[0]?.id ?? null;
   const [all, offerings] = effectiveTermId
     ? await Promise.all([complianceForTerm(effectiveTermId), ceOfferingsForTerm(effectiveTermId)])
@@ -72,12 +73,17 @@ export async function loader({ request }: Route.LoaderArgs) {
     : all;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.min(pageCount, Math.max(1, Number(url.searchParams.get("page")) || 1));
-  const rows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const find = (param: string) => {
+  const withPhoto = async (r: (typeof all)[number]) => ({ ...r, photoUrl: await resolvePhotoUrl(r.photoUrl) });
+  const find = async (param: string) => {
     const id = url.searchParams.get(param);
-    return id ? (all.find((r) => r.userId === id) ?? null) : null;
+    const row = id ? all.find((r) => r.userId === id) : undefined;
+    return row ? withPhoto(row) : null;
   };
+  const [rows, editing, viewing] = await Promise.all([
+    Promise.all(filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(withPhoto)),
+    find("member"),
+    find("view"),
+  ]);
 
   return {
     terms,
@@ -94,8 +100,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     needSession: all.filter((r) => r.state === "credit_due").length,
     needReflection: all.filter((r) => r.state === "reflection_due").length,
     offerings,
-    editing: find("member"),
-    viewing: find("view"),
+    editing,
+    viewing,
   };
 }
 
