@@ -112,6 +112,27 @@ async function click(label: string) {
 const radio = (label: string) =>
   [...container.querySelectorAll('input[type="radio"]')].find((r) => r.closest("label")?.textContent?.includes(label)) as HTMLInputElement;
 
+async function settle() {
+  for (let i = 0; i < 3; i++) {
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  }
+}
+
+async function typeCode(code: string) {
+  const first = container.querySelector('input[autocomplete="one-time-code"]') as HTMLInputElement;
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  await act(async () => {
+    setter.call(first, code);
+    first.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await settle();
+}
+
+const codeDigits = () =>
+  ([...container.querySelectorAll('input[inputmode="numeric"]')] as HTMLInputElement[]).map((b) => b.value).join("");
+
 async function toDetails() {
   await click("Continue");
 }
@@ -136,14 +157,52 @@ describe("contact email step", () => {
   });
 
   it("asks for the code when the chosen address is not confirmed yet, then moves on once it is entered", async () => {
-    mount(data, { ok: true, status: "code_sent", address: "ada@example.com" });
+    mount(data, (f: Record<string, string>) =>
+      f.intent === "choose-contact-email" ? { ok: true, status: "code_sent", address: "ada@example.com" } : { ok: true, status: "switched" },
+    );
     await act(async () => {
       radio("ada@example.com").click();
     });
     await click("Continue");
     expect(posts[0]).toEqual({ intent: "choose-contact-email", address: "ada@example.com" });
     expect(container.textContent).toContain("A 6-digit code went to ada@example.com");
-    expect(container.querySelectorAll('input[inputmode="numeric"], input[autocomplete="one-time-code"]').length).toBeGreaterThan(0);
+    await typeCode("123456");
+    expect(posts[1]).toEqual({ intent: "confirm-contact-email", address: "ada@example.com", code: "123456" });
+    expect(container.textContent).toContain("Check your details");
+  });
+
+  it("clears the code boxes after every wrong code, not just the first", async () => {
+    mount(data, (f: Record<string, string>) =>
+      f.intent === "choose-contact-email"
+        ? { ok: true, status: "code_sent", address: "ada@example.com" }
+        : { error: "That code didn't match. Check it and try again." },
+    );
+    await act(async () => {
+      radio("ada@example.com").click();
+    });
+    await click("Continue");
+    await typeCode("111111");
+    expect(codeDigits()).toBe("");
+    await typeCode("222222");
+    expect(posts).toHaveLength(3);
+    expect(codeDigits()).toBe("");
+    expect(container.textContent).toContain("That code didn't match.");
+  });
+
+  it("drops a code error when going back to pick a different email", async () => {
+    mount(data, (f: Record<string, string>) =>
+      f.intent === "choose-contact-email"
+        ? { ok: true, status: "code_sent", address: "ada@example.com" }
+        : { error: "That code didn't match. Check it and try again." },
+    );
+    await act(async () => {
+      radio("ada@example.com").click();
+    });
+    await click("Continue");
+    await typeCode("111111");
+    await click("Use a different email");
+    expect(radio("ada@example.com")).toBeTruthy();
+    expect(container.textContent).not.toContain("didn't match");
   });
 
   it("stays here and shows the error when the address is refused", async () => {

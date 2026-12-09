@@ -14,11 +14,16 @@ export function isStudentAddress(address: string): boolean {
   return address.trim().toLowerCase().endsWith("@dartmouth.edu");
 }
 
-export function withoutStudentAddresses<T extends { options: { address: string }[]; preselected: string | null }>(
+export function withoutStudentAddresses<
+  T extends { options: { address: string; current?: boolean }[]; preselected: string | null },
+>(
   data: T,
 ): T {
   const options = data.options.filter((o) => !isStudentAddress(o.address));
-  const preselected = data.preselected && !isStudentAddress(data.preselected) ? data.preselected : null;
+  const preselected =
+    data.preselected && !isStudentAddress(data.preselected)
+      ? data.preselected
+      : (options.find((o) => o.current)?.address ?? null);
   return { ...data, options, preselected };
 }
 

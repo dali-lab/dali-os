@@ -33,16 +33,19 @@ export function ContactEmailPicker({
   );
   const [other, setOther] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<unknown>(null);
+  const [codeTry, setCodeTry] = useState(0);
   const handled = useRef<unknown>(null);
   const busy = fetcher.state !== "idle";
   const address = selected === OTHER ? other : selected;
   const reply = fetcher.data;
-  const error = reply && "error" in reply ? reply.error : null;
+  const error = reply && reply !== dismissed && "error" in reply ? reply.error : null;
 
   useEffect(() => {
-    if (busy || !reply || reply === handled.current || !("ok" in reply)) return;
+    if (busy || !reply || reply === handled.current) return;
     handled.current = reply;
-    if (reply.status === "code_sent") setPending(reply.address);
+    if ("error" in reply) setCodeTry((n) => n + 1);
+    else if (reply.status === "code_sent") setPending(reply.address);
     else onDone();
   }, [busy, reply, onDone]);
 
@@ -60,7 +63,7 @@ export function ContactEmailPicker({
             {error}
           </p>
         ) : null}
-        <fetcher.Form method="post" key={error ?? "code"}>
+        <fetcher.Form method="post" key={codeTry}>
           <input type="hidden" name="intent" value="confirm-contact-email" />
           <input type="hidden" name="address" value={pending} />
           <CodeInput name="code" autoFocus submitOnComplete invalid={Boolean(error)} disabled={busy} />
@@ -70,7 +73,7 @@ export function ContactEmailPicker({
             variant="ghost"
             disabled={busy}
             onClick={() => {
-              handled.current = reply;
+              setDismissed(reply);
               setPending(null);
             }}
           >

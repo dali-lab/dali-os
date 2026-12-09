@@ -75,8 +75,7 @@ export function clearLoginNextCookie(headers: Headers): void {
 }
 
 /**
- * Read a safe next from the cookie and clear it. Use on final auth landings
- * (not when chaining Google → CAS link — leave the cookie for the final hop).
+ * Read a safe next from the cookie and clear it. Use on final auth landings.
  */
 export function consumeLoginNext(
   request: Request,
