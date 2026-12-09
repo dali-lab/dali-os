@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
-import { relativeTime } from "~/projects/components/detail/constants";
+import { relativeTime } from "~/lib/relative-time";
 import { CALENDAR_CONNECT_URL } from "~/calendar/lib/sync-error";
 import { updatedFromGoogleText } from "~/calendar/lib/google-sync-copy";
 import type { GoogleSyncState } from "~/calendar/lib/google-sync-state.server";
