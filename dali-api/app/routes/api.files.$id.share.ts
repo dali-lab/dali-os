@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.files.$id.share";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { listFileShares } from "~/lib/file-sharing.server";
 import { errorResponse } from "~/lib/http-error.server";
@@ -21,7 +21,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const me = gate.auth.user.sub;
   const fileId = params.id;

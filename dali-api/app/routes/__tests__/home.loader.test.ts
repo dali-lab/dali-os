@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findMany: vi.fn(async () => []) } } }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(async () => null),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
-vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn(async () => ({ isAlumni: true })) }));
+vi.mock("~/lib/read-only-roles.server", () => ({ readOnlyRoles: vi.fn(async () => ({ hasAlumniView: true })) }));
 vi.mock("~/lib/shell-user.server", () => ({
   loadShellUser: vi.fn(async () => ({ timeZone: "America/New_York", birthday: null, alumniOnboardedAt: null, alumniOnboardingStep: null })),
 }));
@@ -60,7 +60,7 @@ describe("home loader", () => {
     expect(on).toMatchObject({
       timeline: { events: [{ id: "e1" }], term: { term: "26F", startLabel: "Sep 14", projects: { count: 4 } } },
     });
-    vi.mocked(readOnlyRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValueOnce({ hasAlumniView: false } as never);
     const off = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     vi.mocked(currentTermStrict).mockResolvedValue(null);
     expect(off).toMatchObject({ timeline: null });
@@ -92,7 +92,7 @@ describe("home loader", () => {
   });
 
   it("never shows the Baker tower home to members", async () => {
-    vi.mocked(readOnlyRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValueOnce({ hasAlumniView: false } as never);
     const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     expect(res).toMatchObject({ alumniHome: false });
   });
@@ -163,7 +163,7 @@ describe("home loader alumni profile", () => {
 
   beforeEach(() => {
     vi.mocked(loadLabProgress).mockClear();
-    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: true } as never);
     shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: null });
   });
 
@@ -197,7 +197,7 @@ describe("home loader alumni profile", () => {
   });
 
   it("is null for someone who is not an alum", async () => {
-    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: false } as never);
     shellUser({ alumniOnboardedAt: null, alumniOnboardingStep: null });
     expect(await run()).toMatchObject({ alumniProfile: null });
   });

@@ -11,7 +11,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
@@ -53,7 +53,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { moveFile } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -105,7 +105,7 @@ beforeEach(() => {
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
   vi.mocked(loadAncestorChain).mockResolvedValue([]);

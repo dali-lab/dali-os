@@ -6678,7 +6678,7 @@ model FeatureFlag {
   enabled  Boolean  @default(false)
   // When enabled: on for all users.
   everyone Boolean  @default(false)
-  // Role keys from getUserRoles() (app/lib/roles.ts), e.g. "isCore","isAdmin".
+  // Role keys from getUserRoles() (app/lib/roles.ts), e.g. "isCore","hasAlumniView".
   // A user matches if they hold any listed role. Constrained to ROLE_TARGETS
   // at write time by the admin action.
   roles    String[] @default([])
@@ -8718,7 +8718,7 @@ model Banner {
   ctaUrl      String          @default("")
   tone        BannerTone      @default(Accent)
   everyone    Boolean         @default(false)
-  // UserRoles keys (isLabMember, isCore, ...).
+  // UserRoles keys (isCurrentMember, isCore, ...).
   roles       String[]        @default([])
   groupIds    String[]        @default([])
   trigger     BannerTrigger   @default(AppOpen)

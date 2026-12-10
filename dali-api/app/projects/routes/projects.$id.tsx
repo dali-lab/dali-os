@@ -11,7 +11,7 @@ import { cn } from "~/lib/cn";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import type { Route } from "./+types/projects.$id";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -101,7 +101,7 @@ export function shouldRevalidate({
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const core = await isCore(auth.user.sub, request);

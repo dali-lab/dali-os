@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
 vi.mock("~/lib/pageAccess.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/pageAccess.server")>()),
@@ -16,7 +16,7 @@ vi.mock("~/lib/user-pages.server", async (importOriginal) => ({
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import {
   favoriteHrefs,
@@ -37,7 +37,7 @@ const post = (url: string, body: unknown) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true } as any);
   vi.mocked(favoriteHrefs).mockResolvedValue(new Set());
 });
@@ -126,7 +126,7 @@ describe("POST /api/favorites/reorder", () => {
   });
 
   it("returns the auth response when the session is missing", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 401 }),
     } as any);

@@ -1,7 +1,7 @@
 import { memberActor } from "~/lib/events/emit.server";
 import { Navigate, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
@@ -29,7 +29,7 @@ const DEFAULT_STALE_DAYS = 14;
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const [settings, cycleTermIds, applicationFormBinding, surveyFormBinding, selectableForms] =

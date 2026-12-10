@@ -10,14 +10,14 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), getUserRoles: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({
@@ -130,7 +130,7 @@ function call(url = "http://localhost/hiring/onboarding") {
 }
 
 const CORE_ROLES = {
-  isLabMemberOrAlum: true,
+  isLabMember: true,
   isCore: true,
   isAdmin: false,
   isDomainLead: false,

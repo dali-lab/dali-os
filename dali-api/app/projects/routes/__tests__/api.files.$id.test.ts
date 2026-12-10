@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  requireMemberSession: vi.fn(),
-  isNonMember: vi.fn(),
+  requireLabMemberSession: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -20,7 +20,7 @@ vi.mock("~/lib/collabAuth.server", () => ({ hydrateAuthors: vi.fn().mockResolved
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("../../lib/file-notifications.server", () => ({ notifyFileNewVersion: vi.fn() }));
 
-import { requireAuth, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { loader } from "~/projects/routes/api.files.$id";
@@ -39,7 +39,7 @@ function get() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null);
   vi.mocked(canViewFile).mockResolvedValue(true);
   mockPrisma.projectFile.findUnique.mockResolvedValue({
@@ -64,7 +64,7 @@ describe("GET /api/files/:id", () => {
   });
 
   it("404s a non-member session before touching the file", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     const res = await get();
     expect(res.status).toBe(404);
     expect(mockPrisma.projectFile.findUnique).not.toHaveBeenCalled();

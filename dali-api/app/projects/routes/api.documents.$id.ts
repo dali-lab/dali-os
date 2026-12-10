@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.documents.$id";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
-import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
+import { requireProjectEditAccess, requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { errorResponse } from "~/lib/http-error.server";
 import { notebookErrorResponse } from "~/calendar/lib/notebooks.server";
@@ -48,7 +48,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   let auth: AuthSuccess;
   if (page.workspaceType !== "Project") {
-    const gate = await requireMemberSession(request);
+    const gate = await requireLabMemberSession(request);
     if (!gate.ok) return withCors(request, gate.response);
     auth = gate.auth;
     const allowed = request.method === "DELETE" || (await canEditPageMetadata(auth.user.sub, page, request));

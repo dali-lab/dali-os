@@ -250,7 +250,7 @@ describe("questProgress", () => {
 
   it("marks an alum onboarded once every question is answered", async () => {
     done();
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
     expect((await questProgress("u1")).percent).toBe(100);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: { id: "u1", alumniOnboardedAt: null },
@@ -260,7 +260,7 @@ describe("questProgress", () => {
 
   it("never marks a Core member, admin or student onboarded at 100%", async () => {
     done();
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     await questProgress("u1");
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();

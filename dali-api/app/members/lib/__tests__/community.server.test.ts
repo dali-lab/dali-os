@@ -54,7 +54,7 @@ const assignment = (projectId: string, name: string, code: string, sortKey: numb
 
 beforeEach(() => {
   vi.resetAllMocks();
-  roles.mockResolvedValue({ isAlumni: true, isAdmin: false });
+  roles.mockResolvedValue({ hasAlumniView: true, isAdmin: false });
   db.user.findUnique.mockResolvedValue({
     firstName: "Vi",
     lastName: "Viewer",
@@ -180,7 +180,7 @@ describe("loadCommunityPeople", () => {
     expect(viewer).toEqual({
       id: "viewer",
       name: "Vi Viewer",
-      isAlumni: true,
+      isAlum: true,
       canHost: true,
       hasLocation: true,
       classYear: 2020,
@@ -191,18 +191,18 @@ describe("loadCommunityPeople", () => {
   });
 
   it("does not let a current student host", async () => {
-    roles.mockResolvedValue({ isAlumni: false, isAdmin: false });
+    roles.mockResolvedValue({ hasAlumniView: false, isAdmin: false });
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", projectAssignments: [], currentLocationLat: null, currentLocationLng: null });
     db.user.findMany.mockResolvedValue([]);
     const { viewer } = await loadCommunityPeople("viewer", NOW);
-    expect(viewer).toMatchObject({ isAlumni: false, canHost: false, lat: 43.7044, lng: -72.2887 });
+    expect(viewer).toMatchObject({ isAlum: false, canHost: false, lat: 43.7044, lng: -72.2887 });
   });
 });
 
 const viewerData = (over: Partial<CommunityViewerData> = {}): CommunityViewerData => ({
   id: "viewer",
   name: "Vi",
-  isAlumni: true,
+  isAlum: true,
   canHost: true,
   hasLocation: true,
   classYear: 2020,
@@ -244,7 +244,7 @@ describe("loadCommunityEvents", () => {
   });
 
   it("shows students only the events open to students", async () => {
-    await loadCommunityEvents(viewerData({ isAlumni: false }), false, NOW);
+    await loadCommunityEvents(viewerData({ isAlum: false }), false, NOW);
     expect(db.communityEvent.findMany.mock.calls[0][0].where).toEqual({
       cancelledAt: null,
       endsAt: { gte: NOW },
@@ -327,7 +327,7 @@ describe("loadCommunityEvents", () => {
 
 describe("loadCommunity", () => {
   it("passes admin status through so admins can manage events", async () => {
-    roles.mockResolvedValue({ isAlumni: false, isAdmin: true });
+    roles.mockResolvedValue({ hasAlumniView: false, isAdmin: true });
     db.user.findMany.mockResolvedValue([]);
     db.communityEvent.findMany.mockResolvedValue([eventRow()]);
     const data = await loadCommunity("viewer", NOW);

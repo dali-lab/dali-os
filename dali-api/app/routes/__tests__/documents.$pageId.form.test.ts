@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn() } } })
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectPartnerToPortal: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -14,7 +14,7 @@ vi.mock("~/lib/pageAccess.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { loader } from "../documents.$pageId";
 
@@ -24,7 +24,7 @@ const call = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as any);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as any);
   (prisma as any).page.findUnique.mockResolvedValue({ id: "f1", kind: "Form", archivedAt: null, meetingNoteId: null });

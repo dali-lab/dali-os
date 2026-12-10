@@ -5,7 +5,7 @@ vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructo
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "~/lib/project-access.server";
-import { getUserRoles, isAdmin, isCore, isLabMember, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getUserRoles, isAdmin, isCore, isCurrentMember, isLabMember, isProjectMember } from "~/lib/roles";
 
 type Fn = ReturnType<typeof vi.fn>;
 const db = prisma as unknown as {
@@ -46,30 +46,30 @@ beforeEach(() => {
 describe("service users and the member checks", () => {
   it.each([["member_read"], ["project"]])("%s reads as a lab member and a member-or-alum", async (policy) => {
     account(policy);
+    expect(await isCurrentMember("svc1")).toBe(true);
     expect(await isLabMember("svc1")).toBe(true);
-    expect(await isLabMemberOrAlum("svc1")).toBe(true);
   });
 
   it("public_site is neither", async () => {
     account("public_site");
+    expect(await isCurrentMember("svc1")).toBe(false);
     expect(await isLabMember("svc1")).toBe(false);
-    expect(await isLabMemberOrAlum("svc1")).toBe(false);
   });
 
   it("a turned-off account is neither", async () => {
     account("member_read", { disabledAt: new Date() });
+    expect(await isCurrentMember("svc1")).toBe(false);
     expect(await isLabMember("svc1")).toBe(false);
-    expect(await isLabMemberOrAlum("svc1")).toBe(false);
   });
 
   it("a user with no member row and no service account is neither", async () => {
+    expect(await isCurrentMember("u9")).toBe(false);
     expect(await isLabMember("u9")).toBe(false);
-    expect(await isLabMemberOrAlum("u9")).toBe(false);
   });
 
   it("does not look up service accounts for a real member", async () => {
     db.dALIMember.findUnique.mockResolvedValue({ id: "m1" });
-    expect(await isLabMemberOrAlum("u1")).toBe(true);
+    expect(await isLabMember("u1")).toBe(true);
     expect(db.serviceAccount.findUnique).not.toHaveBeenCalled();
   });
 
@@ -114,13 +114,13 @@ describe("service users and project access", () => {
 describe("getUserRoles for a service user", () => {
   it("reads as a member for member_read and project, and carries no other role", async () => {
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", serviceAccount: { policy: "project", disabledAt: null } });
-    expect(await getUserRoles("svc1")).toMatchObject({ isLabMember: true, isLabMemberOrAlum: true, isAlumni: false, isInterviewer: false });
+    expect(await getUserRoles("svc1")).toMatchObject({ isCurrentMember: true, isLabMember: true, hasAlumniView: false, isInterviewer: false });
   });
 
   it("reads as nothing for public_site and for a turned-off account", async () => {
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", serviceAccount: { policy: "public_site", disabledAt: null } });
-    expect(await getUserRoles("svc1")).toMatchObject({ isLabMember: false, isLabMemberOrAlum: false });
+    expect(await getUserRoles("svc1")).toMatchObject({ isCurrentMember: false, isLabMember: false });
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Active", serviceAccount: { policy: "member_read", disabledAt: new Date() } });
-    expect(await getUserRoles("svc2")).toMatchObject({ isLabMember: false, isLabMemberOrAlum: false });
+    expect(await getUserRoles("svc2")).toMatchObject({ isCurrentMember: false, isLabMember: false });
   });
 });

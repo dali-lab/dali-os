@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.move-destinations";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { withCors, handlePreflight } from "~/lib/cors";
@@ -19,7 +19,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
   const core = await isCore(userId, request);

@@ -135,13 +135,13 @@ describe("expenseTabs", () => {
 });
 
 describe("expenseAccessDenial", () => {
-  const base = { isLabMemberOrAlum: true, isAlumni: false, readOnlyImpersonation: false };
+  const base = { isLabMember: true, hasAlumniView: false, readOnlyImpersonation: false };
   it("allows a current member", () => {
     expect(expenseAccessDenial(base)).toBeNull();
   });
   it("denies non-members, alumni and read-only impersonation", () => {
-    expect(expenseAccessDenial({ ...base, isLabMemberOrAlum: false })).toBe("non_member");
-    expect(expenseAccessDenial({ ...base, isAlumni: true })).toBe("alumni");
+    expect(expenseAccessDenial({ ...base, isLabMember: false })).toBe("non_member");
+    expect(expenseAccessDenial({ ...base, hasAlumniView: true })).toBe("alumni");
     expect(expenseAccessDenial({ ...base, readOnlyImpersonation: true })).toBe("impersonated_write");
   });
 });

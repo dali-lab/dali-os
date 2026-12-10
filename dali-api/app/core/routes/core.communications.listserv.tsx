@@ -3,7 +3,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
+import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { coreHandle } from "~/core/coreNav";
 import { requireCommsViewer } from "~/core/lib/communications.server";
 import { ListservDraftSchema, labToday } from "~/core/lib/listserv";
@@ -41,7 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Only an admin picks the lead, so only an admin needs the roster.
   const candidates = isAdmin
     ? await prisma.user.findMany({
-        where: { daliMember: { isNot: null }, membershipStatus: "Active" },
+        where: ACTIVE_LAB_MEMBER_WHERE,
         orderBy: MEMBER_LIST_ORDER_BY,
         select: { id: true, firstName: true, lastName: true },
       })

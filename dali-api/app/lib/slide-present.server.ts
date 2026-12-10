@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { slidesLiveEnabled } from "~/lib/slide-live.server";
@@ -10,7 +10,7 @@ import { deckUrl } from "~/components/slides/live/urls";
 async function requireMember(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  if (await isNonMember(auth, request)) throw redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) throw partnerRedirect;
   return auth.user;

@@ -106,7 +106,7 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   if (wanted.has("isInterviewer")) {
     add(await prisma.cycleInterviewer.findMany({ select: { userId: true } }));
   }
-  if (wanted.has("isAlumni")) {
+  if (wanted.has("hasAlumniView")) {
     const rows = await prisma.user.findMany({
       where: { membershipStatus: "Alumni" },
       select: { id: true },

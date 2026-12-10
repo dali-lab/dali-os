@@ -5,7 +5,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/ai.server", () => ({
   isAiEnabled: vi.fn(() => false),
   generateShortText: vi.fn(),
@@ -13,7 +13,7 @@ vi.mock("~/lib/ai.server", () => ({
 }));
 vi.mock("~/lib/ai-quota.server", () => ({ claimAiQuota: vi.fn() }));
 vi.mock("~/members/lib/contact-email.server", () => ({ chooseContactEmail: vi.fn(), confirmContactEmail: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ hasAlumniView: true })) }));
 vi.mock("~/members/lib/legacy-roles.server", () => ({
   listLegacyProjects: vi.fn(),
   listRoleOptions: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock("~/members/lib/profile-update.server", async () => {
 });
 
 import { mockedPrisma } from "~/test-utils/prisma";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { isAiEnabled, generateShortText } from "~/lib/ai.server";
 import { claimAiQuota } from "~/lib/ai-quota.server";
@@ -149,7 +149,7 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.user.updateMany.mockResolvedValue({ count: 1 } as never);
   vi.mocked(isAiEnabled).mockReturnValue(false);
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1", firstName: "Ada" } },
   } as never);
@@ -169,7 +169,7 @@ beforeEach(() => {
 
 describe("POST /api/alumni-game/quest", () => {
   it("rejects a caller without a member session", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);
@@ -178,7 +178,7 @@ describe("POST /api/alumni-game/quest", () => {
   });
 
   it("gives a Core member, admin or student no quest at all", async () => {
-    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ hasAlumniView: false } as never);
     const res = await post({ intent: "accept" });
     expect(res.status).toBe(403);
     expect(db.pixelAvatar.updateMany).not.toHaveBeenCalled();

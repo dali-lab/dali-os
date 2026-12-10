@@ -9,7 +9,7 @@ vi.mock("~/mcp/registry", () => {
   return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
 });
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isCurrentMember: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/comment-events.server", () => ({ publishCommentChange: vi.fn() }));
 vi.mock("~/lib/reactions.server", () => ({ addReaction: vi.fn().mockResolvedValue(null), commentReactionStore: vi.fn(() => ({ remove: vi.fn() })) }));

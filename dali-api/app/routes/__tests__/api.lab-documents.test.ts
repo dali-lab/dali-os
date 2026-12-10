@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
 vi.mock("~/drive/lib/drive-items.server", () => ({
   createItem: vi.fn(),
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { createItem } from "~/drive/lib/drive-items.server";
 import { action } from "../api.lab-documents";
 
@@ -23,7 +23,7 @@ const post = (body: unknown, method = "POST") =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   vi.mocked(createItem).mockResolvedValue({ ok: true, id: "new", title: "Plans" });
 });
 
@@ -60,9 +60,9 @@ describe("POST /api/lab-documents", () => {
 
   it("rejects other methods, a signed-out caller and a blank title without creating anything", async () => {
     expect((await post({}, "GET")).status).toBe(405);
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 401 }) } as any);
     expect((await post({ title: "Plans" })).status).toBe(401);
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
     expect((await post({ title: "  " })).status).toBe(400);
     expect(createItem).not.toHaveBeenCalled();
   });

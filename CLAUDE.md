@@ -95,6 +95,19 @@ Automation:
 - Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `WEBHOOK_SECRET_KEY`, API keys (`dali_pat_*`, `dali_sak_*`), webhook signing secrets, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
 - Don't add routes (or MCP tools) that return the full user table or bypass role checks.
 
+## Membership terms
+
+Name helpers, fields and copy by these terms (`app/lib/roles.ts`):
+
+| Term | Means | Check |
+|---|---|---|
+| Lab member | Has a `DALIMember` row: current or alum. Who reaches the member app. | `isLabMember`, `isLabMemberSession(auth, request)`, `redirectToPortalUnlessLabMember`, `requireLabMemberSession` |
+| Current member | A lab member outside the alumni view: Active, or an alum who is Core or Admin | `isCurrentMember`, `guardCurrentMemberFeature` |
+| Alum | Stored `membershipStatus` is Alumni | `isAlum` fields; `membershipStatus: "Alumni"` in queries |
+| Alumni view | An alum who isn't Core or Admin: the smaller app (one sidebar area, alumni home) | `hasAlumniView` |
+
+For lab members, `isCurrentMember` is always `!hasAlumniView`. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for lists and audiences. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration.
+
 ## External API consumers
 
 Some routes serve clients you can't hot-fix. Changes to them must be additive (new fields and routes are fine; never rename, remove or change the shape of existing ones), and the PR description must say which client is affected:

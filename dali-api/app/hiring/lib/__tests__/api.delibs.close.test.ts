@@ -9,22 +9,23 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
+import { isLabMemberSession, requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
 import { isCore, isDomainLead } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, emitMany } from "~/lib/events/emit.server";
@@ -243,7 +244,7 @@ describe("POST /api/hiring/delibs/:id (intent=close)", () => {
   });
 
   it("logs nothing when the caller is not a DALI member", async () => {
-    mockPrisma.dALIMember.findUnique.mockResolvedValue(null);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
     mockPrisma.delibsSession.findUnique.mockResolvedValue({ id: SESSION_ID, applicationCycleId: "cycle-1" });
 
     const res = await action({ request: makeCloseRequest(), params: { id: SESSION_ID }, context: {} } as any);

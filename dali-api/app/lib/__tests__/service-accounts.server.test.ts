@@ -11,13 +11,13 @@ const h = vi.hoisted(() => ({
     $transaction: vi.fn(),
   },
   isAdmin: vi.fn(),
-  isLabMember: vi.fn(),
+  isCurrentMember: vi.fn(),
   logAuditEvent: vi.fn(),
   notify: vi.fn(),
   adminRecipientIds: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
-vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, isLabMember: h.isLabMember }));
+vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, isCurrentMember: h.isCurrentMember }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: h.logAuditEvent }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 vi.mock("~/lib/promotion-notify.server", () => ({ adminRecipientIds: h.adminRecipientIds }));
@@ -43,7 +43,7 @@ const input = {
 beforeEach(() => {
   vi.resetAllMocks();
   h.isAdmin.mockResolvedValue(true);
-  h.isLabMember.mockResolvedValue(true);
+  h.isCurrentMember.mockResolvedValue(true);
   h.adminRecipientIds.mockResolvedValue(["admin1", "admin2"]);
   db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
   db.user.create.mockResolvedValue({ id: "svc1" });
@@ -86,7 +86,7 @@ describe("createServiceAccount", () => {
   });
 
   it("needs a current member as the responsible person", async () => {
-    h.isLabMember.mockResolvedValue(false);
+    h.isCurrentMember.mockResolvedValue(false);
     await expect(createServiceAccount(input)).rejects.toMatchObject({ status: 400 });
   });
 
@@ -149,7 +149,7 @@ describe("updateServiceAccount", () => {
   });
 
   it("checks the responsible person only when it changes or the account is turned back on", async () => {
-    h.isLabMember.mockResolvedValue(false);
+    h.isCurrentMember.mockResolvedValue(false);
     await expect(updateServiceAccount({ id: "sa1", actorUserId: "admin1", name: "x" })).resolves.toBeUndefined();
     await expect(updateServiceAccount({ id: "sa1", actorUserId: "admin1", responsibleUserId: "u2" })).rejects.toMatchObject({ status: 400 });
     db.serviceAccount.findUnique.mockResolvedValue({ ...current, disabledAt: new Date() });

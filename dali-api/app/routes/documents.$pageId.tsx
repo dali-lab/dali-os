@@ -13,7 +13,7 @@ import { prisma } from "~/lib/db.server";
 import { ensureOccurrenceRoster } from "~/calendar/lib/meeting-roster.server";
 import { noteMeetingInfo } from "~/calendar/lib/note-meeting-info.server";
 import { ACTIVE_RECORDING_STATUSES, latestRecordingFor } from "~/calendar/lib/meeting-recording.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { publicDocRedirectForPath } from "~/lib/public-doc.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { fullName } from "~/lib/display";
@@ -123,7 +123,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // the public-doc fallback has to be mirrored here for the shell gate to hold.
   const publicDoc = () => publicDocRedirectForPath(new URL(request.url).pathname);
   if (!auth.ok) return (await publicDoc()) ?? redirectToLogin(request);
-  if (await isNonMember(auth, request)) return (await publicDoc()) ?? redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return (await publicDoc()) ?? redirect("/portal");
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) return (await publicDoc()) ?? partnerRedirect;
 

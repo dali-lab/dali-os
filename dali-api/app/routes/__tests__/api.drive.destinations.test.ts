@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
@@ -12,7 +12,7 @@ vi.mock("~/drive/lib/drive-scopes.server", () => ({ loadDriveScopes: vi.fn() }))
 vi.mock("~/lib/move-constraint.server", () => ({ moveConstraintFor: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { loadDriveScopes } from "~/drive/lib/drive-scopes.server";
@@ -81,7 +81,7 @@ async function call(qs = "") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1", email: "u@test.com", type: "user" } },
   } as never);
@@ -116,7 +116,7 @@ describe("GET /api/drive/destinations?moving=", () => {
 
 describe("GET /api/drive/destinations", () => {
   it("returns the gate's response for a non-member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: Response.json({ error: "Not a DALI member" }, { status: 403 }),
     });

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.epics.$id";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { deleteEpic, updateEpic, InvalidDependencyTargetError, type EpicFields } from "../lib/epics.server";
 import { isTaskStatus } from "../lib/task-board";
@@ -48,7 +48,7 @@ function isEditBody(x: unknown): x is EditBody {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const epic = await prisma.epic.findUnique({
     where: { id: params.id },

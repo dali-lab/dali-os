@@ -9,7 +9,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  requireMemberSession: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
+  requireLabMemberSession: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
@@ -28,7 +29,7 @@ vi.mock("~/hiring/lib/cycle-timeline.server", () => ({
 vi.mock("~/hiring/lib/delibs-events.server", () => ({ publishDelibsChange: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireCoreOrDomainLead, requireMemberSession } from "~/lib/auth";
+import { requireAuth, requireCoreOrDomainLead, requireLabMemberSession } from "~/lib/auth";
 import { hasCycleAccess, isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
@@ -55,7 +56,7 @@ const post = (body: unknown = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(auth);
-  vi.mocked(requireMemberSession).mockResolvedValue(auth);
+  vi.mocked(requireLabMemberSession).mockResolvedValue(auth);
   vi.mocked(requireCoreOrDomainLead).mockResolvedValue(auth);
   vi.mocked(hasCycleAccess).mockResolvedValue(true);
   vi.mocked(isDomainLeadForCycle).mockResolvedValue(false);

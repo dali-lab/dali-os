@@ -213,7 +213,7 @@ export async function loadSettingsPageData(request: Request) {
   }));
 
   return {
-    canUseDeveloper: roles.isLabMemberOrAlum,
+    canUseDeveloper: roles.isLabMember,
     calendarLinks,
     slack: {
       slackUserId: user?.slackUserId ?? null,

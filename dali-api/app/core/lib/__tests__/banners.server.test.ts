@@ -37,14 +37,14 @@ import {
 
 const NOW = new Date("2026-10-24T16:00:00Z");
 const roles = (over: Partial<UserRoles> = {}): UserRoles => ({
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,
@@ -64,7 +64,7 @@ function row(over: Record<string, unknown> = {}) {
     ctaUrl: "",
     tone: "Accent",
     everyone: false,
-    roles: ["isLabMember"],
+    roles: ["isCurrentMember"],
     groupIds: [],
     trigger: "AppOpen",
     triggerPath: null,
@@ -96,7 +96,7 @@ beforeEach(() => {
 
 describe("audienceIncludes", () => {
   it("lets everyone in, then matching roles, then group members", async () => {
-    expect(await audienceIncludes({ everyone: true, roles: [], groupIds: [] }, "u", roles({ isLabMember: false }))).toBe(true);
+    expect(await audienceIncludes({ everyone: true, roles: [], groupIds: [] }, "u", roles({ isCurrentMember: false }))).toBe(true);
     expect(await audienceIncludes({ everyone: false, roles: ["isCore"], groupIds: [] }, "u", roles())).toBe(false);
     expect(await audienceIncludes({ everyone: false, roles: ["isCore"], groupIds: [] }, "u", roles({ isCore: true }))).toBe(true);
     vi.mocked(isUserInAnyGroup).mockResolvedValue(true);
@@ -105,9 +105,9 @@ describe("audienceIncludes", () => {
   });
 
   it("keeps alumni out of a Lab members banner", async () => {
-    const labMembers = { everyone: false, roles: ["isLabMember"], groupIds: [] };
+    const labMembers = { everyone: false, roles: ["isCurrentMember"], groupIds: [] };
     expect(await audienceIncludes(labMembers, "u", roles())).toBe(true);
-    expect(await audienceIncludes(labMembers, "u", roles({ isLabMember: false, isAlumni: true }))).toBe(false);
+    expect(await audienceIncludes(labMembers, "u", roles({ isCurrentMember: false, hasAlumniView: true }))).toBe(false);
   });
 
   it("ignores a stored role name that isn't a role", async () => {

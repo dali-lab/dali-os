@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
-  isNonMember: vi.fn().mockResolvedValue(false),
+  redirectToPortalUnlessLabMember: vi.fn().mockResolvedValue(null),
+  isLabMemberSession: vi.fn().mockResolvedValue(true),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/partners/lib/referrals.server", () => ({

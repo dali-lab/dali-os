@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isPartnerAccount: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isPartnerAccount: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/slide-pdf.server", () => ({ exportDeckPdf: vi.fn() }));
 
-import { isNonMember, isPartnerAccount, requireAuth } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount, requireAuth } from "~/lib/auth";
 import { exportDeckPdf } from "~/lib/slide-pdf.server";
 import { loader } from "~/routes/slides.$pageId.export-pdf";
 
@@ -13,7 +13,7 @@ const get = (query = "") =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isPartnerAccount).mockResolvedValue(false as never);
   vi.mocked(exportDeckPdf).mockResolvedValue({ ok: true, pdf: Buffer.from("%PDF"), filename: "Deck.pdf" });
 });
@@ -44,7 +44,7 @@ describe("slides export.pdf", () => {
   it("rejects signed-out, non-member and partner callers", async () => {
     vi.mocked(requireAuth).mockResolvedValueOnce({ ok: false } as never);
     expect((await get()).status).toBe(401);
-    vi.mocked(isNonMember).mockResolvedValueOnce(true);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
     expect((await get()).status).toBe(403);
     vi.mocked(isPartnerAccount).mockResolvedValueOnce(true as never);
     expect((await get()).status).toBe(403);

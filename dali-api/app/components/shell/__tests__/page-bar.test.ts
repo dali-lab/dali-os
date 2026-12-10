@@ -80,7 +80,7 @@ describe("pageBarCrumbs", () => {
 });
 
 describe("pageBarCrumbs for alumni", () => {
-  const ALUM = { isAlumni: true, isNewMember: false };
+  const ALUM = { hasAlumniView: true, isNewMember: false };
   const ID = "clxyzabcdefghijklmnop";
   const leaf = (pathname: string, label: string) => [{ pathname, handle: { breadcrumb: () => label }, data: {} }];
   const crumbsAt = (path: string, matches: unknown[], title: string, roles?: typeof ALUM) =>

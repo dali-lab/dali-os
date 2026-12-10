@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Route } from "./+types/attendance";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
@@ -52,7 +52,7 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
 
   const q = (new URL(request.url).searchParams.get("q") ?? "").trim();
   const core = await isCore(auth.user.sub, request);
@@ -67,7 +67,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) {
+  if (!(await isLabMemberSession(auth, request))) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 

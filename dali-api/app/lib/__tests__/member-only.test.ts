@@ -38,7 +38,7 @@ describe("member-only context", () => {
     expect(full).toMatchObject({ isCore: true, isAdmin: true, isStaff: true, canViewStaffing: true });
     const roles = await runAsMemberOnly(() => getUserRoles("u1"));
     expect(roles).toMatchObject({
-      isLabMember: true,
+      isCurrentMember: true,
       isCore: false,
       isAdmin: false,
       isStaff: false,
@@ -66,8 +66,8 @@ describe("member-only context", () => {
 
   it("keeps a Core alum an alum while member-only", async () => {
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Alumni", serviceAccount: null });
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
-    expect((await runAsMemberOnly(() => getUserRoles("u1"))).isAlumni).toBe(true);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
+    expect((await runAsMemberOnly(() => getUserRoles("u1"))).hasAlumniView).toBe(true);
   });
 
   it("does not leak into a per-request cache shared with an unrestricted caller", async () => {

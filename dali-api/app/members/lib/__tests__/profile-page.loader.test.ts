@@ -19,7 +19,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(() => false),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -38,7 +38,7 @@ vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(asyn
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(async () => false),
   currentTerm: vi.fn(async () => ({ id: "t1", code: "26F" })),
-  getUserRoles: vi.fn(async () => ({ isStaff: false, isAlumni: false })),
+  getUserRoles: vi.fn(async () => ({ isStaff: false, hasAlumniView: false })),
   instructorRoleLabel: vi.fn(() => "Instructor"),
   isAdmin: vi.fn(async () => false),
   isCore: vi.fn(async () => false),
@@ -71,7 +71,7 @@ vi.mock("~/mentorship/lib/visibility", () => ({
   mentorNoteWhere: vi.fn(async () => ({})),
 }));
 
-import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember, isImpersonating } from "~/lib/auth";
 import { listProfileNotes, listSharedWithMe } from "~/members/lib/personal-notes.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
 import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
@@ -101,7 +101,7 @@ const MEMBER = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "ada@example.edu" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isLabMentor).mockResolvedValue(false);

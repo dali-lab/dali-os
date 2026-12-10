@@ -27,11 +27,11 @@ describe("starterAudience", () => {
   const days = (n: number) => new Date(now.getTime() - n * 86_400_000);
 
   it("puts Core first, then alumni, then new members, then everyone else", () => {
-    expect(starterAudience({ isCore: true, isAlumni: true }, days(1), now)).toBe("core");
-    expect(starterAudience({ isCore: false, isAlumni: true }, days(1), now)).toBe("alumni");
-    expect(starterAudience({ isCore: false, isAlumni: false }, days(NEW_MEMBER_DAYS - 1), now)).toBe("new");
-    expect(starterAudience({ isCore: false, isAlumni: false }, days(NEW_MEMBER_DAYS + 1), now)).toBe("member");
-    expect(starterAudience({ isCore: false, isAlumni: false }, null, now)).toBe("member");
+    expect(starterAudience({ isCore: true, hasAlumniView: true }, days(1), now)).toBe("core");
+    expect(starterAudience({ isCore: false, hasAlumniView: true }, days(1), now)).toBe("alumni");
+    expect(starterAudience({ isCore: false, hasAlumniView: false }, days(NEW_MEMBER_DAYS - 1), now)).toBe("new");
+    expect(starterAudience({ isCore: false, hasAlumniView: false }, days(NEW_MEMBER_DAYS + 1), now)).toBe("member");
+    expect(starterAudience({ isCore: false, hasAlumniView: false }, null, now)).toBe("member");
   });
 });
 
@@ -40,17 +40,17 @@ describe("buildStarterIndex", () => {
 
   it("lists only the articles help shows this viewer, with their questions", async () => {
     h.visibleHelpArticles.mockResolvedValue([ARTICLE("rooms", ["q1?", "q2?"]), ARTICLE("quiet", [])]);
-    const index = await buildStarterIndex(viewer({ isLabMemberOrAlum: true, isCore: false, isAlumni: false }), null);
+    const index = await buildStarterIndex(viewer({ isLabMember: true, isCore: false, hasAlumniView: false }), null);
     expect(index.articles).toEqual([{ slug: "rooms", title: "ROOMS", paths: ["/rooms"], questions: ["q1?", "q2?"] }]);
-    expect(h.visibleHelpArticles).toHaveBeenCalledWith(viewer({ isLabMemberOrAlum: true, isCore: false, isAlumni: false }));
+    expect(h.visibleHelpArticles).toHaveBeenCalledWith(viewer({ isLabMember: true, isCore: false, hasAlumniView: false }));
   });
 
   it("includes developer docs pages for members and alumni only", async () => {
     h.visibleHelpArticles.mockResolvedValue([]);
-    const member = await buildStarterIndex(viewer({ isLabMemberOrAlum: true, isCore: false, isAlumni: false }), null);
+    const member = await buildStarterIndex(viewer({ isLabMember: true, isCore: false, hasAlumniView: false }), null);
     expect(member.docs.map((d) => d.slug)).toContain("building/overview");
     expect(member.docs.every((d) => d.questions.length > 0)).toBe(true);
-    const outsider = await buildStarterIndex(viewer({ isLabMemberOrAlum: false, isCore: true, isAlumni: false }), null);
+    const outsider = await buildStarterIndex(viewer({ isLabMember: false, isCore: true, hasAlumniView: false }), null);
     expect(outsider.docs).toEqual([]);
   });
 });

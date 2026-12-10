@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ isAlumni: true })) }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(async () => ({ hasAlumniView: true })) }));
 
 import { mockedPrisma } from "~/test-utils/prisma";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { action } from "../api.alumni-game.avatar";
 
@@ -24,7 +24,7 @@ const config = { skinTone: "tan", eyeColor: "green", hairColor: "blonde", hairst
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1" } },
   } as never);
@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe("POST /api/alumni-game/avatar", () => {
   it("rejects a caller without a member session", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);
@@ -74,7 +74,7 @@ describe("POST /api/alumni-game/avatar", () => {
   });
 
   it("saves the avatar but never sets the onboarding step for someone who is not an alum", async () => {
-    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ hasAlumniView: false } as never);
     const res = await post(config);
     expect(res.status).toBe(200);
     expect(db.pixelAvatar.upsert).toHaveBeenCalled();

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.scheduled-meetings";
 import { z } from "zod";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { canViewForms, isCore } from "~/lib/roles";
 import { isCoreGroup } from "~/lib/groups.server";
@@ -83,7 +83,7 @@ export async function action({ request }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (await isNonMember(auth, request))
+  if (!(await isLabMemberSession(auth, request)))
     return forbidden(request);
 
   if (request.method !== "POST") {

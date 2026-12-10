@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
   pageFind: vi.fn(),
   pageFindOrThrow: vi.fn(),
@@ -18,7 +18,7 @@ const m = vi.hoisted(() => ({
   isCore: vi.fn(),
 }));
 
-vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isNonMember: m.isNonMember, redirectPartnerToPortal: m.redirectPartnerToPortal }));
+vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession, redirectPartnerToPortal: m.redirectPartnerToPortal }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: m.pageFind, findUniqueOrThrow: m.pageFindOrThrow } } }));
 vi.mock("~/lib/user-pages.server", () => ({ recordPageVisit: vi.fn() }));
@@ -74,7 +74,7 @@ const live = (v: unknown = 1) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1", firstName: "Ada", lastName: "L", email: "ada@example.edu" } });
-  m.isNonMember.mockResolvedValue(false);
+  m.isLabMemberSession.mockResolvedValue(true);
   m.redirectPartnerToPortal.mockResolvedValue(null);
   m.pageFind.mockResolvedValue({ kind: "Slides" });
   m.pageFindOrThrow.mockResolvedValue({ title: "Deck", iconEmoji: null, workspaceType: "Lab", workspaceId: null, parentPageId: null, createdById: "u1" });

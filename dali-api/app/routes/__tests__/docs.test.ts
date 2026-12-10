@@ -14,7 +14,7 @@ const get = (path: string) => new Request(`https://os.example${path}`);
 const args = (path: string, splat: string) => ({ request: get(path), params: { "*": splat }, context: {} }) as never;
 
 beforeEach(() => {
-  viewer.requireLabViewer.mockReset().mockResolvedValue({ userId: "u1", roles: { isLabMemberOrAlum: true } });
+  viewer.requireLabViewer.mockReset().mockResolvedValue({ userId: "u1", roles: { isLabMember: true } });
   help.visibleHelpArticles.mockReset().mockResolvedValue([
     { slug: "rooms", title: "Rooms", url: "/help/articles/rooms" },
   ]);
@@ -29,8 +29,8 @@ describe("docs access", () => {
   });
 
   it("allows members and alumni and refuses everyone else", () => {
-    expect(DEVELOPER_ACCESS.allow({ isLabMemberOrAlum: true })).toBe(true);
-    expect(DEVELOPER_ACCESS.allow({ isLabMemberOrAlum: false })).toBe(false);
+    expect(DEVELOPER_ACCESS.allow({ isLabMember: true })).toBe(true);
+    expect(DEVELOPER_ACCESS.allow({ isLabMember: false })).toBe(false);
   });
 
   it("shows nothing to a viewer the gate refuses", async () => {

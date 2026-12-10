@@ -6,12 +6,12 @@ import type { StarterAudience, StarterIndex } from "./starters";
 export const NEW_MEMBER_DAYS = 45;
 
 export function starterAudience(
-  roles: { isCore: boolean; isAlumni: boolean },
+  roles: { isCore: boolean; hasAlumniView: boolean },
   createdAt: Date | null,
   now: Date = new Date(),
 ): StarterAudience {
   if (roles.isCore) return "core";
-  if (roles.isAlumni) return "alumni";
+  if (roles.hasAlumniView) return "alumni";
   if (createdAt && now.getTime() - createdAt.getTime() < NEW_MEMBER_DAYS * 86_400_000) return "new";
   return "member";
 }

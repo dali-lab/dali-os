@@ -204,7 +204,7 @@ async function editablePageIds(userId: string, rows: PageRow[], request?: Reques
   const forms = rows.filter((r) => r.kind === "Form");
   const pages = rows.filter((r) => r.kind !== "Form");
   const access = await getPageAccessBulk(userId, pages as never, request, { includeArchived: true, withSources: true });
-  const isAlumni = pages.some((p) => p.workspaceType === "Lab" || p.workspaceType === "Core") ? (await getUserRoles(userId, request)).isAlumni : false;
+  const hasAlumniView = pages.some((p) => p.workspaceType === "Lab" || p.workspaceType === "Core") ? (await getUserRoles(userId, request)).hasAlumniView : false;
   const projectEditor = new Map<string, Promise<boolean>>();
   const editable = new Set<string>();
   await Promise.all(
@@ -226,7 +226,7 @@ async function editablePageIds(userId: string, rows: PageRow[], request?: Reques
       const caps = itemCapabilities({
         access: projectCanEdit ? { ...result, canView: true, canEdit: true } : result,
         workspaceType: page.workspaceType,
-        isAlumni,
+        hasAlumniView,
         canManageSharing: false,
       });
       if (caps.edit) editable.add(page.id);

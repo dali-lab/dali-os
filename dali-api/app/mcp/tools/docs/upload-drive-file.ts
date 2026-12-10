@@ -11,7 +11,7 @@
 //   Member scope — any authenticated caller (the file is owned by the caller).
 //                  If folderPageId given, must have edit access to it.
 
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
@@ -100,7 +100,7 @@ export async function runUploadDriveFile(callerId: string, input: Input) {
   }
 
   if (scope === "Lab") {
-    if (!(await isLabMemberOrAlum(callerId))) {
+    if (!(await isLabMember(callerId))) {
       throw new UploadDriveFileError("Forbidden", 403);
     }
   }

@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "~/lib/http-error";
-import { currentTerm, isAdmin, isLabMemberOrAlum } from "~/lib/roles";
+import { currentTerm, isAdmin, isLabMember } from "~/lib/roles";
 
 export const MAX_KEYS_PER_OWNER = 10;
 import { PERSONAL_EXPIRY_CHOICES, SERVICE_EXPIRY_CHOICES, type KeyExpiryChoice } from "~/lib/api-key-expiry-choices";
@@ -111,7 +111,7 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{ key: Api
   }
 
   if (owner.kind === "user") {
-    if (!(await isLabMemberOrAlum(owner.userId))) throw new ForbiddenError("Only members and alumni can create API keys.");
+    if (!(await isLabMember(owner.userId))) throw new ForbiddenError("Only members and alumni can create API keys.");
     if (createdById !== owner.userId) throw new ForbiddenError("Personal keys are created by their owner.");
   } else {
     const account = await prisma.serviceAccount.findUnique({

@@ -223,7 +223,7 @@ export async function markAlumniOnboarded(userId: string, at = new Date(), tx?: 
 export async function questProgress(userId: string) {
   const { profile, ctx } = await loadQuestState(userId);
   const percent = questPercent(profile);
-  if (percent >= 100 && (await getUserRoles(userId)).isAlumni) {
+  if (percent >= 100 && (await getUserRoles(userId)).hasAlumniView) {
     const now = new Date();
     await Promise.all([
       prisma.pixelAvatar.updateMany({

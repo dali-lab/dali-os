@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/api.files.$id.download";
-import { requireAuth, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
@@ -20,7 +20,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if ((await isNonMember(auth, request)) || (await redirectPartnerToPortal(auth))) return notFound();
+  if ((!(await isLabMemberSession(auth, request))) || (await redirectPartnerToPortal(auth))) return notFound();
 
   const file = await prisma.projectFile.findUnique({
     where: { id: params.id },

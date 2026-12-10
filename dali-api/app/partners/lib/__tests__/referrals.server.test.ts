@@ -44,7 +44,7 @@ beforeEach(() => {
 
 describe("requireReferralsEnabled", () => {
   const request = new Request("http://localhost/refer");
-  const roles = { isLabMemberOrAlum: true, isAlumni: false };
+  const roles = { isLabMember: true, hasAlumniView: false };
 
   beforeEach(() => {
     (getUserRoles as any).mockResolvedValue(roles);

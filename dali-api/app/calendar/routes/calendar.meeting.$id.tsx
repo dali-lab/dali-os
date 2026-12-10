@@ -30,7 +30,7 @@ import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
-import { requireAuth, redirectNonMemberToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isProjectMember } from "~/lib/roles";
@@ -92,7 +92,7 @@ const OCCURRENCE_NAV_BAND_MS = 40 * 24 * 60 * 60_000;
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   await reconcileForPageLoad(params.id);
@@ -212,7 +212,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // becomes when it's tracked. Any lab member can open it (read-only, since
   // canManage is unchanged); without this the popover would offer them an
   // Attendance link that 404s.
-  const labWide = meeting.scopeType === "None" && roles.isLabMember;
+  const labWide = meeting.scopeType === "None" && roles.isCurrentMember;
   const invited = viewerRow !== undefined || meeting.participantUserIds.includes(auth.user.sub);
   if (!canManage && !invited && !labWide) throw new Response("Not found", { status: 404 });
 
@@ -378,7 +378,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) {
+  if (!(await isLabMemberSession(auth, request))) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
   const form = await request.formData();

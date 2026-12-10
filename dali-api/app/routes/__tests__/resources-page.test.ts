@@ -14,8 +14,8 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn() }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectPartnerToPortal: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectPartnerToPortal: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
@@ -24,8 +24,8 @@ vi.mock("~/components/doc", () => ({ DocEditor: vi.fn() }));
 
 import { deleteResourcesPage, setResourcesPagePublished } from "~/resources/lib/resources-page.server";
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
-import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
+import { currentTerm, getUserRoles, isCore, isCurrentMember } from "~/lib/roles";
+import { isLabMemberSession, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isAiEnabled } from "~/lib/ai.server";
@@ -54,11 +54,11 @@ const asEditor = () => vi.mocked(isCore).mockResolvedValue(true);
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "ada@example.edu", firstName: "Ada", lastName: "Lovelace" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(getUserRoles).mockResolvedValue([] as never);
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-  vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(isCurrentMember).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1" } as never);
   vi.mocked(getCollabToken).mockResolvedValue("tok" as never);

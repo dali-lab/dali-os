@@ -18,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const userId = auth.user.sub;
   const roles = await readOnlyRoles(userId, request);
-  if (!roles.isLabMemberOrAlum) return redirect("/");
+  if (!roles.isLabMember) return redirect("/");
 
   const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
   const row = await prisma.pixelAvatar.findUnique({
@@ -37,7 +37,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   let avatar = stored && isAvatarConfig(stored) ? stored : null;
   if (!avatar) {
     const onboarded =
-      roles.isAlumni &&
+      roles.hasAlumniView &&
       (await prisma.user.findUnique({ where: { id: userId }, select: { alumniOnboardedAt: true } }))?.alumniOnboardedAt;
     if (!onboarded) return redirect(withNext("/alumni/welcome", next));
     avatar = DEFAULT_AVATAR;
@@ -52,14 +52,14 @@ export async function loader({ request }: Route.LoaderArgs) {
       take: 200,
       select: { from: true, text: true },
     }),
-    roles.isAlumni ? loadWorthALook(userId) : Promise.resolve(null),
+    roles.hasAlumniView ? loadWorthALook(userId) : Promise.resolve(null),
   ]);
   return {
     avatar,
     playerName: auth.user.firstName ?? "",
     profile,
     questCtx: { ...ctx, pendingEmailCode },
-    questEnabled: roles.isAlumni,
+    questEnabled: roles.hasAlumniView,
     userId,
     questAccepted: row?.questAcceptedAt != null,
     worthALook,

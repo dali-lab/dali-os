@@ -15,7 +15,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
-  isLabMemberOrAlum: vi.fn().mockResolvedValue(false),
+  isLabMember: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -29,7 +29,7 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { OPEN_OFFERING, OPEN_PROJECT } from "~/lib/__tests__/space-access.mock";
@@ -50,7 +50,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+  vi.mocked(isLabMember).mockResolvedValue(false);
   vi.mocked(projectSpaceState).mockResolvedValue(OPEN_PROJECT);
   vi.mocked(offeringSpaceState).mockResolvedValue(OPEN_OFFERING);
   vi.mocked(partnerHasProjectAccess).mockResolvedValue(false);
@@ -195,7 +195,7 @@ describe("Partners general access", () => {
   });
 
   it("keeps out a lab member with no partner account", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await getPageAccess("lab-member", forPartners())).toEqual(denied());
   });
 
@@ -213,12 +213,12 @@ describe("Lab workspace", () => {
     page({ linkAccess: "LabMembers", linkPermission: "Edit", ...over });
 
   it("gives every lab member edit on an 'Everyone in the lab · Edit' doc", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await getPageAccess("lab-member", everyone())).toEqual(full);
   });
 
   it("'Everyone in the lab · View' grants a lab member view only — not edit", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccess("lab-member", everyone({ linkPermission: "View" }));
     expect(result).toEqual({ canView: true, canEdit: false, canComment: false });
   });
@@ -228,7 +228,7 @@ describe("Lab workspace", () => {
   });
 
   it("a View share never downgrades a lab member on an open · Edit doc", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     withShare("View", "lab-member");
     expect(await getPageAccess("lab-member", everyone())).toEqual(full);
   });
@@ -245,7 +245,7 @@ describe("Lab workspace", () => {
   });
 
   it("an Edit share grants edit to a non-creator on an 'Only people you add' doc", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     withShare("Edit", "outsider");
     const result = await getPageAccess("outsider", page({ createdById: "someone-else" }));
     expect(result.canView).toBe(true);
@@ -253,7 +253,7 @@ describe("Lab workspace", () => {
   });
 
   it("'Only people you add' denies an unshared non-creator lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccess("outsider", page({ createdById: "someone-else" }));
     expect(result).toEqual(denied());
   });
@@ -272,7 +272,7 @@ describe("Project workspace", () => {
   });
 
   it("grants view+comment to a non-member lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccess("lab-member", projectPage());
     expect(result).toEqual({ canView: true, canEdit: false, canComment: true });
   });
@@ -290,7 +290,7 @@ describe("Project workspace", () => {
   });
 
   it("General access LabMembers·Edit grants edit to a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccess(
       "lab-user",
       projectPage({ linkAccess: "LabMembers", linkPermission: "Edit" }),
@@ -299,7 +299,7 @@ describe("Project workspace", () => {
   });
 
   it("General access LabMembers does NOT grant to a non-lab-member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const result = await getPageAccess(
       "outsider",
       projectPage({ linkAccess: "LabMembers", linkPermission: "Edit" }),
@@ -334,7 +334,7 @@ describe("EducationOffering workspace", () => {
   });
 
   it("grants view+comment to a non-instructor lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccess("lab-member", eduPage());
     expect(result).toEqual({ canView: true, canEdit: false, canComment: true });
   });
@@ -364,7 +364,7 @@ describe("pageId string overload", () => {
   });
 
   it("fetches the page and computes access", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     mockPrisma.page.findUnique.mockResolvedValue(
       page({ workspaceType: "Lab", linkAccess: "LabMembers", linkPermission: "Edit" }),
     );
@@ -461,7 +461,7 @@ describe("ignoreShares option", () => {
   });
 
   it("keeps General access: lab-members link grants a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const result = await getPageAccessBulk(
       "viewer",
       [page({ linkAccess: "LabMembers", linkPermission: "Edit" })],
@@ -569,7 +569,7 @@ const share = (pageId: string, permission: string, principalType = "User", princ
 
 describe("folder shares and general access reach everything inside", () => {
   beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
   });
   const rows = [
     node("folder", null),
@@ -607,7 +607,7 @@ describe("folder shares and general access reach everything inside", () => {
       const get = tree(inheriting({ linkAccess: "LabMembers", linkPermission: "Comment" }));
       expect(await getPageAccess("viewer", get("sub"))).toEqual({ canView: true, canEdit: false, canComment: true });
       expect(await getPageAccess("viewer", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: true });
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      vi.mocked(isLabMember).mockResolvedValue(false);
       expect(await getPageAccess("outsider", get("doc"))).toEqual(denied());
     });
 
@@ -681,7 +681,7 @@ describe("folder shares and general access reach everything inside", () => {
 
     it("a Public folder shows Inherit contents read-only to anyone", async () => {
       const get = tree(inheriting({ linkAccess: "Public" }));
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      vi.mocked(isLabMember).mockResolvedValue(false);
       expect(await getPageAccess("anyone", get("doc"))).toEqual({ canView: true, canEdit: false, canComment: false });
     });
   });
@@ -739,13 +739,13 @@ describe("Core workspace", () => {
   });
 
   it("denies a lab member everywhere in Core, including the folder inside the limited root", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree(coreRows);
     for (const id of ["root", "hiring", "rubric", "loose"]) expect(await getPageAccess("lab-member", get(id)), id).toEqual(denied());
   });
 
   it("denies an alum, and a creator who is no longer Core, without a share", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree(coreRows);
     expect(await getPageAccess("alum", get("rubric"))).toEqual(denied());
     expect(await getPageAccess("author", get("rubric"))).toEqual(denied());
@@ -753,13 +753,13 @@ describe("Core workspace", () => {
   });
 
   it("is closed by default: a Core doc with no general access set is not open to the lab", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree([node("loose", null, { workspaceType: "Core", linkAccess: "Inherit", linkPermission: "View" })]);
     expect(await getPageAccess("lab-member", get("loose"))).toEqual(denied());
   });
 
   it("lets a person who is not Core in through a named share on a doc, and only that doc", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree(coreRows, [share("rubric", "Comment")]);
     expect(await getPageAccess("viewer", get("rubric"))).toEqual({ canView: true, canEdit: false, canComment: true });
     expect(await getPageAccess("viewer", get("hiring"))).toEqual(denied());
@@ -767,7 +767,7 @@ describe("Core workspace", () => {
   });
 
   it("lets a named Edit share on the Hiring folder reach what is inside it", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree(coreRows, [share("hiring", "Edit")]);
     expect(await getPageAccess("viewer", get("rubric"))).toEqual(full);
     expect(await getPageAccess("viewer", get("root"))).toEqual(denied());
@@ -796,7 +796,7 @@ describe("Core workspace", () => {
 
 describe("limited folders", () => {
   beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
   });
   const rows = [
     node("above", null, { linkAccess: "LabMembers", linkPermission: "Edit" }),
@@ -892,7 +892,7 @@ describe("limited folders", () => {
 
 describe("access sources", () => {
   beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
   });
 
   it("are left off unless asked for", async () => {
@@ -945,7 +945,7 @@ describe("access sources", () => {
 
 describe("bulk access cost", () => {
   beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
   });
 
   it("loads ancestors one level per query and shares once, whatever the page count", async () => {
@@ -1074,7 +1074,7 @@ describe("ended project and course spaces", () => {
 
   it("keeps lab members' view of an archived project, as before", async () => {
     vi.mocked(projectSpaceState).mockResolvedValue(archivedProject);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await getPageAccess("lab-member", projectPage())).toEqual(view);
   });
 
@@ -1112,9 +1112,9 @@ describe("ended project and course spaces", () => {
 
   it("keeps lab members' view of an archived course and denies strangers", async () => {
     vi.mocked(offeringSpaceState).mockResolvedValue({ archived: true, pastReader: false, instructor: false });
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await getPageAccess("lab-member", eduPage())).toEqual(view);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect(await getPageAccess("stranger", eduPage())).toEqual(denied());
   });
 });
@@ -1124,7 +1124,7 @@ describe("admittedByOwnSharing", () => {
     page({ id: "form", parentPageId: "core", scopeKind: null, workspaceType: "Core", linkAccess: "LabMembers", ...over });
 
   it("admits a lab member through the page's own Members access inside a limited folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const get = tree([node("core", null, { workspaceType: "Core", scopeKind: "Private" }), form()]);
     expect(await getPageAccess("viewer", get("form"))).toEqual(denied());
     expect(await admittedByOwnSharing("viewer", get("form"))).toBe(true);
@@ -1139,7 +1139,7 @@ describe("admittedByOwnSharing", () => {
   });
 
   it("refuses everyone on a Restricted or Inherit page with no share on it", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await admittedByOwnSharing("viewer", form({ linkAccess: "Restricted" }))).toBe(false);
     expect(await admittedByOwnSharing("viewer", form({ linkAccess: "Inherit" }))).toBe(false);
   });

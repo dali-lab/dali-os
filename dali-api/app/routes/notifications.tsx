@@ -114,7 +114,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     projectCursor: projectPage.nextCursor,
     projectTotal,
     history,
-    singleFeed: roles.isAlumni,
+    singleFeed: roles.hasAlumniView,
   };
 }
 

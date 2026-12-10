@@ -9,7 +9,7 @@ const m = vi.hoisted(() => {
       term: { findMany: fn() },
     },
     requireAuth: fn(),
-    isNonMember: fn(),
+    isLabMemberSession: fn(),
     isImpersonating: fn(),
     impersonationAllowsWrites: fn(),
     getUserRoles: fn(),
@@ -30,7 +30,7 @@ const m = vi.hoisted(() => {
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: m.requireAuth,
-  isNonMember: m.isNonMember,
+  isLabMemberSession: m.isLabMemberSession,
   isImpersonating: m.isImpersonating,
   impersonationAllowsWrites: m.impersonationAllowsWrites,
 }));
@@ -72,10 +72,10 @@ const listRow = (over = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  m.isNonMember.mockResolvedValue(false);
+  m.isLabMemberSession.mockResolvedValue(true);
   m.isImpersonating.mockReturnValue(false);
   m.impersonationAllowsWrites.mockReturnValue(false);
-  m.getUserRoles.mockResolvedValue({ isAlumni: false });
+  m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
   m.isFeatureEnabled.mockResolvedValue(true);
   m.loadExpenseViewer.mockResolvedValue(viewer());
   m.lib.listCards.mockResolvedValue([]);
@@ -94,17 +94,17 @@ describe("loader gating", () => {
     expect(r!.status).toBe(302);
   });
   it("sends non-members to the portal", async () => {
-    m.isNonMember.mockResolvedValue(true);
+    m.isLabMemberSession.mockResolvedValue(false);
     const r = await thrown(run("/expenses"));
     expect(r!.headers.get("Location")).toBe("/portal");
   });
   it("404s when the flag is off", async () => {
     m.isFeatureEnabled.mockResolvedValue(false);
     expect((await thrown(run("/expenses")))!.status).toBe(404);
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("expenses", "u1", { isAlumni: false }, expect.any(Request));
+    expect(m.isFeatureEnabled).toHaveBeenCalledWith("expenses", "u1", { hasAlumniView: false }, expect.any(Request));
   });
   it("404s for alumni", async () => {
-    m.getUserRoles.mockResolvedValue({ isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     expect((await thrown(run("/expenses")))!.status).toBe(404);
   });
   it.each(["approvals", "all", "cards"])("shows a plain member their own expenses for an old %s link", async (tab) => {
@@ -299,7 +299,7 @@ describe("action gating", () => {
     expect((await post({ intent: "delete", id: "e1" })).status).toBe(401);
   });
   it("403s non-members", async () => {
-    m.isNonMember.mockResolvedValue(true);
+    m.isLabMemberSession.mockResolvedValue(false);
     expect((await post({ intent: "delete", id: "e1" })).status).toBe(403);
   });
   it("blocks writes while viewing as someone else in prod", async () => {

@@ -51,12 +51,12 @@ const inPerson = (over: Record<string, unknown> = {}) => ({
 const online = (over: Record<string, unknown> = {}) =>
   ({ title: "Office hours", startsAt: future(3), endsAt: future(3, 1), mode: "online", meetingUrl: "https://meet.example.edu/x", audience: "alumni", ...over });
 
-const asRoles = (r: { isAlumni?: boolean; isAdmin?: boolean }) =>
-  roles.mockResolvedValue({ isAlumni: false, isAdmin: false, ...r });
+const asRoles = (r: { hasAlumniView?: boolean; isAdmin?: boolean }) =>
+  roles.mockResolvedValue({ hasAlumniView: false, isAdmin: false, ...r });
 
 beforeEach(() => {
   vi.resetAllMocks();
-  asRoles({ isAlumni: true });
+  asRoles({ hasAlumniView: true });
   geocode.mockResolvedValue(HANOVER);
   db.communityEvent.create.mockResolvedValue({ id: "ev1" });
   db.user.findMany.mockResolvedValue([]);
@@ -65,7 +65,7 @@ beforeEach(() => {
 
 describe("createEvent access", () => {
   it("lets only alumni host", async () => {
-    asRoles({ isAlumni: false });
+    asRoles({ hasAlumniView: false });
     expect(await createEvent("u1", inPerson())).toEqual({ ok: false, status: 403, error: "Only alumni can host events." });
     expect(db.communityEvent.create).not.toHaveBeenCalled();
   });

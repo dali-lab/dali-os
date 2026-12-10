@@ -3,13 +3,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: { domain: { findMany: vi.fn() }, domainLeadAssignment: { findMany: vi.fn(), findFirst: vi.fn() }, resourcesPage: { findFirst: vi.fn() } },
 }));
-vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn() }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectPartnerToPortal: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectPartnerToPortal: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getUserRoles, isCore, isLabMember } from "~/lib/roles";
+import { currentTerm, getUserRoles, isCore, isCurrentMember } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
 
@@ -51,7 +51,7 @@ describe("resourcesViewer", () => {
   const set = (flag: boolean, member: boolean, core: boolean) => {
     vi.mocked(getUserRoles).mockResolvedValue({} as any);
     vi.mocked(isFeatureEnabled).mockResolvedValue(flag);
-    vi.mocked(isLabMember).mockResolvedValue(member);
+    vi.mocked(isCurrentMember).mockResolvedValue(member);
     vi.mocked(isCore).mockResolvedValue(core);
   };
 
@@ -78,7 +78,7 @@ describe("loadHubAccess", () => {
   const viewer = (core = false, member = true) => {
     vi.mocked(getUserRoles).mockResolvedValue({} as any);
     vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    vi.mocked(isLabMember).mockResolvedValue(member);
+    vi.mocked(isCurrentMember).mockResolvedValue(member);
     vi.mocked(isCore).mockResolvedValue(core);
   };
 

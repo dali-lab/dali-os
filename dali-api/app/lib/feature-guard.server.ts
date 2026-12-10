@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { isNonMember, requireAuth, type AuthSuccess } from "~/lib/auth";
+import { isLabMemberSession, requireAuth, type AuthSuccess } from "~/lib/auth";
 import type { FeatureFlagKey } from "~/lib/feature-flags";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { redirectToLogin } from "~/lib/login-next";
@@ -22,10 +22,10 @@ export type FeatureGuardOptions = {
 
 function defaultDenial(a: { roles: UserRoles; isMember: boolean }): MemberDenial | null {
   if (!a.isMember) return "non_member";
-  return a.roles.isAlumni ? "alumni" : null;
+  return a.roles.hasAlumniView ? "alumni" : null;
 }
 
-export async function guardMemberFeature(request: Request, opts: FeatureGuardOptions): Promise<FeatureGuard> {
+export async function guardCurrentMemberFeature(request: Request, opts: FeatureGuardOptions): Promise<FeatureGuard> {
   const auth = await requireAuth(request);
   if (!auth.ok) {
     return {
@@ -34,7 +34,7 @@ export async function guardMemberFeature(request: Request, opts: FeatureGuardOpt
     };
   }
   const roles = await getUserRoles(auth.user.sub, request);
-  const isMember = !(await isNonMember(auth, request));
+  const isMember = !(!(await isLabMemberSession(auth, request)));
   const denial = (opts.denial ?? defaultDenial)({ auth, roles, isMember });
   if (denial === "non_member") {
     return { ok: false, response: opts.page ? redirect("/portal") : Response.json(opts.json("Forbidden"), { status: 403 }) };

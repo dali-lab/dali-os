@@ -14,7 +14,7 @@ import type { Route } from "./+types/integrations.calendar.google.callback";
 import { prisma } from "~/lib/db.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { buildEncryptedTokens } from "~/calendar/lib/google-calendar.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { CAL_STATE_COOKIE } from "~/routes/oauth.calendar.google.start";
 import { getApiBaseUrl } from "~/lib/app-env";
 import { exchangeGoogleCode, GOOGLE_CALENDAR_SCOPE, GoogleOAuthError, resolveGoogleEmail } from "~/lib/google-oauth";
@@ -56,7 +56,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) {
     return new Response(null, { status: 302, headers: { Location: "/login" } });
   }
-  if (await isNonMember(auth, request)) {
+  if (!(await isLabMemberSession(auth, request))) {
     return new Response(null, { status: 302, headers: { Location: "/portal" } });
   }
 

@@ -6,7 +6,7 @@ vi.mock("~/lib/auth", () => ({
   redirectPartnerToPortal: vi.fn(),
   impersonationAllowsWrites: vi.fn(() => false),
   isImpersonating: vi.fn(() => false),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
@@ -34,7 +34,7 @@ vi.mock("~/lib/server-timing", () => ({
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/impersonation-restore.server", () => ({ redirectRestoringAdmin: vi.fn() }));
 
-import { isNonMember, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
+import { isLabMemberSession, redirectPartnerToPortal, requireAuth } from "~/lib/auth";
 import { getActiveCycles } from "~/hiring/lib/cycles";
 import { layoutAppGate, layoutFavorites, layoutFormGate, layoutRoles } from "~/lib/layout-reads.server";
 import { loadShellUser } from "~/lib/shell-user.server";
@@ -61,7 +61,7 @@ const location = (response: Response) => response.headers.get("Location");
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(auth as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(publicDocRedirectForPath).mockResolvedValue(null as never);
   vi.mocked(redirectRestoringAdmin).mockResolvedValue(null);
@@ -69,7 +69,7 @@ beforeEach(() => {
   vi.mocked(getActiveCycles).mockResolvedValue([] as never);
   vi.mocked(layoutFavorites).mockResolvedValue({} as never);
   vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null } as never);
-  vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: true } as never);
+  vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: true } as never);
   vi.mocked(layoutFormGate).mockResolvedValue(null as never);
   vi.mocked(layoutAppGate).mockResolvedValue({ bindingId: "b1" } as never);
 });
@@ -97,35 +97,35 @@ describe("layout loader gate order", () => {
     const { result } = run();
     expect(location(await result)).toBe("/login");
     expect(redirectToLogin).toHaveBeenCalledOnce();
-    expect(isNonMember).not.toHaveBeenCalled();
+    expect(isLabMemberSession).not.toHaveBeenCalled();
     expect(layoutRoles).not.toHaveBeenCalled();
   });
 
   it("runs the non-member check in the shell wave instead of waiting for it", async () => {
     let finish!: (nonMember: boolean) => void;
-    vi.mocked(isNonMember).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    vi.mocked(isLabMemberSession).mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { request, result } = run();
-    await vi.waitFor(() => expect(isNonMember).toHaveBeenCalledWith(auth, request));
+    await vi.waitFor(() => expect(isLabMemberSession).toHaveBeenCalledWith(auth, request));
     await vi.waitFor(() => expect(layoutRoles).toHaveBeenCalledWith("ada", request));
     expect(layoutFavorites).toHaveBeenCalled();
     expect(loadShellUser).toHaveBeenCalled();
-    finish(true);
+    finish(false);
     expect(location(await result)).toBe("/portal");
   });
 
   it("sends a non-member to /portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect(location(await run().result)).toBe("/portal");
   });
 
   it("sends a non-member to a public doc over /portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(publicDocRedirectForPath).mockResolvedValue(to("/d/public") as never);
     expect(location(await run("/documents/p1").result)).toBe("/d/public");
   });
 
   it("applies the non-member redirect ahead of the partner redirect", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(to("/partner") as never);
     expect(location(await run().result)).toBe("/portal");
   });
@@ -147,7 +147,7 @@ describe("layout loader gate order", () => {
   });
 
   it("never sends an alum to the signing or form gates", async () => {
-    vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni: true } as never);
+    vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
     vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
     vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
     vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -159,7 +159,7 @@ describe("layout loader gate order", () => {
 
   describe("alumni", () => {
     it("returns no invite popup data and does no onboarding lookup", async () => {
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: true, isLabMember: false, isAlumni: true } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: false, hasAlumniView: true } as never);
       vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
       vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
       vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -170,8 +170,8 @@ describe("layout loader gate order", () => {
 
   describe("external instructors", () => {
     beforeEach(() => {
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
       vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [] } as never);
       vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
       vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
@@ -226,8 +226,8 @@ describe("layout loader gate order", () => {
   it.each(["/education/manage/o1", "/education/offerings"])(
     "keeps a non-member who isn't an instructor out of %s",
     async (path) => {
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
       expect(location(await run(path).result)).toBe("/portal");
     },
   );
@@ -237,8 +237,8 @@ describe("layout loader gate order", () => {
 
     beforeEach(() => {
       vi.mocked(requireAuth).mockResolvedValue(student as never);
-      vi.mocked(isNonMember).mockResolvedValue(true);
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: false } as never);
+      vi.mocked(isLabMemberSession).mockResolvedValue(false);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: false } as never);
     });
 
     it.each([
@@ -254,7 +254,7 @@ describe("layout loader gate order", () => {
     });
 
     it("sends an external instructor's student links to the portal too", async () => {
-      vi.mocked(layoutRoles).mockResolvedValue({ isLabMemberOrAlum: false, isInstructor: true } as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: false, isInstructor: true } as never);
       expect(location(await run("/education/o1").result)).toBe("/portal/education/o1");
     });
 
@@ -275,7 +275,7 @@ describe("layout loader gate order", () => {
   });
 
   it("propagates a failed shell read instead of redirecting", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     vi.mocked(loadShellUser).mockRejectedValue(new Error("db down"));
     await expect(run().result).rejects.toThrow("db down");
   });

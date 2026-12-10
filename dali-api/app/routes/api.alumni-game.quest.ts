@@ -1,18 +1,18 @@
 import type { Route } from "./+types/api.alumni-game.quest";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { isChoiceFieldKey, isQuestFieldKey } from "~/alumni/lib/quest";
 import { chooseQuest, confirmQuestEmail } from "~/alumni/lib/quest-choose.server";
 import { acceptQuest, answerQuest, importQuestJobs, skipQuest } from "~/alumni/lib/quest-chat.server";
 
 export async function action({ request }: Route.ActionArgs) {
-  const session = await requireMemberSession(request);
+  const session = await requireLabMemberSession(request);
   if (!session.ok) return session.response;
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
   const userId = session.auth.user.sub;
-  if (!(await getUserRoles(userId, request)).isAlumni) {
+  if (!(await getUserRoles(userId, request)).hasAlumniView) {
     return Response.json({ error: "Tim only has questions for alumni." }, { status: 403 });
   }
 

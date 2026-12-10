@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn(), requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn(), requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
@@ -15,7 +15,7 @@ vi.mock("~/lib/cors", () => ({
 vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardProject: vi.fn() }));
 vi.mock("~/projects/lib/my-projects.server", () => ({ listMyProjects: vi.fn() }));
 
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { canReadBoardProject } from "~/projects/lib/board-access.server";
@@ -31,7 +31,7 @@ const post = (url: string, body: unknown) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireProjectEditAccess).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   vi.mocked(canReadBoardProject).mockResolvedValue(true);
   m.userStory = {
     findUnique: vi.fn().mockResolvedValue({ id: "s1", epic: { projectId: "p1" } }),
@@ -142,7 +142,7 @@ describe("GET /api/new-task/projects", () => {
   });
 
   it("returns the session's refusal to non-members", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: Response.json({}, { status: 403 }) } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: Response.json({}, { status: 403 }) } as any);
     expect((await run()).status).toBe(403);
   });
 });

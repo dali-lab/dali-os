@@ -4,14 +4,14 @@ import type { McpToolDef } from "../registry";
 import { audienceAllows, keyAllowsTool, toolAnnotations } from "../tool-policy";
 
 const roles = (over: Partial<UserRoles> = {}): UserRoles => ({
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,

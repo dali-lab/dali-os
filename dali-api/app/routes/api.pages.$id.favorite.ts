@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.pages.$id.favorite";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { setFavorite } from "~/lib/user-pages.server";
@@ -30,7 +30,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const userId = gate.auth.user.sub;
 

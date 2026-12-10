@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { currentTerm, getCoreAccessTermIds } from "~/lib/roles";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import { commencementDate } from "~/lib/membership-status.server";
@@ -17,7 +18,7 @@ export async function getCoreDomain() {
 // Core cycles are open to any current, active lab member.
 export async function isCoreCycleEligible(userId: string): Promise<boolean> {
   const member = await prisma.user.findFirst({
-    where: { id: userId, daliMember: { isNot: null }, membershipStatus: "Active" },
+    where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
     select: { id: true },
   });
   return member != null;

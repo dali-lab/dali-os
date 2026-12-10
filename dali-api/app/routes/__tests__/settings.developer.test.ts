@@ -24,8 +24,8 @@ describe("settings.developer access", () => {
   it("asks for members and alumni only, so partners and non-members are turned away", async () => {
     await loader(args(get()));
     const [, options] = viewer.requireLabViewer.mock.calls[0]!;
-    expect(options.allow({ isLabMemberOrAlum: true })).toBe(true);
-    expect(options.allow({ isLabMemberOrAlum: false })).toBe(false);
+    expect(options.allow({ isLabMember: true })).toBe(true);
+    expect(options.allow({ isLabMember: false })).toBe(false);
   });
 
   it("does not read or change anything when the viewer is refused", async () => {

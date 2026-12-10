@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.cycles.$cycleId.my-interviews.$interviewId.decline";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { reassignInterviewer, isNoReplacementError } from "~/hiring/lib/scheduling";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -19,8 +19,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, params.cycleId!);
   if (gate) return withCors(request, gate);
 
-  const member = await prisma.dALIMember.findUnique({ where: { userId: auth.user.sub } });
-  if (!member) {
+  if (!(await isLabMemberSession(auth, request))) {
     return withCors(request, Response.json({ error: "Not a DALI member" }, { status: 403 }));
   }
 

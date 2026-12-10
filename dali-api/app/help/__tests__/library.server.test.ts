@@ -13,19 +13,19 @@ import { findHelpArticle, helpArticles, loadHelpArticles, shortcutsArticle, visi
 import { parseHelpArticle, type HelpArticleDoc } from "../article-format";
 
 const NONE: UserRoles = {
-  isLabMemberOrAlum: false,
   isLabMember: false,
+  isCurrentMember: false,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,
 };
-const MEMBER = { ...NONE, isLabMemberOrAlum: true };
+const MEMBER = { ...NONE, isLabMember: true };
 const viewer = (roles: Partial<UserRoles> = {}) => ({ userId: "u1", roles: { ...MEMBER, ...roles } });
 
 const doc = (slug: string, header = "") => parseHelpArticle(slug, `---\ntitle: ${slug}\nsummary: s\n${header}\n---\nBody`);

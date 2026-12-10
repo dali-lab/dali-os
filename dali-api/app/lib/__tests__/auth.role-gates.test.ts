@@ -7,7 +7,7 @@ vi.mock("~/projects/lib/education-board.server", () => ({ isCurrentTermInstructo
 vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 

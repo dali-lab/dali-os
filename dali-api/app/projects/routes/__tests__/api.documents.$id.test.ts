@@ -16,11 +16,11 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/auth", () => ({
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true }, resolvePageGeneralAccess: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }) }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn().mockResolvedValue({ hasAlumniView: false }) }));
 vi.mock("~/drive/lib/drive-items.server", () => ({
   trashItem: vi.fn(),
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
@@ -50,7 +50,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { NotebookError } from "~/calendar/lib/notebooks.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
@@ -85,7 +85,7 @@ function notePage(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1" } },
   } as any);

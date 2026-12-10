@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ canViewStaffing: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", () => ({
@@ -10,7 +10,7 @@ vi.mock("~/projects/lib/form-slots", () => ({
 vi.mock("~/projects/lib/slot-board.server", () => ({ resolveBoardCycles: vi.fn() }));
 vi.mock("~/projects/lib/submission-view.server", () => ({ buildSubmissionView: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canViewStaffing } from "~/lib/roles";
 import { getSlotBinding } from "~/projects/lib/form-slots";
 import { resolveBoardCycles } from "~/projects/lib/slot-board.server";
@@ -23,7 +23,7 @@ const call = (query: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(resolveBoardCycles).mockResolvedValue({
     termOptions: [],

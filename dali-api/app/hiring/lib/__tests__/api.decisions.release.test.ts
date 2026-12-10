@@ -9,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/outbound.server", () => ({
@@ -51,7 +52,7 @@ vi.mock("~/lib/audit", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
@@ -173,6 +174,15 @@ function makeRequest() {
 }
 
 describe("POST /api/hiring/decisions/:id/release", () => {
+  it("refuses someone who isn't a lab member and sends nothing", async () => {
+    setupAuth();
+    setupFinalDecision("Accepted");
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(403);
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
   it("sends the shared Accepted email", async () => {
     setupAuth();
     setupFinalDecision("Accepted");

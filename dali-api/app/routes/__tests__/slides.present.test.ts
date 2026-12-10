@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
   deckAccess: vi.fn(),
   liveEnabled: vi.fn(),
@@ -10,7 +10,7 @@ const m = vi.hoisted(() => ({
   token: vi.fn(),
 }));
 
-vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isNonMember: m.isNonMember, redirectPartnerToPortal: m.redirectPartnerToPortal }));
+vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession, redirectPartnerToPortal: m.redirectPartnerToPortal }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: m.deckAccess, readDeckModel: m.readDeckModel }));
 vi.mock("~/lib/slide-live.server", () => ({ slidesLiveEnabled: m.liveEnabled }));
@@ -29,7 +29,7 @@ const run = (loader: Loader, qs = "") => loader({ request: request(qs), params: 
 beforeEach(() => {
   vi.clearAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  m.isNonMember.mockResolvedValue(false);
+  m.isLabMemberSession.mockResolvedValue(true);
   m.redirectPartnerToPortal.mockResolvedValue(null);
   m.liveEnabled.mockResolvedValue(true);
   m.deckAccess.mockResolvedValue({ ok: true, canEdit: true, page: { id: "p1", title: "Deck" } });

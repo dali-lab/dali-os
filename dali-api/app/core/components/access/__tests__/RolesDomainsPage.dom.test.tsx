@@ -17,7 +17,7 @@ const member = (id: string, name: string, domainId: string): AccessMember => ({
   email: null,
   photoUrl: null,
   isLabMember: true,
-  isAlumni: false,
+  isAlum: false,
   access: "none",
   envAdmin: false,
   coreTitles: [],

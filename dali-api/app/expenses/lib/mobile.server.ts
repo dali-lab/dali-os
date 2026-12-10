@@ -20,8 +20,8 @@ export async function requireMobileExpenses(request: Request): Promise<MobileExp
   const roles = await getUserRoles(guard.userId, request);
   const write = request.method !== "GET" && request.method !== "HEAD";
   const denial = expenseAccessDenial({
-    isLabMemberOrAlum: roles.isLabMemberOrAlum,
-    isAlumni: roles.isAlumni,
+    isLabMember: roles.isLabMember,
+    hasAlumniView: roles.hasAlumniView,
     readOnlyImpersonation: write && isImpersonating(guard.auth) && !impersonationAllowsWrites(),
   });
   if (denial === "impersonated_write") {

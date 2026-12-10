@@ -24,7 +24,7 @@ const viewer = { canView: true, canEdit: false, canComment: true, sources: [] };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  m.getUserRoles.mockResolvedValue({ isAlumni: false });
+  m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
   m.canEditProject.mockResolvedValue(false);
   m.canManageSharing.mockResolvedValue(false);
   m.isReadOnlySpace.mockResolvedValue(false);
@@ -75,7 +75,7 @@ describe("pageCapabilities", () => {
 
   it("makes an alumnus read-only in the Lab drive", async () => {
     m.getPageAccess.mockResolvedValue(editor);
-    m.getUserRoles.mockResolvedValue({ isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     expect(await pageCapabilities("alum", lab)).toMatchObject({ view: true, edit: false, organize: false, delete: false });
   });
 
@@ -84,7 +84,7 @@ describe("pageCapabilities", () => {
       ...editor,
       sources: [{ principal: { type: "user", id: "alum" }, permission: "Edit", from: "folder" }],
     });
-    m.getUserRoles.mockResolvedValue({ isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     expect((await pageCapabilities("alum", lab)).edit).toBe(true);
   });
 
@@ -136,7 +136,7 @@ describe("pageCapabilities in ended and earlier-term spaces", () => {
 
   it("leaves Core with full capabilities in an ended space", async () => {
     m.isReadOnlySpace.mockResolvedValue(true);
-    m.getUserRoles.mockResolvedValue({ isAlumni: false, isCore: true });
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: false, isCore: true });
     m.getPageAccess.mockResolvedValue(editor);
     m.canManageSharing.mockResolvedValue(true);
     expect(await pageCapabilities("core", project, undefined, { withShare: true })).toEqual({ view: true, edit: true, organize: true, delete: true, share: true });

@@ -2,12 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   getUserRoles: vi.fn(),
   visibleHelpArticles: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth, isNonMember: h.isNonMember }));
+vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth, isLabMemberSession: h.isLabMemberSession }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
 vi.mock("~/help/library.server", () => ({
   visibleHelpArticles: h.visibleHelpArticles,
@@ -16,7 +16,7 @@ vi.mock("~/help/library.server", () => ({
 import { handle, loader as articleLoader } from "../help.articles.$slug";
 import { loader as shortcutsLoader } from "../help.shortcuts";
 
-const ROLES = { isLabMemberOrAlum: true, isCore: false };
+const ROLES = { isLabMember: true, isCore: false };
 const article = (slug: string, url = `/help/articles/${slug}`) => ({
   slug,
   title: `Title ${slug}`,
@@ -50,13 +50,13 @@ async function thrown(p: unknown): Promise<unknown> {
 beforeEach(() => {
   vi.clearAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  h.isNonMember.mockResolvedValue(false);
+  h.isLabMemberSession.mockResolvedValue(true);
   h.getUserRoles.mockResolvedValue(ROLES);
 });
 
 describe("/help/articles/:slug", () => {
   it("includes the Overview link and no developer group for a member without developer access", async () => {
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true });
+    h.getUserRoles.mockResolvedValue({ isLabMember: false, isCore: true });
     h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
     const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
     expect(result.nav.links.map((l: { title: string }) => l.title)).toEqual(["Overview"]);
@@ -116,7 +116,7 @@ describe("/help/articles/:slug", () => {
   });
 
   it("sends someone outside the lab to the portal", async () => {
-    h.isNonMember.mockResolvedValue(true);
+    h.isLabMemberSession.mockResolvedValue(false);
     const res = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Response;
     expect(res.headers.get("Location")).toBe("/portal");
   });
@@ -143,7 +143,7 @@ describe("/help/shortcuts", () => {
   });
 
   it("sends someone outside the lab to the portal", async () => {
-    h.isNonMember.mockResolvedValue(true);
+    h.isLabMemberSession.mockResolvedValue(false);
     const res = (await call(shortcutsLoader, "/help/shortcuts")) as Response;
     expect(res.headers.get("Location")).toBe("/portal");
   });

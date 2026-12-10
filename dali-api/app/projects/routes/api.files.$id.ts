@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.files.$id";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, requireLabMemberSession, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { UNKNOWN_LABEL } from "~/lib/display";
 import { withCors, handlePreflight } from "~/lib/cors";
@@ -42,7 +42,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if ((await isNonMember(auth, request)) || (await redirectPartnerToPortal(auth))) {
+  if ((!(await isLabMemberSession(auth, request))) || (await redirectPartnerToPortal(auth))) {
     return withCors(request, Response.json({ error: "File not found" }, { status: 404 }));
   }
 
@@ -109,7 +109,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST" && request.method !== "DELETE") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const auth = gate.auth;
   const file = await prisma.projectFile.findUnique({

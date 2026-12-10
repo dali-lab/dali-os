@@ -409,7 +409,7 @@ async function resolveVisibleRows<T extends ProjectPageRow>(
         itemCapabilities({
           access: { canView: true, canEdit: access?.canEdit ?? manager, sources: access?.sources },
           workspaceType: "Project",
-          isAlumni: false,
+          hasAlumniView: false,
           canManageSharing: audiences.get(row.id)?.canManage ?? manager,
         }),
       ),
@@ -478,7 +478,7 @@ async function loadLabPages(
   const [rows, core, roles] = await Promise.all([rowsQuery, isCore(userSub, request), getUserRoles(userSub, request)]);
 
   const governing = governingScopeMap(rows);
-  const accessMap = await getPageAccessBulk(userSub, rows, request, { withSources: roles.isAlumni }, layerRowsById(rows));
+  const accessMap = await getPageAccessBulk(userSub, rows, request, { withSources: roles.hasAlumniView }, layerRowsById(rows));
 
   const visibleAll = rows.filter((row) => accessMap.get(row.id)?.canView);
   const { visible, placedForms } = splitVisibleForms(visibleAll);
@@ -535,7 +535,7 @@ async function loadLabPages(
         itemCapabilities({
           access,
           workspaceType: workspace,
-          isAlumni: roles.isAlumni,
+          hasAlumniView: roles.hasAlumniView,
           canManageSharing: audiences.get(row.id)?.canManage ?? false,
         }),
       ),
@@ -1163,7 +1163,7 @@ export interface LoadDriveScopeOptions {
    */
   scope: DriveScope;
   /**
-   * Optional request for per-request role-check caching (isCore/isLabMemberOrAlum).
+   * Optional request for per-request role-check caching (isCore/isLabMember).
    * Callers from route loaders should pass their `request` object.
    */
   request?: Request;
@@ -1233,7 +1233,7 @@ async function loadScopeItems({
       core ? loadAgreements(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
       core ? loadRubrics(linkedProcessMap) : Promise.resolve([] as DriveItem[]),
     ]);
-    const alumnus = (await getUserRoles(userSub, request)).isAlumni;
+    const alumnus = (await getUserRoles(userSub, request)).hasAlumniView;
     const looseFile = alumnus ? NO_CAN : FULL_CAN;
     const managed = (item: DriveItem): DriveItem => ({ ...item, can: { edit: true, organize: true, delete: false, share: false } });
     return [

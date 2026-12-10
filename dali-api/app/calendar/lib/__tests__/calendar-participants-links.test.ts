@@ -4,11 +4,11 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   canViewForms: vi.fn(),
   isCore: vi.fn(),
   currentTerm: vi.fn(),

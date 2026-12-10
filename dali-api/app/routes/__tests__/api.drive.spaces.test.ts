@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: unknown, res: unknown) => res, handlePreflight: () => null }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/drive/lib/space-data.server", () => ({ loadPastSpaces: vi.fn(), loadSpaceFacts: vi.fn() }));
@@ -10,7 +10,7 @@ vi.mock("~/drive/lib/drive-items.server", () => ({
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { loadPastSpaces, loadSpaceFacts } from "~/drive/lib/space-data.server";
 import { loadHome, searchHome } from "~/drive/lib/home-data.server";
@@ -29,13 +29,13 @@ const post = (body: unknown) =>
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
 });
 
 describe("every Drive spaces route", () => {
   it("answers a signed-out request with the session's refusal", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as never);
     for (const res of [await get(pastLoader, "/"), await get(homeLoader, "/"), await get(spaceLoader, "/?kind=core"), await get(searchLoader, "/?q=abc"), await post({})]) {
       expect(res.status).toBe(401);
     }

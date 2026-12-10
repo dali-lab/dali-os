@@ -57,10 +57,10 @@ async function serviceUserReadsLikeMember(userId: string, request?: Request): Pr
 // ─── Bulk check (parallel queries) ───────────────────────────────────────────
 
 export interface UserRoles {
-  /** Has a DALIMember row, alumni included: the gate for reaching the member app. */
-  isLabMemberOrAlum: boolean;
-  /** A current member: has a DALIMember row and hasn't graduated. Audiences and prompts use this. */
+  /** Has a DALIMember row, current or alum: the gate for reaching the member app. */
   isLabMember: boolean;
+  /** A lab member outside the alumni view: Active, or an alum who is Core or Admin. */
+  isCurrentMember: boolean;
   /** Core (current Spring-anchored cycle) or Admin. */
   isCore: boolean;
   isAdmin: boolean;
@@ -75,7 +75,7 @@ export interface UserRoles {
    * like it does for `tier()`: an alum who is currently Admin or Core is
    * working in the lab, so they keep the member view.
    */
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   /**
    * Full-time staff — the strict subset of Admins who are professional
    * employees. Exempt from the student checklist (CE compliance, graduation,
@@ -132,14 +132,14 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
   if (userRow?.serviceAccount) {
     const reads = serviceReadsLikeMember(userRow.serviceAccount);
     return {
-      isLabMemberOrAlum: reads,
       isLabMember: reads,
+      isCurrentMember: reads,
       isCore: false,
       isAdmin: false,
       isDomainLead: false,
       isInstructor: false,
       isInterviewer: false,
-      isAlumni: false,
+      hasAlumniView: false,
       isStaff: false,
       canViewForms: false,
       canViewStaffing: false,
@@ -152,15 +152,15 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
   const isInstructorVal = instructor !== null;
 
   return {
-    isLabMemberOrAlum: member !== null,
-    isLabMember: member !== null && userRow?.membershipStatus === "Active",
+    isLabMember: member !== null,
+    isCurrentMember: member !== null && (userRow?.membershipStatus === "Active" || isAdminVal || isCoreVal),
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
     isDomainLead: domainLead !== null,
     isInstructor: isInstructorVal,
     isInterviewer: interviewer !== null,
-    isAlumni: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
+    hasAlumniView: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
     isStaff: !memberOnly && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
     canViewStaffing: isAdminVal || isCoreVal,
@@ -470,23 +470,6 @@ export async function getRoleLabel(
  * Favorites/Recents read (dozens of pages) otherwise fired the same identical
  * query dozens of times in series.
  */
-export async function isLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
-  if (request) {
-    return cachedForRequest(request, `isLabMemberOrAlum:${userId}`, () => computeIsLabMemberOrAlum(userId, request));
-  }
-  return computeIsLabMemberOrAlum(userId);
-}
-
-async function computeIsLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId },
-    select: { id: true },
-  });
-  if (member !== null) return true;
-  return serviceUserReadsLikeMember(userId, request);
-}
-
-/** A current member: has a DALIMember row and hasn't graduated. Pass `request` to memoize per navigation. */
 export async function isLabMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId, request));
@@ -495,15 +478,33 @@ export async function isLabMember(userId: string, request?: Request): Promise<bo
 }
 
 async function computeIsLabMember(userId: string, request?: Request): Promise<boolean> {
-  const user = await prisma.user.findFirst({
-    where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
+  const member = await prisma.dALIMember.findUnique({
+    where: { userId },
     select: { id: true },
   });
-  if (user !== null) return true;
+  if (member !== null) return true;
   return serviceUserReadsLikeMember(userId, request);
 }
 
-/** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMemberOrAlum`. */
+/** A lab member outside the alumni view: Active, or an alum who is Core or Admin. Pass `request` to memoize per navigation. */
+export async function isCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  if (request) {
+    return cachedForRequest(request, `isCurrentMember:${userId}`, () => computeIsCurrentMember(userId, request));
+  }
+  return computeIsCurrentMember(userId);
+}
+
+async function computeIsCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, daliMember: { isNot: null } },
+    select: { membershipStatus: true },
+  });
+  if (user?.membershipStatus === "Active") return true;
+  if (user) return isCore(userId, request);
+  return serviceUserReadsLikeMember(userId, request);
+}
+
+/** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMember`. */
 export async function isCore(userId: string, request?: Request): Promise<boolean> {
   if (isMemberOnly()) return false;
   if (request) {
@@ -706,7 +707,7 @@ async function computeIsProjectMember(userId: string, projectId: string, request
  * otherwise. The row is now a presence-only marker; callers should not
  * read display fields from it.
  */
-export async function requireMember(userId: string) {
+export async function findMemberRecord(userId: string) {
   return prisma.dALIMember.findUnique({ where: { userId } });
 }
 
@@ -976,7 +977,7 @@ async function computeIsLabMentor(
 export async function hasCycleAccess(userId: string, cycleId: string): Promise<boolean> {
   const roles = await getUserRoles(userId);
   if (roles.isAdmin) return true;
-  if (!roles.isLabMemberOrAlum) return false;
+  if (!roles.isLabMember) return false;
 
   // Non-Core cycles: hiring leads (Core) and domain leads see everything. Core
   // cycles skip this — they fall through to the assignment check below.

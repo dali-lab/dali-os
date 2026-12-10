@@ -47,7 +47,7 @@ export function activeQuickItem(
     home?: string
     pinned?: readonly SubTab[]
     flags?: Partial<FeatureFlagMap>
-    roles?: Pick<RoleFlags, 'isAlumni' | 'isNewMember'>
+    roles?: Pick<RoleFlags, 'hasAlumniView' | 'isNewMember'>
   } = {},
 ): string | null {
   const p = pathnameOf(path)

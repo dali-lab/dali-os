@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ canViewStaffing: vi.fn() }));
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/projects/lib/term-forms-flag.server", () => ({ termFormsEnabled: vi.fn(), withQuery: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canViewStaffing } from "~/lib/roles";
 import { termFormsEnabled } from "~/projects/lib/term-forms-flag.server";
@@ -23,7 +23,7 @@ const ROUTES = [
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(termFormsEnabled).mockResolvedValue(false);
 });

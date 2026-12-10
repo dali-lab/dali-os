@@ -75,7 +75,7 @@ function initialDraft(b: BannerDTO | null): Draft {
     ctaUrl: "",
     tone: "Accent",
     everyone: false,
-    roles: ["isLabMember"],
+    roles: ["isCurrentMember"],
     groupIds: [],
     trigger: "AppOpen",
     triggerPath: null,

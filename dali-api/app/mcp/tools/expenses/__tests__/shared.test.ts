@@ -14,7 +14,7 @@ const ctx = { user: { id: "u1" }, scopes: [], request: new Request("https://os.e
 
 beforeEach(() => {
   vi.resetAllMocks();
-  m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false });
+  m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
   m.loadExpenseViewer.mockResolvedValue({ userId: "u1" });
 });
 
@@ -24,8 +24,8 @@ describe("requireExpenseAccess", () => {
   });
 
   it.each([
-    ["alumni", { isLabMemberOrAlum: true, isAlumni: true }],
-    ["outsiders", { isLabMemberOrAlum: false, isAlumni: false }],
+    ["alumni", { isLabMember: true, hasAlumniView: true }],
+    ["outsiders", { isLabMember: false, hasAlumniView: false }],
   ])("refuses %s with the same message", async (_n, roles) => {
     m.getUserRoles.mockResolvedValue(roles);
     const err = await requireExpenseAccess(ctx).catch((e) => e);
@@ -40,7 +40,7 @@ describe("withViewer", () => {
   });
 
   it("does not load a viewer for a refused member", async () => {
-    m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: true });
     await expect(withViewer(ctx, async () => 1)).rejects.toBeInstanceOf(McpForbiddenError);
     expect(m.loadExpenseViewer).not.toHaveBeenCalled();
   });

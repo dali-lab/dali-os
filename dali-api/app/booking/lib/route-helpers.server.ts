@@ -73,7 +73,7 @@ export async function viewerFrom(request: Request): Promise<Viewer | null> {
     userId,
     name: `${user.firstName} ${user.lastName}`.trim(),
     email: (user.daliEmail ?? user.dartmouthEmail ?? user.email ?? "").toLowerCase(),
-    isMember: roles.isLabMemberOrAlum,
+    isMember: roles.isLabMember,
   };
 }
 

@@ -4,7 +4,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
 }));
-vi.mock("~/lib/roles", () => ({ requireMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ findMemberRecord: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({
   formAccessMeta: vi.fn(),
   formFillAccess: vi.fn(),
@@ -26,7 +26,7 @@ vi.mock("~/components/ui/Button", () => ({ buttonClasses: () => "" }));
 vi.mock("~/lib/os-shell", () => ({ useOsShellRoot: () => {} }));
 
 import { requireAuth } from "~/lib/auth";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import {
   formAccessMeta,
   formFillAccess,
@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(formAccessMeta).mockResolvedValue({ id: "f1", name: "Feedback" });
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(requireMember).mockResolvedValue({ id: "u1" } as never);
+  vi.mocked(findMemberRecord).mockResolvedValue({ id: "u1" } as never);
   vi.mocked(loadPublicForm).mockResolvedValue(FORM as never);
   vi.mocked(ordinaryFillBlock).mockResolvedValue(null);
   vi.mocked(applicantFillRedirect).mockResolvedValue(null as never);
@@ -145,7 +145,7 @@ describe("forms.fill loader education context", () => {
 
   it("still turns away a non-member with a bogus context", async () => {
     vi.mocked(canFillEducationForm).mockResolvedValue(false);
-    vi.mocked(requireMember).mockResolvedValue(null as never);
+    vi.mocked(findMemberRecord).mockResolvedValue(null as never);
 
     const res = await run("http://os.test/forms/fill/tok?session=bogus");
 

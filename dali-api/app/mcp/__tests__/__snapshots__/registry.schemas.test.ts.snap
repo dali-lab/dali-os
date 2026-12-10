@@ -7302,10 +7302,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
             "isInstructor",
             "isInterviewer",
             "isStaff",
-            "isAlumni"
+            "hasAlumniView"
           ]
         },
-        "description": "set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, isAlumni."
+        "description": "set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, hasAlumniView."
       },
       "userIds": {
         "type": "array",

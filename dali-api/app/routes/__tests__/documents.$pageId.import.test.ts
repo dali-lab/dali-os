@@ -5,7 +5,7 @@ vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   isPartnerAccount: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/markdown-import.server", async () => {
@@ -18,7 +18,7 @@ vi.mock("~/lib/markdown-import.server", async () => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { isNonMember, isPartnerAccount, requireAuth } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount, requireAuth } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { logAuditEvent } from "~/lib/audit";
 import { ImportError, importMarkdownFile } from "~/lib/markdown-import.server";
@@ -37,7 +37,7 @@ function post(file: File | null = new File(["# Hi"], "a.md"), headers: Record<st
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isPartnerAccount).mockResolvedValue(false as never);
   vi.mocked(prisma.page.findUnique).mockResolvedValue({ id: "p1" } as never);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true } as never);
@@ -52,9 +52,9 @@ describe("document import access", () => {
   });
 
   it("answers 403 for a non-member and for a partner", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect((await post()).status).toBe(403);
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     vi.mocked(isPartnerAccount).mockResolvedValue(true as never);
     expect((await post()).status).toBe(403);
     expect(importMarkdownFile).not.toHaveBeenCalled();

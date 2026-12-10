@@ -11,7 +11,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Route } from "./+types/currently";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
@@ -41,14 +41,14 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   const [portalRedirect, roles, term] = await Promise.all([
-    redirectNonMemberToPortal(auth, request),
+    redirectToPortalUnlessLabMember(auth, request),
     getUserRoles(auth.user.sub, request),
     currentTerm(request),
   ]);
   if (portalRedirect) return portalRedirect;
 
   const viewer = { id: auth.user.sub, core: roles.isCore, name: "" };
-  const alumni = roles.isAlumni;
+  const alumni = roles.hasAlumniView;
   const projectWhere = {
     status: "Active" as const,
     ...(term ? { projectTerms: { some: { termId: term.id } } } : {}),

@@ -78,7 +78,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   requireMobileUser.mockResolvedValue({ ok: true, userId: "u1", auth: {} });
   flag.mockResolvedValue(true);
-  getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false });
+  getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
   svc.loadExpenseViewer.mockResolvedValue(viewer);
   getUploadPost.mockImplementation(async (key: string) => ({ url: "https://bucket", fields: { key } }));
 });
@@ -104,7 +104,7 @@ describe("gating", () => {
   });
 
   it("denies alumni with the same 404 shape on reads and writes", async () => {
-    getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true });
+    getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: true });
     const results = await Promise.all([call(listLoader, req("GET")), call(createAction, req("POST", { receiptKeys: ["k"] }))]);
     expect(results.map((r) => r.status)).toEqual([404, 404]);
     expect(await results[0]!.json()).toEqual({ error: "Not found" });
@@ -113,7 +113,7 @@ describe("gating", () => {
   });
 
   it("denies someone who is not a lab member", async () => {
-    getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isAlumni: false });
+    getUserRoles.mockResolvedValue({ isLabMember: false, hasAlumniView: false });
     expect((await call(listLoader, req("GET"))).status).toBe(404);
   });
 

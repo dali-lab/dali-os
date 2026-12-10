@@ -1,12 +1,12 @@
 import type { Route } from "./+types/api.reviews.$id.submit";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { submitReview } from "~/hiring/lib/reviews.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
-  const memberGate = await requireMemberSession(request);
+  const memberGate = await requireLabMemberSession(request);
   if (!memberGate.ok) return memberGate.response;
   const auth = memberGate.auth;
 

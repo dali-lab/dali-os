@@ -39,7 +39,7 @@ const cost = (c: { thisMonth: number; lastMonth: number | null } | null) =>
 
 export async function runGetProjectInfrastructure(ctx: McpCtx, args: { projectId: string }) {
   const roles = await getUserRoles(ctx.user.id, ctx.request);
-  if (!roles.isLabMember) throw new McpForbiddenError("Only lab members can view project infrastructure.");
+  if (!roles.isCurrentMember) throw new McpForbiddenError("Only lab members can view project infrastructure.");
   const page = await loadInfraPage(args.projectId, ctx.user.id, ctx.request);
   if (!page) throw new McpNotFoundError("No infrastructure page for that project.");
   const { view } = page;

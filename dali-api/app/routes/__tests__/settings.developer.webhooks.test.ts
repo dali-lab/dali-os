@@ -24,9 +24,9 @@ describe("webhook detail access", () => {
     detail.loadWebhookDetail.mockResolvedValue({});
     await loader(args(get()));
     const [, options] = viewer.requireLabViewer.mock.calls[0]!;
-    expect(options.allow({ isLabMemberOrAlum: true, isAdmin: false })).toBe(true);
-    expect(options.allow({ isLabMemberOrAlum: false, isAdmin: true })).toBe(true);
-    expect(options.allow({ isLabMemberOrAlum: false, isAdmin: false })).toBe(false);
+    expect(options.allow({ isLabMember: true, isAdmin: false })).toBe(true);
+    expect(options.allow({ isLabMember: false, isAdmin: true })).toBe(true);
+    expect(options.allow({ isLabMember: false, isAdmin: false })).toBe(false);
   });
 
   it("answers 404 when someone else's webhook is asked for", async () => {

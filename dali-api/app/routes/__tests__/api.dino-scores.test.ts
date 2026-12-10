@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/dino-scores.server", () => ({
   MAX_SCORE: 999_999,
   readLeaderboard: vi.fn(),
   recordScore: vi.fn(),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { readLeaderboard, recordScore } from "~/lib/dino-scores.server";
 import { action, loader } from "~/routes/api.dino-scores";
 
@@ -21,7 +21,7 @@ function post(body: string, method = "POST") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(readLeaderboard).mockResolvedValue({ entries: [], you: null });
   vi.mocked(recordScore).mockResolvedValue({ entries: [], you: null, personalBest: true });
 });
@@ -34,7 +34,7 @@ describe("GET /api/dino-scores", () => {
   });
 
   it("turns away anyone who isn't a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const res = (await loader({ request: new Request(URL) } as never)) as Response;
     expect(res.status).toBe(403);
     expect(readLeaderboard).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe("POST /api/dino-scores", () => {
   });
 
   it("turns away anyone who isn't a member without recording", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
     expect((await post(JSON.stringify({ score: 5 }))).status).toBe(401);
     expect(recordScore).not.toHaveBeenCalled();
   });

@@ -1,5 +1,5 @@
 import { requireLabViewer, labMemberOrCore } from "~/lib/lab-viewer.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMember } from "~/lib/roles";
 
 // Who Stories is for: lab members and Core.
 // Null = no access. Takes a user id, not a session, so the MCP tools share it.
@@ -9,7 +9,7 @@ export async function storiesAccess(
 ): Promise<{ core: boolean } | null> {
   const [core, labMember] = await Promise.all([
     isCore(userId, request),
-    isLabMemberOrAlum(userId, request),
+    isLabMember(userId, request),
   ]);
   return core || labMember ? { core } : null;
 }

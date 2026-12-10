@@ -15,7 +15,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
@@ -33,7 +33,7 @@ vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }
 vi.mock("~/projects/lib/form-slots", () => ({ getSlotBinding: vi.fn() }));
 vi.mock("~/projects/lib/submission-view.server", () => ({ buildSubmissionView: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canViewStaffing, canManageStaffing } from "~/lib/roles";
 import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
@@ -81,7 +81,7 @@ const run = (url = "http://localhost/core/staffing") =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "ada@example.edu" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
   vi.mocked(ensureStaffingCycle).mockResolvedValue({ id: "c1" } as never);

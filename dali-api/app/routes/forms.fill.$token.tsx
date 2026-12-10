@@ -2,7 +2,7 @@ import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/forms.fill.$token";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import {
   formAccessMeta,
   formFillAccess,
@@ -63,7 +63,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       offeringId: educationOfferingId,
     });
     if (!admitted) {
-      if (!(await requireMember(userId))) return redirect("/");
+      if (!(await findMemberRecord(userId))) return redirect("/");
       // A member with a stale education link falls back to the ordinary
       // gate below, as a plain fill (submit would 403 the dead context).
       educationSessionId = null;

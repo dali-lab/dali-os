@@ -1,1 +1,1 @@
-export const DEVELOPER_ACCESS = { allow: (roles: { isLabMemberOrAlum: boolean }) => roles.isLabMemberOrAlum };
+export const DEVELOPER_ACCESS = { allow: (roles: { isLabMember: boolean }) => roles.isLabMember };

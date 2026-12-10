@@ -77,7 +77,7 @@ interface LayoutOSProps {
   hasActiveHiringAccess?: boolean
   isLabMentor?: boolean
   isInstructor?: boolean
-  isAlumni?: boolean
+  hasAlumniView?: boolean
   isNewMember?: boolean
   /** Starred pages/routes, most-recently pinned first — carried by the top bar. */
   favorites?: FavoritePage[]
@@ -117,7 +117,7 @@ export function LayoutOS({
   hasActiveHiringAccess = false,
   isLabMentor = false,
   isInstructor = false,
-  isAlumni = false,
+  hasAlumniView = false,
   isNewMember = false,
   favorites = [],
   onFavoritesChange,
@@ -222,7 +222,7 @@ export function LayoutOS({
     hasActiveHiringAccess,
     isLabMentor,
     isInstructor,
-    isAlumni,
+    hasAlumniView,
     isNewMember,
   }
   // Every nav matcher below has to be handed the same map.
@@ -323,7 +323,7 @@ export function LayoutOS({
       notifications={feedItems}
       projectTasks={projectTasks}
       totals={feedTotals}
-      singleFeed={isAlumni}
+      singleFeed={hasAlumniView}
       onOpen={(url, label) => {
         closeBellPanel()
         openInWorkspace({ url, label })
@@ -368,7 +368,7 @@ export function LayoutOS({
       photoUrl={photoUrl}
       path={path}
       navFlags={navFlags}
-      isAlumni={isAlumni}
+      hasAlumniView={hasAlumniView}
       isNewMember={isNewMember}
       home={home}
       pinned={pinned}

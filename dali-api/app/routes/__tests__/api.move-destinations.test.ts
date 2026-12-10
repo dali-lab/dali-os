@@ -7,7 +7,7 @@ vi.mock("~/lib/db.server", () => ({
     projectFile: { groupBy: vi.fn() },
   },
 }));
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_r: Request, res: Response) => res,
@@ -16,7 +16,7 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { loader } from "../api.move-destinations";
@@ -40,7 +40,7 @@ const canEdit = (ids: string[]) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(isCore).mockResolvedValue(false);
   m.project.findMany.mockResolvedValue([]);
   m.page.findMany.mockResolvedValue([]);
@@ -51,7 +51,7 @@ beforeEach(() => {
 
 describe("GET /api/move-destinations", () => {
   it("returns the gate's response for a non-member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as never);
     expect((await run()).status).toBe(403);
     expect(m.project.findMany).not.toHaveBeenCalled();
   });

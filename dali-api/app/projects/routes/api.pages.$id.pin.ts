@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.pages.$id.pin";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { setPagePinned } from "~/drive/lib/page-pin.server";
-import { requireProjectEditAccess, requireMemberSession } from "~/lib/auth";
+import { requireProjectEditAccess, requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 
 // POST /api/pages/:id/pin — pin/unpin a page (document or folder) to the top
@@ -43,7 +43,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
   let auth: AuthSuccess;
   if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
-    const gate = await requireMemberSession(request);
+    const gate = await requireLabMemberSession(request);
     if (!gate.ok) return withCors(request, gate.response);
     auth = gate.auth;
   } else {

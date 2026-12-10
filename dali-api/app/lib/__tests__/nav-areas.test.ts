@@ -122,7 +122,7 @@ const NOBODY: RoleFlags = {
   hasActiveHiringAccess: false,
   isLabMentor: false,
   isInstructor: false,
-  isAlumni: false,
+  hasAlumniView: false,
 };
 const CORE: RoleFlags = { ...NOBODY, isCore: true, canViewForms: true, canViewStaffing: true };
 
@@ -212,7 +212,7 @@ describe("Core area", () => {
     expect(hrefs({ ...NOBODY, isLabMentor: true })).toEqual(
       expect.arrayContaining(["/mentorship", "/attendance"]),
     );
-    const alum = hrefs({ ...CORE, isLabMentor: true, isAlumni: true });
+    const alum = hrefs({ ...CORE, isLabMentor: true, hasAlumniView: true });
     expect(alum).not.toContain("/mentorship");
     expect(alum).not.toContain("/attendance");
     expect(alum).toEqual(expect.arrayContaining(["/projects", "/members"]));
@@ -462,7 +462,7 @@ describe("Community area", () => {
 });
 
 describe("refer-a-partner flag", () => {
-  const ALUM: RoleFlags = { ...NOBODY, isAlumni: true };
+  const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
   const labHrefs = (r: RoleFlags, flags: object) =>
     visibleSubtabs(visibleAreas(r, flags).find((a) => a.key === "projects")!, r).map((t) => t.href);
 
@@ -504,7 +504,7 @@ describe("refer-a-partner flag", () => {
 });
 
 describe("alumni nav", () => {
-  const ALUM: RoleFlags = { ...NOBODY, isAlumni: true };
+  const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
 
   it("gives alumni Lab as their only area, with or without the community flag", () => {
     for (const flags of [REGROUP, COMMUNITY]) {
@@ -587,7 +587,7 @@ describe("alumni nav", () => {
   it("hides Education from alumni only", () => {
     expect(visibleAreas(ALUM).map((a) => a.key)).not.toContain("education");
     expect(visibleAreas(NOBODY).map((a) => a.key)).toContain("education");
-    expect(visibleAreas({ ...CORE, isAlumni: true }).map((a) => a.key)).toEqual(["projects"]);
+    expect(visibleAreas({ ...CORE, hasAlumniView: true }).map((a) => a.key)).toEqual(["projects"]);
   });
 
   it("pins nothing for alumni, so they have no Drive", () => {
@@ -668,7 +668,7 @@ describe("onboarding placement", () => {
   });
 
   it("leaves alumni without it", () => {
-    const ALUM: RoleFlags = { ...NOBODY, isAlumni: true };
+    const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
     expect(pinnedNavItems(ALUM, ON)).toEqual([]);
     expect(visibleAreas(ALUM, ON).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/journeys");
   });
@@ -734,7 +734,7 @@ describe("Core taskboard", () => {
 });
 
 describe("alumni pixel lab", () => {
-  const ALUM: RoleFlags = { ...NOBODY, isAlumni: true };
+  const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
   const GAME = {};
 
   it("shows the pixel lab under Lab for alumni", () => {
@@ -788,7 +788,7 @@ describe("Expenses subtab", () => {
   });
 
   it("stays hidden from alumni", () => {
-    expect(labHrefs({ expenses: true }, { ...NOBODY, isAlumni: true })).not.toContain("/expenses");
+    expect(labHrefs({ expenses: true }, { ...NOBODY, hasAlumniView: true })).not.toContain("/expenses");
   });
 
   it("belongs to the Lab area", () => {
@@ -797,7 +797,7 @@ describe("Expenses subtab", () => {
 });
 
 describe("paperwork flag", () => {
-  const ALUM: RoleFlags = { ...NOBODY, isAlumni: true };
+  const ALUM: RoleFlags = { ...NOBODY, hasAlumniView: true };
   const ON = { paperwork: true, expenses: true, ...REFER };
   const OFF = { expenses: true, ...REFER };
   const lab = (r: RoleFlags, flags: object) => visibleAreas(r, flags).find((a) => a.key === "projects")!;

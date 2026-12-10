@@ -5,13 +5,13 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/file-sharing.server", () => ({ sharePermissionForFile: vi.fn() }));
 
-import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { sharePermissionForFile } from "~/lib/file-sharing.server";
 import {
@@ -38,8 +38,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(isLabMember).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(getPageAccess).mockResolvedValue(denied);
   vi.mocked(sharePermissionForFile).mockResolvedValue(null);
 });
@@ -77,7 +77,7 @@ describe("file access matrix: view", () => {
   it("link access for lab members opens the file to lab members only", async () => {
     const file = inFolder({ linkAccess: "LabMembers", linkPermission: "View" });
     expect(await canViewFile("outsider", file)).toBe(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canViewFile("labber", file)).toBe(true);
   });
 
@@ -138,7 +138,7 @@ describe("file access matrix: edit", () => {
   });
 
   it("link access at Edit lets lab members edit; at View it does not", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canEditFile("labber", inFolder({ linkAccess: "LabMembers", linkPermission: "Edit" }))).toBe(true);
     expect(await canEditFile("labber", inFolder({ linkAccess: "LabMembers", linkPermission: "View" }))).toBe(false);
   });
@@ -151,7 +151,7 @@ describe("file access matrix: edit", () => {
   });
 
   it("a link at View never lowers a named Edit share", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(sharePermissionForFile).mockResolvedValue("Edit");
     expect(await canEditFile("labber", inFolder({ linkAccess: "LabMembers", linkPermission: "View" }))).toBe(true);
   });
@@ -178,7 +178,7 @@ describe("canManageFileSharing", () => {
 
   it("a project member can manage a loose project file; a lab member cannot", async () => {
     const file = { id: "f1", projectId: "p1", workspaceType: null, workspaceId: null, folderPageId: null };
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canManageFileSharing("labber", file)).toBe(false);
     vi.mocked(isProjectMember).mockResolvedValue(true);
     expect(await canManageFileSharing("member", file)).toBe(true);
@@ -195,7 +195,7 @@ describe("canManageFileSharing", () => {
   });
 
   it("link access never lets anyone manage sharing", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canManageFileSharing("labber", inFolder({ linkAccess: "LabMembers", linkPermission: "Edit" }))).toBe(
       false,
     );
@@ -230,7 +230,7 @@ describe("files inside a limited folder", () => {
   const linked = (extra = {}) => inFolder({ linkAccess: "LabMembers", linkPermission: "Edit", ...extra });
 
   it("ignore their own general access", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue(limitedFolder);
     expect(await canViewFile("labber", linked())).toBe(false);
     expect(await canEditFile("labber", linked())).toBe(false);
@@ -244,14 +244,14 @@ describe("files inside a limited folder", () => {
   });
 
   it("use their own general access again outside a limited folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue(denied);
     expect(await canViewFile("labber", linked())).toBe(true);
     expect(await canEditFile("labber", linked())).toBe(true);
   });
 
   it("are hidden from search results unless named", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue(limitedFolder);
     const files = [linked({ id: "a" }), linked({ id: "b" })];
     vi.mocked(sharePermissionForFile).mockImplementation(async (id) => (id === "b" ? "View" : null));
@@ -265,14 +265,14 @@ describe("files set to Inherit take the folder's general access", () => {
     vi.mocked(getPageAccess).mockResolvedValue({ ...denied, generalAccess: { linkAccess, linkPermission } } as never);
 
   it("opens the file to lab members when the folder is lab-wide, at the folder's role", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     folderGrants("LabMembers", "Edit");
     expect(await canViewFile("labber", inheriting())).toBe(true);
     expect(await canEditFile("labber", inheriting())).toBe(true);
   });
 
   it("keeps the file closed when the folder is restricted", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     folderGrants("Restricted");
     expect(await canViewFile("labber", inheriting())).toBe(false);
   });
@@ -283,15 +283,15 @@ describe("files set to Inherit take the folder's general access", () => {
   });
 
   it("uses the space default for an Inherit file outside any folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canViewFile("labber", { id: "f1", workspaceType: "Lab", workspaceId: null, folderPageId: null, linkAccess: "Inherit" })).toBe(true);
     expect(await canViewFile("labber", { id: "f1", projectId: "p1", folderPageId: null, linkAccess: "Inherit" })).toBe(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect(await canViewFile("outsider", { id: "f1", projectId: "p1", folderPageId: null, linkAccess: "Inherit" })).toBe(false);
   });
 
   it("an explicit Restricted file ignores a lab-wide folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     folderGrants("LabMembers", "Edit");
     expect(await canViewFile("labber", inFolder({ linkAccess: "Restricted" }))).toBe(false);
   });
@@ -321,7 +321,7 @@ describe("Core and Admin always have full access to files, except in My Drive", 
   });
 
   it("a lab member who is not Core still gets nothing from a limited folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ ...denied, limited: true } as never);
     expect(await canViewFile("labber", inFolder({ linkAccess: "LabMembers" }))).toBe(false);
   });

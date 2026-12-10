@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.tasks.$id.comments";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { canReadBoardProject } from "../lib/board-access.server";
@@ -38,7 +38,7 @@ async function commentShape(row: {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
 
   const task = await prisma.task.findUnique({

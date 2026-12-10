@@ -6,7 +6,7 @@ import { eventDef, isEventType } from "~/lib/events/registry";
 import type { EventRow } from "~/lib/events/types";
 import { VISIBILITY } from "~/lib/events/visibility.server";
 import { runAsMemberOnly } from "~/lib/member-only.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
 export type Pair = { subscriptionId: string; eventId: string };
@@ -36,7 +36,7 @@ export async function matchDeliveries(events: EventRow[], request: Request = new
     if (!hit) {
       hit = sub.serviceAccount
         ? Promise.resolve(sub.serviceAccount.disabledAt === null && keyAllowsTool("list_events", sub.serviceAccount.policy))
-        : isLabMemberOrAlum(sub.userId!, request);
+        : isLabMember(sub.userId!, request);
       ownerOk.set(key, hit);
     }
     return hit;

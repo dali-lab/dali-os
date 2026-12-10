@@ -14,7 +14,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
@@ -55,7 +55,7 @@ vi.mock("~/components/ui/dialog", () => ({
   useConfirmSubmit: () => () => undefined,
 }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canManageStaffing, canViewStaffing, currentTerm } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { ALL_TERMS } from "~/lib/terms.shared";
@@ -157,7 +157,7 @@ beforeEach(() => {
     ok: true,
     user: { sub: "u1" },
   } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue(FALL as never);

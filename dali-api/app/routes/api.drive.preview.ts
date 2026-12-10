@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.drive.preview";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { categorize } from "~/lib/file-type";
@@ -8,7 +8,7 @@ import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
 const LINK_SECONDS = 5 * 60;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const fileId = new URL(request.url).searchParams.get("fileId");
   const notFound = () => Response.json({ error: "File not found" }, { status: 404 });

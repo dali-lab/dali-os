@@ -6,6 +6,6 @@ export const canPostJob = (viewer: OpportunityViewer) => viewer.core || viewer.a
 
 export async function requireOpportunityViewer(request: Request) {
   const { user, roles } = await requireLabViewer(request);
-  const viewer: OpportunityViewer = { userId: user.sub, core: roles.isCore, alumni: roles.isAlumni };
+  const viewer: OpportunityViewer = { userId: user.sub, core: roles.isCore, alumni: roles.hasAlumniView };
   return viewer;
 }

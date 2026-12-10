@@ -13,6 +13,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/roles");
@@ -21,7 +22,7 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { isLabMemberSession, requireAuth } from "~/lib/auth";
 import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.domain-applications.$id.decisions";
@@ -153,6 +154,13 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
 
     const res = await post(draftMove);
 
+    expect(res.status).toBe(403);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone who isn't a lab member", async () => {
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    const res = await post(draftMove);
     expect(res.status).toBe(403);
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
   });

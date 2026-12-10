@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
@@ -10,7 +10,7 @@ vi.mock("~/lib/login-next", () => ({
 vi.mock("~/projects/lib/showcase-view.server", () => ({ getShowcaseView: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { getShowcaseView } from "~/projects/lib/showcase-view.server";
 import { loader } from "~/projects/routes/projects.$id.showcase";
@@ -41,9 +41,9 @@ const VIEW = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(getShowcaseView).mockResolvedValue(VIEW as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
 });
 
 describe("project showcase loader", () => {
@@ -55,7 +55,7 @@ describe("project showcase loader", () => {
 
   it("offers the view switch to members but not alumni", async () => {
     expect((await run()).canSwitchViews).toBe(true);
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
     expect((await run()).canSwitchViews).toBe(false);
   });
 
@@ -74,7 +74,7 @@ describe("project showcase loader", () => {
 
   it("sends a non-member to the portal", async () => {
     const portal = new Response(null, { status: 302, headers: { Location: "/portal" } });
-    vi.mocked(redirectNonMemberToPortal).mockResolvedValue(portal as never);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(portal as never);
     const res = await run();
     expect(res).toBe(portal);
     expect(getShowcaseView).not.toHaveBeenCalled();

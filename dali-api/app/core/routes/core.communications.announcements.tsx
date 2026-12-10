@@ -9,7 +9,7 @@ import { requireAuth } from "~/lib/auth";
 import { cancelScheduledAnnouncement } from "~/lib/announcement-records.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
-import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
+import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { fullName } from "~/lib/display";
 import { AnnouncementsPage } from "~/core/components/AnnouncementsPage";
 import { audienceLabel, countSentAnnouncements, loadSentAnnouncements } from "~/core/lib/announcements-sent.server";
@@ -43,7 +43,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // reach them via the "Alumni" group instead.
   const [users, visibleGroups, forms, scheduledRows] = await Promise.all([
     prisma.user.findMany({
-      where: { daliMember: { isNot: null }, membershipStatus: "Active" },
+      where: ACTIVE_LAB_MEMBER_WHERE,
       orderBy: MEMBER_LIST_ORDER_BY,
       select: { id: true, firstName: true, lastName: true, daliEmail: true },
     }),

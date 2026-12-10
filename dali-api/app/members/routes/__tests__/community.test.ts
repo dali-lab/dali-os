@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/members/lib/profile-update.server", () => ({ updateProfileFields: vi.fn() }));
@@ -28,8 +28,8 @@ const db = prisma as unknown as { user: { findUnique: ReturnType<typeof vi.fn>; 
 const load = vi.mocked(loadCommunity);
 
 const event = (id: string, source: "alumni" | "dali") => ({ id, source });
-const community = (isAlumni: boolean) => ({
-  viewer: { id: "u1", isAlumni, canHost: isAlumni },
+const community = (isAlum: boolean) => ({
+  viewer: { id: "u1", isAlum, canHost: isAlum },
   people: [],
   unplaced: 0,
   filterOptions: { classYears: [], roles: [], projects: [] },

@@ -19,7 +19,7 @@ export const handle = {
   },
 };
 
-const allowWebhookManagers = { allow: (roles: { isLabMemberOrAlum: boolean; isAdmin: boolean }) => roles.isLabMemberOrAlum || roles.isAdmin } as const;
+const allowWebhookManagers = { allow: (roles: { isLabMember: boolean; isAdmin: boolean }) => roles.isLabMember || roles.isAdmin } as const;
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const { userId } = await requireLabViewer(request, allowWebhookManagers);

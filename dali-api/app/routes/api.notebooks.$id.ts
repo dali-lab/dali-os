@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.notebooks.$id";
 import { z } from "zod";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { seriesOfferAfterMove } from "~/calendar/lib/series-offer.server";
@@ -32,7 +32,7 @@ const BodySchema = z.discriminatedUnion("intent", [
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   try {
     return withCors(request, Response.json(await getNotebook(params.id!, gate.auth.user.sub)));
@@ -47,7 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const actorId = gate.auth.user.sub;
   const notebookId = params.id!;

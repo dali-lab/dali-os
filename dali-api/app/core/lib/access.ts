@@ -12,7 +12,7 @@ export type AccessMember = {
   /** Has a DALIMember row. A few accounts with roles don't. */
   isLabMember: boolean;
   /** Graduated or otherwise not active this term. */
-  isAlumni: boolean;
+  isAlum: boolean;
   access: LabAccess;
   /** Admin through the ADMIN_USER_IDS env list, so the page can't remove it. */
   envAdmin: boolean;
@@ -113,7 +113,7 @@ export function mergeMemberships(
 
 /** People counted on a domain card: current members only, as the old Domains page did. */
 export function domainRoster(members: AccessMember[], domainId: string) {
-  const people = members.filter((m) => !m.isAlumni && m.domains.some((d) => d.domainId === domainId));
+  const people = members.filter((m) => !m.isAlum && m.domains.some((d) => d.domainId === domainId));
   const membership = (m: AccessMember) => m.domains.find((d) => d.domainId === domainId)!;
   return {
     people,

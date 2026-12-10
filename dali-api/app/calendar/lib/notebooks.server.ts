@@ -5,7 +5,7 @@ import {
   recordSeriesNotebookSet,
 } from "~/calendar/lib/meeting-events.server";
 import type { WorkspaceType } from "~/generated/prisma/client";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import {
   getPageAccess,
   getPageAccessBulk,
@@ -118,7 +118,7 @@ export async function createNotebook(input: {
     if (!project) throw new NotebookError("Project not found", 404);
   } else if (input.workspaceType === "Core") {
     if (!(await isCore(input.actorId))) throw new NotebookError("Only Core can add notebooks to Core", 403);
-  } else if (!(await isLabMemberOrAlum(input.actorId))) {
+  } else if (!(await isLabMember(input.actorId))) {
     throw new NotebookError("Only lab members can add notebooks", 403);
   }
 

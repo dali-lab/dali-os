@@ -72,7 +72,7 @@ const call = (name: string, args: Record<string, unknown>) => tool(name).run(ctx
 beforeEach(() => {
   vi.clearAllMocks();
   viewerMod.loadExpenseViewer.mockResolvedValue(viewer);
-  rolesMod.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false });
+  rolesMod.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
   s3.isS3Configured.mockReturnValue(true);
 });
 
@@ -134,8 +134,8 @@ describe("access", () => {
   });
 
   it.each([
-    ["alumni", { isLabMemberOrAlum: true, isAlumni: true }],
-    ["non-members", { isLabMemberOrAlum: false, isAlumni: false }],
+    ["alumni", { isLabMember: true, hasAlumniView: true }],
+    ["non-members", { isLabMember: false, hasAlumniView: false }],
   ])("refuses %s on every tool without touching the services", async (_n, roles) => {
     rolesMod.getUserRoles.mockResolvedValue(roles);
     for (const [name, args] of every) {

@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const userId = auth.user.sub;
   const roles = await readOnlyRoles(userId, request);
-  if (!roles.isLabMemberOrAlum) return redirect("/");
+  if (!roles.isLabMember) return redirect("/");
 
   const avatar = await prisma.pixelAvatar.findUnique({
     where: { userId },

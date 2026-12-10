@@ -14,12 +14,12 @@ vi.mock("~/calendar/lib/time-entry-writes.server", () => ({
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: () => new Response("forbidden", { status: 403 }),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: vi.fn(),
   isLabMember: vi.fn(),
+  isCurrentMember: vi.fn(),
   canViewForms: vi.fn(),
   isCore: vi.fn(),
   currentTerm: vi.fn(),
@@ -112,7 +112,7 @@ vi.mock("~/calendar/lib/meeting-link.server", () => ({ meetingLinkRedirect: vi.f
 import { deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isLabMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCurrentMember, isLabMember } from "~/lib/roles";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { setSubCalendarEnabled } from "~/calendar/lib/sub-calendar.server";
 import { resolveTermFilter } from "~/lib/terms";
@@ -160,8 +160,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(markCalendarChanged).mockResolvedValue(undefined as never);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", type: "member" } } as never);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
   vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(isCurrentMember).mockResolvedValue(true);
   db.$transaction!.mockImplementation(async (fn: unknown) => (fn as (tx: unknown) => unknown)(prisma));
   db.workingHoursDay!.deleteMany!.mockResolvedValue({ count: 0 });
   db.workingHoursDay!.createMany!.mockResolvedValue({ count: 0 });
@@ -180,7 +180,7 @@ describe("submitCalendarAction gating", () => {
   it.each(["subscribe-general-calendar", "toggle-meeting-time-entry", "add-meeting-note", "track-event-as-meeting"])(
     "refuses %s for someone who is not a lab member",
     async (intent) => {
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+      vi.mocked(isLabMember).mockResolvedValue(false);
 
       const res = await post({ intent });
 
@@ -546,7 +546,7 @@ describe("toggle-meeting-time-entry", () => {
   });
 
   it("refuses an alum an open (None scope) meeting they were not invited to", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     db.scheduledMeeting!.findUnique!.mockResolvedValue(meeting({ scopeType: "None", participantUserIds: [] }));
 
     expect((await post(on))?.status).toBe(403);

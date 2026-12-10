@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.domain-applications.$id.decisions";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { createDecision } from "~/hiring/lib/decisions.server";
 import { isCycleAdmin, isDomainLeadForCycle, hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
@@ -78,10 +78,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   );
   if (gate) return gate;
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await isLabMemberSession(auth, request))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 

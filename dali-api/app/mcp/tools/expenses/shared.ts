@@ -10,7 +10,7 @@ export const EXPENSES_FLAG = "expenses" as const;
 
 export async function requireExpenseAccess(ctx: McpCtx): Promise<void> {
   const roles = await getUserRoles(ctx.user.id, ctx.request);
-  const denial = expenseAccessDenial({ isLabMemberOrAlum: roles.isLabMemberOrAlum, isAlumni: roles.isAlumni, readOnlyImpersonation: false });
+  const denial = expenseAccessDenial({ isLabMember: roles.isLabMember, hasAlumniView: roles.hasAlumniView, readOnlyImpersonation: false });
   if (denial) throw new McpForbiddenError("Expenses are available to current lab members.");
 }
 
