@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { Lock } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -9,11 +10,13 @@ export function NoEditAccess({
   owners,
   backHref,
   viewHref,
+  duplicate,
 }: {
   journeyName: string;
   owners: JourneyCollaborator[];
   backHref: string;
   viewHref?: string;
+  duplicate?: ReactNode;
 }) {
   return (
     <div className="max-w-md">
@@ -46,6 +49,7 @@ export function NoEditAccess({
             Open journey
           </Link>
         )}
+        {duplicate}
         <Link to={backHref} className={buttonClasses(viewHref ? "ghost" : "secondary", "md")}>
           Back to journeys
         </Link>

@@ -41,6 +41,10 @@ In the editor:
 - **Preview** shows the draft as a learner would see it, with every module open.
 - **Discard** drops unpublished changes. **Delete journey** removes it for learners along with their progress.
 
+## Duplicate a journey
+
+Core, domain leads and instructors can copy a journey to make their own version, for example to adapt last term's course journey. Click **Duplicate** on the journey's page or in its editor. You get a new unpublished draft titled "[name] (copy)" that you own, with the same modules, lessons, labs and quizzes. If you edit the original, the copy has your latest draft. Otherwise it has the published version. The original, its learners and their progress stay as they are, and the copy isn't linked to any course.
+
 ## Share editing
 
 Click **Access** on a journey to add people. An **Owner** can edit, delete and manage access. A person with **Can edit** can edit and publish but cannot delete the journey or change who has access. Core can manage every journey.
