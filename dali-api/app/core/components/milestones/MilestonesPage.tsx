@@ -16,7 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { OsPageHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Menu, MenuItem, MultiSelect } from "~/components/ui/floating";

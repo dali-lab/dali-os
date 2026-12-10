@@ -1,6 +1,6 @@
 import { Link, useLoaderData } from "react-router";
 import { FileSignature } from "lucide-react";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/sign._index";
 import { requireAuth } from "~/lib/auth";

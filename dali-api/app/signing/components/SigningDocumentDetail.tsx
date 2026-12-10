@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useActionData, useSubmit } from "react-router";

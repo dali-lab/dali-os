@@ -13,7 +13,7 @@ import { Loader2, Play } from "lucide-react";
 import type { Route } from "./+types/admin.jobs";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { Toggle } from "~/components/ui/Toggle";
 import { cn } from "~/lib/cn";

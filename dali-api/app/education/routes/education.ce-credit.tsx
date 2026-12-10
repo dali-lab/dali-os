@@ -16,7 +16,7 @@ import { TermFilter } from "~/components/TermFilter";
 import { Button } from "~/components/ui/Button";
 import { TextArea } from "~/components/ui/TextArea";
 import { Card } from "~/components/ui/Card";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Combobox } from "~/components/ui/floating";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";

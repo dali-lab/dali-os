@@ -34,7 +34,7 @@ import { useDriveSelection } from "~/components/drive/use-drive-selection";
 import { useDriveKeyboard } from "~/components/drive/use-drive-keyboard";
 import { useDriveDnd } from "~/components/drive/use-drive-dnd";
 import { FolderSettingsModal } from "~/components/drive/FolderSettingsModal";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import {
   PageRowControls,
   usePageRowScoped,

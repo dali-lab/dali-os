@@ -33,7 +33,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import {
   AuditActorAvatar,
   AuditActorName,

@@ -4,7 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin.analytics";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Figure, MiniBar, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { ALL_TIME, resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { fillDays, shortDay } from "~/components/analytics/chart-range";

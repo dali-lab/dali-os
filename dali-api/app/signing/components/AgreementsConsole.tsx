@@ -5,7 +5,7 @@ import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreeme
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { relativeTime } from "~/lib/relative-time";
 import {

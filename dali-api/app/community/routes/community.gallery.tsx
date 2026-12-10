@@ -35,7 +35,7 @@ import {
   type FeedView,
 } from "~/community/lib/gallery";
 import { NoSearchMatches, SearchCount } from "~/community/components/GallerySearchResults";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Button } from "~/components/ui/Button";
 import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
 

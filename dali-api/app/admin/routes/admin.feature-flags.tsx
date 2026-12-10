@@ -10,7 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.feature-flags";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";

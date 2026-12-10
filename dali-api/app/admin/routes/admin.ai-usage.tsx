@@ -8,7 +8,7 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { loadPeopleById } from "~/admin/lib/people.server";
 import { cn } from "~/lib/cn";
 import { Figure, MiniBar, Sparkline, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { fillDays } from "~/components/analytics/chart-range";

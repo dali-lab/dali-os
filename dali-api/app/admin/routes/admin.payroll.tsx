@@ -37,7 +37,7 @@ import {
 import type { JobBreakdown } from "~/admin/lib/payroll-collation";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Figure, Pill, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { TermFilter } from "~/components/TermFilter";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Modal, ModalHeader } from "~/components/Modal";

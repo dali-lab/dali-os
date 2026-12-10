@@ -599,14 +599,14 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
 - `.os-subtab-active` (container fill with an accent stripe) marks the active
   row in the partner portal's rail (`railRowClass`). The member rail uses the
   sliding area pill instead (§6.7).
-- Empty states: `EmptyState` (`ui/EmptyState.tsx`, the only one: admin and
-  mentorship use it too), a small dashed illustration drawn in CSS (`art`:
-  `default`, `columns`, `search`, `pairs`, `starred`, `recent`, `job`, `coffee`, `job-coffee`) above an
+- Empty states: `EmptyState` (`ui/empty-state/EmptyState.tsx`, the only one:
+  admin and mentorship use it too), a small dashed illustration drawn in CSS
+  (`art`, from the library in `ui/empty-state/art/`, one file per subject) above an
   optional bold `title` and one muted line, with optional actions below. Use it for an
   empty folder, board, list or filter result instead of a bare line of text.
   Every new or reworked page, list, board, folder, feed or search result ships
-  with one. Pick the `art` from the `EmptyStateArt` variants in
-  `ui/EmptyState.tsx` that names the object (pairs for people, search for no
+  with one. Pick the `art` from `ui/empty-state/art/` that names
+  the object (pairs for people, search for no
   matches). Add a variant only when none fits. The title says what is missing ("No
   rooms yet"), the line says what shows up there, and the page's create action
   goes in `actions`. Lines inside a panel or card stay plain muted text.
