@@ -165,8 +165,11 @@ describe("DELETE /api/projects/:id", () => {
 
   it("does not consult the retired essentiality tables", async () => {
     livePages();
-    expect((mockPrisma as any).essentialityForm).toBeUndefined();
+    const retired = [(mockPrisma as any).essentialityForm, (mockPrisma as any).essentialityRating];
     expect((await call()).status).toBe(200);
+    for (const fn of retired.flatMap((model) => Object.values(model))) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
 
   it("blocks on a genuine authored document", async () => {

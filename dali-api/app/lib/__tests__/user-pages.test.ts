@@ -320,7 +320,8 @@ describe("setFavorite", () => {
     await setFavorite(USER, "page-1", false);
     const arg = mockPrisma.userFavorite.upsert.mock.calls[0][0];
     expect(arg.update.favoritedAt).toBeNull();
-    expect(mockPrisma.userFavorite.delete).toBeUndefined();
+    expect(mockPrisma.userFavorite.delete).not.toHaveBeenCalled();
+    expect(mockPrisma.userFavorite.deleteMany).not.toHaveBeenCalled();
   });
 });
 

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { vi } from "vitest";
 
 // Stub of the Prisma namespace re-exported from the real ~/lib/db.server. Only the
@@ -8,7 +10,7 @@ export const Prisma = {
   JsonNull: Symbol.for("Prisma.JsonNull"),
 };
 
-export const prisma = {
+const seed = {
   user: {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
@@ -1045,3 +1047,58 @@ export const prisma = {
   $executeRaw: vi.fn().mockResolvedValue(0),
   $executeRawUnsafe: vi.fn().mockResolvedValue(0),
 };
+
+const DELEGATE_METHODS = new Set([
+  "findUnique",
+  "findUniqueOrThrow",
+  "findFirst",
+  "findFirstOrThrow",
+  "findMany",
+  "create",
+  "createMany",
+  "createManyAndReturn",
+  "update",
+  "updateMany",
+  "updateManyAndReturn",
+  "upsert",
+  "delete",
+  "deleteMany",
+  "count",
+  "aggregate",
+  "groupBy",
+]);
+
+export const SCHEMA_MODELS: ReadonlySet<string> = new Set(
+  [
+    ...readFileSync(path.resolve(__dirname, "../../../prisma/schema.prisma"), "utf8").matchAll(
+      /^model (\w+)/gm,
+    ),
+  ].map(([, name]) => name[0].toLowerCase() + name.slice(1)),
+);
+
+function lazyModel(target: Record<string, any>) {
+  return new Proxy(target, {
+    get(t, key, receiver) {
+      if (key in t || typeof key !== "string" || !DELEGATE_METHODS.has(key)) {
+        return Reflect.get(t, key, receiver);
+      }
+      return (t[key] = vi.fn());
+    },
+  });
+}
+
+const models = seed as unknown as Record<string, Record<string, any>>;
+for (const key of Object.keys(models)) {
+  if (!key.startsWith("$")) models[key] = lazyModel(models[key]);
+}
+
+// Only schema models and Prisma's model methods get stubs on first use, so `$connect`
+// stays undefined (transaction detection reads it) and a typo still throws.
+export const prisma = new Proxy(models, {
+  get(t, key, receiver) {
+    if (key in t || typeof key !== "string" || !SCHEMA_MODELS.has(key)) {
+      return Reflect.get(t, key, receiver);
+    }
+    return (t[key] = lazyModel({}));
+  },
+}) as unknown as typeof seed;
