@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import {
   Form,
   Link,
@@ -30,8 +29,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  Shield,
-  Smartphone,
   Sparkles,
   Trash2,
   Upload,
@@ -58,13 +55,14 @@ import { cn } from "~/lib/cn";
 import { Toggle } from "~/components/ui/Toggle";
 import { OPEN_TO_CHOICES } from "~/members/lib/open-to";
 import { RolesSection, ReportCorrection } from "~/components/alumni-onboarding/RolesSection";
-import { PersonalNotesRail } from "./PersonalNotesRail";
 import { BasedInField, structuredPlace } from "./BasedInField";
 import { ProfileRequestButtons } from "./ProfileRequestButtons";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { ComplianceBlock } from "./ComplianceBlock";
 import { buttonClasses } from "~/components/ui/Button";
 import { BirthdayField } from "~/components/ui/BirthdayField";
+import { birthdayInputValue, formatBirthday } from "~/lib/birthday";
+import { levelChangeBlock } from "~/projects/lib/level-rules";
 import { Radio } from "~/components/ui/Radio";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -80,7 +78,8 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ, formatZoneLabel } from "~/lib/timezone";
+import { formatZoneLabel } from "~/lib/timezone";
+import { TimeZoneField } from "~/components/settings/TimeZoneField";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -145,12 +144,8 @@ export function MemberProfileView({
     presenceSubtitle,
     allowedLevels,
     mentorshipPanel,
-    notes,
-    sharedWithMe,
-    favoriteIds,
     achievements,
     compliance,
-    wallet,
     canRevokeWalletPass,
     groups,
     canSeeGroups,
@@ -189,11 +184,6 @@ export function MemberProfileView({
     if (location.hash === "#project-assignments") setTab("activity");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
-
-  const openBeside = useOpenBeside();
-  function openNote(note: { id: string; title: string }) {
-    openBeside({ href: `/documents/${note.id}` });
-  }
 
   // Live "last active" for this member's header (respects their hide-activity
   // setting server-side). A snapshot of `now` per render is fine — the poll
@@ -277,11 +267,7 @@ export function MemberProfileView({
               resume={resume}
             />
             {!isSelf && canRevokeWalletPass && (
-              <WalletCard
-                wallet={wallet}
-                isSelf={isSelf}
-                canRevoke={canRevokeWalletPass}
-              />
+              <WalletCard />
             )}
           </div>
         )}
@@ -1419,42 +1405,10 @@ function GroupsCard({
 
 // ─── Wallet card ─────────────────────────────────────────────────────────────
 
-function WalletCard({
-  wallet,
-  isSelf,
-  canRevoke,
-}: {
-  wallet: { apple: boolean; google: boolean } | null;
-  isSelf: boolean;
-  canRevoke: boolean;
-}) {
+function WalletCard() {
   const revokeFetcher = useFetcher<{ error?: string } | null>();
-  const [googleBusy, setGoogleBusy] = useState(false);
-  const [googleError, setGoogleError] = useState<string | null>(null);
   const confirmSubmit = useConfirmSubmit();
   const revoking = revokeFetcher.state !== "idle";
-
-  async function addToGoogle() {
-    setGoogleBusy(true);
-    setGoogleError(null);
-    try {
-      const res = await fetch("/api/wallet/google/save-url", {
-        credentials: "include",
-      });
-      const body = (await res.json().catch(() => null)) as
-        | { url?: string; error?: string }
-        | null;
-      if (res.ok && body?.url) {
-        window.open(body.url, "_blank", "noopener");
-      } else {
-        setGoogleError(body?.error ?? "Couldn't build the Google Wallet link.");
-      }
-    } catch {
-      setGoogleError("Network error — try again.");
-    } finally {
-      setGoogleBusy(false);
-    }
-  }
 
   return (
     <article className="rounded-os-card bg-os-card overflow-hidden h-full">
@@ -1465,88 +1419,35 @@ function WalletCard({
       />
       <div className="px-5 pb-5 flex flex-col gap-3">
         <p className="text-sm text-os-grey">
-          {isSelf
-            ? "Add your DALI pass to your phone's wallet, then show it at a meeting to check in — no sign-in needed."
-            : "Reset this member's wallet pass to revoke a lost or shared one — they'll re-add it to get a working pass."}
+          Reset this member's wallet pass to revoke a lost or shared one — they'll re-add it to get a working pass.
         </p>
 
-        {wallet && (wallet.apple || wallet.google) && (
-          <div className="flex flex-wrap gap-2">
-            {wallet.apple && (
-              <a
-                href="/api/wallet/apple/pass"
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-os-item bg-black text-white text-sm font-medium hover:bg-black/85 transition-colors"
-              >
-                <Wallet className="w-4 h-4" aria-hidden />
-                Add to Apple Wallet
-              </a>
-            )}
-            {wallet.google && (
-              <button
-                type="button"
-                onClick={() => void addToGoogle()}
-                disabled={googleBusy}
-                className="inline-flex items-center gap-2 px-3 py-2 rounded-os-item bg-black text-white text-sm font-medium hover:bg-black/85 transition-colors disabled:opacity-50"
-              >
-                <Smartphone className="w-4 h-4" aria-hidden />
-                {googleBusy ? "Opening…" : "Add to Google Wallet"}
-              </button>
-            )}
-          </div>
-        )}
-        {wallet && !wallet.apple && !wallet.google && (
-          <p className="text-xs text-os-muted">
-            Wallet passes aren't configured on this server yet.
-          </p>
-        )}
-        {googleError && (
-          <p className="text-xs text-destructive">{googleError}</p>
-        )}
-
-        {canRevoke && (
-          <div className="pt-3 border-t border-os-container">
-            <revokeFetcher.Form
-              method="post"
-              onSubmit={confirmSubmit(
-                isSelf
-                  ? {
-                      title: "Reset your wallet pass?",
-                      description:
-                        "Your current pass stops working until you re-add it. Anyone holding a copy of the old one can't check in with it.",
-                      confirmLabel: "Reset pass",
-                      tone: "destructive",
-                    }
-                  : {
-                      title: "Revoke this member's wallet pass?",
-                      description:
-                        "Their current pass stops working immediately. They can add a new one from their own settings.",
-                      confirmLabel: "Revoke pass",
-                      tone: "destructive",
-                    },
-              )}
+        <div className="pt-3 border-t border-os-container">
+          <revokeFetcher.Form
+            method="post"
+            onSubmit={confirmSubmit({
+              title: "Revoke this member's wallet pass?",
+              description:
+                "Their current pass stops working immediately. They can add a new one from their own settings.",
+              confirmLabel: "Revoke pass",
+              tone: "destructive",
+            })}
+          >
+            <input type="hidden" name="intent" value="revoke-wallet-pass" />
+            <button
+              type="submit"
+              disabled={revoking}
+              className="text-sm text-destructive hover:underline disabled:opacity-50"
             >
-              <input type="hidden" name="intent" value="revoke-wallet-pass" />
-              <button
-                type="submit"
-                disabled={revoking}
-                className="text-sm text-destructive hover:underline disabled:opacity-50"
-              >
-                {revoking
-                  ? isSelf
-                    ? "Resetting…"
-                    : "Revoking…"
-                  : isSelf
-                    ? "Reset my wallet pass"
-                    : "Revoke wallet pass"}
-              </button>
-            </revokeFetcher.Form>
-            {revokeFetcher.data?.error && (
-              <p className="text-xs text-destructive mt-2">
-                {revokeFetcher.data.error}
-              </p>
-            )}
-          </div>
-        )}
+              {revoking ? "Revoking…" : "Revoke wallet pass"}
+            </button>
+          </revokeFetcher.Form>
+          {revokeFetcher.data?.error && (
+            <p className="text-xs text-destructive mt-2">
+              {revokeFetcher.data.error}
+            </p>
+          )}
+        </div>
       </div>
     </article>
   );
@@ -1721,11 +1622,7 @@ function ActivitySection({
   );
 }
 
-// Core-only inline level editor for one project assignment. Posts to the same
-// resource route the project hub used to call; the guards (eligibility ceiling,
-// mentee-blocked demotion) are enforced server-side and previewed here.
 const LEVEL_OPTIONS: ("P1" | "P2" | "P3")[] = ["P1", "P2", "P3"];
-const LEVEL_RANK: Record<"P1" | "P2" | "P3", number> = { P1: 1, P2: 2, P3: 3 };
 
 function ProfileLevelEditor({
   assignment,
@@ -1733,25 +1630,24 @@ function ProfileLevelEditor({
   assignment: ProfileProjectAssignment;
 }) {
   const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
-  const ceilingRank = assignment.eligibilityLevel
-    ? LEVEL_RANK[assignment.eligibilityLevel as "P1" | "P2" | "P3"]
-    : 0;
-  const currentRank = LEVEL_RANK[assignment.level as "P1" | "P2" | "P3"];
-  const blockedByMentees = assignment.activeMenteeCount > 0;
-
   const value =
     (fetcher.formData?.get("level") as string | null) ?? assignment.level;
   const busy = fetcher.state !== "idle";
   const error = fetcher.data?.error;
 
   function disabledReason(opt: "P1" | "P2" | "P3"): string | null {
-    if (opt === assignment.level) return null;
-    if (LEVEL_RANK[opt] > ceilingRank) {
+    const block = levelChangeBlock({
+      from: assignment.level as Level,
+      to: opt,
+      ceiling: assignment.eligibilityLevel as Level | null,
+      activeMenteeCount: assignment.activeMenteeCount,
+    });
+    if (block === "ceiling") {
       return assignment.eligibilityLevel
         ? `Eligible only up to ${assignment.eligibilityLevel} in ${assignment.domain.name}. Promote first.`
         : `No ${assignment.domain.name} eligibility. Promote first.`;
     }
-    if (blockedByMentees && LEVEL_RANK[opt] < currentRank) {
+    if (block === "mentees") {
       return `Mentoring ${assignment.activeMenteeCount} mentee${assignment.activeMenteeCount === 1 ? "" : "s"}. Reassign first.`;
     }
     return null;
@@ -2159,64 +2055,6 @@ function memberEmails(member: ProfileMember): string[] {
   return [member.daliEmail, member.dartmouthEmail, member.personalEmail].filter(
     (e): e is string => Boolean(e),
   );
-}
-
-function timeZoneOptions(): string[] {
-  const supportedValuesOf = (
-    Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
-  ).supportedValuesOf;
-  try {
-    const zones = supportedValuesOf?.("timeZone");
-    if (zones && zones.length) return zones;
-  } catch {
-    // fall through to the single-zone fallback
-  }
-  return [APPLICATION_TZ];
-}
-
-function TimeZoneField({
-  name,
-  defaultValue,
-}: {
-  name: string;
-  defaultValue: string;
-}) {
-  const zones = timeZoneOptions();
-  const options =
-    defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
-  return (
-    <Select
-      name={name}
-      defaultValue={defaultValue}
-      ariaLabel="Time zone"
-      options={[
-        { value: "", label: "Not set" },
-        ...options.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
-      ]}
-    />
-  );
-}
-
-function formatBirthday(value: string | null): string | null {
-  if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleDateString(undefined, {
-    timeZone: "UTC",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function birthdayInputValue(value: string | null): string {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return "";
-  const y = d.getUTCFullYear();
-  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(d.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
 }
 
 // ─── Mentorship panel ────────────────────────────────────────────────────────

@@ -19,18 +19,12 @@ import {
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
-import { requireAuth, redirectToPortalUnlessLabMember, isImpersonating } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from "~/lib/presence-user.server";
-import {
-  listProfileNotes,
-  listSharedWithMe,
-  type NoteSummary,
-} from "~/members/lib/personal-notes.server";
-import { favoritePageIds } from "~/lib/user-pages.server";
 import {
   achievementsForMember,
   type Achievement,
@@ -62,8 +56,6 @@ import {
 import { getOnboardingFormBinding } from "~/members/lib/onboarding-form.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
-import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
-import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { loadRequestsBetween, sendCoffeeChatInvite } from "~/members/lib/coffee-chat.server";
 import type { RequestsBetween } from "~/members/lib/coffee-chat";
 import {
@@ -181,14 +173,7 @@ export type ProfilePageData = {
   openTo: OpenToChoices & { portfolioReviews: boolean };
   canEdit: boolean;
   canManageEligibility: boolean;
-  /** Personal notes shown in the profile's right-hand rail. On someone else's
-   *  profile this is only what they've made public plus anything shared with
-   *  the viewer; `sharedWithMe` is populated only on your own profile. */
-  notes: NoteSummary[];
-  sharedWithMe: NoteSummary[];
-  /** Page ids the viewer has starred — drives the per-row favorite toggle. */
-  favoriteIds: string[];
-  /** Milestone medals shown above the notes rail. Always the full catalog —
+  /** Milestone medals. Always the full catalog —
    *  the view hides unearned ones on other people's profiles. */
   achievements: Achievement[];
   /** CE standing and signed agreements. Null for viewers who shouldn't see
@@ -256,11 +241,6 @@ export type ProfilePageData = {
     ceCredits: Array<{ termCode: string; count: number }>;
 
   } | null;
-  /** Wallet membership-pass controls — only on your own profile, and only when
-   *  the wallet-checkin flag is on for you. Each platform boolean is false when
-   *  its signing certs aren't configured on the server (that button hides).
-   *  Null hides the Add-to-Wallet section entirely. */
-  wallet: { apple: boolean; google: boolean } | null;
   /** Whether the viewer may reset/revoke this member's wallet pass — the member
    *  themself (lost phone) or Core (offboarding / abuse). */
   canRevokeWalletPass: boolean;
@@ -616,7 +596,6 @@ export async function loadProfilePage({
   const viewerCanSeeMentorshipPanel = !isSelf && (canManageEligibility || viewerIsLabMentor);
   // Education engagement is for the member themself and Core, not peer browsing.
   const canSeeEducation = isSelf || canManageEligibility;
-  const hideNotes = isImpersonating(auth);
 
   const [
     allDomains,
@@ -627,10 +606,7 @@ export async function loadProfilePage({
     { projectAssignmentRows, menteeCountByProjectDomain },
     pendingReviews,
     [coreTitles, domainLeadRows, instructorRows, technigalaRows],
-    notes,
-    sharedWithMe,
     achievements,
-    favoriteIds,
     compliance,
     education,
     requests,
@@ -650,12 +626,7 @@ export async function loadProfilePage({
       where: { cycleReviewer: { userId: targetId }, submittedAt: null },
     }),
     loadHiredRoles(targetId, term),
-    // An impersonating admin gets neither private notes on the profile they
-    // are wearing nor that member's "shared with me" inbox.
-    hideNotes ? Promise.resolve([]) : listProfileNotes(targetId, viewerId),
-    isSelf && !hideNotes ? listSharedWithMe(viewerId) : Promise.resolve([]),
     achievementsForMember(targetId),
-    favoritePageIds(viewerId),
     canSeeCompliance ? loadCompliance(targetId, term, roles.isStaff) : null,
     canSeeEducation ? getEducationProfile(targetId) : null,
     isSelf ? EMPTY_REQUESTS : loadRequestsBetween(viewerId, targetId),
@@ -672,9 +643,6 @@ export async function loadProfilePage({
     kind: groupKind(g),
   }));
 
-  const wallet = isSelf
-    ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() }
-    : null;
   const canRevokeWalletPass = isSelf || canManageEligibility;
 
   const eligibilityByDomain = new Map(
@@ -772,9 +740,6 @@ export async function loadProfilePage({
     },
     canEdit,
     canManageEligibility,
-    notes,
-    sharedWithMe,
-    favoriteIds: [...favoriteIds],
     achievements,
     compliance,
     allDomains,
@@ -786,7 +751,6 @@ export async function loadProfilePage({
     presenceSubtitle: presenceUser?.subtitle ?? null,
     allowedLevels: ALLOWED_LEVELS,
     education,
-    wallet,
     canRevokeWalletPass,
     groups,
     canSeeGroups,

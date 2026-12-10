@@ -1,11 +1,41 @@
 import { describe, it, expect } from "vitest";
 import {
   birthdayFromParts,
+  birthdayInputValue,
   birthdayLongLabel,
   birthdayTextToIso,
+  formatBirthday,
   formatBirthdayDigits,
   isoToBirthdayText,
 } from "../birthday";
+
+describe("formatBirthday", () => {
+  it("spells out a stored birthday in UTC, not the viewer's zone", () => {
+    const out = formatBirthday("2003-04-11T00:00:00.000Z");
+    expect(out).toMatch(/April/);
+    expect(out).toMatch(/11/);
+    expect(out).toMatch(/2003/);
+  });
+
+  it("is null for nothing or an unreadable date", () => {
+    expect(formatBirthday(null)).toBeNull();
+    expect(formatBirthday("")).toBeNull();
+    expect(formatBirthday("not a date")).toBeNull();
+  });
+});
+
+describe("birthdayInputValue", () => {
+  it("gives the stored date as YYYY-MM-DD", () => {
+    expect(birthdayInputValue("2003-04-11T00:00:00.000Z")).toBe("2003-04-11");
+    expect(birthdayInputValue("2003-04-11")).toBe("2003-04-11");
+  });
+
+  it("is empty for nothing or an unreadable date", () => {
+    expect(birthdayInputValue(null)).toBe("");
+    expect(birthdayInputValue("")).toBe("");
+    expect(birthdayInputValue("nope")).toBe("");
+  });
+});
 
 describe("birthdayFromParts", () => {
   it("builds an ISO date from real parts", () => {
