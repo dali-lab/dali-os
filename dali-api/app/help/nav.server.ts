@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import { DOC_NAV, docPages } from "~/docs/library";
 import { buildNavModel } from "~/docs/model";
 import { visibleHelpArticles, type HelpViewer } from "./library.server";
@@ -10,8 +10,8 @@ import { buildHelpNav, HELP_NAV } from "./nav";
 
 export async function loadHelpNav(viewer: HelpViewer, active: { article?: string | null; doc?: string | null } = {}) {
   const visible = await visibleHelpArticles(viewer);
-  const developer = DEVELOPER_ACCESS.allow(viewer.roles) ? buildNavModel(DOC_NAV, docPages(), active.doc ?? "") : [];
-  return { visible, nav: buildHelpNav(HELP_NAV, visible, active.article ?? null, developer) };
+  const developer = DEVELOPER_DOCS_ACCESS.allow(viewer.roles) ? buildNavModel(DOC_NAV, docPages(), active.doc ?? "") : [];
+  return { visible, nav: buildHelpNav(HELP_NAV, visible, active.article ?? null, developer, { core: viewer.roles.isCore }) };
 }
 
 export const loadHelpPage = (viewer: HelpViewer, activeSlug: string | null) => loadHelpNav(viewer, { article: activeSlug });

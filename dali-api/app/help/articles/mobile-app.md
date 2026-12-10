@@ -1,6 +1,7 @@
 ---
 title: Mobile app
 summary: What the DALI OS mobile app does for members: log time, see your project tasks and calendar, record meeting notes, and show your member pass.
+audience: [alumni]
 keywords: [mobile, phone, iphone, android, app, timer, clock in, pass, qr, record, notes, ipad]
 questions: ["How do I log time in the mobile app?","How do I record meeting notes on my phone?","How do I show my member pass?"]
 ---

@@ -1,6 +1,7 @@
 ---
 title: What alumni see
 summary: How DALI OS looks for alumni, including the Community map, events, and what they can still open.
+audience: [alumni]
 keywords: [alumni, alum, graduate, home, connect, events, profile, open to]
 paths: [/community, /members]
 questions: ["What can alumni do in DALI OS?","Who counts as an alum?","What does the alumni sidebar show?"]

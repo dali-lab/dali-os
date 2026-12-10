@@ -48,9 +48,9 @@ Everything below is in `app/mcp/tool-policy.ts`.
 | `KEY_EXCLUDED_TOOLS` | It must never run with an API key: mail, signing, money, personal notes. |
 | `SERVICE_POLICY_TOOLS` | A service account policy should be able to call it. Each policy has an explicit allowlist. |
 
-## Renames
+## Names and the changelog
 
-Tool names are a contract for MCP clients and for API key holders. Renaming or merging a tool is allowed outright, because clients refetch `tools/list`, and there are no aliases. Add a line to the [changelog](/changelog) for every rename.
+Tool names are a contract for MCP clients and for API key holders. Renaming or merging a tool is allowed outright, because clients refetch `tools/list`, and there are no aliases. A new tool, or a change to what a tool does, gets a line in the [changelog](/changelog) under the current month, as Added or Changed.
 
 ## Tests
 

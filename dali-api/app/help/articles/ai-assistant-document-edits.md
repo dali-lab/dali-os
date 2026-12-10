@@ -1,6 +1,7 @@
 ---
 title: AI assistants in your documents
 summary: How a connected AI assistant edits part of a page or story, and what you see when it works in a document you have open.
+audience: [alumni]
 paths: [/documents/:pageId]
 keywords: [mcp, claude, ai assistant, agent, edit, cursor, highlight, presence, page, story, blog]
 questions: ["What do I see when an AI assistant edits my document?","How do I undo a change an assistant made?","Which pages can an assistant edit?"]

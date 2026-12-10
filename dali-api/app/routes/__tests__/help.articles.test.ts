@@ -16,7 +16,7 @@ vi.mock("~/help/library.server", () => ({
 import { handle, loader as articleLoader } from "../help.articles.$slug";
 import { loader as shortcutsLoader } from "../help.shortcuts";
 
-const ROLES = { isLabMember: true, isCore: false };
+const ROLES = { isLabMember: true, isCurrentMember: true, hasAlumniView: false, isCore: false };
 const article = (slug: string, url = `/help/articles/${slug}`) => ({
   slug,
   title: `Title ${slug}`,
@@ -63,11 +63,18 @@ describe("/help/articles/:slug", () => {
     expect(result.nav.developer).toEqual([]);
   });
 
-  it("adds the developer docs to the nav for lab members and alumni", async () => {
+  it("adds the developer docs to the nav for current members", async () => {
     h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
     const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
     expect(result.nav.developer.map((s: { title: string }) => s.title)).toEqual(["Building on DALI OS", "Contributing"]);
     expect(result.nav.developer.some((s: { open: boolean }) => s.open)).toBe(false);
+  });
+
+  it("leaves the developer docs out of the nav in the alumni view", async () => {
+    h.getUserRoles.mockResolvedValue({ ...ROLES, isCurrentMember: false, hasAlumniView: true });
+    h.visibleHelpArticles.mockResolvedValue([article("rooms")]);
+    const result = (await call(articleLoader, "/help/articles/rooms", { slug: "rooms" })) as Record<string, any>;
+    expect(result.nav.developer).toEqual([]);
   });
 
   it("returns the article with its nav, outline, section and open action", async () => {

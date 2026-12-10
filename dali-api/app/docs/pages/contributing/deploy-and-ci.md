@@ -48,7 +48,7 @@ Call out data-losing migrations, schema changes to collaboratively edited docume
 
 This site is part of the app. The Markdown files under `dali-api/app/docs/pages/` are bundled into the build with `import.meta.glob` (they live inside `dali-api/` because that is the Docker build context), and the navigation lives in `nav.json` beside them. They ship with every deploy of `staging` and `prod` like any other code, so a docs change reaches members when its pull request merges and the branch deploys.
 
-The site is served at `/docs` on the DALI OS domain, for lab members and alumni only (the people who can create API keys). `app/routes/docs.$.tsx` checks the viewer with `DEVELOPER_ACCESS`, finds the page by its path under `app/docs/pages/`, and returns a 404 for anything else. To add a page, create `app/docs/pages/<group>/<name>.md` with a `title` and `description` header, and list it in `nav.json`. A test fails when a page is missing from the navigation or the navigation names a page that does not exist.
+The site is served at `/docs` on the DALI OS domain, for current members, not the alumni view. `app/routes/docs.$.tsx` checks the viewer with `DEVELOPER_DOCS_ACCESS`, finds the page by its path under `app/docs/pages/`, and returns a 404 for anything else. To add a page, create `app/docs/pages/<group>/<name>.md` with a `title` and `description` header, and list it in `nav.json`. A test fails when a page is missing from the navigation or the navigation names a page that does not exist.
 
 Write plain Markdown. A blockquote that starts with `**Note:**` renders as a callout, a fenced block gets a header with a Copy button, and root-relative links to other docs pages (for example `/building/webhooks`) resolve inside `/docs`.
 

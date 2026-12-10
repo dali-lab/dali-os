@@ -13,8 +13,8 @@ Some routes serve clients that cannot be hot-fixed. Changes to them must be addi
 | JobX extension | `/api/timesheets/export` | Additive only |
 | dali-kiosk | `TaskStatusChange` table, read directly from Postgres | Do not rename or reshape the table or its columns |
 | dali.website | `/api/v1/public/*` | Additive only. See [Public API](/building/public-api). |
-| MCP clients | Tool names and input schemas in `app/mcp/` | Renames and merges are allowed outright. Clients refetch `tools/list`. Add a [changelog](/changelog) line. |
-| API key holders | `/api/v1/tools`, `/api/v1/tools/:name`, `/api/v1/events` and the event payload | Treated as in development until there are outside users. Add a changelog line for renames. |
+| MCP clients | Tool names and input schemas in `app/mcp/` | Renames and merges are allowed outright. Clients refetch `tools/list`. A new tool, or a change to what one does, gets a [changelog](/changelog) line. |
+| API key holders | `/api/v1/tools`, `/api/v1/tools/:name`, `/api/v1/events` and the event payload | Treated as in development until there are outside users. A new route or event, or a change to what one does, gets a [changelog](/changelog) line. |
 | Desktop app | `/auth/pair/*`, `/auth/handoff`, `/link`, `/api/notifications`, `/api/notifications/stream`, `/api/notifications/:id/read` and `/rsvp`, `/api/desktop/*`, `/calendar/meeting/:id` | Additive only. Note it in the pull request description. |
 
 ## Desktop app extras

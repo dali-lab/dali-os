@@ -49,4 +49,4 @@ The answer is `{ "result": ... }`. The [tools reference](/reference/tools) lists
 
 ## Stability
 
-The tool and event routes are in development until there are outside users. Tool names can be renamed, and each rename gets a line in the [changelog](/changelog). `/api/v1/public/*` is a stable contract with dali.website and only changes additively.
+The tool and event routes are in development until there are outside users. New tools and events, and changes to what they do, get a line in the [changelog](/changelog). `/api/v1/public/*` is a stable contract with dali.website and only changes additively.
