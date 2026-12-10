@@ -605,9 +605,9 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   optional bold `title` and one muted line, with optional actions below. Use it for an
   empty folder, board, list or filter result instead of a bare line of text.
   Every new or reworked page, list, board, folder, feed or search result ships
-  with one. Pick the `art` that names the object (pairs for people, search for
-  no matches); Paper's "Empty states · Art" page holds the proposed art for each
-  page. Add a variant only when none fits. The title says what is missing ("No
+  with one. Pick the `art` from the `EmptyStateArt` variants in
+  `ui/EmptyState.tsx` that names the object (pairs for people, search for no
+  matches). Add a variant only when none fits. The title says what is missing ("No
   rooms yet"), the line says what shows up there, and the page's create action
   goes in `actions`. Lines inside a panel or card stay plain muted text.
 
