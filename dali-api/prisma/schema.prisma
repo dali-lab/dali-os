@@ -95,8 +95,6 @@ model User {
   // IANA zone, e.g. "America/New_York". Used by calendar/scheduling.
   timeZone String?
 
-  releaseNotesSeenAt DateTime?
-
   // Stamped by every write that can change what Google returns for this user,
   // so each machine can tell its in-process calendar cache is stale.
   calendarDataChangedAt DateTime?
@@ -8409,38 +8407,6 @@ model BlogComment {
   author User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([postId, createdAt])
-}
-
-enum ReleaseNoteStatus {
-  Draft
-  Published
-  Dismissed
-}
-
-model ReleaseNote {
-  id            String            @id @default(cuid())
-  status        ReleaseNoteStatus @default(Draft)
-  title         String
-  contentJson   Json?
-  summary       String
-  area          String?
-  prNumbers     Int[]             @default([])
-  videoKey      String?
-  videoSource   String?
-  posterKey     String?
-  highlight     Boolean           @default(false)
-  allMembers    Boolean           @default(true)
-  groupIds      String[]          @default([])
-  slackTs       String?
-  draftedAt     DateTime          @default(now())
-  publishedAt   DateTime?
-  publishedById String?
-  recapWeek     String?
-  draftNote     String? // why the drafting job was unsure; shown to Core as "Check: ..."
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-
-  @@index([status, publishedAt])
 }
 
 // ─── Onboarding journeys ─────────────────────────────────────────────────────

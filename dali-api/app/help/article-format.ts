@@ -2,6 +2,7 @@ import { parseQuestionList } from "~/lib/starter-questions";
 
 export const HELP_AUDIENCES = [
   "member",
+  "alumni",
   "mentor",
   "core",
   "admin",
@@ -9,6 +10,7 @@ export const HELP_AUDIENCES = [
   "domain-lead",
   "instructor",
   "interviewer",
+  "reviewer",
 ] as const;
 
 export type HelpAudience = (typeof HELP_AUDIENCES)[number];
@@ -17,7 +19,6 @@ export type HelpArticleDoc = {
   slug: string;
   title: string;
   summary: string;
-  /** Who can see it; any match is enough. Empty means every lab member. */
   audience: HelpAudience[];
   flag: string | null;
   /** App paths the article describes, like /rooms or /projects/:id. */

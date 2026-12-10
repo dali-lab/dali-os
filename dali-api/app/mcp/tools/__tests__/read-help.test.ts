@@ -11,7 +11,7 @@ import { findRegistryTool } from "~/mcp/registry";
 
 const request = new Request("http://x/mcp");
 const ctx = { user: { id: "u1" }, request } as Parameters<typeof runReadHelp>[0];
-const ROLES = { isLabMember: true };
+const ROLES = { isLabMember: true, isCurrentMember: true, hasAlumniView: false };
 const ARTICLE = {
   slug: "rooms",
   title: "Booking rooms",
@@ -55,7 +55,7 @@ describe("read_help", () => {
     expect(h.findHelpArticle).toHaveBeenCalledWith({ userId: "u1", roles: ROLES, request }, "rooms");
   });
 
-  it("reads a developer docs page by docs/ slug for members and alumni", async () => {
+  it("reads a developer docs page by docs/ slug for current members", async () => {
     expect(await runReadHelp(ctx, { slug: "docs/building/overview" })).toMatchObject({
       slug: "docs/building/overview",
       title: "Introduction",
@@ -67,6 +67,11 @@ describe("read_help", () => {
   it("hides docs pages from people outside the lab and reports unknown ones as missing", async () => {
     await expect(runReadHelp(ctx, { slug: "docs/nope" })).rejects.toBeInstanceOf(McpNotFoundError);
     h.getUserRoles.mockResolvedValue({ isLabMember: false, isCore: true });
+    await expect(runReadHelp(ctx, { slug: "docs/building/overview" })).rejects.toBeInstanceOf(McpNotFoundError);
+  });
+
+  it("hides docs pages from the alumni view", async () => {
+    h.getUserRoles.mockResolvedValue({ ...ROLES, isCurrentMember: false, hasAlumniView: true });
     await expect(runReadHelp(ctx, { slug: "docs/building/overview" })).rejects.toBeInstanceOf(McpNotFoundError);
   });
 

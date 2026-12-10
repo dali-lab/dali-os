@@ -1,6 +1,7 @@
 ---
 title: Opportunities
 summary: Share a job, ask for a coffee chat, and see where partner referrals go.
+audience: [alumni]
 paths: [/community/opportunities, /refer]
 keywords: [jobs, hiring, coffee chat, referral, internship, still open, opportunities]
 questions: ["How do I share a job?","How do I ask for a coffee chat?","How do I mark a job as still open?"]

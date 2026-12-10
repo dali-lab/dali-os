@@ -1,6 +1,7 @@
 ---
 title: Refer a partner
 summary: Pass along a lead for a project partner and see what each kind of referral is worth.
+audience: [alumni]
 paths: [/refer, /refer/new, /refer/done]
 keywords: [referral, partner bounty, refer, lead, pitch, cold, warm, full pitch, payout]
 questions: ["How do I refer a partner?","What is each kind of referral worth?","What happens the first time I refer someone?"]

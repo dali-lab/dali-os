@@ -1,4 +1,4 @@
-import { ClipboardCheck, FolderCog, GalleryHorizontal, Mail, Mails, Megaphone, Rocket, Shield } from "lucide-react";
+import { ClipboardCheck, FolderCog, GalleryHorizontal, Mail, Mails, Megaphone, Shield } from "lucide-react";
 import { ClusterHub } from "~/components/ClusterHub";
 import {
   clusterTrail,
@@ -49,15 +49,6 @@ export const CORE_CLUSTERS: NavCluster[] = [
         to: "/core/communications/banners",
         icon: GalleryHorizontal,
         description: "Full-screen banners shown when members open DALI OS or visit a page.",
-      },
-      {
-        key: "release-notes",
-        label: "Release notes",
-        to: "/core/communications/release-notes",
-        icon: Rocket,
-        description:
-          "Write, review and publish what shipped, with an optional demo video and audience.",
-        flag: "release-notes",
       },
       {
         key: "email",

@@ -7,6 +7,7 @@ vi.mock("~/lib/roles", async (orig) => ({
 }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
+import { prisma } from "~/lib/db.server";
 import { isLabMentor, type UserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { findHelpArticle, helpArticles, loadHelpArticles, shortcutsArticle, visibleHelpArticles } from "../library.server";
@@ -34,6 +35,7 @@ const slugs = (as: HelpArticleDoc[]) => as.map((a) => a.slug);
 beforeEach(() => {
   vi.mocked(isLabMentor).mockReset().mockResolvedValue(false);
   vi.mocked(isFeatureEnabled).mockReset().mockResolvedValue(false);
+  vi.mocked(prisma.cycleReviewer.findFirst).mockReset().mockResolvedValue(null);
 });
 
 describe("visibleHelpArticles", () => {
@@ -71,29 +73,71 @@ describe("visibleHelpArticles", () => {
     expect(isLabMentor).not.toHaveBeenCalled();
   });
 
-  it("hides member articles from alumni and shows them to everyone outside the alumni view", async () => {
+  const alumniView = viewer({ hasAlumniView: true });
+  const current = viewer({ isCurrentMember: true });
+
+  it("shows the alumni view only articles marked for alumni", async () => {
+    const alumni = doc("alumni", "audience: [alumni]");
     const members = doc("members", "audience: [member]");
-    expect(slugs(await visibleHelpArticles(viewer({ hasAlumniView: true }), [all, members]))).toEqual(["all"]);
-    expect(slugs(await visibleHelpArticles(viewer({ isCurrentMember: true }), [members]))).toEqual(["members"]);
-    expect(slugs(await visibleHelpArticles({ userId: "u1", roles: { ...NONE, isCore: true } }, [members]))).toEqual(["members"]);
+    expect(slugs(await visibleHelpArticles(alumniView, [all, alumni, members, core]))).toEqual(["alumni"]);
   });
 
-  it("shows a member article to an alum through another audience they match", async () => {
+  it("shows current members, Core and Admin every article marked for alumni or for members", async () => {
+    const alumni = doc("alumni", "audience: [alumni]");
+    const members = doc("members", "audience: [member]");
+    expect(slugs(await visibleHelpArticles(current, [all, alumni, members]))).toEqual(["all", "alumni", "members"]);
+    const coreOnly = { userId: "u1", roles: { ...NONE, isCore: true } };
+    expect(slugs(await visibleHelpArticles(coreOnly, [all, alumni, members]))).toEqual(["all", "alumni", "members"]);
+  });
+
+  it("keeps an alumni article to its other audiences outside the alumni view", async () => {
+    const both = doc("both", "audience: [alumni, core]");
+    expect(slugs(await visibleHelpArticles(alumniView, [both]))).toEqual(["both"]);
+    expect(await visibleHelpArticles(current, [both])).toEqual([]);
+    expect(slugs(await visibleHelpArticles(viewer({ isCore: true }), [both]))).toEqual(["both"]);
+  });
+
+  it("shows an article to an alum through another audience they match", async () => {
     const hiring = doc("hiring", "audience: [member, interviewer]");
     expect(slugs(await visibleHelpArticles(viewer({ hasAlumniView: true, isInterviewer: true }), [hiring]))).toEqual(["hiring"]);
+    expect(await visibleHelpArticles(alumniView, [hiring])).toEqual([]);
   });
 
-  it("keeps help for pages alumni can't open out of their library, and keeps their own", async () => {
+  it("shows a reviewer article to someone who reviews on any cycle, asking once", async () => {
+    const a = doc("a", "audience: [reviewer]");
+    const b = doc("b", "audience: [reviewer]");
+    expect(await visibleHelpArticles(alumniView, [a])).toEqual([]);
+    vi.mocked(prisma.cycleReviewer.findFirst).mockClear().mockResolvedValue({ id: "r1" } as never);
+    expect(slugs(await visibleHelpArticles(alumniView, [a, b]))).toEqual(["a", "b"]);
+    expect(prisma.cycleReviewer.findFirst).toHaveBeenCalledTimes(1);
+    expect(prisma.cycleReviewer.findFirst).toHaveBeenCalledWith({ where: { userId: "u1" }, select: { id: true } });
+  });
+
+  it("skips the reviewer check when the article has no reviewer audience", async () => {
+    await visibleHelpArticles(alumniView, [all, core, doc("m", "audience: [member]")]);
+    expect(prisma.cycleReviewer.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("gives the alumni view help for its own pages and Drive, and nothing else", async () => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    const alum = slugs(await visibleHelpArticles(viewer({ hasAlumniView: true }), helpArticles()));
-    for (const slug of ["calendar", "booking-links", "timesheets", "rooms", "expenses", "paperwork", "ce-credits"]) {
-      expect(alum).not.toContain(slug);
-    }
-    for (const slug of ["alumni", "alumni-onboarding", "community", "community-map", "opportunities"]) {
-      expect(alum).toContain(slug);
-    }
-    const member = slugs(await visibleHelpArticles(viewer({ isCurrentMember: true }), helpArticles()));
-    expect(member).toEqual(expect.arrayContaining(["calendar", "rooms", "ce-credits"]));
+    const alum = slugs(await visibleHelpArticles(alumniView, helpArticles()));
+    expect([...alum].sort()).toEqual(
+      [
+        "ai-assistant-document-edits", "ai-assistants", "alumni", "alumni-game", "alumni-onboarding", "ask-dali",
+        "community", "community-map", "desktop-app", "documents", "drive", "drive-spaces", "form-prefill", "forms",
+        "getting-started", "mobile-app", "notifications", "opportunities", "people", "powerpoint-slides",
+        "presenting-slides", "profile-and-settings", "refer-a-partner", "resources", "search", "sharing",
+        "shortcuts", "signing", "slides",
+      ].sort(),
+    );
+  });
+
+  it("keeps every article a current member saw before alumni had to opt in", async () => {
+    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    const member = slugs(await visibleHelpArticles(current, helpArticles()));
+    const unrestricted = helpArticles().filter((a) => a.audience.every((w) => w === "alumni" || w === "member"));
+    expect(member).toEqual(expect.arrayContaining(unrestricted.map((a) => a.slug)));
+    expect(member).toEqual(expect.arrayContaining(["hiring", "staffing", "projects", "calendar", "meetings"]));
   });
 
   it("hides a flagged article unless the flag is on for this person", async () => {

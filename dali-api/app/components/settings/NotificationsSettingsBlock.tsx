@@ -36,7 +36,6 @@ const AREA_ORDER = [
   "Community",
   "Expenses",
   "Announcements",
-  "Release notes",
   "Forms",
   "Hiring",
   "Education",

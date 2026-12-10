@@ -38,7 +38,6 @@ const base: RailProps = {
   activeHref: undefined,
   onSelectArea: vi.fn(),
   userMenuItems: [{ url: "/settings", label: "Settings", icon: Settings }],
-  showWhatsNewDot: false,
 };
 
 async function mount(over: Partial<RailProps> = {}) {
