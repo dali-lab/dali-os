@@ -71,6 +71,18 @@ describe("headings and outline", () => {
   });
 });
 
+describe("change labels", () => {
+  const body = "## December 2026\n\n### Added\n\n- x\n\n### Changed\n\n- y\n\n## November 2026\n\n### Added\n\n- z\n\n### A real subhead\n";
+
+  it("leaves Added and Changed subheads out of headings, so repeated labels share no id", () => {
+    expect(extractHeadings(body).map((h) => h.text)).toEqual(["December 2026", "November 2026", "A real subhead"]);
+  });
+
+  it("outlines only the months", () => {
+    expect(extractOutline(body).map((o) => o.text)).toEqual(["December 2026", "November 2026"]);
+  });
+});
+
 describe("rewriteDocLink", () => {
   const slugs = new Set(["building/webhooks", "changelog"]);
 

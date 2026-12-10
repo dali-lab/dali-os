@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { headingId, plainHeadingText, rewriteDocLink } from "~/docs/model";
+import { headingId, isChangeLabel, plainHeadingText, rewriteDocLink } from "~/docs/model";
 import { CodeBlock } from "./CodeBlock";
 import { buttonClasses } from "~/components/ui/Button";
 import { remarkDocsCallout, remarkDropHtmlComments } from "./callout";
@@ -68,6 +68,16 @@ export function DocsArticle({
               );
             },
             h3: ({ children }) => {
+              const label = plainHeadingText(textOf(children));
+              if (isChangeLabel(label)) {
+                return (
+                  <h3
+                    className={`mt-5 mb-2 text-xs font-bold uppercase tracking-[0.08em] ${label === "Added" ? "text-os-green" : "text-os-grey"}`}
+                  >
+                    {children}
+                  </h3>
+                );
+              }
               const { id } = headingProps(children);
               return (
                 <h3 id={id} className="mt-6 mb-2 scroll-mt-6 font-heading text-base font-semibold text-os-fg">
