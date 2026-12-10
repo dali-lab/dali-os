@@ -16,8 +16,10 @@ import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPane
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
 import { journeyContentSchema, parseJourneyContent } from "~/journeys/lib/content-schema";
 import {
+  canDuplicateIn,
   deleteJourney,
   discardDraft,
+  duplicateJourney,
   findDomain,
   loadEditorJourney,
   publishJourney,
@@ -29,7 +31,8 @@ import {
 import { journeyTitle, sameContent } from "~/journeys/lib/journey";
 import { addDependency, createModule, removeDependency, updateModule } from "~/journeys/lib/journey-edit";
 import { validateJourney } from "~/journeys/lib/journey-validation";
-import { domainPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
+import { domainPath, editPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
+import { DuplicateJourneyButton } from "~/journeys/components/DuplicateJourneyButton";
 import { AccessButton } from "~/journeys/components/AccessDialog";
 import { BackLink } from "~/journeys/components/BackLink";
 import type { Journey } from "~/journeys/lib/types";
@@ -44,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!domain) throw redirect(JOURNEYS_HOME);
   const editor = await loadEditorJourney(viewer, domain.id, params.journeyId);
   if (!editor) throw redirect(domainPath(toDomain(domain).slug));
-  return { domain: toDomain(domain), editor };
+  return { domain: toDomain(domain), editor, canDuplicate: await canDuplicateIn(viewer, domain.id) };
 }
 
 // Journey JSON carries whole lesson documents, so it outgrows the 1 MB default.
@@ -56,6 +59,7 @@ const bodySchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("unpublish") }),
   z.object({ intent: z.literal("discard") }),
   z.object({ intent: z.literal("delete") }),
+  z.object({ intent: z.literal("duplicate") }),
 ]);
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -78,9 +82,12 @@ export async function action({ request, params }: Route.ActionArgs) {
         return discardDraft(viewer, params.journeyId, request);
       case "delete":
         return deleteJourney(viewer, params.journeyId, request);
+      case "duplicate":
+        return duplicateJourney(viewer, params.journeyId, request);
     }
   })();
   if (!result.ok) return data(result, { status: result.status });
+  if (body.intent === "duplicate" && "id" in result) throw redirect(editPath(params.domain, String(result.id)));
   if (body.intent === "delete" || ("deleted" in result && result.deleted)) {
     throw redirect(domainPath(params.domain));
   }
@@ -100,7 +107,7 @@ export function shouldRevalidate({
 }
 
 export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps) {
-  const { domain, editor } = loaderData;
+  const { domain, editor, canDuplicate } = loaderData;
   // Bumped after a discard so the working copy restarts from the server's draft.
   const [generation, setGeneration] = useState(0);
   if (!editor.role) {
@@ -110,11 +117,12 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
         owners={editor.owners}
         backHref={domainPath(domain.slug)}
         viewHref={editor.isPublished ? journeyPath(domain.slug, editor.id) : undefined}
+        duplicate={canDuplicate ? <DuplicateJourneyButton domainSlug={domain.slug} journeyId={editor.id} /> : undefined}
       />
     );
   }
   if (editor.published) {
-    return <PublishedLockScreen domain={domain} journey={editor.published} />;
+    return <PublishedLockScreen domain={domain} journey={editor.published} canDuplicate={canDuplicate} />;
   }
   return (
     <JourneyEditor
@@ -125,12 +133,21 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       published={editor.published}
       version={editor.version}
       isOwner={editor.role === "owner"}
+      canDuplicate={canDuplicate}
     />
   );
 }
 
 /** A live journey can't be edited: unpublishing pins started learners to the current version and unlocks the draft. */
-function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name: string }; journey: Journey }) {
+function PublishedLockScreen({
+  domain,
+  journey,
+  canDuplicate,
+}: {
+  domain: { slug: string; name: string };
+  journey: Journey;
+  canDuplicate: boolean;
+}) {
   const dialog = useDialog();
   const lifecycle = useFetcher<{ ok: boolean; error?: string }>();
   const busy = lifecycle.state !== "idle";
@@ -170,6 +187,7 @@ function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name
             View live
           </Link>
           <AccessButton journeyId={journey.id} variant="button" />
+          {canDuplicate && <DuplicateJourneyButton domainSlug={domain.slug} journeyId={journey.id} />}
         </div>
       </div>
     </div>
@@ -214,6 +232,7 @@ function JourneyEditor({
   published,
   version,
   isOwner,
+  canDuplicate,
   onDiscarded,
 }: {
   domain: { slug: string; name: string };
@@ -221,6 +240,7 @@ function JourneyEditor({
   published: Journey | null;
   version: string;
   isOwner: boolean;
+  canDuplicate: boolean;
   onDiscarded: () => void;
 }) {
   const dialog = useDialog();
@@ -315,6 +335,14 @@ function JourneyEditor({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <AccessButton journeyId={draft.id} variant="button" />
+          {canDuplicate && (
+            <DuplicateJourneyButton
+              domainSlug={domain.slug}
+              journeyId={draft.id}
+              disabled={state !== "saved"}
+              title={state === "saved" ? undefined : "Wait for your changes to save"}
+            />
+          )}
           {state === "conflict" && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload

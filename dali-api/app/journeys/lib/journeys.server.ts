@@ -2,7 +2,7 @@ import type { OnboardingJourneyRole } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { getUserRoles } from "~/lib/roles";
+import { getUserRoles, isInstructor } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -272,6 +272,7 @@ export async function loadLearnerJourney(viewer: JourneyViewer, domainId: string
     started: row.progress.length > 0,
     completed: row.progress[0]?.completed ?? [],
     preview: false,
+    isLive: live !== null,
     updateAvailable: Boolean(pinned && live && !sameContent(pinned, row.published)),
   };
 }
@@ -391,26 +392,76 @@ export async function createJourney(
   tx?: EventTx,
 ): Promise<JourneyResult<{ id: string }>> {
   if (!canCreateIn(viewer, domainId)) return fail(403, "You can't start journeys in this domain.");
-  const row = await withEventsTx(tx, async (db) => {
-    const created = await db.onboardingJourney.create({
-      data: {
-        domainId,
-        draft: asJson(createJourneyContent()),
-        createdById: viewer.id,
-        collaborators: { create: { userId: viewer.id, role: "Owner" } },
-      },
-      select: { id: true },
-    });
-    await emit(db, {
-      type: "journey.created",
-      entityId: created.id,
-      actor: memberActor(viewer.id),
-      data: { domainId },
-      request,
-    });
-    return created;
-  });
+  const row = await withEventsTx(tx, (db) =>
+    insertJourney(db, { domainId, draft: createJourneyContent(), ownerId: viewer.id }, request),
+  );
   return { ok: true, id: row.id };
+}
+
+async function insertJourney(
+  db: EventTx,
+  input: { domainId: string; draft: JourneyContent; ownerId: string; copiedFromId?: string },
+  request?: Request,
+) {
+  const created = await db.onboardingJourney.create({
+    data: {
+      domainId: input.domainId,
+      draft: asJson(input.draft),
+      createdById: input.ownerId,
+      collaborators: { create: { userId: input.ownerId, role: "Owner" } },
+    },
+    select: { id: true },
+  });
+  await emit(db, {
+    type: "journey.created",
+    entityId: created.id,
+    actor: memberActor(input.ownerId),
+    data: input.copiedFromId
+      ? { domainId: input.domainId, copiedFromId: input.copiedFromId }
+      : { domainId: input.domainId },
+    request,
+  });
+  return created;
+}
+
+/** Core, the domain's leads and instructors may start a journey from a copy of one they can see. */
+export async function canDuplicateIn(viewer: JourneyViewer, domainId: string): Promise<boolean> {
+  return canCreateIn(viewer, domainId) || (await isInstructor(viewer.id));
+}
+
+/** A new unpublished journey owned by the viewer: the draft for editors, the live version for everyone else. */
+export async function duplicateJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult<{ id: string }>> {
+  const row = await prisma.onboardingJourney.findUnique({
+    where: { id: journeyId },
+    select: {
+      domainId: true,
+      draft: true,
+      published: true,
+      publicizedAt: true,
+      offering: { select: { id: true } },
+      collaborators: { select: { userId: true, role: true } },
+    },
+  });
+  if (!row) return fail(404, "Journey not found.");
+  const role = roleOn(viewer, row.collaborators);
+  const source = role ? row.draft : row.published;
+  const visible =
+    role !== null ||
+    (row.published !== null &&
+      (!row.offering || row.publicizedAt !== null || (await canUsePairedJourney(viewer.id, row.offering.id))));
+  if (!source || !visible) return fail(404, "Journey not found.");
+  if (!(await canDuplicateIn(viewer, row.domainId))) return fail(403, "You can't duplicate journeys in this domain.");
+  const { recommended: _recommended, ...rest } = content(source);
+  const draft = { ...rest, title: `${rest.title?.trim() || "Untitled journey"} (copy)` };
+  const created = await withEventsTx(tx, (db) =>
+    insertJourney(db, { domainId: row.domainId, draft, ownerId: viewer.id, copiedFromId: journeyId }, request),
+  );
+  return { ok: true, id: created.id };
 }
 
 /**
