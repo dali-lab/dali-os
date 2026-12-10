@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { ThumbImage } from "~/components/ThumbImage";
 import type { ShowcaseCardData } from "~/projects/lib/showcase-view.server";
 
 /* The dali.website project card as it appears inside DALI OS: the public
@@ -13,9 +14,11 @@ export function ShowcaseCard({ showcase }: { showcase: ShowcaseCardData }) {
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {showcase.coverUrl ? (
-          <img
+          <ThumbImage
             src={showcase.coverUrl}
-            alt=""
+            thumb={showcase.coverThumbUrl}
+            loading="lazy"
+            decoding="async"
             className="h-full min-h-24 w-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
           />
         ) : (

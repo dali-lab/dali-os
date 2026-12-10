@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scaledGalleryCopy } from "~/community/lib/gallery";
 import { MAX_UPLOAD_BYTES } from "~/lib/file-validation";
 import { uploadFileToS3AtKey } from "~/lib/upload-client";
-import { editorThumbSrc, uploadEditorImage, withUploadErrorToast } from "../upload";
+import { editorImageKey, editorThumbSrc, imageThumb, uploadEditorImage, withUploadErrorToast } from "../upload";
 
 vi.mock("~/lib/upload-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/upload-client")>()),
@@ -207,6 +207,51 @@ describe("editorThumbSrc", () => {
     "/api/upload/raw?nokey=1",
   ])("has no small copy for %s", (src) => {
     expect(editorThumbSrc(src)).toBeNull();
+  });
+});
+
+describe("editorImageKey", () => {
+  it("reads the key out of an editor image src", () => {
+    expect(editorImageKey("/api/upload/raw?key=uploads%2Fdoc-images%2Fa.png")).toBe("uploads/doc-images/a.png");
+  });
+
+  it("is null for any other src", () => {
+    expect(editorImageKey("https://example.com/a.png")).toBeNull();
+    expect(editorImageKey("/api/upload/raw?nokey=1")).toBeNull();
+  });
+});
+
+describe("imageThumb", () => {
+  const close = vi.fn();
+  const decode = vi.fn();
+  const copy = new File(["t"], "thumb.webp", { type: "image/webp" });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("createImageBitmap", decode);
+    vi.mocked(scaledGalleryCopy).mockResolvedValue(copy);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("scales a wide image down to the card width", async () => {
+    decode.mockResolvedValue({ width: 4000, height: 2000, close });
+    expect(await imageThumb(file)).toBe(copy);
+    expect(scaledGalleryCopy).toHaveBeenCalledWith(expect.anything(), 640, 320, "thumb");
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("re-encodes a narrow image at its own size", async () => {
+    decode.mockResolvedValue({ width: 300, height: 200, close });
+    await imageThumb(file);
+    expect(scaledGalleryCopy).toHaveBeenCalledWith(expect.anything(), 300, 200, "thumb");
+  });
+
+  it("makes no copy of a GIF or an image the browser can't decode", async () => {
+    expect(await imageThumb(new File(["g"], "a.gif", { type: "image/gif" }))).toBeNull();
+    decode.mockRejectedValue(new Error("bad"));
+    expect(await imageThumb(file)).toBeNull();
+    expect(scaledGalleryCopy).not.toHaveBeenCalled();
   });
 });
 

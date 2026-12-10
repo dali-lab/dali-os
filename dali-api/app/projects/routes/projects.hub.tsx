@@ -25,7 +25,7 @@ import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { insertProject } from "~/projects/lib/project-create.server";
 import { CoverThumb } from "~/components/cover/CoverThumb";
 import { parseCover } from "~/components/cover/CoverPattern";
-import { resolveProjectCover } from "~/projects/lib/project-cover.server";
+import { resolveProjectCover, resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { timed } from "~/lib/server-timing";
 import { githubTeamSlug } from "~/lib/github-slug";
@@ -122,6 +122,7 @@ type ProjectRow = {
   firstTermCode: string | null;
   termCodes: string[];
   imageUrl: string | null;
+  thumbUrl: string | null;
   partners: ProjectPartnerOut[];
   // Publication state of the project's public showcase card, or null when it
   // has none yet. Distinct from `status`, which is the internal lifecycle.
@@ -146,88 +147,76 @@ export function shouldRevalidate({
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const [portalRedirect, [terms, current], projects, [roles, partnerOrgs]] = await Promise.all([
+    redirectNonMemberToPortal(auth, request),
+    timed(request, "hub.terms", () =>
+      Promise.all([
+        prisma.term.findMany({ orderBy: { sortKey: "desc" }, select: { id: true, code: true } }),
+        currentTerm(request),
+      ]),
+    ),
+    timed(request, "hub.projects", () =>
+      prisma.project.findMany({
+        orderBy: [{ status: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          iconEmoji: true,
+          status: true,
+          imageUrl: true,
+          projectTerms: {
+            orderBy: { term: { sortKey: "asc" } },
+            select: { term: { select: { code: true, sortKey: true } } },
+          },
+          partners: { select: { partnerOrg: { select: { name: true, logoUrl: true } } } },
+          showcase: { select: { status: true } },
+        },
+      }),
+    ),
+    timed(request, "hub.meta", () =>
+      Promise.all([
+        getUserRoles(auth.user.sub, request),
+        prisma.partnerOrg.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      ]),
+    ),
+  ]);
   if (portalRedirect) return portalRedirect;
 
-  // The create modal's "Start term" picker. Term *filtering* happens client-side
-  // in the advanced filter bar, off each row's term set.
-  const [terms, current] = await timed(request, 'hub.terms', () =>
-    Promise.all([
-      prisma.term.findMany({
-        orderBy: { sortKey: "desc" },
-        select: { id: true, code: true },
-      }),
-      currentTerm(request),
-    ]));
-
-  const projects = await timed(request, 'hub.projects', () => prisma.project.findMany({
-    orderBy: [{ status: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      iconEmoji: true,
-      status: true,
-      imageUrl: true,
-      // The full term set, ascending: the first row is the derived start term,
-      // and every code feeds the Term column of the filter bar.
-      projectTerms: {
-        orderBy: { term: { sortKey: "asc" } },
-        select: { term: { select: { code: true, sortKey: true } } },
-      },
-      partners: {
-        select: { partnerOrg: { select: { name: true, logoUrl: true } } },
-      },
-      showcase: { select: { status: true } },
-    },
-  }));
-
   const rows: ProjectRow[] = await Promise.all(
-    projects.map(async (p) => {
-      return {
-        id: p.id,
-        name: p.name,
-        iconEmoji: p.iconEmoji,
-        status: p.status,
-        firstTermCode: p.projectTerms[0]?.term.code ?? null,
-        termCodes: p.projectTerms.map((pt) => pt.term.code),
-        // Uploaded images are stored as S3 keys; presign for display.
-        imageUrl: await resolveProjectCover(p.imageUrl),
-        partners: await Promise.all(
-          p.partners.map(async (pp) => ({
-            name: pp.partnerOrg.name,
-            logoUrl: await resolvePhotoUrl(pp.partnerOrg.logoUrl),
-          })),
-        ),
-        showcaseStatus: p.showcase?.status ?? null,
-      };
-    }),
+    projects.map(async (p) => ({
+      id: p.id,
+      name: p.name,
+      iconEmoji: p.iconEmoji,
+      status: p.status,
+      firstTermCode: p.projectTerms[0]?.term.code ?? null,
+      termCodes: p.projectTerms.map((pt) => pt.term.code),
+      imageUrl: await resolveProjectCover(p.imageUrl),
+      thumbUrl: await resolveProjectCoverThumb(p.imageUrl),
+      partners: await Promise.all(
+        p.partners.map(async (pp) => ({
+          name: pp.partnerOrg.name,
+          logoUrl: await resolvePhotoUrl(pp.partnerOrg.logoUrl),
+        })),
+      ),
+      showcaseStatus: p.showcase?.status ?? null,
+    })),
   );
 
-  const [roles, partnerOrgs] =
-    await timed(request, 'hub.meta', () => Promise.all([
-      getUserRoles(auth.user.sub, request),
-      prisma.partnerOrg.findMany({
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      }),
-    ]));
   const canEdit = roles.isCore;
   const canStaff = roles.canViewStaffing;
 
-  // Project templates (Core only): the "Start from template" options in the
-  // create modal.
-  const projectTemplates = canEdit
-    ? await prisma.projectTemplate.findMany({
-        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-        select: { id: true, name: true, iconEmoji: true },
-      })
-    : [];
-
-  // Admin only: optional starting infra on the create form.
-  const provisionTargets: ProvisionTargets | null =
-    roles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))
-      ? await listProvisionTargets()
-      : null;
+  const [projectTemplates, provisionTargets] = await Promise.all([
+    canEdit
+      ? prisma.projectTemplate.findMany({
+          orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+          select: { id: true, name: true, iconEmoji: true },
+        })
+      : [],
+    (async (): Promise<ProvisionTargets | null> =>
+      roles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))
+        ? listProvisionTargets()
+        : null)(),
+  ]);
 
   return {
     rows,
@@ -672,7 +661,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
     // a wide window, with the filter row above still running full width.
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
       {rows.map((p) => (
-        <OsProjectCard key={p.id} project={p} />
+        <OsProjectCard key={p.id} project={p} lazy />
       ))}
       {onNew && (
         <button
@@ -697,6 +686,8 @@ function ProjectCard({ project }: { project: ProjectRow }) {
       <ProjectCoverImage
         name={project.name}
         imageUrl={project.imageUrl}
+        thumbUrl={project.thumbUrl}
+        lazy
         className="w-full h-28 object-cover border-b border-border"
         placeholderClassName="w-full h-28"
       />

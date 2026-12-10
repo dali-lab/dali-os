@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect } from "vitest";
+import { act } from "react";
 import { renderDom } from "~/test-utils/render";
 import { CoverThumb } from "../CoverThumb";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
@@ -36,5 +37,24 @@ describe("ProjectCoverImage", () => {
   it("falls back to the initial for a malformed pattern", () => {
     const { container } = renderDom(<ProjectCoverImage name="Atlas" imageUrl="pattern:nope" />);
     expect(container.querySelector('[data-testid="cover-thumb"]')).toBeNull();
+  });
+
+  it("loads the small copy, then the full cover if the copy is missing", () => {
+    const { container } = renderDom(
+      <ProjectCoverImage name="Atlas" imageUrl="https://s3/cover" thumbUrl="https://s3/thumb" lazy />,
+    );
+    const img = () => container.querySelector("img")!;
+    expect(img().getAttribute("src")).toBe("https://s3/thumb");
+    expect(img().getAttribute("loading")).toBe("lazy");
+    act(() => {
+      img().dispatchEvent(new Event("error"));
+    });
+    expect(img().getAttribute("src")).toBe("https://s3/cover");
+  });
+
+  it("loads the full cover eagerly when there is no small copy", () => {
+    const img = renderDom(<ProjectCoverImage name="Atlas" imageUrl="https://s3/cover" />).container.querySelector("img")!;
+    expect(img.getAttribute("src")).toBe("https://s3/cover");
+    expect(img.hasAttribute("loading")).toBe(false);
   });
 });

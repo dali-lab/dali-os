@@ -21,7 +21,7 @@ export function rawUploadUrl(key: string): string {
   return `/api/upload/raw?key=${encodeURIComponent(key)}`;
 }
 
-function thumbKeyFor(key: string): string | null {
+export function editorThumbKey(key: string): string | null {
   const m = /^(uploads\/)?doc-images\/([^/]+)$/.exec(key);
   return m ? `${m[1] ?? ""}${UPLOAD_KEY_PREFIX}/thumbs/${m[2]}` : null;
 }
@@ -29,10 +29,32 @@ function thumbKeyFor(key: string): string | null {
 /** The small copy of an editor image, for cards. It may not exist: images
  * uploaded before copies were made, or ones too narrow to need one. */
 export function editorThumbSrc(src: string): string | null {
-  if (!src.startsWith(RAW_PREFIX)) return null;
-  const key = new URLSearchParams(src.slice(RAW_PREFIX.length)).get("key");
-  const thumb = key ? thumbKeyFor(key) : null;
+  const key = editorImageKey(src);
+  const thumb = key ? editorThumbKey(key) : null;
   return thumb ? rawUploadUrl(thumb) : null;
+}
+
+/** The S3 key behind an editor image src, or null for any other src. */
+export function editorImageKey(src: string): string | null {
+  if (!src.startsWith(RAW_PREFIX)) return null;
+  return new URLSearchParams(src.slice(RAW_PREFIX.length)).get("key");
+}
+
+/** A small copy of an image, at most the card width, or null when it can't be decoded or re-encoded. */
+export async function imageThumb(file: Blob): Promise<File | null> {
+  if (NOT_SHRINKABLE.has(file.type)) return null;
+  const bitmap = await createImageBitmap(file).catch(() => null);
+  if (!bitmap) return null;
+  try {
+    return await thumbFromBitmap(bitmap, Math.min(bitmap.width, GALLERY_THUMB_WIDTH));
+  } finally {
+    bitmap.close();
+  }
+}
+
+function thumbFromBitmap(bitmap: ImageBitmap, width: number): Promise<File | null> {
+  const height = Math.max(1, Math.round((bitmap.height * width) / bitmap.width));
+  return scaledGalleryCopy(bitmap, width, height, "thumb");
 }
 
 /** The file to store and an optional small copy. A long or over-cap image is
@@ -57,14 +79,7 @@ async function prepareImage(file: File): Promise<{ upload: File; thumb: File | n
       }
     }
     const thumb =
-      bitmap.width > GALLERY_THUMB_WIDTH
-        ? await scaledGalleryCopy(
-            bitmap,
-            GALLERY_THUMB_WIDTH,
-            Math.max(1, Math.round((bitmap.height * GALLERY_THUMB_WIDTH) / bitmap.width)),
-            "thumb",
-          )
-        : null;
+      bitmap.width > GALLERY_THUMB_WIDTH ? await thumbFromBitmap(bitmap, GALLERY_THUMB_WIDTH) : null;
     return { upload, thumb };
   } finally {
     bitmap.close();
@@ -91,7 +106,7 @@ export async function uploadEditorImage(
     );
   }
   const key = newUploadKey(UPLOAD_KEY_PREFIX, upload.name);
-  const thumbKey = thumbKeyFor(key);
+  const thumbKey = editorThumbKey(key);
   const [meta] = await Promise.all([
     uploadFileToS3AtKey(upload, key),
     // Cards fall back to the full image, so a failed copy can't fail the upload.
