@@ -1,4 +1,4 @@
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { photoCount } from "~/community/lib/gallery";
 
 export function SearchCount({ total }: { total: number }) {

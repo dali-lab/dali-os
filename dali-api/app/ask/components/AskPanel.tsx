@@ -17,7 +17,6 @@ import {
   MessageCircle,
   ListTodo,
   Loader2,
-  Sparkles,
   Square,
   UserRound,
   Users2,
@@ -26,6 +25,7 @@ import {
 import { PanelFrame } from "~/components/side-panel/PanelFrame";
 import { PageBarPortal } from "~/components/shell/page-bar-slot";
 import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Composer as MessageComposer } from "~/components/ui/Composer";
 import { cn } from "~/lib/cn";
 import type { SidePanel } from "~/lib/side-panel";
@@ -124,7 +124,7 @@ export default function AskPanel({
       )}
       <div className="flex flex-1 flex-col">
         {turns.length === 0 ? (
-          <EmptyState starters={starters} onAsk={(q) => void thread.ask(q)} />
+          <AskEmpty starters={starters} onAsk={(q) => void thread.ask(q)} />
         ) : (
           <div className="flex flex-col gap-10 pt-6 md:px-4">
             {turns.map((turn) => (
@@ -156,7 +156,7 @@ function StarterRow({ question, onAsk }: { question: string; onAsk: (question: s
   );
 }
 
-function EmptyState({ starters, onAsk }: { starters: Starters; onAsk: (question: string) => void }) {
+function AskEmpty({ starters, onAsk }: { starters: Starters; onAsk: (question: string) => void }) {
   if (starters.reading && starters.topic) {
     return (
       <div className="flex flex-1 flex-col gap-3.5 pt-4 md:px-4">
@@ -188,17 +188,9 @@ function EmptyState({ starters, onAsk }: { starters: Starters; onAsk: (question:
   }
   return (
     <div className="flex flex-1 flex-col justify-end gap-7 pb-2 pt-10 md:px-4">
-      <div className="flex flex-col gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">
-          <Sparkles className="h-[22px] w-[22px]" aria-hidden />
-        </span>
-        <h2 className="pt-2 text-[26px] font-bold leading-[34px] tracking-[-0.015em] text-foreground">
-          What do you want to know?
-        </h2>
-        <p className="text-[15px] leading-[23px] text-os-grey">
-          Get a short answer from DALI docs, meetings and tasks, with a link to each source.
-        </p>
-      </div>
+      <EmptyState art="answer-card" title="What do you want to know?" className="px-0 pb-0">
+        Get a short answer from DALI docs, meetings and tasks, with a link to each source.
+      </EmptyState>
       <div className="flex flex-col gap-1.5">
         <p className="pb-1 text-[11px] font-bold uppercase tracking-[0.08em] text-os-muted">Try asking</p>
         {starters.questions.map((question) => (

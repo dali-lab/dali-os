@@ -18,7 +18,7 @@ import { mentorsBehindCount } from "../lib/overdue.server";
 import { MentorGrid } from "../components/MentorGrid";
 import type { TermForms } from "../lib/term-forms";
 import { loadTermForms } from "../lib/term-forms.server";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
@@ -143,10 +143,10 @@ export default function MentorshipHub() {
       </header>
 
       {!data.grid.termSelected ? (
-        <EmptyState>There's no active term right now.</EmptyState>
+        <EmptyState art="pairs" title="No active term">There's no active term right now.</EmptyState>
       ) : !group || group.rows.length === 0 ? (
-        <EmptyState>
-          You aren't currently paired with any mentees this term.
+        <EmptyState art="pairs" title="No mentees this term">
+          Mentees paired with you this term show up here with their weekly notes.
         </EmptyState>
       ) : (
         <MentorGrid

@@ -14,7 +14,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
-import { EmptyState, type EmptyStateArt } from "~/components/ui/EmptyState";
+import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 
 export type OpportunitiesPageData = Awaited<ReturnType<typeof loadOpportunitiesPage>> & { canPostJob: boolean };

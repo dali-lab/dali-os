@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { NoVersions, NotInForce } from "./SigningEmptyStates";
 import { PersonPicker, type PersonOption } from "~/components/ui/PersonPicker";
 import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useActionData, useSubmit } from "react-router";
@@ -724,7 +724,7 @@ export function SigningDocumentDetail() {
             )}
           </div>
         ) : (
-          <EmptyState title="No versions yet">Select New version to author the agreement.</EmptyState>
+          <NoVersions />
         )}
       </div>
     </ManagedEditorShell>
@@ -769,7 +769,7 @@ function BindingsPanel() {
     return (
       <div className={`${chrome.card} ${chrome.panelPad}`}>
         <h3 className={chrome.heading}>In force</h3>
-        <EmptyState title="Not in force anywhere yet">Publish a version, then select Put in force.</EmptyState>
+        <NotInForce />
       </div>
     );
   }

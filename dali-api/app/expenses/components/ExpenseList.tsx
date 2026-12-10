@@ -1,4 +1,6 @@
 import { FileText, Receipt } from "lucide-react";
+import type { ReactNode } from "react";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { formatCents } from "../lib/money";
@@ -16,9 +18,9 @@ export function ExpenseList({
   onOpen: (id: string) => void;
   selectedId?: string | null;
   showFiler?: boolean;
-  empty: string;
+  empty: ReactNode;
 }) {
-  if (rows.length === 0) return <p className="px-2 py-8 text-center text-sm text-os-grey">{empty}</p>;
+  if (rows.length === 0) return <>{empty}</>;
   return (
     <ul className="flex flex-col divide-y divide-os-container">
       {rows.map((r) => {

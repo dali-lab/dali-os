@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { NoApplicationCyclesState } from "~/hiring/components/HiringEmptyStates";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -461,11 +462,7 @@ export default function ApplicationsDatabase() {
     return (
       <div className="flex flex-col gap-4">
         {title}
-        <p className="text-sm text-os-grey">
-          {data.isCore
-            ? "No application cycles exist yet."
-            : "You aren't assigned as a reviewer on any cycle yet."}
-        </p>
+        <NoApplicationCyclesState isCore={data.isCore} />
       </div>
     );
   }

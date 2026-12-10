@@ -34,8 +34,9 @@ import {
   photoCount,
   type FeedView,
 } from "~/community/lib/gallery";
-import { NoSearchMatches, SearchCount } from "~/community/components/GallerySearchResults";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyAlbum, EmptyFeed } from "~/community/components/GalleryEmpty";
+import { SearchCount } from "~/community/components/GallerySearchResults";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Button } from "~/components/ui/Button";
 import { isTextEmbedConfigured } from "~/lib/gallery-embed.server";
 
@@ -220,7 +221,7 @@ export default function CommunityGallery() {
             {data.yearAgo && <YearAgoStrip yearAgo={data.yearAgo} />}
             {tiles.length === 0 ? (
               query.q && person ? (
-                <EmptyState className="py-16">{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</EmptyState>
+                <EmptyState art="search" className="py-16" title="No posts match">{`No posts by ${you ? "you" : person.name} match "${query.q}".`}</EmptyState>
               ) : query.term && !query.q ? (
                 <NoPhotosInTerm
                   term={query.term}
@@ -232,12 +233,10 @@ export default function CommunityGallery() {
                 you ? (
                   <EmptyFeed mine q="" contentSearch={false} onPost={() => setComposing(true)} />
                 ) : (
-                  <EmptyState className="py-16">{`${person.name} hasn't posted yet.`}</EmptyState>
+                  <EmptyState art="photo" className="py-16" title={`${person.name} hasn't posted yet`} />
                 )
               ) : album ? (
-                <EmptyState className="py-16" actions={<GalleryPostButton onClick={() => setComposing(true)} label="Add photos" />}>
-                  {query.q ? `No photos in this album match "${query.q}".` : "No photos in this album yet."}
-                </EmptyState>
+                <EmptyAlbum q={query.q} onPost={() => setComposing(true)} />
               ) : (
                 <EmptyFeed mine={false} q={query.q} contentSearch={data.contentSearch} onPost={() => setComposing(true)} />
               )
@@ -359,6 +358,7 @@ function NoPhotosInTerm({
       : null;
   return (
     <EmptyState
+      art="photo"
       className="py-16"
       title={person ? `${you ? "You have" : `${person.name} has`} no photos from ${term}` : `No photos from ${term}`}
       actions={
@@ -387,30 +387,6 @@ function FeedEnd({ firstPostAt, onPost }: { firstPostAt: string | null; onPost: 
       </div>
       <GalleryPostButton onClick={onPost} />
     </div>
-  );
-}
-
-function EmptyFeed({
-  mine,
-  q,
-  contentSearch,
-  onPost,
-}: {
-  mine: boolean;
-  q: string;
-  contentSearch: boolean;
-  onPost: () => void;
-}) {
-  if (q) return <NoSearchMatches q={q} contentSearch={contentSearch} />;
-  return (
-    <EmptyState
-      className="py-16"
-      actions={<GalleryPostButton onClick={onPost} label={mine ? "Post a photo" : "Post the first one"} />}
-    >
-      {mine
-        ? "You haven't posted yet. Share a photo from the lab."
-        : "Nothing posted yet. Share a photo from the lab. Members, staff, and alumni will see it."}
-    </EmptyState>
   );
 }
 

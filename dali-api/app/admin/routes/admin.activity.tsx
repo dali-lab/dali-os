@@ -33,7 +33,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
 import { useOsChrome } from "~/components/os-chrome";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { ActivityEmpty } from "~/admin/components/AdminEmptyStates";
 import {
   AuditActorAvatar,
   AuditActorName,
@@ -324,9 +324,7 @@ export default function AdminConsoleActivity() {
 
       {entries.length === 0 ? (
         <div className={panel}>
-          <EmptyState>
-            {anyFilter ? "No activity matches these filters." : "No activity on this page."}
-          </EmptyState>
+          <ActivityEmpty anyFilter={Boolean(anyFilter)} />
         </div>
       ) : (
         <div className="flex flex-col gap-6">

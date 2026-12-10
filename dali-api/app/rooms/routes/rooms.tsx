@@ -21,6 +21,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { BookingDetailPopover, bookingWhen } from "~/rooms/components/BookingDetailPopover";
+import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
@@ -226,7 +227,7 @@ export default function RoomsPage() {
     return (
       <div className="flex flex-col gap-4">
         <h1 className={chrome.pageTitle}>Rooms</h1>
-        <p className={chrome.bodyText}>No rooms can be booked yet.</p>
+        <NoRoomsState />
       </div>
     );
   }

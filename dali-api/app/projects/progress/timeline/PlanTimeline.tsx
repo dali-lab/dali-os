@@ -20,6 +20,7 @@ import {
 } from "./layout";
 import { carryLabel, type TimelineMilestone, type TimelineRow } from "./sources";
 import { TONE_EDGE, TONE_FILL, TONE_INK } from "./tones";
+import { EmptyState, type EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 
 export type PlanTimelineProps = {
   columns: TimelineColumn[];
@@ -36,6 +37,7 @@ export type PlanTimelineProps = {
   onReschedule?: (id: string, span: Span) => void;
   onAddStory?: (epicId: string) => void;
   emptyText: string;
+  emptyArt?: EmptyStateArt;
   measuredWidth?: number;
 };
 
@@ -128,7 +130,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
   }
 
   if (rows.length === 0) {
-    return <div className="rounded-lg border border-border p-6 text-sm text-muted-foreground">{props.emptyText}</div>;
+    return <EmptyState art={props.emptyArt} title="No epics yet">{props.emptyText}</EmptyState>;
   }
 
   return (

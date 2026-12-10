@@ -10,7 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.feature-flags";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { FeatureFlagsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -406,9 +406,7 @@ export default function AdminFeatureFlags() {
         ))}
         {visible.length === 0 && (
           <li>
-            <EmptyState>
-              {flags.length === 0 ? "No flags registered." : `No flags match "${query}".`}
-            </EmptyState>
+            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} />
           </li>
         )}
       </ul>

@@ -12,6 +12,7 @@ import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { loader } from "~/journeys/routes/journeys.reviews";
 import { BackLink } from "~/journeys/components/BackLink";
 import { JOURNEYS_HOME } from "~/journeys/lib/paths";
+import { NoReviewsWaitingState } from "~/journeys/components/JourneyEmptyStates";
 import { ReviewDetail } from "./ReviewDetail";
 
 type Filter = "waiting" | "reviewed";
@@ -60,8 +61,8 @@ export function ReviewsPage() {
           />
           <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto @3xl:max-h-none">
             {visible.length === 0 && (
-              <li className="px-3 py-6 text-sm text-os-muted">
-                {filter === "waiting" ? "Nothing waiting for you. Submissions on journeys you can edit show up here." : "No reviewed work yet."}
+              <li className={filter === "waiting" ? undefined : "px-3 py-6 text-sm text-os-muted"}>
+                {filter === "waiting" ? <NoReviewsWaitingState /> : "No reviewed work yet."}
               </li>
             )}
             {visible.map((e) => {
