@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Clock, Star } from "lucide-react";
 
-export type EmptyStateArt = "default" | "columns" | "search" | "pairs" | "starred" | "recent";
+export type EmptyStateArt = "default" | "columns" | "search" | "pairs" | "starred" | "recent" | "job" | "coffee" | "job-coffee";
 
 const COLUMN_BARS = ["bg-[var(--os-status-todo-edge)]", "bg-[var(--os-status-progress-edge)]", "bg-[var(--os-status-done-edge)]"];
 
@@ -58,6 +58,46 @@ function PairsArt() {
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
       <div className="flex-1 border-t-2 border-dashed border-os-accent" />
       <div className="h-5 w-5 shrink-0 rounded-full bg-os-container-hi" />
+    </div>
+  );
+}
+
+function Briefcase({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 36 28" fill="none" className={`text-os-container-hi ${className}`}>
+      <path d="M12 6V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2" stroke="currentColor" strokeWidth="3" />
+      <rect x="1" y="6" width="34" height="21" rx="4" fill="currentColor" />
+      <rect x="1" y="14" width="34" height="2" className="fill-os-bg" opacity="0.6" />
+      <rect x="15" y="12" width="6" height="6" rx="1.5" className="fill-os-accent" />
+    </svg>
+  );
+}
+
+function Cup({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 42 38" fill="none" className={`text-os-container-hi ${className}`}>
+      <path d="M13 2v9M19 0v11M25 2v9" strokeWidth="2.5" strokeLinecap="round" className="stroke-os-accent" />
+      <path d="M2 16h28v10a10 10 0 0 1-10 10h-8A10 10 0 0 1 2 26V16z" fill="currentColor" />
+      <path d="M30 20h3a5 5 0 0 1 0 10h-4" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function OpportunityArt({ art }: { art: "job" | "coffee" | "job-coffee" }) {
+  return (
+    <div
+      data-empty-state-art={art}
+      className={`flex h-14 items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-os-container-hi ${art === "job-coffee" ? "w-28" : "w-24"}`}
+      aria-hidden
+    >
+      {art === "job" && <Briefcase className="h-7 w-9" />}
+      {art === "coffee" && <Cup className="ml-2 h-[34px] w-[38px]" />}
+      {art === "job-coffee" && (
+        <>
+          <Briefcase className="h-[23px] w-[30px]" />
+          <Cup className="h-[27px] w-[30px]" />
+        </>
+      )}
     </div>
   );
 }
@@ -153,6 +193,8 @@ export function EmptyState({
         <StarredArt />
       ) : art === "recent" ? (
         <RecentArt />
+      ) : art === "job" || art === "coffee" || art === "job-coffee" ? (
+        <OpportunityArt art={art} />
       ) : (
         <DefaultArt />
       )}

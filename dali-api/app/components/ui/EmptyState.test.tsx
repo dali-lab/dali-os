@@ -71,4 +71,21 @@ describe("EmptyState", () => {
     expect(html).toContain("border-os-accent");
     expect(html).toContain("aria-hidden");
   });
+
+  it.each([
+    ["job", 1, 0],
+    ["coffee", 0, 1],
+    ["job-coffee", 1, 1],
+  ] as const)("draws the %s art with its briefcase and cup", (art, briefcases, cups) => {
+    const html = renderToStaticMarkup(<EmptyState art={art} title="None" />);
+    expect(html).toContain(`data-empty-state-art="${art}"`);
+    expect(html.match(/viewBox="0 0 36 28"/g) ?? []).toHaveLength(briefcases);
+    expect(html.match(/viewBox="0 0 42 38"/g) ?? []).toHaveLength(cups);
+    expect(html).toContain("aria-hidden");
+  });
+
+  it("widens the frame only for the two-icon art", () => {
+    expect(renderToStaticMarkup(<EmptyState art="job-coffee" />)).toContain("w-28");
+    expect(renderToStaticMarkup(<EmptyState art="job" />)).toContain("w-24");
+  });
 });

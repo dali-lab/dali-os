@@ -601,7 +601,7 @@ that opens a panel is `FiltersPopover` from `ui/filter-panel.tsx`, filled with
   sliding area pill instead (§6.7).
 - Empty states: `EmptyState` (`ui/EmptyState.tsx`, the only one: admin and
   mentorship use it too), a small dashed illustration drawn in CSS (`art`:
-  `default`, `columns`, `search`, `pairs`, `starred`, `recent`) above an
+  `default`, `columns`, `search`, `pairs`, `starred`, `recent`, `job`, `coffee`, `job-coffee`) above an
   optional bold `title` and one muted line, with optional actions below. Use it for an
   empty folder, board, list or filter result instead of a bare line of text.
 
