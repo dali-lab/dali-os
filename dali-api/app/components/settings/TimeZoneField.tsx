@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
+import { OS_SELECT_TRIGGER_CLASS } from "~/components/ui/floating/styles";
 
-export function timeZoneOptions(): SelectOption[] {
+export function timeZoneOptions(saved?: string | null): SelectOption[] {
   let zones: string[] = [];
   try {
     zones = Intl.supportedValuesOf("timeZone");
@@ -9,7 +10,11 @@ export function timeZoneOptions(): SelectOption[] {
     zones = [];
   }
   if (!zones.length) zones = ["America/New_York"];
-  return zones.map((tz) => ({ value: tz, label: tz.replace(/_/g, " ") }));
+  if (saved && !zones.includes(saved)) zones = [saved, ...zones];
+  return [
+    { value: "", label: "Not set" },
+    ...zones.map((tz) => ({ value: tz, label: tz.replace(/_/g, " ") })),
+  ];
 }
 
 export function TimeZoneField({
@@ -22,7 +27,7 @@ export function TimeZoneField({
   className?: string;
 }) {
   const [value, setValue] = useState(defaultValue ?? "");
-  const options = useMemo(timeZoneOptions, []);
+  const options = useMemo(() => timeZoneOptions(defaultValue), [defaultValue]);
   return (
     <>
       <input type="hidden" name={name} value={value} />
@@ -32,7 +37,8 @@ export function TimeZoneField({
         onChange={setValue}
         ariaLabel="Time zone"
         placeholder="Choose a time zone"
-        className={className}
+        displayValue={value ? undefined : ""}
+        className={className ?? OS_SELECT_TRIGGER_CLASS}
       />
     </>
   );

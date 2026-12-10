@@ -78,7 +78,8 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ, formatZoneLabel } from "~/lib/timezone";
+import { formatZoneLabel } from "~/lib/timezone";
+import { TimeZoneField } from "~/components/settings/TimeZoneField";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -2053,42 +2054,6 @@ function EmailListEdit({
 function memberEmails(member: ProfileMember): string[] {
   return [member.daliEmail, member.dartmouthEmail, member.personalEmail].filter(
     (e): e is string => Boolean(e),
-  );
-}
-
-function timeZoneOptions(): string[] {
-  const supportedValuesOf = (
-    Intl as unknown as { supportedValuesOf?: (key: string) => string[] }
-  ).supportedValuesOf;
-  try {
-    const zones = supportedValuesOf?.("timeZone");
-    if (zones && zones.length) return zones;
-  } catch {
-    // fall through to the single-zone fallback
-  }
-  return [APPLICATION_TZ];
-}
-
-function TimeZoneField({
-  name,
-  defaultValue,
-}: {
-  name: string;
-  defaultValue: string;
-}) {
-  const zones = timeZoneOptions();
-  const options =
-    defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
-  return (
-    <Select
-      name={name}
-      defaultValue={defaultValue}
-      ariaLabel="Time zone"
-      options={[
-        { value: "", label: "Not set" },
-        ...options.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
-      ]}
-    />
   );
 }
 
