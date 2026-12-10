@@ -4,21 +4,103 @@ description: "Changes to the HTTP API, tools and events that affect people build
 questions: ["Which endpoints does the HTTP API have?","What kinds of API keys are there?"]
 ---
 
-Tool names become a contract once API keys exist. Renames are allowed, and every one gets a line here.
-
 ## December 2026
 
-### Developer platform
+### Added
 
-- Added API keys: personal (`dali_pat_`) and service account (`dali_sak_`).
-- Added the HTTP API: `GET /api/v1/tools`, `POST /api/v1/tools/:name` and `GET /api/v1/events`.
-- Added the `list_events` tool and the event cursor.
-- Added webhooks with signed deliveries, retries and test events.
-- Added service accounts with the `member_read`, `project` and `public_site` policies.
-- Moved the public website routes from `api/public/*` to `/api/v1/public/*`. They take a `public_site` service account key in an `Authorization: Bearer` header. The old paths and the shared secret header no longer work.
-- Changed `share_page` with `set_folder_access` to take `limited` (true or false) in place of `scopeKind`, `scopeGroupId` and `scopePermission`. A limited folder is open only to the people and groups named on it.
-- Core is now its own drive. `manage_page` (move, with `workspaceType`), `manage_notebook` (create) and `upload_drive_file` (`scope`) accept `Core` for Core members. Core items are no longer listed by `list_lab_documents` and are hidden from callers who are not Core, unless shared with them by name. Hiring is a folder inside Core.
+- [API keys](/building/api-keys): personal (`dali_pat_`) and service account (`dali_sak_`).
+- The [HTTP API](/building/http-api): `GET /api/v1/tools`, `POST /api/v1/tools/:name` and `GET /api/v1/events`.
+- The `list_events` tool and the event cursor, see [events](/building/events).
+- [Webhooks](/building/webhooks) with signed deliveries, retries and test events.
+- [Service accounts](/building/service-accounts) with the `member_read`, `project` and `public_site` policies.
 
-### Tool renames
+### Changed
 
-None yet.
+- Service account keys can last 1 year or never expire (#3094).
+- The [public website routes](/building/public-api) are at `/api/v1/public/*` and take a `public_site` service account key in an `Authorization: Bearer` header.
+- Core is its own drive. `manage_page` (move, with `workspaceType`), `manage_notebook` (create) and `upload_drive_file` (`scope`) accept `Core` for Core members, and Core items are hidden from callers who are not Core unless shared by name.
+
+## November 2026
+
+### Added
+
+- Email tools for project and shared inboxes: search, read, label, comment and save drafts. They are behind a flag.
+- Room tools `list_rooms`, `get_room_schedule`, `book_room` and `cancel_room_booking`.
+- `share_page`, `share_file` and `get_sharing`.
+- Slide deck tools `get_slide_deck`, `manage_slide_deck` and `manage_slide_elements`.
+- `backfill_hiring_cycle`.
+
+### Changed
+
+- `edit_content` edits pages, blog posts and education material block by block, and shows the agent on the page while it writes.
+- Agents can rename notes and docs, set a notebook note's date, and nest folders as deep as Drive allows.
+- `list_projects` and `get_project` take `terms` for past projects and rosters. `get_member_profile` returns `history`.
+- `tools/list` shows only the tools your scopes and role can call, and every tool carries read-only and destructive hints.
+
+## October 2026
+
+### Added
+
+- Blog post tools `list_blog_posts`, `read_blog_post` and `manage_blog_post`.
+- `get_meeting_transcript` and `enhance_meeting_notes`.
+- Gallery tools for posts, uploads and albums.
+- `create_member` and history backfill tools for Admin.
+- Agents show as presence on the page they are working in.
+
+### Changed
+
+- Every list tool pages with `limit` and `cursor`.
+- Public API: each showcased project lists its partners.
+
+## September 2026
+
+### Added
+
+- `optimize_group_meetings`.
+- Chart string tools for Core: `list_project_chart_strings` and `set_project_chart_string`.
+- Payroll CSV import for Admin.
+- Project files up to 100 MB through `create_project_file_upload`.
+
+### Changed
+
+- The public API returns whether the hiring cycle is open, structured project write-ups and ISO dates.
+
+## August 2026
+
+### Added
+
+- About 90 tools across 11 areas, and the `mcp:admin` scope.
+- `create_project`.
+- Public API education offerings (upcoming, past, calendar) with a type filter.
+
+### Changed
+
+- `manage_mentor_note_template` writes template bodies.
+
+## July 2026
+
+### Added
+
+- `list_projects` and `list_terms`.
+- Timesheet tools.
+- Tools for project settings, showcase, staffing and document sharing.
+- The [public API](/building/public-api) for dali.website, starting with the project showcase.
+
+### Changed
+
+- Tools follow the same role checks as the web app.
+
+## June 2026
+
+### Added
+
+- Tools to mark notifications read, RSVP, cancel meetings and list groups.
+- Project tools covering tasks, epics, pages and files.
+
+## May 2026
+
+### Added
+
+- The [MCP server](/building/mcp) at `/mcp`, with OAuth sign-in and `whoami`.
+- Read tools for notifications, upcoming meetings, free and busy times, members and profiles.
+- `schedule_meeting` and `list_my_calendar_links`.
