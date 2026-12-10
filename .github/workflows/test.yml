@@ -137,13 +137,11 @@ jobs:
     needs: changes
     if: needs.changes.outputs.api == 'true'
     runs-on: blacksmith-4vcpu-ubuntu-2404
-    continue-on-error: true
     defaults:
       run:
         working-directory: dali-api
     env:
       DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
-      NODE_OPTIONS: --max-old-space-size=8192
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -157,10 +155,10 @@ jobs:
       - name: Typecheck
         shell: bash
         run: |
-          npm run typecheck 2>&1 | tee tsc.log
+          npm run typecheck 2>&1 | tee typecheck.log
           status=${PIPESTATUS[0]}
-          count=$(grep -c 'error TS' tsc.log || true)
-          echo "tsc errors: $count" >> "$GITHUB_STEP_SUMMARY"
+          count=$(grep -c 'error TS' typecheck.log || true)
+          echo "Type errors: $count" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
 
   lint-api:
