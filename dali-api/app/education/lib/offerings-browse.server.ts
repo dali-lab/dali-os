@@ -33,6 +33,7 @@ export async function browseOfferings(
       title: o.title,
       type: o.type,
       coverSrc: o.coverSrc,
+      termCode: o.termCode,
       startsAt: o.startsAt,
       endsAt: o.endsAt,
       sessionCount: o.sessionCount,

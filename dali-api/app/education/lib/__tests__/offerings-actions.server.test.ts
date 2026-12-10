@@ -27,6 +27,12 @@ vi.mock("~/lib/photo", () => ({
   resolvePhotoUrl: vi.fn(async (raw: string | null) => (raw ? `resolved:${raw}` : null)),
 }));
 vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId: vi.fn() }));
+vi.mock("~/lib/reference-cache.server", () => ({
+  cachedTerms: vi.fn(async () => [
+    { id: "t26w", code: "26W", startDate: new Date("2026-01-05"), endDate: new Date("2026-03-15") },
+    { id: "t25f", code: "25F", startDate: new Date("2025-09-15"), endDate: new Date("2025-11-25") },
+  ]),
+}));
 vi.mock("~/education/lib/access.server", () => ({
   isOfferingManager: vi.fn(),
   manageableOfferingIds: vi.fn(),
@@ -956,6 +962,34 @@ describe("reads", () => {
         ["a1", "o1", "c1"],
         ["a2", "o2", null],
       ]);
+    });
+  });
+
+  describe("term tags", () => {
+    const at = (iso: string) => new Date(iso);
+
+    it("tags each offering with the term its first session falls in", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("fall", { startsAt: at("2025-10-01T18:00:00Z") }),
+        offeringRow("winter", { startsAt: at("2026-02-01T18:00:00Z") }),
+        offeringRow("break", { startsAt: at("2025-12-20T18:00:00Z") }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      const out = await listCatalog();
+      expect(out.map((o) => [o.id, o.termCode])).toEqual([
+        ["fall", "25F"],
+        ["winter", "26W"],
+        ["break", null],
+      ]);
+    });
+
+    it("falls back to when registration opens for an offering without sessions", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("draft", { startsAt: null, registrationOpensAt: at("2026-01-10T00:00:00Z"), sessions: [] }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      vi.mocked(manageableOfferingIds).mockResolvedValue("all");
+      expect((await listManageable("U"))[0].termCode).toBe("26W");
     });
   });
 

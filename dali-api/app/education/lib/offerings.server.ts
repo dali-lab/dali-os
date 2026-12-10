@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { termCodeForDate, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
 import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
@@ -31,6 +32,9 @@ const offeringListInclude = {
   },
 };
 
+const termOf = (o: { startsAt: Date | null; registrationOpensAt: Date }, terms: TermWindow[]) =>
+  termCodeForDate(terms, o.startsAt ?? o.registrationOpensAt);
+
 export type CatalogOffering = Awaited<ReturnType<typeof listCatalog>>[number];
 
 /**
@@ -45,7 +49,7 @@ export async function listCatalog(userId?: string, opts: { includeArchived?: boo
     include: offeringListInclude,
     orderBy: { startsAt: { sort: "asc", nulls: "last" } },
   });
-  const counts = await approvedCounts(offerings.map((o) => o.id));
+  const [counts, terms] = await Promise.all([approvedCounts(offerings.map((o) => o.id)), termWindows()]);
   const mine = userId
     ? await prisma.educationApplication.findMany({
         where: { applicantUserId: userId, offeringId: { in: offerings.map((o) => o.id) } },
@@ -100,6 +104,7 @@ export async function listCatalog(userId?: string, opts: { includeArchived?: boo
   return resolveInstructorPhotos(
     offerings.map((o, i) => ({
       ...shapeOffering(o),
+      termCode: termOf(o, terms),
       coverSrc: coverSrcs[i] ?? null,
       approvedCount: counts.get(o.id) ?? 0,
       myStatus: mineByOffering.get(o.id) ?? null,
@@ -152,7 +157,7 @@ export async function listManageable(userId: string) {
     include: offeringListInclude,
     orderBy: { createdAt: "desc" },
   });
-  const counts = await approvedCounts(offerings.map((o) => o.id));
+  const [counts, terms] = await Promise.all([approvedCounts(offerings.map((o) => o.id)), termWindows()]);
   const pending = await prisma.educationApplication.groupBy({
     by: ["offeringId"],
     where: { offeringId: { in: offerings.map((o) => o.id) }, status: "Submitted" },
@@ -162,6 +167,7 @@ export async function listManageable(userId: string) {
   return resolveInstructorPhotos(
     offerings.map((o) => ({
       ...shapeOffering(o),
+      termCode: termOf(o, terms),
       approvedCount: counts.get(o.id) ?? 0,
       pendingCount: pendingByOffering.get(o.id) ?? 0,
     })),
