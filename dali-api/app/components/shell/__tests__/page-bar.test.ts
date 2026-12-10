@@ -103,23 +103,23 @@ describe("pageBarCrumbs for alumni", () => {
     ]);
   });
 
-  it("files the community pages under Community, which claims /community/*", () => {
+  it("files the gallery under Lab, not under the Map that shares its /community prefix", () => {
     expect(crumbsAt("/community/gallery", leaf("/community/gallery", "Gallery"), "Gallery", ALUM)).toEqual([
       "Lab → /currently",
-      "Community → /community",
       "Gallery",
     ]);
     expect(
       crumbsAt(`/community/gallery/${ID}`, [...leaf("/community/gallery", "Gallery"), ...leaf(`/community/gallery/${ID}`, "Spring demo")], "Spring demo", ALUM),
-    ).toEqual(["Lab → /currently", "Community → /community", "Gallery → /community/gallery", "Spring demo"]);
+    ).toEqual(["Lab → /currently", "Gallery → /community/gallery", "Spring demo"]);
     expect(crumbsAt("/community/opportunities", leaf("/community/opportunities", "Opportunities"), "Opportunities", ALUM)).toEqual([
       "Lab → /currently",
       "Opportunities",
     ]);
   });
 
-  it("files a story under Stories by its title, off the Lab trail", () => {
+  it("files a story under Lab, then Stories, by its title", () => {
     expect(crumbsAt(`/stories/${ID}`, leaf(`/stories/${ID}`, "Demo day"), "Demo day", ALUM)).toEqual([
+      "Lab → /currently",
       "Stories → /stories",
       "Demo day",
     ]);
@@ -152,10 +152,13 @@ describe("pageBarCrumbs for alumni", () => {
 
   it("never links a page with no index", () => {
     expect(crumbsAt(`/coffee-chats/${ID}`, leaf(`/coffee-chats/${ID}`, "Coffee chat with Ada"), "", ALUM)).toEqual([
+      "Lab → /currently",
+      "Map → /community",
       "Coffee Chats",
       "Coffee chat with Ada",
     ]);
     expect(crumbsAt(`/stories/write/${ID}`, [], "Draft", ALUM)).toEqual([
+      "Lab → /currently",
       "Stories → /stories",
       "Write",
       "Details",

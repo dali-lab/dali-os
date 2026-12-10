@@ -667,6 +667,7 @@ const ALUMNI_COMMUNITY_NAV_ITEM: SubTab = {
   href: "/community",
   icon: MapPinned,
   owns: "/members",
+  claims: ["/coffee-chats"],
 };
 
 // The pixel lab game. Its route blocks play until an avatar exists (the lab
@@ -686,8 +687,12 @@ const ALUMNI_AREAS: NavArea[] = [
     icon: FolderKanban,
     hubPath: "/currently",
     subtabs: [
-      // Projects, Stories and the Gallery are reached from this page's links.
-      { label: "Currently at DALI", href: "/currently", icon: Sparkles },
+      {
+        label: "Currently at DALI",
+        href: "/currently",
+        icon: Sparkles,
+        claims: ["/projects", "/stories", "/community/gallery"],
+      },
       ALUMNI_GAME_NAV_ITEM,
       ALUMNI_COMMUNITY_NAV_ITEM,
       {
