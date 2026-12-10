@@ -42,7 +42,7 @@ Previews are opt-in. Add the `preview` label to a pull request for an ephemeral 
 
 ## Pull request descriptions
 
-Call out data-losing migrations, schema changes to collaboratively edited documents, and any change to an [external contract](/contributing/external-contracts), naming the client affected. Release notes are opt-in: text under the "Release note" heading in the description becomes a drafted entry, written for a member and only when the change is user-facing.
+Call out data-losing migrations, schema changes to collaboratively edited documents, and any change to an [external contract](/contributing/external-contracts), naming the client affected.
 
 ## How these docs deploy
 

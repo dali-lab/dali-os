@@ -56,12 +56,6 @@ export const FEATURE_FLAGS = [
       "Every 15 minutes, and when a meeting opens, DALI reads each Google-backed meeting from Google Calendar and updates its time, cancelled and moved occurrences, title and guests to match. Only the whole-lab setting counts, because background jobs act for everyone. Turning it off stops new changes; the write log keeps the before and after of each one. Ships off.",
   },
   {
-    key: "release-notes",
-    label: "Release notes",
-    description:
-      "A /release-notes page listing what shipped, with demo videos, and a \"What's new\" item in the account menu that shows a dot when there is something unread. Core also gets Communications > Release notes to write, review and publish entries. Ships off.",
-  },
-  {
     key: "infra-dashboard",
     label: "Infrastructure dashboard",
     description:

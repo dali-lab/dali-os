@@ -133,18 +133,9 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 - Manual trigger: `POST /internal/jobs/tick` (`x-jobs-secret` header or an Admin session), or Run-now in Admin → Jobs. Digest jobs self-gate on wall clock — Run-now outside the send window is a no-op by design.
 - **Feature flags**: gate new/in-progress features behind a flag, not an ad-hoc boolean. Add one entry to `app/lib/feature-flags.ts`, then check `useFeatureFlag("key")` (client) or `isFeatureEnabled(...)` (server). Targeting (everyone/role/user) is edited in Admin → Feature Flags; flags default off. `evaluateFlag` stays in the client-safe `feature-flags.ts` (not `.server`) so its test needs no Prisma client.
 
-## Release notes
-
-Release notes live at `/release-notes` and are authored in Core → Communications → Release notes (`ReleaseNote` model, `release-notes` flag). Spec: `specs/release-notes.md`.
-
-- **What counts**: write for a member using the platform. New features, new capabilities, changed workflows, and removals a user relied on get an entry. Small bug fixes, copy and styling tweaks, refactors, perf work nobody perceives, tests, CI, and internal tooling do not. A fix earns an entry only if it was a known, widely felt problem.
-- **When opening a PR**, release notes are opt-in: only a PR with text under the "Release note" heading in its body gets a drafted entry. If the change is user-facing by the rule above, write one plain-language line there (what a member can now do, not how it was built). Otherwise leave it empty.
-- **If it's ambiguous** whether a change is user-facing, which area it belongs to, or whether it should be limited to an audience (e.g. Core only), ask the user instead of guessing. In CI, say so in the PR description.
-- Release-note copy follows the UI copy rules (see UI copy & design).
-
 ## UI copy & design
 
-- **Copy**: plain language, sentence case, no em dashes, no marketing. Say what a member can do, not how it was built. Applies to every user-facing string: labels, empty states, toasts, emails, release notes.
+- **Copy**: plain language, sentence case, no em dashes, no marketing. Say what a member can do, not how it was built. Applies to every user-facing string: labels, empty states, toasts, emails.
 - **Design system**: `STYLE_GUIDE.md` at the repo root is the dali.os system as it lives in code (tokens in `app/app.css`, `useOsChrome()` in `app/components/os-chrome.ts`, hub-page parts in `app/components/os-page.tsx`, floating-layer dress in `ui/floating/styles.ts`). Read it before building UI. All colors are tokens (`bg-os-card`, `text-os-grey`, or semantic aliases like `bg-card`, `text-muted-foreground`); never hardcode a hex or use raw Tailwind palette colors in a component. Light mode comes free from tokens. One look everywhere; auth screens (login, signup, welcome) keep the DALI brand.
 - If you change a token or a component rule, update `STYLE_GUIDE.md` and `STYLE_GUIDE.html` with it.
 

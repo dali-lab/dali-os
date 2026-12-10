@@ -239,10 +239,10 @@ describe("runOutboundDrain — slack safety", () => {
 
     it("uploads the S3 file into the thread of the new post", async () => {
       p.outboundMessage.findUnique.mockResolvedValue(
-        blockRow({ slackFileKey: "release-notes/uploads/demo.mp4" }),
+        blockRow({ slackFileKey: "uploads/demo.mp4" }),
       );
       await runOutboundDrain(ctx());
-      expect(getObjectBytes).toHaveBeenCalledWith("release-notes/uploads/demo.mp4");
+      expect(getObjectBytes).toHaveBeenCalledWith("uploads/demo.mp4");
       expect(uploadFileToThread).toHaveBeenCalledWith(
         "C123",
         "111.222",
@@ -254,7 +254,7 @@ describe("runOutboundDrain — slack safety", () => {
 
     it("on retry with a saved ts, retries only the upload and never reposts", async () => {
       p.outboundMessage.findUnique.mockResolvedValue(
-        blockRow({ slackTs: "111.222", slackFileKey: "release-notes/uploads/demo.mp4", attempts: 1 }),
+        blockRow({ slackTs: "111.222", slackFileKey: "uploads/demo.mp4", attempts: 1 }),
       );
       const res = await runOutboundDrain(ctx());
       expect(res.items).toBe(1);
@@ -270,7 +270,7 @@ describe("runOutboundDrain — slack safety", () => {
 
     it("keeps the ts and schedules a retry when the upload fails", async () => {
       p.outboundMessage.findUnique.mockResolvedValue(
-        blockRow({ slackFileKey: "release-notes/uploads/demo.mp4" }),
+        blockRow({ slackFileKey: "uploads/demo.mp4" }),
       );
       anyFn(uploadFileToThread).mockRejectedValue(new Error("files:write missing"));
       await runOutboundDrain(ctx());

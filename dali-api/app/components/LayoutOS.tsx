@@ -87,8 +87,6 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
-  /** A published release note the viewer can see is newer than their last visit. */
-  hasUnseenReleaseNotes?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -124,7 +122,6 @@ export function LayoutOS({
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
-  hasUnseenReleaseNotes = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -236,7 +233,6 @@ export function LayoutOS({
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
-  const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
@@ -304,16 +300,8 @@ export function LayoutOS({
   const openCurrentPageInDesktop = useOpenCurrentPageInDesktop()
   useDesktopHint({ enabled: browserDesktop, dismissed: desktopHintDismissed })
   const userMenuItems = userMenuEntries({
-    releaseNotes: releaseNotesEnabled,
     desktopDownload: browserDesktop,
   })
-  const onReleaseNotes = path.startsWith('/release-notes')
-  // The layout loader rarely revalidates, so its flag stays stale after a visit.
-  const [visitedReleaseNotes, setVisitedReleaseNotes] = useState(onReleaseNotes)
-  useEffect(() => {
-    if (onReleaseNotes) setVisitedReleaseNotes(true)
-  }, [onReleaseNotes])
-  const showWhatsNewDot = hasUnseenReleaseNotes && !onReleaseNotes && !visitedReleaseNotes
 
   const tasksDrawer = (
     <TasksDrawer
@@ -392,7 +380,6 @@ export function LayoutOS({
       subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount, [CORE_TERM_FORMS_HREF]: termFormsCount, [CORE_AGREEMENTS_HREF]: agreementsCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
-      showWhatsNewDot={showWhatsNewDot}
       topInset={!showTabs}
     />
   )
