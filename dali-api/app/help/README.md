@@ -22,7 +22,7 @@ questions: ["How do I book a room?", "Can I cancel a booking?"]
 
 - `title`: sentence case, a few words.
 - `summary`: one sentence, shown in the article list and given to Ask to pick articles.
-- `audience` (optional): who can see the article, any match is enough. Leave it out for every lab member. One of `member`, `mentor`, `core`, `admin`, `staff`, `domain-lead`, `instructor`, `interviewer`. Use it when the pages it describes are limited to those people.
+- `audience` (optional): who can see the article, any match is enough. Leave it out for everyone, alumni included. `member` means anyone outside the alumni view: current members, Core and Admin, but not alumni. Use it for pages alumni can't open. One of `member`, `mentor`, `core`, `admin`, `staff`, `domain-lead`, `instructor`, `interviewer`. Use it when the pages it describes are limited to those people.
 - `flag` (optional): a key from `app/lib/feature-flags.ts`. The article is hidden from anyone the flag is off for.
 - `paths` (optional): the app paths the article covers, exactly as they appear in `app/routes.ts` or a route module, with `:param` for ids. The page bar's **Help** button opens the article whose path best matches the page (the longest literal match; a path also covers the pages below it), and lists the other matches under **More about this page**. List a path only where the article is about that page. `page-coverage.test.ts` fails when a new page has no article.
 - `keywords` (optional): other words people might search for.
