@@ -57,9 +57,7 @@ async function serviceUserReadsLikeMember(userId: string, request?: Request): Pr
 // ─── Bulk check (parallel queries) ───────────────────────────────────────────
 
 export interface UserRoles {
-  /** Has a DALIMember row, current or alum: the gate for reaching the member app. */
   isLabMember: boolean;
-  /** A lab member outside the alumni view: Active, or an alum who is Core or Admin. */
   isCurrentMember: boolean;
   /** Core (current Spring-anchored cycle) or Admin. */
   isCore: boolean;
@@ -153,7 +151,7 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
 
   return {
     isLabMember: member !== null,
-    isCurrentMember: member !== null && (userRow?.membershipStatus === "Active" || isAdminVal || isCoreVal),
+    isCurrentMember: member !== null && userRow?.membershipStatus === "Active",
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
@@ -462,14 +460,6 @@ export async function getRoleLabel(
  * cycle remains active for the handoff. If the Term table is empty
  * (e.g. seed hasn't run), Admin is the only path that passes.
  */
-/**
- * Has a DALIMember row, alumni included. The broad "signed-in member" gate.
- *
- * Pass `request` to memoize the check for the duration of one navigation. This
- * gate is re-evaluated per page inside `getPageAccess`, so the sidebar
- * Favorites/Recents read (dozens of pages) otherwise fired the same identical
- * query dozens of times in series.
- */
 export async function isLabMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId, request));
@@ -486,7 +476,6 @@ async function computeIsLabMember(userId: string, request?: Request): Promise<bo
   return serviceUserReadsLikeMember(userId, request);
 }
 
-/** A lab member outside the alumni view: Active, or an alum who is Core or Admin. Pass `request` to memoize per navigation. */
 export async function isCurrentMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isCurrentMember:${userId}`, () => computeIsCurrentMember(userId, request));
@@ -496,11 +485,10 @@ export async function isCurrentMember(userId: string, request?: Request): Promis
 
 async function computeIsCurrentMember(userId: string, request?: Request): Promise<boolean> {
   const user = await prisma.user.findFirst({
-    where: { id: userId, daliMember: { isNot: null } },
-    select: { membershipStatus: true },
+    where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
+    select: { id: true },
   });
-  if (user?.membershipStatus === "Active") return true;
-  if (user) return isCore(userId, request);
+  if (user !== null) return true;
   return serviceUserReadsLikeMember(userId, request);
 }
 

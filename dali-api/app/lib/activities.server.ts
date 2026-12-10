@@ -73,30 +73,25 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   const ids = new Set<string>();
   const add = (rows: { userId: string }[]) => rows.forEach((r) => ids.add(r.userId));
 
-  // Admin/Core/Staff all read AdminMembership, so fetch it once.
-  const needsAdmin = wanted.has("isAdmin") || wanted.has("isCore") || wanted.has("isStaff");
-  if (needsAdmin) {
-    const admins = await prisma.adminMembership.findMany({
-      select: { userId: true, isStaff: true },
-    });
-    if (wanted.has("isAdmin") || wanted.has("isCore")) add(admins);
-    if (wanted.has("isStaff")) add(admins.filter((a) => a.isStaff));
-  }
+  const alumniView = wanted.has("hasAlumniView");
+  const needsAdmin = wanted.has("isAdmin") || wanted.has("isCore") || wanted.has("isStaff") || alumniView;
+  const admins = needsAdmin
+    ? await prisma.adminMembership.findMany({ select: { userId: true, isStaff: true } })
+    : [];
+  const needsCore = wanted.has("isCore") || alumniView;
+  const cycleTermIds = needsCore ? await getCoreAccessTermIds() : [];
+  const core =
+    cycleTermIds.length > 0
+      ? await prisma.coreAssignment.findMany({ where: { termId: { in: cycleTermIds } }, select: { userId: true } })
+      : [];
+  const envAdmins = getAdminUserIdsFromEnv();
+
   if (wanted.has("isAdmin") || wanted.has("isCore")) {
-    getAdminUserIdsFromEnv().forEach((id) => ids.add(id));
+    add(admins);
+    envAdmins.forEach((id) => ids.add(id));
   }
-  if (wanted.has("isCore")) {
-    // Core tracks the active election cycle, same window as computeIsCore.
-    const cycleTermIds = await getCoreAccessTermIds();
-    if (cycleTermIds.length > 0) {
-      add(
-        await prisma.coreAssignment.findMany({
-          where: { termId: { in: cycleTermIds } },
-          select: { userId: true },
-        }),
-      );
-    }
-  }
+  if (wanted.has("isStaff")) add(admins.filter((a) => a.isStaff));
+  if (wanted.has("isCore")) add(core);
   if (wanted.has("isDomainLead")) {
     add(await prisma.domainLeadAssignment.findMany({ select: { userId: true } }));
   }
@@ -106,12 +101,13 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   if (wanted.has("isInterviewer")) {
     add(await prisma.cycleInterviewer.findMany({ select: { userId: true } }));
   }
-  if (wanted.has("hasAlumniView")) {
+  if (alumniView) {
+    const elevated = new Set([...admins.map((a) => a.userId), ...core.map((c) => c.userId), ...envAdmins]);
     const rows = await prisma.user.findMany({
       where: { membershipStatus: "Alumni" },
       select: { id: true },
     });
-    rows.forEach((r) => ids.add(r.id));
+    rows.filter((r) => !elevated.has(r.id)).forEach((r) => ids.add(r.id));
   }
   return [...ids];
 }

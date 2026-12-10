@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), hasLabMemberRecord: vi.fn(async () => true) }));
 vi.mock("~/lib/cors", () => ({ handlePreflight: () => null, withCors: (_req: Request, res: Response) => res }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/hiring/lib/email-engagement.server", () => ({ getEngagementSummaries: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { loader } from "~/hiring/routes/api.cycles.$cycleId.my-interviews";
 
@@ -56,7 +56,7 @@ describe("GET my-interviews", () => {
   });
 
   it("returns an empty list to someone who isn't a lab member", async () => {
-    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
     expect(await (await callLoader()).json()).toEqual([]);
     expect(mockPrisma.cycleInterviewer.findMany).not.toHaveBeenCalled();
   });

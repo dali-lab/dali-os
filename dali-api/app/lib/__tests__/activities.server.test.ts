@@ -197,7 +197,28 @@ describe("resolveActivityRoster", () => {
         where: { membershipStatus: "Alumni" },
         select: { id: true },
       });
+    });
+
+    it("instructor and interviewer targets skip the admin and core reads", async () => {
+      prismaMock.instructorAssignment.findMany.mockResolvedValue([{ userId: "i1" }]);
+      prismaMock.cycleInterviewer.findMany.mockResolvedValue([{ userId: "v1" }]);
+      expect(await idsFor(["isInstructor", "isInterviewer"])).toEqual(["i1", "v1"]);
       expect(prismaMock.adminMembership.findMany).not.toHaveBeenCalled();
+      expect(getCoreAccessTermIds).not.toHaveBeenCalled();
+    });
+
+    it("the alumni view leaves out alumni who are Core or Admin, as getUserRoles does", async () => {
+      adminEnv.mockReturnValue(["envAlum"]);
+      getCoreAccessTermIds.mockResolvedValue(["t1"]);
+      prismaMock.adminMembership.findMany.mockResolvedValue([{ userId: "adminAlum", isStaff: false }]);
+      prismaMock.coreAssignment.findMany.mockResolvedValue([{ userId: "coreAlum" }]);
+      prismaMock.user.findMany.mockResolvedValueOnce([
+        { id: "al1" },
+        { id: "adminAlum" },
+        { id: "coreAlum" },
+        { id: "envAlum" },
+      ]);
+      expect(await idsFor(["hasAlumniView"])).toEqual(["al1"]);
     });
 
     it("ignores unknown role keys", async () => {

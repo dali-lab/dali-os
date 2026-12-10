@@ -101,12 +101,12 @@ Name helpers, fields and copy by these terms (`app/lib/roles.ts`):
 
 | Term | Means | Check |
 |---|---|---|
-| Lab member | Has a `DALIMember` row: current or alum. Who reaches the member app. | `isLabMember`, `isLabMemberSession(auth, request)`, `redirectToPortalUnlessLabMember`, `requireLabMemberSession` |
-| Current member | A lab member outside the alumni view: Active, or an alum who is Core or Admin | `isCurrentMember`, `guardCurrentMemberFeature` |
+| Lab member | Has a `DALIMember` row: current or alum. Who reaches the member app. | `isLabMember`, `isLabMemberSession(auth, request)`, `redirectToPortalUnlessLabMember`; `hasLabMemberRecord(auth)` and `requireLabMemberSession` skip the service-account fallback |
+| Current member | A lab member whose stored `membershipStatus` is Active | `isCurrentMember`, `ACTIVE_LAB_MEMBER_WHERE` |
 | Alum | Stored `membershipStatus` is Alumni | `isAlum` fields; `membershipStatus: "Alumni"` in queries |
 | Alumni view | An alum who isn't Core or Admin: the smaller app (one sidebar area, alumni home) | `hasAlumniView` |
 
-For lab members, `isCurrentMember` is always `!hasAlumniView`. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for lists and audiences. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration. `runWithoutElevatedRoles` (`app/lib/elevated-roles.server.ts`) is not a membership check: API keys and webhook fan-out run inside it, and `elevatedRolesWithheld()` makes Core, Admin and Staff read false.
+An alum who is Core or Admin is neither current nor in the alumni view: they get the full app through their role. `guardFeatureOutsideAlumniView` hides a flagged feature from the alumni view and from people who aren't lab members. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for lists and audiences. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration. `runWithoutElevatedRoles` (`app/lib/elevated-roles.server.ts`) is not a membership check: API keys and webhook fan-out run inside it, and `elevatedRolesWithheld()` makes Core, Admin and Staff read false.
 
 ## External API consumers
 

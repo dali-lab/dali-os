@@ -7,10 +7,12 @@ vi.mock("~/lib/roles", () => ({
   isDomainLead: vi.fn(),
   isProjectMember: vi.fn(),
   isLabMember: vi.fn(),
+  findMemberRecord: vi.fn(),
 }));
 
-import { isLabMember } from "~/lib/roles";
+import { findMemberRecord, isLabMember } from "~/lib/roles";
 import {
+  hasLabMemberRecord,
   isLabMemberSession,
   redirectToPortalUnlessLabMember,
   type AuthSuccess,
@@ -59,5 +61,19 @@ describe("redirectToPortalUnlessLabMember", () => {
     vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await redirectToPortalUnlessLabMember(auth("dartmouth"), request())).toBeNull();
     expect(await redirectToPortalUnlessLabMember(auth("member"), request())).toBeNull();
+  });
+});
+
+describe("hasLabMemberRecord", () => {
+  it("needs a DALIMember row even when the lab member check passes, as it does for a reading service account", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(findMemberRecord).mockResolvedValue(null);
+    expect(await hasLabMemberRecord(auth("member", "svc"))).toBe(false);
+    expect(findMemberRecord).toHaveBeenCalledWith("svc");
+  });
+
+  it("passes with a DALIMember row", async () => {
+    vi.mocked(findMemberRecord).mockResolvedValue({ id: "m1" } as never);
+    expect(await hasLabMemberRecord(auth("dartmouth"))).toBe(true);
   });
 });

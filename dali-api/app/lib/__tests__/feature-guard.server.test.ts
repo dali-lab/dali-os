@@ -22,7 +22,7 @@ vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("~/expenses/lib/viewer.server", () => ({ loadExpenseViewer: m.loadExpenseViewer }));
 
-import { guardCurrentMemberFeature } from "../feature-guard.server";
+import { guardFeatureOutsideAlumniView } from "../feature-guard.server";
 import { guardPaperwork } from "~/paperwork/lib/guard.server";
 import { guardExpenses } from "~/expenses/routes/guard.server";
 
@@ -38,50 +38,50 @@ beforeEach(() => {
   m.isFeatureEnabled.mockResolvedValue(true);
 });
 
-describe("guardCurrentMemberFeature", () => {
+describe("guardFeatureOutsideAlumniView", () => {
   const opts = { flag: "paperwork" as const, page: false, json: (error: string) => ({ error }), unauthorizedMessage: "nope" };
 
   it("returns the user and roles for a member with the flag on, checking the named flag", async () => {
-    const r = await guardCurrentMemberFeature(request, opts);
+    const r = await guardFeatureOutsideAlumniView(request, opts);
     expect(r).toMatchObject({ ok: true, userId: "u1", roles: { hasAlumniView: false } });
     expect(m.isFeatureEnabled).toHaveBeenCalledWith("paperwork", "u1", { hasAlumniView: false }, request);
   });
 
   it("answers signed-out as 401 JSON for APIs and a login redirect for pages", async () => {
     m.requireAuth.mockResolvedValue({ ok: false });
-    const api = await guardCurrentMemberFeature(request, opts);
+    const api = await guardFeatureOutsideAlumniView(request, opts);
     expect(api.ok === false && api.response.status).toBe(401);
     expect(api.ok === false && (await body(api.response))).toEqual({ error: "nope" });
-    const page = await guardCurrentMemberFeature(request, { ...opts, page: true });
+    const page = await guardFeatureOutsideAlumniView(request, { ...opts, page: true });
     expect(page.ok === false && page.response.headers.get("Location")).toBe("/login");
   });
 
   it("answers a non-member as 403 for APIs and a portal redirect for pages", async () => {
     m.isLabMemberSession.mockResolvedValue(false);
-    const api = await guardCurrentMemberFeature(request, opts);
+    const api = await guardFeatureOutsideAlumniView(request, opts);
     expect(api.ok === false && api.response.status).toBe(403);
     expect(api.ok === false && (await body(api.response))).toEqual({ error: "Forbidden" });
-    const page = await guardCurrentMemberFeature(request, { ...opts, page: true });
+    const page = await guardFeatureOutsideAlumniView(request, { ...opts, page: true });
     expect(page.ok === false && page.response.headers.get("Location")).toBe("/portal");
   });
 
   it("answers alumni and a flag that is off as 404", async () => {
     m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
-    const alumni = await guardCurrentMemberFeature(request, opts);
+    const alumni = await guardFeatureOutsideAlumniView(request, opts);
     expect(alumni.ok === false && alumni.response.status).toBe(404);
     m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
     m.isFeatureEnabled.mockResolvedValue(false);
-    const off = await guardCurrentMemberFeature(request, opts);
+    const off = await guardFeatureOutsideAlumniView(request, opts);
     expect(off.ok === false && off.response.status).toBe(404);
   });
 
   it("answers a custom blocked denial as 403 with its message, after the flag check", async () => {
     const blocked = { ...opts, denial: () => "blocked" as const, blockedMessage: "Read only." };
-    const r = await guardCurrentMemberFeature(request, blocked);
+    const r = await guardFeatureOutsideAlumniView(request, blocked);
     expect(r.ok === false && r.response.status).toBe(403);
     expect(r.ok === false && (await body(r.response))).toEqual({ error: "Read only." });
     m.isFeatureEnabled.mockResolvedValue(false);
-    const off = await guardCurrentMemberFeature(request, blocked);
+    const off = await guardFeatureOutsideAlumniView(request, blocked);
     expect(off.ok === false && off.response.status).toBe(404);
   });
 });

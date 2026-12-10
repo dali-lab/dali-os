@@ -159,7 +159,7 @@ export type ProfilePageData = {
   isStaff: boolean;
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
-  isAlum: boolean;
+  hasAlumniView: boolean;
   /** The alum's own roles on Legacy projects, only on their own profile. */
   rolesView: RolesView | null;
   termCode: string | null;
@@ -751,7 +751,7 @@ export async function loadProfilePage({
     },
     roleLabels,
     isStaff: roles.isStaff,
-    isAlum: roles.hasAlumniView,
+    hasAlumniView: roles.hasAlumniView,
     rolesView: isSelf && roles.hasAlumniView ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
     projectHistory,

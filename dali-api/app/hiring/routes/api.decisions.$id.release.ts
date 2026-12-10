@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.decisions.$id.release";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isLabMemberSession } from "~/lib/auth";
+import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { releaseSlot } from "~/hiring/lib/email-variables";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -30,7 +30,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         );
   }
 
-  if (!(await isLabMemberSession(auth, request))) {
+  if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 

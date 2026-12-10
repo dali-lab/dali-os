@@ -449,48 +449,27 @@ describe("isCurrentMember vs isLabMember", () => {
     expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: false, isLabMember: false });
   });
 
-  it("an alum who is Core or Admin is a current member, outside the alumni view", async () => {
+  it("an alum who is Core or Admin is neither a current member nor in the alumni view", async () => {
     for (const role of [{ core: true }, { admin: true }]) {
       setRoleFlags(role);
       setStatus("Alumni");
-      expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: true, isLabMember: true, hasAlumniView: false });
+      expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: false, isLabMember: true, hasAlumniView: false });
     }
   });
 
-  it("is a current member exactly when a lab member has no alumni view", async () => {
-    for (const status of ["Active", "Alumni"] as const) {
-      for (const role of [{}, { core: true }, { admin: true }, { member: false }]) {
-        setRoleFlags(role);
-        setStatus(status);
-        const r = await getUserRoles("u1");
-        expect(r.isCurrentMember).toBe(r.isLabMember && !r.hasAlumniView);
-      }
-    }
-  });
-
-  it("isCurrentMember asks for the member's status", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Active" });
+  it("isCurrentMember asks for an active user with a member row", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ id: "u1" });
     expect(await isCurrentMember("u1")).toBe(true);
     expect(mockPrisma.user.findFirst).toHaveBeenCalledWith({
-      where: { id: "u1", daliMember: { isNot: null } },
-      select: { membershipStatus: true },
+      where: { id: "u1", daliMember: { isNot: null }, membershipStatus: "Active" },
+      select: { id: true },
     });
     mockPrisma.user.findFirst.mockResolvedValue(null);
     expect(await isCurrentMember("u1")).toBe(false);
   });
 
-  it("isCurrentMember counts an alum only while they are Core or Admin", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Alumni" });
-    setRoleFlags();
-    expect(await isCurrentMember("u1")).toBe(false);
-    setRoleFlags({ core: true });
-    expect(await isCurrentMember("u1")).toBe(true);
-    setRoleFlags({ admin: true });
-    expect(await isCurrentMember("u1")).toBe(true);
-  });
-
   it("isCurrentMember memoizes per request", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Active" });
+    mockPrisma.user.findFirst.mockResolvedValue({ id: "u1" });
     const r = new Request("http://localhost/x");
     await Promise.all(Array.from({ length: 5 }, () => isCurrentMember("u1", r)));
     expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(1);

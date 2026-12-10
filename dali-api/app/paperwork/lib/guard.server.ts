@@ -1,12 +1,12 @@
 import type { UserRoles } from "~/lib/roles";
-import { guardCurrentMemberFeature } from "~/lib/feature-guard.server";
+import { guardFeatureOutsideAlumniView } from "~/lib/feature-guard.server";
 
 export type PaperworkGuard =
   | { ok: true; userId: string; roles: UserRoles }
   | { ok: false; response: Response };
 
 export async function guardPaperwork(request: Request, opts: { page: boolean }): Promise<PaperworkGuard> {
-  const guard = await guardCurrentMemberFeature(request, {
+  const guard = await guardFeatureOutsideAlumniView(request, {
     flag: "paperwork",
     page: opts.page,
     json: (error) => ({ error }),

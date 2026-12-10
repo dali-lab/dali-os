@@ -173,7 +173,7 @@ describe("Currently at DALI loader", () => {
 
   it("looks up the portal check, roles and term at the same time", async () => {
     let releasePortal!: (v: null) => void;
-    vi.mocked(redirectNonMemberToPortal).mockReturnValue(
+    vi.mocked(redirectToPortalUnlessLabMember).mockReturnValue(
       new Promise((resolve) => (releasePortal = resolve)) as never,
     );
     const pending = run();

@@ -16,16 +16,16 @@ export type FeatureGuardOptions = {
   page: boolean;
   json: (error: string) => unknown;
   unauthorizedMessage: string;
-  denial?: (a: { auth: AuthSuccess; roles: UserRoles; isMember: boolean }) => MemberDenial | null;
+  denial?: (a: { auth: AuthSuccess; roles: UserRoles; isLabMember: boolean }) => MemberDenial | null;
   blockedMessage?: string;
 };
 
-function defaultDenial(a: { roles: UserRoles; isMember: boolean }): MemberDenial | null {
-  if (!a.isMember) return "non_member";
+function defaultDenial(a: { roles: UserRoles; isLabMember: boolean }): MemberDenial | null {
+  if (!a.isLabMember) return "non_member";
   return a.roles.hasAlumniView ? "alumni" : null;
 }
 
-export async function guardCurrentMemberFeature(request: Request, opts: FeatureGuardOptions): Promise<FeatureGuard> {
+export async function guardFeatureOutsideAlumniView(request: Request, opts: FeatureGuardOptions): Promise<FeatureGuard> {
   const auth = await requireAuth(request);
   if (!auth.ok) {
     return {
@@ -34,8 +34,8 @@ export async function guardCurrentMemberFeature(request: Request, opts: FeatureG
     };
   }
   const roles = await getUserRoles(auth.user.sub, request);
-  const isMember = !(!(await isLabMemberSession(auth, request)));
-  const denial = (opts.denial ?? defaultDenial)({ auth, roles, isMember });
+  const isLabMember = await isLabMemberSession(auth, request);
+  const denial = (opts.denial ?? defaultDenial)({ auth, roles, isLabMember });
   if (denial === "non_member") {
     return { ok: false, response: opts.page ? redirect("/portal") : Response.json(opts.json("Forbidden"), { status: 403 }) };
   }

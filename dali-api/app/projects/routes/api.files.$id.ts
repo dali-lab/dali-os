@@ -42,7 +42,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if ((!(await isLabMemberSession(auth, request))) || (await redirectPartnerToPortal(auth))) {
+  if (!(await isLabMemberSession(auth, request)) || (await redirectPartnerToPortal(auth))) {
     return withCors(request, Response.json({ error: "File not found" }, { status: 404 }));
   }
 

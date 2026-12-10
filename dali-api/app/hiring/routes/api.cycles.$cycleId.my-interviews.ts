@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.cycles.$cycleId.my-interviews";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isLabMemberSession } from "~/lib/auth";
+import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
@@ -12,7 +12,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
 
-  if (!(await isLabMemberSession(auth, request))) return withCors(request, Response.json([]));
+  if (!(await hasLabMemberRecord(auth))) return withCors(request, Response.json([]));
 
   // A member can have multiple CycleInterviewer rows in the same cycle (one
   // per domain), and a manual reassignment can write an assignment under any

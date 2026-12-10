@@ -125,7 +125,7 @@ export function MemberProfileView({
     member,
     roleLabels,
     isStaff,
-    isAlum,
+    hasAlumniView,
     projectHistory,
     rolesView,
     pendingReviews,
@@ -206,7 +206,7 @@ export function MemberProfileView({
         ? formatLastActive(new Date(presence.lastActiveAt), new Date())
         : null;
   const showNewBadge =
-    !isAlum &&
+    !hasAlumniView &&
     isNewMember(
       {
         onboardedAt: member.onboardedAt ? new Date(member.onboardedAt) : null,
@@ -229,7 +229,7 @@ export function MemberProfileView({
         requests={requests}
         openTo={openTo}
         isStaff={isStaff}
-        isAlum={isAlum}
+        hasAlumniView={hasAlumniView}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
         showNewBadge={showNewBadge}
@@ -260,7 +260,7 @@ export function MemberProfileView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <AboutCard member={member} canEdit={canEdit} />
             <ContactCard member={member} canEdit={canEdit} />
-            {isAlum && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
+            {hasAlumniView && <AlumniDetailsCard member={member} openTo={openTo} canEdit={canEdit} />}
             <DomainsCard
               roleLabels={roleLabels}
               eligibilities={member.domainEligibilities}
@@ -343,7 +343,7 @@ function MemberHeader({
   requests,
   openTo,
   isStaff,
-  isAlum,
+  hasAlumniView,
   presenceState,
   presenceLabel,
   showNewBadge,
@@ -356,7 +356,7 @@ function MemberHeader({
   requests: ProfilePageData["requests"];
   openTo: ProfilePageData["openTo"];
   isStaff: boolean;
-  isAlum: boolean;
+  hasAlumniView: boolean;
   presenceState: string | null;
   presenceLabel: string | null;
   showNewBadge: boolean;
@@ -391,14 +391,14 @@ function MemberHeader({
         </div>
 
         {/* Status / warmth badges + presence */}
-        {(isStaff || isAlum || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
+        {(isStaff || hasAlumniView || member.gradProgram || showNewBadge || showBirthday || presenceLabel) && (
           <div className="flex flex-wrap items-center gap-2">
             {isStaff && (
               <span className={cn(HERO_PILL, "bg-os-accent/15 text-os-accent")}>
                 Staff
               </span>
             )}
-            {isAlum && (
+            {hasAlumniView && (
               <span className={cn(HERO_PILL, "bg-os-container text-os-grey")}>
                 Alumni
               </span>

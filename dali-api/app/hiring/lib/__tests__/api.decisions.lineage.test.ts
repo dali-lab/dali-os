@@ -9,7 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
   requireLabMemberSession: vi.fn(),

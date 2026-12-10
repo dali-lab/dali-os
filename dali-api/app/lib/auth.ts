@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import { clearSessionCookie, parseBearerHeader } from "~/lib/cookies";
 import { logAuditEvent } from "~/lib/audit";
 import { withCors } from "~/lib/cors";
-import { getUserRoles, isCore, isLabMember, isProjectMember } from "~/lib/roles";
+import { findMemberRecord, getUserRoles, isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { getAppEnv } from "~/lib/app-env";
@@ -215,7 +215,7 @@ export async function requireLabMemberSession(
 ): Promise<{ ok: true; auth: AuthSuccess } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  if (!(await isLabMemberSession(auth, request))) {
+  if (!(await hasLabMemberRecord(auth))) {
     return {
       ok: false,
       response: withCors(
@@ -253,10 +253,10 @@ async function isEducationBoardInstructor(userId: string, projectId: string, req
   return isCurrentTermInstructor(userId, request);
 }
 
-// People who aren't lab members (applicants, Dartmouth students, external
-// instructors, partner contacts) belong on /portal, not the member shell. Keyed
-// on the DALIMember row rather than `type`: a NetID-native member types
-// "dartmouth" and must not be misfiled.
+export async function hasLabMemberRecord(auth: AuthSuccess): Promise<boolean> {
+  return (await findMemberRecord(auth.user.sub)) !== null;
+}
+
 export async function isLabMemberSession(auth: AuthSuccess, request: Request): Promise<boolean> {
   return isLabMember(auth.user.sub, request);
 }

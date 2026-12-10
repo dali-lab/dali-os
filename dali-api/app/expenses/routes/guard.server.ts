@@ -1,5 +1,5 @@
 import { impersonationAllowsWrites, isImpersonating } from "~/lib/auth";
-import { guardCurrentMemberFeature } from "~/lib/feature-guard.server";
+import { guardFeatureOutsideAlumniView } from "~/lib/feature-guard.server";
 import { isHttpError } from "~/lib/http-error";
 import { loadExpenseViewer } from "../lib/viewer.server";
 import { expenseAccessDenial, type ExpenseViewer } from "../lib/access";
@@ -15,15 +15,15 @@ export async function guardExpenses(
   request: Request,
   opts: { write: boolean; page: boolean },
 ): Promise<Guarded> {
-  const guard = await guardCurrentMemberFeature(request, {
+  const guard = await guardFeatureOutsideAlumniView(request, {
     flag: "expenses",
     page: opts.page,
     json: (error) => ({ ok: false, error }),
     unauthorizedMessage: "Sign in again to continue.",
     blockedMessage: "Expenses can't be changed while viewing as someone else.",
-    denial: ({ auth, roles, isMember }) => {
+    denial: ({ auth, roles, isLabMember }) => {
       const denial = expenseAccessDenial({
-        isLabMember: isMember,
+        isLabMember,
         hasAlumniView: roles.hasAlumniView,
         readOnlyImpersonation: opts.write && isImpersonating(auth) && !impersonationAllowsWrites(),
       });

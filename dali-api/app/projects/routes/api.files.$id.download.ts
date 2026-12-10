@@ -20,7 +20,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if ((!(await isLabMemberSession(auth, request))) || (await redirectPartnerToPortal(auth))) return notFound();
+  if (!(await isLabMemberSession(auth, request)) || (await redirectPartnerToPortal(auth))) return notFound();
 
   const file = await prisma.projectFile.findUnique({
     where: { id: params.id },

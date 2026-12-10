@@ -9,7 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
   requireLabMemberSession: vi.fn(),
@@ -25,7 +25,7 @@ vi.mock("~/lib/roles");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isLabMemberSession, requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
 import { isCore, isDomainLead } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, emitMany } from "~/lib/events/emit.server";
@@ -244,7 +244,7 @@ describe("POST /api/hiring/delibs/:id (intent=close)", () => {
   });
 
   it("logs nothing when the caller is not a DALI member", async () => {
-    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
     mockPrisma.delibsSession.findUnique.mockResolvedValue({ id: SESSION_ID, applicationCycleId: "cycle-1" });
 
     const res = await action({ request: makeCloseRequest(), params: { id: SESSION_ID }, context: {} } as any);

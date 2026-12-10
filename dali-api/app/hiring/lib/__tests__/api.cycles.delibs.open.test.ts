@@ -16,7 +16,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireCoreOrDomainLead: vi.fn(),
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
@@ -26,7 +26,7 @@ vi.mock("~/hiring/lib/cycle-timeline.server", () => ({ loadCycleTimeline: vi.fn(
 vi.mock("~/hiring/lib/cycle-timeline", () => ({ findRound: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isLabMemberSession, requireCoreOrDomainLead } from "~/lib/auth";
+import { hasLabMemberRecord, requireCoreOrDomainLead } from "~/lib/auth";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { emit } from "~/lib/events/emit.server";
@@ -75,7 +75,7 @@ describe("POST /api/cycles/:cycleId/delibs", () => {
   });
 
   it("emits nothing when the caller is not a DALI member", async () => {
-    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
     expect((await run({ domainId: "d1", roundId: "final" })).status).toBe(403);
     expect(emit).not.toHaveBeenCalled();
   });

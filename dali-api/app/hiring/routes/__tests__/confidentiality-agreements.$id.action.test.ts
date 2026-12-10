@@ -12,7 +12,7 @@ vi.mock("~/signing/lib/document.server", () => ({
   saveSigningVersion: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), hasLabMemberRecord: vi.fn(async () => true) }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/collab/legacy/pm-to-blocknote", () => ({ ensureBlocks: (b: unknown) => b }));
@@ -20,7 +20,7 @@ vi.mock("~/hiring/components/ConfidentialityAgreementDetail", () => ({ Confident
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore, isDomainLead } from "~/lib/roles";
 import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
@@ -93,7 +93,7 @@ describe("confidentiality-agreements.$id action", () => {
   });
 
   it("sends someone who isn't a lab member to sign in and writes nothing", async () => {
-    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
     await submit({ intent: "rename", name: "Whatever" });
     expect(redirectToLogin).toHaveBeenCalled();
     expect(renameAgreement).not.toHaveBeenCalled();

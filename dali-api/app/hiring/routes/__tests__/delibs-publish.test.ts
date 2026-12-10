@@ -9,7 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireLabMemberSession: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),

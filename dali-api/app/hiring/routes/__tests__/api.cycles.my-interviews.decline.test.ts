@@ -7,7 +7,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), hasLabMemberRecord: vi.fn(async () => true) }));
 vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_req: Request, res: Response) => res,
@@ -23,7 +23,7 @@ vi.mock("~/hiring/lib/scheduling", () => ({
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
-import { isLabMemberSession, requireAuth } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { reassignInterviewer } from "~/hiring/lib/scheduling";
 import { action } from "~/hiring/routes/api.cycles.$cycleId.my-interviews.$interviewId.decline";
@@ -75,7 +75,7 @@ describe("POST /api/hiring/cycles/:cycleId/my-interviews/:interviewId/decline", 
   });
 
   it("403s someone who isn't a lab member and records nothing", async () => {
-    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
     const res = await call();
     expect(res.status).toBe(403);
     expect(reassignInterviewer).not.toHaveBeenCalled();
