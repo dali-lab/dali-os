@@ -438,8 +438,6 @@ export default [
   // anywhere yet — reachable by direct URL.
   route("download", "routes/download.tsx"),
 
-  // Alumni onboarding game (no layout — full-screen pixel lab). Flag-gated
-  // in each loader; see specs via app/components/alumni-game/.
   route("alumni/welcome", "routes/alumni.welcome.tsx"),
   route("alumni/lab", "routes/alumni.lab.tsx"),
   route("alumni/onboarding", "routes/alumni.onboarding.tsx"),

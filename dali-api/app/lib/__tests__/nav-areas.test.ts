@@ -549,6 +549,41 @@ describe("alumni nav", () => {
     expect(activeSubtabHref(areaForPath("/members/u1", COMMUNITY, NOBODY)!, "/members/u1")).toBe("/members");
   });
 
+  it("lights Currently at DALI on the projects, stories and gallery it links to", () => {
+    for (const flags of [REGROUP, { ...COMMUNITY, ...REFER }]) {
+      for (const path of ["/projects", "/projects/p1", "/stories", "/stories/s1", "/stories/write/s1", "/community/gallery", "/community/gallery/g1", "/community/gallery/albums/a1"]) {
+        const area = areaForPath(path, flags, ALUM);
+        expect(area?.key).toBe("projects");
+        expect(activeSubtabHref(area!, path)).toBe("/currently");
+      }
+    }
+  });
+
+  it("keeps the gallery off Map for alumni and under Community for members", () => {
+    const lab = areaForPath("/community/gallery/g1", COMMUNITY, ALUM)!;
+    expect(activeSubtabHref(lab, "/community/gallery/g1")).not.toBe("/community");
+    const community = areaForPath("/community/gallery/g1", COMMUNITY, NOBODY)!;
+    expect(community.key).toBe("community");
+    expect(activeSubtabHref(community, "/community/gallery/g1")).toBe("/community/gallery");
+  });
+
+  it("lights Map on a coffee chat for alumni", () => {
+    const lab = areaForPath("/coffee-chats/c1", COMMUNITY, ALUM);
+    expect(lab?.key).toBe("projects");
+    expect(activeSubtabHref(lab!, "/coffee-chats/c1")).toBe("/community");
+  });
+
+  it("leaves members' projects and stories with their own areas", () => {
+    expect(areaForPath("/projects/p1", COMMUNITY, NOBODY)?.key).toBe("projects");
+    expect(activeSubtabHref(areaForPath("/projects/p1", COMMUNITY, NOBODY)!, "/projects/p1")).not.toBe("/currently");
+    expect(areaForPath("/stories/s1", COMMUNITY, NOBODY)?.key).toBe("community");
+  });
+
+  it("still lights Opportunities, not Map, on the opportunities page", () => {
+    const lab = areaForPath("/community/opportunities", COMMUNITY, ALUM)!;
+    expect(activeSubtabHref(lab, "/community/opportunities")).toBe("/community/opportunities");
+  });
+
   it("hides Education from alumni only", () => {
     expect(visibleAreas(ALUM).map((a) => a.key)).not.toContain("education");
     expect(visibleAreas(NOBODY).map((a) => a.key)).toContain("education");
