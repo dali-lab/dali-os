@@ -968,18 +968,20 @@ describe("reads", () => {
   describe("term tags", () => {
     const at = (iso: string) => new Date(iso);
 
-    it("tags each offering with the term its first session falls in", async () => {
+    it("tags each offering with the term its first session falls in, or the next one after a break", async () => {
       offeringDb.findMany.mockResolvedValue([
         offeringRow("fall", { startsAt: at("2025-10-01T18:00:00Z") }),
         offeringRow("winter", { startsAt: at("2026-02-01T18:00:00Z") }),
         offeringRow("break", { startsAt: at("2025-12-20T18:00:00Z") }),
+        offeringRow("later", { startsAt: at("2026-05-01T18:00:00Z") }),
       ]);
       appDb.groupBy.mockResolvedValue([]);
       const out = await listCatalog();
       expect(out.map((o) => [o.id, o.termCode])).toEqual([
         ["fall", "25F"],
         ["winter", "26W"],
-        ["break", null],
+        ["break", "26W"],
+        ["later", null],
       ]);
     });
 

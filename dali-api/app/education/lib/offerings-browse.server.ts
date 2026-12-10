@@ -19,15 +19,16 @@ export async function browseOfferings(
     filter.isUpcoming && selected?.length
       ? new Date(Math.min(...selected.map((w) => w.startDate.getTime())))
       : null;
-  const inTerm = (startsAt: Date | null) => {
+  const selectedCodes = new Set(selected?.map((w) => w.code));
+  const inTerm = (o: { startsAt: Date | null; termCode: string | null }) => {
     if (selected === null) return true;
-    if (upcomingFrom) return startsAt === null || startsAt >= upcomingFrom;
-    return startsAt !== null && selected.some((w) => w.startDate <= startsAt && startsAt <= w.endDate);
+    if (o.termCode && selectedCodes.has(o.termCode)) return true;
+    return upcomingFrom !== null && (o.startsAt === null || o.startsAt >= upcomingFrom);
   };
 
   const now = new Date();
   const offerings: BrowseOffering[] = catalog
-    .filter((o) => inTerm(o.startsAt))
+    .filter(inTerm)
     .map((o) => ({
       id: o.id,
       title: o.title,

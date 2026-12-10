@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { termCodeForDate, termWindows, type TermWindow } from "~/lib/terms";
+import { termCodeOnOrAfter, termWindows, type TermWindow } from "~/lib/terms";
 import { currentTerm, isCore } from "~/lib/roles";
 import { afterCommit, emit, emitMany, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitOfferingUpdated, emitSessionUpdated } from "./offering-events.server";
@@ -33,7 +33,7 @@ const offeringListInclude = {
 };
 
 const termOf = (o: { startsAt: Date | null; registrationOpensAt: Date }, terms: TermWindow[]) =>
-  termCodeForDate(terms, o.startsAt ?? o.registrationOpensAt);
+  termCodeOnOrAfter(terms, o.startsAt ?? o.registrationOpensAt);
 
 export type CatalogOffering = Awaited<ReturnType<typeof listCatalog>>[number];
 
