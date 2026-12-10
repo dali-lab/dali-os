@@ -162,7 +162,9 @@ function Story({
         </div>
         <StoryCover
           src={post.coverImageUrl}
-          small={size !== "lead"}
+          thumb={size === "lead" ? null : post.coverThumbUrl}
+          loading={size === "lead" ? undefined : "lazy"}
+          fetchPriority={size === "lead" ? "high" : undefined}
           className={cn(
             "rounded-lg object-cover",
             size === "lead" && "aspect-[3/2] w-full md:col-span-3",

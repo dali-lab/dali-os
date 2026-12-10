@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { resolveStoryCover } from "~/blog/lib/story-cover.server";
 import { blogPostRoomName } from "~/collab/roomName";
 import {
   afterCommit,
@@ -75,11 +76,13 @@ const BLOG_LISTING_SELECT = {
 
 type BlogListingRow = Prisma.BlogPostGetPayload<{ select: typeof BLOG_LISTING_SELECT }>;
 
-export function toListedBlogPost(r: BlogListingRow, viewerId: string) {
+export async function toListedBlogPost(r: BlogListingRow, viewerId: string) {
+  const listing = blogListing(r);
   return {
     id: r.id,
     title: r.title,
-    ...blogListing(r),
+    excerpt: listing.excerpt,
+    ...(await resolveStoryCover(listing.coverImageUrl)),
     isPublic: r.visibility === "Public",
     status: blogStatus(r),
     mine: r.authorId === viewerId,
@@ -89,7 +92,7 @@ export function toListedBlogPost(r: BlogListingRow, viewerId: string) {
   };
 }
 
-export type ListedBlogPost = ReturnType<typeof toListedBlogPost>;
+export type ListedBlogPost = Awaited<ReturnType<typeof toListedBlogPost>>;
 
 // Pinned posts lead in Core's order and are always all loaded. The rest of the
 // published posts are keyset-paged on (publishedAt, id): publishedAt is non-null
@@ -109,7 +112,10 @@ export async function loadBlogFeedPage(viewerId: string, cursor: string | null) 
     at: r.publishedAt!.toISOString(),
     id: r.id,
   }));
-  return { items: page.items.map((r) => toListedBlogPost(r, viewerId)), nextCursor: page.nextCursor };
+  return {
+    items: await Promise.all(page.items.map((r) => toListedBlogPost(r, viewerId))),
+    nextCursor: page.nextCursor,
+  };
 }
 
 export async function loadBlogFrontPage(viewerId: string, canApprove: boolean) {
@@ -126,9 +132,12 @@ export async function loadBlogFrontPage(viewerId: string, canApprove: boolean) {
     }),
     loadBlogFeedPage(viewerId, null),
   ]);
-  const unpublishedPosts = unpublished.map((r) => toListedBlogPost(r, viewerId));
+  const [pinnedPosts, unpublishedPosts] = await Promise.all([
+    Promise.all(pinned.map((r) => toListedBlogPost(r, viewerId))),
+    Promise.all(unpublished.map((r) => toListedBlogPost(r, viewerId))),
+  ]);
   return {
-    published: [...pinned.map((r) => toListedBlogPost(r, viewerId)), ...feed.items],
+    published: [...pinnedPosts, ...feed.items],
     nextCursor: feed.nextCursor,
     toReview: unpublishedPosts.filter((p) => p.status === "review" && !p.mine),
     drafts: unpublishedPosts.filter((p) => p.mine),

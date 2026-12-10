@@ -21,6 +21,15 @@ vi.mock("~/lib/roles", () => ({
 vi.mock("~/lib/photo", () => ({
   resolvePhotoUrl: vi.fn(async (key: string | null) => (key ? `signed:${key}` : null)),
 }));
+vi.mock("~/projects/lib/project-cover.server", () => ({
+  resolveProjectCoverThumb: vi.fn(async (key: string | null) => (key ? `thumb:${key}` : null)),
+}));
+vi.mock("~/blog/lib/story-cover.server", () => ({
+  resolveStoryCover: vi.fn(async (src: string | null) => ({
+    coverImageUrl: src ? `signed:${src}` : null,
+    coverThumbUrl: src ? `thumb:${src}` : null,
+  })),
+}));
 vi.mock("~/blog/lib/blog-post.server", () => ({ BLOG_LISTING_ORDER: [{ publishedAt: "desc" }] }));
 vi.mock("~/community/lib/gallery.server", () => ({ loadGalleryHighlights: vi.fn() }));
 vi.mock("~/projects/lib/showcase-view.server", () => ({ listShowcaseCards: vi.fn() }));
@@ -108,6 +117,7 @@ describe("Currently at DALI loader", () => {
         status: "Active",
         firstTermCode: "25W",
         imageUrl: "signed:cover-key",
+        thumbUrl: "thumb:cover-key",
         partners: [{ name: "Acme", logoUrl: null }],
         showcaseStatus: "Published",
       },
@@ -129,12 +139,49 @@ describe("Currently at DALI loader", () => {
         id: "b1",
         title: "Shipping week",
         excerpt: "A short recap.",
-        coverImageUrl: "/cover.png",
+        coverImageUrl: "signed:/cover.png",
+        coverThumbUrl: "thumb:/cover.png",
         isPublic: true,
         author: "Ada Lovelace",
       }),
     ]);
     expect(data.storiesTotal).toBe(12);
+  });
+
+  it("signs story covers from the custom cover first", async () => {
+    prisma.blogPost.findMany.mockResolvedValue([
+      {
+        id: "b2",
+        title: "Demo day",
+        summary: null,
+        excerpt: "Body",
+        customCoverUrl: "/custom.png",
+        coverImageUrl: "/first-image.png",
+        visibility: "Internal",
+        publishedAt: null,
+        author: { firstName: "Ada", lastName: "Lovelace" },
+      },
+    ]);
+    const data = await run();
+    expect(data.stories[0]).toMatchObject({
+      coverImageUrl: "signed:/custom.png",
+      coverThumbUrl: "thumb:/custom.png",
+      isPublic: false,
+      date: null,
+    });
+  });
+
+  it("looks up the portal check, roles and term at the same time", async () => {
+    let releasePortal!: (v: null) => void;
+    vi.mocked(redirectNonMemberToPortal).mockReturnValue(
+      new Promise((resolve) => (releasePortal = resolve)) as never,
+    );
+    const pending = run();
+    await Promise.resolve();
+    expect(getUserRoles).toHaveBeenCalled();
+    expect(currentTerm).toHaveBeenCalled();
+    releasePortal(null);
+    await pending;
   });
 
   it("reads gallery highlights as the signed-in viewer", async () => {

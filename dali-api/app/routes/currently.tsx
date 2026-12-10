@@ -20,6 +20,8 @@ import { BLOG_LISTING_ORDER } from "~/blog/lib/blog-post.server";
 import { blogListing } from "~/blog/lib/blog-preview";
 import { StoryCover } from "~/components/blog/StoryCover";
 import { resolvePhotoUrl } from "~/lib/photo";
+import { resolveStoryCover } from "~/blog/lib/story-cover.server";
+import { resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
 import { formatDateShort, fullName } from "~/lib/display";
 import { cn } from "~/lib/cn";
 import { galleryPostHref } from "~/community/components/GalleryMasonry";
@@ -38,11 +40,13 @@ const PROJECT_COUNT = 6;
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const [portalRedirect, roles, term] = await Promise.all([
+    redirectNonMemberToPortal(auth, request),
+    getUserRoles(auth.user.sub, request),
+    currentTerm(request),
+  ]);
   if (portalRedirect) return portalRedirect;
 
-  const roles = await getUserRoles(auth.user.sub, request);
-  const term = await currentTerm(request);
   const viewer = { id: auth.user.sub, core: roles.isCore, name: "" };
   const alumni = roles.isAlumni;
   const projectWhere = {
@@ -102,7 +106,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.blogPost.count({ where: { publishedAt: { not: null } } }),
     loadGalleryHighlights(viewer, GALLERY_COUNT),
     alumni ? listShowcaseCards(PROJECT_COUNT) : [],
-    prisma.user.count({ where: await currentTermMemberWhere(request) }),
+    currentTermMemberWhere(request).then((where) => prisma.user.count({ where })),
     prisma.project.count({ where: projectWhere }),
     prisma.projectPartner.findMany({
       where: { project: projectWhere },
@@ -137,6 +141,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         status: p.status,
         firstTermCode: p.projectTerms[0]?.term.code ?? null,
         imageUrl: await resolvePhotoUrl(p.imageUrl),
+        thumbUrl: await resolveProjectCoverThumb(p.imageUrl),
         partners: await Promise.all(
           p.partners.map(async (pp) => ({
             name: pp.partnerOrg.name,
@@ -146,14 +151,20 @@ export async function loader({ request }: Route.LoaderArgs) {
         showcaseStatus: p.showcase?.status ?? null,
       })),
     ),
-    stories: storyRows.map((s) => ({
-      id: s.id,
-      title: s.title,
-      ...blogListing(s),
-      isPublic: s.visibility === "Public",
-      author: fullName(s.author),
-      date: s.publishedAt ? formatDateShort(s.publishedAt) : null,
-    })),
+    stories: await Promise.all(
+      storyRows.map(async (s) => {
+        const listing = blogListing(s);
+        return {
+          id: s.id,
+          title: s.title,
+          excerpt: listing.excerpt,
+          ...(await resolveStoryCover(listing.coverImageUrl)),
+          isPublic: s.visibility === "Public",
+          author: fullName(s.author),
+          date: s.publishedAt ? formatDateShort(s.publishedAt) : null,
+        };
+      }),
+    ),
     storiesTotal,
     gallery,
   };
@@ -164,6 +175,7 @@ type Story = {
   title: string;
   excerpt: string;
   coverImageUrl: string | null;
+  coverThumbUrl: string | null;
   isPublic: boolean;
   author: string;
   date: string | null;
@@ -205,8 +217,8 @@ export default function Currently() {
         />
         {stories.length > 0 ? (
           <Row>
-            {stories.map((p) => (
-              <StoryCard key={p.id} post={p} />
+            {stories.map((p, i) => (
+              <StoryCard key={p.id} post={p} first={i === 0} />
             ))}
           </Row>
         ) : (
@@ -233,6 +245,8 @@ export default function Currently() {
                 <img
                   src={post.imageUrl}
                   alt={post.caption ?? ""}
+                  loading="lazy"
+                  decoding="async"
                   style={{ aspectRatio: `${post.width} / ${post.height}` }}
                   className="h-48 w-auto object-cover transition-transform duration-300 ease-out motion-safe:group-hover:scale-[1.03] md:h-full"
                 />
@@ -268,7 +282,7 @@ export default function Currently() {
                 ))
               : projects.map((p) => (
                   <div key={p.id} className="w-[280px] shrink-0 snap-start md:h-full">
-                    <OsProjectCard project={p} fill />
+                    <OsProjectCard project={p} fill lazy />
                   </div>
                 ))}
           </Row>
@@ -428,7 +442,7 @@ function SectionHeader({
   );
 }
 
-function StoryCard({ post }: { post: Story }) {
+function StoryCard({ post, first }: { post: Story; first: boolean }) {
   return (
     <Link
       to={`/stories/${post.id}`}
@@ -436,7 +450,9 @@ function StoryCard({ post }: { post: Story }) {
     >
       <StoryCover
         src={post.coverImageUrl}
-        small
+        thumb={post.coverThumbUrl}
+        loading={first ? undefined : "lazy"}
+        fetchPriority={first ? "high" : undefined}
         className="aspect-[3/2] w-full rounded-lg object-cover md:aspect-auto md:min-h-0 md:flex-1"
       />
       <div className="flex min-w-0 flex-col gap-1.5">

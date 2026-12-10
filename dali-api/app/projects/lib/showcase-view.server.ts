@@ -2,6 +2,7 @@
 // the same curated content dali.website serves, but with media presigned for a
 // session instead of proxied through the public media route.
 import { prisma } from "~/lib/db.server";
+import { resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { teamMembersByProject } from "~/projects/lib/team-credits.server";
 import {
@@ -39,16 +40,19 @@ export type ShowcaseCardData = {
   year: number | null;
   partners: string[];
   coverUrl: string | null;
+  coverThumbUrl: string | null;
 };
 
 async function toCard(row: CardRow): Promise<ShowcaseCardData> {
+  const cover = row.heroImageUrl ?? row.project.imageUrl;
   return {
     id: row.projectId,
     name: row.displayName || row.project.name,
     tagline: row.tagline ?? "",
     year: row.year,
     partners: row.partners,
-    coverUrl: await resolvePhotoUrl(row.heroImageUrl ?? row.project.imageUrl),
+    coverUrl: await resolvePhotoUrl(cover),
+    coverThumbUrl: await resolveProjectCoverThumb(cover),
   };
 }
 
