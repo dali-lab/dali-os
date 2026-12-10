@@ -106,7 +106,7 @@ Name helpers, fields and copy by these terms (`app/lib/roles.ts`):
 | Alum | Stored `membershipStatus` is Alumni | `isAlum` fields; `membershipStatus: "Alumni"` in queries |
 | Alumni view | An alum who isn't Core or Admin: the smaller app (one sidebar area, alumni home) | `hasAlumniView` |
 
-For lab members, `isCurrentMember` is always `!hasAlumniView`. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for lists and audiences. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration.
+For lab members, `isCurrentMember` is always `!hasAlumniView`. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for lists and audiences. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration. `runWithoutElevatedRoles` (`app/lib/elevated-roles.server.ts`) is not a membership check: API keys and webhook fan-out run inside it, and `elevatedRolesWithheld()` makes Core, Admin and Staff read false.
 
 ## External API consumers
 

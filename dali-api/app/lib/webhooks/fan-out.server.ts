@@ -5,7 +5,7 @@ import type { DispatchTx, FanOut } from "~/lib/events/dispatch.server";
 import { eventDef, isEventType } from "~/lib/events/registry";
 import type { EventRow } from "~/lib/events/types";
 import { VISIBILITY } from "~/lib/events/visibility.server";
-import { runAsMemberOnly } from "~/lib/member-only.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { isLabMember } from "~/lib/roles";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
@@ -51,7 +51,7 @@ export async function matchDeliveries(events: EventRow[], request: Request = new
     const key = `${rule}|${event.entityType}|${event.entityId}|${event.actorId ?? ""}|${viewerId}`;
     let hit = visibleMemo.get(key);
     if (!hit) {
-      hit = runAsMemberOnly(() => check(event, { userId: viewerId }, request));
+      hit = runWithoutElevatedRoles(() => check(event, { userId: viewerId }, request));
       visibleMemo.set(key, hit);
     }
     return hit;
