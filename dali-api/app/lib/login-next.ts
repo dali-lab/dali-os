@@ -4,6 +4,7 @@
 
 import { redirect } from "react-router";
 import { getAppEnv } from "./app-env";
+import { impersonatedWriteResponse, isImpersonatedWriteDenied } from "./impersonated-write";
 
 export const LOGIN_NEXT_COOKIE = "__dali_login_next";
 const LOGIN_NEXT_MAX_AGE = 600; // 10 minutes — matches oauth state cookie TTL
@@ -26,6 +27,8 @@ export function loginLandingUrl(next: string | null): string {
 
 /** Redirect unauthenticated visitors to /login, preserving the current URL. */
 export function redirectToLogin(request: Request): Response {
+  // Callers can't tell a read-only impersonated write from a signed-out visitor; login would bounce it to the action URL.
+  if (isImpersonatedWriteDenied(request)) return impersonatedWriteResponse();
   const url = new URL(request.url);
   const next = `${url.pathname}${url.search}`;
   const target = isSafeLoginNext(next)

@@ -25,6 +25,7 @@ vi.mock("~/lib/roles", () => ({
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
+import { redirectToLogin } from "~/lib/login-next";
 
 const USER = { sub: "member-1", email: "m@dali.dartmouth.edu", type: "member" };
 
@@ -135,5 +136,38 @@ describe("/admin/stop-impersonating", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("set-cookie")).toContain("restored");
     expect(mockStopImpersonating).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("redirectToLogin after requireAuth", () => {
+  it("answers a refused impersonated write with the 403, not a login redirect", async () => {
+    impersonated();
+    const request = req("POST");
+    await requireAuth(request);
+
+    const res = redirectToLogin(request);
+
+    expect(res.status).toBe(403);
+    expect(res.headers.get("Location")).toBeNull();
+    expect(await res.json()).toMatchObject({ reason: "impersonating" });
+  });
+
+  it("still sends a signed-out POST to login", async () => {
+    mockResolveBetterAuthAuth.mockResolvedValue(null);
+    const request = req("POST");
+    await requireAuth(request);
+
+    const res = redirectToLogin(request);
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toContain("/login");
+  });
+
+  it("does not mark an opted-out impersonated POST", async () => {
+    impersonated();
+    const request = req("POST");
+    await requireAuth(request, { allowImpersonatedWrite: true });
+
+    expect(redirectToLogin(request).status).toBe(302);
   });
 });
