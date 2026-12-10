@@ -7,6 +7,7 @@ import { prisma } from "~/lib/db.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { getAppEnv } from "~/lib/app-env";
 import { sampleDuration } from "~/lib/perf-stats";
+import { impersonatedWriteResponse, markImpersonatedWriteDenied } from "~/lib/impersonated-write";
 
 // Session-backed auth middleware. See specs/archive/SESSION_AUTH_PLAN.md for design.
 // The `user.sub` shape is preserved from the legacy JWT payload so existing
@@ -113,15 +114,10 @@ export async function requireAuth(
   if (!result.ok || isReadOnlyMethod(request.method)) return result;
   if (opts?.allowImpersonatedWrite || !isImpersonating(result)) return result;
   if (impersonationAllowsWrites()) return result;
+  markImpersonatedWriteDenied(request);
   return {
     ok: false,
-    response: withCors(
-      request,
-      Response.json(
-        { error: "Impersonation is read-only", reason: "impersonating" },
-        { status: 403 },
-      ),
-    ),
+    response: withCors(request, impersonatedWriteResponse()),
     reason: "impersonated_write",
   };
 }

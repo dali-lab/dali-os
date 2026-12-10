@@ -9,10 +9,11 @@ export type LabViewerOptions = {
   flag?: FeatureFlagKey;
   allow?: (roles: UserRoles) => boolean;
   denied?: "404" | "home";
+  allowImpersonatedWrite?: boolean;
 };
 
 export async function requireLabViewer(request: Request, opts: LabViewerOptions = {}) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { allowImpersonatedWrite: opts.allowImpersonatedWrite });
   if (!auth.ok) throw redirectToLogin(request);
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) throw partnerRedirect;

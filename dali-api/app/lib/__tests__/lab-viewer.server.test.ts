@@ -59,6 +59,16 @@ describe("requireLabViewer", () => {
     expect(decodeURIComponent(location)).toContain("/community/gallery?x=1");
   });
 
+  it("asks requireAuth to refuse impersonated writes by default", async () => {
+    await requireLabViewer(req);
+    expect(mocks.requireAuth).toHaveBeenCalledWith(req, { allowImpersonatedWrite: undefined });
+  });
+
+  it("passes allowImpersonatedWrite through to requireAuth", async () => {
+    await requireLabViewer(req, { allowImpersonatedWrite: true });
+    expect(mocks.requireAuth).toHaveBeenCalledWith(req, { allowImpersonatedWrite: true });
+  });
+
   it("sends a partner contact straight to /partner, not /portal", async () => {
     mocks.isPartnerAccount.mockResolvedValue(true);
     mocks.isNonMember.mockResolvedValue(true);
