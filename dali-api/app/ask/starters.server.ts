@@ -1,6 +1,6 @@
 import { visibleHelpArticles, type HelpViewer } from "~/help/library.server";
 import { docPages } from "~/docs/library";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import type { StarterAudience, StarterIndex } from "./starters";
 
 export const NEW_MEMBER_DAYS = 45;
@@ -18,7 +18,7 @@ export function starterAudience(
 
 export async function buildStarterIndex(viewer: HelpViewer, createdAt: Date | null): Promise<StarterIndex> {
   const articles = await visibleHelpArticles(viewer);
-  const docs = DEVELOPER_ACCESS.allow(viewer.roles) ? [...docPages().values()] : [];
+  const docs = DEVELOPER_DOCS_ACCESS.allow(viewer.roles) ? [...docPages().values()] : [];
   return {
     audience: starterAudience(viewer.roles, createdAt),
     articles: articles

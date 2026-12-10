@@ -19,6 +19,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - Service account keys can last 1 year or never expire (#3094).
 - The [public website routes](/building/public-api) are at `/api/v1/public/*` and take a `public_site` service account key in an `Authorization: Bearer` header.
 - Core is its own drive. `manage_page` (move, with `workspaceType`), `manage_notebook` (create) and `upload_drive_file` (`scope`) accept `Core` for Core members, and Core items are hidden from callers who are not Core unless shared by name.
+- `read_help` lists for alumni only the help articles written for them, and returns no `docs/` pages to alumni who aren't Core or Admin.
 
 ## November 2026
 

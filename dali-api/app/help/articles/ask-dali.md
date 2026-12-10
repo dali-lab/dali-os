@@ -1,6 +1,7 @@
 ---
 title: Ask DALI
 summary: Ask a question in plain language and get a short answer with links to the docs, meetings, tasks and help pages it came from.
+audience: [alumni]
 flag: ask-dali
 keywords: [ask, ai, assistant, question, answer, search, shortcut, cmd j, citations, sources, start over]
 questions: ["What can Ask DALI do and not do?","How many questions can I ask each day?","How do I see where an answer came from?"]

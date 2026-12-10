@@ -1,6 +1,7 @@
 ---
 title: Notifications and tasks
 summary: How the bell, My Tasks, meeting RSVPs, reminders, email digests, Slack DMs and desktop banners work, and how to choose what reaches you.
+audience: [alumni]
 paths: [/notifications, /settings/notifications, /settings/connections]
 keywords: [notification, bell, rsvp, reminder, digest, email, slack, dm, mute, preferences, tasks, desktop banner, invite]
 questions: ["How do I choose what reaches me?","How do I reply to a meeting invite from a notification?","How do I get Slack DMs from DALI OS?"]

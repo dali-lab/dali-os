@@ -1,6 +1,7 @@
 ---
 title: The alumni lab game
 summary: Build a pixel avatar, walk around a pixel DALI lab, and finish your alumni profile by chatting with Tim.
+audience: [alumni]
 keywords: [alumni, game, avatar, pixel, lab, quest, Tim, Lorie, onboarding, skip]
 paths: [/alumni/welcome, /alumni/lab]
 questions: ["How do I build my avatar in the pixel lab?","What is Tim's quest?","How do I finish my alumni profile in the game?"]

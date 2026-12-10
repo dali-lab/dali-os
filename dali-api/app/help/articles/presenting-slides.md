@@ -1,6 +1,7 @@
 ---
 title: Presenting slides
 summary: Present a deck, use the presenter view with notes, follow along with someone who is presenting, and make things appear one step at a time.
+audience: [alumni]
 flag: slides-live
 paths: [/slides/:pageId, /slides/:pageId/present, /slides/:pageId/presenter]
 keywords: [slides, present, presenter, follow, notes, build, bullets, animation]
