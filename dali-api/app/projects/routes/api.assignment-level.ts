@@ -4,24 +4,10 @@ import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { changeProjectAssignmentLevels } from "../lib/project-assignments.server";
-
-// POST /api/projects/assignments/:id/level
-//
-// Core-only correction tool for an already-finalized ProjectAssignment.level.
-// The staffing flow remains the primary path for setting levels; this exists
-// so Core can fix mistakes without rerunning a cycle.
-//
-// Guards:
-//   - Eligibility ceiling: target level must be <= DomainEligibility.level
-//     for (userId, domainId). Promotions still happen through the eligibility
-//     editor, not here.
-//   - Mentor orphan: any demotion is blocked while the member still holds
-//     MentorshipPair rows as mentor on (project, term, domain). Reassign the
-//     mentees first.
+import { isDemotion, levelChangeBlock } from "../lib/level-rules";
+import type { Level } from "~/lib/level";
 
 type Body = { level: "P1" | "P2" | "P3" };
-
-const LEVEL_RANK: Record<"P1" | "P2" | "P3", number> = { P1: 1, P2: 2, P3: 3 };
 
 function isBody(x: unknown): x is Body {
   if (!x || typeof x !== "object") return false;
@@ -80,8 +66,24 @@ export async function action({ request, params }: Route.ActionArgs) {
     },
     select: { level: true },
   });
-  const ceiling = eligibility?.level ?? null;
-  if (!ceiling || LEVEL_RANK[body.level] > LEVEL_RANK[ceiling]) {
+  const fromLevel = assignment.level as Level;
+  const menteeCount = isDemotion(fromLevel, body.level)
+    ? await prisma.mentorshipPair.count({
+        where: {
+          mentorUserId: assignment.userId,
+          projectId: assignment.projectId,
+          termId: assignment.termId,
+          domainId: assignment.domainId,
+        },
+      })
+    : 0;
+  const block = levelChangeBlock({
+    from: fromLevel,
+    to: body.level,
+    ceiling: eligibility?.level as Level | undefined,
+    activeMenteeCount: menteeCount,
+  });
+  if (block === "ceiling") {
     return withCors(
       request,
       Response.json(
@@ -92,28 +94,16 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
     );
   }
-
-  const isDemotion = LEVEL_RANK[body.level] < LEVEL_RANK[assignment.level];
-  if (isDemotion) {
-    const menteeCount = await prisma.mentorshipPair.count({
-      where: {
-        mentorUserId: assignment.userId,
-        projectId: assignment.projectId,
-        termId: assignment.termId,
-        domainId: assignment.domainId,
-      },
-    });
-    if (menteeCount > 0) {
-      return withCors(
-        request,
-        Response.json(
-          {
-            error: `Cannot demote: member is mentoring ${menteeCount} mentee${menteeCount === 1 ? "" : "s"} in ${assignment.domain.displayName}. Reassign mentees first.`,
-          },
-          { status: 409 },
-        ),
-      );
-    }
+  if (block === "mentees") {
+    return withCors(
+      request,
+      Response.json(
+        {
+          error: `Cannot demote: member is mentoring ${menteeCount} mentee${menteeCount === 1 ? "" : "s"} in ${assignment.domain.displayName}. Reassign mentees first.`,
+        },
+        { status: 409 },
+      ),
+    );
   }
 
   await changeProjectAssignmentLevels({ id: assignment.id }, body.level, {

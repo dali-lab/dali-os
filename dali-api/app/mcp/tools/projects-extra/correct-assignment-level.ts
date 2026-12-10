@@ -10,12 +10,12 @@
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import { isDemotion, levelChangeBlock } from "~/projects/lib/level-rules";
 import { changeProjectAssignmentLevels } from "~/projects/lib/project-assignments.server";
 import { McpForbiddenError, McpNotFoundError, McpInvalidError } from "./errors";
 
 const LEVELS = ["P1", "P2", "P3"] as const;
 type Level = (typeof LEVELS)[number];
-const LEVEL_RANK: Record<Level, number> = { P1: 1, P2: 2, P3: 3 };
 
 export const CORRECT_ASSIGNMENT_LEVEL_TOOL = {
   name: "correct_assignment_level",
@@ -74,34 +74,32 @@ export async function runCorrectAssignmentLevel(
     return { ok: true, unchanged: true };
   }
 
-  // Guard 1: eligibility ceiling.
   const eligibility = await prisma.domainEligibility.findUnique({
     where: { userId_domainId: { userId: assignment.userId, domainId: assignment.domainId } },
     select: { level: true },
   });
   const ceiling = eligibility?.level as Level | undefined;
-  if (!ceiling || LEVEL_RANK[targetLevel] > LEVEL_RANK[ceiling]) {
+  const fromLevel = assignment.level as Level;
+  const menteeCount = isDemotion(fromLevel, targetLevel)
+    ? await prisma.mentorshipPair.count({
+        where: {
+          mentorUserId: assignment.userId,
+          projectId: assignment.projectId,
+          termId: assignment.termId,
+          domainId: assignment.domainId,
+        },
+      })
+    : 0;
+  const block = levelChangeBlock({ from: fromLevel, to: targetLevel, ceiling, activeMenteeCount: menteeCount });
+  if (block === "ceiling") {
     throw new McpInvalidError(
       `Member is not eligible for ${targetLevel} in ${assignment.domain.displayName}. Promote them in the eligibility editor first.`,
     );
   }
-
-  // Guard 2: demotion while actively mentoring.
-  const isDemotion = LEVEL_RANK[targetLevel] < LEVEL_RANK[assignment.level as Level];
-  if (isDemotion) {
-    const menteeCount = await prisma.mentorshipPair.count({
-      where: {
-        mentorUserId: assignment.userId,
-        projectId: assignment.projectId,
-        termId: assignment.termId,
-        domainId: assignment.domainId,
-      },
-    });
-    if (menteeCount > 0) {
-      throw new McpInvalidError(
-        `Cannot demote: member is mentoring ${menteeCount} mentee${menteeCount === 1 ? "" : "s"} in ${assignment.domain.displayName}. Reassign mentees first.`,
-      );
-    }
+  if (block === "mentees") {
+    throw new McpInvalidError(
+      `Cannot demote: member is mentoring ${menteeCount} mentee${menteeCount === 1 ? "" : "s"} in ${assignment.domain.displayName}. Reassign mentees first.`,
+    );
   }
 
   await changeProjectAssignmentLevels({ id: assignment.id }, targetLevel, { actorId: callerId });

@@ -27,11 +27,6 @@ vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) 
 vi.mock("~/lib/dartmouth-people", () => ({ graduateProgramLabel: vi.fn(() => null) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () => null) }));
-vi.mock("~/members/lib/personal-notes.server", () => ({
-  listProfileNotes: vi.fn(async () => []),
-  listSharedWithMe: vi.fn(async () => []),
-}));
-vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn(async () => new Set()) }));
 vi.mock("~/members/lib/achievements.server", () => ({ achievementsForMember: vi.fn(async () => []) }));
 vi.mock("~/projects/lib/member-staffing.server", () => ({ listMemberStaffingForms: vi.fn(async () => []) }));
 vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(async () => []) }));
@@ -54,8 +49,6 @@ vi.mock("~/admin/lib/eligibility.server", () => ({}));
 vi.mock("~/lib/handle.server", () => ({ normalizeHandle: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
-vi.mock("~/wallet/lib/wallet-apple.server", () => ({ walletAppleConfigured: vi.fn(() => false) }));
-vi.mock("~/wallet/lib/wallet-google.server", () => ({ walletGoogleConfigured: vi.fn(() => false) }));
 vi.mock("~/lib/timezone", () => ({ isValidTimezone: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(async () => null) }));
@@ -71,9 +64,7 @@ vi.mock("~/mentorship/lib/visibility", () => ({
   mentorNoteWhere: vi.fn(async () => ({})),
 }));
 
-import { requireAuth, redirectToPortalUnlessLabMember, isImpersonating } from "~/lib/auth";
-import { listProfileNotes, listSharedWithMe } from "~/members/lib/personal-notes.server";
-import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
@@ -283,50 +274,25 @@ describe("loadProfilePage private data", () => {
     expect((await run()).resume).toBeNull();
   });
 
-  it("asks for the profile's notes as the viewer and skips the inbox on someone else's profile", async () => {
-    await run();
-    expect(listProfileNotes).toHaveBeenCalledWith("u2", "u1");
-    expect(listSharedWithMe).not.toHaveBeenCalled();
-  });
-
-  it("shows the viewer's 'shared with me' inbox only on their own profile", async () => {
-    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
-    await run("u1");
-    expect(listSharedWithMe).toHaveBeenCalledWith("u1");
-  });
-
-  it("hides every note and the inbox while an admin is impersonating", async () => {
-    vi.mocked(isImpersonating).mockReturnValue(true);
-    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
-    vi.mocked(listProfileNotes).mockResolvedValue([{ id: "private" }] as never);
-    const data = await run("u1");
-    expect(data.notes).toEqual([]);
-    expect(data.sharedWithMe).toEqual([]);
-    expect(listProfileNotes).not.toHaveBeenCalled();
-    expect(listSharedWithMe).not.toHaveBeenCalled();
-    vi.mocked(isImpersonating).mockReturnValue(false);
-  });
-
-  it("gives wallet details only to the member, and pass revocation to the member or Core", async () => {
-    vi.mocked(walletAppleConfigured).mockReturnValue(true);
+  it("lets the member or Core revoke the pass, and no one else", async () => {
     const peer = await run();
-    expect(peer.wallet).toBeNull();
     expect(peer.canRevokeWalletPass).toBe(false);
 
     vi.mocked(isCore).mockResolvedValue(true);
-    const core = await run();
-    expect(core.wallet).toBeNull();
-    expect(core.canRevokeWalletPass).toBe(true);
+    expect((await run()).canRevokeWalletPass).toBe(true);
 
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
     prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(false);
-    const self = await run("u1");
-    expect(self.wallet).toEqual({ apple: true, google: false });
-    expect(self.canRevokeWalletPass).toBe(true);
-    vi.mocked(walletAppleConfigured).mockReturnValue(false);
+    expect((await run("u1")).canRevokeWalletPass).toBe(true);
+  });
+
+  it("does not load notes, the shared inbox, favorites or wallet setup", async () => {
+    const data = await run();
+    expect(data).not.toHaveProperty("notes");
+    expect(data).not.toHaveProperty("sharedWithMe");
+    expect(data).not.toHaveProperty("favoriteIds");
+    expect(data).not.toHaveProperty("wallet");
   });
 
   it("shows the eligibility ceiling and mentee counts only to Core, for the current term", async () => {
