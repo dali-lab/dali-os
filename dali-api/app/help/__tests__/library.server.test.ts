@@ -9,7 +9,7 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
 import { isLabMentor, type UserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { findHelpArticle, loadHelpArticles, shortcutsArticle, visibleHelpArticles } from "../library.server";
+import { findHelpArticle, helpArticles, loadHelpArticles, shortcutsArticle, visibleHelpArticles } from "../library.server";
 import { parseHelpArticle, type HelpArticleDoc } from "../article-format";
 
 const NONE: UserRoles = {
@@ -69,6 +69,31 @@ describe("visibleHelpArticles", () => {
   it("skips the mentor check when another audience already matches", async () => {
     expect(slugs(await visibleHelpArticles(viewer({ isCore: true }), [doc("m", "audience: [core, mentor]")]))).toEqual(["m"]);
     expect(isLabMentor).not.toHaveBeenCalled();
+  });
+
+  it("hides member articles from alumni and shows them to everyone outside the alumni view", async () => {
+    const members = doc("members", "audience: [member]");
+    expect(slugs(await visibleHelpArticles(viewer({ isAlumni: true }), [all, members]))).toEqual(["all"]);
+    expect(slugs(await visibleHelpArticles(viewer({ isLabMember: true }), [members]))).toEqual(["members"]);
+    expect(slugs(await visibleHelpArticles({ userId: "u1", roles: { ...NONE, isCore: true } }, [members]))).toEqual(["members"]);
+  });
+
+  it("shows a member article to an alum through another audience they match", async () => {
+    const hiring = doc("hiring", "audience: [member, interviewer]");
+    expect(slugs(await visibleHelpArticles(viewer({ isAlumni: true, isInterviewer: true }), [hiring]))).toEqual(["hiring"]);
+  });
+
+  it("keeps help for pages alumni can't open out of their library, and keeps their own", async () => {
+    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
+    const alum = slugs(await visibleHelpArticles(viewer({ isAlumni: true }), helpArticles()));
+    for (const slug of ["calendar", "booking-links", "timesheets", "rooms", "expenses", "paperwork", "ce-credits"]) {
+      expect(alum).not.toContain(slug);
+    }
+    for (const slug of ["alumni", "alumni-onboarding", "community", "community-map", "opportunities"]) {
+      expect(alum).toContain(slug);
+    }
+    const member = slugs(await visibleHelpArticles(viewer({ isLabMember: true }), helpArticles()));
+    expect(member).toEqual(expect.arrayContaining(["calendar", "rooms", "ce-credits"]));
   });
 
   it("hides a flagged article unless the flag is on for this person", async () => {

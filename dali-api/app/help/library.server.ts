@@ -41,8 +41,7 @@ export function helpArticles(): HelpArticleDoc[] {
 
 export type HelpViewer = { userId: string; roles: UserRoles; request?: Request };
 
-const ROLE_AUDIENCES: Record<Exclude<HelpAudience, "mentor">, keyof UserRoles> = {
-  member: "isLabMemberOrAlum",
+const ROLE_AUDIENCES: Record<Exclude<HelpAudience, "mentor" | "member">, keyof UserRoles> = {
   core: "isCore",
   admin: "isAdmin",
   staff: "isStaff",
@@ -63,7 +62,9 @@ export async function visibleHelpArticles(
   const inAudience = async (a: HelpArticleDoc) => {
     if (a.audience.length === 0) return true;
     for (const who of a.audience) {
-      if (who === "mentor") {
+      if (who === "member") {
+        if (!viewer.roles.isAlumni) return true;
+      } else if (who === "mentor") {
         mentor ??= isLabMentor(viewer.userId, undefined, viewer.request);
         if (await mentor) return true;
       } else if (viewer.roles[ROLE_AUDIENCES[who]]) {

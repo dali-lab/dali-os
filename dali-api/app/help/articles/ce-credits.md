@@ -1,6 +1,7 @@
 ---
 title: Continuing education credits
 summary: How CE credits work, how you earn one each term by attending a session, and how to see where you stand.
+audience: [member]
 keywords: [CE, CEC, continuing education, credit, term requirement, compliance, attendance]
 paths: [/education]
 questions: ["How do I earn a CE credit this term?","How do I check where I stand on CE credits?","What can I do if I am short on credits?"]

@@ -1,6 +1,7 @@
 ---
 title: Rooms
 summary: Book a DALI room, change or cancel a booking, hold rooms from calendar events, and use the iPad door displays.
+audience: [member]
 paths: [/rooms, /admin/rooms]
 keywords: [room, book, booking, reserve, door display, ipad, hold, location, conference room, schedule]
 questions: ["How do I book a room?","Can I cancel or change a booking?","How do I hold a room for a calendar event?"]
