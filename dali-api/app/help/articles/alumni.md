@@ -32,7 +32,7 @@ Alumni get one flat list in the sidebar, with no section switcher:
 - **Currently at DALI**, with links to projects, stories and the gallery
 - **Pixel lab**
 - **Map**
-- **Opportunities**, when your workspace has the Community area. Its side panel links to **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
+- **Opportunities**. Its side panel links to **Refer a partner**: see [Refer a partner](/help/articles/refer-a-partner).
 
 Alumni don't see Calendar, Email, Mentorship, Attendance, Education, Rooms or Drive in the sidebar. Alumni have no continuing education credit requirement, and they can't add documents or files to the lab Drive.
 
@@ -41,7 +41,7 @@ Alumni don't see Calendar, Email, Mentorship, Attendance, Education, Rooms or Dr
 - Open any member's or alum's profile, and edit their own.
 - Invite someone to a coffee chat or request a resume review when they have it turned on, and answer requests sent to them.
 - Refer a partner to Core.
-- With Community on: post and browse gallery photos, read stories, and write a story for an Admin to approve.
+- Post and browse gallery photos, read stories, and write a story for an Admin to approve.
 
 ## Who counts as an alum
 

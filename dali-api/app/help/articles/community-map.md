@@ -10,7 +10,7 @@ The map shows where DALI alumni and current students are, and the events they ar
 
 ## Where to find it
 
-[Map](/community) is under **Lab** in the sidebar. If your workspace has the Community area, it is the first page there instead. Alumni find it under **Lab** too. See [Alumni](/help/articles/alumni).
+[Map](/community) is the first page under **Community** in the sidebar. Alumni find it under **Lab**. See [Alumni](/help/articles/alumni).
 
 ## Set where you are based
 
