@@ -14,15 +14,21 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { EmptyState, type EmptyStateArt } from "~/components/ui/EmptyState";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 
 export type OpportunitiesPageData = Awaited<ReturnType<typeof loadOpportunitiesPage>> & { canPostJob: boolean };
+
+const EMPTY: Record<OpportunityShow, { art: EmptyStateArt; title: string; body: string }> = {
+  all: { art: "job-coffee", title: "No opportunities yet", body: "Jobs and coffee chats that alumni and members share show up here." },
+  jobs: { art: "job", title: "No jobs yet", body: "Jobs that alumni and members share show up here." },
+  chats: { art: "coffee", title: "No coffee chats yet", body: "Alumni and members open to a coffee chat show up here." },
+};
 
 const FEED_URL = "/api/opportunities/posts";
 
 function Feed({ data }: { data: OpportunitiesPageData }) {
   const { show, items, nextCursor } = data;
-  const { bodyText } = useOsChrome();
   const query = (params: string) => `${FEED_URL}?${params}${show === "all" ? "" : `&show=${show}`}`;
   const { items: posts, pager } = useRefreshedLoadMore<OpportunityFeedPost>({
     items,
@@ -48,7 +54,9 @@ function Feed({ data }: { data: OpportunitiesPageData }) {
         </section>
       )}
       {empty ? (
-        <p className={bodyText}>Nothing here yet. Share a job or ask for a coffee chat to start.</p>
+        <EmptyState art={EMPTY[show].art} title={EMPTY[show].title} className="py-16">
+          {EMPTY[show].body}
+        </EmptyState>
       ) : (
         <>
           {posts.map((post) => (
@@ -135,26 +143,26 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
           Share
         </Button>
       </div>
-      <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3 lg:max-w-[744px]")}>
-        <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
-        <span className="mr-auto text-sm text-os-grey">Hiring, or open to a chat?</span>
-        {data.canPostJob && (
-          <button type="button" className={chip} onClick={() => setComposing("Job")}>
-            Job
-          </button>
-        )}
-        <button type="button" className={chip} onClick={() => setComposing("ChatAsk")}>
-          Coffee chat
-        </button>
-        {canRefer && (
-          <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
-            Refer a partner
-            <ExternalLink className="h-3 w-3" aria-hidden />
-          </Link>
-        )}
-      </div>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="order-2 min-w-0 flex-1 lg:order-1 lg:max-w-[744px]">
+        <div className="order-2 flex min-w-0 flex-1 flex-col gap-4 lg:order-1 lg:max-w-[744px]">
+          <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3")}>
+            <Avatar size="md" name={data.me.name} photoUrl={data.me.photoUrl} />
+            <span className="mr-auto text-sm text-os-grey">Hiring, or open to a chat?</span>
+            {data.canPostJob && (
+              <button type="button" className={chip} onClick={() => setComposing("Job")}>
+                Job
+              </button>
+            )}
+            <button type="button" className={chip} onClick={() => setComposing("ChatAsk")}>
+              Coffee chat
+            </button>
+            {canRefer && (
+              <Link to="/refer" className={cn(chip, "inline-flex items-center gap-1")}>
+                Refer a partner
+                <ExternalLink className="h-3 w-3" aria-hidden />
+              </Link>
+            )}
+          </div>
           <Feed key={data.show} data={data} />
         </div>
         <div className="order-1 lg:order-2">
