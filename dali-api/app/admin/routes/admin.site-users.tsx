@@ -5,7 +5,7 @@ import type { Route } from "./+types/admin.site-users";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { SiteUsersEmpty } from "~/admin/components/AdminEmptyStates";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -271,7 +271,7 @@ export default function AdminSiteUsers() {
 
         <div className={cn(panel, "relative overflow-x-auto")}>
           {users.length === 0 ? (
-            <EmptyState>{q || kind ? "No users match that search." : "No users yet."}</EmptyState>
+            <SiteUsersEmpty filtered={Boolean(q || kind)} />
           ) : (
             <table className="w-full min-w-[720px]">
               <thead>

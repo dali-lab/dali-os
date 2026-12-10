@@ -45,6 +45,7 @@ import {
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { Route } from "./+types/notifications";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [
   { title: "My Tasks · DALI OS" },
@@ -166,6 +167,7 @@ export function HistoryTab({
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [counts, setCounts] = useState(initial.counts);
   const [loading, setLoading] = useState(false);
+  const filtersOn = status !== "all" || debouncedQ !== "";
   const tz = useUserTimeZone();
 
   // Debounce the search box so typing doesn't fire a request per keystroke.
@@ -287,9 +289,15 @@ export function HistoryTab({
       </div>
 
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground py-8 text-center">
-          {loading ? "Loading…" : "No notifications match these filters."}
-        </p>
+        loading ? (
+          <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
+        ) : filtersOn ? (
+          <EmptyState art="search" title="No notifications match" />
+        ) : (
+          <EmptyState art="bell-check" title="No notifications">
+            New notifications will show up here.
+          </EmptyState>
+        )
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((g) => (

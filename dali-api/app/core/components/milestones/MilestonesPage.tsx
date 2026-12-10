@@ -83,7 +83,7 @@ export function MilestonesPage({ page }: { page: MilestonesPageData }) {
         <TermBody key={page.term.id} page={page} />
       ) : (
         <div className="rounded-os-card bg-os-card">
-          <EmptyState className="py-12">
+          <EmptyState art="flags-line" title="Term not set up" className="py-12">
             {page.missingLabel} isn't set up yet. An admin needs to add the term first.
           </EmptyState>
         </div>
@@ -195,6 +195,8 @@ function TermBody({ page }: { page: MilestonesPageData }) {
         {empty && (
           <div className="rounded-os-card bg-os-card">
             <EmptyState
+              art="flags-line"
+              title="No milestones yet"
               actions={
                 <>
                   {page.previousTerm && (
@@ -314,7 +316,9 @@ function WeekDetail({
         </p>
       </header>
       {items.length > 0 && items.every((i) => i.week !== week) && (
-        <EmptyState className="py-4">Nothing for week {week} yet. Add a milestone or something to plan below.</EmptyState>
+        <EmptyState art="flags-line" title={`Nothing for week ${week} yet`} className="py-4">
+          Add a milestone or something to plan below.
+        </EmptyState>
       )}
       {(["Milestone", "Plan"] as const).map((kind) => (
         <Section

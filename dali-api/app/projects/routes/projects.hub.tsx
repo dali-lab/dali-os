@@ -62,6 +62,7 @@ import {
   SHOWCASE_FILTER_NONE,
   type ShowcaseStatusValue,
 } from "../lib/showcase-filter";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const handle = {
 };
@@ -566,24 +567,27 @@ export default function ProjectsListPage() {
       </div>
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {query ? (
-            "No projects match this search."
-          ) : columnFilters.active.length > 0 && rows.length > 0 ? (
-            <>
-              No projects match these filters.{" "}
-              <button
-                type="button"
-                onClick={() => columnFilters.setFilters([])}
-                className="font-medium text-os-accent hover:underline"
-              >
-                Clear the filters
-              </button>
-            </>
-          ) : (
-            "No projects yet."
-          )}
-        </div>
+        query || (columnFilters.active.length > 0 && rows.length > 0) ? (
+          <EmptyState
+            art="search"
+            title={query ? "No projects match this search" : "No projects match these filters"}
+            actions={
+              !query && (
+                <button
+                  type="button"
+                  onClick={() => columnFilters.setFilters([])}
+                  className="font-medium text-os-accent hover:underline"
+                >
+                  Clear the filters
+                </button>
+              )
+            }
+           />
+        ) : (
+          <EmptyState art="card-grid" title="No projects yet">
+            Projects will show up here once they are created.
+          </EmptyState>
+        )
       ) : (
         <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />
       )}

@@ -81,6 +81,7 @@ describe("AskPanel empty", () => {
   it("offers the audience's questions off any article and asks one when clicked", () => {
     const thread = mount({ turns: [], remaining: null });
     expect(text()).toContain("What do you want to know?");
+    expect(document.body.querySelector('[data-empty-state-art="answer-card"]')).not.toBeNull();
     expect(text()).not.toContain("Reading:");
     expect(button("Start over")).toBeUndefined();
     const first = FALLBACK_STARTERS.member.questions[0];

@@ -39,10 +39,10 @@ let router: ReturnType<typeof createMemoryRouter>;
 const text = () => container.textContent ?? "";
 const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(400); });
 
-function mount(initialStatus: "open" | "cleared" | "all" = "all", search = "?tab=history") {
+function mount(initialStatus: "open" | "cleared" | "all" = "all", search = "?tab=history", page: typeof initial = initial) {
   const status = initialStatus === "all" ? "" : `&status=${initialStatus}`;
   router = createMemoryRouter(
-    [{ path: "/notifications", Component: () => createElement(HistoryTab, { initial, initialStatus }) }],
+    [{ path: "/notifications", Component: () => createElement(HistoryTab, { initial: page, initialStatus }) }],
     { initialEntries: [`/notifications${search}${status}`] },
   );
   act(() => root.render(createElement(RouterProvider, { router })));
@@ -67,6 +67,24 @@ afterEach(() => {
   container.remove();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+describe("HistoryTab empty states", () => {
+  const empty = { items: [], nextCursor: null, counts: { open: 0, cleared: 0 } };
+
+  it("shows the bell art when nothing is filtered", async () => {
+    mount("all", "?tab=history", empty);
+    await flush();
+    expect(container.querySelector('[data-empty-state-art="bell-check"]')).not.toBeNull();
+    expect(text()).toContain("No notifications");
+  });
+
+  it("shows the search art when a filter is on", async () => {
+    mount("open", "?tab=history", empty);
+    await flush();
+    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(text()).toContain("No notifications match");
+  });
 });
 
 describe("HistoryTab first page", () => {

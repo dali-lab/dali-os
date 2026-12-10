@@ -8,7 +8,7 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { loadPeopleById } from "~/admin/lib/people.server";
 import { cn } from "~/lib/cn";
 import { Figure, MiniBar, Sparkline, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { AiUsageEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { fillDays } from "~/components/analytics/chart-range";
@@ -162,7 +162,7 @@ export default function AdminConsoleAiUsage() {
 
       <div className={cn(adminTable.wrap, "os-scroll")}>
         {rows.length === 0 ? (
-          <EmptyState>No AI usage in this window.</EmptyState>
+          <AiUsageEmpty />
         ) : (
           <table className="w-full min-w-[860px]">
             <thead>

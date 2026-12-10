@@ -7,7 +7,6 @@ import {
   Calendar,
   CalendarClock,
   Check,
-  CheckCircle2,
   Clock,
   ExternalLink,
   Eye,
@@ -32,6 +31,7 @@ import { isProjectWorkEvent } from "~/lib/notification-events";
 import type { OpenTask } from "~/components/NotificationBell";
 import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
 import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 /* ------------------------------------------------------------------ */
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
@@ -407,18 +407,14 @@ export function TaskFeed({
 }) {
   if (cards.length === 0 && !pager?.hasMore) {
     return (
-      <div className="m-auto flex flex-col items-center gap-2.5 py-10 text-center text-os-grey">
-        <CheckCircle2 strokeWidth={1.5} className="h-5 w-5" aria-hidden />
-        <strong className="text-base text-foreground">You&apos;re all caught up</strong>
-        <span className="text-sm">
-          {emptyText ??
-            (tab === "work"
-              ? "New project tasks will show up here."
-              : tab === "admin"
-                ? "Invites, mentions and requests will show up here."
-                : "New tasks will show up here.")}
-        </span>
-      </div>
+      <EmptyState art="all-ticked" title="You're all caught up" className="m-auto py-10">
+        {emptyText ??
+          (tab === "work"
+            ? "New project tasks will show up here."
+            : tab === "admin"
+              ? "Invites, mentions and requests will show up here."
+              : "New tasks will show up here.")}
+      </EmptyState>
     );
   }
   return (

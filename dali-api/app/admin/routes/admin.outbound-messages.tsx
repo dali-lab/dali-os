@@ -10,7 +10,7 @@ import type { Route } from "./+types/admin.outbound-messages";
 import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { OutboundEmpty } from "~/admin/components/AdminEmptyStates";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
@@ -457,11 +457,7 @@ export default function AdminOutboundMessages() {
         ))}
         {messages.length === 0 && (
           <li>
-            <EmptyState title="Nothing here">
-              {q
-                ? "No messages match this filter."
-                : `No ${filterLabel ? `${filterLabel} ` : ""}messages.`}
-            </EmptyState>
+            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} />
           </li>
         )}
       </ul>

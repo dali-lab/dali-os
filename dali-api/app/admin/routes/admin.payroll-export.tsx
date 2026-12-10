@@ -12,7 +12,8 @@ import {
 import type { Route } from "./+types/admin.payroll-export";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
+import type { EmptyStateArt } from "~/components/ui/empty-state/EmptyState";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -283,7 +284,7 @@ export default function PayrollExport() {
       <div className="flex flex-col gap-8">
         <AdminSectionHeader section="payroll" />
         <div className={panel}>
-          <EmptyState title="No terms found">Seed terms before generating a payroll export.</EmptyState>
+          <PayrollEmpty title="No terms found">Seed terms before generating a payroll export.</PayrollEmpty>
         </div>
       </div>
     );
@@ -395,15 +396,19 @@ export default function PayrollExport() {
   const optInIds = (role: Exclude<Role, "Project">) =>
     rows.filter((r) => r.role === role).map((r) => r.userId!);
 
-  const emptyLabel: Record<RoleView, string> = {
-    all: "No hires for this term.",
+  const emptyLabel: Record<RoleView, { title: string; body?: string; art?: EmptyStateArt }> = {
+    all: { title: "No hires for this term" },
     Project: filterActive
-      ? "No project assignments match this filter."
-      : "No project assignments for this term.",
-    Core: "No Core assignments for this term.",
-    Instructor: "No Instructor assignments for this term.",
-    Technigala: "No Technigala hires for this term. Add lab members with Technigala hire.",
+      ? { title: "No project assignments match this filter", art: "search" }
+      : { title: "No project assignments for this term" },
+    Core: { title: "No Core assignments for this term" },
+    Instructor: { title: "No Instructor assignments for this term" },
+    Technigala: {
+      title: "No Technigala hires for this term",
+      body: "Add lab members with Technigala hire.",
+    },
   };
+  const emptyState = emptyLabel[view];
 
   return (
     <div className="flex flex-col gap-8">
@@ -541,7 +546,7 @@ export default function PayrollExport() {
 
         <div className={adminTable.wrap}>
           {visible.length === 0 ? (
-            <EmptyState>{emptyLabel[view]}</EmptyState>
+            <PayrollEmpty art={emptyState.art} title={emptyState.title}>{emptyState.body}</PayrollEmpty>
           ) : (
             <table className="w-full min-w-[960px] [&_td]:px-3 [&_th]:px-3">
               <thead>

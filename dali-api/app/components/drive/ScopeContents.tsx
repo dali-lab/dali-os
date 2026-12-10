@@ -69,7 +69,7 @@ export function ScopeContents({
     return isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
-      <EmptyState>This folder is empty.<span className="touch:hidden"> Drop files here to upload.</span></EmptyState>
+      <EmptyState art="folder-upload" title="This folder is empty">Files dropped here upload to this folder.</EmptyState>
     );
   }
 

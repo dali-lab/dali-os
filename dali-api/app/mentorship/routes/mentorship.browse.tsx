@@ -553,12 +553,15 @@ export default function MentorshipBrowse() {
       )}
 
       {!data.grid.termSelected ? (
-        <EmptyState>Pick a term to see the weekly mentorship grid.</EmptyState>
+        <EmptyState art="pairs" title="No term selected">Pick a term to see the weekly mentorship grid.</EmptyState>
       ) : groups.length === 0 ? (
-        <EmptyState>
+        <EmptyState
+          art={data.grid.mentors.length > 0 ? "search" : "pairs"}
+          title={data.grid.mentors.length > 0 ? "No pairs match" : "No pairs this term"}
+        >
           {data.grid.mentors.length > 0
             ? `No mentors or mentees match "${query.trim()}".`
-            : "No mentorship pairs match these filters."}
+            : "Mentors and mentees paired this term show up here."}
         </EmptyState>
       ) : (
         <MentorGridTable

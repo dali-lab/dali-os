@@ -22,6 +22,7 @@ import {
 } from "../timeline/sources";
 import { EducationTimelineView } from "./EducationTimelineView";
 import type { TimelineViewProps } from "./props";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function TimelineView(props: TimelineViewProps) {
   const { boardKind } = useProgress();
@@ -83,8 +84,10 @@ function PlanTimelineView(_props: TimelineViewProps) {
 
   if (!timeline) {
     return (
-      <div data-view="timeline" className="rounded-lg border border-border p-6 text-sm text-muted-foreground">
-        No timeline for this board yet.
+      <div data-view="timeline">
+        <EmptyState art="timeline-bars" title="No timeline for this board yet">
+          Epics and their stories appear here once the team plans them.
+        </EmptyState>
       </div>
     );
   }
@@ -121,7 +124,8 @@ function PlanTimelineView(_props: TimelineViewProps) {
           toast.error(e instanceof Error ? e.message : "The story could not be added.");
         }
       }}
-      emptyText="No epics yet. Epics and their stories appear here once the team plans them."
+      emptyArt="timeline-bars"
+      emptyText="Epics and their stories appear here once the team plans them."
     />
     </div>
   );

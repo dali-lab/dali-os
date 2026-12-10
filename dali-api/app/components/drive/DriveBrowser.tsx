@@ -1083,7 +1083,7 @@ export function DriveBrowser({
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
-                            : <EmptyState className="py-6">This folder is empty.</EmptyState>
+                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6">Files dropped here upload to this folder.</EmptyState>
                       }
                       marquee={marqueeFor(levelIdx)}
                     >

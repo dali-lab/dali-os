@@ -1,4 +1,5 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
+import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
   Form,
   Link,
@@ -380,9 +381,7 @@ export default function PartnersDirectory() {
 
       <div className={cn(os.panel, "overflow-hidden pt-2")}>
         {filtered.length === 0 ? (
-          <EmptyPanel>
-            {hasNarrowing ? "No records match this search." : "No partners yet."}
-          </EmptyPanel>
+          <PartnerDirectoryEmpty filtered={hasNarrowing} />
         ) : (
           <DirectoryTable
             rows={filtered}
@@ -394,8 +393,4 @@ export default function PartnersDirectory() {
       </div>
     </div>
   );
-}
-
-function EmptyPanel({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>;
 }

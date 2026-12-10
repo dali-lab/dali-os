@@ -143,10 +143,10 @@ export default function MentorshipHub() {
       </header>
 
       {!data.grid.termSelected ? (
-        <EmptyState>There's no active term right now.</EmptyState>
+        <EmptyState art="pairs" title="No active term">There's no active term right now.</EmptyState>
       ) : !group || group.rows.length === 0 ? (
-        <EmptyState>
-          You aren't currently paired with any mentees this term.
+        <EmptyState art="pairs" title="No mentees this term">
+          Mentees paired with you this term show up here with their weekly notes.
         </EmptyState>
       ) : (
         <MentorGrid

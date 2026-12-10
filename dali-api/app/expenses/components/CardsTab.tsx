@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Modal } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
@@ -95,30 +96,30 @@ export function CardsTab({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-2">
-        {tab.cards.length > 0 ? (
+      {tab.cards.length === 0 ? (
+        <NoCardsState onAdd={viewer.isCore ? () => setCardModal({ card: null }) : undefined} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
           <Select
             ariaLabel="Card"
             value={tab.selectedCardId ?? ""}
             onChange={(v) => patchParams({ card: v, charges: null })}
             options={tab.cards.map((c) => ({ value: c.id, label: `${cardLabel(c)}${c.archived ? " (archived)" : ""}` }))}
           />
-        ) : (
-          <p className="text-sm text-os-grey">No cards yet.</p>
-        )}
-        {selected && <span className="text-sm text-os-grey">Owner: {selected.ownerName}</span>}
-        {viewer.isCore && (
-          <span className="ml-auto flex gap-2">
-            {selected && !selected.archived && (
-              <>
-                <Button variant="secondary" size="sm" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
-                <Button variant="ghost" size="sm" onClick={() => archive(selected.id)}>Archive card</Button>
-              </>
-            )}
-            <Button size="sm" onClick={() => setCardModal({ card: null })}>Add card</Button>
-          </span>
-        )}
-      </div>
+          {selected && <span className="text-sm text-os-grey">Owner: {selected.ownerName}</span>}
+          {viewer.isCore && (
+            <span className="ml-auto flex gap-2">
+              {selected && !selected.archived && (
+                <>
+                  <Button variant="secondary" size="sm" onClick={() => setCardModal({ card: selected })}>Edit card</Button>
+                  <Button variant="ghost" size="sm" onClick={() => archive(selected.id)}>Archive card</Button>
+                </>
+              )}
+              <Button size="sm" onClick={() => setCardModal({ card: null })}>Add card</Button>
+            </span>
+          )}
+        </div>
+      )}
 
       {selected && (
         <StatementUpload
@@ -149,7 +150,7 @@ export function CardsTab({
             />
           </div>
           {tab.charges.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-os-grey">No charges yet. Upload a statement to see them.</p>
+            <NoChargesState />
           ) : (
             <ul className="flex flex-col divide-y divide-os-container">
               {tab.charges.map((c) => (
@@ -306,5 +307,25 @@ function ChargeItem({
       <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{formatCents(charge.amountCents)}</span>
     </li>
+  );
+}
+
+export function NoCardsState({ onAdd }: { onAdd?: () => void }) {
+  return (
+    <EmptyState
+      art="card-plus"
+      title="No cards yet"
+      actions={onAdd && <Button size="sm" onClick={onAdd}>Add card</Button>}
+    >
+      Staff cards added here get their statements and charges matched to receipts.
+    </EmptyState>
+  );
+}
+
+export function NoChargesState() {
+  return (
+    <EmptyState art="statement-upload" title="No charges on this card yet">
+      Charges from an uploaded statement show up here, matched to receipts where they can be.
+    </EmptyState>
   );
 }

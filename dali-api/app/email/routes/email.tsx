@@ -37,6 +37,7 @@ import { MobileMailboxPicker } from "~/email/components/MobileMailboxPicker";
 import { inboxDot, recipientDirectory, senderName, shortDate } from "~/email/lib/format";
 import { MAIL_FOLDERS, type MailFolderKey } from "~/email/lib/folders";
 import { mergeFeed, pushedOff, threadRef } from "~/email/lib/feed";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [{ title: "Email · DALI OS" }];
 
@@ -489,9 +490,15 @@ export default function EmailPage() {
                   )}
                 </div>
               ) : threads.length === 0 ? (
-                <p className="p-6 text-center text-sm text-os-muted">
-                  {connected.length === 0 ? "Connect an inbox to see mail" : "Nothing here"}
-                </p>
+                connected.length === 0 ? (
+                  <EmptyState art="inbox-tray" title="No inbox connected">
+                    Connect an inbox to see mail here.
+                  </EmptyState>
+                ) : (
+                  <EmptyState art="inbox-tray" title="Nothing here">
+                    There is no mail in this folder.
+                  </EmptyState>
+                )
               ) : (
                 <>
                   {threads.map((t) => {

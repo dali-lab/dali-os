@@ -46,15 +46,16 @@ describe("KanbanBoard render output", () => {
     expect(html).toContain('data-card="a"');
   });
 
-  it("shows the Empty placeholder for an empty column", () => {
+  it("shows a dashed drop slot for an empty column", () => {
     const html = render({ columns: cols() });
-    expect(html).toContain("Empty");
+    expect(html).toContain("No tasks in this column");
+    expect(html).toContain("data-empty-column");
   });
 
   it("honors a custom emptyLabel", () => {
     const html = render({ columns: cols(), emptyLabel: "Nothing here" });
     expect(html).toContain("Nothing here");
-    expect(html).not.toContain(">Empty<");
+    expect(html).not.toContain("No tasks in this column");
   });
 
   it("renders the destructive error banner when error is set", () => {

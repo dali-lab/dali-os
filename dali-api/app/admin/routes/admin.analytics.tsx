@@ -4,7 +4,7 @@ import { AlertTriangle } from "lucide-react";
 import type { Route } from "./+types/admin.analytics";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Figure, MiniBar, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { AnalyticsEmpty } from "~/admin/components/AdminEmptyStates";
 import { RangeSegmented } from "~/admin/components/RangeSegmented";
 import { ALL_TIME, resolveWindow, wantsAllTime } from "~/admin/lib/insights-range";
 import { fillDays, shortDay } from "~/components/analytics/chart-range";
@@ -363,7 +363,7 @@ export default function AdminConsoleAnalytics() {
         </h2>
         <div className={cn(adminTable.wrap, "os-scroll")}>
           {topRoutes.length === 0 ? (
-            <EmptyState>No pageviews in window.</EmptyState>
+            <AnalyticsEmpty title="No pageviews in this range">Visits show up here once members open the app.</AnalyticsEmpty>
           ) : (
             <table className="w-full min-w-[720px]">
               <thead>
@@ -413,7 +413,7 @@ export default function AdminConsoleAnalytics() {
           </h2>
           <div className={adminTable.wrap}>
             {bottomRoutes.length === 0 ? (
-              <EmptyState>Every visited route saw at least 5 hits. Nothing looks unused.</EmptyState>
+              <AnalyticsEmpty title="Nothing looks unused">Every visited page saw at least 5 views.</AnalyticsEmpty>
             ) : (
               <CountTable
                 nameHeader="Page"
@@ -435,7 +435,7 @@ export default function AdminConsoleAnalytics() {
           </h2>
           <div className={adminTable.wrap}>
             {clientRows.length === 0 ? (
-              <EmptyState>No pageviews in window.</EmptyState>
+              <AnalyticsEmpty title="No pageviews in this range">Visits show up here once members open the app.</AnalyticsEmpty>
             ) : (
               <CountTable
                 nameHeader="App"
@@ -467,7 +467,7 @@ export default function AdminConsoleAnalytics() {
         </div>
         <div className={adminTable.wrap}>
           {mcpTotals.calls === 0 ? (
-            <EmptyState>No MCP tool calls in {rangePhrase}.</EmptyState>
+            <AnalyticsEmpty title={`No MCP tool calls in ${rangePhrase}`}>Calls from connected clients show up here.</AnalyticsEmpty>
           ) : (
             <div className="grid divide-y divide-os-container/70 md:grid-cols-2 md:divide-x md:divide-y-0">
               {[
@@ -506,7 +506,7 @@ export default function AdminConsoleAnalytics() {
             <ErrorBars series={errorTrend} />
           </div>
           {errors.length === 0 ? (
-            <EmptyState>No client errors in {rangePhrase}.</EmptyState>
+            <AnalyticsEmpty title={`No client errors in ${rangePhrase}`}>Errors from members' browsers show up here.</AnalyticsEmpty>
           ) : (
             <table className="w-full min-w-[560px]">
               <thead>

@@ -16,7 +16,7 @@ import { TermFilter } from "~/components/TermFilter";
 import { Button } from "~/components/ui/Button";
 import { TextArea } from "~/components/ui/TextArea";
 import { Card } from "~/components/ui/Card";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { CeCreditExemptState, CeCreditNoTermState } from "~/education/components/EducationEmptyStates";
 import { Combobox } from "~/components/ui/floating";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
@@ -197,9 +197,9 @@ export default function CeCreditPage() {
       </header>
 
       {!term ? (
-        <EmptyState title="No term selected">Pick a term to see your CE credit.</EmptyState>
+        <CeCreditNoTermState />
       ) : staff ? (
-        <EmptyState title="You're exempt">Full-time staff and alumni don't need CE credit.</EmptyState>
+        <CeCreditExemptState />
       ) : (
         <>
           <section className={cn(chrome.panel, chrome.panelPad, "flex flex-col gap-5")}>

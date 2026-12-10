@@ -147,8 +147,8 @@ export function AgreementsConsole() {
           )}
         </div>
         {rows.length === 0 ? (
-          <EmptyState title={`Nothing in force${termCode ? ` for ${termCode}` : ""} yet`}>
-            Publish a version in the Drive and put it in force.
+          <EmptyState art="page-seal" title={`Nothing in force${termCode ? ` for ${termCode}` : ""} yet`}>
+            Agreements published in the Drive and put in force for this term show up here.
           </EmptyState>
         ) : (
           <div className="space-y-2">
@@ -163,7 +163,7 @@ export function AgreementsConsole() {
         <section className="space-y-3">
           <h2 className={chrome.heading}>Recent activity</h2>
           {activity.length === 0 ? (
-            <EmptyState title="No signatures yet" />
+            <EmptyState art="page-seal" title="No signatures yet" />
           ) : (
             <ul className="space-y-1.5">
               {activity.map((s) => (
@@ -182,7 +182,7 @@ export function AgreementsConsole() {
         <section className="space-y-3">
           <h2 className={chrome.heading}>All agreements</h2>
           {agreements.length === 0 ? (
-            <EmptyState title="No agreements yet">Create one in the Drive.</EmptyState>
+            <EmptyState art="page-seal" title="No agreements yet">Create one in the Drive.</EmptyState>
           ) : (
             <ul className="space-y-2">
               {agreements.map((a) => (

@@ -16,7 +16,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { formatDateShort } from "~/lib/display";
-import { ImageIcon } from "lucide-react";
+import { NoCertificateTemplatesState } from "~/education/components/EducationEmptyStates";
 
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here.
@@ -219,20 +219,7 @@ export default function CertificateTemplatesPage() {
       )}
 
       {templates.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-6 py-12 text-center">
-          <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">
-            No templates yet. Upload a background image to get started.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Upload background
-          </Button>
-        </div>
+        <NoCertificateTemplatesState uploading={uploading} onUpload={() => fileInputRef.current?.click()} />
       ) : (
         <ul className="flex flex-col gap-3">
           {templates.map((t) => (

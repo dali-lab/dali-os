@@ -37,7 +37,7 @@ import {
 import type { JobBreakdown } from "~/admin/lib/payroll-collation";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Figure, Pill, adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { TermFilter } from "~/components/TermFilter";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -573,7 +573,7 @@ function PanelEmpty({ children }: { children: ReactNode }) {
   const { panel } = useOsChrome();
   return (
     <div className={panel}>
-      <EmptyState>{children}</EmptyState>
+      <PayrollEmpty>{children}</PayrollEmpty>
     </div>
   );
 }
@@ -607,7 +607,7 @@ function SummaryPanel({
         <h2 className={sectionTitle}>Pay periods</h2>
         <div className={adminTable.wrap}>
           {periods.length === 0 ? (
-            <EmptyState>No pay periods for this term.</EmptyState>
+            <PayrollEmpty title="No pay periods for this term">Hours show up here once members log time against a job.</PayrollEmpty>
           ) : (
             <table className="w-full">
               <thead>
@@ -759,7 +759,7 @@ function PayrollDataPanel({ rec }: { rec: ReconciliationResult }) {
             {rows.length === 0 && (
               <tr className={adminTable.row}>
                 <td colSpan={7}>
-                  <EmptyState>No matching rows.</EmptyState>
+                  <PayrollEmpty art="search" title="No rows match" />
                 </td>
               </tr>
             )}

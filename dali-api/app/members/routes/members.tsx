@@ -35,6 +35,7 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import {
@@ -384,13 +385,15 @@ export default function MembersList() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {status === "alumni"
-            ? rows.length === 0
-              ? "No alumni yet."
-              : "No alumni match."
-            : "No members match."}
-        </div>
+        status === "alumni" && rows.length === 0 ? (
+          <EmptyState art="grad-cap" title="No alumni yet">
+            Members who finish their time at DALI show up here.
+          </EmptyState>
+        ) : (
+          <EmptyState art="search" title={status === "alumni" ? "No alumni match" : "No members match"}>
+            {status === "alumni" ? "Alumni that match the search show up here." : "Members that match the search show up here."}
+          </EmptyState>
+        )
       ) : (
         <MembersTable
           rows={filtered}
