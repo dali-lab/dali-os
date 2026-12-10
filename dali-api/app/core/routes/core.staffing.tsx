@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { STAFFING_MEMBER_SELECT } from "~/lib/prisma-shapes";
 import { primaryEmail } from "~/lib/display";
@@ -44,7 +44,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Staffing · DALI OS" }]
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   // Newest-first; the date fields let us resolve "current term" in-memory
   // instead of a second term query. Everything here is discarded unless the

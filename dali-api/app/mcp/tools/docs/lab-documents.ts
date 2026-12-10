@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { createLabPage, pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
@@ -37,7 +37,7 @@ export class LabDocumentError extends Error {
 }
 
 export async function runListLabDocuments(callerId: string, input: ListInput) {
-  if (!(await isLabMemberOrAlum(callerId))) {
+  if (!(await isLabMember(callerId))) {
     throw new LabDocumentError("Forbidden", 403);
   }
 
@@ -96,7 +96,7 @@ type CreateInput = {
 };
 
 export async function runCreateLabDocument(callerId: string, input: CreateInput) {
-  if (!(await isLabMemberOrAlum(callerId))) {
+  if (!(await isLabMember(callerId))) {
     throw new LabDocumentError("Forbidden", 403);
   }
 

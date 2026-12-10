@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
-import { runAsMemberOnly } from "~/lib/member-only.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { getUserRoles, isAdmin, isAdminViaEnv, isCore, isStaff } from "~/lib/roles";
 
 type Fn = ReturnType<typeof vi.fn>;
@@ -36,9 +36,9 @@ describe("member-only context", () => {
   it("reports Core, Admin and Staff roles as false while keeping member-level roles", async () => {
     const full = await getUserRoles("u1");
     expect(full).toMatchObject({ isCore: true, isAdmin: true, isStaff: true, canViewStaffing: true });
-    const roles = await runAsMemberOnly(() => getUserRoles("u1"));
+    const roles = await runWithoutElevatedRoles(() => getUserRoles("u1"));
     expect(roles).toMatchObject({
-      isLabMember: true,
+      isCurrentMember: true,
       isCore: false,
       isAdmin: false,
       isStaff: false,
@@ -55,7 +55,7 @@ describe("member-only context", () => {
     expect(await isAdmin("u1")).toBe(true);
     expect(await isStaff("u1")).toBe(true);
     expect(isAdminViaEnv("u1")).toBe(true);
-    await runAsMemberOnly(async () => {
+    await runWithoutElevatedRoles(async () => {
       expect(await isCore("u1")).toBe(false);
       expect(await isAdmin("u1")).toBe(false);
       expect(await isStaff("u1")).toBe(false);
@@ -66,15 +66,15 @@ describe("member-only context", () => {
 
   it("keeps a Core alum an alum while member-only", async () => {
     db.user.findUnique.mockResolvedValue({ membershipStatus: "Alumni", serviceAccount: null });
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
-    expect((await runAsMemberOnly(() => getUserRoles("u1"))).isAlumni).toBe(true);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
+    expect((await runWithoutElevatedRoles(() => getUserRoles("u1"))).hasAlumniView).toBe(true);
   });
 
   it("does not leak into a per-request cache shared with an unrestricted caller", async () => {
     const request = new Request("http://x");
-    expect((await runAsMemberOnly(() => getUserRoles("u1", request))).isCore).toBe(false);
+    expect((await runWithoutElevatedRoles(() => getUserRoles("u1", request))).isCore).toBe(false);
     expect((await getUserRoles("u1", request)).isCore).toBe(true);
-    expect(await runAsMemberOnly(() => isCore("u1", request))).toBe(false);
+    expect(await runWithoutElevatedRoles(() => isCore("u1", request))).toBe(false);
     expect(await isCore("u1", request)).toBe(true);
   });
 });

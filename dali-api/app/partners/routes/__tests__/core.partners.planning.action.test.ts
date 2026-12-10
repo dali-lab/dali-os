@@ -4,7 +4,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: { project: { findUnique: vi.fn() }, partnerApplication: { updateMany: vi.fn() } },
 }));
 vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/partners/lib/partner-renewals.server", () => ({ setTermPi: vi.fn(), setMaintenancePlan: vi.fn() }));

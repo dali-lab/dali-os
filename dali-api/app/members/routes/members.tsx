@@ -10,7 +10,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/members";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
@@ -79,7 +79,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const url = new URL(request.url);
@@ -219,7 +219,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) {
     return { error: "You don't have permission to add members." };

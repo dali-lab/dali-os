@@ -5,7 +5,7 @@ vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   isPartnerAccount: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/collab/export", () => ({ buildExportHtml: vi.fn(() => "<html/>") }));
@@ -25,7 +25,7 @@ vi.mock("~/lib/pdf/document-pdf.server", () => ({ renderDocumentPdf: vi.fn() }))
 vi.mock("~/drive/lib/page-typography", () => ({ normalizePageTypography: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isNonMember, isPartnerAccount, requireAuth } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount, requireAuth } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToMarkdown } from "~/collab/blocknote-server";
@@ -46,7 +46,7 @@ function get(format?: string) {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isPartnerAccount).mockResolvedValue(false as never);
   vi.mocked(prisma.page.findUnique).mockResolvedValue({
     id: "p1",

@@ -9,7 +9,7 @@ import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import type { Route } from "./+types/rooms";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
@@ -51,8 +51,8 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  if (await isNonMember(auth, request)) throw redirect("/portal");
-  if ((await readOnlyRoles(auth.user.sub, request)).isAlumni) throw redirect("/community");
+  if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
+  if ((await readOnlyRoles(auth.user.sub, request)).hasAlumniView) throw redirect("/community");
 
   const [rooms, core, repeatTerms] = await Promise.all([
     prisma.room.findMany({

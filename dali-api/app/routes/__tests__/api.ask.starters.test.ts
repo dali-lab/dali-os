@@ -22,7 +22,7 @@ const call = () =>
 beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+  h.getUserRoles.mockResolvedValue({ isLabMember: true });
   h.isFeatureEnabled.mockResolvedValue(true);
   h.findUser.mockResolvedValue({ createdAt: new Date("2026-11-30T00:00:00Z") });
   h.buildStarterIndex.mockResolvedValue({ audience: "new", articles: [], docs: [] });
@@ -36,9 +36,9 @@ describe("GET /api/ask/starters", () => {
   });
 
   it("is closed to non-members and while the ask-dali flag is off", async () => {
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false });
+    h.getUserRoles.mockResolvedValue({ isLabMember: false });
     expect((await call()).status).toBe(403);
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+    h.getUserRoles.mockResolvedValue({ isLabMember: true });
     h.isFeatureEnabled.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
     expect(h.buildStarterIndex).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ describe("GET /api/ask/starters", () => {
     expect(await res.json()).toEqual({ audience: "new", articles: [], docs: [] });
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
     expect(h.buildStarterIndex).toHaveBeenCalledWith(
-      { userId: "u1", roles: { isLabMemberOrAlum: true }, request: expect.any(Request) },
+      { userId: "u1", roles: { isLabMember: true }, request: expect.any(Request) },
       new Date("2026-11-30T00:00:00Z"),
     );
   });

@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
-import { isMemberOnly } from "~/lib/member-only.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl } from "~/lib/ttl-cache";
 import type { AssignmentType, OfferingType } from "~/generated/prisma/client";
@@ -14,7 +14,7 @@ export function getAdminUserIdsFromEnv(): string[] {
 // can OR this into their per-row isAdmin/isCore derivation without paying
 // per-row getUserRoles() round-trips.
 export function isAdminViaEnv(userId: string): boolean {
-  if (isMemberOnly()) return false;
+  if (elevatedRolesWithheld()) return false;
   return getAdminUserIdsFromEnv().includes(userId);
 }
 
@@ -57,10 +57,8 @@ async function serviceUserReadsLikeMember(userId: string, request?: Request): Pr
 // ─── Bulk check (parallel queries) ───────────────────────────────────────────
 
 export interface UserRoles {
-  /** Has a DALIMember row, alumni included: the gate for reaching the member app. */
-  isLabMemberOrAlum: boolean;
-  /** A current member: has a DALIMember row and hasn't graduated. Audiences and prompts use this. */
   isLabMember: boolean;
+  isCurrentMember: boolean;
   /** Core (current Spring-anchored cycle) or Admin. */
   isCore: boolean;
   isAdmin: boolean;
@@ -75,7 +73,7 @@ export interface UserRoles {
    * like it does for `tier()`: an alum who is currently Admin or Core is
    * working in the lab, so they keep the member view.
    */
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   /**
    * Full-time staff — the strict subset of Admins who are professional
    * employees. Exempt from the student checklist (CE compliance, graduation,
@@ -95,7 +93,7 @@ export interface UserRoles {
  */
 export async function getUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   if (!request) return computeGetUserRoles(userId, request);
-  return cachedForRequest(request, `getUserRoles:${userId}${isMemberOnly() ? ":member" : ""}`, () =>
+  return cachedForRequest(request, `getUserRoles:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`, () =>
     computeGetUserRoles(userId, request),
   );
 }
@@ -132,36 +130,36 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
   if (userRow?.serviceAccount) {
     const reads = serviceReadsLikeMember(userRow.serviceAccount);
     return {
-      isLabMemberOrAlum: reads,
       isLabMember: reads,
+      isCurrentMember: reads,
       isCore: false,
       isAdmin: false,
       isDomainLead: false,
       isInstructor: false,
       isInterviewer: false,
-      isAlumni: false,
+      hasAlumniView: false,
       isStaff: false,
       canViewForms: false,
       canViewStaffing: false,
     };
   }
 
-  const memberOnly = isMemberOnly();
-  const isAdminVal = !memberOnly && (admin !== null || envIds.includes(userId));
-  const isCoreVal = !memberOnly && core !== null;
+  const withheld = elevatedRolesWithheld();
+  const isAdminVal = !withheld && (admin !== null || envIds.includes(userId));
+  const isCoreVal = !withheld && core !== null;
   const isInstructorVal = instructor !== null;
 
   return {
-    isLabMemberOrAlum: member !== null,
-    isLabMember: member !== null && userRow?.membershipStatus === "Active",
+    isLabMember: member !== null,
+    isCurrentMember: member !== null && (userRow?.membershipStatus === "Active" || isAdminVal || isCoreVal),
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
     isDomainLead: domainLead !== null,
     isInstructor: isInstructorVal,
     isInterviewer: interviewer !== null,
-    isAlumni: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
-    isStaff: !memberOnly && admin?.isStaff === true,
+    hasAlumniView: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
+    isStaff: !withheld && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
     canViewStaffing: isAdminVal || isCoreVal,
   };
@@ -462,31 +460,6 @@ export async function getRoleLabel(
  * cycle remains active for the handoff. If the Term table is empty
  * (e.g. seed hasn't run), Admin is the only path that passes.
  */
-/**
- * Has a DALIMember row, alumni included. The broad "signed-in member" gate.
- *
- * Pass `request` to memoize the check for the duration of one navigation. This
- * gate is re-evaluated per page inside `getPageAccess`, so the sidebar
- * Favorites/Recents read (dozens of pages) otherwise fired the same identical
- * query dozens of times in series.
- */
-export async function isLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
-  if (request) {
-    return cachedForRequest(request, `isLabMemberOrAlum:${userId}`, () => computeIsLabMemberOrAlum(userId, request));
-  }
-  return computeIsLabMemberOrAlum(userId);
-}
-
-async function computeIsLabMemberOrAlum(userId: string, request?: Request): Promise<boolean> {
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId },
-    select: { id: true },
-  });
-  if (member !== null) return true;
-  return serviceUserReadsLikeMember(userId, request);
-}
-
-/** A current member: has a DALIMember row and hasn't graduated. Pass `request` to memoize per navigation. */
 export async function isLabMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId, request));
@@ -495,17 +468,35 @@ export async function isLabMember(userId: string, request?: Request): Promise<bo
 }
 
 async function computeIsLabMember(userId: string, request?: Request): Promise<boolean> {
-  const user = await prisma.user.findFirst({
-    where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
+  const member = await prisma.dALIMember.findUnique({
+    where: { userId },
     select: { id: true },
   });
-  if (user !== null) return true;
+  if (member !== null) return true;
   return serviceUserReadsLikeMember(userId, request);
 }
 
-/** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMemberOrAlum`. */
+export async function isCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  if (request) {
+    const key = `isCurrentMember:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`;
+    return cachedForRequest(request, key, () => computeIsCurrentMember(userId, request));
+  }
+  return computeIsCurrentMember(userId);
+}
+
+async function computeIsCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, daliMember: { isNot: null } },
+    select: { membershipStatus: true },
+  });
+  if (user?.membershipStatus === "Active") return true;
+  if (user) return isCore(userId, request);
+  return serviceUserReadsLikeMember(userId, request);
+}
+
+/** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMember`. */
 export async function isCore(userId: string, request?: Request): Promise<boolean> {
-  if (isMemberOnly()) return false;
+  if (elevatedRolesWithheld()) return false;
   if (request) {
     return cachedForRequest(request, `isCore:${userId}`, () => computeIsCore(userId, request));
   }
@@ -531,7 +522,7 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
 
 /** Admin: elevated access (student leads or full-time staff). */
 export async function isAdmin(userId: string): Promise<boolean> {
-  if (isMemberOnly()) return false;
+  if (elevatedRolesWithheld()) return false;
   const envIds = getAdminUserIdsFromEnv();
   if (envIds.includes(userId)) return true;
   const row = await prisma.adminMembership.findUnique({
@@ -548,7 +539,7 @@ export async function isAdmin(userId: string): Promise<boolean> {
  * Env-only admins have no row and are therefore never staff.
  */
 export async function isStaff(userId: string): Promise<boolean> {
-  if (isMemberOnly()) return false;
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.adminMembership.findUnique({
     where: { userId },
     select: { isStaff: true },
@@ -706,7 +697,7 @@ async function computeIsProjectMember(userId: string, projectId: string, request
  * otherwise. The row is now a presence-only marker; callers should not
  * read display fields from it.
  */
-export async function requireMember(userId: string) {
+export async function findMemberRecord(userId: string) {
   return prisma.dALIMember.findUnique({ where: { userId } });
 }
 
@@ -976,7 +967,7 @@ async function computeIsLabMentor(
 export async function hasCycleAccess(userId: string, cycleId: string): Promise<boolean> {
   const roles = await getUserRoles(userId);
   if (roles.isAdmin) return true;
-  if (!roles.isLabMemberOrAlum) return false;
+  if (!roles.isLabMember) return false;
 
   // Non-Core cycles: hiring leads (Core) and domain leads see everything. Core
   // cycles skip this — they fall through to the assignment check below.

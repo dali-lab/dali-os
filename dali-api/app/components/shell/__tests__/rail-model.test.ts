@@ -3,7 +3,7 @@ import { Settings } from "lucide-react";
 import { activeQuickItem, badgeLabel, orderRailAreas, splitFavorites, upcomingWhen, userMenuEntries } from "~/components/shell/rail-model";
 import { HOME_NAV_ITEM, pinnedNavItems } from "~/lib/nav-areas";
 
-const member = { isAlumni: false, isNewMember: false };
+const member = { hasAlumniView: false, isNewMember: false };
 const pinned = pinnedNavItems(member);
 
 describe("activeQuickItem", () => {
@@ -25,14 +25,14 @@ describe("activeQuickItem", () => {
   });
 
   it("lights Journeys for a new member when onboarding journeys are on", () => {
-    const roles = { isAlumni: false, isNewMember: true };
+    const roles = { hasAlumniView: false, isNewMember: true };
     const flags = { "onboarding-journeys": true };
     const newMemberPinned = pinnedNavItems(roles, flags);
     expect(activeQuickItem("/journeys", { pinned: newMemberPinned, flags, roles })).toBe("/journeys");
   });
 
   it("gives alumni Home at / with Community off the quick row, and pins nothing", () => {
-    const roles = { isAlumni: true, isNewMember: false };
+    const roles = { hasAlumniView: true, isNewMember: false };
     const opts = { home: HOME_NAV_ITEM.href, pinned: pinnedNavItems(roles), roles };
     expect(activeQuickItem("/", opts)).toBe("home");
     expect(activeQuickItem("/community", opts)).toBeNull();

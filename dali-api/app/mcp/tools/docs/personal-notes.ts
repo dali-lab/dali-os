@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { requireForAction } from "~/mcp/registry";
 import {
   groupIdsForUser,
@@ -61,7 +61,7 @@ export class PersonalNoteError extends Error {
 }
 
 export async function runListPersonalNotes(callerId: string, input: ListInput) {
-  if (!(await isLabMemberOrAlum(callerId))) {
+  if (!(await isLabMember(callerId))) {
     throw new PersonalNoteError("Forbidden", 403);
   }
 

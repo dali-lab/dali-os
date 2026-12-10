@@ -62,7 +62,7 @@ vi.mock("~/mcp/registry", async () => {
 });
 
 import { dispatchTool, visibleToolDefs, type ToolCaller } from "../dispatch.server";
-import { isMemberOnly } from "~/lib/member-only.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { McpError, McpForbiddenError, McpNotFoundError } from "../errors";
 
 const USER = {
@@ -327,8 +327,8 @@ describe("API key principals", () => {
 
   it("runs the tool, and the tool list, as a plain member so Core branches stay shut", async () => {
     const seen: boolean[] = [];
-    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
-    h.getUserRoles.mockImplementation(async () => (seen.push(isMemberOnly()), { isCore: true }));
+    h.readRun.mockImplementation(async () => (seen.push(elevatedRolesWithheld()), {}));
+    h.getUserRoles.mockImplementation(async () => (seen.push(elevatedRolesWithheld()), { isCore: true }));
     await dispatchTool("read_page", PAGE, KEY);
     await visibleToolDefs(KEY);
     expect(seen.length).toBeGreaterThan(1);
@@ -337,7 +337,7 @@ describe("API key principals", () => {
 
   it("leaves Ask DALI and OAuth callers with their full roles", async () => {
     const seen: boolean[] = [];
-    h.readRun.mockImplementation(async () => (seen.push(isMemberOnly()), {}));
+    h.readRun.mockImplementation(async () => (seen.push(elevatedRolesWithheld()), {}));
     await dispatchTool("read_page", PAGE, ASK);
     await dispatchTool("read_page", PAGE, MCP);
     expect(seen).toEqual([false, false]);

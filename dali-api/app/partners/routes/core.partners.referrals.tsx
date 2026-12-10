@@ -7,7 +7,7 @@ import { Link, redirect, useLoaderData } from "react-router";
 import { Check, Handshake, Rocket, Snowflake } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals";
 import { useFilteredList } from "~/hooks/useFilteredList";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
@@ -33,7 +33,7 @@ export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
   const referrals = await listReferralsForCore();
   return { referrals };

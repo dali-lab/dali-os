@@ -5,7 +5,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import type { Route } from "./+types/mentorship";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTermPhase } from "~/lib/roles";
 import { interimLabel } from "~/lib/terms.shared";
@@ -50,7 +50,7 @@ type LoaderData = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await canViewMentorship(auth.user.sub))) {
     throw new Response("Forbidden", { status: 403 });
   }

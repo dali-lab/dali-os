@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { DEVELOPER_ACCESS } from "~/lib/developer-access";
@@ -19,7 +19,7 @@ export const loadHelpPage = (viewer: HelpViewer, activeSlug: string | null) => l
 export async function requireHelpPage(request: Request, activeSlug: string | null) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  if (await isNonMember(auth, request)) throw redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
   const roles = await getUserRoles(auth.user.sub, request);
   return loadHelpPage({ userId: auth.user.sub, roles, request }, activeSlug);
 }

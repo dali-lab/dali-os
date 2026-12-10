@@ -4,13 +4,13 @@ vi.mock("~/lib/db.server", () => ({ prisma: {
   term: { findMany: vi.fn() }, domain: { findMany: vi.fn() },
   partnerCrmSettings: { findUnique: vi.fn() },
 } }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("../../components/PartnerBoard", () => ({ PartnerBoard: () => null }));
 vi.mock("../../components/PartnerApplicationModal", () => ({ PartnerApplicationModal: () => null }));
 vi.mock("../../components/PartnerSettingsModal", () => ({ PartnerSettingsModal: () => null }));
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, currentTerm } from "~/lib/roles";
 import { loader } from "../core.partners";
 
@@ -32,7 +32,7 @@ const application = {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "26F", startDate: now } as never);
   vi.mocked(prisma.partnerApplication.findMany).mockResolvedValue([application] as never);
@@ -68,7 +68,7 @@ it("excludes Renewal applications from the board", async () => {
 it("redirects unauthorized visitors before loading applications", async () => {
   vi.mocked(requireAuth).mockResolvedValueOnce({ ok: false } as never);
   expect(await load()).toBeInstanceOf(Response);
-  vi.mocked(isNonMember).mockResolvedValueOnce(true);
+  vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
   expect((await load() as Response).headers.get("Location")).toBe("/portal");
   vi.mocked(isCore).mockResolvedValueOnce(false);
   expect((await load() as Response).headers.get("Location")).toBe("/");

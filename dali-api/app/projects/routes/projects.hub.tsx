@@ -12,7 +12,7 @@ import {
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Select } from "~/components/ui/floating";
 import type { Route } from "./+types/projects.hub";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, getUserRoles } from "~/lib/roles";
 import { termFilterOrder } from "~/lib/terms.shared";
@@ -148,7 +148,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   const [portalRedirect, [terms, current], projects, [roles, partnerOrgs]] = await Promise.all([
-    redirectNonMemberToPortal(auth, request),
+    redirectToPortalUnlessLabMember(auth, request),
     timed(request, "hub.terms", () =>
       Promise.all([
         prisma.term.findMany({ orderBy: { sortKey: "desc" }, select: { id: true, code: true } }),
@@ -233,7 +233,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   const actionRoles = await getUserRoles(auth.user.sub, request);
   if (!actionRoles.isCore) {

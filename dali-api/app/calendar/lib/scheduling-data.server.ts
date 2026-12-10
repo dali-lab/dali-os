@@ -8,7 +8,7 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { canViewForms, isCore, currentTerm } from "~/lib/roles";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { DEFAULT_BUFFER_MIN, defaultWorkingHours } from "~/calendar/lib/calendar-defaults";
@@ -22,7 +22,7 @@ export async function loadSchedulingData(
 ): Promise<{ ok: true; data: SchedulingData } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  if (await isNonMember(auth, request)) return { ok: false, response: redirect("/portal") };
+  if (!(await isLabMemberSession(auth, request))) return { ok: false, response: redirect("/portal") };
 
   const userId = auth.user.sub;
   await currentTerm(request); // warms the per-request term cache roles.ts relies on

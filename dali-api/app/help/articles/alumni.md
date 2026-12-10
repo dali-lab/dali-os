@@ -45,4 +45,4 @@ Alumni don't see Calendar, Email, Mentorship, Attendance, Education, Rooms or Dr
 
 ## Who counts as an alum
 
-The alumni view applies to people whose membership status is Alumni. Someone who also holds a Core or Admin role keeps the full view instead.
+The alumni view applies to people whose membership status is Alumni. Someone who also holds a Core role this term or an Admin role keeps the full view instead, and can do everything a current member can, such as booking rooms.

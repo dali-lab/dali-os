@@ -13,19 +13,19 @@ import { findHelpArticle, helpArticles, loadHelpArticles, shortcutsArticle, visi
 import { parseHelpArticle, type HelpArticleDoc } from "../article-format";
 
 const NONE: UserRoles = {
-  isLabMemberOrAlum: false,
   isLabMember: false,
+  isCurrentMember: false,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,
 };
-const MEMBER = { ...NONE, isLabMemberOrAlum: true };
+const MEMBER = { ...NONE, isLabMember: true };
 const viewer = (roles: Partial<UserRoles> = {}) => ({ userId: "u1", roles: { ...MEMBER, ...roles } });
 
 const doc = (slug: string, header = "") => parseHelpArticle(slug, `---\ntitle: ${slug}\nsummary: s\n${header}\n---\nBody`);
@@ -73,26 +73,26 @@ describe("visibleHelpArticles", () => {
 
   it("hides member articles from alumni and shows them to everyone outside the alumni view", async () => {
     const members = doc("members", "audience: [member]");
-    expect(slugs(await visibleHelpArticles(viewer({ isAlumni: true }), [all, members]))).toEqual(["all"]);
-    expect(slugs(await visibleHelpArticles(viewer({ isLabMember: true }), [members]))).toEqual(["members"]);
+    expect(slugs(await visibleHelpArticles(viewer({ hasAlumniView: true }), [all, members]))).toEqual(["all"]);
+    expect(slugs(await visibleHelpArticles(viewer({ isCurrentMember: true }), [members]))).toEqual(["members"]);
     expect(slugs(await visibleHelpArticles({ userId: "u1", roles: { ...NONE, isCore: true } }, [members]))).toEqual(["members"]);
   });
 
   it("shows a member article to an alum through another audience they match", async () => {
     const hiring = doc("hiring", "audience: [member, interviewer]");
-    expect(slugs(await visibleHelpArticles(viewer({ isAlumni: true, isInterviewer: true }), [hiring]))).toEqual(["hiring"]);
+    expect(slugs(await visibleHelpArticles(viewer({ hasAlumniView: true, isInterviewer: true }), [hiring]))).toEqual(["hiring"]);
   });
 
   it("keeps help for pages alumni can't open out of their library, and keeps their own", async () => {
     vi.mocked(isFeatureEnabled).mockResolvedValue(true);
-    const alum = slugs(await visibleHelpArticles(viewer({ isAlumni: true }), helpArticles()));
+    const alum = slugs(await visibleHelpArticles(viewer({ hasAlumniView: true }), helpArticles()));
     for (const slug of ["calendar", "booking-links", "timesheets", "rooms", "expenses", "paperwork", "ce-credits"]) {
       expect(alum).not.toContain(slug);
     }
     for (const slug of ["alumni", "alumni-onboarding", "community", "community-map", "opportunities"]) {
       expect(alum).toContain(slug);
     }
-    const member = slugs(await visibleHelpArticles(viewer({ isLabMember: true }), helpArticles()));
+    const member = slugs(await visibleHelpArticles(viewer({ isCurrentMember: true }), helpArticles()));
     expect(member).toEqual(expect.arrayContaining(["calendar", "rooms", "ce-credits"]));
   });
 

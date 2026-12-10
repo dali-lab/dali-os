@@ -17,14 +17,14 @@ const h = vi.hoisted(() => ({
   getPageAccess: vi.fn(),
   createDocComment: vi.fn(),
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
 vi.mock("~/lib/roles", () => ({
   getServicePolicy: h.getServicePolicy,
   isCore: h.isCore,
-  isLabMemberOrAlum: h.isLabMemberOrAlum,
+  isLabMember: h.isLabMember,
   isProjectMember: h.isProjectMember,
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: h.getPageAccess }));
@@ -40,7 +40,7 @@ const create = (targetType: "doc" | "file", targetId: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   h.isCore.mockResolvedValue(false);
-  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
   h.isProjectMember.mockResolvedValue(true);
   h.getPageAccess.mockResolvedValue({ canComment: true });
   h.createDocComment.mockResolvedValue({ id: "c1" });

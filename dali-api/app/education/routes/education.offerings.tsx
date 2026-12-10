@@ -17,13 +17,13 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
 
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!roles.isLabMemberOrAlum && !roles.isCore && !roles.isInstructor) {
+  if (!roles.isLabMember && !roles.isCore && !roles.isInstructor) {
     return redirect("/portal/education");
   }
   return browseOfferings(request, {
     userId: auth.user.sub,
     isCore: roles.isCore,
-    onlyManaged: !roles.isLabMemberOrAlum,
+    onlyManaged: !roles.isLabMember,
   });
 }
 

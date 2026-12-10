@@ -1,12 +1,12 @@
 import type { Route } from "./+types/slides.$pageId.html-preview.$elementId";
-import { requireAuth, isPartnerAccount, isNonMember } from "~/lib/auth";
+import { requireAuth, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
 import { getHtmlPreview } from "~/lib/slide-html-preview.server";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return new Response("Unauthorized", { status: 401 });
-  if (await isNonMember(auth, request)) return new Response("Forbidden", { status: 403 });
+  if (!(await isLabMemberSession(auth, request))) return new Response("Forbidden", { status: 403 });
   if (await isPartnerAccount(auth)) return new Response("Forbidden", { status: 403 });
 
   const access = await deckAccess(auth.user.sub, params.pageId, request);

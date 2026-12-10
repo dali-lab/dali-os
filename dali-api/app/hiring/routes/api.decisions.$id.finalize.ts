@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.decisions.$id.finalize";
 import { prisma } from "~/lib/db.server";
-import { requireCoreOrDomainLead, requireMemberSession } from "~/lib/auth";
+import { requireCoreOrDomainLead, requireLabMemberSession } from "~/lib/auth";
 import { AlreadyFinalizedError, finalizeDecision } from "~/hiring/lib/decisions.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 
@@ -12,7 +12,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  const memberGate = await requireMemberSession(request);
+  const memberGate = await requireLabMemberSession(request);
   if (!memberGate.ok) return memberGate.response;
   const auth = memberGate.auth;
 

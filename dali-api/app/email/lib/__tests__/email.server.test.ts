@@ -16,13 +16,13 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   isImpersonating: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn(() => false) }));
 vi.mock("~/lib/s3.server", () => ({ deleteObject: vi.fn(), getObjectBytes: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isLabMember: vi.fn() }));
 vi.mock("~/email/lib/demo-data.server", () => ({
   isEmailDemo: vi.fn(() => false),
   demoEmailPage: vi.fn(),
@@ -69,9 +69,9 @@ vi.mock("~/email/lib/gmail-mailbox.server", () => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isImpersonating, isNonMember } from "~/lib/auth";
+import { requireAuth, isImpersonating, isLabMemberSession } from "~/lib/auth";
 import { setTtlCacheEnabledForTests } from "~/lib/ttl-cache";
-import { getUserRoles, isLabMemberOrAlum } from "~/lib/roles";
+import { getUserRoles, isLabMember } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { deleteObject, getObjectBytes } from "~/lib/s3.server";
 import { logAuditEvent } from "~/lib/audit";
@@ -148,7 +148,7 @@ beforeEach(() => {
   $tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   m(requireAuth).mockResolvedValue(memberAuth());
   m(isImpersonating).mockReturnValue(false);
-  m(isNonMember).mockResolvedValue(false);
+  m(isLabMemberSession).mockResolvedValue(true);
   m(isEmailDemo).mockReturnValue(false);
   m(getUserRoles).mockResolvedValue({ isAdmin: false });
   m(readableMailAccounts).mockResolvedValue([acct()]);
@@ -185,7 +185,7 @@ describe("requireEmailUser gate", () => {
     expect(readableMailAccounts).not.toHaveBeenCalled();
   });
   it("sends non-members to the portal", async () => {
-    m(isNonMember).mockResolvedValue(true);
+    m(isLabMemberSession).mockResolvedValue(false);
     await expect(submitEmailAction(post({ intent: "archive" }))).rejects.toBeInstanceOf(Response);
     expect(findReadableAccount).not.toHaveBeenCalled();
   });
@@ -871,11 +871,11 @@ describe("submitEmailAction: applicant linking", () => {
 
 describe("extracted helpers", () => {
   it("emailAccessDenied rejects NetID-only users and non-members", async () => {
-    m(isLabMemberOrAlum).mockResolvedValue(true);
+    m(isLabMember).mockResolvedValue(true);
     const req = new Request("http://localhost/");
     expect(await emailAccessDenied({ id: "u1", daliEmail: null, netId: "f00" }, req)).toBe(true);
     expect(await emailAccessDenied({ id: "u1", daliEmail: "a@dali.dartmouth.edu", netId: "f00" }, req)).toBe(false);
-    m(isLabMemberOrAlum).mockResolvedValue(false);
+    m(isLabMember).mockResolvedValue(false);
     expect(await emailAccessDenied({ id: "u1", daliEmail: "a@dali.dartmouth.edu", netId: null }, req)).toBe(true);
   });
 

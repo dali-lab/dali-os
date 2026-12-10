@@ -1,6 +1,6 @@
 import type { Route } from "./+types/documents.$pageId.import";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isPartnerAccount, isNonMember } from "~/lib/auth";
+import { requireAuth, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { logAuditEvent } from "~/lib/audit";
 import { IMPORT_ZIP_BYTES, ImportError, importLimitFor, importMarkdownFile } from "~/lib/markdown-import.server";
@@ -11,7 +11,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
   const auth = await requireAuth(request);
   if (!auth.ok) return new Response("Unauthorized", { status: 401 });
-  if (await isNonMember(auth, request)) return new Response("Forbidden", { status: 403 });
+  if (!(await isLabMemberSession(auth, request))) return new Response("Forbidden", { status: 403 });
   if (await isPartnerAccount(auth)) return new Response("Forbidden", { status: 403 });
 
   const page = await prisma.page.findUnique({ where: { id: params.pageId }, select: { id: true } });

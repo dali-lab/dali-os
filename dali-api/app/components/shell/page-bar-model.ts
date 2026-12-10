@@ -3,7 +3,7 @@ import type { FeatureFlagMap } from '~/lib/feature-flags'
 import { areaForPath, areasForViewer, claimingSubtab, owningSubtab, type RoleFlags, type SubTab } from '~/lib/nav-areas'
 
 type SectionRoot = { label: string; to: string }
-type Viewer = Pick<RoleFlags, 'isAlumni' | 'isNewMember'>
+type Viewer = Pick<RoleFlags, 'hasAlumniView' | 'isNewMember'>
 
 const DESTINATIONS: { prefixes: string[]; root: SectionRoot }[] = [
   { prefixes: ['/calendar', '/rooms'], root: { label: 'Calendar', to: '/calendar' } },

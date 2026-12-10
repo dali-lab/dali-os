@@ -16,7 +16,7 @@ import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
 import { resolveQuestionReferenceOptions } from "./question-reference-options";
 import { dropHiddenAnswers } from "~/forms/lib/form-logic";
 import { safeParseJsonString } from "./forms-data";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import { fillAccessByPage } from "./form-access.server";
 import { interpretBidForm } from "~/projects/lib/bid-form-interpreter";
 import { validateBids, replaceBidSet } from "~/projects/lib/bid-validation";
@@ -806,7 +806,7 @@ export async function submitMemberForm(args: {
     // not write profile fields by submitting a form with the reserved name.
     const isProfileForm =
       (await isOnboardingProfileForm(form.id)) &&
-      Boolean(await requireMember(args.userId));
+      Boolean(await findMemberRecord(args.userId));
     let profileUpdate: ProfileUpdate | null = null;
     if (isProfileForm) {
       const interpreted = interpretProfileForm(args.answers);

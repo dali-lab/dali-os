@@ -8,6 +8,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return auth.response;
   const sessionKey = popupSessionKey(auth.sessionId);
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!roles.isAlumni || isImpersonating(auth)) return { sessionKey, requests: [] };
+  if (!roles.hasAlumniView || isImpersonating(auth)) return { sessionKey, requests: [] };
   return { sessionKey, requests: await loadWaitingRequests(auth.user.sub) };
 }

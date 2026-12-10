@@ -218,7 +218,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
                       </button>
                       <p className="truncate text-xs text-os-muted">
                         {m.email ?? "No DALI email"}
-                        {m.isAlumni && " · Alumni"}
+                        {m.isAlum && " · Alumni"}
                         {!m.isLabMember && " · Not a member"}
                       </p>
                     </div>

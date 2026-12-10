@@ -5,7 +5,7 @@ import { EVENTS, isEventType } from "~/lib/events/registry";
 import { emit, memberActor, serviceActor, withEvents } from "~/lib/events/emit.server";
 import { BadRequestError, ConflictError, ForbiddenError, HttpError, NotFoundError } from "~/lib/http-error";
 import { checkRateLimit } from "~/lib/rate-limit";
-import { isAdmin, isLabMemberOrAlum } from "~/lib/roles";
+import { isAdmin, isLabMember } from "~/lib/roles";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 import { CLAIM_LEASE_MS } from "./lease";
 import { generateWebhookSecret, webhookSecretBox } from "./secret.server";
@@ -59,7 +59,7 @@ export function normalizeEventTypes(input: string[]): string[] {
 async function assertCanManage(owner: WebhookOwner, actorUserId: string): Promise<void> {
   if (owner.kind === "user") {
     if (owner.userId !== actorUserId) throw new ForbiddenError("You can only manage your own webhooks.");
-    if (!(await isLabMemberOrAlum(actorUserId))) throw new ForbiddenError("Only members and alumni can create webhooks.");
+    if (!(await isLabMember(actorUserId))) throw new ForbiddenError("Only members and alumni can create webhooks.");
     return;
   }
   if (!(await isAdmin(actorUserId))) throw new ForbiddenError("Only admins can manage service account webhooks.");
@@ -195,7 +195,7 @@ export async function updateWebhook(args: {
     changed.push("eventTypes");
   }
   if (args.enabled === true && row.disabledAt) {
-    if (row.userId && !(await isLabMemberOrAlum(row.userId))) throw new ConflictError("This webhook's owner is no longer a member.");
+    if (row.userId && !(await isLabMember(row.userId))) throw new ConflictError("This webhook's owner is no longer a member.");
     if (row.serviceAccountId) {
       const account = await prisma.serviceAccount.findUnique({ where: { id: row.serviceAccountId }, select: { disabledAt: true } });
       if (account?.disabledAt) throw new ConflictError("This service account is turned off.");

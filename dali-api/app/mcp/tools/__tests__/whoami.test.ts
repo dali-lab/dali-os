@@ -16,7 +16,7 @@ const USER = {
   lastName: "Lovelace",
 };
 
-const NO_ROLES = { isAdmin: false, isCore: false, isDomainLead: false, isLabMemberOrAlum: false };
+const NO_ROLES = { isAdmin: false, isCore: false, isDomainLead: false, isLabMember: false };
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -26,7 +26,7 @@ describe("whoami", () => {
   });
 
   it("returns the caller's identity without the Dartmouth email", async () => {
-    getUserRoles.mockResolvedValue({ ...NO_ROLES, isLabMemberOrAlum: true });
+    getUserRoles.mockResolvedValue({ ...NO_ROLES, isLabMember: true });
     expect(await runWhoami(USER)).toEqual({
       id: "u1",
       daliEmail: "ada@dali.example.edu",
@@ -39,10 +39,10 @@ describe("whoami", () => {
   });
 
   it.each([
-    [{ isAdmin: true, isCore: true, isDomainLead: true, isLabMemberOrAlum: true }, "admin"],
-    [{ isCore: true, isDomainLead: true, isLabMemberOrAlum: true }, "core"],
-    [{ isDomainLead: true, isLabMemberOrAlum: true }, "domain-lead"],
-    [{ isLabMemberOrAlum: true }, "member"],
+    [{ isAdmin: true, isCore: true, isDomainLead: true, isLabMember: true }, "admin"],
+    [{ isCore: true, isDomainLead: true, isLabMember: true }, "core"],
+    [{ isDomainLead: true, isLabMember: true }, "domain-lead"],
+    [{ isLabMember: true }, "member"],
     [{}, "non-member"],
   ])("reports the highest tier for %o as %s", async (roles, tier) => {
     getUserRoles.mockResolvedValue({ ...NO_ROLES, ...roles });
@@ -56,7 +56,7 @@ describe("whoami", () => {
   });
 
   it("adds the caller's paid roles with includeRoles, current term by default", async () => {
-    getUserRoles.mockResolvedValue({ ...NO_ROLES, isLabMemberOrAlum: true });
+    getUserRoles.mockResolvedValue({ ...NO_ROLES, isLabMember: true });
     runListMyRoles.mockResolvedValue({ roles: [{ assignmentType: "Project", roleRefId: "a1" }] });
     const out = await runWhoami(USER, { includeRoles: true });
     expect(out).toMatchObject({ id: "u1", tier: "member", roles: [{ assignmentType: "Project", roleRefId: "a1" }] });

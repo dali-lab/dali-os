@@ -41,7 +41,7 @@ const baseRoles: RoleFlags = {
   hasActiveHiringAccess: false,
   isLabMentor: false,
   isInstructor: false,
-  isAlumni: false,
+  hasAlumniView: false,
 };
 
 afterEach(() => {
@@ -59,7 +59,7 @@ describe("CommandPalette New expense", () => {
   });
 
   it("is absent for alumni", () => {
-    mount({ flags: { expenses: true }, roles: { isAlumni: true } });
+    mount({ flags: { expenses: true }, roles: { hasAlumniView: true } });
     expect(row("New expense")).toBeUndefined();
   });
 

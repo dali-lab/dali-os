@@ -86,7 +86,7 @@ beforeEach(() => {
   db.projectFile.groupBy.mockResolvedValue([]);
   accessFor({});
   vi.mocked(canEditFile).mockResolvedValue(true);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(canEditProject).mockResolvedValue(false);
   vi.mocked(canManageFormPlacement).mockResolvedValue(true);
 });
@@ -121,7 +121,7 @@ describe("listTrash: what is listed", () => {
   });
 
   it("keeps alumni from restoring Lab pages, but not their own personal ones", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
     db.page.findMany.mockResolvedValueOnce([page("lab"), page("note", { workspaceType: "Member", workspaceId: "u1" })]);
     expect((await list()).items.map((i) => i.id)).toEqual(["note"]);
   });

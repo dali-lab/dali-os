@@ -63,7 +63,7 @@ const ROLE_LABELS: Record<RoleTarget, string> = {
   isInstructor: "Instructor",
   isInterviewer: "Interviewer",
   isStaff: "Staff",
-  isAlumni: "Alumni",
+  hasAlumniView: "Alumni",
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {

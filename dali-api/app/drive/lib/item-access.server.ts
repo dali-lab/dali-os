@@ -36,8 +36,8 @@ export async function pageCapabilities(
       ? projectSpaceState(userId, page.workspaceId, request).then((s) => s.earlierOnly)
       : false,
   ]);
-  const [isAlumni, canShare, projectEditor] = await Promise.all([
-    isLab && access.canEdit ? getUserRoles(userId, request).then((r) => r.isAlumni) : false,
+  const [hasAlumniView, canShare, projectEditor] = await Promise.all([
+    isLab && access.canEdit ? getUserRoles(userId, request).then((r) => r.hasAlumniView) : false,
     opts.withShare && access.canView
       ? canManageSharing(
           { id: page.id, workspaceType: page.workspaceType, workspaceId: page.workspaceId, createdById: page.createdById ?? null },
@@ -51,7 +51,7 @@ export async function pageCapabilities(
   const caps = itemCapabilities({
     access: projectEditor ? { ...access, canView: true, canEdit: true } : access,
     workspaceType: page.workspaceType,
-    isAlumni,
+    hasAlumniView,
     canManageSharing: canShare,
     readOnlySpace,
   });

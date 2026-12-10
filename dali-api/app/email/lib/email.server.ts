@@ -3,13 +3,13 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { cachedForTtl, clearTtlCache } from "~/lib/ttl-cache";
-import { requireAuth, isImpersonating, isNonMember } from "~/lib/auth";
+import { requireAuth, isImpersonating, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAiEnabled } from "~/lib/ai.server";
 import { deleteObject, getObjectBytes } from "~/lib/s3.server";
 import { isBlockedUpload } from "~/lib/file-validation";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { getUserRoles, isLabMemberOrAlum, type UserRoles } from "~/lib/roles";
+import { getUserRoles, isLabMember, type UserRoles } from "~/lib/roles";
 import { demoEmailAction, demoEmailPage, isEmailDemo } from "~/email/lib/demo-data.server";
 import {
   categoriesForUser,
@@ -57,7 +57,7 @@ export type FeedCursor = Record<string, string>;
 async function requireEmailUser(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  if (auth.user.type === "dartmouth" || (await isNonMember(auth, request))) throw redirect("/portal");
+  if (auth.user.type === "dartmouth" || (!(await isLabMemberSession(auth, request)))) throw redirect("/portal");
   if (isEmailDemo(request)) return { userId: auth.user.sub, roles: null, demo: true as const };
   const roles = await getUserRoles(auth.user.sub, request);
   return { userId: auth.user.sub, roles, demo: false as const };
@@ -68,7 +68,7 @@ export async function emailAccessDenied(
   request: Request,
 ): Promise<boolean> {
   if (!user.daliEmail && user.netId) return true;
-  return !(await isLabMemberOrAlum(user.id, request));
+  return !(await isLabMember(user.id, request));
 }
 
 // Threads are addressed as "<accountId>~<threadId>" in the URL.

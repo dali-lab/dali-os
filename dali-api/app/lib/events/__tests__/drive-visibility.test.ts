@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({
   canViewFile: vi.fn(),
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   canListWorkspace: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -15,7 +15,7 @@ vi.mock("~/lib/fileAccess.server", () => ({ canViewFile: h.canViewFile }));
 vi.mock("~/lib/roles", () => ({
   isCore: h.isCore,
   isProjectMember: h.isProjectMember,
-  isLabMemberOrAlum: h.isLabMemberOrAlum,
+  isLabMember: h.isLabMember,
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.isCore.mockResolvedValue(false);
   h.isProjectMember.mockResolvedValue(false);
-  h.isLabMemberOrAlum.mockResolvedValue(false);
+  h.isLabMember.mockResolvedValue(false);
 });
 
 describe("drive-page", () => {
@@ -112,7 +112,7 @@ describe("drive-gone", () => {
   });
 
   it("shows lab members a lab deletion and nobody else a course deletion", async () => {
-    h.isLabMemberOrAlum.mockResolvedValue(true);
+    h.isLabMember.mockResolvedValue(true);
     expect(await VISIBILITY["drive-gone"]!(gone({ workspaceType: "Lab", workspaceId: null }), viewer, request)).toBe(true);
     expect(await VISIBILITY["drive-gone"]!(gone({ workspaceType: "EducationOffering", workspaceId: "o1" }), viewer, request)).toBe(false);
   });

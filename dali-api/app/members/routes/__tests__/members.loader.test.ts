@@ -9,7 +9,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn().mockResolvedValue({ ok: true, user: { sub: "viewer" } }),
-  redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
+  redirectToPortalUnlessLabMember: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));

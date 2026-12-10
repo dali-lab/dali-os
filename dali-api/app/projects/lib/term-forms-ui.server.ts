@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
@@ -17,7 +17,7 @@ export async function requireTermFormsAccess(
 ): Promise<TermFormsAccess | Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portal = await redirectNonMemberToPortal(auth, request);
+  const portal = await redirectToPortalUnlessLabMember(auth, request);
   if (portal) return portal;
   if (!(await canViewStaffing(auth.user.sub))) return redirect("/");
   if (!(await termFormsEnabled(request, auth.user.sub))) return redirect(offPath);

@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ isPartnerAccount: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ isPartnerAccount: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/settings-page.server", () => ({
   loadDigestSchedule: vi.fn(async () => ({ dailyHour: 9, weeklyHour: 9, weeklyWeekday: 1 })),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isNonMember, isPartnerAccount } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount } from "~/lib/auth";
 import {
   loadOutsideNotificationSettings,
   notificationAudience,
@@ -42,15 +42,15 @@ describe("notificationAudience", () => {
 
   it("puts partner accounts first", async () => {
     vi.mocked(isPartnerAccount).mockResolvedValue(true);
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect(await notificationAudience(auth, request)).toBe("partner");
   });
 
   it("treats other non-members as portal users and members as members", async () => {
     vi.mocked(isPartnerAccount).mockResolvedValue(false);
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect(await notificationAudience(auth, request)).toBe("portal");
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     expect(await notificationAudience(auth, request)).toBe("member");
   });
 });

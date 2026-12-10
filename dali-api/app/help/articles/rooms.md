@@ -7,7 +7,7 @@ keywords: [room, book, booking, reserve, door display, ipad, hold, location, con
 questions: ["How do I book a room?","Can I cancel or change a booking?","How do I hold a room for a calendar event?"]
 ---
 
-[Rooms](/rooms) shows every bookable DALI room side by side for one day, so you can see what is free and book it. Any current lab member can book. Alumni don't have access to Rooms. You can also reach it from the door icon (**Room booking**) at the top of [Calendar](/calendar).
+[Rooms](/rooms) shows every bookable DALI room side by side for one day, so you can see what is free and book it. Any current lab member can book. Alumni don't have access to Rooms unless they are Core this term or an Admin. You can also reach it from the door icon (**Room booking**) at the top of [Calendar](/calendar).
 
 ## Book a room
 

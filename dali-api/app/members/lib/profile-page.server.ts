@@ -19,7 +19,7 @@ import {
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { splitList } from "~/members/lib/list-input";
-import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember, isImpersonating } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
@@ -159,7 +159,7 @@ export type ProfilePageData = {
   isStaff: boolean;
   /** Graduated former member (stored membershipStatus). Shown as an Alumni
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   /** The alum's own roles on Legacy projects, only on their own profile. */
   rolesView: RolesView | null;
   termCode: string | null;
@@ -522,7 +522,7 @@ export async function loadProfilePage({
 }): Promise<ProfilePageData> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) throw portalRedirect;
 
   const isSelf = auth.user.sub === targetId;
@@ -751,8 +751,8 @@ export async function loadProfilePage({
     },
     roleLabels,
     isStaff: roles.isStaff,
-    isAlumni: roles.isAlumni,
-    rolesView: isSelf && roles.isAlumni ? await loadRolesView(targetId) : null,
+    hasAlumniView: roles.hasAlumniView,
+    rolesView: isSelf && roles.hasAlumniView ? await loadRolesView(targetId) : null,
     termCode: term?.code ?? null,
     projectHistory,
     pendingReviews,
@@ -841,7 +841,7 @@ export async function runProfileAction({
 }): Promise<ProfileActionResult | Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) throw portalRedirect;
 
   const form = await request.formData();
@@ -863,7 +863,7 @@ export async function runProfileAction({
   }
 
   if (intent === "save-roles" || intent === "set-role" || intent === "report-history") {
-    if (auth.user.sub !== targetId || !(await getUserRoles(targetId, request)).isAlumni) {
+    if (auth.user.sub !== targetId || !(await getUserRoles(targetId, request)).hasAlumniView) {
       return { error: "Only alumni can change their own roles." };
     }
     try {

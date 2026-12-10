@@ -19,7 +19,7 @@ export const NO_CAPABILITIES: ItemCapabilities = {
 type CapabilityInput = {
   access: { canView: boolean; canEdit: boolean; sources?: AccessSource[] };
   workspaceType: string | null | undefined;
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   canManageSharing: boolean;
   /** The item sits in an ended project or course: nothing can change, whoever the viewer is. */
   readOnlySpace?: boolean;
@@ -33,8 +33,8 @@ const namesViewerWithEdit = (sources: AccessSource[] | undefined) =>
   );
 
 /** What a viewer may do to a page or file, from its access result, workspace and role. Alumni are read-only in the Lab and Core drives unless a share names them. */
-export function itemCapabilities({ access, workspaceType, isAlumni, canManageSharing, readOnlySpace = false }: CapabilityInput): ItemCapabilities {
-  const readOnlyAlumnus = isAlumni && (workspaceType === "Lab" || workspaceType === "Core") && !namesViewerWithEdit(access.sources);
+export function itemCapabilities({ access, workspaceType, hasAlumniView, canManageSharing, readOnlySpace = false }: CapabilityInput): ItemCapabilities {
+  const readOnlyAlumnus = hasAlumniView && (workspaceType === "Lab" || workspaceType === "Core") && !namesViewerWithEdit(access.sources);
   const edit = access.canEdit && !readOnlyAlumnus && !readOnlySpace;
   return {
     view: access.canView,

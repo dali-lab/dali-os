@@ -12,7 +12,7 @@ vi.mock("~/signing/lib/document.server", () => ({
   saveSigningVersion: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), hasLabMemberRecord: vi.fn(async () => true) }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/collab/legacy/pm-to-blocknote", () => ({ ensureBlocks: (b: unknown) => b }));
@@ -20,7 +20,8 @@ vi.mock("~/hiring/components/ConfidentialityAgreementDetail", () => ({ Confident
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { requireAuth } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
+import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore, isDomainLead } from "~/lib/roles";
 import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
 import { action } from "~/hiring/routes/confidentiality-agreements.$id";
@@ -89,6 +90,13 @@ describe("confidentiality-agreements.$id action", () => {
     vi.mocked(renameAgreement).mockResolvedValue({ error: "Name is required" });
     expect(await submit({ intent: "rename", name: " " })).toEqual({ error: "Name is required" });
     expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("sends someone who isn't a lab member to sign in and writes nothing", async () => {
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
+    await submit({ intent: "rename", name: "Whatever" });
+    expect(redirectToLogin).toHaveBeenCalled();
+    expect(renameAgreement).not.toHaveBeenCalled();
   });
 
   it("writes nothing for invalid JSON or an unauthorised caller", async () => {

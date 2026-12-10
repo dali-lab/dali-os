@@ -2,7 +2,7 @@ import { redirect, useLoaderData, type ShouldRevalidateFunctionArgs } from "reac
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.partners.renewals";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTerm } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
@@ -36,7 +36,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Partner renewals · DAL
 async function gate(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { redirect: redirectToLogin(request) } as const;
-  if (await isNonMember(auth, request)) return { redirect: redirect("/portal") } as const;
+  if (!(await isLabMemberSession(auth, request))) return { redirect: redirect("/portal") } as const;
   if (!(await isCore(auth.user.sub))) return { redirect: redirect("/") } as const;
   return { userId: auth.user.sub } as const;
 }

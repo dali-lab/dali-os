@@ -10,12 +10,12 @@ vi.mock("~/lib/db.server", () => ({
 
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import {
   LIST_PAGE_TEMPLATES_TOOL,
   runListPageTemplates,
@@ -43,7 +43,7 @@ describe("list_page_templates", () => {
 
   it("returns empty list when caller has no access", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const out = await runListPageTemplates("u1", { workspaceType: "Lab" });
     expect(out).toEqual({ templates: [] });
     expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
@@ -51,7 +51,7 @@ describe("list_page_templates", () => {
 
   it("returns templates for lab members", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     mockPrisma.page.findMany.mockResolvedValue([
       { id: "t1", title: "Project Charter", iconEmoji: "📋" },
     ]);
@@ -64,7 +64,7 @@ describe("list_page_templates", () => {
   it("offers the Core scope and lists Core templates only to Core", async () => {
     expect(LIST_PAGE_TEMPLATES_TOOL.inputSchema.properties.workspaceType.enum).toContain("Core");
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await runListPageTemplates("u1", { workspaceType: "Core" })).toEqual({ templates: [] });
     expect(mockPrisma.page.findMany).not.toHaveBeenCalled();
     vi.mocked(isCore).mockResolvedValue(true);

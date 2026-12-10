@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { endNoticeFor, repeatLine } from "~/calendar/lib/series-end";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
-import { isLabMember } from "~/lib/roles";
+import { isCurrentMember } from "~/lib/roles";
 import type { ScopeType } from "~/generated/prisma/client";
 import { type CalendarEvent, listCalendarsForLink } from "~/calendar/lib/google-calendar.server";
 import { type AttendeePeople, emailKey } from "~/calendar/lib/attendee-people.server";
@@ -298,7 +298,7 @@ export async function canActOnMeeting(
   if (meeting.organizerId === userId) return true;
   if (meeting.participantUserIds.includes(userId)) return true;
   if (meeting.scopeType !== "None") return false;
-  return isLabMember(userId, request);
+  return isCurrentMember(userId, request);
 }
 
 

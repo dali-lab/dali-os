@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.end-series";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { endSeries, previewEndSeries, snoozeEndNotice } from "~/calendar/lib/end-series.server";
 
@@ -8,7 +8,7 @@ const CHOICES = ["term", "today", "date"] as const;
 async function member(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { response: withCors(request, auth.response) };
-  if (await isNonMember(auth, request)) return { response: forbidden(request) };
+  if (!(await isLabMemberSession(auth, request))) return { response: forbidden(request) };
   return { userId: auth.user.sub };
 }
 

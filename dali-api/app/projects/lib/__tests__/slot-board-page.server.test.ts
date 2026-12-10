@@ -12,7 +12,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock("../term-forms-actions.server", () => ({ closeTermForm: h.closeTermForm, reopenTermForm: h.reopenTermForm }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.prisma }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/roles", () => ({
   canViewStaffing: vi.fn(),
@@ -41,7 +41,7 @@ vi.mock("../slot-board.server", () => ({
   deleteBoardResponse: vi.fn(),
 }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canManageStaffing, canViewStaffing, currentTerm } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { ensureStaffingCycle } from "../staffing-cycle";
@@ -60,7 +60,7 @@ const post = (fields: Record<string, string>, url = "http://os.test/core/level-u
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t2", code: "26F" } as never);

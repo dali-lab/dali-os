@@ -20,7 +20,7 @@ const member = (n: number, domainId: string, extra: Partial<AccessMember> = {}):
   email: `ada${n}@example.edu`,
   photoUrl: null,
   isLabMember: true,
-  isAlumni: false,
+  isAlum: false,
   access: "none",
   envAdmin: false,
   coreTitles: [],
@@ -31,7 +31,7 @@ const member = (n: number, domainId: string, extra: Partial<AccessMember> = {}):
 
 // 60 web members (one an alum), 30 ios members
 const members = [
-  ...Array.from({ length: 60 }, (_, i) => member(i, "d-web", i === 59 ? { isAlumni: true } : {})),
+  ...Array.from({ length: 60 }, (_, i) => member(i, "d-web", i === 59 ? { isAlum: true } : {})),
   ...Array.from({ length: 30 }, (_, i) => member(100 + i, "d-ios")),
 ];
 const data = { members, domains, term: "26F", viewerIsAdmin: false };

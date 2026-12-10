@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { pageCapabilities } from "~/drive/lib/item-access.server";
 import { canEditFile } from "~/lib/fileAccess.server";
@@ -139,7 +139,7 @@ async function inCoreRoot(target: MoveTarget, current: Drive): Promise<MoveTarge
 
 async function canEditDrive(userId: string, dest: Drive, request?: Request): Promise<boolean> {
   if (dest.workspaceType === "Member") return dest.workspaceId === userId;
-  if (dest.workspaceType === "Lab") return isLabMemberOrAlum(userId, request);
+  if (dest.workspaceType === "Lab") return isLabMember(userId, request);
   if (dest.workspaceType === "Core") return isCore(userId, request);
   if (dest.workspaceType === "EducationOffering") {
     if ((await offeringSpaceState(userId, dest.workspaceId!, request)).archived && !(await isCore(userId, request))) return false;
@@ -1005,7 +1005,7 @@ export async function createItem(
   );
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
-  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).isAlumni) {
+  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).hasAlumniView) {
     return fail(403, "Alumni can't add to the lab Drive");
   }
 
@@ -1069,7 +1069,7 @@ async function prepareFileDestination(
   if (!resolved.ok) return resolved;
   const { dest, chain } = resolved;
 
-  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).isAlumni) {
+  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).hasAlumniView) {
     return fail(403, "Forbidden");
   }
   if (!(await canEditDrive(userId, dest, request))) return fail(403, "Forbidden");
@@ -1149,7 +1149,7 @@ async function resolveCopyDestination(
   if (!dest || !validDriveShape(dest)) return fail(400, GROUP_ROOT_ERROR);
   if (target.drive && !sameDrive(target.drive, dest)) return fail(400, "That folder isn't in that drive");
   if (dest.workspaceType === "Member" && dest.workspaceId !== userId) return fail(403, "You can't add to that drive");
-  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).isAlumni) return fail(403, "Alumni can't add to the lab Drive");
+  if (dest.workspaceType === "Lab" && (await getUserRoles(userId, request)).hasAlumniView) return fail(403, "Alumni can't add to the lab Drive");
   if (folder) {
     if (folder.kind !== "Folder") return fail(400, "Pages can only nest inside a folder");
     const depth = chainDepth(chain);

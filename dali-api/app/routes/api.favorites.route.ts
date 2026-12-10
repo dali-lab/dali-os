@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.favorites.route";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import {
@@ -41,7 +41,7 @@ function isSafePath(href: string): boolean {
 // on dozens of routes, so it asks here rather than every one of those loaders
 // carrying the answer.
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const href = new URL(request.url).searchParams.get("href");
   const userId = gate.auth.user.sub;
@@ -73,7 +73,7 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
 
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
 
   let body: unknown;

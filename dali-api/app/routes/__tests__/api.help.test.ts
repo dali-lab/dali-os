@@ -37,7 +37,7 @@ const drive = {
 beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+  h.getUserRoles.mockResolvedValue({ isLabMember: true });
 });
 
 describe("GET /api/help/pages", () => {

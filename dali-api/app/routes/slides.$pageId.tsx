@@ -45,13 +45,13 @@ export const handle = {
   },
 };
 
-async function requireMember(request: Request) {
+async function requireLabMemberUser(request: Request) {
   const { auth } = await requireLabViewer(request);
   return auth.user;
 }
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const user = await requireMember(request);
+  const user = await requireLabMemberUser(request);
   const userId = user.sub;
   const page = await prisma.page.findUnique({ where: { id: params.pageId }, select: { kind: true } });
   // A page of another kind reached via this URL opens on its own surface.

@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
 import { setPagePinned } from "~/drive/lib/page-pin.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/mcp/tools/access";
 import { requireForAction } from "~/mcp/registry";
@@ -188,7 +188,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       throw new ManagePageError("Document not found", 404);
     }
     if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
-      if (!(await isLabMemberOrAlum(callerId))) throw new ManagePageError("Forbidden", 403);
+      if (!(await isLabMember(callerId))) throw new ManagePageError("Forbidden", 403);
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
     }

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/fileAccess.server", () => ({ canViewFile: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(), getDownloadUrl: vi.fn() }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { getDownloadUrl, isS3Configured } from "~/lib/s3.server";
@@ -29,7 +29,7 @@ const get = (query = "?fileId=f1") =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(isS3Configured).mockReturnValue(true);
   vi.mocked(canViewFile).mockResolvedValue(true);
   vi.mocked(getDownloadUrl).mockResolvedValue("https://signed.example/f1");
@@ -79,7 +79,7 @@ describe("GET /api/drive/preview", () => {
 
   it("passes the auth failure through", async () => {
     const denied = new Response("no", { status: 401 });
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: denied } as never);
     expect(await get()).toBe(denied);
   });
 });

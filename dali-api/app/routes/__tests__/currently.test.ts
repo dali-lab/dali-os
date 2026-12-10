@@ -11,7 +11,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
@@ -34,7 +34,7 @@ vi.mock("~/blog/lib/blog-post.server", () => ({ BLOG_LISTING_ORDER: [{ published
 vi.mock("~/community/lib/gallery.server", () => ({ loadGalleryHighlights: vi.fn() }));
 vi.mock("~/projects/lib/showcase-view.server", () => ({ listShowcaseCards: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
 import { loadGalleryHighlights } from "~/community/lib/gallery.server";
 import { listShowcaseCards } from "~/projects/lib/showcase-view.server";
@@ -52,8 +52,8 @@ const TILE = { id: "g1", imageUrl: "https://img/thumb" };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false, isCore: false } as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false, isCore: false } as never);
   vi.mocked(currentTerm).mockResolvedValue({
     id: "t1",
     code: "26F",
@@ -173,7 +173,7 @@ describe("Currently at DALI loader", () => {
 
   it("looks up the portal check, roles and term at the same time", async () => {
     let releasePortal!: (v: null) => void;
-    vi.mocked(redirectNonMemberToPortal).mockReturnValue(
+    vi.mocked(redirectToPortalUnlessLabMember).mockReturnValue(
       new Promise((resolve) => (releasePortal = resolve)) as never,
     );
     const pending = run();
@@ -202,13 +202,13 @@ describe("Currently at DALI loader", () => {
 
   it("sends a non-member to the portal", async () => {
     const portal = new Response(null, { status: 302, headers: { Location: "/portal" } });
-    vi.mocked(redirectNonMemberToPortal).mockResolvedValue(portal as never);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(portal as never);
     const res = await run();
     expect(res).toBe(portal);
   });
 
   it("gives an alumni viewer showcase cards instead of internal projects", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true, isCore: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true, isCore: false } as never);
     const card = { id: "p1", name: "Beacon", tagline: "A thing", year: 2026, partners: [], coverUrl: null };
     vi.mocked(listShowcaseCards).mockResolvedValue([card] as never);
     const data = await run();

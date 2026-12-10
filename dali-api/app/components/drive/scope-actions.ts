@@ -26,8 +26,8 @@ export function scopeKindOf(id: string): ScopeKind {
   return "project";
 }
 
-export function isReadOnlyForAlumni(isAlumni: boolean, scopeId: string): boolean {
-  return isAlumni && (scopeKindOf(scopeId) === "lab" || scopeKindOf(scopeId) === "core");
+export function isReadOnlyForAlumni(hasAlumniView: boolean, scopeId: string): boolean {
+  return hasAlumniView && (scopeKindOf(scopeId) === "lab" || scopeKindOf(scopeId) === "core");
 }
 
 // A scope's workspace + drive-root parent for a cross-drive move.

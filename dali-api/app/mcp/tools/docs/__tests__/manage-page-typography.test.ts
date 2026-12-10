@@ -36,7 +36,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
 }));
 

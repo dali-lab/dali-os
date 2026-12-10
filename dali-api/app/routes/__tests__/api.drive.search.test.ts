@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn(), PAGE_ACCESS_SELECT: { id: true } }));
 vi.mock("~/lib/doc-search.server", () => ({ searchPageContent: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
 vi.mock("~/drive/lib/drive-search.server", () => ({ searchDriveTitles: vi.fn(), driveScopeIdsFor: vi.fn() }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { searchPageContent } from "~/lib/doc-search.server";
@@ -24,7 +24,7 @@ const hit = (pageId: string) => ({ pageId, title: pageId, iconEmoji: null, kind:
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: false, termId: "t1" } as never);
   vi.mocked(searchPageContent).mockResolvedValue([hit("a"), hit("b")]);
   vi.mocked(searchDriveTitles).mockResolvedValue([]);
@@ -92,7 +92,7 @@ describe("GET /api/drive/search", () => {
 
   it("passes the auth failure through", async () => {
     const denied = new Response("no", { status: 401 });
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: denied } as never);
     expect(await get()).toBe(denied);
   });
 });

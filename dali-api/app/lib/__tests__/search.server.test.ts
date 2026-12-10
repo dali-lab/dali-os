@@ -38,14 +38,14 @@ const mockPrisma = prisma as unknown as Record<
 
 // Plain lab member — no elevated flags, so only the ungated categories run.
 const MEMBER: UserRoles = {
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,
@@ -76,7 +76,7 @@ describe("runSearch gating", () => {
   it("returns nothing for a non-member session without querying", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMemberOrAlum: false },
+      roles: { ...MEMBER, isLabMember: false },
       q: "query",
     });
     expect(results).toEqual([]);
@@ -125,7 +125,7 @@ describe("runSearchWithOverflow", () => {
   });
 
   it("returns nothing for a non-member", async () => {
-    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "atlas" })).toEqual({
+    expect(await runSearchWithOverflow({ userId: "u1", roles: { ...MEMBER, isLabMember: false }, q: "atlas" })).toEqual({
       results: [],
       categoriesWithMore: [],
     });
@@ -247,7 +247,7 @@ describe("runCategorySearch", () => {
   it("returns nothing for a non-member", async () => {
     const rows = await runCategorySearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMemberOrAlum: false },
+      roles: { ...MEMBER, isLabMember: false },
       q: "ada",
       category: "person",
       skip: 0,
@@ -641,7 +641,7 @@ describe("runSearch — non-members", () => {
   it("does not run for a non-member session", async () => {
     const results = await runSearch({
       userId: "u1",
-      roles: { ...MEMBER, isLabMemberOrAlum: false },
+      roles: { ...MEMBER, isLabMember: false },
       q: "calendar",
     });
     expect(results).toEqual([]);
@@ -738,7 +738,7 @@ describe("runSearch — developer docs", () => {
   });
 
   it("returns nothing to a viewer without developer access", async () => {
-    expect(await dev("webhooks", { ...MEMBER, isLabMemberOrAlum: false, isCore: true })).toEqual([]);
+    expect(await dev("webhooks", { ...MEMBER, isLabMember: false, isCore: true })).toEqual([]);
   });
 });
 
@@ -804,7 +804,7 @@ describe("Resources categories", () => {
   });
 
   it("returns nothing for a non-member session", async () => {
-    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isLabMemberOrAlum: false }, q: "design" });
+    const results = await runSearch({ userId: "u1", roles: { ...MEMBER, isLabMember: false }, q: "design" });
     expect(results).toEqual([]);
     expect(searchResourcesPages).not.toHaveBeenCalled();
   });

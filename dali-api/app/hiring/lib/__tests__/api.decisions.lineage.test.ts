@@ -9,16 +9,17 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  hasLabMemberRecord: vi.fn(async () => true),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/gmail");
@@ -27,7 +28,7 @@ import { prisma } from "~/lib/db.server";
 import {
   requireAuth,
   requireCoreOrDomainLead,
-  requireMemberSession,
+  requireLabMemberSession,
 } from "~/lib/auth";
 import { isCore, isDomainLead, hasCycleAccess } from "~/lib/roles";
 import { sendEmail } from "~/lib/gmail";
@@ -82,7 +83,7 @@ beforeEach(() => {
     },
   };
   vi.mocked(requireCoreOrDomainLead).mockResolvedValue(okGate as any);
-  vi.mocked(requireMemberSession).mockResolvedValue(okGate as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue(okGate as any);
   mockPrisma.dALIMember.findUnique.mockResolvedValue({ id: MEMBER_ID, userId: USER_ID });
 });
 

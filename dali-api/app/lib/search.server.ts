@@ -105,7 +105,7 @@ function searchSources(opts: SearchOpts, q: string): SearchSource[] {
 function normalizedQuery(opts: SearchOpts): string | null {
   const q = opts.q.trim();
   if (q.length < MIN_QUERY_LENGTH) return null;
-  if (!opts.roles.isLabMemberOrAlum) return null;
+  if (!opts.roles.isLabMember) return null;
   return q;
 }
 

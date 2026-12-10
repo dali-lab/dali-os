@@ -11,7 +11,7 @@ import { findRegistryTool } from "~/mcp/registry";
 
 const request = new Request("http://x/mcp");
 const ctx = { user: { id: "u1" }, request } as Parameters<typeof runReadHelp>[0];
-const ROLES = { isLabMemberOrAlum: true };
+const ROLES = { isLabMember: true };
 const ARTICLE = {
   slug: "rooms",
   title: "Booking rooms",
@@ -66,7 +66,7 @@ describe("read_help", () => {
 
   it("hides docs pages from people outside the lab and reports unknown ones as missing", async () => {
     await expect(runReadHelp(ctx, { slug: "docs/nope" })).rejects.toBeInstanceOf(McpNotFoundError);
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isCore: true });
+    h.getUserRoles.mockResolvedValue({ isLabMember: false, isCore: true });
     await expect(runReadHelp(ctx, { slug: "docs/building/overview" })).rejects.toBeInstanceOf(McpNotFoundError);
   });
 

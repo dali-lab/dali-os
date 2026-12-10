@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: () => new Response("forbidden", { status: 403 }),
 }));
 vi.mock("~/lib/cors", () => ({

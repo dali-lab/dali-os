@@ -1,4 +1,4 @@
-import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { spaceDefaultAccess, type GeneralAccess } from "~/lib/general-access";
 import { itemCapabilities } from "~/lib/item-capabilities";
@@ -41,21 +41,21 @@ async function placeAccess(userSub: string, file: FileAccessShape, request?: Req
     const caps = itemCapabilities({
       access,
       workspaceType: isCoreFile ? "Core" : isLab ? "Lab" : "Project",
-      isAlumni: (isLab || isCoreFile) && access.canEdit ? (await getUserRoles(userSub, request)).isAlumni : false,
+      hasAlumniView: (isLab || isCoreFile) && access.canEdit ? (await getUserRoles(userSub, request)).hasAlumniView : false,
       canManageSharing: false,
     });
     return { view: caps.view, edit: caps.edit && !readOnly, limited: access.limited === true, folderGeneral: access.generalAccess, readOnly };
   }
   if (core) return { view: true, edit: !readOnly, limited: false, readOnly };
   if (file.workspaceType === "Core") return { view: false, edit: false, limited: false };
-  const labView = await isLabMemberOrAlum(userSub, request);
+  const labView = await isLabMember(userSub, request);
   if (file.projectId && project) {
     const view = labView || (project.archived && project.pastReader);
     const edit = !project.archived && !project.earlierOnly && (await isProjectMember(userSub, file.projectId));
     return { view, edit, limited: false, readOnly };
   }
   if (file.workspaceType === "Lab") {
-    const edit = labView && !(await getUserRoles(userSub, request)).isAlumni;
+    const edit = labView && !(await getUserRoles(userSub, request)).hasAlumniView;
     return { view: labView, edit, limited: false };
   }
   return { view: labView || (offering?.archived === true && offering.pastReader), edit: false, limited: false, readOnly };
@@ -95,7 +95,7 @@ export async function fileGrantLevel(
       : { linkAccess: own as GeneralAccess["linkAccess"], linkPermission: (file.linkPermission as SharePermission | null | undefined) ?? "View" };
   const linkPermission = effective.linkPermission;
   const linked =
-    effective.linkAccess === "LabMembers" ? await isLabMemberOrAlum(userSub, request) : effective.linkAccess === "SignedIn";
+    effective.linkAccess === "LabMembers" ? await isLabMember(userSub, request) : effective.linkAccess === "SignedIn";
   if (linked && (!level || PERMISSION_RANK[linkPermission] > PERMISSION_RANK[level])) {
     level = linkPermission;
   }

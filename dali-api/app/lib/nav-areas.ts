@@ -82,7 +82,7 @@ export type RoleFlags = {
   hasActiveHiringAccess: boolean;
   isLabMentor: boolean;
   isInstructor: boolean;
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   /** In the incoming hire cohort (their first term). Optional: only the shell resolves it. */
   isNewMember?: boolean;
 };
@@ -210,7 +210,7 @@ export const NAV_AREAS: NavArea[] = [
         label: "CE credit",
         href: "/education/ce-credit",
         icon: BadgeCheck,
-        gate: (r) => !r.isCore && !r.isAdmin && !r.isAlumni,
+        gate: (r) => !r.isCore && !r.isAdmin && !r.hasAlumniView,
       },
       {
         label: "CE Compliance",
@@ -353,13 +353,13 @@ const EXPENSES_NAV_ITEM: SubTab = {
   label: "Expenses",
   href: "/expenses",
   icon: Receipt,
-  gate: (r) => !r.isAlumni,
+  gate: (r) => !r.hasAlumniView,
 };
 const PAPERWORK_NAV_ITEM: SubTab = {
   label: "Paperwork",
   href: "/paperwork",
   icon: FileText,
-  gate: (r) => !r.isAlumni,
+  gate: (r) => !r.hasAlumniView,
   claims: [EXPENSES_NAV_ITEM.href, REFER_NAV_ITEM.href],
 };
 
@@ -384,7 +384,7 @@ const REGROUPED_AREAS: NavArea[] = [
         label: "Mentorship",
         href: "/mentorship",
         icon: Heart,
-        gate: (r) => !r.isAlumni && (r.isLabMentor || r.isCore),
+        gate: (r) => !r.hasAlumniView && (r.isLabMentor || r.isCore),
       },
       // Lab-wide Attendance: every meeting/event you're invited to, with each
       // event's roster (invited-scoped, see app/routes/attendance.tsx).
@@ -392,7 +392,7 @@ const REGROUPED_AREAS: NavArea[] = [
         label: "Attendance",
         href: "/attendance",
         icon: ClipboardCheck,
-        gate: (r) => !r.isAlumni,
+        gate: (r) => !r.hasAlumniView,
       },
       EXPENSES_NAV_ITEM,
       REFER_NAV_ITEM,
@@ -442,7 +442,7 @@ const REGROUPED_AREAS: NavArea[] = [
         label: "CE credit",
         href: "/education/ce-credit",
         icon: BadgeCheck,
-        gate: (r) => !r.isCore && !r.isAdmin && !r.isAlumni,
+        gate: (r) => !r.isCore && !r.isAdmin && !r.hasAlumniView,
       },
       {
         label: "CE Compliance",
@@ -648,10 +648,10 @@ const RESOURCES_NAV_ITEM: SubTab = {
 
 /** The nav items pinned above the area dropdown, after Home / My Tasks / Calendar. */
 export function pinnedNavItems(
-  r: Pick<RoleFlags, "isAlumni" | "isNewMember"> = { isAlumni: false },
+  r: Pick<RoleFlags, "hasAlumniView" | "isNewMember"> = { hasAlumniView: false },
   flags: Partial<FeatureFlagMap> = {},
 ): SubTab[] {
-  if (r.isAlumni) return [];
+  if (r.hasAlumniView) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
   const hub: SubTab[] = flags["resources"] ? [RESOURCES_NAV_ITEM] : [];
   return r.isNewMember && flags["onboarding-journeys"]
@@ -718,7 +718,7 @@ function ownedLen(pathname: string, t: SubTab): number {
 export function owningSubtab(
   path: string,
   flags: Partial<FeatureFlagMap> = {},
-  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+  r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): SubTab | undefined {
   const p = pathnameOf(path);
   return areasForViewer(r, flags)
@@ -729,7 +729,7 @@ export function owningSubtab(
 export function claimingSubtab(
   path: string,
   flags: Partial<FeatureFlagMap> = {},
-  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+  r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): SubTab | undefined {
   const p = pathnameOf(path);
   return areasForViewer(r, flags)
@@ -738,7 +738,7 @@ export function claimingSubtab(
 }
 
 export function areasForViewer(
-  r: Pick<RoleFlags, "isAlumni" | "isNewMember"> | undefined,
+  r: Pick<RoleFlags, "hasAlumniView" | "isNewMember"> | undefined,
   flags: Partial<FeatureFlagMap>,
 ): NavArea[] {
   // Pinned for them instead (pinnedNavItems), so no area may claim the path.
@@ -748,7 +748,7 @@ export function areasForViewer(
       subtabs: a.subtabs.filter((t) => t.href !== ONBOARDING_NAV_ITEM.href),
     }));
   }
-  if (!r?.isAlumni) return areasFor(flags);
+  if (!r?.hasAlumniView) return areasFor(flags);
   if (flags["refer-a-partner"]) return ALUMNI_AREAS;
   return ALUMNI_AREAS.map((a) => ({
     ...a,
@@ -816,7 +816,7 @@ function queryHrefMatchLen(url: string, href: string): number {
 export function areaForPath(
   path: string,
   flags: Partial<FeatureFlagMap> = {},
-  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+  r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): NavArea | undefined {
   const p = pathnameOf(path);
   const areas = areasForViewer(r, flags);
@@ -919,7 +919,7 @@ export function isPinnedActive(
   path: string,
   href: string,
   flags: Partial<FeatureFlagMap> = {},
-  r?: Pick<RoleFlags, "isAlumni" | "isNewMember">,
+  r?: Pick<RoleFlags, "hasAlumniView" | "isNewMember">,
 ): boolean {
   const p = pathnameOf(path);
   if (p !== href && !p.startsWith(href + "/")) return false;

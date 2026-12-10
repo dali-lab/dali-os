@@ -1,7 +1,7 @@
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
 import { logMcpToolCall, type McpToolOrigin, type ToolPrincipal } from "./audit.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
-import { runAsMemberOnly } from "~/lib/member-only.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { getUserRoles } from "~/lib/roles";
 import { audienceAllows, keyAllowsTool } from "./tool-policy";
 import {
@@ -33,7 +33,7 @@ const principalAllows = (name: string, principal: ToolPrincipal): boolean =>
   principal.kind !== "apiKey" || keyAllowsTool(name, principal.servicePolicy);
 
 const asPrincipal = <T>(principal: ToolPrincipal, fn: () => Promise<T>): Promise<T> =>
-  principal.kind === "apiKey" ? runAsMemberOnly(fn) : fn();
+  principal.kind === "apiKey" ? runWithoutElevatedRoles(fn) : fn();
 
 export const visibleToolDefs = (caller: ToolCaller): Promise<McpToolDef[]> =>
   asPrincipal(caller.principal, () => computeVisibleToolDefs(caller));

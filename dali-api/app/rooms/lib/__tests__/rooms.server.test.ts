@@ -17,11 +17,11 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
   emitMany: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
-import { currentTerm, isCore, isLabMember } from "~/lib/roles";
+import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
 import { APPLICATION_TZ, getZonedParts, zonedWallTimeUtc } from "~/lib/timezone";
 import {
   assertMeetingRoomsFree,
@@ -115,7 +115,7 @@ function booking(over: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(isCurrentMember).mockResolvedValue(true);
   m.roomBooking.findMany.mockResolvedValue([]);
   m.scheduledMeeting.findMany.mockResolvedValue([]);
   m.room.findUnique.mockResolvedValue({ archivedAt: null });
@@ -256,18 +256,18 @@ describe("createRoomBooking", () => {
   });
 
   it("refuses an alum", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     const res = await createRoomBooking(base());
     expect(res).toEqual({ ok: false, error: "Only current lab members can book rooms", status: 403 });
-    expect(isLabMember).toHaveBeenCalledWith("u1");
+    expect(isCurrentMember).toHaveBeenCalledWith("u1");
     expect(m.roomBooking.create).not.toHaveBeenCalled();
   });
 
   it("doesn't check membership for an interview booking", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     const res = await createRoomBooking({ ...base(), source: "Interview" });
     expect(res.ok).toBe(true);
-    expect(isLabMember).not.toHaveBeenCalled();
+    expect(isCurrentMember).not.toHaveBeenCalled();
   });
 
   it("rejects end at or before start", async () => {
@@ -848,19 +848,19 @@ describe("assertMeetingRoomsFree", () => {
   });
 
   it("refuses an alum adding a room", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     expect(await assertMeetingRoomsFree(meetingInput())).toEqual({
       ok: false,
       error: "Only current lab members can book rooms",
       status: 403,
     });
-    expect(isLabMember).toHaveBeenCalledWith("u1");
+    expect(isCurrentMember).toHaveBeenCalledWith("u1");
   });
 
   it("lets an alum retime a meeting without adding rooms", async () => {
-    vi.mocked(isLabMember).mockResolvedValue(false);
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
     expect(await assertMeetingRoomsFree({ ...meetingInput(), meetingId: "m1", newRoomIds: [] })).toEqual({ ok: true, value: null });
-    expect(isLabMember).not.toHaveBeenCalled();
+    expect(isCurrentMember).not.toHaveBeenCalled();
   });
 
   it("409s when a meeting occurrence collides with a booking, naming the room", async () => {

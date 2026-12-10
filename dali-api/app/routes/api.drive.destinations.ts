@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.drive.destinations";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { loadDriveScopes } from "~/drive/lib/drive-scopes.server";
@@ -27,7 +27,7 @@ import { applyMoveConstraint, buildPickerRows, keepWritable, searchRows } from "
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
   const core = await isCore(userId, request);

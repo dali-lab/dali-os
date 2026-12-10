@@ -21,7 +21,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isCore: vi.fn(),
 }));
 
@@ -33,7 +33,7 @@ vi.mock("~/drive/lib/file-lifecycle.server", () => ({
   createFileWithVersion: vi.fn(),
 }));
 
-import { isLabMemberOrAlum, isCore } from "~/lib/roles";
+import { isLabMember, isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
@@ -74,7 +74,7 @@ describe("upload_drive_file", () => {
   });
 
   it("rejects Lab scope when caller is not a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
     await expect(
       runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab" }),
@@ -82,7 +82,7 @@ describe("upload_drive_file", () => {
   });
 
   it("creates a Lab-scope file for a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     const out = await runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab" });
     expect(out).toEqual({ id: "file1" });
     expect(createFileWithVersion).toHaveBeenCalledWith({
@@ -99,10 +99,10 @@ describe("upload_drive_file", () => {
   });
 
   it("creates a Member-scope file for any authenticated caller", async () => {
-    // No isLabMemberOrAlum call needed for Member scope
+    // No isLabMember call needed for Member scope
     const out = await runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Member" });
     expect(out).toEqual({ id: "file1" });
-    expect(isLabMemberOrAlum).not.toHaveBeenCalled();
+    expect(isLabMember).not.toHaveBeenCalled();
     expect(createFileWithVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         file: expect.objectContaining({ workspaceType: "Member", workspaceId: "u1" }),
@@ -111,7 +111,7 @@ describe("upload_drive_file", () => {
   });
 
   it("rejects folder placement when caller lacks edit access to folder", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: false, canEdit: false } as never);
     await expect(
       runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab", folderPageId: "folder1" }),
@@ -119,7 +119,7 @@ describe("upload_drive_file", () => {
   });
 
   it("allows Lab file with valid folder placement", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canComment: true, canEdit: true } as never);
     vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Lab" } as never);
     const out = await runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab", folderPageId: "folder1" });
@@ -152,7 +152,7 @@ describe("upload_drive_file", () => {
 
     it("refuses a Lab upload into a Core folder and a Core upload into a Lab folder", async () => {
       vi.mocked(isCore).mockResolvedValue(true);
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(true);
       await expect(runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Lab", folderPageId: "hiring" })).rejects.toMatchObject({ status: 400 });
       vi.mocked(prisma.page.findUnique).mockResolvedValue({ workspaceType: "Lab" } as never);
       await expect(runUploadDriveFile("u1", { ...BASE_INPUT, scope: "Core", folderPageId: "lab-folder" })).rejects.toMatchObject({ status: 400 });

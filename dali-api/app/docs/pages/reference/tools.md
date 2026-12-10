@@ -2960,7 +2960,7 @@ Configure feature flag targeting (gradual rollout); read flags with list_feature
 | `everyone` | boolean | No | set_config: when enabled, turn the flag on for all users. |
 | `key` | string | No | set_config: the flag's registry key (e.g. "desktop-app"). |
 | `note` | string | No | set_config: optional operator note (empty string clears it). |
-| `roles` | enum[] | No | set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, isAlumni. One of `"isCore"`, `"isAdmin"`, `"isDomainLead"`, `"isInstructor"`, `"isInterviewer"`, `"isStaff"`, `"isAlumni"`. |
+| `roles` | enum[] | No | set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, hasAlumniView. One of `"isCore"`, `"isAdmin"`, `"isDomainLead"`, `"isInstructor"`, `"isInterviewer"`, `"isStaff"`, `"hasAlumniView"`. |
 | `userIds` | string[] | No | set_config: explicit User.id allowlist. |
 | `variant` | string | No | set_config: for multi-value flags (e.g. "home-surface"), which option targeted users get. Use list_feature_flags to see each flag's options. |
 

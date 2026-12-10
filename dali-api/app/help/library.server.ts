@@ -56,14 +56,14 @@ export async function visibleHelpArticles(
   viewer: HelpViewer,
   articles: HelpArticleDoc[] = helpArticles(),
 ): Promise<HelpArticleDoc[]> {
-  if (!viewer.roles.isLabMemberOrAlum && !viewer.roles.isCore) return [];
+  if (!viewer.roles.isLabMember && !viewer.roles.isCore) return [];
   let mentor: Promise<boolean> | null = null;
   const flags = new Map<string, Promise<boolean>>();
   const inAudience = async (a: HelpArticleDoc) => {
     if (a.audience.length === 0) return true;
     for (const who of a.audience) {
       if (who === "member") {
-        if (!viewer.roles.isAlumni) return true;
+        if (!viewer.roles.hasAlumniView) return true;
       } else if (who === "mentor") {
         mentor ??= isLabMentor(viewer.userId, undefined, viewer.request);
         if (await mentor) return true;

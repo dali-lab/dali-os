@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { isAdmin, isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isAdmin, isCore, isLabMember } from "~/lib/roles";
 import type { VisibilityRule } from "../types";
 
 export const MEMBERS_VISIBILITY = {
@@ -8,7 +8,7 @@ export const MEMBERS_VISIBILITY = {
     event.entityId === viewer.userId || (await isCore(viewer.userId, request)),
   "members-lab-or-subject": async (event, viewer, request) => {
     if (event.entityId === viewer.userId) return true;
-    if (await isLabMemberOrAlum(event.entityId, request)) return isLabMemberOrAlum(viewer.userId, request);
+    if (await isLabMember(event.entityId, request)) return isLabMember(viewer.userId, request);
     return isCore(viewer.userId, request);
   },
   "members-group": async (event, viewer) => {

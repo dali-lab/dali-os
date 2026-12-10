@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.drive.search";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 import { searchPageContent } from "~/lib/doc-search.server";
@@ -10,7 +10,7 @@ const MIN_QUERY = 2;
 const LIMIT = 30;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
   const q = (new URL(request.url).searchParams.get("q") ?? "").trim();

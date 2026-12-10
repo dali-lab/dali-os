@@ -2,7 +2,7 @@ import { redirect } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { requireAuth } from "~/lib/auth";
+import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
 import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isDomainLead, isAdmin } from "~/lib/roles";
@@ -56,10 +56,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   ]);
   if (!hiringLead && !domainLead && !admin) return redirect("/");
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) return redirectToLogin(request);
+  if (!(await hasLabMemberRecord(auth))) return redirectToLogin(request);
 
   const hiringAgreement = await prisma.signingDocument.findFirst({
     where: { id: params.id, gateScope: "HiringCycle" },

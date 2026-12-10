@@ -5,7 +5,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/auth", () => ({
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   requireProjectEditAccess: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -20,7 +20,7 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 vi.mock("~/projects/lib/board-access.server", () => ({ canReadBoardProject: vi.fn() }));
 
 import { canReadBoardProject } from "~/projects/lib/board-access.server";
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { notifyTaskComment } from "~/projects/lib/task-notifications.server";
 import { loader, action } from "~/projects/routes/api.tasks.$id.comments";
@@ -55,7 +55,7 @@ function post(body: unknown) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(canReadBoardProject).mockResolvedValue(true);
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: CALLER } },
   } as any);

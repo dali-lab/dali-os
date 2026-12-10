@@ -165,7 +165,7 @@ const NO_ROLES: CommandPaletteRoles = {
   hasActiveHiringAccess: false,
   isLabMentor: false,
   isInstructor: false,
-  isAlumni: false,
+  hasAlumniView: false,
 };
 
 async function fetchPaletteResults(q: string): Promise<SearchResult[] | null> {
@@ -279,7 +279,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
     const nav: PaletteItem[] = [
       navItem(home.label, home.href, home.icon),
       navItem("My Tasks", "/notifications", ListTodo),
-      ...(roles.isAlumni
+      ...(roles.hasAlumniView
         ? []
         : [navItem("Calendar", "/calendar", Calendar), navItem("Email", "/email", Mail)]),
       // The pinned tail (Drive) sits outside every area, so it reaches the
@@ -319,7 +319,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         icon: Compass,
         action: { kind: "run", run: () => window.dispatchEvent(new Event("dali:start-tour")) },
       },
-      ...(!roles.isAlumni
+      ...(!roles.hasAlumniView
         ? [
             {
               id: "cmd-new-task",
@@ -331,7 +331,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             } satisfies PaletteItem,
           ]
         : []),
-      ...(flags.expenses && !roles.isAlumni
+      ...(flags.expenses && !roles.hasAlumniView
         ? [
             {
               id: "cmd-add-receipt",
@@ -343,7 +343,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             } satisfies PaletteItem,
           ]
         : []),
-      ...(flags.paperwork && flags["refer-a-partner"] && !roles.isAlumni
+      ...(flags.paperwork && flags["refer-a-partner"] && !roles.hasAlumniView
         ? [
             {
               id: "cmd-refer-partner",

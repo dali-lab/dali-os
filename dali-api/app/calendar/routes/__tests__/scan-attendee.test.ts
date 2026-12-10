@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/db.server", () => ({
@@ -28,7 +28,7 @@ vi.mock("~/wallet/lib/wallet-token.server", () => ({
   classifyWalletScanFailure: vi.fn(() => "signature-mismatch"),
 }));
 
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
@@ -241,7 +241,7 @@ describe("scan-attendee action", () => {
       ok: true,
       user: { sub: "a1", type: "dartmouth" },
     } as never);
-    vi.mocked(isNonMember).mockResolvedValueOnce(true);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
     const res = await callAction();
     expect(res.status).toBe(403);
   });

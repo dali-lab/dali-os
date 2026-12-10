@@ -3,7 +3,7 @@
 import { Link } from "react-router";
 import { Check } from "lucide-react";
 import type { Route } from "./+types/refer.done";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { requireReferralsEnabled } from "~/partners/lib/referrals.server";
 
@@ -14,7 +14,7 @@ export const meta: Route.MetaFunction = () => [
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const redirectResp = await redirectNonMemberToPortal(auth, request);
+  const redirectResp = await redirectToPortalUnlessLabMember(auth, request);
   if (redirectResp) return redirectResp;
   await requireReferralsEnabled(auth.user.sub, request);
   return {};

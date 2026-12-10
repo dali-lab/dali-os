@@ -1,7 +1,7 @@
 import { Link, useLoaderData } from "react-router";
 import { Building2, ExternalLink } from "lucide-react";
 import type { Route } from "./+types/projects.$id.showcase";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { getShowcaseView } from "~/projects/lib/showcase-view.server";
@@ -26,7 +26,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const showcase = await getShowcaseView(params.id);
@@ -34,7 +34,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // Alumni are routed here *from* the internal views, so offering links back
   // into them would just bounce; members get the full switch.
   const roles = await getUserRoles(auth.user.sub, request);
-  return { showcase, canSwitchViews: !roles.isAlumni };
+  return { showcase, canSwitchViews: !roles.hasAlumniView };
 }
 
 export default function ProjectShowcase() {

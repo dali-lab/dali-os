@@ -19,7 +19,7 @@ const base: RailProps = {
   photoUrl: null,
   path: "/",
   navFlags: {},
-  isAlumni: false,
+  hasAlumniView: false,
   home: HOME_NAV_ITEM,
   pinned: pinnedNavItems(),
   tabClickProps: () => ({ onClick: vi.fn() }),
@@ -117,8 +117,8 @@ describe("Rail", () => {
   it("hides Calendar, Email and Drive for alumni and sends Home to /", async () => {
     const tabClickProps = vi.fn(() => ({ onClick: vi.fn() }));
     await mount({
-      isAlumni: true,
-      pinned: pinnedNavItems({ isAlumni: true }),
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
       path: "/community",
       tabClickProps,
     });
@@ -131,8 +131,8 @@ describe("Rail", () => {
   it("renders a lone area as a small section label, not a tab-like row", async () => {
     const lab = { ...area("projects"), label: "Lab" };
     await mount({
-      isAlumni: true,
-      pinned: pinnedNavItems({ isAlumni: true }),
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
       areas: [lab],
       activeArea: lab,
       activeSubtabs: [{ label: "Projects", href: "/projects", icon: Settings }],
@@ -461,8 +461,8 @@ describe("Rail Pixel lab link", () => {
     };
     window.addEventListener("dali:pixel-transition", take);
     await mount({
-      isAlumni: true,
-      pinned: pinnedNavItems({ isAlumni: true }),
+      hasAlumniView: true,
+      pinned: pinnedNavItems({ hasAlumniView: true }),
       areas: [lab],
       activeArea: lab,
       activeSubtabs: tabs,

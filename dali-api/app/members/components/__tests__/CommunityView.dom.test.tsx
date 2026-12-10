@@ -94,7 +94,7 @@ const baseData = () => ({
   viewer: {
     id: "me",
     name: "Me",
-    isAlumni: true,
+    isAlum: true,
     canHost: true,
     hasLocation: true,
     classYear: 2020,
@@ -449,7 +449,7 @@ describe("hosting", () => {
   });
 
   it("offers Host an event only to people who can host", async () => {
-    await mount({ viewer: { ...baseData().viewer, isAlumni: false, canHost: false } });
+    await mount({ viewer: { ...baseData().viewer, isAlum: false, canHost: false } });
     await click(radio("Events"));
     expect(button(/Host an event/)).toBeUndefined();
     expect(button(/I'm open to/)).toBeUndefined();
@@ -563,7 +563,7 @@ describe("I'm open to", () => {
   });
 
   it("is not on the map for students", async () => {
-    await mount({ viewer: { ...baseData().viewer, isAlumni: false, canHost: false } });
+    await mount({ viewer: { ...baseData().viewer, isAlum: false, canHost: false } });
     expect(pill()).toBeUndefined();
   });
 

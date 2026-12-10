@@ -7,13 +7,13 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { action } from "~/hiring/routes/api.interviews.$id.complete";
@@ -40,7 +40,7 @@ const interview = (status = "Scheduled") => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "ada" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "ada" } } } as any);
   vi.mocked(requireApiSignedOrForbidden).mockResolvedValue(null as any);
   vi.mocked(isCore).mockResolvedValue(true);
   db.interviewAssignment = { findFirst: vi.fn().mockResolvedValue({ id: "asg1" }) };
@@ -53,7 +53,7 @@ beforeEach(() => {
 
 describe("access", () => {
   it("returns the member-gate failure", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response("no", { status: 403 }) } as any);
 
     expect((await call("POST", { recommendation: "Hire" })).status).toBe(403);
     expect(db.interviewAssignment.findFirst).not.toHaveBeenCalled();

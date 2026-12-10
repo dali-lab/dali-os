@@ -100,8 +100,8 @@ const post = (fields: Record<string, string>) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+  vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
   vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null, pending: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
@@ -117,7 +117,7 @@ describe("loader", () => {
   });
 
   it("redirects anyone who is not an alumnus", async () => {
-    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: false } as never);
     const res = (await runLoader()) as Response;
     expect(res.headers.get("Location")).toBe("/");
     expect(loadOnboarding).not.toHaveBeenCalled();
@@ -181,7 +181,7 @@ describe("action", () => {
     expect((await post({ intent: "finish" })).status).toBe(401);
 
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     expect((await post({ intent: "finish" })).status).toBe(403);
     expect(finishOnboarding).not.toHaveBeenCalled();
   });
@@ -396,7 +396,7 @@ describe("action", () => {
   });
 
   it("keeps set-role away from anyone who is not an alumnus", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     expect((await post({ intent: "set-role", projectId: "p1", domainId: "d1" })).status).toBe(403);
     expect(setLegacyRole).not.toHaveBeenCalled();
   });

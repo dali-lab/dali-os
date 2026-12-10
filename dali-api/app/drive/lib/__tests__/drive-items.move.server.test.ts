@@ -20,7 +20,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
@@ -68,7 +68,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isLabMember, getUserRoles } from "~/lib/roles";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { pageCapabilities } from "~/drive/lib/item-access.server";
@@ -160,13 +160,13 @@ beforeEach(() => {
   m.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(m));
   vi.mocked(emit).mockResolvedValue(undefined);
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(pageCapabilities).mockResolvedValue(ALL_CAPABILITIES);
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
   vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
   vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(canManageFormPlacement).mockResolvedValue(true);
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(loadAncestorChain).mockResolvedValue(destChain());
@@ -352,7 +352,7 @@ describe("moveItem: refusals keep their precedence", () => {
 
   it("answers 403 for a destination drive the actor can't edit", async () => {
     m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "proj" }));
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect(await move({ workspaceType: "Lab", parentPageId: null })).toEqual({
       ok: false,
       status: 403,
@@ -458,7 +458,7 @@ describe("moveItem: notebooks", () => {
   it("files into a notebook in another drive without asking about that drive, since the notebook checks the actor", async () => {
     m.page.findUnique.mockResolvedValue(sourcePage({ workspaceType: "Project", workspaceId: "p1" }));
     vi.mocked(isCore).mockResolvedValue(false);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     vi.mocked(loadAncestorChain).mockResolvedValue([ancestor("dest", null, { kind: "Notebook" })]);
 
     expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true, workspaceChanged: true });

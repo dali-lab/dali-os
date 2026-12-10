@@ -116,7 +116,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.dispatchTool.mockResolvedValue({ ok: true, payload: { id: "p1", title: "Launch plan", kind: "Document" } });
   h.visibleHelpArticles.mockResolvedValue([]);
-  h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+  h.getUserRoles.mockResolvedValue({ isLabMember: true });
 });
 
 describe("askToolDefs", () => {
@@ -168,7 +168,7 @@ describe("page context", () => {
   });
 
   it("puts the note in the system prompt of the request", async () => {
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+    h.getUserRoles.mockResolvedValue({ isLabMember: true });
     h.visibleHelpArticles.mockResolvedValue([{ slug: "rooms", title: "Rooms", summary: "Book rooms." }]);
     const fake = fakeProvider([{ blocks: [text("Yes.")], stop: "end_turn" }]);
     await runAsk({
@@ -214,13 +214,13 @@ describe("askSystemPrompt", () => {
 
 describe("runAsk help", () => {
   it("builds the prompt from the articles the caller can see", async () => {
-    h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isCore: true });
+    h.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: true });
     h.visibleHelpArticles.mockResolvedValue([{ slug: "running-staffing", title: "Running staffing", summary: "For Core." }]);
     const { calls } = await ask([{ blocks: [text("Hi.")], stop: "end_turn" }]);
     expect(h.getUserRoles).toHaveBeenCalledWith("u1", CALLER.request);
     expect(h.visibleHelpArticles).toHaveBeenCalledWith({
       userId: "u1",
-      roles: { isLabMemberOrAlum: true, isCore: true },
+      roles: { isLabMember: true, isCore: true },
       request: CALLER.request,
     });
     expect(calls[0].system).toContain("- running-staffing: Running staffing. For Core.");

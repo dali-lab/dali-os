@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: unknown, res: unknown) => res, handlePreflight: () => null }));
 vi.mock("~/drive/lib/drive-items.server", () => ({
   renameItem: vi.fn(),
@@ -8,7 +8,7 @@ vi.mock("~/drive/lib/drive-items.server", () => ({
   failureResponse: (f: { error: string; status: number }) => Response.json({ error: f.error }, { status: f.status }),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { renameItem, trashItem } from "~/drive/lib/drive-items.server";
 import { action } from "~/routes/api.drive.items";
 
@@ -24,7 +24,7 @@ const call = async (body: unknown, method = "POST") => {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(renameItem).mockResolvedValue({ ok: true, title: "Plans 2" });
   vi.mocked(trashItem).mockResolvedValue({ ok: true, alreadyInTrash: false, archivedDescendants: 2, archivedFiles: 1 });
 });
@@ -60,7 +60,7 @@ describe("POST /api/drive/items", () => {
     expect((await call({ action: "purge", item: { type: "page", id: "p1" } })).status).toBe(400);
     expect((await call({ action: "trash", item: { type: "agreement", id: "a1" } })).status).toBe(400);
     expect((await call({ action: "rename", item: { type: "page", id: "p1" }, title: "  " })).status).toBe(400);
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: Response.json({ error: "no" }, { status: 401 }) } as never);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: Response.json({ error: "no" }, { status: 401 }) } as never);
     expect((await call({ action: "trash", item: { type: "page", id: "p1" } })).status).toBe(401);
     expect(renameItem).not.toHaveBeenCalled();
     expect(trashItem).not.toHaveBeenCalled();

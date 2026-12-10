@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/roles")>()),
@@ -12,7 +12,7 @@ vi.mock("~/lib/roles", async (importOriginal) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { action, loader } from "~/routes/attendance";
 
@@ -114,7 +114,7 @@ describe("POST /attendance — set-absence-note", () => {
 
   it("rejects non-members outright", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "app-1", type: "dartmouth" } });
-    vi.mocked(isNonMember).mockResolvedValueOnce(true);
+    vi.mocked(isLabMemberSession).mockResolvedValueOnce(false);
 
     expect((await saveNote("Excused")).status).toBe(403);
   });

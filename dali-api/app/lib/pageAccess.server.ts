@@ -13,7 +13,7 @@
 // Archived pages are denied unless the caller passes `includeArchived`.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
 import { groupIdsForUser, permissionAtLeast } from "~/lib/page-sharing.server";
 import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
@@ -357,7 +357,7 @@ async function linkTier(
   };
   switch (layer.linkAccess as LinkAccess) {
     case "LabMembers":
-      return (await memo("lab", () => isLabMemberOrAlum(userSub, request))) ? tier : null;
+      return (await memo("lab", () => isLabMember(userSub, request))) ? tier : null;
     case "SignedIn":
       return tier;
     case "Partners":
@@ -503,7 +503,7 @@ async function computePageAccessCore(
       base = VIEW_COMMENT;
     } else if (page.partnerVisible && (await partnerHasProjectAccess(userSub, page.workspaceId))) {
       base = VIEW_COMMENT;
-    } else if (await isLabMemberOrAlum(userSub, request)) {
+    } else if (await isLabMember(userSub, request)) {
       base = VIEW_COMMENT;
     }
     return readOnlyIf(ended, finish(base));
@@ -518,7 +518,7 @@ async function computePageAccessCore(
       base = space.archived ? VIEW_COMMENT : FULL;
     } else if (space.archived && space.pastReader) {
       base = VIEW_COMMENT;
-    } else if (await isLabMemberOrAlum(userSub, request)) {
+    } else if (await isLabMember(userSub, request)) {
       base = VIEW_COMMENT;
     }
     return readOnlyIf(ended, finish(base));
