@@ -23,7 +23,7 @@ const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 }));
-const roles = vi.hoisted(() => ({ getUserRoles: vi.fn() }));
+const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn() }));
 const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
 
 vi.mock("~/lib/db.server", async () => {
@@ -43,10 +43,12 @@ import {
   addCollaborator,
   adoptLatestVersion,
   canCreateIn,
+  canDuplicateIn,
   completeSteps,
   createJourney,
   deleteJourney,
   discardDraft,
+  duplicateJourney,
   editDraft,
   isLastOwner,
   loadJourneyTabs,
@@ -84,6 +86,7 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
   db.onboardingJourneyProgress.deleteMany.mockResolvedValue({ count: 1 });
   db.onboardingJourneyProgress.createMany.mockResolvedValue({ count: 1 });
+  roles.isInstructor.mockResolvedValue(false);
   db.onboardingJourneyCollaborator.deleteMany.mockResolvedValue({ count: 1 });
   db.onboardingJourneyCollaborator.updateMany.mockResolvedValue({ count: 1 });
 });
@@ -139,6 +142,16 @@ describe("creating and saving", () => {
     const data = db.onboardingJourney.create.mock.calls[0][0].data;
     expect(data.collaborators).toEqual({ create: { userId: "lead", role: "Owner" } });
     expect(data.draft.modules[0].title).toBe("Welcome");
+  });
+
+  it("emits journey.created without a source", async () => {
+    db.onboardingJourney.create.mockResolvedValue({ id: "new" });
+    await createJourney(lead, "dom-1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, expect.objectContaining({
+      type: "journey.created",
+      entityId: "new",
+      data: { domainId: "dom-1" },
+    }));
   });
 
   it("saves only against the version it was based on", async () => {
@@ -432,6 +445,7 @@ describe("loadLearnerJourney versions and offering scoping", () => {
     const found = await loadLearnerJourney(member, "dom-1", "j1");
     expect(found?.journey.modules.map((m) => m.id)).toEqual(["old"]);
     expect(found?.updateAvailable).toBe(true);
+    expect(found?.isLive).toBe(true);
   });
 
   it("keeps serving the snapshot after an unpublish, with no update offered", async () => {
@@ -441,6 +455,7 @@ describe("loadLearnerJourney versions and offering scoping", () => {
     const found = await loadLearnerJourney(member, "dom-1", "j1");
     expect(found?.journey.title).toBe("Old");
     expect(found?.updateAvailable).toBe(false);
+    expect(found?.isLive).toBe(false);
   });
 
   it("hides an unpublished journey from learners who never started", async () => {
@@ -707,5 +722,111 @@ describe("events", () => {
       await removeCollaborator(member, "j1", "ghost");
       expect(emit).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("duplicating", () => {
+  const live = { title: "Miniseries 25F", description: "Live", recommended: true, modules: [mod("a")] };
+  const draft = { title: "Miniseries 25F", description: "Draft", recommended: true, modules: [mod("a"), mod("b")] };
+  const source = (extra: Record<string, unknown> = {}) => ({
+    domainId: "dom-1",
+    draft,
+    published: live,
+    publicizedAt: null,
+    offering: null,
+    collaborators: [{ userId: "owner", role: "Owner" }],
+    ...extra,
+  });
+
+  beforeEach(() => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source());
+    db.onboardingJourney.create.mockResolvedValue({ id: "copy" });
+    roles.isInstructor.mockResolvedValue(true);
+  });
+
+  it("lets Core, the domain's leads and instructors duplicate", async () => {
+    expect(await canDuplicateIn(core, "dom-9")).toBe(true);
+    expect(await canDuplicateIn(lead, "dom-1")).toBe(true);
+    expect(await canDuplicateIn(member, "dom-1")).toBe(true);
+    roles.isInstructor.mockResolvedValue(false);
+    expect(await canDuplicateIn(member, "dom-1")).toBe(false);
+    expect(await canDuplicateIn(lead, "dom-2")).toBe(false);
+  });
+
+  it("copies the live version into a new draft the viewer owns", async () => {
+    const request = new Request("http://x");
+    expect(await duplicateJourney(member, "src", request)).toEqual({ ok: true, id: "copy" });
+    expect(db.onboardingJourney.create).toHaveBeenCalledWith({
+      data: {
+        domainId: "dom-1",
+        draft: { title: "Miniseries 25F (copy)", description: "Live", modules: JSON.parse(JSON.stringify([mod("a")])) },
+        createdById: "me",
+        collaborators: { create: { userId: "me", role: "Owner" } },
+      },
+      select: { id: true },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "journey.created",
+      entityId: "copy",
+      actor: { kind: "member", userId: "me" },
+      data: { domainId: "dom-1", copiedFromId: "src" },
+      request,
+    });
+  });
+
+  it("copies the draft for someone who edits the original", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source({ collaborators: [{ userId: "me", role: "Editor" }] }));
+    await duplicateJourney(member, "src");
+    const copied = db.onboardingJourney.create.mock.calls[0][0].data.draft;
+    expect(copied.description).toBe("Draft");
+    expect(copied.modules.map((m: { id: string }) => m.id)).toEqual(["a", "b"]);
+  });
+
+  it("names an untitled journey and never carries over recommended", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source({ published: { ...live, title: "  " } }));
+    await duplicateJourney(member, "src");
+    const copied = db.onboardingJourney.create.mock.calls[0][0].data.draft;
+    expect(copied.title).toBe("Untitled journey (copy)");
+    expect(copied).not.toHaveProperty("recommended");
+  });
+
+  it("hides an unpublished journey the viewer doesn't edit", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source({ published: null }));
+    expect(await duplicateJourney(member, "src")).toEqual({ ok: false, status: 404, error: "Journey not found." });
+    db.onboardingJourney.findUnique.mockResolvedValue(null);
+    expect(await duplicateJourney(member, "src")).toMatchObject({ ok: false, status: 404 });
+    expect(db.onboardingJourney.create).not.toHaveBeenCalled();
+  });
+
+  it("lets only the course's people copy a course-only journey", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source({ offering: { id: "off1" } }));
+    db.instructorAssignment.count.mockResolvedValue(0);
+    db.educationApplication.count.mockResolvedValue(0);
+    expect(await duplicateJourney(member, "src")).toMatchObject({ ok: false, status: 404 });
+    db.instructorAssignment.count.mockResolvedValue(1);
+    expect(await duplicateJourney(member, "src")).toEqual({ ok: true, id: "copy" });
+  });
+
+  it("copies a course journey that is also listed in Journeys", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(source({ offering: { id: "off1" }, publicizedAt: new Date() }));
+    expect(await duplicateJourney(member, "src")).toEqual({ ok: true, id: "copy" });
+    expect(db.instructorAssignment.count).not.toHaveBeenCalled();
+  });
+
+  it("refuses members who aren't Core, a lead or an instructor", async () => {
+    roles.isInstructor.mockResolvedValue(false);
+    expect(await duplicateJourney(member, "src")).toEqual({
+      ok: false,
+      status: 403,
+      error: "You can't duplicate journeys in this domain.",
+    });
+    expect(db.onboardingJourney.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the insert fails", async () => {
+    db.onboardingJourney.create.mockRejectedValueOnce(new Error("db"));
+    await expect(duplicateJourney(member, "src")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

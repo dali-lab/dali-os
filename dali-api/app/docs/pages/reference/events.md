@@ -2204,6 +2204,7 @@ Journey created. Entity: `OnboardingJourney`. Audited: no.
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
+| `copiedFromId` | string | No |  |
 | `domainId` | string | Yes |  |
 
 ### `journey.deleted`

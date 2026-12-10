@@ -9,7 +9,7 @@ export const JOURNEYS_EVENTS = {
     label: "Journey created",
     area: "journeys",
     entity: "OnboardingJourney",
-    data: z.object({ domainId: z.string() }),
+    data: z.object({ domainId: z.string(), copiedFromId: z.string().optional() }),
     visibility: "journeys-authors",
     audit: false,
   },
