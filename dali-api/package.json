@@ -79,6 +79,7 @@
     "maplibre-gl": "^6.16.0",
     "papaparse": "^5.5.4",
     "passkit-generator": "^3.5.7",
+    "pdfjs-dist": "^5.7.284",
     "pdfkit": "^0.18.0",
     "pg": "^8.20.0",
     "playwright-core": "^1.62.1",
