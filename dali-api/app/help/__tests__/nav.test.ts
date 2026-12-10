@@ -28,6 +28,12 @@ describe("buildHelpNav", () => {
     expect(nav.core.map((s) => s.title)).toEqual(["Core area"]);
   });
 
+  it("lists Core sections with the rest, with no Core group, for someone outside Core", () => {
+    const nav = buildHelpNav(FILE, ALL, "four", [], { core: false });
+    expect(nav.sections.map((s) => [s.title, s.open])).toEqual([["Area A", false], ["Area B", false], ["Core area", true]]);
+    expect(nav.core).toEqual([]);
+  });
+
   it("keeps every section closed when no article is current", () => {
     const nav = buildHelpNav(FILE, ALL, null);
     expect([...nav.sections, ...nav.core].some((s) => s.open)).toBe(false);

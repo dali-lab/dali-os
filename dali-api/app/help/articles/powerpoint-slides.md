@@ -1,6 +1,7 @@
 ---
 title: PowerPoint and slide decks
 summary: Download a deck as a PowerPoint file, add slides from a PowerPoint file, or start a new deck from one.
+audience: [alumni]
 paths: [/slides/:pageId]
 keywords: [slides, deck, powerpoint, pptx, import, export, download, google slides]
 questions: ["How do I download a deck as PowerPoint?","How do I add slides from a PowerPoint file?","How do I start a new deck from a PowerPoint file?"]

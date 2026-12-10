@@ -1,6 +1,7 @@
 ---
 title: Signing documents
 summary: Sign the agreements DALI asks you for, find your signed copy, and download it as a PDF.
+audience: [alumni]
 paths: [/sign, /sign/:bindingId, /sign/:bindingId/pdf]
 keywords: [sign, signature, agreement, documents to sign, term agreement, countersign, mentee, receipt, signed copy, pdf]
 questions: ["Where do I find the documents I need to sign?","How do I download my signed copy?","What happens after I sign?"]

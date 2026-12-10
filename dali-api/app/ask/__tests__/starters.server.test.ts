@@ -45,13 +45,15 @@ describe("buildStarterIndex", () => {
     expect(h.visibleHelpArticles).toHaveBeenCalledWith(viewer({ isLabMember: true, isCore: false, hasAlumniView: false }));
   });
 
-  it("includes developer docs pages for members and alumni only", async () => {
+  it("includes developer docs pages for current members only", async () => {
     h.visibleHelpArticles.mockResolvedValue([]);
-    const member = await buildStarterIndex(viewer({ isLabMember: true, isCore: false, hasAlumniView: false }), null);
+    const member = await buildStarterIndex(viewer({ isLabMember: true, isCurrentMember: true, isCore: false, hasAlumniView: false }), null);
     expect(member.docs.map((d) => d.slug)).toContain("building/overview");
     expect(member.docs.every((d) => d.questions.length > 0)).toBe(true);
     const outsider = await buildStarterIndex(viewer({ isLabMember: false, isCore: true, hasAlumniView: false }), null);
     expect(outsider.docs).toEqual([]);
+    const alum = await buildStarterIndex(viewer({ isLabMember: true, isCurrentMember: false, isCore: false, hasAlumniView: true }), null);
+    expect(alum.docs).toEqual([]);
   });
 });
 

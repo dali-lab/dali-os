@@ -1,6 +1,7 @@
 ---
 title: Sharing and visibility
 summary: Who can open a document or folder, how to share it with people or groups, general access, public links, and lab tags.
+audience: [alumni]
 paths: [/documents/:pageId, /documents/:pageId/public]
 keywords: [share, sharing, permission, view, comment, edit, full access, public link, visibility, private, folder access, limit access, limited, group, partner, tags, tag, alumni]
 questions: ["How do I share a document with a group?","What does general access mean?","How do I limit who can open a folder?"]

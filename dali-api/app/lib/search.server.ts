@@ -23,7 +23,7 @@ import {
 } from "~/lib/search";
 import { searchPageContent } from "~/lib/doc-search.server";
 import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import { docPages } from "~/docs/library";
 import { extractHeadings } from "~/docs/model";
 import { visibleHelpArticles } from "~/help/library.server";
@@ -83,7 +83,7 @@ function searchSources(opts: SearchOpts, q: string): SearchSource[] {
     { type: "education", enabled: true, run: (b) => searchOfferings(q, b) },
     { type: "document", enabled: true, run: (b) => searchDocuments(opts.userId, q, b, opts.request) },
     { type: "helpArticle", enabled: true, run: (b) => searchHelpArticles(opts, q, b) },
-    { type: "devDoc", enabled: DEVELOPER_ACCESS.allow(roles), run: (b) => searchDevDocs(q, b) },
+    { type: "devDoc", enabled: DEVELOPER_DOCS_ACCESS.allow(roles), run: (b) => searchDevDocs(q, b) },
     { type: "resources", enabled: true, run: (b) => searchResourcesPages(opts, q, b) },
     { type: "document", enabled: true, run: (b) => searchProjectFiles(opts.userId, q, b, opts.request) },
     { type: "application", enabled: true, run: (b) => searchApplications(opts.userId, roles, q, b) },

@@ -17,6 +17,7 @@ export function buildHelpNav(
   visible: readonly HelpNavEntry[],
   activeSlug: string | null,
   developer: NavSection[] = [],
+  { core = true }: { core?: boolean } = {},
 ): HelpNavModel {
   const bySlug = new Map(visible.map((a) => [a.slug, a]));
   const link = (slug: string): NavLink | null => {
@@ -46,8 +47,8 @@ export function buildHelpNav(
   };
   return {
     links: visible.length > 0 ? [overview] : [],
-    sections: toSections(file.sections),
-    core: toSections(file.core),
+    sections: toSections(core ? file.sections : allSections(file)),
+    core: core ? toSections(file.core) : [],
     developer,
   };
 }

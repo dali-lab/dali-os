@@ -1,6 +1,7 @@
 ---
 title: Getting started
 summary: What DALI OS is for, how the sidebar and page bar work, what Home shows, and how to open a document beside the page you are on.
+audience: [alumni]
 paths: [/, /email, /help]
 keywords: [sidebar, home, page bar, favorites, navigation, side panel, tour, focus mode, new member, rail]
 questions: ["What does Home show?","How do the sidebar and page bar work?","How do I open a document beside the page I am on?"]

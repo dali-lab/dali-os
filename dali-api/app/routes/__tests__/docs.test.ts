@@ -6,7 +6,7 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/lab-viewer.server", () => viewer);
 vi.mock("~/help/library.server", () => help);
 
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_ACCESS, DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import { handle, loader, meta } from "~/routes/docs.$";
 import { loader as indexLoader } from "~/routes/docs-index";
 
@@ -14,21 +14,26 @@ const get = (path: string) => new Request(`https://os.example${path}`);
 const args = (path: string, splat: string) => ({ request: get(path), params: { "*": splat }, context: {} }) as never;
 
 beforeEach(() => {
-  viewer.requireLabViewer.mockReset().mockResolvedValue({ userId: "u1", roles: { isLabMember: true } });
+  viewer.requireLabViewer.mockReset().mockResolvedValue({ userId: "u1", roles: { isLabMember: true, isCurrentMember: true } });
   help.visibleHelpArticles.mockReset().mockResolvedValue([
     { slug: "rooms", title: "Rooms", url: "/help/articles/rooms" },
   ]);
 });
 
 describe("docs access", () => {
-  it("checks the viewer with the developer access rule on every docs route", async () => {
+  it("checks the viewer with the developer docs rule on every docs route", async () => {
     await loader(args("/docs/building/webhooks", "building/webhooks"));
     await indexLoader({ request: get("/docs"), params: {}, context: {} } as never).catch(() => undefined);
     expect(viewer.requireLabViewer).toHaveBeenCalledTimes(2);
-    for (const [, options] of viewer.requireLabViewer.mock.calls) expect(options).toBe(DEVELOPER_ACCESS);
+    for (const [, options] of viewer.requireLabViewer.mock.calls) expect(options).toBe(DEVELOPER_DOCS_ACCESS);
   });
 
-  it("allows members and alumni and refuses everyone else", () => {
+  it("allows current members and refuses the alumni view", () => {
+    expect(DEVELOPER_DOCS_ACCESS.allow({ isCurrentMember: true })).toBe(true);
+    expect(DEVELOPER_DOCS_ACCESS.allow({ isCurrentMember: false })).toBe(false);
+  });
+
+  it("still lets alumni manage their own API keys", () => {
     expect(DEVELOPER_ACCESS.allow({ isLabMember: true })).toBe(true);
     expect(DEVELOPER_ACCESS.allow({ isLabMember: false })).toBe(false);
   });
