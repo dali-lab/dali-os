@@ -1,6 +1,7 @@
 ---
 title: Logging hours on your timesheet
 summary: Log paid hours against your roles on the Timesheet view of the calendar, check your totals for the week and pay period, and get them into JobX.
+audience: [member]
 paths: [/calendar]
 keywords: [timesheet, hours, log hours, time entry, pay period, payroll, jobx, role, paid role, custom role, pay, reminder, meeting hours]
 questions: ["How do I log my hours?","How do I see my weekly and pay period totals?","How do I submit my hours in JobX?"]

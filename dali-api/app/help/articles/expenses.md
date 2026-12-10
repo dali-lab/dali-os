@@ -1,6 +1,7 @@
 ---
 title: Expenses
 summary: File a receipt for a staff card or a personal card, file without a receipt, and see how approvals, card statements and exports work.
+audience: [member]
 flag: expenses
 paths: [/expenses, /core/expenses]
 keywords: [expense, receipt, reimbursement, staff card, personal card, chart string, approval, statement, export]
