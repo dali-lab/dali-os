@@ -151,7 +151,7 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
 
   return {
     isLabMember: member !== null,
-    isCurrentMember: member !== null && userRow?.membershipStatus === "Active",
+    isCurrentMember: member !== null && (userRow?.membershipStatus === "Active" || isAdminVal || isCoreVal),
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
@@ -478,17 +478,19 @@ async function computeIsLabMember(userId: string, request?: Request): Promise<bo
 
 export async function isCurrentMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
-    return cachedForRequest(request, `isCurrentMember:${userId}`, () => computeIsCurrentMember(userId, request));
+    const key = `isCurrentMember:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`;
+    return cachedForRequest(request, key, () => computeIsCurrentMember(userId, request));
   }
   return computeIsCurrentMember(userId);
 }
 
 async function computeIsCurrentMember(userId: string, request?: Request): Promise<boolean> {
   const user = await prisma.user.findFirst({
-    where: { id: userId, ...ACTIVE_LAB_MEMBER_WHERE },
-    select: { id: true },
+    where: { id: userId, daliMember: { isNot: null } },
+    select: { membershipStatus: true },
   });
-  if (user !== null) return true;
+  if (user?.membershipStatus === "Active") return true;
+  if (user) return isCore(userId, request);
   return serviceUserReadsLikeMember(userId, request);
 }
 
