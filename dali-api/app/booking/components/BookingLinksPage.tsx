@@ -190,7 +190,8 @@ function FirstVisit({
       <div className="flex min-w-0 flex-col gap-3">
         <h2 className="text-lg font-bold text-foreground">No booking links yet</h2>
         <p className={chrome.bodyText}>
-          A booking link lets anyone pick a time from your open hours.
+          A booking link lets anyone, in DALI or not, pick a time from your open hours. The meeting lands on both
+          calendars with a Google Meet link.
         </p>
         <p className="text-sm text-os-grey">
           Your working hours: {hoursSummary} ·{" "}
@@ -203,7 +204,7 @@ function FirstVisit({
             Create a General meeting link
           </Button>
           <Link to={NEW_LINK_PATH} className={buttonClasses("secondary", "md")}>
-            New booking link
+            Start from scratch
           </Link>
         </div>
       </div>

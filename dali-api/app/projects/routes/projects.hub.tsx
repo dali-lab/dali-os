@@ -1,3 +1,4 @@
+import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
 import {
   Form,
@@ -62,7 +63,6 @@ import {
   SHOWCASE_FILTER_NONE,
   type ShowcaseStatusValue,
 } from "../lib/showcase-filter";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const handle = {
 };
@@ -567,27 +567,11 @@ export default function ProjectsListPage() {
       </div>
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
-        query || (columnFilters.active.length > 0 && rows.length > 0) ? (
-          <EmptyState
-            art="search"
-            title={query ? "No projects match this search" : "No projects match these filters"}
-            actions={
-              !query && (
-                <button
-                  type="button"
-                  onClick={() => columnFilters.setFilters([])}
-                  className="font-medium text-os-accent hover:underline"
-                >
-                  Clear the filters
-                </button>
-              )
-            }
-           />
-        ) : (
-          <EmptyState art="card-grid" title="No projects yet">
-            Projects will show up here once they are created.
-          </EmptyState>
-        )
+        <ProjectsEmpty
+          searching={Boolean(query)}
+          filtered={columnFilters.active.length > 0 && rows.length > 0}
+          onClearFilters={() => columnFilters.setFilters([])}
+        />
       ) : (
         <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />
       )}

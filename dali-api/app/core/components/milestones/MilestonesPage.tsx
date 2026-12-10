@@ -16,7 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { OsPageHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { NoMilestones, NothingForWeek, TermNotSetUp } from "./MilestonesEmptyStates";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Menu, MenuItem, MultiSelect } from "~/components/ui/floating";
@@ -83,9 +83,7 @@ export function MilestonesPage({ page }: { page: MilestonesPageData }) {
         <TermBody key={page.term.id} page={page} />
       ) : (
         <div className="rounded-os-card bg-os-card">
-          <EmptyState art="flags-line" title="Term not set up" className="py-12">
-            {page.missingLabel} isn't set up yet. An admin needs to add the term first.
-          </EmptyState>
+          <TermNotSetUp label={page.missingLabel} />
         </div>
       )}
     </div>
@@ -194,9 +192,8 @@ function TermBody({ page }: { page: MilestonesPageData }) {
       <div className="flex flex-col gap-5">
         {empty && (
           <div className="rounded-os-card bg-os-card">
-            <EmptyState
-              art="flags-line"
-              title="No milestones yet"
+            <NoMilestones
+              termLabel={term.label}
               actions={
                 <>
                   {page.previousTerm && (
@@ -209,9 +206,7 @@ function TermBody({ page }: { page: MilestonesPageData }) {
                   </Button>
                 </>
               }
-            >
-              Nothing planned for {term.label} yet.
-            </EmptyState>
+            />
           </div>
         )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
@@ -316,9 +311,7 @@ function WeekDetail({
         </p>
       </header>
       {items.length > 0 && items.every((i) => i.week !== week) && (
-        <EmptyState art="flags-line" title={`Nothing for week ${week} yet`} className="py-4">
-          Add a milestone or something to plan below.
-        </EmptyState>
+        <NothingForWeek week={week} />
       )}
       {(["Milestone", "Plan"] as const).map((kind) => (
         <Section

@@ -22,7 +22,7 @@ import {
 } from "../timeline/sources";
 import { EducationTimelineView } from "./EducationTimelineView";
 import type { TimelineViewProps } from "./props";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { TimelineEmpty } from "./TimelineEmptyState";
 
 export function TimelineView(props: TimelineViewProps) {
   const { boardKind } = useProgress();
@@ -85,9 +85,7 @@ function PlanTimelineView(_props: TimelineViewProps) {
   if (!timeline) {
     return (
       <div data-view="timeline">
-        <EmptyState art="timeline-bars" title="No timeline for this board yet">
-          Epics and their stories appear here once the team plans them.
-        </EmptyState>
+        <TimelineEmpty />
       </div>
     );
   }

@@ -30,7 +30,7 @@ import { isCore, currentTerm } from "~/lib/roles";
 import { TemplatesModal } from "../components/TemplatesModal";
 import { NudgeModal } from "../components/NudgeModal";
 import { MentorGridTable } from "../components/MentorGrid";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
+import { MentorshipGridEmpty } from "~/mentorship/components/MentorshipEmptyStates";
 import { BackLink } from "../components/BackLink";
 import { Tooltip } from "~/components/ui/floating";
 import { TermFilter } from "~/components/TermFilter";
@@ -552,17 +552,12 @@ export default function MentorshipBrowse() {
         />
       )}
 
-      {!data.grid.termSelected ? (
-        <EmptyState art="pairs" title="No term selected">Pick a term to see the weekly mentorship grid.</EmptyState>
-      ) : groups.length === 0 ? (
-        <EmptyState
-          art={data.grid.mentors.length > 0 ? "search" : "pairs"}
-          title={data.grid.mentors.length > 0 ? "No pairs match" : "No pairs this term"}
-        >
-          {data.grid.mentors.length > 0
-            ? `No mentors or mentees match "${query.trim()}".`
-            : "Mentors and mentees paired this term show up here."}
-        </EmptyState>
+      {!data.grid.termSelected || groups.length === 0 ? (
+        <MentorshipGridEmpty
+          termSelected={data.grid.termSelected}
+          hasMentors={data.grid.mentors.length > 0}
+          query={query}
+        />
       ) : (
         <MentorGridTable
           groups={groups}

@@ -1,3 +1,4 @@
+import { InboxEmpty } from "~/email/components/EmailEmptyStates";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import {
@@ -37,7 +38,6 @@ import { MobileMailboxPicker } from "~/email/components/MobileMailboxPicker";
 import { inboxDot, recipientDirectory, senderName, shortDate } from "~/email/lib/format";
 import { MAIL_FOLDERS, type MailFolderKey } from "~/email/lib/folders";
 import { mergeFeed, pushedOff, threadRef } from "~/email/lib/feed";
-import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [{ title: "Email · DALI OS" }];
 
@@ -490,15 +490,7 @@ export default function EmailPage() {
                   )}
                 </div>
               ) : threads.length === 0 ? (
-                connected.length === 0 ? (
-                  <EmptyState art="inbox-tray" title="No inbox connected">
-                    Connect an inbox to see mail here.
-                  </EmptyState>
-                ) : (
-                  <EmptyState art="inbox-tray" title="Nothing here">
-                    There is no mail in this folder.
-                  </EmptyState>
-                )
+                <InboxEmpty hasInbox={connected.length > 0} />
               ) : (
                 <>
                   {threads.map((t) => {

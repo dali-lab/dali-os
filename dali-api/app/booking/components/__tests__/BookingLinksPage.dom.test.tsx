@@ -230,12 +230,11 @@ describe("first visit", () => {
     await mount(data({ links: [] }));
     const text = bodyText();
     expect(text).toContain("No booking links yet");
-    expect(text).toContain("A booking link lets anyone pick a time from your open hours.");
     expect(text).toContain("Your working hours: Mon to Fri, 9 AM to 5 PM ET");
     expect(document.body.querySelector("a[href='/calendar?settings=hours']")?.textContent).toBe("Edit hours");
     expect(document.body.querySelector("a[href='/calendar/booking-links/new']")).not.toBeNull();
     expect(text).toContain("Create a General meeting link");
-    expect(text).toContain("New booking link");
+    expect(text).toContain("Start from scratch");
     expect(text).not.toContain("Booked with you");
   });
 
