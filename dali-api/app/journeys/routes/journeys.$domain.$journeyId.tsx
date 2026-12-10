@@ -237,7 +237,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
         </div>
         <div
           className={cn(
-            "shrink-0 overflow-hidden transition-[max-height] duration-300 ease-out",
+            "flex min-h-0 flex-col overflow-hidden transition-[max-height] duration-300 ease-out",
             selected ? "max-h-[480px]" : "max-h-0",
           )}
         >
