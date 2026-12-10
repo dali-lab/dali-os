@@ -7,7 +7,7 @@ import { notesBySlide, toRenderDeck } from "~/collab/read-deck.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { deckUrl } from "~/components/slides/live/urls";
 
-async function requireMember(request: Request) {
+async function requireLabMemberUser(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
   if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
@@ -21,7 +21,7 @@ async function requireMember(request: Request) {
  * Everyone connects to the room for the live deck, with a copy read here to draw until it's ready.
  */
 export async function loadPresentPage(request: Request, pageId: string, opts: { driverOnly: boolean }) {
-  const user = await requireMember(request);
+  const user = await requireLabMemberUser(request);
   if (!(await slidesLiveEnabled(user.sub, request))) throw new Response("Not found", { status: 404 });
   const access = await deckAccess(user.sub, pageId, request);
   if (!access.ok) throw new Response("Not found", { status: 404 });

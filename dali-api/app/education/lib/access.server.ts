@@ -48,7 +48,7 @@ export async function requireEducationCore(
 /**
  * Member-shell education routes send non-member Dartmouth students to the
  * portal mirror. Keys on the "dartmouth" auth type rather than the lab-wide
- * redirectNonMemberToPortal helper because the destination differs: a
+ * redirectToPortalUnlessLabMember helper because the destination differs: a
  * Dartmouth student belongs on /portal/education, not the generic /portal.
  */
 export function redirectDartmouthToPortal(auth: AuthSuccess): Response | null {

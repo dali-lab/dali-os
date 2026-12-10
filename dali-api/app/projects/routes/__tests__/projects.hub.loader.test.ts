@@ -7,7 +7,7 @@ const prisma = vi.hoisted(() => ({
   projectTemplate: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn() }));
 vi.mock("~/lib/server-timing", () => ({ timed: (_r: Request, _n: string, fn: () => unknown) => fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn(async () => false) }));
@@ -17,7 +17,7 @@ vi.mock("~/projects/lib/project-cover.server", () => ({
   resolveProjectCoverThumb: vi.fn(async (v: string | null) => (v ? `thumb:${v}` : null)),
 }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { currentTerm, getUserRoles } from "~/lib/roles";
 import { loader } from "~/projects/routes/projects.hub";
 
@@ -27,7 +27,7 @@ const run = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: false, isAdmin: false, canViewStaffing: false } as never);
   vi.mocked(currentTerm).mockResolvedValue({ id: "t1", code: "26F" } as never);
   prisma.term.findMany.mockResolvedValue([{ id: "t1", code: "26F" }]);
@@ -57,7 +57,7 @@ describe("projects hub loader", () => {
 
   it("loads projects, terms and roles while the portal check runs", async () => {
     let releasePortal!: (v: null) => void;
-    vi.mocked(redirectNonMemberToPortal).mockReturnValue(
+    vi.mocked(redirectToPortalUnlessLabMember).mockReturnValue(
       new Promise((resolve) => (releasePortal = resolve)) as never,
     );
     const pending = run();
@@ -71,7 +71,7 @@ describe("projects hub loader", () => {
 
   it("sends a non-member to the portal", async () => {
     const portal = new Response(null, { status: 302, headers: { Location: "/portal" } });
-    vi.mocked(redirectNonMemberToPortal).mockResolvedValue(portal as never);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(portal as never);
     expect(await run()).toBe(portal);
   });
 
