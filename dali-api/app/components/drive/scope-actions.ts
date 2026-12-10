@@ -56,31 +56,6 @@ export function scopeDest(
   return { workspaceType: kind === "core" ? "Core" : "Lab", workspaceId: null, root: scope.rootFolderId ?? null };
 }
 
-// A folder's own id plus every descendant folder id — so "Move to…" never
-// offers a folder as a destination for itself or its own subtree.
-export function folderAndDescendants(items: DriveItem[], folderId: string): Set<string> {
-  const childMap = new Map<string, string[]>();
-  for (const it of items) {
-    if (it.type !== "folder") continue;
-    const p = it.parentFolderId ?? "_root_";
-    const list = childMap.get(p);
-    if (list) list.push(it.id);
-    else childMap.set(p, [it.id]);
-  }
-  const out = new Set([folderId]);
-  const queue = [folderId];
-  while (queue.length > 0) {
-    const cur = queue.pop()!;
-    for (const c of childMap.get(cur) ?? []) {
-      if (!out.has(c)) {
-        out.add(c);
-        queue.push(c);
-      }
-    }
-  }
-  return out;
-}
-
 export type ScopeActions = {
   createDoc: () => Promise<void>;
   createFolder: () => Promise<void>;

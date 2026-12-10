@@ -38,6 +38,7 @@ import {
   formatHour, formatHourMinute, readableTextColor, computeEventLanes, eventSkin,
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
+import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHour } from "~/calendar/lib/week-grid-math";
 
 export function useRefreshOnFocus(refresh: () => void) {
   useEffect(() => {
@@ -737,10 +738,6 @@ type BlockDragState =
   | { kind: "resize-top"; fixed: number; colEl: HTMLElement }
   | { kind: "resize-bottom"; fixed: number; colEl: HTMLElement };
 
-// Snap + clamp helpers — mirror WeekGrid's `hourFromY` exactly.
-const BLOCK_MIN_HOUR = HOURS[0];
-const BLOCK_MAX_HOUR = HOURS[HOURS.length - 1] + 1;
-const BLOCK_MIN_DURATION = SNAP_HOURS; // one snap step minimum
 const LONG_PRESS_MS = 400;
 const LONG_PRESS_SLOP_PX = 8;
 // Empty strip kept clear on the right of each day column when drag-to-create is
@@ -748,16 +745,8 @@ const LONG_PRESS_SLOP_PX = 8;
 // to open the scheduling popover.
 const CREATE_GUTTER_PX = 12;
 
-function snapHour(raw: number): number {
-  return Math.round(raw / SNAP_HOURS) * SNAP_HOURS;
-}
-function clampHour(h: number): number {
-  return Math.max(BLOCK_MIN_HOUR, Math.min(BLOCK_MAX_HOUR, h));
-}
 function hourFromColY(clientY: number, colEl: HTMLElement): number {
-  const rect = colEl.getBoundingClientRect();
-  const raw = BLOCK_MIN_HOUR + (clientY - rect.top) / HOUR_PX;
-  return clampHour(snapHour(raw));
+  return hourFromOffsetY(clientY - colEl.getBoundingClientRect().top);
 }
 
 export function WeekGridEvent({
@@ -945,10 +934,7 @@ export function WeekGridEvent({
       }
       const ph = hourFromColY(mev.clientY, ds.colEl);
       const rawStart = ph - ds.grabOffset;
-      const start = Math.min(
-        Math.max(BLOCK_MIN_HOUR, snapHour(rawStart)),
-        BLOCK_MAX_HOUR - ds.duration,
-      );
+      const start = clampMoveStart(snapHour(rawStart), ds.duration);
       setLivePos({ startHour: start, endHour: start + ds.duration });
       // Horizontal: which day column is the pointer over? Shift the block there.
       if (hitTestDay && dayIdx != null) {
@@ -1016,15 +1002,8 @@ export function WeekGridEvent({
       const ds = dragRef.current;
       if (!ds || (ds.kind !== "resize-top" && ds.kind !== "resize-bottom")) return;
       const h = hourFromColY(mev.clientY, ds.colEl);
-      if (ds.kind === "resize-top") {
-        // Moving the start edge; end is fixed.
-        const newStart = Math.min(h, ds.fixed - BLOCK_MIN_DURATION);
-        setLivePos({ startHour: Math.max(BLOCK_MIN_HOUR, newStart), endHour: ds.fixed });
-      } else {
-        // Moving the end edge; start is fixed.
-        const newEnd = Math.max(h, ds.fixed + BLOCK_MIN_DURATION);
-        setLivePos({ startHour: ds.fixed, endHour: Math.min(BLOCK_MAX_HOUR, newEnd) });
-      }
+      const next = ds.kind === "resize-top" ? resizeStartEdge(h, ds.fixed) : resizeEndEdge(h, ds.fixed);
+      setLivePos({ startHour: next.start, endHour: next.end });
     };
 
     const onUp = () => {
@@ -1593,12 +1572,6 @@ export function WeekGrid({
     return () => ro.disconnect();
   }, [fillAndScroll, measureScrollbar]);
 
-  const hourFromY = (offsetY: number): number => {
-    const raw = MIN_HOUR + offsetY / HOUR_PX;
-    const snapped = Math.round(raw / SNAP_HOURS) * SNAP_HOURS;
-    return Math.max(MIN_HOUR, Math.min(MAX_HOUR, snapped));
-  };
-
   const onDayMouseDown = (dayIdx: number) => (e: React.PointerEvent<HTMLDivElement>) => {
     if (!onDayPointerSelect) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -1608,7 +1581,7 @@ export function WeekGrid({
     // only guards clicks on the grid behind/around it.)
     if (selection) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const h = hourFromY(e.clientY - rect.top);
+    const h = hourFromOffsetY(e.clientY - rect.top);
     if (e.pointerType === "touch") {
       startTouchPress(dayIdx, h, e.pointerId, e.clientX, e.clientY);
       return;
@@ -1650,7 +1623,7 @@ export function WeekGrid({
       if (!col) return;
       const rect = col.getBoundingClientRect();
       setDrag((prev) =>
-        prev ? { ...prev, hover: hourFromY(e.clientY - rect.top) } : prev,
+        prev ? { ...prev, hover: hourFromOffsetY(e.clientY - rect.top) } : prev,
       );
     };
     const onUp = () => {
@@ -1697,15 +1670,9 @@ export function WeekGrid({
     const onMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      const h = hourFromY(e.clientY - rect.top);
-      // Keep at least one snap-step of height and don't let edges cross.
-      if (resize.edge === "start") {
-        const start = Math.min(h, resize.fixed - SNAP_HOURS);
-        onSelectionResize(Math.max(MIN_HOUR, start), resize.fixed);
-      } else {
-        const end = Math.max(h, resize.fixed + SNAP_HOURS);
-        onSelectionResize(resize.fixed, Math.min(MAX_HOUR, end));
-      }
+      const h = hourFromOffsetY(e.clientY - rect.top);
+      const next = resize.edge === "start" ? resizeStartEdge(h, resize.fixed) : resizeEndEdge(h, resize.fixed);
+      onSelectionResize(next.start, next.end);
     };
     const onUp = () => setResize(null);
     window.addEventListener("pointermove", onMove);
@@ -1729,7 +1696,7 @@ export function WeekGrid({
     const col = columnRefs.current[selection.dayIdx];
     if (!col) return;
     const rect = col.getBoundingClientRect();
-    const pointerHour = hourFromY(e.clientY - rect.top);
+    const pointerHour = hourFromOffsetY(e.clientY - rect.top);
     setMove({
       grabOffset: pointerHour - selection.startHour,
       duration: selection.endHour - selection.startHour,
@@ -1742,11 +1709,8 @@ export function WeekGrid({
     const onPointerMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      const pointerHour = hourFromY(e.clientY - rect.top);
-      const start = Math.min(
-        Math.max(MIN_HOUR, pointerHour - move.grabOffset),
-        MAX_HOUR - move.duration,
-      );
+      const pointerHour = hourFromOffsetY(e.clientY - rect.top);
+      const start = clampMoveStart(pointerHour - move.grabOffset, move.duration);
       onSelectionResize(start, start + move.duration);
     };
     const onUp = () => setMove(null);
