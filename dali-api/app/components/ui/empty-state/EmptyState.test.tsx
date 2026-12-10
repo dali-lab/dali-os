@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EmptyState } from "./EmptyState";
+import { EMPTY_STATE_ART } from "./art";
+import { EmptyState, type EmptyStateArt } from "./EmptyState";
 
 describe("EmptyState", () => {
   it("draws the dashed art above the message", () => {
@@ -87,5 +88,19 @@ describe("EmptyState", () => {
   it("widens the frame only for the two-icon art", () => {
     expect(renderToStaticMarkup(<EmptyState art="job-coffee" />)).toContain("w-28");
     expect(renderToStaticMarkup(<EmptyState art="job" />)).toContain("w-24");
+  });
+});
+
+describe("EmptyState art library", () => {
+  const keys = Object.keys(EMPTY_STATE_ART) as EmptyStateArt[];
+
+  it.each(keys)("draws %s as hidden decoration tagged with its key", (key) => {
+    const html = renderToStaticMarkup(<EmptyState art={key} />);
+    expect(html).toContain(key === "default" ? "data-empty-state-art" : `data-empty-state-art="${key}"`);
+    expect(html).toContain('aria-hidden="true"');
+  });
+
+  it.each(keys)("colors %s with tokens only", (key) => {
+    expect(renderToStaticMarkup(<EmptyState art={key} />)).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
 });

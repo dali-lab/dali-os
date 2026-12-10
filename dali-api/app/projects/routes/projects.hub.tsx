@@ -1,3 +1,4 @@
+import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
 import {
   Form,
@@ -566,24 +567,11 @@ export default function ProjectsListPage() {
       </div>
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {query ? (
-            "No projects match this search."
-          ) : columnFilters.active.length > 0 && rows.length > 0 ? (
-            <>
-              No projects match these filters.{" "}
-              <button
-                type="button"
-                onClick={() => columnFilters.setFilters([])}
-                className="font-medium text-os-accent hover:underline"
-              >
-                Clear the filters
-              </button>
-            </>
-          ) : (
-            "No projects yet."
-          )}
-        </div>
+        <ProjectsEmpty
+          searching={Boolean(query)}
+          filtered={columnFilters.active.length > 0 && rows.length > 0}
+          onClearFilters={() => columnFilters.setFilters([])}
+        />
       ) : (
         <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />
       )}

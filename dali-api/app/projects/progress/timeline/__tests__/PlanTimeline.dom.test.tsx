@@ -233,7 +233,9 @@ describe("PlanTimeline", () => {
   });
 
   it("shows the empty text with no rows", () => {
-    setup({ rows: [] });
+    setup({ rows: [], emptyArt: "timeline-bars" });
     expect(screen.getByText("Empty")).toBeTruthy();
+    expect(screen.getByText("No epics yet")).toBeTruthy();
+    expect(document.querySelector('[data-empty-state-art="timeline-bars"]')).not.toBeNull();
   });
 });

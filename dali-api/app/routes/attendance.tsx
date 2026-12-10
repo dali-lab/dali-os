@@ -22,6 +22,7 @@ import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { fullName, formatDateShort, formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { useOsChrome } from "~/components/os-chrome";
+import { NoAttendanceEventsState, NoAttendanceMatchState } from "~/components/attendance/AttendanceEmptyStates";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
@@ -136,7 +137,7 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel } = useOsChrome();
+  const { pageTitle } = useOsChrome();
   const [, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(data.q);
   // One control for every roster on the page: the cards all show the same kind
@@ -180,19 +181,7 @@ export default function AttendancePage() {
       </header>
 
       {events.length === 0 && !data.q && !query ? (
-        <div className={cn(panel, "p-10 text-center")}>
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--area)_12%,transparent)]">
-            <ClipboardCheck className="w-6 h-6 text-[var(--area)]" aria-hidden />
-          </div>
-          <p className="font-heading font-semibold text-foreground">
-            No attendance events yet
-          </p>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            When you're invited to a meeting or event that tracks attendance —
-            a project meeting, a Core meeting, or a self check-in event — it shows
-            up here.
-          </p>
-        </div>
+        <NoAttendanceEventsState />
       ) : (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -213,9 +202,7 @@ export default function AttendancePage() {
             />
           </div>
           {events.length === 0 ? (
-            <div className={cn(panel, "px-4 py-8 text-center text-sm text-muted-foreground")}>
-              No events match this search.
-            </div>
+            <NoAttendanceMatchState />
           ) : (
             <>
               <EventSection title="Upcoming" events={upcoming} sort={sort} />

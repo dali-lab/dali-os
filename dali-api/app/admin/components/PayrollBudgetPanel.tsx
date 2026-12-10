@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Trash2, StickyNote } from "lucide-react";
 import { adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatUsd } from "~/lib/money";
@@ -26,7 +26,7 @@ function PanelMessage({ children }: { children: React.ReactNode }) {
   const { panel } = useOsChrome();
   return (
     <div className={panel}>
-      <EmptyState>{children}</EmptyState>
+      <p className="py-8 text-center text-sm text-os-muted">{children}</p>
     </div>
   );
 }
@@ -58,15 +58,17 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
 }
 
 function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string }) {
+  const { panel } = useOsChrome();
   const anyPateo = budget.groups.some((g) => g.rows.some((r) => r.isPateo));
   const showPurchases = budget.grandTotalPurchases !== 0;
 
   if (budget.groups.length === 0) {
     return (
-      <PanelMessage>
-        No budget lines for this term yet. Revenue and expense appear here once
-        timesheets are uploaded or revenue is entered.
-      </PanelMessage>
+      <div className={panel}>
+        <PayrollEmpty title="No budget lines for this term yet">
+          Revenue and expense show up here once timesheets are uploaded or revenue is entered.
+        </PayrollEmpty>
+      </div>
     );
   }
 

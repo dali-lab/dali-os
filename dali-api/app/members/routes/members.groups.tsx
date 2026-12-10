@@ -32,6 +32,8 @@ import {
   ArchiveRestore,
   ExternalLink,
 } from "lucide-react";
+import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
@@ -339,26 +341,20 @@ export default function AdminConsoleGroups() {
 
       <div className="space-y-5">
         {groups.length === 0 && (
-          <div
-            className={cn(
-              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-os-well",
-              "rounded-os-card",
-            )}
+          <EmptyState
+            art="huddle"
+            title="No groups yet"
+            actions={<Button onClick={() => setCreating(true)}>New group</Button>}
           >
-            No groups yet. Click "New group" to create one.
-          </div>
+            Groups of members and their rosters show up here.
+          </EmptyState>
         )}
         {groups.length > 0 && visibleGroups.length === 0 && (
-          <div
-            className={cn(
-              "text-sm text-muted-foreground/70 px-4 py-8 text-center bg-os-well",
-              "rounded-os-card",
-            )}
-          >
+          <EmptyState art="search" title="No groups match">
             {q
               ? `No ${status === "all" ? "" : status + " "}groups match "${query.trim()}".`
               : `No ${status} groups.`}
-          </div>
+          </EmptyState>
         )}
         {GROUP_KIND_ORDER.map((kind) => {
           const kindGroups = visibleGroups.filter((g) => groupKind(g) === kind);

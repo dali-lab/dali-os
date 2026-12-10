@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { vaultAddOutcome } from "~/lib/infra/console-messages";
 import type { NeedsAction, NeedsItem, NeedsTag, OrgLink } from "~/lib/infra/console-model";

@@ -21,6 +21,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { ArrowDown } from "lucide-react";
 import { cn } from "~/lib/cn";
 
 export type KanbanColumn<TCard> = {
@@ -139,7 +140,7 @@ export function KanbanBoard<TCard>({
   collisionDetection,
   dropPlaceholder = false,
   error,
-  emptyLabel = "Empty",
+  emptyLabel = "No tasks in this column",
   fillHeight = false,
 }: KanbanBoardProps<TCard>) {
   // A small activation distance disambiguates a click from a drag: a press that
@@ -302,8 +303,10 @@ function BoardColumn<TCard>({
             column.renderEmpty()
           ) : (
             <div
-              className="text-muted-foreground italic text-center py-4 text-sm"
+              data-empty-column
+              className="flex flex-col items-center gap-1.5 rounded-os-item border border-dashed border-os-container px-3 py-6 text-center text-sm text-muted-foreground"
             >
+              {emptyLabel && <ArrowDown className="h-4 w-4" strokeWidth={1.5} aria-hidden />}
               {emptyLabel}
             </div>
           )

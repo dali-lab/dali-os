@@ -1,5 +1,5 @@
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
-import { MessageCircle, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { Route } from "./+types/feedback";
 import { prisma } from "~/lib/db.server";
 import { cn } from "~/lib/cn";
@@ -32,6 +32,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { IconButton } from "~/components/ui/IconButton";
@@ -301,13 +302,11 @@ function Feed({
     fetchPage: (cursor) => fetchCursorPage<Post>(`${FEED_URL}?cursor=${encodeURIComponent(cursor)}${from}`),
     fetchByIds: fetchPostsByIds,
   });
-  const { bodyText } = useOsChrome();
   if (posts.length === 0) {
     return (
-      <p className={cn(bodyText, "flex items-center gap-2")}>
-        <MessageCircle className="h-4 w-4" aria-hidden />
-        No requests yet.
-      </p>
+      <EmptyState art="chat-plus" title="No requests yet">
+        Feature requests from members and alumni show up here.
+      </EmptyState>
     );
   }
   return (

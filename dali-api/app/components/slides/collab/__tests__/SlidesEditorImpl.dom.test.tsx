@@ -304,4 +304,12 @@ describe("SlidesEditorImpl arrow keys between slides", () => {
     press("ArrowRight");
     expect(shown()).toBe("b");
   });
+
+  it("pictures an editor's deck with no slides and offers the first slide", () => {
+    h.snap = { ...snap(1), slides: [] };
+    const el = render(true);
+    expect(el.querySelector('[data-empty-state-art="blank-slide"]')).not.toBeNull();
+    expect(el.textContent).toContain("No slides yet");
+    expect([...el.querySelectorAll("button")].some((b) => b.textContent === "New slide")).toBe(true);
+  });
 });
