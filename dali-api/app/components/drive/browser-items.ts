@@ -10,7 +10,7 @@
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { matchesTypeFilter } from "~/components/drive/type-filter";
+import { listedUnderFilter, matchesTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
 import { categorize } from "~/lib/file-type";
 import { relativeTime } from "~/lib/relative-time";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
@@ -35,6 +35,16 @@ export type DriveLocation = { scopeId: string | null; folderId: string | null };
 
 export function childrenAt(items: DriveItem[], folderId: string | null): DriveItem[] {
   return items.filter((it) => it.parentFolderId === folderId);
+}
+
+export function listingAt(
+  items: DriveItem[],
+  folderId: string | null,
+  filter: DriveTypeFilter,
+  sort: { key: SortKey; dir: SortDir },
+): DriveItem[] {
+  const kids = childrenAt(items, folderId).filter((it) => listedUnderFilter(it, filter));
+  return sortItems(kids, sort.key, sort.dir);
 }
 
 export function modifiedLabel(updatedAt: Date | string): string {
