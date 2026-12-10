@@ -130,7 +130,6 @@ export default [
       route("listserv", "core/routes/core.communications.listserv.tsx"),
       route("banners", "core/routes/core.communications.banners.tsx"),
       route("banners/:bannerId", "core/routes/core.communications.banners.$bannerId.tsx"),
-      route("release-notes", "core/routes/core.communications.release-notes.tsx"),
       route("email", "core/routes/core.communications.email.tsx"),
     ]),
 
@@ -190,8 +189,6 @@ export default [
     route("refer", "partners/routes/refer.tsx"),
     route("refer/new", "partners/routes/refer.new.tsx"),
     route("refer/done", "partners/routes/refer.done.tsx"),
-    route("release-notes", "routes/release-notes._index.tsx"),
-    route("release-notes/:id", "routes/release-notes.$id.tsx"),
 
     // Drive — the unified documents + files + forms + agreements hub. This is the
     // only browsing surface; the old /documents and /forms hubs have been removed
@@ -550,7 +547,6 @@ export default [
   route("api/opportunities/posts", "community/routes/api.opportunities.posts.ts"),
   route("api/opportunities/resolve-link", "community/routes/api.opportunities.resolve-link.ts"),
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
-  route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
   route("api/coffee-chats/waiting", "routes/api.coffee-chats.waiting.ts"),
   route("api/notifications", "routes/api.notifications.ts"),

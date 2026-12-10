@@ -417,8 +417,6 @@ export const AUDIT_ACTIONS = [
   "recording.stop",
   "recording.discard",
   "recording.system_removal",
-  "release_note.publish",
-  "release_note.dismiss",
   // metadata.name on add; the row itself keeps the name after a delete.
   "custom_emoji.add",
   "custom_emoji.delete",
@@ -494,7 +492,6 @@ const AREA_LABELS: Record<string, string> = {
   service_account: "Service accounts",
   webhook: "Webhooks",
   "feature-flags": "Feature flags",
-  release_note: "Release notes",
 };
 
 export function auditAreaOf(action: string): string {

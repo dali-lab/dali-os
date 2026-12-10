@@ -10,7 +10,6 @@ describe("coreTrail", () => {
       "/core/communications/announcements",
       "/core/communications/listserv",
       "/core/communications/banners",
-      "/core/communications/release-notes",
       "/core/communications/email",
     ]);
     expect(trail[2]?.siblings?.find((s) => s.current)?.label).toBe("Email templates");

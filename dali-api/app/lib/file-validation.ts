@@ -31,7 +31,6 @@ export function isFormUploadKeyFor(key: string, questionKey: string): boolean {
   return name !== "" && !name.includes("/");
 }
 
-const RELEASE_NOTE_PREFIX = "release-notes/";
 
 // Gallery originals are kept untouched for printing; camera files run large.
 const GALLERY_ORIGINAL_PREFIX = "gallery-originals/";
@@ -111,7 +110,6 @@ export function uploadCapForKey(key: string): UploadCap {
   if (unscoped.startsWith(CUSTOM_EMOJI_PREFIX)) return CUSTOM_EMOJI_UPLOAD_CAP;
   if (
     unscoped.startsWith(FORM_UPLOAD_PREFIX) ||
-    unscoped.startsWith(RELEASE_NOTE_PREFIX) ||
     unscoped.startsWith(GALLERY_ORIGINAL_PREFIX)
   ) {
     return FORM_UPLOAD_CAP;

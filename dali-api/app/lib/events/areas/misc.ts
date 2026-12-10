@@ -2,38 +2,6 @@ import { z } from "zod";
 import type { EventDef } from "../types";
 
 export const MISC_EVENTS = {
-  "release_note.created": {
-    label: "Release note drafted",
-    area: "misc",
-    entity: "ReleaseNote",
-    data: z.object({ source: z.enum(["manual", "system"]) }),
-    visibility: "misc-release-note",
-    audit: false,
-  },
-  "release_note.updated": {
-    label: "Release note edited",
-    area: "misc",
-    entity: "ReleaseNote",
-    data: z.object({ status: z.string() }),
-    visibility: "misc-release-note",
-    audit: false,
-  },
-  "release_note.published": {
-    label: "Release note published",
-    area: "misc",
-    entity: "ReleaseNote",
-    data: z.object({ highlight: z.boolean(), allMembers: z.boolean() }),
-    visibility: "misc-release-note",
-    audit: { action: "release_note.publish" },
-  },
-  "release_note.dismissed": {
-    label: "Release note dismissed",
-    area: "misc",
-    entity: "ReleaseNote",
-    data: z.object({}),
-    visibility: "misc-release-note",
-    audit: { action: "release_note.dismiss" },
-  },
   "feedback_post.created": {
     label: "Feedback posted",
     area: "misc",

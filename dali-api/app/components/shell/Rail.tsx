@@ -68,7 +68,6 @@ export type RailProps = {
   subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
   userMenuItems: RailUserMenuItem[]
-  showWhatsNewDot: boolean
   topInset?: boolean
 }
 
@@ -171,7 +170,6 @@ export function Rail({
   subtabCounts = {},
   onSelectArea,
   userMenuItems,
-  showWhatsNewDot,
   topInset = false,
 }: RailProps) {
   const compact = size === 'compact'
@@ -624,9 +622,6 @@ export function Rail({
                 >
                   <item.icon className="h-4 w-4 flex-shrink-0 text-os-grey" />
                   {item.label}
-                  {item.url === '/release-notes' && showWhatsNewDot && (
-                    <span className="h-2 w-2 rounded-full bg-os-accent" role="img" aria-label="New entries" />
-                  )}
                 </button>
               ))}
               <a href="/logout" role="menuitem" className={osMenuItemClass}>
@@ -655,9 +650,6 @@ export function Rail({
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent text-[10px] font-extrabold text-os-bg">
                     {initials}
                   </span>
-                )}
-                {showWhatsNewDot && (
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-os-accent ring-2 ring-os-nav" aria-hidden />
                 )}
               </span>
               {!compact && (

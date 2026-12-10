@@ -19,7 +19,6 @@ vi.mock("~/lib/layout-reads.server", () => ({
   layoutFavorites: vi.fn(),
   layoutFormGate: vi.fn(),
   layoutHasLiveCycleRole: vi.fn(),
-  layoutHasUnseenReleaseNotes: vi.fn(),
   layoutIsAnyCycleReviewer: vi.fn(),
   layoutIsLabMentor: vi.fn(),
   layoutIsLiveInterviewer: vi.fn(),

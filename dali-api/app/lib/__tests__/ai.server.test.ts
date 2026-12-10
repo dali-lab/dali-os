@@ -182,8 +182,8 @@ describe("aiProvidersFor", () => {
     process.env.DARTMOUTH_CHAT_API_KEY = "dartmouth-test";
   });
 
-  it("tries the gateway first for enhance, email, release notes and alumni chat", () => {
-    for (const task of ["enhance", "email", "releaseNotes", "alumniChat"] as const) {
+  it("tries the gateway first for enhance, email and alumni chat", () => {
+    for (const task of ["enhance", "email", "alumniChat"] as const) {
       expect(aiProvidersFor(task).map((p) => p.name)).toEqual(["dartmouth", "anthropic"]);
     }
   });
