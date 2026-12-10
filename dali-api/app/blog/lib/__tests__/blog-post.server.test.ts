@@ -20,6 +20,12 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
   emitMany: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/blog/lib/story-cover.server", () => ({
+  resolveStoryCover: vi.fn(async (src: string | null) => ({
+    coverImageUrl: src ? `signed:${src}` : null,
+    coverThumbUrl: src ? `thumb:${src}` : null,
+  })),
+}));
 vi.mock("~/lib/stories.server", () => ({ requireStoriesViewer: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isAdmin: vi.fn() }));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
@@ -362,6 +368,16 @@ describe("the front page feed", () => {
     db.blogPost.findMany.mockResolvedValue([row("p1", { authorId: "viewer" })]);
     const { items } = await loadBlogFeedPage("viewer", null);
     expect(items[0]).toMatchObject({ id: "p1", mine: true, pinned: false, status: "published", author: "Ada Tester" });
+  });
+
+  it("signs each listed post's cover, the custom one first", async () => {
+    db.blogPost.findMany.mockResolvedValue([
+      row("p1", { customCoverUrl: "/custom.png", coverImageUrl: "/first.png" }),
+      row("p2", { customCoverUrl: null, coverImageUrl: null }),
+    ]);
+    const { items } = await loadBlogFeedPage("viewer", null);
+    expect(items[0]).toMatchObject({ coverImageUrl: "signed:/custom.png", coverThumbUrl: "thumb:/custom.png" });
+    expect(items[1]).toMatchObject({ coverImageUrl: null, coverThumbUrl: null });
   });
 
   it("lists every pinned post first, then the first feed page, and keeps drafts and review items whole", async () => {
