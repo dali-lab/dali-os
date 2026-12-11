@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe("listPublicTeam query shape", () => {
-  it("scopes to staffed members, ignoring backfilled history", async () => {
+  it("scopes to staffed members and staff, ignoring backfilled history", async () => {
     mockPrisma.user.findMany.mockResolvedValue([]);
     await listPublicTeam();
     expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(1);
@@ -24,6 +24,7 @@ describe("listPublicTeam query shape", () => {
       OR: [
         { projectAssignments: { some: { domainId: { not: "domain_legacy" } } } },
         { coreAssignments: { some: { backfilled: false } } },
+        { adminMembership: { isStaff: true } },
       ],
     });
   });
@@ -338,5 +339,31 @@ describe("listPublicTeam mapping", () => {
     expect(m.roles).toEqual(["Core", "UI/UX"]);
     expect(m.coreRoleNames).toEqual(["Dev Lead"]);
     expect(m.currentRole).toBe("Dev Lead");
+  });
+
+  it("lists staff with no assignments as Staff", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u10",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: null,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: true },
+        projectAssignments: [],
+        coreAssignments: [],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m).toMatchObject({
+      role: "Staff",
+      roles: ["Staff"],
+      currentRole: "Staff",
+      coreRoleNames: [],
+      termsInDali: [],
+    });
   });
 });

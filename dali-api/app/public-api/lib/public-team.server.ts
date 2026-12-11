@@ -67,6 +67,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       OR: [
         { projectAssignments: { some: { domainId: { not: LEGACY_DOMAIN_ID } } } },
         { coreAssignments: { some: { backfilled: false } } },
+        { adminMembership: { isStaff: true } },
       ],
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
