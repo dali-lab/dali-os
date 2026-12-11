@@ -56,6 +56,7 @@ describe("listPublicTeam query shape", () => {
     }
 
     expect(Object.keys(select).sort()).toEqual([
+      "adminMembership",
       "classYear",
       "coreAssignments",
       "firstName",
@@ -66,6 +67,7 @@ describe("listPublicTeam query shape", () => {
       "photoUrl",
       "projectAssignments",
     ]);
+    expect(select.adminMembership).toEqual({ select: { isStaff: true } });
   });
 });
 
@@ -285,5 +287,56 @@ describe("listPublicTeam mapping", () => {
     const [m] = await listPublicTeam();
     expect(m.roles).toEqual(["Core", "Fullstack Dev"]);
     expect(m.currentRole).toBe("Core");
+  });
+
+  it("shows staff as Staff and nothing else", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u8",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: null,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: true },
+        projectAssignments: [
+          { domainId: "d-ux", domain: { displayName: "UI/UX" }, term: term("25F", 20254) },
+        ],
+        coreAssignments: [{ leadTitle: "Director", term: term("26W", 20261) }],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Staff"]);
+    expect(m.hiredRoles).toEqual(["Staff"]);
+    expect(m.role).toBe("Staff");
+    expect(m.currentRole).toBe("Staff");
+    expect(m.coreRoleNames).toEqual([]);
+    expect(m.termsInDali).toEqual(["25F", "26W"]);
+  });
+
+  it("keeps assignment roles for an admin who is not staff", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u9",
+        firstName: "Grace",
+        lastName: "Hopper",
+        classYear: 2026,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: false },
+        projectAssignments: [
+          { domainId: "d-ux", domain: { displayName: "UI/UX" }, term: term("25F", 20254) },
+        ],
+        coreAssignments: [{ leadTitle: "Dev Lead", term: term("26W", 20261) }],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Core", "UI/UX"]);
+    expect(m.coreRoleNames).toEqual(["Dev Lead"]);
+    expect(m.currentRole).toBe("Dev Lead");
   });
 });
