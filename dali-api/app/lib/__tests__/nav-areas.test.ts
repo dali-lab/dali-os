@@ -909,3 +909,18 @@ describe("Expense review", () => {
     expect(activeSubtabHref(visibleAreas(CORE, flags).find((a) => a.key === "core")!, "/core/expenses?tab=cards")).toBe("/core/expenses");
   });
 });
+
+describe("CE credit tab", () => {
+  const eduTabs = (roles: RoleFlags) =>
+    visibleSubtabs(areasFor({}).find((a) => a.key === "education")!, roles).map((t) => t.href);
+
+  it("shows for anyone who owes CE, Core included", () => {
+    expect(eduTabs({ ...NOBODY, owesCeCredit: true })).toContain("/education/ce-credit");
+    expect(eduTabs({ ...CORE, owesCeCredit: true })).toContain("/education/ce-credit");
+  });
+
+  it("stays hidden from people exempt from CE", () => {
+    expect(eduTabs(NOBODY)).not.toContain("/education/ce-credit");
+    expect(eduTabs({ ...CORE, isAdmin: true, owesCeCredit: false })).not.toContain("/education/ce-credit");
+  });
+});

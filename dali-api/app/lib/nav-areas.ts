@@ -83,6 +83,7 @@ export type RoleFlags = {
   isLabMentor: boolean;
   isInstructor: boolean;
   hasAlumniView: boolean;
+  owesCeCredit?: boolean;
   /** In the incoming hire cohort (their first term). Optional: only the shell resolves it. */
   isNewMember?: boolean;
 };
@@ -114,6 +115,13 @@ export type NavArea = {
 
 // Admin's sections as sub-tabs, derived (not duplicated) from ADMIN_SECTIONS.
 // Payroll is Admin-only; every other section is Core-visible.
+const CE_CREDIT_NAV_ITEM: SubTab = {
+  label: "CE credit",
+  href: "/education/ce-credit",
+  icon: BadgeCheck,
+  gate: (r) => r.owesCeCredit === true,
+};
+
 const adminSubtabs: SubTab[] = [
   {
     label: ADMIN_OVERVIEW.label,
@@ -206,12 +214,7 @@ export const NAV_AREAS: NavArea[] = [
     subtabs: [
       { label: "Hub", href: "/education", icon: LayoutGrid },
       { label: "Offerings", href: "/education/offerings", icon: BookOpen },
-      {
-        label: "CE credit",
-        href: "/education/ce-credit",
-        icon: BadgeCheck,
-        gate: (r) => !r.isCore && !r.isAdmin && !r.hasAlumniView,
-      },
+      CE_CREDIT_NAV_ITEM,
       {
         label: "CE Compliance",
         href: "/education/compliance",
@@ -438,12 +441,7 @@ const REGROUPED_AREAS: NavArea[] = [
         icon: Presentation,
         gate: (r) => r.isCore || r.isInstructor,
       },
-      {
-        label: "CE credit",
-        href: "/education/ce-credit",
-        icon: BadgeCheck,
-        gate: (r) => !r.isCore && !r.isAdmin && !r.hasAlumniView,
-      },
+      CE_CREDIT_NAV_ITEM,
       {
         label: "CE Compliance",
         href: "/education/compliance",

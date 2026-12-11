@@ -15,6 +15,10 @@ export function ceState(args: {
   return args.hasCredit ? "reflection_due" : "credit_due";
 }
 
+export function isCeExempt(person: { isStaff: boolean; isAlum: boolean }): boolean {
+  return person.isStaff || person.isAlum;
+}
+
 export function isCeComplete(state: CeState): boolean {
   return state === "auto" || state === "override";
 }
