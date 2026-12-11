@@ -1,5 +1,5 @@
 import { requireAuth } from "~/lib/auth";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { isS3Configured } from "~/lib/s3.server";
 import { importSlidesFromLink, SlideImportError } from "~/components/slides/google-slides.server";
@@ -7,7 +7,7 @@ import { importSlidesFromLink, SlideImportError } from "~/components/slides/goog
 export async function action({ request }: { request: Request }) {
   const auth = await requireAuth(request);
   if (!auth.ok) return Response.json({ error: "Unauthorized" }, { status: 401 });
-  if (!(await isLabMemberOrAlum(auth.user.sub, request))) return Response.json({ error: "Forbidden" }, { status: 403 });
+  if (!(await isLabMember(auth.user.sub, request))) return Response.json({ error: "Forbidden" }, { status: 403 });
   const limited = checkRateLimit(request, { max: 6, windowMs: 60_000 }, auth.user.sub);
   if (limited) return limited;
 

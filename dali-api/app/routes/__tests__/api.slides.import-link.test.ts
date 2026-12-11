@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
 vi.mock("~/lib/s3.server", () => ({ isS3Configured: vi.fn(() => true) }));
 vi.mock("~/components/slides/google-slides.server", () => {
   class SlideImportError extends Error {}
@@ -9,7 +9,7 @@ vi.mock("~/components/slides/google-slides.server", () => {
 });
 
 import { requireAuth } from "~/lib/auth";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { isS3Configured } from "~/lib/s3.server";
 import { _resetForTests } from "~/lib/rate-limit";
 import { importSlidesFromLink, SlideImportError } from "~/components/slides/google-slides.server";
@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   _resetForTests();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "u@x.com", type: "user" } } as never);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isS3Configured).mockReturnValue(true);
 });
 
@@ -48,7 +48,7 @@ describe("POST /api/slides/import-link", () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
     expect((await post({ url: LINK })).status).toBe(401);
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect((await post({ url: LINK })).status).toBe(403);
     expect(importSlidesFromLink).not.toHaveBeenCalled();
   });
