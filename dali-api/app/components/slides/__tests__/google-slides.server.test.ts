@@ -53,6 +53,17 @@ describe("parseGooglePresentPages", () => {
     ]);
   });
 
+  it("keeps slide text as plain text, with no tags or angle brackets", () => {
+    const html = presentHtml(
+      ["g1", "&lt;script&gt;alert(1)&lt;/script&gt; Hi"],
+      ["g2", "<scr<b>ipt>bad()</scr</b>ipt> a &amp;lt;b&amp;gt; b"],
+      ["g3", "&lt;img src=x onerror=alert(1)&gt;"],
+    );
+    const texts = parseGooglePresentPages(html).map((p) => p.text);
+    expect(texts).toEqual(["scriptalert(1)/script Hi", "iptbad()ipt a &lt;b&gt; b", "img src=x onerror=alert(1)"]);
+    for (const text of texts) expect(text).not.toMatch(/[<>]/);
+  });
+
   it("finds nothing on a sign-in page", () => {
     expect(parseGooglePresentPages("<html><body>Sign in to continue</body></html>")).toEqual([]);
   });

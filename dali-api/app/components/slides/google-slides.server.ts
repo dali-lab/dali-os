@@ -42,6 +42,7 @@ export function parseGooglePresentPages(html: string): { pageId: string; text: s
         .filter(Boolean)
         .join(" "),
     )
+      .replace(/[<>]/g, "")
       .replace(/\s+/g, " ")
       .trim();
     pages.push({ pageId, text });
