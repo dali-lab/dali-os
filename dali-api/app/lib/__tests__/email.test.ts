@@ -6,6 +6,7 @@ import {
   renderEmail,
   sanitizeRichEmailHtml,
   htmlToPlainText,
+  decodeEntities,
 } from "~/lib/email";
 
 describe("interpolate", () => {
@@ -256,5 +257,12 @@ describe("renderEmail", () => {
     expect(out.html).not.toContain("<img");
     expect(out.html).not.toContain("onerror");
     expect(out.html).not.toContain("alert(");
+  });
+});
+
+describe("decodeEntities", () => {
+  it("decodes both apostrophe forms and decodes &amp; last", () => {
+    expect(decodeEntities("don&#39;t &amp; won&#x27;t")).toBe("don't & won't");
+    expect(decodeEntities("&amp;lt;b&amp;gt;")).toBe("&lt;b&gt;");
   });
 });
