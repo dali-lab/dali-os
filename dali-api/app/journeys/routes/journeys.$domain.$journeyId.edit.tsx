@@ -39,7 +39,7 @@ import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { fitViewport: true, hideBreadcrumbs: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -163,7 +163,7 @@ function PublishedLockScreen({
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
         <h1 className="mt-2 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h1>
@@ -324,7 +324,7 @@ function JourneyEditor({
   }, [lifecycle.state, lifecycle.data, onDiscarded]);
 
   return (
-    <div className="flex min-h-[760px] flex-1 flex-col gap-4 md:min-h-0">
+    <div className="flex flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
@@ -386,8 +386,8 @@ function JourneyEditor({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className={cn("relative h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well", layout === "list" && "flex flex-col")}>
+      <div className="flex flex-col gap-4">
+        <div className={cn("relative h-[60vh] min-h-[360px] shrink-0 overflow-hidden rounded-os-card bg-os-well", layout === "list" && "flex flex-col")}>
           {layout === "list" ? (
             <>
               <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4">
@@ -446,7 +446,7 @@ function JourneyEditor({
 
         <aside
           aria-label={selected ? "Module editor" : "Journey settings"}
-          className="flex min-h-[520px] flex-1 flex-col overflow-hidden rounded-os-card bg-os-card md:min-h-0"
+          className="flex flex-col rounded-os-card bg-os-card"
         >
           {selected ? (
             <ModuleEditorPanel

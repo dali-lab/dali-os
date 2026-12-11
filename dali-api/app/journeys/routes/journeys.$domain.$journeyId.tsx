@@ -33,7 +33,7 @@ export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${data ? journeyTitle(data.journey) : "Journey"} · DALI OS` },
 ];
 
-export const handle = { fitViewport: true, hideBreadcrumbs: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -123,7 +123,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
   };
 
   return (
-    <div className="flex min-h-[720px] flex-1 flex-col gap-6 md:min-h-0">
+    <div className="flex flex-col gap-6">
       {preview && <PreviewBanner editHref={editPath(domain.slug, journey.id)} />}
       {updateAvailable && (
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-os-card bg-os-card px-5 py-3">
@@ -212,12 +212,17 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
       </header>
 
       {layout === "list" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div>
           <ModuleListView journey={journey} basePath={basePath} completed={completed} openAll={preview} />
         </div>
       ) : (
-      <div className={cn("flex min-h-0 flex-1 flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} bg-os-bg p-4 sm:p-6`)}>
-        <div className={cn("relative min-h-0 flex-1 overflow-hidden rounded-os-card bg-os-well", !fullscreen && "min-h-[240px]")}>
+      <div className={cn("flex flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} overflow-y-auto bg-os-bg p-4 sm:p-6`)}>
+        <div
+          className={cn(
+            "relative overflow-hidden rounded-os-card bg-os-well",
+            fullscreen ? "min-h-[60vh] flex-1" : "h-[60vh] min-h-[360px]",
+          )}
+        >
           <JourneyGraph journey={journey} completed={completed} openAll={preview} selectedId={selectedId} onSelect={setSelectedId} />
           <div className="absolute right-4 top-4">
             <IconButton
@@ -235,24 +240,17 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
             ))}
           </div>
         </div>
-        <div
-          className={cn(
-            "shrink-0 overflow-hidden transition-[max-height] duration-300 ease-out",
-            selected ? "max-h-[480px]" : "max-h-0",
-          )}
-        >
-          {selected && (
-            <ModulePreviewPanel
-              key={selected.id}
-              basePath={basePath}
-              journey={journey}
-              module={selected}
-              completed={completed}
-              openAll={preview}
-              onSelect={setSelectedId}
-            />
-          )}
-        </div>
+        {selected && (
+          <ModulePreviewPanel
+            key={selected.id}
+            basePath={basePath}
+            journey={journey}
+            module={selected}
+            completed={completed}
+            openAll={preview}
+            onSelect={setSelectedId}
+          />
+        )}
       </div>
       )}
     </div>
