@@ -16,7 +16,7 @@ beforeEach(() => {
 });
 
 describe("listPublicTeam query shape", () => {
-  it("scopes to staffed members, ignoring backfilled history", async () => {
+  it("scopes to staffed members and staff, ignoring backfilled history", async () => {
     mockPrisma.user.findMany.mockResolvedValue([]);
     await listPublicTeam();
     expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(1);
@@ -24,6 +24,7 @@ describe("listPublicTeam query shape", () => {
       OR: [
         { projectAssignments: { some: { domainId: { not: "domain_legacy" } } } },
         { coreAssignments: { some: { backfilled: false } } },
+        { adminMembership: { isStaff: true } },
       ],
     });
   });
@@ -56,8 +57,10 @@ describe("listPublicTeam query shape", () => {
     }
 
     expect(Object.keys(select).sort()).toEqual([
+      "adminMembership",
       "classYear",
       "coreAssignments",
+      "daliMember",
       "firstName",
       "id",
       "lastName",
@@ -66,6 +69,8 @@ describe("listPublicTeam query shape", () => {
       "photoUrl",
       "projectAssignments",
     ]);
+    expect(select.adminMembership).toEqual({ select: { isStaff: true } });
+    expect(select.daliMember).toEqual({ select: { membershipStatus: true } });
   });
 });
 
@@ -285,5 +290,142 @@ describe("listPublicTeam mapping", () => {
     const [m] = await listPublicTeam();
     expect(m.roles).toEqual(["Core", "Fullstack Dev"]);
     expect(m.currentRole).toBe("Core");
+  });
+
+  it("shows staff as Staff and nothing else", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u8",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: null,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: true },
+        projectAssignments: [
+          { domainId: "d-ux", domain: { displayName: "UI/UX" }, term: term("25F", 20254) },
+        ],
+        coreAssignments: [{ leadTitle: "Director", term: term("26W", 20261) }],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Staff"]);
+    expect(m.hiredRoles).toEqual(["Staff"]);
+    expect(m.role).toBe("Staff");
+    expect(m.currentRole).toBe("Staff");
+    expect(m.coreRoleNames).toEqual([]);
+    expect(m.termsInDali).toEqual(["25F", "26W"]);
+  });
+
+  it("keeps assignment roles for an admin who is not staff", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u9",
+        firstName: "Grace",
+        lastName: "Hopper",
+        classYear: 2026,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: false },
+        projectAssignments: [
+          { domainId: "d-ux", domain: { displayName: "UI/UX" }, term: term("25F", 20254) },
+        ],
+        coreAssignments: [{ leadTitle: "Dev Lead", term: term("26W", 20261) }],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m.roles).toEqual(["Core", "UI/UX"]);
+    expect(m.coreRoleNames).toEqual(["Dev Lead"]);
+    expect(m.currentRole).toBe("Dev Lead");
+  });
+
+  it("lists staff with no assignments as Staff", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      {
+        id: "u10",
+        firstName: "Ada",
+        lastName: "Lovelace",
+        classYear: null,
+        majors: [],
+        photoUrl: null,
+        linkedinUrl: null,
+        adminMembership: { isStaff: true },
+        projectAssignments: [],
+        coreAssignments: [],
+      },
+    ]);
+
+    const [m] = await listPublicTeam();
+    expect(m).toMatchObject({
+      role: "Staff",
+      roles: ["Staff"],
+      currentRole: "Staff",
+      coreRoleNames: [],
+      termsInDali: [],
+    });
+  });
+});
+
+describe("listPublicTeam ordering", () => {
+  const person = (
+    id: string,
+    opts: { staff?: boolean; status?: "Active" | "Alumni"; terms?: number[] },
+  ) => ({
+    id,
+    firstName: id,
+    lastName: id,
+    classYear: null,
+    majors: [],
+    photoUrl: null,
+    linkedinUrl: null,
+    adminMembership: opts.staff ? { isStaff: true } : null,
+    daliMember: opts.status ? { membershipStatus: opts.status } : null,
+    projectAssignments: (opts.terms ?? []).map((k) => ({
+      domainId: "d-ux",
+      domain: { displayName: "UI/UX" },
+      term: term(String(k), k),
+    })),
+    coreAssignments: [],
+  });
+
+  it("puts staff first, then active members, then alumni", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("alum", { status: "Alumni", terms: [20244] }),
+      person("active-a", { status: "Active", terms: [20261] }),
+      person("staff", { staff: true, status: "Alumni" }),
+      person("active-b", { status: "Active", terms: [20254] }),
+      person("no-record", { terms: [20232] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["staff", "active-a", "active-b", "alum", "no-record"]);
+  });
+
+  it("keeps name order within staff and active members", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("a-active", { status: "Active", terms: [20231] }),
+      person("b-active", { status: "Active", terms: [20261] }),
+      person("c-staff", { staff: true }),
+      person("d-staff", { staff: true, terms: [20261] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["c-staff", "d-staff", "a-active", "b-active"]);
+  });
+
+  it("orders alumni by most recent term, then by name", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("a-old", { status: "Alumni", terms: [20221] }),
+      person("b-recent", { status: "Alumni", terms: [20221, 20254] }),
+      person("c-recent", { status: "Alumni", terms: [20254] }),
+      person("d-mid", { status: "Alumni", terms: [20241] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["b-recent", "c-recent", "d-mid", "a-old"]);
   });
 });

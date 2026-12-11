@@ -1,3 +1,4 @@
+import { decodeEntities, stripTags } from "~/lib/email";
 import { copyImagesIntoDali, type ImageDeps } from "~/lib/markdown-images.server";
 import type { SlideImage } from "./types";
 
@@ -18,26 +19,6 @@ export function googleSlidesDeckId(url: string): string | null {
   return match[1]!;
 }
 
-const decodeEntities = (text: string) =>
-  text
-    .replace(/&nbsp;/g, " ")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&#x27;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&");
-
-function textOutsideTags(html: string): string {
-  let out = "";
-  let inTag = false;
-  for (const ch of html) {
-    if (ch === "<") inTag = true;
-    else if (ch === ">") inTag = false;
-    else if (!inTag) out += ch;
-  }
-  return out;
-}
-
 /** The slides of a Google Slides "htmlpresent" page, in order: each page id and its visible text. */
 export function parseGooglePresentPages(html: string): { pageId: string; text: string }[] {
   const pages: { pageId: string; text: string }[] = [];
@@ -49,7 +30,7 @@ export function parseGooglePresentPages(html: string): { pageId: string; text: s
     const body = part.slice(0, part.indexOf("</section>") === -1 ? undefined : part.indexOf("</section>"));
     const text = decodeEntities(
       [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)]
-        .map((m) => textOutsideTags(m[1]!).trim())
+        .map((m) => stripTags(m[1]!).trim())
         .filter(Boolean)
         .join(" "),
     )
