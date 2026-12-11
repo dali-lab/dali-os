@@ -60,6 +60,7 @@ describe("listPublicTeam query shape", () => {
       "adminMembership",
       "classYear",
       "coreAssignments",
+      "daliMember",
       "firstName",
       "id",
       "lastName",
@@ -69,6 +70,7 @@ describe("listPublicTeam query shape", () => {
       "projectAssignments",
     ]);
     expect(select.adminMembership).toEqual({ select: { isStaff: true } });
+    expect(select.daliMember).toEqual({ select: { membershipStatus: true } });
   });
 });
 
@@ -365,5 +367,65 @@ describe("listPublicTeam mapping", () => {
       coreRoleNames: [],
       termsInDali: [],
     });
+  });
+});
+
+describe("listPublicTeam ordering", () => {
+  const person = (
+    id: string,
+    opts: { staff?: boolean; status?: "Active" | "Alumni"; terms?: number[] },
+  ) => ({
+    id,
+    firstName: id,
+    lastName: id,
+    classYear: null,
+    majors: [],
+    photoUrl: null,
+    linkedinUrl: null,
+    adminMembership: opts.staff ? { isStaff: true } : null,
+    daliMember: opts.status ? { membershipStatus: opts.status } : null,
+    projectAssignments: (opts.terms ?? []).map((k) => ({
+      domainId: "d-ux",
+      domain: { displayName: "UI/UX" },
+      term: term(String(k), k),
+    })),
+    coreAssignments: [],
+  });
+
+  it("puts staff first, then active members, then alumni", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("alum", { status: "Alumni", terms: [20244] }),
+      person("active-a", { status: "Active", terms: [20261] }),
+      person("staff", { staff: true, status: "Alumni" }),
+      person("active-b", { status: "Active", terms: [20254] }),
+      person("no-record", { terms: [20232] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["staff", "active-a", "active-b", "alum", "no-record"]);
+  });
+
+  it("keeps name order within staff and active members", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("a-active", { status: "Active", terms: [20231] }),
+      person("b-active", { status: "Active", terms: [20261] }),
+      person("c-staff", { staff: true }),
+      person("d-staff", { staff: true, terms: [20261] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["c-staff", "d-staff", "a-active", "b-active"]);
+  });
+
+  it("orders alumni by most recent term, then by name", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([
+      person("a-old", { status: "Alumni", terms: [20221] }),
+      person("b-recent", { status: "Alumni", terms: [20221, 20254] }),
+      person("c-recent", { status: "Alumni", terms: [20254] }),
+      person("d-mid", { status: "Alumni", terms: [20241] }),
+    ]);
+
+    const ids = (await listPublicTeam()).map((m) => m.id);
+    expect(ids).toEqual(["b-recent", "c-recent", "d-mid", "a-old"]);
   });
 });
