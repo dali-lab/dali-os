@@ -43,6 +43,7 @@ const USER_PUBLIC_SELECT = {
   majors: true,
   photoUrl: true,
   linkedinUrl: true,
+  adminMembership: { select: { isStaff: true } },
   projectAssignments: {
     select: {
       domainId: true,
@@ -66,6 +67,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       OR: [
         { projectAssignments: { some: { domainId: { not: LEGACY_DOMAIN_ID } } } },
         { coreAssignments: { some: { backfilled: false } } },
+        { adminMembership: { isStaff: true } },
       ],
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -73,7 +75,8 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
   });
 
   return users.map((u) => {
-    const roles = [
+    const isStaff = u.adminMembership?.isStaff === true;
+    const assignmentRoles = [
       ...new Set(
         [
           ...u.projectAssignments
@@ -85,7 +88,8 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
           .map((r) => r.name),
       ),
     ];
-    const coreRoleNames = [
+    const roles = isStaff ? ["Staff"] : assignmentRoles;
+    const coreRoleNames = isStaff ? [] : [
       ...new Set(
         u.coreAssignments
           .filter((c) => c.leadTitle)
