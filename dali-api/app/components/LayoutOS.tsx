@@ -79,6 +79,7 @@ interface LayoutOSProps {
   isInstructor?: boolean
   hasAlumniView?: boolean
   isNewMember?: boolean
+  owesCeCredit?: boolean
   /** Starred pages/routes, most-recently pinned first — carried by the top bar. */
   favorites?: FavoritePage[]
   /** Receives local reorders of `favorites` (drag, Move left/right, Remove). */
@@ -117,6 +118,7 @@ export function LayoutOS({
   isInstructor = false,
   hasAlumniView = false,
   isNewMember = false,
+  owesCeCredit = false,
   favorites = [],
   onFavoritesChange,
   impersonating = false,
@@ -221,6 +223,7 @@ export function LayoutOS({
     isInstructor,
     hasAlumniView,
     isNewMember,
+    owesCeCredit,
   }
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
