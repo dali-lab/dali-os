@@ -17,8 +17,12 @@ const terms = [
   { id: "t-26S", code: "26S", isCurrent: false },
 ];
 
+const termOf = (d: string | null) =>
+  d ? ([fall, spring].find((w) => w.startDate <= new Date(d) && new Date(d) <= w.endDate)?.code ?? null) : null;
+
 const row = (id: string, startsAt: string | null, over: Record<string, unknown> = {}) => ({
   id,
+  termCode: termOf(startsAt),
   title: id,
   type: "Workshop",
   coverSrc: null,
@@ -86,6 +90,19 @@ describe("browseOfferings", () => {
     scope(["t-26S"]);
     const out = await browseOfferings(req, { userId: "u1", isCore: false });
     expect(out.offerings.map((o) => o.id)).toEqual(["spring"]);
+  });
+
+  it("lists an offering starting in the break before a term under that term, as its tag says", async () => {
+    vi.mocked(listCatalog).mockResolvedValue([
+      row("early", "2026-08-25", { termCode: "26F" }),
+      row("spring", "2026-04-20"),
+    ] as never);
+    scope(["t-26F"]);
+    const out = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(out.offerings.map((o) => [o.id, o.termCode])).toEqual([["early", "26F"]]);
+    scope(["t-26F"], "upcoming", true);
+    const upcoming = await browseOfferings(req, { userId: "u1", isCore: false });
+    expect(upcoming.offerings.map((o) => o.id)).toEqual(["early"]);
   });
 
   it("lists everything, undated last, for All terms", async () => {
