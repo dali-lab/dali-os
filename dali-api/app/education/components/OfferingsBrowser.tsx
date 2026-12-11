@@ -20,6 +20,7 @@ export type BrowseOffering = {
   title: string;
   type: OfferingType;
   coverSrc: string | null;
+  termCode: string | null;
   startsAt: string | Date | null;
   endsAt: string | Date | null;
   sessionCount: number;
@@ -125,6 +126,7 @@ function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base
           <p className="mt-0.5 text-sm text-os-grey">{whenLabel(offering, tz)}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
+          {offering.termCode && <Pill size="sm">{offering.termCode}</Pill>}
           <Pill size="sm">{sessionsLabel(offering.sessionCount)}</Pill>
           {offering.locations.slice(0, 1).map((l) => (
             <Pill key={l} size="sm">
@@ -172,7 +174,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
                   {o.title}
                 </Link>
                 <p className="text-xs text-os-grey">
-                  {[o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].join(" · ")}
+                  {[o.termCode, o.type, sessionsLabel(o.sessionCount), ...o.locations.slice(0, 1)].filter(Boolean).join(" · ")}
                 </p>
               </td>
               <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>

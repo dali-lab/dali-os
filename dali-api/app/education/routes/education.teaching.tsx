@@ -7,7 +7,7 @@ import { getUserRoles } from "~/lib/roles";
 import { listTeaching } from "~/education/lib/offerings.server";
 import { OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
-import { TypeBadge } from "~/education/components/OfferingCard";
+import { TermBadge, TypeBadge } from "~/education/components/OfferingCard";
 import { NoTeachingState } from "~/education/components/EducationEmptyStates";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatDateShort } from "~/lib/display";
@@ -103,6 +103,7 @@ export default function Teaching() {
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-os-grey">
                         <TypeBadge type={o.type} />
+                        <TermBadge code={o.termCode} />
                         {meta(o, stage)}
                       </span>
                     </span>

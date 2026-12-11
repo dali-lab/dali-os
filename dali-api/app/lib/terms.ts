@@ -129,3 +129,11 @@ export function termCodeForDate(windows: TermWindow[], date: Date): string | nul
   const hit = windows.find((w) => w.startDate <= date && date <= w.endDate);
   return hit?.code ?? null;
 }
+
+/** Like termCodeForDate, but a date in a break belongs to the next term to start. */
+export function termCodeOnOrAfter(windows: TermWindow[], date: Date): string | null {
+  const next = windows
+    .filter((w) => w.startDate > date)
+    .reduce<TermWindow | null>((best, w) => (!best || w.startDate < best.startDate ? w : best), null);
+  return termCodeForDate(windows, date) ?? next?.code ?? null;
+}
