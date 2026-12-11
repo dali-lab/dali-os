@@ -27,6 +27,17 @@ const decodeEntities = (text: string) =>
     .replace(/&gt;/g, ">")
     .replace(/&amp;/g, "&");
 
+function textOutsideTags(html: string): string {
+  let out = "";
+  let inTag = false;
+  for (const ch of html) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
+
 /** The slides of a Google Slides "htmlpresent" page, in order: each page id and its visible text. */
 export function parseGooglePresentPages(html: string): { pageId: string; text: string }[] {
   const pages: { pageId: string; text: string }[] = [];
@@ -38,7 +49,7 @@ export function parseGooglePresentPages(html: string): { pageId: string; text: s
     const body = part.slice(0, part.indexOf("</section>") === -1 ? undefined : part.indexOf("</section>"));
     const text = decodeEntities(
       [...body.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/g)]
-        .map((m) => m[1]!.replace(/<[^>]+>/g, "").trim())
+        .map((m) => textOutsideTags(m[1]!).trim())
         .filter(Boolean)
         .join(" "),
     )
