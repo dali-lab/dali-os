@@ -17,7 +17,7 @@ export async function renderPdfPages(file: File, onPage?: (done: number, total: 
 
   let doc: Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
   try {
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false }).promise;
+    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false, isEvalSupported: false }).promise;
   } catch {
     throw new PdfPagesError(`${file.name} couldn't be read. Check that it's a PDF.`);
   }

@@ -7,11 +7,11 @@ vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({ default: "/worker.js
 import { PdfPagesError, renderPdfPages } from "../pdf-pages";
 
 describe("renderPdfPages", () => {
-  it("opens the PDF with XFA forms turned off", async () => {
+  it("opens the PDF with XFA forms and eval turned off", async () => {
     getDocument.mockReturnValue({ promise: Promise.reject(new Error("bad pdf")) });
     const file = new File([new Uint8Array([37, 80, 68, 70])], "deck.pdf", { type: "application/pdf" });
 
     await expect(renderPdfPages(file)).rejects.toBeInstanceOf(PdfPagesError);
-    expect(getDocument).toHaveBeenCalledWith(expect.objectContaining({ enableXfa: false }));
+    expect(getDocument).toHaveBeenCalledWith(expect.objectContaining({ enableXfa: false, isEvalSupported: false }));
   });
 });

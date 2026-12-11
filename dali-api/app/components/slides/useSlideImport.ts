@@ -2,11 +2,12 @@ import { useCallback, useRef, useState, type ChangeEvent } from "react";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
 import { uploadEditorImage, uploadErrorMessage } from "~/components/doc/upload";
+import { runPool } from "~/lib/run-pool";
+import { MAX_CONCURRENT_UPLOADS } from "~/lib/upload-batch";
 import { isPdf, PdfPagesError, renderPdfPages } from "./pdf-pages";
 import type { SlideImage } from "./types";
 
 const TOAST_ID = "slide-import";
-const UPLOAD_WORKERS = 4;
 
 export const SLIDE_FILE_ACCEPT = "application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif";
 
@@ -46,17 +47,12 @@ export function useSlideImport(onAdd: (images: SlideImage[]) => void) {
           );
         }
         const images: SlideImage[] = new Array(pages.length);
-        let next = 0;
         let done = 0;
-        const worker = async () => {
-          while (next < pages.length) {
-            const i = next++;
-            images[i] = { src: await uploadEditorImage(pages[i]!), alt: altFor(pages[i]!.name) };
-            done += 1;
-            toast.info(`Uploading slides, ${done} of ${pages.length}…`, { id: TOAST_ID, duration: 0 });
-          }
-        };
-        await Promise.all(Array.from({ length: Math.min(UPLOAD_WORKERS, pages.length) }, worker));
+        await runPool([...pages.keys()], MAX_CONCURRENT_UPLOADS, async (i) => {
+          images[i] = { src: await uploadEditorImage(pages[i]!), alt: altFor(pages[i]!.name) };
+          done += 1;
+          toast.info(`Uploading slides, ${done} of ${pages.length}…`, { id: TOAST_ID, duration: 0 });
+        });
         onAdd(images);
         toast.success(`Added ${plural(images.length)}.`, { id: TOAST_ID });
       } catch (err) {
