@@ -167,6 +167,30 @@ describe("layout loader gate order", () => {
     });
   });
 
+  describe("CE credit nav", () => {
+    const owes = async (roles: object, membershipStatus: string) => {
+      vi.mocked(layoutAppGate).mockResolvedValue(null as never);
+      vi.mocked(layoutRoles).mockResolvedValue({ isLabMember: true, isCurrentMember: true, ...roles } as never);
+      vi.mocked(loadShellUser).mockResolvedValue({ photoUrl: null, calendarLinks: [], membershipStatus } as never);
+      vi.mocked(resolveFeatureFlags).mockResolvedValue({} as never);
+      vi.mocked(resolveActiveActivitiesForUser).mockResolvedValue([] as never);
+      const data = (await run("/education").result) as unknown as { owesCeCredit: boolean };
+      expect(data).not.toBeInstanceOf(Response);
+      return data.owesCeCredit;
+    };
+
+    it("holds members and Core to CE", async () => {
+      expect(await owes({}, "Active")).toBe(true);
+      expect(await owes({ isCore: true }, "Active")).toBe(true);
+    });
+
+    it("exempts staff, the alumni view and Core alumni", async () => {
+      expect(await owes({ isCore: true, isAdmin: true, isStaff: true }, "Active")).toBe(false);
+      expect(await owes({ isCurrentMember: false, hasAlumniView: true }, "Alumni")).toBe(false);
+      expect(await owes({ isCore: true }, "Alumni")).toBe(false);
+    });
+  });
+
   describe("external instructors", () => {
     beforeEach(() => {
       vi.mocked(isLabMemberSession).mockResolvedValue(false);
