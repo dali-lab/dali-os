@@ -326,6 +326,20 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
   return results;
 }
 
+export type CopiedImage = { url: string } | { fail: string };
+
+/** Copies each image into DALI (or keeps it, when it already is a DALI upload), in order. */
+export async function copyImagesIntoDali(
+  urls: string[],
+  options: Pick<ImageOptions, "uploadPrefix" | "ownOrigin" | "deps">,
+): Promise<CopiedImage[]> {
+  const resolution = new Resolution({ ...options, maxImages: urls.length });
+  return mapLimit(urls, CONCURRENCY, async (url) => {
+    const outcome = await resolution.resolve(url);
+    return "url" in outcome ? { url: outcome.url } : outcome;
+  });
+}
+
 const needsWork = (url: string, ownOrigin?: string) => {
   const trimmed = url.trim();
   const own = ownUpload(trimmed, ownOrigin);

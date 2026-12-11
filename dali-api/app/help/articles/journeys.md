@@ -37,6 +37,7 @@ In the editor:
 
 - Click **Add module** to add a module. Drag from one module's right dot onto another to make a prerequisite. Click a connection and press Delete to remove it.
 - Click a module to edit its details, pages, slides, lab and quiz.
+- On a module's **Slides** tab, click **Add slides** to start from scratch, upload a PDF or images (each page or image becomes a slide), or paste a Google Slides link. The deck has to be shared so anyone with the link can view. Slides are copied into DALI, so they still show if the original moves or is unshared.
 - Changes save as a draft. Learners see them only after you click **Publish**. If something needs fixing first, Publish stays disabled and the issues are listed.
 - **Preview** shows the draft as a learner would see it, with every module open.
 - **Discard** drops unpublished changes. **Delete journey** removes it for learners along with their progress.

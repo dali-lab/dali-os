@@ -23,6 +23,12 @@ const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn() },
 }));
 
+const copyImagesIntoDali = vi.hoisted(() =>
+  vi.fn(async (urls: string[]) =>
+    urls.map((u) => (u.startsWith("https://") ? { url: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${u.length}` } : { fail: "nope" })),
+  ),
+);
+vi.mock("~/lib/markdown-images.server", () => ({ copyImagesIntoDali }));
 vi.mock("~/journeys/lib/journeys.server", () => server);
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/collab/blocknote-server", () => ({
@@ -207,6 +213,27 @@ describe("manage_journey_slides", () => {
     const id = state.draft.modules[0].slides![0].id;
     await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: id, slide: { imageAlt: "Better" } });
     expect(state.draft.modules[0].slides![0]).toMatchObject({ id, title: "T", image: { src: "/a.jpg", alt: "Better" } });
+  });
+
+  it("copies an image link into DALI storage and keeps the link when the copy fails", async () => {
+    const google = "https://docs.google.com/presentation/d/abc/export/png?pageid=g1";
+    await call("manage_journey_slides", {
+      action: "set",
+      journeyId: "j",
+      moduleId: "a",
+      slides: [
+        { layout: "image", title: "", imageUrl: google, imageAlt: "Intro" },
+        { layout: "image", title: "", imageUrl: "/local.png", imageAlt: "Local" },
+      ],
+    });
+    expect(copyImagesIntoDali).toHaveBeenCalledWith([google], { uploadPrefix: "uploads/doc-images/slides/" });
+    const [first, second] = state.draft.modules[0].slides!;
+    expect(first!.image).toEqual({ src: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${google.length}`, alt: "Intro" });
+    expect(second!.image).toEqual({ src: "/local.png", alt: "Local" });
+
+    copyImagesIntoDali.mockClear();
+    await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: first!.id, slide: { imageAlt: "Better" } });
+    expect(copyImagesIntoDali).not.toHaveBeenCalled();
   });
 });
 

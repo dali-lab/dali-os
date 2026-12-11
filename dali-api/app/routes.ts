@@ -957,6 +957,7 @@ export default [
 
   // S3 file upload
   route("api/upload/presign", "routes/api.upload.presign.ts"),
+  route("api/slides/import-link", "routes/api.slides.import-link.ts"),
   route("api/banners/active", "core/routes/api.banners.active.ts"),
   route("api/banners/:bannerId/event", "core/routes/api.banners.$bannerId.event.ts"),
   route("api/upload/url", "routes/api.upload.url.ts"),
