@@ -347,12 +347,17 @@ jobs:
       - name: Mark PR ready for review
         if: always()
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          FALLBACK_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NODE_ID: ${{ github.event.pull_request.node_id }}
         run: |
-          gh api graphql \
-            -f query='mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' \
-            -F id="$PR_NODE_ID" >/dev/null
+          # The App token makes ready_for_review start Test dali-api, which skips drafts.
+          mark() {
+            GH_TOKEN="$1" gh api graphql \
+              -f query='mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { isDraft } } }' \
+              -F id="$PR_NODE_ID" >/dev/null
+          }
+          mark "$APP_TOKEN" || mark "$FALLBACK_TOKEN"
 
       - name: Mark issue claude-pr-needs-review (success)
         if: success()

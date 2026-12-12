@@ -4,6 +4,7 @@ on:
   push:
     branches: [prod]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -11,12 +12,13 @@ concurrency:
 
 jobs:
   changes:
+    if: github.event.pull_request.draft != true
     uses: ./.github/workflows/changed-paths.yml
 
   test-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
@@ -45,7 +47,7 @@ jobs:
   integration-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
@@ -82,7 +84,7 @@ jobs:
   e2e-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
@@ -133,10 +135,10 @@ jobs:
             dali-api/playwright-report/
           retention-days: 7
 
-  typecheck-api:
+  typecheck-lint-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
@@ -160,29 +162,15 @@ jobs:
           count=$(grep -c 'error TS' typecheck.log || true)
           echo "Type errors: $count" >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
-
-  lint-api:
-    needs: changes
-    if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
-    continue-on-error: true
-    defaults:
-      run:
-        working-directory: dali-api
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: dali-api/package-lock.json
-      - run: npm ci
-      - run: npm run lint
+      - name: Lint
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: npm run lint
 
   test-inference:
     needs: changes
     if: needs.changes.outputs.inference == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: inference

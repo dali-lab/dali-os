@@ -43,8 +43,9 @@ const USER_PUBLIC_SELECT = {
   majors: true,
   photoUrl: true,
   linkedinUrl: true,
+  membershipStatus: true,
   adminMembership: { select: { isStaff: true } },
-  daliMember: { select: { membershipStatus: true } },
+  daliMember: { select: { id: true } },
   projectAssignments: {
     select: {
       domainId: true,
@@ -108,7 +109,7 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
     // introduces people, and how the Notion-backed page did it.
     const currentRole = coreRoleNames[0] ?? roles[0] ?? "";
 
-    const group = isStaff ? 0 : u.daliMember?.membershipStatus === "Active" ? 1 : 2;
+    const group = isStaff ? 0 : u.daliMember && u.membershipStatus === "Active" ? 1 : 2;
     const lastTerm = Math.max(0, ...allTerms.map((t) => t.sortKey));
 
     const member: PublicTeamMember = {
