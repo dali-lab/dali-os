@@ -1,10 +1,15 @@
+import { useMemo, useState } from "react";
 import { Form, Link, useFetcher } from "react-router";
 import { ExternalLink, Map } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
-import { Select } from "~/components/ui/floating";
+import { Combobox, Select } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import type { OfferingJourney } from "~/education/lib/journey-link.server";
+
+type PairableJourney = { id: string; title: string; domainName: string };
+
+const ALL_DOMAINS = "";
 
 /**
  * The course's self-paced track: the paired journey with its visibility
@@ -15,7 +20,7 @@ export function CurriculumJourneyPanel({
   pairableJourneys,
 }: {
   journey: OfferingJourney | null;
-  pairableJourneys: { id: string; title: string; domainName: string }[];
+  pairableJourneys: PairableJourney[];
 }) {
   const visibility = useFetcher();
   const confirmSubmit = useConfirmSubmit();
@@ -87,27 +92,66 @@ export function CurriculumJourneyPanel({
           </div>
         </div>
       ) : pairableJourneys.length > 0 ? (
-        <Form method="post" className="mt-4 flex flex-wrap items-center gap-2 rounded-os-card border border-dashed border-os-container-hi p-4">
-          <input type="hidden" name="intent" value="pair-journey" />
-          <Map className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
-          <div className="min-w-64 flex-1">
-            <Select
-              name="journeyId"
-              required
-              ariaLabel="Journey to pair"
-              placeholder="Pick a journey"
-              options={pairableJourneys.map((j) => ({ value: j.id, label: j.title, description: j.domainName }))}
-            />
-          </div>
-          <Button type="submit" variant="secondary" size="sm">
-            Pair journey
-          </Button>
-        </Form>
+        <JourneyPairPicker journeys={pairableJourneys} />
       ) : (
         <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-os-grey">
           No unpaired journeys yet. Create one in Journeys first.
         </p>
       )}
     </section>
+  );
+}
+
+function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
+  const [domain, setDomain] = useState(ALL_DOMAINS);
+  const [journeyId, setJourneyId] = useState("");
+
+  const domainOptions = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const j of journeys) counts[j.domainName] = (counts[j.domainName] ?? 0) + 1;
+    return [
+      { value: ALL_DOMAINS, label: "All domains", description: `${journeys.length}` },
+      ...Object.keys(counts)
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => ({ value: name, label: name, description: `${counts[name]}` })),
+    ];
+  }, [journeys]);
+
+  const journeyOptions = useMemo(
+    () =>
+      journeys
+        .filter((j) => domain === ALL_DOMAINS || j.domainName === domain)
+        .sort((a, b) => a.title.localeCompare(b.title))
+        .map((j) => ({ value: j.id, label: j.title, description: j.domainName })),
+    [journeys, domain],
+  );
+
+  const chooseDomain = (next: string) => {
+    setDomain(next);
+    if (next !== ALL_DOMAINS && journeys.find((j) => j.id === journeyId)?.domainName !== next) setJourneyId("");
+  };
+
+  return (
+    <Form method="post" className="mt-4 flex flex-wrap items-center gap-2 rounded-os-card border border-dashed border-os-container-hi p-4">
+      <input type="hidden" name="intent" value="pair-journey" />
+      <input type="hidden" name="journeyId" value={journeyId} />
+      <Map className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
+      <div className="w-44 shrink-0">
+        <Select value={domain} onChange={chooseDomain} ariaLabel="Domain" options={domainOptions} />
+      </div>
+      <div className="min-w-64 flex-1">
+        <Combobox
+          value={journeyId}
+          onChange={setJourneyId}
+          options={journeyOptions}
+          ariaLabel="Journey to pair"
+          placeholder="Search journeys"
+          emptyLabel="No journeys match"
+        />
+      </div>
+      <Button type="submit" variant="secondary" size="sm" disabled={!journeyId}>
+        Pair journey
+      </Button>
+    </Form>
   );
 }
