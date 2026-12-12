@@ -16,7 +16,7 @@ jobs:
   test-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-4vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
@@ -82,7 +82,7 @@ jobs:
   e2e-api:
     needs: changes
     if: needs.changes.outputs.api == 'true'
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: dali-api
