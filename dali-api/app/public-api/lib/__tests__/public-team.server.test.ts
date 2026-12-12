@@ -66,11 +66,13 @@ describe("listPublicTeam query shape", () => {
       "lastName",
       "linkedinUrl",
       "majors",
+      "membershipStatus",
       "photoUrl",
       "projectAssignments",
     ]);
     expect(select.adminMembership).toEqual({ select: { isStaff: true } });
-    expect(select.daliMember).toEqual({ select: { membershipStatus: true } });
+    expect(select.membershipStatus).toBe(true);
+    expect(select.daliMember).toEqual({ select: { id: true } });
   });
 });
 
@@ -383,7 +385,8 @@ describe("listPublicTeam ordering", () => {
     photoUrl: null,
     linkedinUrl: null,
     adminMembership: opts.staff ? { isStaff: true } : null,
-    daliMember: opts.status ? { membershipStatus: opts.status } : null,
+    daliMember: opts.status ? { id: `m-${id}` } : null,
+    membershipStatus: opts.status ?? "Active",
     projectAssignments: (opts.terms ?? []).map((k) => ({
       domainId: "d-ux",
       domain: { displayName: "UI/UX" },

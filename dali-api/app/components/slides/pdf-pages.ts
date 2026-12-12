@@ -15,10 +15,12 @@ export async function renderPdfPages(file: File, onPage?: (done: number, total: 
   const { default: workerSrc } = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
   pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
 
-  let doc: Awaited<ReturnType<typeof pdfjs.getDocument>["promise"]>;
+  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false });
+  let doc: Awaited<typeof task.promise>;
   try {
-    doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), enableXfa: false, isEvalSupported: false }).promise;
+    doc = await task.promise;
   } catch {
+    void task.destroy();
     throw new PdfPagesError(`${file.name} couldn't be read. Check that it's a PDF.`);
   }
   try {
@@ -41,6 +43,6 @@ export async function renderPdfPages(file: File, onPage?: (done: number, total: 
     }
     return pages;
   } finally {
-    void doc.destroy();
+    void task.destroy();
   }
 }
