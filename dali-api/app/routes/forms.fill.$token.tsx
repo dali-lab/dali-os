@@ -58,6 +58,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       name: closed.name,
       closedAt: closed.closedAt ? formatApplicationDateTime(closed.closedAt) : null,
       submittedAt: block ? formatApplicationDateTime(block.at) : null,
+      editFormHref:
+        userId && (await canBuildForm(userId, closed.id, request)) ? `/forms/edit/${closed.id}` : null,
     };
   }
   if (!meta) throw new Response("Not found", { status: 404 });
@@ -202,27 +204,21 @@ export default function MemberFormFill() {
   if ("closed" in data) {
     return (
       <div className="os-shell min-h-screen bg-os-bg text-foreground">
-        <MemberFormShell allowExit>
+        <MemberFormShell allowExit editFormHref={data.editFormHref}>
           <div className="text-center py-10">
             <h1 className="font-heading text-xl font-bold text-foreground">
               This form is closed
             </h1>
             <p className="text-sm text-muted-foreground mt-2">
               {data.closedAt
-                ? `"${data.name}" stopped taking responses on ${data.closedAt}.`
+                ? `"${data.name}" closed on ${data.closedAt}.`
                 : `"${data.name}" isn't taking responses right now.`}
             </p>
-            {data.submittedAt && (
-              <p className="text-sm text-muted-foreground mt-2">
-                We got your response on {data.submittedAt}.
-              </p>
-            )}
             <p className="text-sm text-muted-foreground mt-2">
-              If you still need to respond, contact whoever sent you this link.
+              {data.submittedAt
+                ? `You submitted it on ${data.submittedAt}.`
+                : "If you still need to respond, contact whoever sent you this link."}
             </p>
-            <Link to="/" className={buttonClasses("primary", "md", "mt-6")}>
-              Go to home
-            </Link>
           </div>
         </MemberFormShell>
       </div>

@@ -172,6 +172,7 @@ describe("forms.fill loader on a closed form", () => {
       name: "Bids",
       closedAt: "Mon, Dec 14, 11:59 PM ET",
       submittedAt: null,
+      editFormHref: null,
     });
     expect(loadPublicForm).not.toHaveBeenCalled();
   });
@@ -181,6 +182,11 @@ describe("forms.fill loader on a closed form", () => {
     const data = await run("http://os.test/forms/fill/tok");
     expect(ordinaryFillBlock).toHaveBeenCalledWith("f1", "u1");
     expect(data.submittedAt).toBe("Thu, Dec 10, 3:00 PM ET");
+  });
+
+  it("links someone who can edit the form to its editor, so they can reopen it", async () => {
+    vi.mocked(canBuildForm).mockResolvedValue(true);
+    expect((await run("http://os.test/forms/fill/tok")).editFormHref).toBe("/forms/edit/f1");
   });
 
   it("has no close time for a form someone unpublished", async () => {
