@@ -61,7 +61,7 @@ test.describe('Forms', () => {
     );
     await page.getByRole('button', { name: 'Submit' }).click();
     expect((await submitted).ok()).toBe(true);
-    await expect(page.getByText(`Your response to “${FORM_NAME}” has been recorded.`)).toBeVisible();
+    await expect(page.getByText(`Your response to "${FORM_NAME}" has been recorded.`)).toBeVisible();
 
   });
 
