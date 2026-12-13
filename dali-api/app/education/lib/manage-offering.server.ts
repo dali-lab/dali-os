@@ -232,7 +232,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     repeatTerms: await repeatTermOptions(),
     journey,
     journeyActivity,
-    pairableJourneys: journey ? [] : await listPairableJourneys(),
+    pairableJourneys: journey ? [] : await listPairableJourneys(gate.auth.user.sub, request),
     publishedForms,
     feedbackBindings,
     sessionFeedback,

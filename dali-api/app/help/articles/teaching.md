@@ -33,7 +33,7 @@ When Core turns on session invites, each approved student gets a calendar invite
 
 ## Course journey
 
-A course can have one journey as its self-paced curriculum. Pair it under **Curriculum** in the **Journey** section. Choose **Also in Journeys** to list it for everyone in its domain, or keep it to the course so only enrolled students, instructors and the journey's editors can open it.
+A course can have one journey as its self-paced curriculum. Pair it under **Curriculum** in the **Journey** section: pick a domain to narrow the list, or type to search journeys by title or domain. You can pair a journey you created or were added to as an editor (Core can pair any). A journey can be paired with only one course at a time, so to reuse one from a past course, duplicate it in Journeys and pair the copy. Choose **Also in Journeys** to list it for everyone in its domain, or keep it to the course so only enrolled students, instructors and the journey's editors can open it.
 
 Once a journey is paired, link its modules to the sessions they go with. Pick them under **Journey modules** when you add or edit a session. A repeating session gives every repeat the same modules. In the **List** view each session shows its modules and how many students have finished each one. Students see the linked modules on that session in their course hub.
 

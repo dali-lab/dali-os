@@ -1,10 +1,19 @@
+import { useMemo, useState } from "react";
 import { Form, Link, useFetcher } from "react-router";
 import { ExternalLink, Map } from "lucide-react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { Select } from "~/components/ui/floating";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { PagerButtons } from "~/components/ui/Pager";
 import { useConfirmSubmit } from "~/components/ui/dialog";
-import type { OfferingJourney } from "~/education/lib/journey-link.server";
+import type { OfferingJourney, PairableJourney } from "~/education/lib/journey-link.server";
+
+const ALL_DOMAINS = "";
+export const JOURNEYS_PER_PAGE = 4;
+
+const publishedLabel = (iso: string) =>
+  `Published ${new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/New_York" })}`;
 
 /**
  * The course's self-paced track: the paired journey with its visibility
@@ -15,7 +24,7 @@ export function CurriculumJourneyPanel({
   pairableJourneys,
 }: {
   journey: OfferingJourney | null;
-  pairableJourneys: { id: string; title: string; domainName: string }[];
+  pairableJourneys: PairableJourney[];
 }) {
   const visibility = useFetcher();
   const confirmSubmit = useConfirmSubmit();
@@ -87,27 +96,102 @@ export function CurriculumJourneyPanel({
           </div>
         </div>
       ) : pairableJourneys.length > 0 ? (
-        <Form method="post" className="mt-4 flex flex-wrap items-center gap-2 rounded-os-card border border-dashed border-os-container-hi p-4">
-          <input type="hidden" name="intent" value="pair-journey" />
-          <Map className="h-4 w-4 shrink-0 text-os-accent" aria-hidden />
-          <div className="min-w-64 flex-1">
-            <Select
-              name="journeyId"
-              required
-              ariaLabel="Journey to pair"
-              placeholder="Pick a journey"
-              options={pairableJourneys.map((j) => ({ value: j.id, label: j.title, description: j.domainName }))}
-            />
-          </div>
-          <Button type="submit" variant="secondary" size="sm">
-            Pair journey
-          </Button>
-        </Form>
+        <JourneyPairPicker journeys={pairableJourneys} />
       ) : (
         <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-os-grey">
-          No unpaired journeys yet. Create one in Journeys first.
+          No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.
         </p>
       )}
     </section>
+  );
+}
+
+function JourneyPairPicker({ journeys }: { journeys: PairableJourney[] }) {
+  const [domain, setDomain] = useState(ALL_DOMAINS);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+
+  const domainOptions = useMemo(
+    () => [
+      { value: ALL_DOMAINS, label: "All domains" },
+      ...[...new Set(journeys.map((j) => j.domainName))].sort((a, b) => a.localeCompare(b)).map((name) => ({ value: name, label: name })),
+    ],
+    [journeys],
+  );
+
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return journeys.filter(
+      (j) =>
+        (domain === ALL_DOMAINS || j.domainName === domain) &&
+        (!q || j.title.toLowerCase().includes(q) || j.domainName.toLowerCase().includes(q)),
+    );
+  }, [journeys, domain, query]);
+
+  const pageCount = Math.max(1, Math.ceil(shown.length / JOURNEYS_PER_PAGE));
+  const current = Math.min(page, pageCount);
+  const pageRows = shown.slice((current - 1) * JOURNEYS_PER_PAGE, current * JOURNEYS_PER_PAGE);
+  const count = `${shown.length} ${shown.length === 1 ? "journey" : "journeys"}`;
+
+  return (
+    <div className="mt-4 flex flex-col gap-3 rounded-os-card bg-os-card p-4 sm:p-5">
+      <div className="flex flex-wrap gap-2">
+        <SearchInput
+          containerClassName="min-w-56 flex-1"
+          aria-label="Search journeys"
+          placeholder="Search journeys by name or domain"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setPage(1);
+          }}
+        />
+        <div className="w-44 shrink-0">
+          <Select
+            value={domain}
+            onChange={(next) => {
+              setDomain(next);
+              setPage(1);
+            }}
+            ariaLabel="Domain"
+            options={domainOptions}
+          />
+        </div>
+      </div>
+
+      <p className="text-xs font-semibold uppercase tracking-wide text-os-grey">
+        {domain === ALL_DOMAINS ? count : `${count} in ${domain}`}
+      </p>
+
+      {pageRows.length === 0 ? (
+        <p className="py-4 text-center text-sm text-os-grey">No journeys match.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {pageRows.map((j) => (
+            <li key={j.id} className="flex items-center gap-3 rounded-os-item border border-os-container px-3 py-3 sm:px-4">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/15 text-os-accent">
+                <Map className="h-4 w-4" aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-semibold text-foreground">{j.title}</div>
+                <div className="text-xs text-os-grey">
+                  {j.domainName} · {j.moduleCount} {j.moduleCount === 1 ? "module" : "modules"} ·{" "}
+                  {j.publishedAt ? publishedLabel(j.publishedAt) : "Draft"}
+                </div>
+              </div>
+              <Form method="post">
+                <input type="hidden" name="intent" value="pair-journey" />
+                <input type="hidden" name="journeyId" value={j.id} />
+                <Button type="submit" variant="secondary" size="sm" aria-label={`Pair ${j.title}`}>
+                  Pair
+                </Button>
+              </Form>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <PagerButtons page={current} pageCount={pageCount} onPage={setPage} label="Journey pages" />
+    </div>
   );
 }
