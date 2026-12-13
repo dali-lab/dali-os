@@ -97,7 +97,7 @@ export function AgreementsConsole() {
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className={chrome.pageTitle}>Agreements</h1>
+          <h1 className="sr-only">Agreements</h1>
           <p className={`mt-1 ${chrome.bodyText}`}>
             Signing status across every agreement
             {termCode ? ` · ${termCode}` : ""}. Author versions, place fields and publish in the{" "}

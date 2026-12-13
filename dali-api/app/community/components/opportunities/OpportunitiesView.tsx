@@ -120,7 +120,7 @@ function SideColumn({ data }: { data: OpportunitiesPageData }) {
 }
 
 export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
-  const { pageTitle, card, panelPad } = useOsChrome();
+  const { card, panelPad } = useOsChrome();
   const canRefer = useFeatureFlag("refer-a-partner");
   const [composing, setComposing] = useState<ComposerKind | null>(null);
   const defaultKind: ComposerKind = data.canPostJob ? "Job" : "ChatAsk";
@@ -128,8 +128,8 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
     "rounded-full border border-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className={pageTitle}>Opportunities</h1>
+      <div className="flex items-center justify-end gap-4">
+        <h1 className="sr-only">Opportunities</h1>
         <Button className="shrink-0" onClick={() => setComposing(defaultKind)}>
           <Plus className="h-4 w-4" aria-hidden />
           Share

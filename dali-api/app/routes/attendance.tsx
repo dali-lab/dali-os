@@ -136,7 +136,7 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const [, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(data.q);
   // One control for every roster on the page: the cards all show the same kind
@@ -175,9 +175,7 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <h1 className={pageTitle}>Attendance</h1>
-      </header>
+      <h1 className="sr-only">Attendance</h1>
 
       {events.length === 0 && !data.q && !query ? (
         <div className={cn(panel, "p-10 text-center")}>

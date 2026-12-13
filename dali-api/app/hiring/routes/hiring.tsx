@@ -56,10 +56,10 @@ type View = keyof typeof VIEWS;
 
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel, bodyText } = useOsChrome();
+  const { panel, bodyText } = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const title = <h1 className={pageTitle}>My work</h1>;
+  const title = <h1 className="sr-only">My work</h1>;
 
   if (!data.hasWork) {
     return (

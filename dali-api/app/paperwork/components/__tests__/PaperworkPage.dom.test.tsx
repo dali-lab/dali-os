@@ -20,9 +20,9 @@ const section = (container: HTMLElement, name: string) => container.querySelecto
 const link = (root: HTMLElement, text: string) => Array.from(root.querySelectorAll("a")).find((a) => a.textContent === text);
 
 describe("PaperworkPage", () => {
-  it("says nothing is waiting and shows no waiting section when the member is caught up", () => {
+  it("shows no waiting section and no caught-up line when the member is caught up", () => {
     const c = mount();
-    expect(c.textContent).toContain("Nothing is waiting on you.");
+    expect(c.textContent).not.toContain("Nothing is waiting on you.");
     expect(section(c, "Waiting on you")).toBeNull();
   });
 

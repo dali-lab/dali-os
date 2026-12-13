@@ -227,6 +227,7 @@ export default [
     // Members directory (separate from admin/members)
     route("members", "members/routes/members.tsx"),
     route("members/groups", "members/routes/members.groups.tsx"),
+    route("members/bulk", "members/routes/members.bulk.ts"),
     route("members/:id", "members/routes/members.$id.tsx"),
     // Community: map of where alumni are based (members + alumni).
     route("community", "members/routes/community.tsx"),

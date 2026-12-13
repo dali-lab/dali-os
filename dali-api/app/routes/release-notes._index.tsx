@@ -32,13 +32,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function ReleaseNotesPage({ loaderData }: Route.ComponentProps) {
-  const { pageTitle } = useOsChrome();
-  const [params, setParams] = useSearchParams();
+    const [params, setParams] = useSearchParams();
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className={pageTitle}>Release notes</h1>
+      <header className="flex items-center justify-end gap-3">
+        <h1 className="sr-only">Release notes</h1>
         <div className="flex items-center gap-3">
           <Segmented
             ariaLabel="View"

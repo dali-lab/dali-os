@@ -10,7 +10,7 @@ import { cn } from "~/lib/cn";
 import { parseJson } from "~/lib/validate";
 import { NoEditAccess } from "~/journeys/components/NoEditAccess";
 import { EditorGraph, parseEdgeId } from "~/journeys/components/graph/EditorGraph";
-import { EditorModuleList } from "~/journeys/components/editor/EditorModuleList";
+import { EditorModuleList, type ModuleEditorTab } from "~/journeys/components/editor/EditorModuleList";
 import { JourneyOverviewPanel } from "~/journeys/components/editor/JourneyOverviewPanel";
 import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPanel";
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
@@ -229,6 +229,7 @@ function JourneyEditor({
   const { draft, edit, state, error, publish, retry, publishing, published: publishCount } = useDraftAutosave(initialDraft, version);
   const lifecycle = useFetcher<{ ok: boolean; intent?: string; error?: string }>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [panelTab, setPanelTab] = useState<{ tab: ModuleEditorTab; n: number }>({ tab: "details", n: 0 });
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [justPublished, setJustPublished] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -358,25 +359,33 @@ function JourneyEditor({
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4">
-        <div className={cn("relative h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well", layout === "list" && "flex flex-col")}>
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-4", layout === "list" && "md:flex-row")}>
+        <div
+          className={cn(
+            "relative",
+            layout === "list"
+              ? "flex min-h-[320px] flex-1 flex-col md:min-h-0 md:basis-1/2"
+              : "h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well",
+          )}
+        >
           {layout === "list" ? (
             <>
-              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4">
+              <div className="flex shrink-0 items-center justify-between gap-2 pb-3">
                 <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
                   <Plus className="h-3.5 w-3.5" aria-hidden />
                   {selected ? "Add module after this" : "Add module"}
                 </button>
                 <LayoutSwitch layout={layout} onChange={setLayout} />
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-3">
+              <div className="min-h-0 flex-1 overflow-y-auto">
                 <EditorModuleList
                   journey={draft}
                   selectedId={selectedId}
                   issueCounts={issueCounts}
-                  onSelect={(id) => {
+                  onSelect={(id, tab = "details") => {
                     setSelectedEdgeId(null);
                     setSelectedId(id);
+                    setPanelTab((prev) => ({ tab, n: prev.n + 1 }));
                   }}
                 />
               </div>
@@ -418,11 +427,15 @@ function JourneyEditor({
 
         <aside
           aria-label={selected ? "Module editor" : "Journey settings"}
-          className="flex min-h-[520px] flex-1 flex-col overflow-hidden rounded-os-card bg-os-card md:min-h-0"
+          className={cn(
+            "flex min-h-[520px] flex-1 flex-col overflow-hidden rounded-os-card bg-os-card md:min-h-0",
+            layout === "list" && "md:basis-1/2",
+          )}
         >
           {selected ? (
             <ModuleEditorPanel
-              key={selected.id}
+              key={`${selected.id}:${panelTab.n}`}
+              initialTab={panelTab.tab}
               journey={draft}
               module={selected}
               issues={issues.filter((i) => i.moduleId === selected.id)}

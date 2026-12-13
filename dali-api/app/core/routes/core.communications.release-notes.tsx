@@ -179,7 +179,7 @@ function audienceLabel(n: Pick<Note, "allMembers" | "groupIds">, groups: GroupOp
 
 export default function CoreReleaseNotesPage({ loaderData }: Route.ComponentProps) {
   const { drafts, published, groups, page, hasNext, publishedTotal } = loaderData;
-  const { pageTitle, card, cardPad } = useOsChrome();
+  const { card, cardPad } = useOsChrome();
   const fetcher = useFetcher<ActionResult>();
   const toast = useToast();
   const dialog = useDialog();
@@ -238,8 +238,8 @@ export default function CoreReleaseNotesPage({ loaderData }: Route.ComponentProp
 
   return (
     <div className="flex max-w-3xl flex-col gap-5">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className={pageTitle}>Release notes</h1>
+      <header className="flex items-center justify-end gap-3">
+        <h1 className="sr-only">Release notes</h1>
         <Button
           disabled={busy}
           onClick={() => fetcher.submit({ intent: "create" }, { method: "post" })}

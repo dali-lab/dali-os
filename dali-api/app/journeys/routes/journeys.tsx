@@ -18,10 +18,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export default function JourneysIndex() {
-  const { pageTitle, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   return (
     <div className="flex flex-col gap-6">
-      <h1 className={pageTitle}>Journeys</h1>
+      <h1 className="sr-only">Journeys</h1>
       <div className={cn(panel, "p-10 text-center")}>
         <MapIcon className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
         <p className="mt-3 text-os-grey">No onboarding journeys have been published yet.</p>

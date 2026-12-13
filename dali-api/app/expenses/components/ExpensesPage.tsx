@@ -25,7 +25,7 @@ import { useReceiptIntake } from "./useReceiptIntake";
 
 
 export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
-  const { pageTitle, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [noReceiptOpen, setNoReceiptOpen] = useState(false);
@@ -107,7 +107,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
-        <h1 className={pageTitle}>{review ? "Expense review" : "Expenses"}</h1>
+        <h1 className="sr-only">{review ? "Expense review" : "Expenses"}</h1>
         <p className="text-sm text-os-grey">
           {review
             ? "Approve what members filed, see every expense, and manage staff cards."

@@ -6,7 +6,15 @@ import { useClientSlice } from "~/hooks/useClientSlice";
 import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
 import { NewDot, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { MoreHorizontal } from "lucide-react";
+import { cn } from "~/lib/cn";
 import { Menu, MenuItem } from "~/components/ui/floating";
+import { Checkbox } from "~/components/ui/Checkbox";
+
+export type MemberSelection = {
+  ids: ReadonlySet<string>;
+  onToggle: (id: string, shiftKey: boolean) => void;
+  onToggleAll: (checked: boolean) => void;
+};
 
 export type MemberStatus = "active" | "alumni";
 
@@ -50,10 +58,12 @@ export function MembersTable({
   rows,
   status,
   resetKey,
+  selection,
 }: {
   rows: MemberRow[];
   status: MemberStatus;
   resetKey: string;
+  selection?: MemberSelection;
 }) {
   const { visible, pager } = useClientSlice(rows, { resetKey });
   const navigate = useNavigate();
@@ -65,12 +75,22 @@ export function MembersTable({
     <div className="relative max-w-5xl overflow-x-auto">
       <table className="w-full min-w-[520px] table-fixed text-sm">
         <colgroup>
+          {selection && <col className="w-10" />}
           <col className="w-[46%]" />
           <col />
           <col className="w-12 touch:w-16" />
         </colgroup>
         <thead>
           <tr className="border-b border-border/40 text-[11px] font-medium text-muted-foreground/80">
+            {selection && (
+              <th className="px-3 py-2 text-left">
+                <Checkbox
+                  aria-label="Select everyone listed"
+                  checked={rows.length > 0 && rows.every((r) => selection.ids.has(r.id))}
+                  onChange={(e) => selection.onToggleAll(e.target.checked)}
+                />
+              </th>
+            )}
             <th className="px-3 py-2 text-left font-medium">Member</th>
             <th className="px-3 py-2 text-left font-medium">{showClass ? "Class" : "Roles"}</th>
             <th className="px-3 py-2">
@@ -94,8 +114,21 @@ export function MembersTable({
               <tr
                 key={m.id}
                 onClick={() => open(m)}
-                className="cursor-pointer border-t border-border/30 first:border-t-0 transition-colors hover:bg-muted/30"
+                className={cn(
+                  "cursor-pointer border-t border-border/30 first:border-t-0 transition-colors hover:bg-muted/30",
+                  selection?.ids.has(m.id) && "bg-muted/40",
+                )}
               >
+                {selection && (
+                  <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      aria-label={`Select ${name}`}
+                      checked={selection.ids.has(m.id)}
+                      onChange={() => undefined}
+                      onClick={(e) => selection.onToggle(m.id, e.shiftKey)}
+                    />
+                  </td>
+                )}
                 <td className="px-3 py-1.5">
                   <div className="flex items-center gap-3">
                     <Avatar photoUrl={m.photoUrl} name={name} size="sm" userId={m.id} className="flex-shrink-0" />

@@ -119,3 +119,29 @@ describe("MembersTable", () => {
     expect(container.querySelector("#profile")).not.toBeNull();
   });
 });
+
+describe("MembersTable selection", () => {
+  it("renders no checkboxes without a selection prop", async () => {
+    await mount(table({ rows: many(2), resetKey: "k" }));
+    expect(container.querySelectorAll('input[type="checkbox"]')).toHaveLength(0);
+  });
+
+  it("reports toggles and select-all, and shows selected state", async () => {
+    const calls: string[] = [];
+    const selection = {
+      ids: new Set(["m0"]),
+      onToggle: (id: string, shift: boolean) => calls.push(`toggle:${id}:${shift}`),
+      onToggleAll: (c: boolean) => calls.push(`all:${c}`),
+    };
+    await mount(() => createElement(MembersTable, { rows: many(2), status: "active", resetKey: "k", selection }));
+    const boxes = container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    expect(boxes).toHaveLength(3);
+    expect(boxes[0].checked).toBe(false);
+    expect(boxes[1].checked).toBe(true);
+    await act(async () => {
+      boxes[2].click();
+      boxes[0].click();
+    });
+    expect(calls).toEqual(["toggle:m1:false", "all:true"]);
+  });
+});

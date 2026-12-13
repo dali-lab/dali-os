@@ -384,7 +384,7 @@ function toggle<T extends string>(list: T[], value: T): T[] {
 
 export default function ApplicationsDatabase() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedCycleId = data.gate === "ok" ? data.selectedCycleId : null;
   // Opening an applicant and coming back (or returning days later from the
@@ -455,7 +455,7 @@ export default function ApplicationsDatabase() {
     ? slices
     : slices.filter((s) => s.status !== "InProgress");
 
-  const title = <h1 className={pageTitle}>Applications</h1>;
+  const title = <h1 className="sr-only">Applications</h1>;
 
   if (data.gate === "empty") {
     return (

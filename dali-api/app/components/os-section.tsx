@@ -16,9 +16,9 @@ export function OsPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
+    <header className={description || actions ? "flex flex-wrap items-end justify-between gap-4" : "sr-only"}>
       <div className="min-w-0">
-        <h1 className="font-heading text-4xl font-medium text-foreground">{title}</h1>
+        <h1 className="sr-only">{title}</h1>
         {description && <p className="mt-1.5 max-w-2xl text-sm text-os-grey">{description}</p>}
       </div>
       {actions}
