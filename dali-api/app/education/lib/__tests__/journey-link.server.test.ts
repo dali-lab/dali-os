@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -8,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { isCore } from "~/lib/roles";
 import {
   checkSessionJourneyModules,
   getJourneyActivity,
@@ -59,8 +61,8 @@ describe("getOfferingJourney", () => {
 });
 
 describe("pairJourney", () => {
-  it("pairs an unpaired journey", async () => {
-    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null } as never);
+  it("pairs an unpaired journey the user edits", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null, collaborators: [{ id: "c1" }] } as never);
     const request = new Request("http://x");
     expect(await pairJourney("off1", "j1", "u1", request)).toEqual({ ok: true });
     expect(db.educationOffering.update).toHaveBeenCalledWith({ where: { id: "off1" }, data: { journeyId: "j1" } });
@@ -74,10 +76,39 @@ describe("pairJourney", () => {
   });
 
   it("refuses a journey already paired with another offering", async () => {
-    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: { id: "other" } } as never);
+    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: { id: "other" }, collaborators: [{ id: "c1" }] } as never);
     expect(await pairJourney("off1", "j1", "u1")).toMatchObject({ status: 409 });
     expect(db.educationOffering.update).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("only looks up whether the pairing user collaborates on the journey", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null, collaborators: [{ id: "c1" }] } as never);
+    await pairJourney("off1", "j1", "u1");
+    expect(db.onboardingJourney.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({ collaborators: { where: { userId: "u1" }, select: { id: true } } }),
+      }),
+    );
+  });
+
+  it("refuses a journey the user can't edit, and says to duplicate it", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null, collaborators: [] } as never);
+    vi.mocked(isCore).mockResolvedValue(false);
+    const result = await pairJourney("off1", "j1", "u1");
+    expect(result).toEqual({
+      error: "You can only pair a journey you can edit. Duplicate it in Journeys to make your own copy.",
+      status: 403,
+    });
+    expect(db.educationOffering.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("lets Core pair any unpaired journey", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue({ id: "j1", offering: null, collaborators: [] } as never);
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await pairJourney("off1", "j1", "u1")).toEqual({ ok: true });
+    expect(db.educationOffering.update).toHaveBeenCalledWith({ where: { id: "off1" }, data: { journeyId: "j1" } });
   });
 
   it("refuses a journey that doesn't exist", async () => {
@@ -150,7 +181,8 @@ describe("listPairableJourneys", () => {
       { id: "a", draft: { title: "Draft A", modules: [{ id: "m1" }] }, published: null, publishedAt: null, domain: { displayName: "Web" } },
       { id: "c", draft: { title: "Unpublished C" }, published: null, publishedAt: new Date("2026-01-01T00:00:00Z"), domain: { displayName: "Web" } },
     ] as never);
-    expect(await listPairableJourneys()).toEqual([
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await listPairableJourneys("u1")).toEqual([
       { id: "b", title: "Live B", domainName: "Design", moduleCount: 2, publishedAt: "2026-11-02T15:00:00.000Z" },
       { id: "a", title: "Draft A", domainName: "Web", moduleCount: 1, publishedAt: null },
       { id: "c", title: "Unpublished C", domainName: "Web", moduleCount: 0, publishedAt: null },
@@ -161,6 +193,21 @@ describe("listPairableJourneys", () => {
         orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       }),
     );
+  });
+
+  it("lists only journeys the user collaborates on unless they're Core", async () => {
+    db.onboardingJourney.findMany.mockResolvedValue([] as never);
+    vi.mocked(isCore).mockResolvedValue(false);
+    const request = new Request("http://x");
+    await listPairableJourneys("u1", request);
+    expect(isCore).toHaveBeenCalledWith("u1", request);
+    expect(db.onboardingJourney.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { offering: null, collaborators: { some: { userId: "u1" } } } }),
+    );
+
+    vi.mocked(isCore).mockResolvedValue(true);
+    await listPairableJourneys("u1", request);
+    expect(db.onboardingJourney.findMany).toHaveBeenLastCalledWith(expect.objectContaining({ where: { offering: null } }));
   });
 });
 

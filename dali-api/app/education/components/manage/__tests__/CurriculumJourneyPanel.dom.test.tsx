@@ -155,7 +155,7 @@ describe("CurriculumJourneyPanel journey picker", () => {
 
   it("says to create a journey first when none are free to pair", async () => {
     await mount([]);
-    expect(text()).toContain("No unpaired journeys yet. Create one in Journeys first.");
+    expect(text()).toContain("No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.");
     expect(search()).toBeNull();
   });
 });

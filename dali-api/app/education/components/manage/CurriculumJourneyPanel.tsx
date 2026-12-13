@@ -99,7 +99,7 @@ export function CurriculumJourneyPanel({
         <JourneyPairPicker journeys={pairableJourneys} />
       ) : (
         <p className="mt-4 rounded-os-card border border-dashed border-os-container-hi p-4 text-sm italic text-os-grey">
-          No unpaired journeys yet. Create one in Journeys first.
+          No journeys you can pair yet. Create one in Journeys, or duplicate one to make your own copy.
         </p>
       )}
     </section>

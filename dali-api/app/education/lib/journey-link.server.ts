@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { isCore } from "~/lib/roles";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { activityKey, hasLab } from "~/journeys/lib/journey";
 import type { JourneyModule } from "~/journeys/lib/types";
@@ -72,10 +73,11 @@ export interface PairableJourney {
   publishedAt: string | null;
 }
 
-/** Journeys not paired to any offering, for the pairing picker: published ones newest first, then drafts newest first. */
-export async function listPairableJourneys(): Promise<PairableJourney[]> {
+/** Journeys the user can edit that no offering has paired: published ones newest first, then drafts newest first. */
+export async function listPairableJourneys(userId: string, request?: Request): Promise<PairableJourney[]> {
+  const core = await isCore(userId, request);
   const rows = await prisma.onboardingJourney.findMany({
-    where: { offering: null },
+    where: { offering: null, ...(core ? {} : { collaborators: { some: { userId } } }) },
     select: { id: true, draft: true, published: true, publishedAt: true, domain: { select: { displayName: true } } },
     orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
   });
@@ -97,9 +99,12 @@ export async function pairJourney(
 ): Promise<Result> {
   const journey = await prisma.onboardingJourney.findUnique({
     where: { id: journeyId },
-    select: { id: true, offering: { select: { id: true } } },
+    select: { id: true, offering: { select: { id: true } }, collaborators: { where: { userId: actorId }, select: { id: true } } },
   });
   if (!journey) return { error: "Journey not found.", status: 404 };
+  if (journey.collaborators.length === 0 && !(await isCore(actorId, request))) {
+    return { error: "You can only pair a journey you can edit. Duplicate it in Journeys to make your own copy.", status: 403 };
+  }
   if (journey.offering && journey.offering.id !== offeringId) {
     return { error: "That journey is already paired with another offering.", status: 409 };
   }
