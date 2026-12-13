@@ -6,6 +6,7 @@ vi.mock("~/lib/login-next", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ findMemberRecord: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({
+  closedFormMeta: vi.fn(),
   formAccessMeta: vi.fn(),
   formFillAccess: vi.fn(),
   loadPublicForm: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock("~/lib/os-shell", () => ({ useOsShellRoot: () => {} }));
 import { requireAuth } from "~/lib/auth";
 import { findMemberRecord } from "~/lib/roles";
 import {
+  closedFormMeta,
   formAccessMeta,
   formFillAccess,
   loadPublicForm,
@@ -151,5 +153,63 @@ describe("forms.fill loader education context", () => {
 
     expect(res).toBeInstanceOf(Response);
     expect((res as Response).headers.get("Location")).toBe("/");
+  });
+});
+
+describe("forms.fill loader on a closed form", () => {
+  const CLOSED_AT = new Date("2026-12-15T04:59:00Z");
+
+  beforeEach(() => {
+    vi.mocked(formAccessMeta).mockResolvedValue(null);
+    vi.mocked(closedFormMeta).mockResolvedValue({ id: "f1", name: "Bids", closedAt: CLOSED_AT });
+  });
+
+  it("shows the closed screen with when it closed, in lab time", async () => {
+    const data = await run("http://os.test/forms/fill/tok");
+    expect(data).toEqual({
+      accessDenied: false,
+      closed: true,
+      name: "Bids",
+      closedAt: "Mon, Dec 14, 11:59 PM ET",
+      submittedAt: null,
+    });
+    expect(loadPublicForm).not.toHaveBeenCalled();
+  });
+
+  it("tells a member who already responded that it was received", async () => {
+    vi.mocked(ordinaryFillBlock).mockResolvedValue({ at: new Date("2026-12-10T20:00:00Z") });
+    const data = await run("http://os.test/forms/fill/tok");
+    expect(ordinaryFillBlock).toHaveBeenCalledWith("f1", "u1");
+    expect(data.submittedAt).toBe("Thu, Dec 10, 3:00 PM ET");
+  });
+
+  it("has no close time for a form someone unpublished", async () => {
+    vi.mocked(closedFormMeta).mockResolvedValue({ id: "f1", name: "Bids", closedAt: null });
+    expect((await run("http://os.test/forms/fill/tok")).closedAt).toBeNull();
+  });
+
+  it("shows no access, not the closed screen, to someone outside the audience", async () => {
+    vi.mocked(formFillAccess).mockResolvedValue("denied");
+    expect(await run("http://os.test/forms/fill/tok")).toEqual({ accessDenied: true, name: "Bids" });
+    expect(ordinaryFillBlock).not.toHaveBeenCalled();
+  });
+
+  it("sends someone signed out to log in", async () => {
+    vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
+    vi.mocked(formFillAccess).mockResolvedValue("login");
+    const res = await run("http://os.test/forms/fill/tok");
+    expect(res.status).toBe(302);
+  });
+
+  it("sends an applicant form link to its own route", async () => {
+    vi.mocked(applicantFillRedirect).mockResolvedValue("/apply/x" as never);
+    const res = await run("http://os.test/forms/fill/tok");
+    expect(res.headers.get("Location")).toBe("/apply/x");
+    expect(formFillAccess).not.toHaveBeenCalled();
+  });
+
+  it("still 404s a token no form has", async () => {
+    vi.mocked(closedFormMeta).mockResolvedValue(null);
+    await expect(run("http://os.test/forms/fill/tok")).rejects.toMatchObject({ status: 404 });
   });
 });

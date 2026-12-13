@@ -10,6 +10,7 @@ vi.mock("~/forms/lib/form-access.server", () => ({ fillAccessByPage: vi.fn() }))
 import { prisma } from "~/lib/db.server";
 import { fillAccessByPage } from "~/forms/lib/form-access.server";
 import {
+  closedFormMeta,
   formAccessMeta,
   listedFormsFor,
   loadPublicForm,
@@ -58,8 +59,12 @@ describe("a published form past its close time", () => {
     db.form.findUnique.mockResolvedValue(formRow({ closesAt: PAST }));
   });
 
-  it("has no fill access meta, so the fill page 404s", async () => {
+  it("has no fill access meta", async () => {
     expect(await formAccessMeta("tok")).toBeNull();
+  });
+
+  it("has closed meta with its close time", async () => {
+    expect(await closedFormMeta("tok")).toEqual({ id: "form-1", name: "Showcase registration", closedAt: PAST });
   });
 
   it("doesn't load for filling", async () => {
@@ -84,6 +89,7 @@ describe("a published form with a future close time", () => {
 
   it("is fillable", async () => {
     expect(await formAccessMeta("tok")).toEqual({ id: "form-1", name: "Showcase registration" });
+    expect(await closedFormMeta("tok")).toBeNull();
   });
 
   it.each([
@@ -92,6 +98,23 @@ describe("a published form with a future close time", () => {
   ])("accepts a %s submission", async (_name, submit) => {
     expect(await submit()).toEqual({ ok: true });
     expect(db.formSubmission.create).toHaveBeenCalled();
+  });
+});
+
+describe("closedFormMeta", () => {
+  it("reports a form the window job unpublished as closed at its close time", async () => {
+    db.form.findUnique.mockResolvedValue(formRow({ published: false, closesAt: PAST }));
+    expect(await closedFormMeta("tok")).toMatchObject({ id: "form-1", closedAt: PAST });
+  });
+
+  it("gives an unpublished form with a future close time no close time", async () => {
+    db.form.findUnique.mockResolvedValue(formRow({ published: false, closesAt: FUTURE }));
+    expect(await closedFormMeta("tok")).toMatchObject({ closedAt: null });
+  });
+
+  it("is null for an unknown token", async () => {
+    db.form.findUnique.mockResolvedValue(null);
+    expect(await closedFormMeta("tok")).toBeNull();
   });
 });
 
