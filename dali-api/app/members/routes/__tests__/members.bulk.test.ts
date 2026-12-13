@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  forbidNonMember: vi.fn(async () => null),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
@@ -23,7 +23,7 @@ vi.mock("~/members/lib/bulk-actions.server", async () => {
   };
 });
 
-import { requireAuth, forbidNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import * as bulk from "~/members/lib/bulk-actions.server";
 import { action } from "../members.bulk";
@@ -38,7 +38,7 @@ const asJson = async (r: any) => ({ status: r.status, body: await r.json() });
 beforeEach(() => {
   vi.clearAllMocks();
   (requireAuth as any).mockResolvedValue({ ok: true, user: { sub: "me" } });
-  (forbidNonMember as any).mockResolvedValue(null);
+  (isLabMemberSession as any).mockResolvedValue(true);
   (isCore as any).mockResolvedValue(false);
 });
 
@@ -49,7 +49,7 @@ describe("members bulk action", () => {
   });
 
   it("blocks non-members", async () => {
-    (forbidNonMember as any).mockResolvedValue(new Response("no", { status: 403 }));
+    (isLabMemberSession as any).mockResolvedValue(false);
     expect((await post({ intent: "add-to-group", memberIds: "[]" })).status).toBe(403);
     expect(bulk.addMembersToGroup).not.toHaveBeenCalled();
   });

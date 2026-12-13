@@ -7,6 +7,8 @@ import type { Journey, JourneyModule } from "~/journeys/lib/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const EMPTY_DOC = { type: "doc", content: [] } as never;
+
 function mod(id: string, overrides: Partial<JourneyModule> = {}): JourneyModule {
   return {
     id,
@@ -75,8 +77,8 @@ describe("EditorModuleList", () => {
   it("counts a module's pages, slides, lab and quiz as items", () => {
     const full = mod("a", {
       pages: [
-        { id: "p1", title: "One", content: { type: "doc", content: [] } },
-        { id: "p2", title: "Two", content: { type: "doc", content: [] } },
+        { id: "p1", title: "One", content: EMPTY_DOC },
+        { id: "p2", title: "Two", content: EMPTY_DOC },
       ] as JourneyModule["pages"],
       slides: [{ id: "s1" }] as JourneyModule["slides"],
       lab: { title: "Lab", intro: "", files: {}, steps: [] },
@@ -85,7 +87,7 @@ describe("EditorModuleList", () => {
     mount(
       journey([
         full,
-        mod("b", { pages: [{ id: "p", title: "P", content: { type: "doc", content: [] } }] as JourneyModule["pages"] }),
+        mod("b", { pages: [{ id: "p", title: "P", content: EMPTY_DOC }] as JourneyModule["pages"] }),
       ]),
     );
     expect(rows()[0].textContent).toContain("5 items");
@@ -102,7 +104,7 @@ describe("EditorModuleList", () => {
     mount(
       journey([
         mod("a", {
-          pages: [{ id: "p1", title: "Intro", content: { type: "doc", content: [] } }] as never,
+          pages: [{ id: "p1", title: "Intro", content: EMPTY_DOC }] as never,
           quiz: { title: "Check", intro: "", passingScore: 70, questions: [] },
         }),
       ]),

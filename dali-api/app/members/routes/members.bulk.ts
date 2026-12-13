@@ -1,5 +1,5 @@
 import type { Route } from "./+types/members.bulk";
-import { requireAuth, forbidNonMember, forbidden } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import {
   BulkActionError,
@@ -16,8 +16,7 @@ const CORE_INTENTS = new Set(["core-title", "domain-lead", "set-status"]);
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  const nonMember = await forbidNonMember(auth, request);
-  if (nonMember) return nonMember;
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
 
   const form = await request.formData();
   const intent = String(form.get("intent") ?? "");
