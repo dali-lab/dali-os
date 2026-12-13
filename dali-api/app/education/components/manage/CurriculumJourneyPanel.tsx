@@ -10,7 +10,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import type { OfferingJourney, PairableJourney } from "~/education/lib/journey-link.server";
 
 const ALL_DOMAINS = "";
-export const JOURNEYS_PER_PAGE = 5;
+export const JOURNEYS_PER_PAGE = 4;
 
 const publishedLabel = (iso: string) =>
   `Published ${new Date(iso).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "America/New_York" })}`;

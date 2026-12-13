@@ -120,14 +120,14 @@ describe("CurriculumJourneyPanel journey picker", () => {
 
     it("shows one page at a time and moves forward and back", async () => {
       await mount(many);
-      expect(titles()).toEqual(["Journey 1", "Journey 2", "Journey 3", "Journey 4", "Journey 5"]);
+      expect(titles()).toEqual(["Journey 1", "Journey 2", "Journey 3", "Journey 4"]);
       expect(text()).toContain("Page 1 of 3");
       expect(button("Previous").disabled).toBe(true);
 
       await click(button("Next"));
-      expect(titles()![0]).toBe("Journey 6");
+      expect(titles()![0]).toBe("Journey 5");
       await click(button("Next"));
-      expect(titles()).toEqual(["Journey 11"]);
+      expect(titles()).toEqual(["Journey 9"]);
       expect(button("Next").disabled).toBe(true);
 
       await click(button("Previous"));
