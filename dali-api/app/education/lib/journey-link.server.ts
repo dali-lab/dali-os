@@ -64,14 +64,28 @@ export async function getOfferingJourney(offeringId: string): Promise<OfferingJo
   };
 }
 
-/** Journeys not paired to any offering, for the pairing picker. */
-export async function listPairableJourneys(): Promise<{ id: string; title: string; domainName: string }[]> {
+export interface PairableJourney {
+  id: string;
+  title: string;
+  domainName: string;
+  moduleCount: number;
+  publishedAt: string | null;
+}
+
+/** Journeys not paired to any offering, for the pairing picker: published ones newest first, then drafts newest first. */
+export async function listPairableJourneys(): Promise<PairableJourney[]> {
   const rows = await prisma.onboardingJourney.findMany({
     where: { offering: null },
-    select: { id: true, draft: true, published: true, domain: { select: { displayName: true } } },
-    orderBy: { createdAt: "desc" },
+    select: { id: true, draft: true, published: true, publishedAt: true, domain: { select: { displayName: true } } },
+    orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
   });
-  return rows.map((r) => ({ id: r.id, title: titleOf(r), domainName: r.domain.displayName }));
+  return rows.map((r) => ({
+    id: r.id,
+    title: titleOf(r),
+    domainName: r.domain.displayName,
+    moduleCount: modulesOf(r).length,
+    publishedAt: r.published !== null && r.publishedAt ? r.publishedAt.toISOString() : null,
+  }));
 }
 
 export async function pairJourney(

@@ -5,14 +5,23 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
-import { CurriculumJourneyPanel } from "../CurriculumJourneyPanel";
+import type { PairableJourney } from "~/education/lib/journey-link.server";
+import { CurriculumJourneyPanel, JOURNEYS_PER_PAGE } from "../CurriculumJourneyPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const journey = (id: string, title: string, domainName: string, publishedAt: string | null, moduleCount = 3): PairableJourney => ({
+  id,
+  title,
+  domainName,
+  moduleCount,
+  publishedAt,
+});
+
 const journeys = [
-  { id: "j-fab", title: "Digital Fab", domainName: "Engineering" },
-  { id: "j-web", title: "Web Basics", domainName: "Engineering" },
-  { id: "j-ux", title: "UX Research", domainName: "Design" },
+  journey("j-fab", "Digital Fab", "Engineering", "2026-11-20T15:00:00Z", 6),
+  journey("j-ux", "UX Research", "Design", "2026-10-02T15:00:00Z", 1),
+  journey("j-web", "Web Basics", "Engineering", null, 4),
 ];
 
 let container: HTMLDivElement;
@@ -47,86 +56,106 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-const search = () => document.body.querySelector<HTMLInputElement>('input[aria-label="Journey to pair"]')!;
+const search = () => document.body.querySelector<HTMLInputElement>('input[aria-label="Search journeys"]')!;
 const domainTrigger = () => document.body.querySelector<HTMLButtonElement>('button[aria-label="Domain"]')!;
-const options = () => Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="option"]'));
-const optionLabels = () => options().map((o) => o.querySelector("span span")?.textContent ?? o.textContent);
-const pairButton = () =>
-  Array.from(document.body.querySelectorAll<HTMLButtonElement>("button")).find((b) => b.textContent === "Pair journey")!;
-const journeyId = () => document.body.querySelector<HTMLInputElement>('input[type="hidden"][name="journeyId"]')!.value;
+const rows = () => Array.from(document.body.querySelectorAll("li")).filter((li) => li.querySelector('button[aria-label^="Pair "]'));
+const titles = () => rows().map((li) => li.querySelector(".font-semibold")?.textContent);
+const button = (label: string) => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+const text = () => document.body.textContent ?? "";
 
-async function type(input: HTMLInputElement, text: string) {
+async function type(input: HTMLInputElement, value: string) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, text);
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-const openSearch = () => act(async () => search().click());
-const pickOption = (label: string) =>
-  act(async () => options().find((o) => o.textContent?.includes(label))!.click());
 async function pickDomain(label: string) {
   await act(async () => domainTrigger().click());
-  await pickOption(label);
+  const option = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="option"]')).find(
+    (o) => o.textContent === label,
+  )!;
+  await act(async () => option.click());
 }
+const click = (el: HTMLElement) => act(async () => el.click());
 
 describe("CurriculumJourneyPanel journey picker", () => {
-  it("lists every journey by title with its domain, and can't pair until one is picked", async () => {
+  it("lists journeys in the order given, newest published first, with domain, modules and status", async () => {
     await mount();
-    expect(pairButton().disabled).toBe(true);
-    await openSearch();
-    expect(optionLabels()).toEqual(["Digital Fab", "UX Research", "Web Basics"]);
-    expect(options()[1]!.textContent).toContain("Design");
+    expect(titles()).toEqual(["Digital Fab", "UX Research", "Web Basics"]);
+    expect(rows()[0]!.textContent).toContain("Engineering · 6 modules · Published Nov 2026");
+    expect(rows()[1]!.textContent).toContain("Design · 1 module · Published Oct 2026");
+    expect(rows()[2]!.textContent).toContain("Engineering · 4 modules · Draft");
+    expect(text()).toContain("3 journeys");
   });
 
-  it("offers each domain with how many journeys it has", async () => {
-    await mount();
-    await act(async () => domainTrigger().click());
-    const labels = options().map((o) => o.textContent);
-    expect(labels).toEqual(["All domains3", "Design1", "Engineering2"]);
-  });
-
-  it("narrows the journeys to the chosen domain", async () => {
+  it("narrows to one domain and says how many are in it", async () => {
     await mount();
     await pickDomain("Engineering");
-    await openSearch();
-    expect(optionLabels()).toEqual(["Digital Fab", "Web Basics"]);
+    expect(titles()).toEqual(["Digital Fab", "Web Basics"]);
+    expect(text()).toContain("2 journeys in Engineering");
   });
 
-  it("finds journeys by typing part of a title or a domain", async () => {
+  it("finds journeys by part of a title or a domain", async () => {
     await mount();
-    await openSearch();
     await type(search(), "fab");
-    expect(optionLabels()).toEqual(["Digital Fab"]);
+    expect(titles()).toEqual(["Digital Fab"]);
+    expect(text()).toContain("1 journey");
     await type(search(), "design");
-    expect(optionLabels()).toEqual(["UX Research"]);
+    expect(titles()).toEqual(["UX Research"]);
     await type(search(), "zzz");
-    expect(document.body.textContent).toContain("No journeys match");
+    expect(titles()).toEqual([]);
+    expect(text()).toContain("No journeys match.");
   });
 
-  it("pairs the picked journey", async () => {
+  it("pairs the journey on the row clicked", async () => {
     await mount();
-    await openSearch();
-    await pickOption("Web Basics");
-    expect(journeyId()).toBe("j-web");
-    expect(pairButton().disabled).toBe(false);
-    await act(async () => pairButton().click());
-    expect(posted).toEqual([{ intent: "pair-journey", journeyId: "j-web" }]);
+    await click(button("Pair UX Research"));
+    expect(posted).toEqual([{ intent: "pair-journey", journeyId: "j-ux" }]);
   });
 
-  it("clears a picked journey that isn't in the newly chosen domain, and keeps one that is", async () => {
-    await mount();
-    await openSearch();
-    await pickOption("Web Basics");
-    await pickDomain("Engineering");
-    expect(journeyId()).toBe("j-web");
-    await pickDomain("Design");
-    expect(journeyId()).toBe("");
-    expect(pairButton().disabled).toBe(true);
+  describe("paging", () => {
+    const many = Array.from({ length: JOURNEYS_PER_PAGE * 2 + 1 }, (_, i) =>
+      journey(`j${i}`, `Journey ${i + 1}`, i % 2 ? "Design" : "Engineering", "2026-11-01T15:00:00Z"),
+    );
+
+    it("shows one page at a time and moves forward and back", async () => {
+      await mount(many);
+      expect(titles()).toEqual(["Journey 1", "Journey 2", "Journey 3", "Journey 4", "Journey 5"]);
+      expect(text()).toContain("Page 1 of 3");
+      expect(button("Previous").disabled).toBe(true);
+
+      await click(button("Next"));
+      expect(titles()![0]).toBe("Journey 6");
+      await click(button("Next"));
+      expect(titles()).toEqual(["Journey 11"]);
+      expect(button("Next").disabled).toBe(true);
+
+      await click(button("Previous"));
+      expect(text()).toContain("Page 2 of 3");
+    });
+
+    it("goes back to the first page when the search or domain changes", async () => {
+      await mount(many);
+      await click(button("Next"));
+      await type(search(), "Journey");
+      expect(text()).toContain("Page 1 of 3");
+
+      await click(button("Next"));
+      await pickDomain("Design");
+      expect(titles()![0]).toBe("Journey 2");
+      expect(titles()).toHaveLength(JOURNEYS_PER_PAGE);
+      expect(button("Next")).toBeNull();
+    });
+
+    it("hides the pager when everything fits on one page", async () => {
+      await mount();
+      expect(button("Next")).toBeNull();
+    });
   });
 
   it("says to create a journey first when none are free to pair", async () => {
     await mount([]);
-    expect(document.body.textContent).toContain("No unpaired journeys yet. Create one in Journeys first.");
+    expect(text()).toContain("No unpaired journeys yet. Create one in Journeys first.");
     expect(search()).toBeNull();
   });
 });

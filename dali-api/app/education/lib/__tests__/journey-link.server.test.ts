@@ -138,17 +138,28 @@ describe("setJourneyPublicized", () => {
 });
 
 describe("listPairableJourneys", () => {
-  it("lists only unpaired journeys, newest first, titled from live or draft", async () => {
+  it("lists only unpaired journeys, published ones newest first and then drafts, titled from live or draft", async () => {
     db.onboardingJourney.findMany.mockResolvedValue([
-      { id: "a", draft: { title: "Draft A" }, published: null, domain: { displayName: "Web" } },
-      { id: "b", draft: { title: "" }, published: { title: "Live B" }, domain: { displayName: "Design" } },
+      {
+        id: "b",
+        draft: { title: "" },
+        published: { title: "Live B", modules: [{ id: "m1" }, { id: "m2" }] },
+        publishedAt: new Date("2026-11-02T15:00:00Z"),
+        domain: { displayName: "Design" },
+      },
+      { id: "a", draft: { title: "Draft A", modules: [{ id: "m1" }] }, published: null, publishedAt: null, domain: { displayName: "Web" } },
+      { id: "c", draft: { title: "Unpublished C" }, published: null, publishedAt: new Date("2026-01-01T00:00:00Z"), domain: { displayName: "Web" } },
     ] as never);
     expect(await listPairableJourneys()).toEqual([
-      { id: "a", title: "Draft A", domainName: "Web" },
-      { id: "b", title: "Live B", domainName: "Design" },
+      { id: "b", title: "Live B", domainName: "Design", moduleCount: 2, publishedAt: "2026-11-02T15:00:00.000Z" },
+      { id: "a", title: "Draft A", domainName: "Web", moduleCount: 1, publishedAt: null },
+      { id: "c", title: "Unpublished C", domainName: "Web", moduleCount: 0, publishedAt: null },
     ]);
     expect(db.onboardingJourney.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { offering: null } }),
+      expect.objectContaining({
+        where: { offering: null },
+        orderBy: [{ publishedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      }),
     );
   });
 });
