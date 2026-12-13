@@ -74,12 +74,20 @@ describe("EditorModuleList", () => {
 
   it("counts a module's pages, slides, lab and quiz as items", () => {
     const full = mod("a", {
-      pages: [{ id: "p1" }, { id: "p2" }] as JourneyModule["pages"],
+      pages: [
+        { id: "p1", title: "One", content: { type: "doc", content: [] } },
+        { id: "p2", title: "Two", content: { type: "doc", content: [] } },
+      ] as JourneyModule["pages"],
       slides: [{ id: "s1" }] as JourneyModule["slides"],
-      lab: {} as JourneyModule["lab"],
-      quiz: {} as JourneyModule["quiz"],
+      lab: { title: "Lab", intro: "", files: {}, steps: [] },
+      quiz: { title: "Quiz", intro: "", passingScore: 70, questions: [] },
     });
-    mount(journey([full, mod("b", { pages: [{ id: "p" }] as JourneyModule["pages"] })]));
+    mount(
+      journey([
+        full,
+        mod("b", { pages: [{ id: "p", title: "P", content: { type: "doc", content: [] } }] as JourneyModule["pages"] }),
+      ]),
+    );
     expect(rows()[0].textContent).toContain("5 items");
     expect(rows()[1].textContent).toContain("1 item");
   });
