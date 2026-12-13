@@ -52,7 +52,7 @@ export default function Teaching() {
     <div className="flex flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-heading text-2xl font-semibold text-foreground">Teaching</h1>
+          <h1 className="sr-only">Teaching</h1>
           <p className="mt-1.5 text-sm text-os-grey">What you teach, and what each one needs from you.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

@@ -19,7 +19,6 @@ import { MentorGrid } from "../components/MentorGrid";
 import type { TermForms } from "../lib/term-forms";
 import { loadTermForms } from "../lib/term-forms.server";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
-import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 
 export const meta: Route.MetaFunction = () => [{ title: "Mentorship · DALI OS" }];
@@ -119,7 +118,6 @@ function formatDate(iso: string): string {
 
 export default function MentorshipHub() {
   const data = useLoaderData() as LoaderData;
-  const { pageTitle } = useOsChrome();
   const group = data.grid.mentors[0] ?? null;
   // Core-only oversight framing. Every mentor sees the notes link; only Core
   // sees it dressed as a warning (and only while a term is running).
@@ -128,18 +126,18 @@ export default function MentorshipHub() {
 
   const subtitle =
     data.phase === "in-term"
-      ? `Your mentees this term · ${data.termCode}`
+      ? `Your mentees this term (${data.termCode})`
       : data.phase === "break"
         ? data.nextTermCode
-          ? `Upcoming term · ${data.nextTermCode}`
+          ? `Upcoming term (${data.nextTermCode})`
           : "Between terms"
         : "No active term";
 
   return (
     <main className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className={pageTitle}>Mentorship</h1>
-        <p className="text-sm text-muted-foreground">{subtitle}</p>
+        <h1 className="sr-only">Mentorship</h1>
+        <h3 className="font-heading text-xl font-medium text-foreground">{subtitle}</h3>
       </header>
 
       {!data.grid.termSelected ? (

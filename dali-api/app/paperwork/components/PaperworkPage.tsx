@@ -185,18 +185,9 @@ function SetUpOnce({ items }: { items: SetupItem[] }) {
 }
 
 export function PaperworkPage({ data }: { data: Paperwork }) {
-  const { pageTitle } = useOsChrome();
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className={pageTitle}>Paperwork</h1>
-        {data.waiting.length === 0 && (
-          <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Check className="h-4 w-4 text-os-green" aria-hidden />
-            Nothing is waiting on you.
-          </p>
-        )}
-      </header>
+      <h1 className="sr-only">Paperwork</h1>
       {data.waiting.length > 0 && <Waiting items={data.waiting} />}
       <ThisTerm heading={data.termHeading} label={data.termLabel} rows={data.term} />
       {data.anytime.length > 0 && <Anytime tiles={data.anytime} />}

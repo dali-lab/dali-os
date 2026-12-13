@@ -191,7 +191,7 @@ export default function CeCreditPage() {
               {SEASON_NAMES[term.season]} {term.code}
             </p>
           )}
-          <h1 className={cn(chrome.pageTitle, "mt-1")}>CE credit</h1>
+          <h1 className="sr-only">CE credit</h1>
         </div>
         <TermFilter terms={terms} selected={selected} includeAll={false} replace />
       </header>

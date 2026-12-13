@@ -3,6 +3,7 @@ import { act, createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createRoutesStub } from "react-router";
 import { renderDom } from "~/test-utils/render";
+import { ToastProvider } from "~/components/ui/toast";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn(), forbidden: vi.fn() }));
@@ -15,7 +16,7 @@ import AdminConsoleGroups from "../members.groups";
 
 async function mount(path: string, Component: unknown, data: Record<string, unknown>, url: string) {
   const Stub = createRoutesStub([{ path, Component: Component as never, loader: () => data }]);
-  const r = renderDom(createElement(Stub, { initialEntries: [url] }));
+  const r = renderDom(createElement(ToastProvider, null, createElement(Stub, { initialEntries: [url] })));
   await act(async () => {
     await new Promise((res) => setTimeout(res, 0));
   });

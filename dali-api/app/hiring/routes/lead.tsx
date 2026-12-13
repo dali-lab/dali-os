@@ -134,12 +134,12 @@ export default function HiringLeadDashboard() {
   const data = useLoaderData<typeof loader>();
   const cycles = data?.cycles ?? [];
   const [showModal, setShowModal] = useState(false);
-  const { pageTitle, formClass, fieldLabel, formTrigger } = useOsChrome();
+  const { formClass, fieldLabel, formTrigger } = useOsChrome();
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex items-center justify-between gap-4">
-        <h1 className={pageTitle}>Cycles</h1>
+      <header className="flex items-center justify-end gap-4">
+        <h1 className="sr-only">Cycles</h1>
         <button type="button" className="os-add-btn" onClick={() => setShowModal(true)}>
           <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
           New cycle

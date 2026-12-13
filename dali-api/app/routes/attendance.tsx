@@ -21,7 +21,6 @@ import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { fullName, formatDateShort, formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { useOsChrome } from "~/components/os-chrome";
 import { NoAttendanceEventsState, NoAttendanceMatchState } from "~/components/attendance/AttendanceEmptyStates";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
@@ -137,7 +136,6 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
   const [, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(data.q);
   // One control for every roster on the page: the cards all show the same kind
@@ -176,9 +174,7 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <h1 className={pageTitle}>Attendance</h1>
-      </header>
+      <h1 className="sr-only">Attendance</h1>
 
       {events.length === 0 && !data.q && !query ? (
         <NoAttendanceEventsState />

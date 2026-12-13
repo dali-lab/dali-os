@@ -26,7 +26,6 @@ import { listMyNotifications } from "~/lib/notifications.server";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatInTimeZone, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import { RsvpButtons } from "~/components/RsvpButtons";
-import { useOsChrome } from "~/components/os-chrome";
 import {
   CardShell,
   CtaLink,
@@ -374,7 +373,6 @@ export function HistoryTab({
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { pageTitle } = useOsChrome();
 
   const raw = searchParams.get("tab");
   const tab: PageTab =
@@ -449,7 +447,7 @@ export default function NotificationsRoute() {
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <h1 className={pageTitle}>My Tasks ({count})</h1>
+      <h1 className="sr-only">My Tasks ({count})</h1>
       {!data.singleFeed && (
         <PageTabRow
           label="Task type"

@@ -7,6 +7,8 @@ import type { Journey, JourneyModule } from "~/journeys/lib/types";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+const EMPTY_DOC = { type: "doc", content: [] } as never;
+
 function mod(id: string, overrides: Partial<JourneyModule> = {}): JourneyModule {
   return {
     id,
@@ -38,7 +40,7 @@ function mount(j: Journey, selectedId: string | null = null, issueCounts: Record
         journey: j,
         selectedId,
         issueCounts,
-        onSelect: (id: string) => selections.push(id),
+        onSelect: (id: string, tab?: string) => selections.push(tab ? `${id}:${tab}` : id),
       }),
     ),
   );
@@ -48,7 +50,7 @@ afterEach(() => {
   container.remove();
 });
 
-const rows = () => [...container.querySelectorAll("li button")] as HTMLButtonElement[];
+const rows = () => [...container.querySelectorAll("ol > li button[aria-pressed]")] as HTMLButtonElement[];
 
 describe("EditorModuleList", () => {
   it("renders a numbered row per module in journey order", () => {
@@ -64,7 +66,7 @@ describe("EditorModuleList", () => {
   it("selects a module on click", () => {
     mount(journey([mod("a"), mod("b")]));
     act(() => rows()[1].click());
-    expect(selections).toEqual(["b"]);
+    expect(selections).toEqual(["b:details"]);
   });
 
   it("marks only the selected row pressed", () => {
@@ -74,12 +76,20 @@ describe("EditorModuleList", () => {
 
   it("counts a module's pages, slides, lab and quiz as items", () => {
     const full = mod("a", {
-      pages: [{ id: "p1" }, { id: "p2" }] as JourneyModule["pages"],
+      pages: [
+        { id: "p1", title: "One", content: EMPTY_DOC },
+        { id: "p2", title: "Two", content: EMPTY_DOC },
+      ] as JourneyModule["pages"],
       slides: [{ id: "s1" }] as JourneyModule["slides"],
-      lab: {} as JourneyModule["lab"],
-      quiz: {} as JourneyModule["quiz"],
+      lab: { title: "Lab", intro: "", files: {}, steps: [] },
+      quiz: { title: "Quiz", intro: "", passingScore: 70, questions: [] },
     });
-    mount(journey([full, mod("b", { pages: [{ id: "p" }] as JourneyModule["pages"] })]));
+    mount(
+      journey([
+        full,
+        mod("b", { pages: [{ id: "p", title: "P", content: EMPTY_DOC }] as JourneyModule["pages"] }),
+      ]),
+    );
     expect(rows()[0].textContent).toContain("5 items");
     expect(rows()[1].textContent).toContain("1 item");
   });
@@ -88,6 +98,30 @@ describe("EditorModuleList", () => {
     mount(journey([mod("a"), mod("b")]), null, { b: 3 });
     expect(rows()[0].textContent).not.toContain("3");
     expect(rows()[1].textContent).toContain("3");
+  });
+
+  it("opens the matching tab when a row inside a module is clicked", () => {
+    mount(
+      journey([
+        mod("a", {
+          pages: [{ id: "p1", title: "Intro", content: EMPTY_DOC }] as never,
+          quiz: { title: "Check", intro: "", passingScore: 70, questions: [] },
+        }),
+      ]),
+    );
+    const inner = (label: string) =>
+      [...container.querySelectorAll<HTMLButtonElement>("section button")].find((b) => b.textContent?.includes(label))!;
+    act(() => inner("Intro").click());
+    act(() => inner("Check").click());
+    expect(selections).toEqual(["a:pages", "a:quiz"]);
+  });
+
+  it("collapses a card without selecting it", () => {
+    mount(journey([mod("a", { summary: "About a" })]));
+    expect(container.textContent).toContain("About a");
+    act(() => (container.querySelector('button[aria-expanded]') as HTMLButtonElement).click());
+    expect(container.textContent).not.toContain("About a");
+    expect(selections).toEqual([]);
   });
 
   it("explains when there are no modules", () => {

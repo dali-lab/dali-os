@@ -18,6 +18,9 @@ import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
 import { Modal, ModalHeader } from "~/components/Modal";
+import { GroupsBulkBar } from "~/members/components/GroupsBulkBar";
+import { Checkbox } from "~/components/ui/Checkbox";
+import { GroupActionsMenu } from "~/members/components/GroupActionsMenu";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { GroupRoster, type MemberCardData } from "~/members/components/GroupRoster";
@@ -37,7 +40,6 @@ import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
-import { Toggle } from "~/components/ui/Toggle";
 import {
   GROUP_KIND_ORDER,
   GROUP_KIND_LABELS,
@@ -290,54 +292,55 @@ export default function AdminConsoleGroups() {
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<StatusFilter>("active");
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [selectedGroupIds, setSelectedGroupIds] = useState<Set<string>>(() => new Set());
+  const toggleGroup = (id: string) =>
+    setSelectedGroupIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectedGroups = groups.filter((g: GroupRow) => selectedGroupIds.has(g.id));
+  const selectedMemberIds = [...new Set(selectedGroups.flatMap((g: GroupRow) => g.memberIds))];
 
   const q = query.trim().toLowerCase();
   const visibleGroups = groups.filter((g: GroupRow) => {
     if (status === "active" && g.archived) return false;
     if (status === "archived" && !g.archived) return false;
     if (q && !g.name.toLowerCase().includes(q)) return false;
-    if (!showEmpty && isEmptyAutoGroup(g)) return false;
+    if (isEmptyAutoGroup(g)) return false;
     return true;
   });
 
   return (
     <div className="space-y-6">
-      {/* Same header shape as the People directory this sits beside: title
-          left, add control right. */}
-      <header className="flex items-start justify-between gap-3 flex-wrap">
-        <h1 className="text-2xl font-bold text-foreground">Groups</h1>
+      <h1 className="sr-only">Groups</h1>
+
+      <div className={cn("flex flex-wrap items-center gap-2", "gap-4 pt-2 pb-2")}>
+        {groups.length > 0 && (
+          <>
+            <StatusTabs status={status} onChange={setStatus} />
+            <SearchInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search groups by name"
+              containerClassName="flex-1 min-w-[12rem] max-w-[420px]"
+            />
+            <span className="text-xs text-muted-foreground ml-auto">
+              {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
+              {visibleGroups.length !== groups.length ? ` of ${groups.length}` : ""}
+            </span>
+          </>
+        )}
         <button
           type="button"
           onClick={() => setCreating(true)}
-          className="os-add-btn"
+          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
         >
           <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
           New group
         </button>
-      </header>
-
-      {groups.length > 0 && (
-        <div className={cn("flex flex-wrap items-center gap-2", "gap-4 pt-2 pb-2")}>
-          <StatusTabs status={status} onChange={setStatus} />
-          <SearchInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search groups by name"
-            containerClassName="flex-1 min-w-[12rem] max-w-[420px]"
-          />
-          <Toggle
-            checked={showEmpty}
-            onChange={(e) => setShowEmpty(e.target.checked)}
-            label="Show empty auto groups"
-            className="flex-shrink-0"
-          />
-          <span className="text-xs text-muted-foreground ml-auto">
-            {visibleGroups.length} {visibleGroups.length === 1 ? "group" : "groups"}
-            {visibleGroups.length !== groups.length ? ` of ${groups.length}` : ""}
-          </span>
-        </div>
-      )}
+      </div>
 
       <div className="space-y-5">
         {groups.length === 0 && (
@@ -365,12 +368,30 @@ export default function AdminConsoleGroups() {
                 {GROUP_KIND_LABELS[kind]}
               </h2>
               {kindGroups.map((g) => (
-                <GroupCard key={g.id} group={g} members={members} membersById={membersById} />
+                <div
+                  key={g.id}
+                  className="relative after:absolute after:inset-x-3 after:bottom-0 after:h-px after:bg-border/40 last:after:hidden"
+                >
+                  <GroupCard
+                    group={g}
+                    members={members}
+                    membersById={membersById}
+                    selected={selectedGroupIds.has(g.id)}
+                    onToggleSelected={() => toggleGroup(g.id)}
+                  />
+                </div>
               ))}
             </div>
           );
         })}
       </div>
+
+      <GroupsBulkBar
+        groupCount={selectedGroups.length}
+        memberIds={selectedMemberIds}
+        membersById={membersById}
+        onClear={() => setSelectedGroupIds(new Set())}
+      />
 
       <Modal
         open={creating}
@@ -576,10 +597,14 @@ function GroupCard({
   group,
   members,
   membersById,
+  selected,
+  onToggleSelected,
 }: {
   group: GroupRow;
   members: MemberCardData[];
   membersById: Map<string, MemberCardData>;
+  selected: boolean;
+  onToggleSelected: () => void;
 }) {
   const fetcher = useFetcher();
   const confirmSubmit = useConfirmSubmit();
@@ -614,6 +639,11 @@ function GroupCard({
     >
       {/* Collapsed header: metadata only. Clicking the row toggles expansion. */}
       <div className="flex items-center gap-3 px-3 py-2">
+        <Checkbox
+          aria-label={`Select ${group.name}`}
+          checked={selected}
+          onChange={onToggleSelected}
+        />
         <button
           type="button"
           onClick={() => setExpanded((v) => !v)}
@@ -674,8 +704,12 @@ function GroupCard({
             {group.memberIds.length} member{group.memberIds.length === 1 ? "" : "s"}
           </span>
         </button>
-        {(!isSystem || group.directoryHref) && (
-          <div className="flex items-center gap-1 flex-shrink-0">
+        <div className="flex items-center gap-1 flex-shrink-0">
+            <GroupActionsMenu
+              groupName={group.name}
+              memberIds={group.memberIds}
+              people={group.memberIds.flatMap((id) => membersById.get(id) ?? [])}
+            />
             {isSystem && group.directoryHref && (
               <Tooltip content="Open in People directory">
                 <Link
@@ -736,7 +770,6 @@ function GroupCard({
               </>
             )}
           </div>
-        )}
       </div>
 
       {expanded && (

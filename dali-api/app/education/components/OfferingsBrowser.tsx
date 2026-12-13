@@ -239,7 +239,7 @@ export function OfferingsBrowser({
 
   return (
     <div className="flex flex-col gap-5">
-      {title && <h1 className={chrome.pageTitle}>{title}</h1>}
+      {title && <h1 className="sr-only">{title}</h1>}
 
       <div className="flex flex-wrap items-center gap-3">
         <SearchInput

@@ -328,7 +328,10 @@ function CalendarScreen({ data }: { data: LoaderData }) {
   useEffect(() => {
     if (searchParams.get("compose") !== "meeting") return;
     const projectId = searchParams.get("project");
-    if (projectId && data.hasDirectory) {
+    const inviteIds = (searchParams.get("invite") ?? "").split(",").filter(Boolean);
+    if (inviteIds.length > 0) {
+      openCreateModal(undefined, undefined, inviteIds);
+    } else if (projectId && data.hasDirectory) {
       void fetchParticipantOptions()
         .then((options) => options.groups.filter((g) => g.projectId === projectId).map((g) => g.id))
         .catch(() => [])
@@ -339,6 +342,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     const next = new URLSearchParams(searchParams);
     next.delete("compose");
     next.delete("project");
+    next.delete("invite");
     const qs = next.toString();
     window.history.replaceState(
       null,

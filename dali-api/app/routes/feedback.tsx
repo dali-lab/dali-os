@@ -256,13 +256,12 @@ const SOURCE_OPTIONS: { value: FeedbackSource; label: string }[] = [
 export default function FeedbackFeed() {
   const { items, nextCursor, alumniView, source } = useLoaderData<typeof loader>();
   const [, setParams] = useSearchParams();
-  const { pageTitle } = useOsChrome();
   // No page path: "on /feedback" says nothing about what the request is for.
   const composer = useFeedbackComposer({ pagePath: "", fetcherKey: "os-feedback-create-page" });
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex max-w-3xl items-center justify-between gap-4">
-        <h1 className={pageTitle}>Feature requests</h1>
+      <div className="flex max-w-3xl items-center justify-end gap-4">
+        <h1 className="sr-only">Feature requests</h1>
         <div className="flex shrink-0 items-center gap-3">
           {!alumniView && (
             <Segmented

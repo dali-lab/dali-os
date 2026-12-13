@@ -316,7 +316,7 @@ export default function CECompliance() {
     <div className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className={chrome.pageTitle}>CE compliance</h1>
+          <h1 className="sr-only">CE compliance</h1>
           <ProgressBar pct={pct} tone="success" className="w-64" />
           <p className="text-xs text-os-grey">
             <span className="font-semibold text-foreground">

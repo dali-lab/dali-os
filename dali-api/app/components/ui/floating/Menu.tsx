@@ -221,7 +221,7 @@ export function MenuItem({
         },
       })}
     >
-      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={destructive ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{icon}</span>}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
       {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
     </button>

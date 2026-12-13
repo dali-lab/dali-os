@@ -37,7 +37,6 @@ import { TermFilter } from "~/components/TermFilter";
 import { browseTermId } from "../lib/browse-term";
 import { ALL_TERMS, type TermOption } from "~/lib/terms.shared";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { useOsChrome } from "~/components/os-chrome";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { buildGrid, type MentorGridResult } from "../lib/mentor-grid.server";
@@ -338,8 +337,7 @@ function searchGrid(
 
 export default function MentorshipBrowse() {
   const data = useLoaderData() as LoaderData;
-  const { pageTitle } = useOsChrome();
-  const [params] = useSearchParams();
+    const [params] = useSearchParams();
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [nudgeOpen, setNudgeOpen] = useState(false);
   const [nudgingId, setNudgingId] = useState<string | null>(null);
@@ -449,7 +447,7 @@ export default function MentorshipBrowse() {
     <main className="flex flex-col gap-6">
       <BackLink to="/mentorship">Back to Mentorship</BackLink>
       <header className="flex items-center justify-between gap-3 flex-wrap">
-        <h1 className={pageTitle}>Mentorship notes</h1>
+        <h1 className="sr-only">Mentorship notes</h1>
         <div className="flex items-center gap-2 ml-auto">
           {data.termForms && (
             <Tooltip content={data.filters.termId ? null : "Pick a term first."}>

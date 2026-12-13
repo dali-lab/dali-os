@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import type { Route } from "./+types/email";
 import { loadEmailPage, submitEmailAction, type FeedCursor, type FeedThread } from "~/email/lib/email.server";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { LoadMore } from "~/components/ui/Pager";
@@ -77,8 +76,7 @@ const CONNECT_ERRORS: Record<string, string> = {
 
 export default function EmailPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
-  const [params] = useSearchParams();
+    const [params] = useSearchParams();
   const navigate = useNavigate();
   const navigation = useNavigation();
   const toast = useToast();
@@ -273,7 +271,7 @@ export default function EmailPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6">
       <div className="flex items-center gap-3">
-        <h1 className={pageTitle}>Email</h1>
+        <h1 className="sr-only">Email</h1>
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
           <Button size="sm" onClick={() => setComposing("new")} disabled={connected.length === 0}>

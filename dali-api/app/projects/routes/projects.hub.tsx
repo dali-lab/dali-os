@@ -417,16 +417,7 @@ export default function ProjectsListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1
-          className={cn(
-            "min-w-0 font-heading text-foreground",
-            "text-[40px] font-medium",
-          )}
-        >
-          Projects
-        </h1>
-      </header>
+      <h1 className="sr-only">Projects</h1>
 
       {actionData?.error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
