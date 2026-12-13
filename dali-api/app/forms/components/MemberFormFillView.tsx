@@ -220,7 +220,7 @@ export function MemberFormFillView({
       progress.clear();
       setState("done");
     } catch {
-      failSubmit("Network error — please try again.");
+      failSubmit("Network error. Try again.");
     }
   }
 
@@ -257,8 +257,8 @@ export function MemberFormFillView({
             {confirmation ?? (
               <p className="text-sm text-muted-foreground mt-2">
                 {editing
-                  ? `Your response to “${data.name}” has been saved.`
-                  : `Your response to “${data.name}” has been recorded.`}
+                  ? `Your response to "${data.name}" has been saved.`
+                  : `Your response to "${data.name}" has been recorded.`}
               </p>
             )}
           </>
@@ -360,7 +360,7 @@ export function MemberFormFillView({
               </h1>
               {confirmation ?? (
                 <p className="text-sm text-muted-foreground mt-2">
-                  Your response to “{data.name}” has been recorded.
+                  Your response to "{data.name}" has been recorded.
                 </p>
               )}
             </>

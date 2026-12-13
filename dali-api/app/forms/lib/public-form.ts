@@ -485,6 +485,18 @@ export async function formAccessMeta(
   return { id: form.id, name: form.name };
 }
 
+export type ClosedFormMeta = FormAccessMeta & { closedAt: Date | null };
+
+export async function closedFormMeta(token: string): Promise<ClosedFormMeta | null> {
+  const form = await prisma.form.findUnique({
+    where: { publicToken: token },
+    select: { id: true, name: true, published: true, closesAt: true },
+  });
+  if (!form || isFormOpen(form)) return null;
+  const closedAt = form.closesAt && form.closesAt <= new Date() ? form.closesAt : null;
+  return { id: form.id, name: form.name, closedAt };
+}
+
 export type FillAccess = "ok" | "login" | "denied";
 
 // The single fill gate — the fill loader, the submit action, the bound-form
