@@ -1,3 +1,4 @@
+import { InboxEmpty } from "~/email/components/EmailEmptyStates";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import {
@@ -487,9 +488,7 @@ export default function EmailPage() {
                   )}
                 </div>
               ) : threads.length === 0 ? (
-                <p className="p-6 text-center text-sm text-os-muted">
-                  {connected.length === 0 ? "Connect an inbox to see mail" : "Nothing here"}
-                </p>
+                <InboxEmpty hasInbox={connected.length > 0} />
               ) : (
                 <>
                   {threads.map((t) => {

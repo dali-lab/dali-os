@@ -26,8 +26,8 @@ export function scopeKindOf(id: string): ScopeKind {
   return "project";
 }
 
-export function isReadOnlyForAlumni(isAlumni: boolean, scopeId: string): boolean {
-  return isAlumni && (scopeKindOf(scopeId) === "lab" || scopeKindOf(scopeId) === "core");
+export function isReadOnlyForAlumni(hasAlumniView: boolean, scopeId: string): boolean {
+  return hasAlumniView && (scopeKindOf(scopeId) === "lab" || scopeKindOf(scopeId) === "core");
 }
 
 // A scope's workspace + drive-root parent for a cross-drive move.
@@ -54,31 +54,6 @@ export function scopeDest(
   // projects-group / education-group: safe no-op fallback (never a move target).
   if (kind === "projects-group" || kind === "education-group") return { workspaceType: "Lab", workspaceId: null, root: null };
   return { workspaceType: kind === "core" ? "Core" : "Lab", workspaceId: null, root: scope.rootFolderId ?? null };
-}
-
-// A folder's own id plus every descendant folder id — so "Move to…" never
-// offers a folder as a destination for itself or its own subtree.
-export function folderAndDescendants(items: DriveItem[], folderId: string): Set<string> {
-  const childMap = new Map<string, string[]>();
-  for (const it of items) {
-    if (it.type !== "folder") continue;
-    const p = it.parentFolderId ?? "_root_";
-    const list = childMap.get(p);
-    if (list) list.push(it.id);
-    else childMap.set(p, [it.id]);
-  }
-  const out = new Set([folderId]);
-  const queue = [folderId];
-  while (queue.length > 0) {
-    const cur = queue.pop()!;
-    for (const c of childMap.get(cur) ?? []) {
-      if (!out.has(c)) {
-        out.add(c);
-        queue.push(c);
-      }
-    }
-  }
-  return out;
 }
 
 export type ScopeActions = {

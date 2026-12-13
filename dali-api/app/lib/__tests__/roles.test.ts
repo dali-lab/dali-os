@@ -13,8 +13,8 @@ import {
   getCoreAccessTermIds,
   isLabMentor,
   isCore,
+  isCurrentMember,
   isLabMember,
-  isLabMemberOrAlum,
   isProjectMember,
   currentTermMemberWhere,
   getUserRoles,
@@ -25,6 +25,7 @@ import {
 // DomainLeadAssignment / cycleReviewer / cycleInterviewer (all keyed on
 // userId). DALIMember is only used as a presence marker via findUnique.
 
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 const mockPrisma = prisma as unknown as {
   dALIMember: { findUnique: ReturnType<typeof vi.fn> };
   adminMembership: { findUnique: ReturnType<typeof vi.fn> };
@@ -306,7 +307,7 @@ describe("getUserRoles Core access by term", () => {
     mockPrisma.term.findFirst.mockResolvedValue({ id: "t-26x", sortKey: 263 });
     const roles = await getUserRoles("ada");
     expect(roles.isCore).toBe(false);
-    expect(roles.isAlumni).toBe(true);
+    expect(roles.hasAlumniView).toBe(true);
   });
 
   it("gives both the outgoing and incoming cohort Core during the Spring handoff", async () => {
@@ -399,10 +400,10 @@ describe("request-scoped memoization", () => {
     expect(mockPrisma.coreAssignment.findFirst).toHaveBeenCalledTimes(1);
   });
 
-  it("isLabMemberOrAlum runs its query once across many calls sharing a request", async () => {
+  it("isLabMember runs its query once across many calls sharing a request", async () => {
     setRoleFlags({ member: true });
     const r = req();
-    await Promise.all(Array.from({ length: 20 }, () => isLabMemberOrAlum("u", r)));
+    await Promise.all(Array.from({ length: 20 }, () => isLabMember("u", r)));
     expect(mockPrisma.dALIMember.findUnique).toHaveBeenCalledTimes(1);
   });
 
@@ -419,13 +420,13 @@ describe("request-scoped memoization", () => {
 
   it("without a request each call queries independently", async () => {
     setRoleFlags({ member: true });
-    await isLabMemberOrAlum("u");
-    await isLabMemberOrAlum("u");
+    await isLabMember("u");
+    await isLabMember("u");
     expect(mockPrisma.dALIMember.findUnique).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("isLabMember vs isLabMemberOrAlum", () => {
+describe("isCurrentMember vs isLabMember", () => {
   function setStatus(membershipStatus: "Active" | "Alumni") {
     mockPrisma.cycleInterviewer.findFirst.mockResolvedValue(null);
     mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus });
@@ -434,46 +435,88 @@ describe("isLabMember vs isLabMemberOrAlum", () => {
   it("a current member is both", async () => {
     setRoleFlags();
     setStatus("Active");
-    expect(await getUserRoles("u1")).toMatchObject({ isLabMember: true, isLabMemberOrAlum: true });
+    expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: true, isLabMember: true });
   });
 
   it("an alum keeps the member row but isn't a current member", async () => {
     setRoleFlags();
     setStatus("Alumni");
-    expect(await getUserRoles("u1")).toMatchObject({ isLabMember: false, isLabMemberOrAlum: true });
+    expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: false, isLabMember: true });
   });
 
   it("an account with no member row is neither", async () => {
     setRoleFlags({ member: false });
     setStatus("Active");
-    expect(await getUserRoles("u1")).toMatchObject({ isLabMember: false, isLabMemberOrAlum: false });
+    expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: false, isLabMember: false });
   });
 
-  it("isLabMember asks for an active user with a member row", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({ id: "u1" });
-    expect(await isLabMember("u1")).toBe(true);
+  it("an alum who is Core or Admin is a current member, outside the alumni view", async () => {
+    for (const role of [{ core: true }, { admin: true }]) {
+      setRoleFlags(role);
+      setStatus("Alumni");
+      expect(await getUserRoles("u1")).toMatchObject({ isCurrentMember: true, isLabMember: true, hasAlumniView: false });
+    }
+  });
+
+  it("a lab member is current exactly when they have no alumni view", async () => {
+    for (const status of ["Active", "Alumni"] as const) {
+      for (const role of [{}, { core: true }, { admin: true }]) {
+        setRoleFlags(role);
+        setStatus(status);
+        const r = await getUserRoles("u1");
+        expect(r.isCurrentMember).toBe(!r.hasAlumniView);
+      }
+    }
+  });
+
+  it("an alum with withheld elevated roles is not current", async () => {
+    setRoleFlags({ admin: true, core: true });
+    setStatus("Alumni");
+    const r = await runWithoutElevatedRoles(() => getUserRoles("u1"));
+    expect(r).toMatchObject({ isCurrentMember: false, hasAlumniView: true });
+  });
+
+  it("isCurrentMember is true for an active member without checking Core", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Active" });
+    expect(await isCurrentMember("u1")).toBe(true);
     expect(mockPrisma.user.findFirst).toHaveBeenCalledWith({
-      where: { id: "u1", daliMember: { isNot: null }, membershipStatus: "Active" },
+      where: { id: "u1", daliMember: { isNot: null } },
+      select: { membershipStatus: true },
+    });
+    expect(mockPrisma.coreAssignment.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("isCurrentMember counts an alum only while they are Admin or Core this term", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Alumni" });
+    setRoleFlags();
+    expect(await isCurrentMember("u1")).toBe(false);
+    expect(mockPrisma.coreAssignment.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u1", termId: { in: ["term-1"] } },
       select: { id: true },
     });
-    mockPrisma.user.findFirst.mockResolvedValue(null);
-    expect(await isLabMember("u1")).toBe(false);
+    setRoleFlags({ core: true });
+    expect(await isCurrentMember("u1")).toBe(true);
+    setRoleFlags({ admin: true });
+    expect(await isCurrentMember("u1")).toBe(true);
   });
 
-  it("isLabMember memoizes per request", async () => {
-    mockPrisma.user.findFirst.mockResolvedValue({ id: "u1" });
+  it("isCurrentMember is false with no member row", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue(null);
+    expect(await isCurrentMember("u1")).toBe(false);
+  });
+
+  it("isCurrentMember memoizes per request, separately when elevated roles are withheld", async () => {
+    mockPrisma.user.findFirst.mockResolvedValue({ membershipStatus: "Alumni" });
+    setRoleFlags({ admin: true });
     const r = new Request("http://localhost/x");
-    await Promise.all(Array.from({ length: 5 }, () => isLabMember("u1", r)));
+    await Promise.all(Array.from({ length: 5 }, () => isCurrentMember("u1", r)));
     expect(mockPrisma.user.findFirst).toHaveBeenCalledTimes(1);
+    expect(await isCurrentMember("u1", r)).toBe(true);
+    expect(await runWithoutElevatedRoles(() => isCurrentMember("u1", r))).toBe(false);
   });
 });
 
-// The predicate every directory/picker endpoint builds on. It used to stand on
-// the term clause alone, which does not exclude alumni: assignment rows are
-// never deleted, so a member who graduates mid-term still matches the current
-// term — and with no current term the clause disappears and every alumnus the
-// lab ever had matches.
-describe("getUserRoles — isAlumni (the alumni experience)", () => {
+describe("getUserRoles — hasAlumniView (the alumni experience)", () => {
   function setAlumniStatus() {
     mockPrisma.cycleInterviewer.findFirst.mockResolvedValue(null);
     mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus: "Alumni" });
@@ -482,39 +525,39 @@ describe("getUserRoles — isAlumni (the alumni experience)", () => {
   it("true for a plain graduated member", async () => {
     setRoleFlags();
     setAlumniStatus();
-    expect((await getUserRoles("u1")).isAlumni).toBe(true);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(true);
   });
 
   it("suppressed for an alum who is Admin — they keep the member view", async () => {
     setRoleFlags({ admin: true });
     setAlumniStatus();
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
   });
 
   it("suppressed for an alum with a current-cycle Core assignment", async () => {
     setRoleFlags({ core: true });
     setAlumniStatus();
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
   });
 
   it("suppressed for an alum who is admin via ADMIN_USER_IDS", async () => {
     process.env.ADMIN_USER_IDS = "u1";
     setRoleFlags();
     setAlumniStatus();
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
   });
 
   it("not suppressed by lesser authority (domain lead, instructor)", async () => {
     setRoleFlags({ domainLead: true, instructor: true });
     setAlumniStatus();
-    expect((await getUserRoles("u1")).isAlumni).toBe(true);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(true);
   });
 
   it("false for an active member regardless of authority", async () => {
     setRoleFlags();
     mockPrisma.cycleInterviewer.findFirst.mockResolvedValue(null);
     mockPrisma.user.findUnique.mockResolvedValue({ membershipStatus: "Active" });
-    expect((await getUserRoles("u1")).isAlumni).toBe(false);
+    expect((await getUserRoles("u1")).hasAlumniView).toBe(false);
   });
 });
 

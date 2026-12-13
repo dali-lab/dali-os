@@ -25,8 +25,6 @@ const KNOWN_GAPS = [
   "/feedback",
   "/fellowship/:cycleId?",
   "/onboarding",
-  "/release-notes",
-  "/release-notes/:id",
   "/whiteboard/:pageId",
 ];
 

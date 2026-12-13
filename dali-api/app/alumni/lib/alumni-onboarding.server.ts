@@ -77,7 +77,7 @@ export async function alumniLandingFor(userId: string, requestedPath: string, re
   const path = isSafeLoginNext(requestedPath) ? requestedPath : "/";
   if (path.startsWith("/alumni/onboarding")) return path;
   const roles = await getUserRoles(userId, request);
-  if (!roles.isAlumni) return path;
+  if (!roles.hasAlumniView) return path;
   if (!(await isFeatureEnabled("alumni-onboarding-v5", userId, roles, request))) return path;
   const auth = await requireAuth(request);
   if (auth.ok && isImpersonating(auth) && !impersonationAllowsWrites()) return path;

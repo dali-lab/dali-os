@@ -320,9 +320,8 @@ async function sendDecisionEmail(args: {
 }
 
 /**
- * Email a newly-invited external (non-DALI) instructor. They authenticate with
- * Dartmouth SSO; the link deep-links into the management surface and login-next
- * returns them there after CAS. Transactional (outside the notification
+ * Email a newly-invited external (non-DALI) instructor. The link deep-links into
+ * the management surface and login-next returns them there after sign-in. Transactional (outside the notification
  * preference layer), like the other applicant/portal education email.
  */
 export async function notifyExternalInstructorInvite(args: {

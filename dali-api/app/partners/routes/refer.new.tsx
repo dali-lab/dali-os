@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Form, Link, redirect, useLoaderData, useNavigation } from "react-router";
 import { ArrowLeft, Handshake, Rocket, Snowflake } from "lucide-react";
 import type { Route } from "./+types/refer.new";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import {
   REFERRAL_TIER_BLURB,
@@ -35,7 +35,7 @@ function parseTier(raw: string | null): Tier | null {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const redirectResp = await redirectNonMemberToPortal(auth, request);
+  const redirectResp = await redirectToPortalUnlessLabMember(auth, request);
   if (redirectResp) return redirectResp;
   await requireReferralsEnabled(auth.user.sub, request);
   if (!(await hasPassedReferralQuiz(auth.user.sub))) {

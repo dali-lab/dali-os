@@ -62,6 +62,10 @@ export function headingId(text: string): string {
     .replace(/\s+/g, "-");
 }
 
+const CHANGE_LABELS = new Set(["Added", "Changed", "Removed", "Fixed"]);
+
+export const isChangeLabel = (text: string) => CHANGE_LABELS.has(text);
+
 export function extractHeadings(body: string): DocHeading[] {
   const out: DocHeading[] = [];
   let fence: string | null = null;
@@ -76,6 +80,7 @@ export function extractHeadings(body: string): DocHeading[] {
     const h = /^(#{2,3})\s+(.+?)\s*#*\s*$/.exec(line);
     if (h) {
       const text = plainHeadingText(h[2]);
+      if (h[1].length === 3 && isChangeLabel(text)) continue;
       out.push({ level: h[1].length, text, id: headingId(text) });
     }
   }

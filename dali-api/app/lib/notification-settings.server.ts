@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { isNonMember, isPartnerAccount, type AuthSuccess } from "~/lib/auth";
+import { isLabMemberSession, isPartnerAccount, type AuthSuccess } from "~/lib/auth";
 import {
   EVENT_TYPES,
   defaultEmailFor,
@@ -20,7 +20,7 @@ import { loadDigestSchedule } from "~/lib/settings-page.server";
 
 export async function notificationAudience(auth: AuthSuccess, request: Request): Promise<Audience> {
   if (await isPartnerAccount(auth)) return "partner";
-  return (await isNonMember(auth, request)) ? "portal" : "member";
+  return (!(await isLabMemberSession(auth, request))) ? "portal" : "member";
 }
 
 // The settings block for a partner or portal student: their own events, no

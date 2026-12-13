@@ -45,6 +45,7 @@ import { buildSetupItems, CertificateTab, OverviewTab, RegistrationTab } from "~
 import { SessionsTab } from "~/education/components/manage/SessionsTab";
 import { FeedbackTab } from "~/education/components/manage/FeedbackTab";
 import { CurriculumJourneyPanel } from "~/education/components/manage/CurriculumJourneyPanel";
+import { JourneyProgressTab } from "~/education/components/manage/JourneyProgressTab";
 import { LifecycleBar, StudioRail } from "~/education/components/manage/StudioChrome";
 import { offeringStage, resolveStudioSection, setupItemsLeft, type StudioSection } from "~/education/lib/studio-model";
 
@@ -228,6 +229,7 @@ export default function ManageOffering() {
         <StudioRail
           section={section}
           onNav={setSection}
+          hidden={journey ? [] : ["journey"]}
           badges={{
             applications: (appCounts["Submitted"] ?? 0) > 0 ? String(appCounts["Submitted"]) : undefined,
             waitlist: waitlisted.length > 0 ? String(waitlisted.length) : undefined,
@@ -384,6 +386,8 @@ export default function ManageOffering() {
               />
             </div>
           )}
+
+          {section === "journey" && <JourneyProgressTab data={data} />}
 
           {section === "discussion" && (
             <OfferingDiscussion posts={announcements} currentUserId={currentUserId} canAnnounce />

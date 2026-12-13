@@ -22,6 +22,7 @@ const post = (id: string, extra: Record<string, unknown> = {}) => ({
   title: `Post ${id}`,
   excerpt: "",
   coverImageUrl: null,
+  coverThumbUrl: null,
   isPublic: false,
   status: "published" as const,
   mine: false,
@@ -99,5 +100,22 @@ describe("Stories front page", () => {
     });
     expect(container.textContent).toContain("Waiting for approval");
     expect(container.textContent).toContain("Your drafts");
+  });
+
+  it("loads the lead story's full cover first and the small copies of the rest lazily", async () => {
+    const covers = (id: string) => ({ coverImageUrl: `https://s3/${id}`, coverThumbUrl: `https://s3/${id}-thumb` });
+    await mount({
+      published: [post("lead", covers("lead")), post("side", covers("side"))],
+      nextCursor: null,
+      toReview: [],
+      drafts: [],
+      canCurate: false,
+    });
+    const [lead, side] = [...container.querySelectorAll("img")];
+    expect(lead.getAttribute("src")).toBe("https://s3/lead");
+    expect(lead.getAttribute("fetchpriority")).toBe("high");
+    expect(lead.hasAttribute("loading")).toBe(false);
+    expect(side.getAttribute("src")).toBe("https://s3/side-thumb");
+    expect(side.getAttribute("loading")).toBe("lazy");
   });
 });

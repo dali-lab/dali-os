@@ -1,6 +1,7 @@
 ---
 title: Using Drive
 summary: Find, create, upload, move, download and delete documents and files in Drive, and restore things from Trash.
+audience: [alumni]
 paths: [/drive, /drive/templates]
 keywords: [drive, folder, upload, file, move, download, zip, trash, restore, delete, search, template, new document]
 questions: ["How do I find a document in Drive?","How do I restore something from Trash?","How do I move or rename a file?"]

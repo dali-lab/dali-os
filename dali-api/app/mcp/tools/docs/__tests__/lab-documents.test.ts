@@ -9,7 +9,7 @@ import { beforeEach as __txBefore } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isLabMemberOrAlum: vi.fn() };
+  return { ...real, isCore: vi.fn(), isLabMember: vi.fn() };
 });
 vi.mock("~/lib/pages.server", () => ({
   createLabPage: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMember } from "~/lib/roles";
 import { createLabPage, pageDepth, collectSubtree } from "~/lib/pages.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
@@ -54,7 +54,7 @@ describe("list_lab_documents", () => {
   });
 
   it("rejects non-lab-members", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     await expect(runListLabDocuments("u1", {})).rejects.toMatchObject({
       name: "LabDocumentError",
       status: 403,
@@ -62,7 +62,7 @@ describe("list_lab_documents", () => {
   });
 
   it("returns documents for a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     mockPrisma.page.findMany.mockResolvedValue([
       { id: "p1", title: "Docs", kind: "FreeForm", parentPageId: null, pinnedAt: null, position: 0, updatedAt: new Date("2026-01-01"), iconEmoji: null, tags: [] },
     ]);
@@ -73,7 +73,7 @@ describe("list_lab_documents", () => {
   });
 
   it("lists only Lab-workspace pages, never Core ones, even for a Core caller", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.page.findMany.mockResolvedValue([]);
     await runListLabDocuments("u1", {});
@@ -87,7 +87,7 @@ describe("list_lab_documents", () => {
   });
 
   it("pages with an id tiebreak and a cursor, and the last page has none", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     mockPrisma.page.count.mockResolvedValue(3);
     const row = (id: string) => ({ id, title: id, kind: "FreeForm", parentPageId: null, pinnedAt: null, position: 0, updatedAt: new Date("2026-01-01"), iconEmoji: null, tags: [] });
     mockPrisma.page.findMany.mockResolvedValueOnce([row("a"), row("b"), row("c")]);
@@ -111,14 +111,14 @@ describe("list_lab_documents", () => {
 
 describe("creating a lab page", () => {
   it("rejects non-lab-members", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     await expect(
       runCreateLabDocument("u1", { title: "New doc" }),
     ).rejects.toMatchObject({ name: "LabDocumentError", status: 403 });
   });
 
   it("creates a lab document for a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(createLabPage).mockResolvedValue({ id: "new-page" } as never);
 
     const out = await runCreateLabDocument("u1", { title: "New doc" });
@@ -130,7 +130,7 @@ describe("creating a lab page", () => {
     const labFolder = { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null };
 
     beforeEach(() => {
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(true);
       vi.mocked(createLabPage).mockResolvedValue({ id: "decks" } as never);
       mockPrisma.page.findUnique.mockResolvedValue(labFolder);
       vi.mocked(pageDepth).mockResolvedValue(1);

@@ -21,8 +21,8 @@ vi.mock("~/lib/pageAccess.server", () => {
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
-  isLabMemberOrAlum: vi.fn().mockResolvedValue(true),
-  getUserRoles: vi.fn().mockResolvedValue({ isAlumni: false }),
+  isLabMember: vi.fn().mockResolvedValue(true),
+  getUserRoles: vi.fn().mockResolvedValue({ hasAlumniView: false }),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/drive/lib/page-audience.server", () => ({
@@ -220,7 +220,7 @@ describe("loadDriveScope — Core scope", () => {
     mockPrisma.page.findMany.mockResolvedValue([row]);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: true, canComment: true } as never);
     expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(true);
-    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ hasAlumniView: true } as never);
     expect((await loadDriveScope({ userSub: "u1", scope: { kind: "Core" } })).find((i) => i.id === "pg")?.can?.edit).toBe(false);
   });
 });
@@ -810,7 +810,7 @@ describe("loadDriveScope: per-item capabilities", () => {
   });
 
   it("makes Lab pages read-only for alumni unless a share names them", async () => {
-    vi.mocked(getUserRoles).mockResolvedValueOnce({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ hasAlumniView: true } as never);
     mockPrisma.page.findMany.mockResolvedValue([row({ id: "a" })]);
     vi.mocked(getPageAccess).mockResolvedValue(EDIT as never);
     const items = await loadDriveScope({ userSub: "u1", scope: { kind: "Lab" } });

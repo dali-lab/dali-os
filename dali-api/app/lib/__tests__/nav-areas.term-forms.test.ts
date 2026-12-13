@@ -20,7 +20,7 @@ const CORE: RoleFlags = {
   hasActiveHiringAccess: false,
   isLabMentor: false,
   isInstructor: false,
-  isAlumni: false,
+  hasAlumniView: false,
 };
 
 const ON = { "core-term-forms": true };

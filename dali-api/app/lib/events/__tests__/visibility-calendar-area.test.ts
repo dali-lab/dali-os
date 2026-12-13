@@ -13,7 +13,6 @@ vi.mock("~/lib/db.server", () => {
   return {
     prisma: {
       galleryPost: model(),
-      releaseNote: model(),
       roomBooking: model(),
       bookingLink: model(),
       booking: model(),
@@ -46,13 +45,13 @@ const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof 
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.getUserRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true });
+  h.getUserRoles.mockResolvedValue({ isCore: false, isLabMember: true });
 });
 
 describe("gallery rules", () => {
   it("shows lab events to members and alumni and nobody else", async () => {
     expect(await rule("gallery-lab", row())).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: false });
+    h.getUserRoles.mockResolvedValue({ isCore: false, isLabMember: false });
     expect(await rule("gallery-lab", row())).toBe(false);
   });
 
@@ -60,10 +59,10 @@ describe("gallery rules", () => {
     db.galleryPost.findUnique.mockResolvedValue({ hiddenAt: new Date(), authorId: "author" });
     expect(await rule("gallery-post", row())).toBe(false);
     expect(await rule("gallery-post", row(), "author")).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: false });
+    h.getUserRoles.mockResolvedValue({ isCore: true, isLabMember: false });
     expect(await rule("gallery-post", row())).toBe(true);
     db.galleryPost.findUnique.mockResolvedValue({ hiddenAt: null, authorId: "author" });
-    h.getUserRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true });
+    h.getUserRoles.mockResolvedValue({ isCore: false, isLabMember: true });
     expect(await rule("gallery-post", row())).toBe(true);
   });
 
@@ -71,23 +70,8 @@ describe("gallery rules", () => {
     db.galleryPost.findUnique.mockResolvedValue({ authorId: "author" });
     expect(await rule("gallery-moderation", row())).toBe(false);
     expect(await rule("gallery-moderation", row(), "author")).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: false });
+    h.getUserRoles.mockResolvedValue({ isCore: true, isLabMember: false });
     expect(await rule("gallery-moderation", row())).toBe(true);
-  });
-});
-
-describe("misc rules", () => {
-  it("shows an unpublished release note to Core only, and a published one by audience", async () => {
-    db.releaseNote.findUnique.mockResolvedValue({ status: "Draft", allMembers: true, groupIds: [] });
-    expect(await rule("misc-release-note", row())).toBe(false);
-    h.getUserRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true });
-    expect(await rule("misc-release-note", row())).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true });
-    h.listGroups.mockResolvedValue([{ id: "g1" }]);
-    db.releaseNote.findUnique.mockResolvedValue({ status: "Published", allMembers: false, groupIds: ["g1"] });
-    expect(await rule("misc-release-note", row())).toBe(true);
-    db.releaseNote.findUnique.mockResolvedValue({ status: "Published", allMembers: false, groupIds: ["g2"] });
-    expect(await rule("misc-release-note", row())).toBe(false);
   });
 });
 

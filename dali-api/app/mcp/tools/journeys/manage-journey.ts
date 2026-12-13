@@ -8,6 +8,7 @@ import {
   createJourney,
   deleteJourney,
   discardDraft,
+  duplicateJourney,
   findDomain,
   loadJourneyById,
   publishJourney,
@@ -18,7 +19,7 @@ import type { JourneyContent, JourneyModule } from "~/journeys/lib/types";
 import { findModule, journeyLinks, journeyViewer, replaceModule, saveEdit, unwrap, inputSchema } from "./shared";
 
 type JourneyArgs = {
-  action: "create" | "update" | "publish" | "discard" | "delete";
+  action: "create" | "duplicate" | "update" | "publish" | "discard" | "delete";
   journeyId?: string;
   domain?: string;
   title?: string;
@@ -30,11 +31,11 @@ export const MANAGE_JOURNEY: McpTool = {
   def: {
     name: "manage_journey",
     description:
-      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
+      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '<title> (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {
-        action: { type: "string", enum: ["create", "update", "publish", "discard", "delete"] },
+        action: { type: "string", enum: ["create", "duplicate", "update", "publish", "discard", "delete"] },
         journeyId: { type: "string", description: "Required except for create." },
         domain: { type: "string", description: "create: domain code, e.g. fullstack." },
         title: { type: "string", maxLength: 300 },
@@ -50,6 +51,7 @@ export const MANAGE_JOURNEY: McpTool = {
     const args = raw as JourneyArgs;
     requireForAction(args.action, args, {
       create: ["domain"],
+      duplicate: ["journeyId"],
       update: ["journeyId"],
       publish: ["journeyId"],
       discard: ["journeyId"],
@@ -70,6 +72,13 @@ export const MANAGE_JOURNEY: McpTool = {
         const { id } = unwrap(await createJourney(viewer, domain.id, ctx.request));
         if (args.title === undefined && args.description === undefined && args.recommended === undefined) {
           return { ok: true, journeyId: id, ...(await journeyLinks(id)) };
+        }
+        return saveEdit(viewer, id, details);
+      }
+      case "duplicate": {
+        const { id } = unwrap(await duplicateJourney(viewer, args.journeyId!, ctx.request));
+        if (args.title === undefined && args.description === undefined && args.recommended === undefined) {
+          return { ok: true, journeyId: id, copiedFromId: args.journeyId, ...(await journeyLinks(id)) };
         }
         return saveEdit(viewer, id, details);
       }

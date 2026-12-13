@@ -7,7 +7,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
+  redirectToPortalUnlessLabMember: vi.fn().mockResolvedValue(null),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({

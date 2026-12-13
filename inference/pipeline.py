@@ -209,33 +209,35 @@ def split_pcm_windows(
     return windows
 
 
-# onnx-asr's timestamped result is per SentencePiece token (a leading "▁"
-# marks a word start) with one emission time per token and no end times.
-# A word ends where the next word begins; the last word gets this tail.
+# onnx-asr gives one emission time per token and no end times, so a word
+# ends this long after its last token, or where the next word starts.
 WORD_START = "▁"
-LAST_WORD_TAIL_SECONDS = 0.25
+WORD_TAIL_SECONDS = 0.25
 
 
 def tokens_to_words(tokens: list, timestamps: list) -> list:
     """SentencePiece tokens + per-token times -> [{start, end, text}]."""
     words: list = []
+    pending_start: Optional[float] = None
     for token, ts in zip(tokens, timestamps):
         if token in ("<unk>", "<pad>", "<s>", "</s>", "<blk>", ""):
             continue
-        # SentencePiece marks word starts with "\u2581"; some tokenizers (the
-        # Parakeet v3 export among them) use a plain leading space instead.
         starts_word = token.startswith(WORD_START) or token.startswith(" ")
         piece = token[1:] if starts_word else token
+        if starts_word and pending_start is None:
+            pending_start = float(ts)
         if not piece:
             continue
-        if starts_word or not words:
-            words.append({"start": float(ts), "end": float(ts), "text": piece})
+        if pending_start is not None or not words:
+            start = pending_start if pending_start is not None else float(ts)
+            words.append({"start": start, "end": float(ts), "text": piece})
+            pending_start = None
         else:
             words[-1]["text"] += piece
             words[-1]["end"] = float(ts)
     for i, w in enumerate(words):
-        nxt = words[i + 1]["start"] if i + 1 < len(words) else w["end"] + LAST_WORD_TAIL_SECONDS
-        w["end"] = max(w["end"], nxt) if i + 1 < len(words) else nxt
+        tail = w["end"] + WORD_TAIL_SECONDS
+        w["end"] = min(tail, words[i + 1]["start"]) if i + 1 < len(words) else tail
     return words
 
 

@@ -42,7 +42,7 @@ export type RailProps = {
   photoUrl?: string | null
   path: string
   navFlags: Partial<FeatureFlagMap>
-  isAlumni: boolean
+  hasAlumniView: boolean
   isNewMember?: boolean
   home: SubTab
   pinned: SubTab[]
@@ -68,7 +68,6 @@ export type RailProps = {
   subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
   userMenuItems: RailUserMenuItem[]
-  showWhatsNewDot: boolean
   topInset?: boolean
 }
 
@@ -147,7 +146,7 @@ export function Rail({
   photoUrl,
   path,
   navFlags,
-  isAlumni,
+  hasAlumniView,
   isNewMember = false,
   home,
   pinned,
@@ -171,7 +170,6 @@ export function Rail({
   subtabCounts = {},
   onSelectArea,
   userMenuItems,
-  showWhatsNewDot,
   topInset = false,
 }: RailProps) {
   const compact = size === 'compact'
@@ -179,7 +177,7 @@ export function Rail({
     home: home.href,
     pinned,
     flags: navFlags,
-    roles: { isAlumni, isNewMember },
+    roles: { hasAlumniView, isNewMember },
   })
   const singleArea = areas.length === 1
   const orderedAreas = orderRailAreas(areas)
@@ -373,7 +371,7 @@ export function Rail({
 
         {/* No Home quick item: the wordmark is the home button. */}
         <div className={cn('flex shrink-0 gap-1', compact && 'flex-col items-center')}>
-          {!isAlumni && (
+          {!hasAlumniView && (
             <QuickItem
               label="Calendar"
               icon={Calendar}
@@ -382,7 +380,7 @@ export function Rail({
               tabProps={tabClickProps({ url: '/calendar', label: 'Calendar' })}
             />
           )}
-          {!isAlumni && (
+          {!hasAlumniView && (
             <QuickItem
               label="Email"
               icon={Mail}
@@ -422,10 +420,10 @@ export function Rail({
 
         {activeArea && (
           <>
-            {!isAlumni && <RailDivider />}
+            {!hasAlumniView && <RailDivider />}
             <div className="flex min-h-0 flex-col gap-2">
               {/* Alumni get one flat list, no section header. */}
-              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center', isAlumni && 'hidden')}>
+              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center', hasAlumniView && 'hidden')}>
                 {singleArea ? (
                   compact ? (
                     <Tooltip content={activeArea.label} placement="right">
@@ -624,9 +622,6 @@ export function Rail({
                 >
                   <item.icon className="h-4 w-4 flex-shrink-0 text-os-grey" />
                   {item.label}
-                  {item.url === '/release-notes' && showWhatsNewDot && (
-                    <span className="h-2 w-2 rounded-full bg-os-accent" role="img" aria-label="New entries" />
-                  )}
                 </button>
               ))}
               <a href="/logout" role="menuitem" className={osMenuItemClass}>
@@ -655,9 +650,6 @@ export function Rail({
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent text-[10px] font-extrabold text-os-bg">
                     {initials}
                   </span>
-                )}
-                {showWhatsNewDot && (
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-os-accent ring-2 ring-os-nav" aria-hidden />
                 )}
               </span>
               {!compact && (

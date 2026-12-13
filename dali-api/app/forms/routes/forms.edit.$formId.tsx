@@ -1,6 +1,6 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/forms.edit.$formId";
-import { requireAuth, forbidden, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, forbidden, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
@@ -96,7 +96,7 @@ async function viewerRedirect(userId: string, formId: string, request: Request) 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canBuildForm(auth.user.sub, params.formId, request))) {
     return viewerRedirect(auth.user.sub, params.formId, request);

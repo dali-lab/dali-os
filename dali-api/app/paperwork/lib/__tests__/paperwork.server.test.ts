@@ -42,7 +42,7 @@ vi.mock("~/signing/lib/state.server", () => ({
 import { loadPaperworkCount, loadPaperworkInput } from "../paperwork.server";
 
 const NOW = new Date("2026-11-18T12:00:00Z");
-const roles = (over = {}) => ({ isStaff: false, isCore: false, isLabMemberOrAlum: true, ...over }) as never;
+const roles = (over = {}) => ({ isStaff: false, isCore: false, isLabMember: true, ...over }) as never;
 const request = new Request("https://os.example/paperwork");
 const viewer = { userId: "u1", isCore: false, isStaff: false, ownedCardIds: [], groupIds: ["g1"] };
 const card = (over = {}) => ({ id: "c1", nickname: "Design", last4: "4242", ownerId: "u2", holderIds: ["u1"], holderGroupIds: [], archivedAt: null, ...over });

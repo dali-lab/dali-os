@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   isImpersonating: vi.fn(),
   impersonationAllowsWrites: vi.fn(),
   getUserRoles: vi.fn(),
@@ -19,7 +19,7 @@ const m = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: m.requireAuth,
-  isNonMember: m.isNonMember,
+  isLabMemberSession: m.isLabMemberSession,
   isImpersonating: m.isImpersonating,
   impersonationAllowsWrites: m.impersonationAllowsWrites,
 }));
@@ -48,9 +48,9 @@ const viewer = { userId: "u1", isCore: true, isStaff: true, ownedCardIds: [] };
 beforeEach(() => {
   vi.resetAllMocks();
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
-  m.isNonMember.mockResolvedValue(false);
+  m.isLabMemberSession.mockResolvedValue(true);
   m.isImpersonating.mockReturnValue(false);
-  m.getUserRoles.mockResolvedValue({ isAlumni: false });
+  m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
   m.isFeatureEnabled.mockResolvedValue(true);
   m.loadExpenseViewer.mockResolvedValue(viewer);
 });
@@ -75,12 +75,12 @@ describe("POST /expenses/upload", () => {
     expect((await presign({ contentTypes: ["image/jpeg"] })).status).toBe(401);
   });
   it("403s a non-member", async () => {
-    m.isNonMember.mockResolvedValue(true);
+    m.isLabMemberSession.mockResolvedValue(false);
     expect((await presign({ contentTypes: ["image/jpeg"] })).status).toBe(403);
     expect(m.createReceiptUpload).not.toHaveBeenCalled();
   });
   it("404s alumni", async () => {
-    m.getUserRoles.mockResolvedValue({ isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     expect((await presign({ contentTypes: ["image/jpeg"] })).status).toBe(404);
     expect(m.createReceiptUpload).not.toHaveBeenCalled();
   });

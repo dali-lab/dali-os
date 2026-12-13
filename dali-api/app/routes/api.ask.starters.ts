@@ -10,7 +10,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return auth.response;
   const userId = auth.user.sub;
   const roles = await getUserRoles(userId, request);
-  if (!roles.isLabMemberOrAlum || !(await isFeatureEnabled("ask-dali", userId, roles, request))) {
+  if (!roles.isLabMember || !(await isFeatureEnabled("ask-dali", userId, roles, request))) {
     return Response.json({ error: "Not available" }, { status: 403 });
   }
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });

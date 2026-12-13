@@ -6,6 +6,7 @@ import { withNext } from "~/alumni/lib/alumni-onboarding";
 import { prisma } from "~/lib/db.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { loadQuestState } from "~/alumni/lib/alumni-game.server";
+import { pendingContactCode } from "~/members/lib/contact-email.server";
 import { loadWorthALook } from "~/alumni/lib/alumni-onboarding.server";
 import { DEFAULT_AVATAR, isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { LabSceneView } from "~/components/alumni-game/LabSceneView";
@@ -17,7 +18,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const userId = auth.user.sub;
   const roles = await readOnlyRoles(userId, request);
-  if (!roles.isLabMemberOrAlum) return redirect("/");
+  if (!roles.isLabMember) return redirect("/");
 
   const next = pickSafeLoginNext(new URL(request.url).searchParams.get("next"));
   const row = await prisma.pixelAvatar.findUnique({
@@ -36,28 +37,29 @@ export async function loader({ request }: Route.LoaderArgs) {
   let avatar = stored && isAvatarConfig(stored) ? stored : null;
   if (!avatar) {
     const onboarded =
-      roles.isAlumni &&
+      roles.hasAlumniView &&
       (await prisma.user.findUnique({ where: { id: userId }, select: { alumniOnboardedAt: true } }))?.alumniOnboardedAt;
     if (!onboarded) return redirect(withNext("/alumni/welcome", next));
     avatar = DEFAULT_AVATAR;
   }
 
-  const [{ profile, ctx }, chatLog, worthALook] = await Promise.all([
+  const [{ profile, ctx }, pendingEmailCode, chatLog, worthALook] = await Promise.all([
     loadQuestState(userId),
+    pendingContactCode(userId),
     prisma.alumniChatMessage.findMany({
       where: { userId },
       orderBy: { createdAt: "asc" },
       take: 200,
       select: { from: true, text: true },
     }),
-    roles.isAlumni ? loadWorthALook(userId) : Promise.resolve(null),
+    roles.hasAlumniView ? loadWorthALook(userId) : Promise.resolve(null),
   ]);
   return {
     avatar,
     playerName: auth.user.firstName ?? "",
     profile,
-    questCtx: ctx,
-    questEnabled: roles.isAlumni,
+    questCtx: { ...ctx, pendingEmailCode },
+    questEnabled: roles.hasAlumniView,
     userId,
     questAccepted: row?.questAcceptedAt != null,
     worthALook,

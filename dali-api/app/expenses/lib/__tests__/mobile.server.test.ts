@@ -62,7 +62,7 @@ describe("requireMobileExpenses", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     m.requireMobileUser.mockResolvedValue({ ok: true, userId: "u1", auth: {} });
-    m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false });
+    m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
     m.isFeatureEnabled.mockResolvedValue(true);
     m.loadExpenseViewer.mockResolvedValue({ userId: "u1" });
   });
@@ -78,13 +78,13 @@ describe("requireMobileExpenses", () => {
   });
 
   it("404s alumni, non-members and a flag that is off", async () => {
-    m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: true });
+    m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: true });
     const alumni = await requireMobileExpenses(req());
     expect(alumni.ok === false && alumni.response.status).toBe(404);
-    m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: false, isAlumni: false });
+    m.getUserRoles.mockResolvedValue({ isLabMember: false, hasAlumniView: false });
     const outsider = await requireMobileExpenses(req());
     expect(outsider.ok === false && outsider.response.status).toBe(404);
-    m.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true, isAlumni: false });
+    m.getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
     m.isFeatureEnabled.mockResolvedValue(false);
     const off = await requireMobileExpenses(req());
     expect(off.ok === false && (await body(off.response))).toEqual({ error: "Not found" });

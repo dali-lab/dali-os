@@ -27,6 +27,7 @@ export type StudioSection =
   | "applications"
   | "waitlist"
   | "attendance"
+  | "journey"
   | "discussion"
   | "feedback"
   | "closeout";
@@ -53,6 +54,7 @@ export const STUDIO_GROUPS: { label: string; items: { key: StudioSection; label:
     label: "Run",
     items: [
       { key: "attendance", label: "Attendance" },
+      { key: "journey", label: "Journey progress" },
       { key: "discussion", label: "Discussion" },
     ],
   },

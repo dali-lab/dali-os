@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: { page: { findMany: vi.fn() } } }));
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccessBulk: vi.fn(),
   PAGE_ACCESS_SELECT: { id: true },
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { MAX_TABS } from "~/lib/desktop-tabs";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { loader } from "../api.documents.emojis";
@@ -23,7 +23,7 @@ function get(query = "?ids=p1,p2") {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   findMany.mockResolvedValue([
     { id: "p1", iconEmoji: "🌲" },
     { id: "p2", iconEmoji: null },
@@ -72,7 +72,7 @@ describe("GET /api/documents/emojis", () => {
   });
 
   it("needs a member session", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) } as any);
     expect((await get()).status).toBe(401);
     expect(findMany).not.toHaveBeenCalled();
   });

@@ -1,6 +1,7 @@
 ---
 title: Reviewing and interviewing applicants
 summary: How members review applications, score with rubrics, run interviews and follow deliberations during a hiring cycle.
+audience: [member, interviewer, reviewer]
 paths: [/hiring, /hiring/reviewer, /hiring/reviewer/application/:id, /hiring/applications, /hiring/applications/:domainApplicationId, /hiring/interviews/:interviewId]
 keywords: [hiring, review, reviewer, interview, interviewer, rubric, score, blind review, delibs, deliberations, application, recommendation]
 questions: ["How do I review an application?","What happens if I have not signed the confidentiality agreement?","Where do I find the reviews assigned to me?"]

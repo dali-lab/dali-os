@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, Outlet, useLocation } from "react-router";
 
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(), redirectPartnerToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true), redirectPartnerToPortal: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
@@ -60,7 +60,7 @@ const scopes = [
   },
 ];
 
-const base = { driveScopes: scopes, allTags: [], itemTagIds: {}, terms: [], selectedTerm: null, canManageAgreements: false, viewerId: "u1", isAlumni: false };
+const base = { driveScopes: scopes, allTags: [], itemTagIds: {}, terms: [], selectedTerm: null, canManageAgreements: false, viewerId: "u1", hasAlumniView: false };
 
 let container: HTMLDivElement | undefined;
 let root: Root | undefined;

@@ -2,8 +2,9 @@ import { Link, redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/forms.fill.$token";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import {
+  closedFormMeta,
   formAccessMeta,
   formFillAccess,
   loadPublicForm,
@@ -22,6 +23,7 @@ import {
 } from "~/forms/components/MemberFormFillView";
 import { buttonClasses } from "~/components/ui/Button";
 import { useOsShellRoot } from "~/lib/os-shell";
+import { formatApplicationDateTime } from "~/lib/timezone";
 
 export const meta: Route.MetaFunction = ({ data }) => [
   { title: `${(data as { name?: string })?.name ?? "Form"} · DALI OS` },
@@ -36,11 +38,31 @@ export const meta: Route.MetaFunction = ({ data }) => [
 // published-only) for the form body.
 export async function loader({ request, params }: Route.LoaderArgs) {
   const meta = await formAccessMeta(params.token!);
-  if (!meta) throw new Response("Not found", { status: 404 });
+  const closed = meta ? null : await closedFormMeta(params.token!);
+  if (!meta && !closed) throw new Response("Not found", { status: 404 });
 
   // Optional session: only non-public audiences require one.
   const auth = await requireAuth(request);
   const userId = auth.ok ? auth.user.sub : null;
+
+  if (closed) {
+    const elsewhere = await applicantFillRedirect(closed.id);
+    if (elsewhere) return redirect(elsewhere);
+    const access = await formFillAccess(closed, userId, request);
+    if (access === "login") return redirectToLogin(request);
+    if (access === "denied") return { accessDenied: true as const, name: closed.name };
+    const block = userId ? await ordinaryFillBlock(closed.id, userId) : null;
+    return {
+      accessDenied: false as const,
+      closed: true as const,
+      name: closed.name,
+      closedAt: closed.closedAt ? formatApplicationDateTime(closed.closedAt) : null,
+      submittedAt: block ? formatApplicationDateTime(block.at) : null,
+      editFormHref:
+        userId && (await canBuildForm(userId, closed.id, request)) ? `/forms/edit/${closed.id}` : null,
+    };
+  }
+  if (!meta) throw new Response("Not found", { status: 404 });
 
   // Education feedback context riding the fill URL (?session= / ?offering=).
   // Validated server-side; carried into the submit body so the submission
@@ -63,7 +85,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       offeringId: educationOfferingId,
     });
     if (!admitted) {
-      if (!(await requireMember(userId))) return redirect("/");
+      if (!(await findMemberRecord(userId))) return redirect("/");
       // A member with a stale education link falls back to the ordinary
       // gate below, as a plain fill (submit would 403 the dead context).
       educationSessionId = null;
@@ -173,6 +195,29 @@ export default function MemberFormFill() {
             <p className="text-sm text-muted-foreground mt-2">
               "{data.name}" is limited to a specific audience. If you think you
               should have access, contact whoever sent you this link.
+            </p>
+          </div>
+        </MemberFormShell>
+      </div>
+    );
+  }
+  if ("closed" in data) {
+    return (
+      <div className="os-shell min-h-screen bg-os-bg text-foreground">
+        <MemberFormShell allowExit editFormHref={data.editFormHref}>
+          <div className="text-center py-10">
+            <h1 className="font-heading text-xl font-bold text-foreground">
+              This form is closed
+            </h1>
+            <p className="text-sm text-muted-foreground mt-2">
+              {data.closedAt
+                ? `"${data.name}" closed on ${data.closedAt}.`
+                : `"${data.name}" isn't taking responses right now.`}
+            </p>
+            <p className="text-sm text-muted-foreground mt-2">
+              {data.submittedAt
+                ? `You submitted it on ${data.submittedAt}.`
+                : "If you still need to respond, contact whoever sent you this link."}
             </p>
           </div>
         </MemberFormShell>

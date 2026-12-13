@@ -9,7 +9,7 @@ vi.mock("react-router", async (orig) => ({
   ...(await orig<typeof import("react-router")>()),
   useActionData: () => undefined,
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("../../lib/project-detail.server", () => ({ loadProjectDetail: vi.fn() }));
 vi.mock("../../lib/project-detail-actions.server", () => ({ runProjectDetailAction: vi.fn() }));
 vi.mock("~/components/collab/PresenceBar", () => ({ PresenceBar: () => null }));

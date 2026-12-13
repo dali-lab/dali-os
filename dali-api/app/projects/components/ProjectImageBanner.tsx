@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { uploadProjectCoverThumb } from "~/projects/lib/project-cover-upload";
 import { useFetcher } from "react-router";
 import { Camera, Trash2 } from "lucide-react";
 import {
@@ -149,6 +150,8 @@ export function ProjectImageBanner({
         }
         throw new Error("Upload failed");
       }
+
+      await uploadProjectCoverThumb(uploadedKey, blob);
 
       const newPreview = URL.createObjectURL(blob);
       if (previewBlobUrl.current) URL.revokeObjectURL(previewBlobUrl.current);

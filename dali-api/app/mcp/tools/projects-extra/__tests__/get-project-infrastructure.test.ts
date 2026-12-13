@@ -39,7 +39,7 @@ const page = (over: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ isCurrentMember: true } as never);
   vi.mocked(loadInfraPage).mockResolvedValue(page() as never);
 });
 
@@ -50,7 +50,7 @@ describe("get_project_infrastructure", () => {
   });
 
   it("refuses someone who isn't a lab member", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isCurrentMember: false } as never);
     await expect(runGetProjectInfrastructure(ctx, { projectId: "p1" })).rejects.toThrow("Only lab members");
     expect(loadInfraPage).not.toHaveBeenCalled();
   });

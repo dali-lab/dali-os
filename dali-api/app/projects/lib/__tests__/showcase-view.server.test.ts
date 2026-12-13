@@ -9,6 +9,9 @@ vi.mock("~/lib/photo", () => ({
     v && v !== "uploads/broken" ? `signed:${v}` : null,
   ),
 }));
+vi.mock("~/projects/lib/project-cover.server", () => ({
+  resolveProjectCoverThumb: vi.fn(async (v: string | null) => (v ? `thumb:${v}` : null)),
+}));
 vi.mock("~/projects/lib/team-credits.server", () => ({
   teamMembersByProject: vi.fn(async () => new Map([["p1", ["Ada Lovelace", "Grace Hopper"]]])),
 }));
@@ -48,6 +51,7 @@ describe("listShowcaseCards", () => {
         year: 2026,
         partners: ["Acme"],
         coverUrl: "signed:uploads/hero",
+        coverThumbUrl: "thumb:uploads/hero",
       },
     ]);
   });
@@ -60,6 +64,7 @@ describe("listShowcaseCards", () => {
     expect(card.name).toBe("Beacon");
     expect(card.tagline).toBe("");
     expect(card.coverUrl).toBe("signed:uploads/banner");
+    expect(card.coverThumbUrl).toBe("thumb:uploads/banner");
   });
 });
 

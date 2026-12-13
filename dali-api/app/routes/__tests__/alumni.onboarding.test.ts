@@ -100,10 +100,10 @@ const post = (fields: Record<string, string>) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: true } as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+  vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
   vi.mocked(loadOnboarding).mockResolvedValue({ firstName: "Ada" } as never);
-  vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null });
+  vi.mocked(listContactEmailOptions).mockResolvedValue({ options: [], preselected: null, pending: null });
   vi.mocked(runContactEmailIntent).mockResolvedValue(null);
   vi.mocked(loadOnboardingProgress).mockResolvedValue({ step: null, labAnswered: 0, labTotal: 18 });
 });
@@ -117,14 +117,14 @@ describe("loader", () => {
   });
 
   it("redirects anyone who is not an alumnus", async () => {
-    vi.mocked(readOnlyRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(readOnlyRoles).mockResolvedValue({ hasAlumniView: false } as never);
     const res = (await runLoader()) as Response;
     expect(res.headers.get("Location")).toBe("/");
     expect(loadOnboarding).not.toHaveBeenCalled();
   });
 
   it("returns the profile data with the contact email options", async () => {
-    const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com" };
+    const contactEmail = { options: [{ address: "ada@example.com", proven: true, current: true }], preselected: "ada@example.com", pending: null };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
     expect(await runLoader()).toEqual({ firstName: "Ada", contactEmail, step: null, labAnswered: 0, labTotal: 18, hasAvatar: false, next: null });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
@@ -138,10 +138,24 @@ describe("loader", () => {
         { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: true },
       ],
       preselected: "ada.lovelace.22@dartmouth.edu",
+      pending: null,
     });
     const { contactEmail } = (await runLoader()) as { contactEmail: { options: { address: string }[]; preselected: string | null } };
     expect(contactEmail.options.map((o) => o.address)).toEqual(["ada@example.com", "ada.lovelace@dali.dartmouth.edu"]);
     expect(contactEmail.preselected).toBeNull();
+  });
+
+  it("falls back to the current address when the newest proven one is a student address", async () => {
+    vi.mocked(listContactEmailOptions).mockResolvedValue({
+      options: [
+        { address: "ada@gmail.com", proven: true, current: true },
+        { address: "ada.lovelace.22@dartmouth.edu", proven: true, current: false },
+      ],
+      preselected: "ada.lovelace.22@dartmouth.edu",
+      pending: null,
+    });
+    const { contactEmail } = (await runLoader()) as { contactEmail: { preselected: string | null } };
+    expect(contactEmail.preselected).toBe("ada@gmail.com");
   });
 
   it("returns the saved step and lab progress so the screens can seed from them", async () => {
@@ -167,7 +181,7 @@ describe("action", () => {
     expect((await post({ intent: "finish" })).status).toBe(401);
 
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     expect((await post({ intent: "finish" })).status).toBe(403);
     expect(finishOnboarding).not.toHaveBeenCalled();
   });
@@ -382,7 +396,7 @@ describe("action", () => {
   });
 
   it("keeps set-role away from anyone who is not an alumnus", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     expect((await post({ intent: "set-role", projectId: "p1", domainId: "d1" })).status).toBe(403);
     expect(setLegacyRole).not.toHaveBeenCalled();
   });

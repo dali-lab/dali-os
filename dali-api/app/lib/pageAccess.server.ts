@@ -13,7 +13,7 @@
 // Archived pages are denied unless the caller passes `includeArchived`.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { partnerHasProjectAccess, partnerOrgIdsForUser } from "~/partners/lib/partner-access";
 import { groupIdsForUser, permissionAtLeast } from "~/lib/page-sharing.server";
 import { resolveGeneralAccess, type GeneralAccess } from "~/lib/general-access";
@@ -357,7 +357,7 @@ async function linkTier(
   };
   switch (layer.linkAccess as LinkAccess) {
     case "LabMembers":
-      return (await memo("lab", () => isLabMemberOrAlum(userSub, request))) ? tier : null;
+      return (await memo("lab", () => isLabMember(userSub, request))) ? tier : null;
     case "SignedIn":
       return tier;
     case "Partners":
@@ -503,7 +503,7 @@ async function computePageAccessCore(
       base = VIEW_COMMENT;
     } else if (page.partnerVisible && (await partnerHasProjectAccess(userSub, page.workspaceId))) {
       base = VIEW_COMMENT;
-    } else if (await isLabMemberOrAlum(userSub, request)) {
+    } else if (await isLabMember(userSub, request)) {
       base = VIEW_COMMENT;
     }
     return readOnlyIf(ended, finish(base));
@@ -518,7 +518,7 @@ async function computePageAccessCore(
       base = space.archived ? VIEW_COMMENT : FULL;
     } else if (space.archived && space.pastReader) {
       base = VIEW_COMMENT;
-    } else if (await isLabMemberOrAlum(userSub, request)) {
+    } else if (await isLabMember(userSub, request)) {
       base = VIEW_COMMENT;
     }
     return readOnlyIf(ended, finish(base));
@@ -606,6 +606,25 @@ export async function getPageAccessBulk(
     }),
   );
   return result;
+}
+
+/** Whether the page's own general access, or a share on the page itself, admits the viewer. Folders above are ignored. */
+export async function admittedByOwnSharing(userSub: string, page: PageShape, request?: Request): Promise<boolean> {
+  const groupIds = await groupIdsForUser(userSub, request);
+  const share = await prisma.pageShare.findFirst({
+    where: {
+      pageId: page.id,
+      OR: [
+        { principalType: "User", principalId: userSub },
+        ...(groupIds.length ? [{ principalType: "Group" as const, principalId: { in: groupIds } }] : []),
+      ],
+    },
+    select: { id: true },
+  });
+  if (share) return true;
+  if (!page.linkAccess || page.linkAccess === "Inherit") return false;
+  const layer = { linkAccess: page.linkAccess, linkPermission: page.linkPermission ?? "View" };
+  return (await linkTier(layer, userSub, request, new Map())) !== null;
 }
 
 /** The general access in force for a page with Inherit resolved, and Restricted inside a limited folder. */

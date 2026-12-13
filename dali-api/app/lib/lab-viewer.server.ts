@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, type UserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -9,14 +9,15 @@ export type LabViewerOptions = {
   flag?: FeatureFlagKey;
   allow?: (roles: UserRoles) => boolean;
   denied?: "404" | "home";
+  allowImpersonatedWrite?: boolean;
 };
 
 export async function requireLabViewer(request: Request, opts: LabViewerOptions = {}) {
-  const auth = await requireAuth(request);
+  const auth = await requireAuth(request, { allowImpersonatedWrite: opts.allowImpersonatedWrite });
   if (!auth.ok) throw redirectToLogin(request);
   const partnerRedirect = await redirectPartnerToPortal(auth);
   if (partnerRedirect) throw partnerRedirect;
-  if (await isNonMember(auth, request)) throw redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
 
   const userId = auth.user.sub;
   const roles = await getUserRoles(userId, request);
@@ -29,4 +30,4 @@ export async function requireLabViewer(request: Request, opts: LabViewerOptions 
   return { auth, user: auth.user, userId, roles };
 }
 
-export const labMemberOrCore = (roles: UserRoles) => roles.isLabMemberOrAlum || roles.isCore;
+export const labMemberOrCore = (roles: UserRoles) => roles.isLabMember || roles.isCore;

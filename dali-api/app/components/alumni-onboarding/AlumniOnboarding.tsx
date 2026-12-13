@@ -964,6 +964,7 @@ export function useStableScroll(ref: { current: HTMLElement | null }) {
     const root = ref.current;
     if (!root) return;
     let userScrolled = false;
+    const timers = new Set<number>();
     const mark = () => {
       userScrolled = true;
     };
@@ -978,7 +979,13 @@ export function useStableScroll(ref: { current: HTMLElement | null }) {
           } else if (window.scrollY !== t.top) window.scrollTo({ top: t.top });
         }
       };
-      for (const delay of [0, 60, 200, 500]) window.setTimeout(restore, delay);
+      for (const delay of [0, 60, 200, 500]) {
+        const id = window.setTimeout(() => {
+          timers.delete(id);
+          restore();
+        }, delay);
+        timers.add(id);
+      }
     };
     root.addEventListener("click", freeze, true);
     root.addEventListener("submit", freeze, true);
@@ -989,6 +996,7 @@ export function useStableScroll(ref: { current: HTMLElement | null }) {
       root.removeEventListener("submit", freeze, true);
       window.removeEventListener("wheel", mark);
       window.removeEventListener("touchmove", mark);
+      for (const id of timers) window.clearTimeout(id);
     };
   }, [ref]);
 }

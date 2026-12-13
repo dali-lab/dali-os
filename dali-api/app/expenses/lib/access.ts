@@ -11,12 +11,12 @@ export type ExpenseViewer = {
 export type ExpenseDenial = "non_member" | "alumni" | "impersonated_write";
 
 export function expenseAccessDenial(a: {
-  isLabMemberOrAlum: boolean;
-  isAlumni: boolean;
+  isLabMember: boolean;
+  hasAlumniView: boolean;
   readOnlyImpersonation: boolean;
 }): ExpenseDenial | null {
-  if (!a.isLabMemberOrAlum) return "non_member";
-  if (a.isAlumni) return "alumni";
+  if (!a.isLabMember) return "non_member";
+  if (a.hasAlumniView) return "alumni";
   if (a.readOnlyImpersonation) return "impersonated_write";
   return null;
 }

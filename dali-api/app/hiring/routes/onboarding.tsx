@@ -1,4 +1,5 @@
 import { memberActor } from "~/lib/events/emit.server";
+import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
   Link,
   redirect,
@@ -793,15 +794,7 @@ export default function HiringOnboarding() {
           No application cycles yet.
         </div>
       ) : rows.length === 0 ? (
-        <div className={cn(panel, "py-16 text-center text-base text-os-grey")}>
-          {selectedDomain
-            ? allCycles
-              ? "No accepted applicants in this domain across cycles."
-              : "No accepted applicants in this domain for the selected cycle."
-            : allCycles
-              ? "No accepted applicants across cycles yet."
-              : "No accepted applicants in this cycle yet."}
-        </div>
+        <NoAcceptedApplicantsState inDomain={Boolean(selectedDomain)} allCycles={Boolean(allCycles)} />
       ) : (
         <div className={cn(panel, "overflow-hidden")}>
           <div className="overflow-x-auto">

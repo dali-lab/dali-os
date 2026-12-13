@@ -4,7 +4,7 @@ import type { VisibilityRule } from "../types";
 
 export async function galleryViewerRoles(userId: string, request: Request) {
   const roles = await getUserRoles(userId, request);
-  return { lab: roles.isLabMemberOrAlum || roles.isCore, core: roles.isCore };
+  return { lab: roles.isLabMember || roles.isCore, core: roles.isCore };
 }
 
 async function postHiddenFrom(postId: string, userId: string) {

@@ -43,7 +43,7 @@ describe("GoogleUpdatedLine", () => {
   it("renders the muted line with a relative time", async () => {
     const atIso = new Date(Date.now() - 2 * 3_600_000).toISOString();
     await mount(createElement(GoogleUpdatedLine, { updated: { what: "Time", atIso } }));
-    expect(container.textContent).toBe("Time updated from Google Calendar 2h ago");
+    expect(container.textContent).toBe("Time updated from Google Calendar 2 hours ago");
   });
 
   it("renders nothing without an update", async () => {

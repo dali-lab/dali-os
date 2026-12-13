@@ -23,7 +23,7 @@ vi.mock("~/lib/roles", () => ({
   isDomainLead: vi.fn().mockResolvedValue(false),
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
-  isLabMemberOrAlum: vi.fn().mockResolvedValue(false),
+  isLabMember: vi.fn().mockResolvedValue(false),
 }));
 
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -45,7 +45,7 @@ vi.mock("~/lib/pageAccess.server", async (importOriginal) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isDomainLead, isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isDomainLead, isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
@@ -68,7 +68,7 @@ beforeEach(() => {
   (isDomainLead as any).mockResolvedValue(false);
   (isCore as any).mockResolvedValue(false);
   (isProjectMember as any).mockResolvedValue(false);
-  (isLabMemberOrAlum as any).mockResolvedValue(false);
+  (isLabMember as any).mockResolvedValue(false);
   (partnerHasProjectAccess as any).mockResolvedValue(false);
   (getCycleConfidentialityState as any).mockResolvedValue({ status: "signed", activeVersionId: "v1", exempt: false });
   (prisma as any).interview.findUnique.mockResolvedValue({ applicationCycleId: "cycle1" });

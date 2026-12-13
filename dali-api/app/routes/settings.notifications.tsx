@@ -1,4 +1,4 @@
-import { requireAuth, unauthorized, forbidden, isPartnerAccount, isNonMember } from "~/lib/auth";
+import { requireAuth, unauthorized, forbidden, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isAdmin, isCore } from "~/lib/roles";
 import { NotificationsSettingsBlock } from "~/components/settings/NotificationsSettingsBlock";
@@ -13,7 +13,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }]
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return unauthorized(request);
-  if (await isNonMember(auth, request)) return forbidden(request);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
   if (await isPartnerAccount(auth)) return forbidden(request);
 
   const form = await request.formData();

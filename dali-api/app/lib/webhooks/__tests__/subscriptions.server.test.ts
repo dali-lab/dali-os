@@ -10,13 +10,13 @@ const h = vi.hoisted(() => ({
     $executeRaw: vi.fn(),
   },
   isAdmin: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   logAuditEvent: vi.fn(),
   emit: vi.fn(),
   withEvents: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
-vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, isLabMemberOrAlum: h.isLabMemberOrAlum }));
+vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, isLabMember: h.isLabMember }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: h.logAuditEvent }));
 vi.mock("~/lib/events/emit.server", () => ({
   emit: h.emit,
@@ -69,7 +69,7 @@ beforeEach(() => {
   process.env.WEBHOOK_SECRET_KEY = "d".repeat(64);
   delete process.env.WEBHOOKS_ALLOW_LOCAL;
   h.isAdmin.mockResolvedValue(false);
-  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
   db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
   db.$executeRaw.mockResolvedValue(0);
   db.webhookSubscription.count.mockResolvedValue(0);
@@ -139,9 +139,9 @@ describe("createWebhook", () => {
   });
 
   it("only lets members and alumni create their own", async () => {
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     await expect(createWebhook(base)).rejects.toMatchObject({ status: 403 });
-    h.isLabMemberOrAlum.mockResolvedValue(true);
+    h.isLabMember.mockResolvedValue(true);
     await expect(createWebhook({ ...base, actorUserId: "u2" })).rejects.toMatchObject({ status: 403 });
   });
 
@@ -209,7 +209,7 @@ describe("managing an existing webhook", () => {
 
   it("will not turn a webhook back on for an owner who left", async () => {
     db.webhookSubscription.findUnique.mockResolvedValue(stored({ disabledAt: new Date(), disabledReason: "owner_offboarded" }));
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     await expect(updateWebhook({ id: "w1", actorUserId: "u1", enabled: true })).rejects.toMatchObject({ status: 409 });
   });
 

@@ -34,4 +34,15 @@ describe("MeetingsSection", () => {
 
     expect(container.textContent).toBe("");
   });
+
+  it("shows the week slot art on the standalone tab with no meetings", () => {
+    const { container } = renderDom(
+      <MemoryRouter>
+        <MeetingsSection meetings={[]} standalone />
+      </MemoryRouter>,
+    );
+
+    expect(container.querySelector('[data-empty-state-art="week-slot"]')).not.toBeNull();
+    expect(container.textContent).toContain("No meetings scheduled");
+  });
 });

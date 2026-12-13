@@ -4,6 +4,7 @@ import { cn } from "~/lib/cn";
 import { HoverCard } from "./HoverCard";
 import { LABEL_COLUMN_PX, columnStarts, placeBar, placeDay, totalWeight, type TimelineColumn } from "./layout";
 import { NO_OFFERING_ROW, type OfferingRow } from "./offerings";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 const ROW_H = 44;
 const HEADER_H = 52;
@@ -23,7 +24,7 @@ export function OfferingTimeline({ columns, rows, todayMs, onSelect, emptyText }
   const todayFrac = placeDay(columns, todayMs);
 
   if (columns.length === 0) {
-    return <div className="rounded-lg border border-border p-6 text-sm text-muted-foreground">{emptyText}</div>;
+    return <EmptyState art="term-columns" title="No timeline for this year yet">{emptyText}</EmptyState>;
   }
 
   return (

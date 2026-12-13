@@ -30,7 +30,6 @@ export type AiTask =
   | "email"
   | "resumeExtract"
   | "receiptExtract"
-  | "releaseNotes"
   | "alumniChat";
 
 type ModelTier = "sonnet" | "haiku";
@@ -44,7 +43,6 @@ export const AI_TASKS: Record<AiTask, { tier: ModelTier; effort?: Effort; prefer
   receiptExtract: { tier: "sonnet", effort: "low", prefer: "anthropic" },
   meetingNotes: { tier: "sonnet", effort: "low" },
   email: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
-  releaseNotes: { tier: "sonnet", effort: "low", prefer: "dartmouth" },
   // In-character chat replies for the alumni lab game; cheap and chatty.
   alumniChat: { tier: "haiku", effort: "low", prefer: "dartmouth" },
 };

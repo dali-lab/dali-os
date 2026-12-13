@@ -10,7 +10,8 @@ import { ACTION_TOAST_MS, copiedToast, destinationLabel } from "~/components/dri
 import { reportMoveBatch, runHiddenMoveBatch, itemCount, type Landed } from "~/components/drive/move-batch";
 import type { PendingHidden } from "~/components/drive/pending-hidden";
 import type { DriveHistory } from "~/components/drive/use-drive-history";
-import { ALREADY_THERE, scopeKindOf, scopeDest, folderAndDescendants, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
+import { ALREADY_THERE, scopeKindOf, scopeDest, resolveWorkspaceId, type ScopeActions } from "~/components/drive/scope-actions";
+import { folderDescendants } from "~/components/drive/browser-items";
 import { ALL_PROJECTS_SPACE_KEY, FAVORITES_SPACE_KEY, isVirtualSpace } from "~/drive/lib/drive-spaces";
 import type { useDialog } from "~/components/ui/dialog";
 import type { useToast } from "~/components/ui/toast";
@@ -319,7 +320,7 @@ export function useDriveHubMoves({
       const scopes = candidates.map((s) => filled.get(s.id) ?? s);
       const banned =
         item.type === "folder" && !copy
-          ? folderAndDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
+          ? folderDescendants(driveScopes.find((s) => s.id === sourceScopeId)?.items ?? [], item.id)
           : undefined;
       const { drives, folders } = onlyEditable(buildPickerRows(scopes), scopes);
       const sourceRoot = driveScopes.find((s) => s.id === sourceScopeId)?.rootFolderId ?? null;

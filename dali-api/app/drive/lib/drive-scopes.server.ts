@@ -217,7 +217,7 @@ async function loadScopes(
     hasActiveHiringAccess: false,
     isLabMentor: false,
     isInstructor: false,
-    isAlumni: false,
+    hasAlumniView: false,
   };
   const spaces = visibleDriveSpaces(roleFlags);
   const userSub = auth.user.sub;

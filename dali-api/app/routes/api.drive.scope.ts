@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.drive.scope";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { buildDriveScopeArgs } from "~/drive/lib/drive-scope-args.server";
@@ -10,7 +10,7 @@ import { isFeatureEnabled } from "~/lib/feature-flags.server";
 const MAX_SCOPES = 12;
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const scopeIds = (new URL(request.url).searchParams.get("scope") ?? "").split(",").filter(Boolean).slice(0, MAX_SCOPES);
   if (scopeIds.length === 0) return Response.json({ error: "Missing scope" }, { status: 400 });

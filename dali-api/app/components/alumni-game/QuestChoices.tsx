@@ -34,6 +34,7 @@ export type QuestChoicesProps = {
   onAttach?: () => void;
   onChoose: (field: ChoiceFieldKey, value: ChoiceValue, roleLabel?: string) => void;
   onConfirmCode: (address: string, code: string) => void;
+  onResendCode?: (address: string) => void;
   onTypeInstead: (you: string, tim: string) => void;
   onNote?: (you: string, tim: string) => void;
   onSkip?: () => void;
@@ -486,7 +487,7 @@ function RecordConfirm({
 const NOT_RIGHT_REPLY = "no problem!  what should it say?";
 
 export function QuestChoices(props: QuestChoicesProps) {
-  const { field, ctx, awaitingCode, round, onChoose, onConfirmCode, onTypeInstead, onNote, onSkip, onAttach } = props;
+  const { field, ctx, awaitingCode, round, onChoose, onConfirmCode, onResendCode, onTypeInstead, onNote, onSkip, onAttach } = props;
   const [editing, setEditing] = useState(false);
   const [settled, setSettled] = useState(false);
   const setKey = [field, editing, awaitingCode, round?.phase, round?.projects[0]?.projectId].join("|");
@@ -546,6 +547,11 @@ export function QuestChoices(props: QuestChoicesProps) {
           <>
             <CodeForm address={awaitingCode} busy={busy} onConfirm={(code) => onConfirmCode(awaitingCode, code)} />
             <div className="ag-choices-list">
+              {onResendCode ? (
+                <Choice muted disabled={busy} onClick={() => onResendCode(awaitingCode)}>
+                  send a new code
+                </Choice>
+              ) : null}
               <Choice muted disabled={busy} onClick={() => onTypeInstead("use a different email", "sure!  what's the address?")}>
                 use a different email
               </Choice>

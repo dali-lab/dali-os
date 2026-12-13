@@ -8,8 +8,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(async () => null),
-  isNonMember: vi.fn(async () => false),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/roles", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/roles")>()),
@@ -92,7 +92,7 @@ function load(query = "") {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
-  mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true });
+  mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true });
   mockIsProjectMember.mockResolvedValue(false);
   mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting());
   mockPrisma.meetingTimeProposal.findMany.mockResolvedValue([]);
@@ -305,7 +305,7 @@ describe("meeting page — adding a note after the fact", () => {
 
   it("offers it to Core", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "core-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true, isLabMember: true });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true, isCurrentMember: true });
     expect((await load()).canAddNote).toBe(true);
   });
 
@@ -362,13 +362,13 @@ describe("meeting page — turning on self check-in later", () => {
 
   it("offers it to an organizer who may create self check-in events", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: true });
     expect(((await load()) as unknown as { canEnableSelfCheckIn: boolean }).canEnableSelfCheckIn).toBe(true);
   });
 
   it("switches the mode and backfills the roster", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: true });
     const res = await enable();
     expect(res.status).toBe(200);
     expect(mockPrisma.scheduledMeeting.update).toHaveBeenCalledWith({
@@ -394,14 +394,14 @@ describe("meeting page — turning on self check-in later", () => {
 
   it("refuses an organizer without the self check-in role", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: false });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: false });
     expect((await enable()).status).toBe(403);
     expect(mockPrisma.scheduledMeeting.update).not.toHaveBeenCalled();
   });
 
   it("refuses a project member who isn't the organizer", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "member-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: true, canViewForms: true });
     expect((await enable()).status).toBe(403);
   });
 });
@@ -575,7 +575,7 @@ describe("meeting page — access gate", () => {
 
   it("does not offer self check-in setup on a cancelled meeting", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: true, isLabMemberOrAlum: true, isLabMember: true, canViewForms: true });
+    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true, isCurrentMember: true, canViewForms: true });
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ status: "Cancelled" }));
     expect(((await load()) as unknown as { canEnableSelfCheckIn: boolean }).canEnableSelfCheckIn).toBe(false);
   });
@@ -594,7 +594,7 @@ describe("meeting page — access gate", () => {
 
   it("keeps an uninvited alum out of a lab-wide meeting", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "stranger-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: false, isLabMemberOrAlum: true, isLabMember: false });
+    mockRoles.mockResolvedValue({ isCore: false, isLabMember: true, isCurrentMember: false });
     mockPrisma.scheduledMeeting.findUnique.mockResolvedValue(meeting({ scopeType: "None", projectId: null }));
     await expect(load()).rejects.toMatchObject({ status: 404 });
   });
@@ -644,7 +644,7 @@ describe("meeting page — Google sync rows", () => {
 
   it("loads the sync state for the viewer, with Core passed through", async () => {
     mockAuth.mockResolvedValue({ ok: true, user: { sub: "organizer-1", type: "member" } });
-    mockRoles.mockResolvedValue({ isCore: true, isLabMember: true });
+    mockRoles.mockResolvedValue({ isCore: true, isCurrentMember: true });
     const state = { updated: null, continuation: null, unreachable: null, maybeDeleted: { text: "x" } };
     vi.mocked(loadGoogleSyncState).mockResolvedValueOnce(state);
     expect(await load()).toMatchObject({ googleSync: state });

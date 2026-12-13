@@ -6,6 +6,7 @@ const server = vi.hoisted(() => ({
   resolveJourneyViewer: vi.fn(),
   editDraft: vi.fn(),
   createJourney: vi.fn(),
+  duplicateJourney: vi.fn(),
   publishJourney: vi.fn(),
   discardDraft: vi.fn(),
   deleteJourney: vi.fn(),
@@ -22,6 +23,12 @@ const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn() },
 }));
 
+const copyImagesIntoDali = vi.hoisted(() =>
+  vi.fn(async (urls: string[]) =>
+    urls.map((u) => (u.startsWith("https://") ? { url: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${u.length}` } : { fail: "nope" })),
+  ),
+);
+vi.mock("~/lib/markdown-images.server", () => ({ copyImagesIntoDali }));
 vi.mock("~/journeys/lib/journeys.server", () => server);
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/collab/blocknote-server", () => ({
@@ -124,6 +131,27 @@ describe("manage_journey", () => {
     expect(server.publishJourney).toHaveBeenCalledWith(expect.anything(), "j", state.draft, "v1", request);
   });
 
+  it("duplicates a journey and links the copy", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: true, id: "copy" });
+    const out = (await call("manage_journey", { action: "duplicate", journeyId: "src" })) as Record<string, unknown>;
+    expect(server.duplicateJourney).toHaveBeenCalledWith(expect.anything(), "src", request);
+    expect(server.editDraft).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: true, journeyId: "copy", copiedFromId: "src", editUrl: "/journeys/fullstack/copy/edit" });
+  });
+
+  it("renames the copy when given a title", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: true, id: "copy" });
+    await call("manage_journey", { action: "duplicate", journeyId: "src", title: "Miniseries 26W" });
+    expect(server.editDraft).toHaveBeenCalledWith(expect.anything(), "copy", expect.any(Function));
+    expect(state.draft.title).toBe("Miniseries 26W");
+  });
+
+  it("passes duplicate refusals through", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: false, status: 403, error: "No" });
+    await expect(call("manage_journey", { action: "duplicate", journeyId: "src" })).rejects.toMatchObject({ status: 403 });
+    await expect(call("manage_journey", { action: "duplicate" })).rejects.toMatchObject({ status: 400 });
+  });
+
   it("requires per-action fields", async () => {
     await expect(call("manage_journey", { action: "update" })).rejects.toMatchObject({ status: 400 });
   });
@@ -185,6 +213,27 @@ describe("manage_journey_slides", () => {
     const id = state.draft.modules[0].slides![0].id;
     await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: id, slide: { imageAlt: "Better" } });
     expect(state.draft.modules[0].slides![0]).toMatchObject({ id, title: "T", image: { src: "/a.jpg", alt: "Better" } });
+  });
+
+  it("copies an image link into DALI storage and keeps the link when the copy fails", async () => {
+    const google = "https://docs.google.com/presentation/d/abc/export/png?pageid=g1";
+    await call("manage_journey_slides", {
+      action: "set",
+      journeyId: "j",
+      moduleId: "a",
+      slides: [
+        { layout: "image", title: "", imageUrl: google, imageAlt: "Intro" },
+        { layout: "image", title: "", imageUrl: "/local.png", imageAlt: "Local" },
+      ],
+    });
+    expect(copyImagesIntoDali).toHaveBeenCalledWith([google], { uploadPrefix: "uploads/doc-images/slides/" });
+    const [first, second] = state.draft.modules[0].slides!;
+    expect(first!.image).toEqual({ src: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${google.length}`, alt: "Intro" });
+    expect(second!.image).toEqual({ src: "/local.png", alt: "Local" });
+
+    copyImagesIntoDali.mockClear();
+    await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: first!.id, slide: { imageAlt: "Better" } });
+    expect(copyImagesIntoDali).not.toHaveBeenCalled();
   });
 });
 

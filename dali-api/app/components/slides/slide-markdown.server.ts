@@ -3,6 +3,8 @@
 
 import { blocksToMarkdown, markdownToBlocks, type DocBlock } from "~/collab/blocknote-server";
 import { createId } from "~/lib/short-id";
+import { copyImagesIntoDali } from "~/lib/markdown-images.server";
+import { SLIDE_IMAGE_PREFIX } from "./google-slides.server";
 import type { RichDoc, Slide, SlideLayout } from "./types";
 
 export const SLIDE_LAYOUTS: SlideLayout[] = ["title", "content", "split", "image"];
@@ -66,6 +68,11 @@ export async function slideToOutput(slide: Slide): Promise<SlideOutput> {
   };
 }
 
+async function copySlideImage(url: string): Promise<string> {
+  const [copied] = await copyImagesIntoDali([url], { uploadPrefix: SLIDE_IMAGE_PREFIX });
+  return copied && "url" in copied ? copied.url : url;
+}
+
 /** Applies an MCP slide input over an existing slide (or a blank one). Fields left out are kept. */
 export async function applySlideInput(input: SlideInput, base?: Slide): Promise<Slide> {
   const slide: Slide = base ? { ...base } : { id: createId("slide"), layout: input.layout ?? "content", title: "" };
@@ -74,7 +81,8 @@ export async function applySlideInput(input: SlideInput, base?: Slide): Promise<
   if (input.subtitle !== undefined) slide.subtitle = input.subtitle || undefined;
   if (input.bodyMarkdown !== undefined) slide.body = await markdownToRichDoc(input.bodyMarkdown);
   if (input.imageUrl !== undefined || input.imageAlt !== undefined) {
-    slide.image = { src: input.imageUrl ?? slide.image?.src ?? "", alt: input.imageAlt ?? slide.image?.alt ?? "" };
+    const src = input.imageUrl?.trim() ? await copySlideImage(input.imageUrl) : input.imageUrl;
+    slide.image = { src: src ?? slide.image?.src ?? "", alt: input.imageAlt ?? slide.image?.alt ?? "" };
   }
   if (input.notes !== undefined) slide.notes = input.notes || undefined;
   return slide;

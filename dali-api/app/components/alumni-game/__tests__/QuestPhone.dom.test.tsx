@@ -42,6 +42,44 @@ function Harness({ asking, context = ctx }: { asking: QuestFieldKey; context?: Q
   });
 }
 
+let setPhoneOpen: (open: boolean) => void = () => {};
+
+function LiftedHarness({ asking, context }: { asking: QuestFieldKey; context: QuestionContext }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([{ from: "tim", text: "hi" }]);
+  const [open, setOpen] = useState(true);
+  const [rolesRound, setRolesRound] = useState(context.rolesRound ?? null);
+  const [pendingEmailCode, setPendingEmailCode] = useState(context.pendingEmailCode ?? null);
+  setPhoneOpen = setOpen;
+  if (!open) return null;
+  return createElement(QuestPhone, {
+    userId: "u1",
+    profile: profileAsking(asking),
+    ctx: { ...context, rolesRound, pendingEmailCode },
+    accepted: true,
+    messages,
+    appendMessages: (ms: ChatMessage[]) => setMessages((cur) => [...cur, ...ms]),
+    onAccepted: () => {},
+    onProfileChange: () => {},
+    onRoundChange: setRolesRound,
+    onAwaitingCodeChange: setPendingEmailCode,
+    onClose: () => {},
+  });
+}
+
+function mountLifted(asking: QuestFieldKey, context: QuestionContext) {
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  act(() => root.render(createElement(LiftedHarness, { asking, context })));
+  arm();
+}
+
+function reopenPhone() {
+  act(() => setPhoneOpen(false));
+  act(() => setPhoneOpen(true));
+  arm();
+}
+
 function mount(asking: QuestFieldKey, context?: QuestionContext, settle = true) {
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -169,6 +207,32 @@ describe("QuestPhone reply UI", () => {
     expect(container.textContent).toContain("That code didn't match");
   });
 
+  it("opens on the code box when a code is still waiting, after a reload", () => {
+    mount("email", { ...ctx, pendingEmailCode: "ada@new.com" });
+    expect(container.querySelector('input[aria-label="Code sent to ada@new.com"]')).not.toBeNull();
+  });
+
+  it("ignores a waiting code once the email question is done", () => {
+    mount("funFact", { ...ctx, pendingEmailCode: "ada@new.com" });
+    expect(container.querySelector('input[inputmode="numeric"]')).toBeNull();
+  });
+
+  it("keeps the code box after the phone is closed and opened again", async () => {
+    reply = () => ({ ...okProfile({ savedField: null, say: "code sent" }), awaitingCode: "ada@example.com" });
+    mountLifted("email", ctx);
+    await click("ada@example.com");
+    reopenPhone();
+    expect(container.querySelector('input[aria-label="Code sent to ada@example.com"]')).not.toBeNull();
+  });
+
+  it("sends a new code to the same address, typed or on file", async () => {
+    reply = () => ({ ...okProfile({ savedField: null, say: "a new code is on its way" }), awaitingCode: "ada@new.com" });
+    mount("email", { ...ctx, pendingEmailCode: "ada@new.com" });
+    await click("send a new code");
+    expect(posts.at(-1)).toMatchObject({ intent: "answer", field: "email", value: "ada@new.com" });
+    expect(container.querySelector('input[aria-label="Code sent to ada@new.com"]')).not.toBeNull();
+  });
+
   it("opens the text box for use a different email", async () => {
     mount("email");
     await click("use a different email");
@@ -284,6 +348,16 @@ describe("QuestPhone reply UI", () => {
       value: { action: "role-skip", projectId: "p2" },
     });
     expect(container.textContent).not.toContain("2 of 2");
+  });
+
+  it("keeps the next project question after the phone is closed and opened again", async () => {
+    reply = () => okProfile({ say: "what did you do on Habitat Map?", rolesRound: project(projects) });
+    mountLifted("history", { ...ctx, rolesRound: overall });
+    await click("done (1)");
+    expect(container.textContent).toContain("Roles 1 of 2");
+    reopenPhone();
+    expect(container.textContent).toContain("Roles 1 of 2");
+    expect(buttons()).not.toContain("done (1)");
   });
 
   it("after a reload shows the pending project question's replies, not the history buttons", () => {

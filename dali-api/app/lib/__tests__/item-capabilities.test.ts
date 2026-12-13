@@ -10,7 +10,7 @@ const named = (permission: AccessSource["permission"], type: "user" | "group" = 
   from: "direct",
 });
 
-const base = { workspaceType: "Lab", isAlumni: false, canManageSharing: false };
+const base = { workspaceType: "Lab", hasAlumniView: false, canManageSharing: false };
 
 describe("itemCapabilities", () => {
   it("gives nothing to someone who cannot view", () => {
@@ -66,8 +66,8 @@ describe("itemCapabilities", () => {
 
     it("keeps an alum read-only from the space, but honors an Edit share naming them", () => {
       const fromSpace: AccessSource[] = [{ principal: { type: "space" }, permission: "Edit", from: "space" }];
-      expect(itemCapabilities({ ...core, isAlumni: true, access: { ...editor, sources: fromSpace } }).edit).toBe(false);
-      expect(itemCapabilities({ ...core, isAlumni: true, access: { ...editor, sources: [named("Edit")] } })).toMatchObject({
+      expect(itemCapabilities({ ...core, hasAlumniView: true, access: { ...editor, sources: fromSpace } }).edit).toBe(false);
+      expect(itemCapabilities({ ...core, hasAlumniView: true, access: { ...editor, sources: [named("Edit")] } })).toMatchObject({
         edit: true,
         organize: true,
         delete: true,
@@ -81,7 +81,7 @@ describe("itemCapabilities", () => {
         { principal: { type: "space" }, permission: "Edit", from: "space" },
         { principal: { type: "link", linkAccess: "LabMembers" }, permission: "Edit", from: "direct" },
       ];
-      expect(itemCapabilities({ ...base, isAlumni: true, access: { ...editor, sources } })).toMatchObject({
+      expect(itemCapabilities({ ...base, hasAlumniView: true, access: { ...editor, sources } })).toMatchObject({
         view: true,
         edit: false,
         organize: false,
@@ -90,13 +90,13 @@ describe("itemCapabilities", () => {
     });
 
     it("are read-only when no sources were computed", () => {
-      expect(itemCapabilities({ ...base, isAlumni: true, access: editor }).edit).toBe(false);
+      expect(itemCapabilities({ ...base, hasAlumniView: true, access: editor }).edit).toBe(false);
     });
 
     it("keep edit when a share names them with Edit, directly or from a folder", () => {
       for (const from of ["direct", "folder"] as const) {
         const sources = [{ ...named("Edit", "group"), from }];
-        expect(itemCapabilities({ ...base, isAlumni: true, access: { ...editor, sources } })).toMatchObject({
+        expect(itemCapabilities({ ...base, hasAlumniView: true, access: { ...editor, sources } })).toMatchObject({
           edit: true,
           organize: true,
           delete: true,
@@ -105,11 +105,11 @@ describe("itemCapabilities", () => {
     });
 
     it("stay read-only when the share that names them is view-only", () => {
-      expect(itemCapabilities({ ...base, isAlumni: true, access: { ...editor, sources: [named("View")] } }).edit).toBe(false);
+      expect(itemCapabilities({ ...base, hasAlumniView: true, access: { ...editor, sources: [named("View")] } }).edit).toBe(false);
     });
 
     it("are not restricted outside the Lab drive", () => {
-      expect(itemCapabilities({ ...base, workspaceType: "Project", isAlumni: true, access: editor }).edit).toBe(true);
+      expect(itemCapabilities({ ...base, workspaceType: "Project", hasAlumniView: true, access: editor }).edit).toBe(true);
     });
   });
 

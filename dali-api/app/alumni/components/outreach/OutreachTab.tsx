@@ -1,4 +1,4 @@
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
 import type { ProgressShellProps } from "~/projects/progress/types";
 

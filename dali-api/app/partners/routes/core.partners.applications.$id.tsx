@@ -32,7 +32,7 @@ import { BadRequestError, NotFoundError } from "~/lib/http-error";
 import { promotePartnerApplication } from "../lib/partner-promote.server";
 import { updateProjectSettings } from "~/projects/lib/project-settings.server";
 import { debriefPartnerMeeting, logPartnerMeeting } from "../lib/partner-meetings.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { isCore } from "~/lib/roles";
@@ -104,7 +104,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const application = await prisma.partnerApplication.findUnique({
@@ -362,7 +362,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) {
     return { error: "You don't have permission to edit this application." };
   }

@@ -1,6 +1,6 @@
 import { data } from "react-router";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import { DOC_NAV, docPages, findDocPage } from "~/docs/library";
 import { extractOutline, locateDoc } from "~/docs/model";
 import { loadHelpNav } from "~/help/nav.server";
@@ -26,7 +26,7 @@ export const handle = {
 };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
-  const { userId, roles } = await requireLabViewer(request, DEVELOPER_ACCESS);
+  const { userId, roles } = await requireLabViewer(request, DEVELOPER_DOCS_ACCESS);
   const slug = (params["*"] ?? "").replace(/^\/+|\/+$/g, "");
   const page = findDocPage(slug);
   if (!page) throw data("Not found", { status: 404 });

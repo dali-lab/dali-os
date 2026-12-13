@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.cycles.$cycleId.delibs";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
+import { requireAuth, requireCoreOrDomainLead, forbidden, hasLabMemberRecord } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
 import { idSchema, parseJson } from "~/lib/validate";
 import { findRound } from "~/hiring/lib/cycle-timeline";
@@ -45,10 +45,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, params.cycleId!);
   if (gate) return gate;
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 

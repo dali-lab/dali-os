@@ -1,7 +1,7 @@
 import type { Route } from "./+types/forms.responses.$formId.export.csv";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { csvResponse, rowsToCsv } from "~/lib/csv";
@@ -29,7 +29,7 @@ import type { Question } from "~/types";
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canBuildForm(auth.user.sub, params.formId, request))) return redirect("/");
 

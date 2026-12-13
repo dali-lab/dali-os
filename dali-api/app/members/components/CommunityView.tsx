@@ -253,7 +253,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
             DALI events
           </span>
         </div>
-        {viewer.isAlumni && (
+        {viewer.isAlum && (
           <div className="absolute right-3 top-3 z-10">
             <OpenToMenu openTo={openTo} />
           </div>

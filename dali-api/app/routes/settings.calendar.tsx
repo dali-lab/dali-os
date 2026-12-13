@@ -2,7 +2,7 @@
 // settings page. Forms from /settings post back to this route.
 
 import { redirect } from "react-router";
-import { requireAuth, forbidden, unauthorized, isPartnerAccount, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, unauthorized, isPartnerAccount, isLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { CalendarActionSchema } from "~/calendar/lib/calendar-schemas";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
@@ -18,7 +18,7 @@ export async function loader() {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return unauthorized(request);
-  if (await isNonMember(auth, request)) return forbidden(request);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
   if (await isPartnerAccount(auth)) return forbidden(request);
 
   const userId = auth.user.sub;

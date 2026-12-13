@@ -6,7 +6,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn(async () => false) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/roles");
 vi.mock("~/projects/lib/project-settings.server", () => ({ updateProjectSettings: vi.fn() }));
 vi.mock("~/lib/feature-flags.server");

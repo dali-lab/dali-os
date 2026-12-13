@@ -2960,7 +2960,7 @@ Configure feature flag targeting (gradual rollout); read flags with list_feature
 | `everyone` | boolean | No | set_config: when enabled, turn the flag on for all users. |
 | `key` | string | No | set_config: the flag's registry key (e.g. "desktop-app"). |
 | `note` | string | No | set_config: optional operator note (empty string clears it). |
-| `roles` | enum[] | No | set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, isAlumni. One of `"isCore"`, `"isAdmin"`, `"isDomainLead"`, `"isInstructor"`, `"isInterviewer"`, `"isStaff"`, `"isAlumni"`. |
+| `roles` | enum[] | No | set_config: role targets. Any of: isCore, isAdmin, isDomainLead, isInstructor, isInterviewer, isStaff, hasAlumniView. One of `"isCore"`, `"isAdmin"`, `"isDomainLead"`, `"isInstructor"`, `"isInterviewer"`, `"isStaff"`, `"hasAlumniView"`. |
 | `userIds` | string[] | No | set_config: explicit User.id allowlist. |
 | `variant` | string | No | set_config: for multi-value flags (e.g. "home-surface"), which option targeted users get. Use list_feature_flags to see each flag's options. |
 
@@ -3071,7 +3071,7 @@ Enable/disable/configure or immediately trigger a background job. Actions: set_c
 
 ### `manage_journey`
 
-Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
+Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3080,7 +3080,7 @@ Create and manage onboarding journeys. Actions: create (domain code, optional ti
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"create"`, `"update"`, `"publish"`, `"discard"`, `"delete"`. |
+| `action` | enum | Yes | One of `"create"`, `"duplicate"`, `"update"`, `"publish"`, `"discard"`, `"delete"`. |
 | `description` | string | No | Maximum length 20000. |
 | `domain` | string | No | create: domain code, e.g. fullstack. |
 | `journeyId` | string | No | Required except for create. |

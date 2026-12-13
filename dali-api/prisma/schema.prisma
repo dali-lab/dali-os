@@ -95,8 +95,6 @@ model User {
   // IANA zone, e.g. "America/New_York". Used by calendar/scheduling.
   timeZone String?
 
-  releaseNotesSeenAt DateTime?
-
   // Stamped by every write that can change what Google returns for this user,
   // so each machine can tell its in-process calendar cache is stale.
   calendarDataChangedAt DateTime?
@@ -5117,6 +5115,9 @@ model EducationSession {
   // page workspace instead. Kept for a possible per-session doc link later.
   materialsDocId String?
   recordingUrl   String?
+  // Modules of the offering's paired journey that go with this session.
+  // Ids not in the current journey are ignored on read.
+  journeyModuleIds String[] @default([])
 
   // Stamped when an instructor opens self-check-in for this session (students
   // scan a projected QR to mark themselves Present). Null = closed. Read
@@ -5131,6 +5132,11 @@ model EducationSession {
   // so the reminder job stays idempotent across ticks/retries.
   reminderSentAt DateTime?
 
+  // Google Calendar event on the Education sender's calendar that invites the
+  // approved students, kept in step by the session-invite-sync job.
+  inviteEventId   String?
+  inviteSignature String?
+
   offering        EducationOffering     @relation(fields: [offeringId], references: [id])
   attendances     EducationAttendance[]
   assignments     EducationAssignment[]
@@ -5139,6 +5145,13 @@ model EducationSession {
   formSubmissions FormSubmission[]
 
   @@index([offeringId, sequence])
+}
+
+// Invite events whose session or offering was deleted. The session-invite-sync
+// job cancels each on Google (so students' calendars drop it) and removes the row.
+model EducationInviteCancellation {
+  eventId   String   @id
+  createdAt DateTime @default(now())
 }
 
 // Per Q14b: any User can apply (members can apply to offerings too). Field
@@ -6663,7 +6676,7 @@ model FeatureFlag {
   enabled  Boolean  @default(false)
   // When enabled: on for all users.
   everyone Boolean  @default(false)
-  // Role keys from getUserRoles() (app/lib/roles.ts), e.g. "isCore","isAdmin".
+  // Role keys from getUserRoles() (app/lib/roles.ts), e.g. "isCore","hasAlumniView".
   // A user matches if they hold any listed role. Constrained to ROLE_TARGETS
   // at write time by the admin action.
   roles    String[] @default([])
@@ -8396,38 +8409,6 @@ model BlogComment {
   @@index([postId, createdAt])
 }
 
-enum ReleaseNoteStatus {
-  Draft
-  Published
-  Dismissed
-}
-
-model ReleaseNote {
-  id            String            @id @default(cuid())
-  status        ReleaseNoteStatus @default(Draft)
-  title         String
-  contentJson   Json?
-  summary       String
-  area          String?
-  prNumbers     Int[]             @default([])
-  videoKey      String?
-  videoSource   String?
-  posterKey     String?
-  highlight     Boolean           @default(false)
-  allMembers    Boolean           @default(true)
-  groupIds      String[]          @default([])
-  slackTs       String?
-  draftedAt     DateTime          @default(now())
-  publishedAt   DateTime?
-  publishedById String?
-  recapWeek     String?
-  draftNote     String? // why the drafting job was unsure; shown to Core as "Check: ..."
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-
-  @@index([status, publishedAt])
-}
-
 // ─── Onboarding journeys ─────────────────────────────────────────────────────
 // Self-paced learning paths per domain: modules in a prerequisite graph, each
 // with lesson pages, slides, a lab and a quiz.
@@ -8703,7 +8684,7 @@ model Banner {
   ctaUrl      String          @default("")
   tone        BannerTone      @default(Accent)
   everyone    Boolean         @default(false)
-  // UserRoles keys (isLabMember, isCore, ...).
+  // UserRoles keys (isCurrentMember, isCore, ...).
   roles       String[]        @default([])
   groupIds    String[]        @default([])
   trigger     BannerTrigger   @default(AppOpen)

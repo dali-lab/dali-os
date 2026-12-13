@@ -12,7 +12,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/lib/prisma-shapes", () => ({ MEMBER_LIST_ORDER_BY: [{ lastName: "asc" }] }));
+vi.mock("~/lib/prisma-shapes", async (orig) => ({ ...(await orig<typeof import("~/lib/prisma-shapes")>()), MEMBER_LIST_ORDER_BY: [{ lastName: "asc" }] }));
 
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";

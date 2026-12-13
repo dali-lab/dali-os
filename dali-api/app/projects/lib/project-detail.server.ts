@@ -6,7 +6,7 @@ import { buildProjectCalendar } from "~/projects/lib/project-calendar.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainOptions } from "~/lib/reference-cache.server";
 import { loadInfraCard } from "~/lib/infra/infra-page.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { coreBoardPathFor } from "~/projects/lib/task-board";
 import { boardPathFor } from "~/lib/task-href";
@@ -69,7 +69,7 @@ export async function loadProjectDetail({
 }) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   // ── Stage 1: project row + project-independent queries in parallel ──────────
@@ -271,7 +271,7 @@ export async function loadProjectDetail({
     where: { projectId: project.id, status: "Published" },
     select: { projectId: true },
   });
-  if (roles.isAlumni && publishedShowcase) {
+  if (roles.hasAlumniView && publishedShowcase) {
     return redirect(`/projects/${project.id}/showcase`);
   }
 

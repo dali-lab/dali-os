@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useProgress } from "~/projects/progress/context";
 import { useBoardFilters } from "~/projects/progress/hooks";
 import { noMatchTitle, type OutreachInitiative } from "~/alumni/lib/outreach-model";

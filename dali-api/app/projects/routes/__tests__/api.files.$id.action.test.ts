@@ -2,8 +2,8 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  requireMemberSession: vi.fn(),
-  isNonMember: vi.fn(),
+  requireLabMemberSession: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/db.server");
@@ -24,7 +24,7 @@ vi.mock("~/drive/lib/drive-items.server", () => ({
 }));
 vi.mock("../../lib/file-notifications.server", () => ({ notifyFileNewVersion: vi.fn() }));
 
-import { requireAuth, requireMemberSession, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, requireLabMemberSession, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canViewFile, canEditFile } from "~/lib/fileAccess.server";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
@@ -57,7 +57,7 @@ const VERSION = { intent: "version", s3Key: "uploads/abc", fileName: "v2.pdf", c
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as any);
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(notifyFileNewVersion).mockResolvedValue(undefined as never);
   db.projectFile.findUnique.mockResolvedValue(FILE);
@@ -83,14 +83,14 @@ describe("files action — access", () => {
 
   it("returns the member-session failure for non-members", async () => {
     const denied = new Response("no", { status: 401 });
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
     expect(await call("DELETE")).toBe(denied);
     expect(trashItem).not.toHaveBeenCalled();
   });
 
   it("checks the session before looking the file up, so signed-out callers can't probe which ids exist", async () => {
     const denied = new Response("no", { status: 401 });
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: denied } as any);
     db.projectFile.findUnique.mockResolvedValue(null);
     expect(await call("DELETE")).toBe(denied);
     expect(db.projectFile.findUnique).not.toHaveBeenCalled();
@@ -176,7 +176,7 @@ describe("files action — new version", () => {
 describe("files loader — versions", () => {
   it("lists versions newest first with uploader names, current flag and a title-named download URL", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(null);
     vi.mocked(canViewFile).mockResolvedValue(true);
     vi.mocked(hydrateAuthors).mockResolvedValue([{ id: "u1", name: "Ada Lovelace" }] as any);
@@ -201,7 +201,7 @@ describe("files loader — versions", () => {
 
   it("404s an archived file", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(null);
     db.projectFile.findUnique.mockResolvedValue({ ...FILE, archivedAt: new Date(), versions: [] });
     const res = (await loader({ request: new Request("http://localhost/api/files/f1"), params: { id: "f1" } } as any)) as Response;

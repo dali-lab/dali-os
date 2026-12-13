@@ -15,7 +15,6 @@ export type LayoutPiece =
   | "hiring"
   | "mentor"
   | "favorites"
-  | "releaseNotes"
   | "newMember"
   | "activities";
 
@@ -27,7 +26,6 @@ export const LAYOUT_CACHE_TTL_MS: Record<LayoutPiece, number> = {
   // Recents ride along with favorites and are never cleared by a visit, so
   // this TTL is how far behind the Recent list can run.
   favorites: 30_000,
-  releaseNotes: 60_000,
   newMember: 5 * 60_000,
   activities: 30_000,
 };
@@ -98,7 +96,6 @@ export const LAYOUT_PIECES_BY_MODEL = {
   MentorshipPair: ["gates"],
   SigningBinding: ["gates"],
   StaffingCycleFormBinding: ["gates"],
-  ReleaseNote: ["releaseNotes"],
   Activity: ["activities"],
 } as const satisfies Record<string, readonly LayoutPiece[]>;
 

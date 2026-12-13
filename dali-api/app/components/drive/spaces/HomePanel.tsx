@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Select } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";

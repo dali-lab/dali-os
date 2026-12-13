@@ -364,6 +364,11 @@ describe("complianceForTerm", () => {
 });
 
 describe("myCeStatus", () => {
+  it("returns null for a Core alum", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ ...users[1], membershipStatus: "Alumni", adminMembership: null });
+    expect(await myCeStatus("u-attend", "term-26F")).toBeNull();
+  });
+
   it("returns null for full-time staff", async () => {
     mockPrisma.user.findUnique.mockResolvedValue({ ...users[0], adminMembership: { isStaff: true } });
     expect(await myCeStatus("u-none", "term-26F")).toBeNull();

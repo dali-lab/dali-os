@@ -61,7 +61,8 @@ describe("EmptyNotebook", () => {
     await mount();
 
     expect(container.querySelector('nav[aria-label="Weekly sync"]')).toBeTruthy();
-    expect(container.textContent).toContain("No notes yet. Add one from the menu.");
+    expect(container.textContent).toContain("No notes yet");
+    expect(container.textContent).toContain("Add one from the menu.");
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(true);
     expect(container.querySelector(".bn-editor, [contenteditable='true']")).toBeNull();
   });
@@ -69,16 +70,17 @@ describe("EmptyNotebook", () => {
   it("does not point a viewer at a menu they do not have", async () => {
     await mount({ canEdit: false, canManage: false });
 
-    expect(container.textContent).toContain("No notes yet.");
+    expect(container.textContent).toContain("No notes yet");
+    expect(container.textContent).toContain("Notes added to this notebook show up here.");
     expect(container.textContent).not.toContain("menu");
     expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Add")).toBe(false);
   });
 
   it("pictures the empty notebook above its message, hidden from screen readers", async () => {
     await mount();
-    const art = container.querySelector("[data-empty-notebook-art]");
+    const art = container.querySelector('[data-empty-state-art="notebook"]');
     expect(art?.getAttribute("aria-hidden")).toBe("true");
-    expect(art?.nextElementSibling?.textContent).toBe("No notes yet. Add one from the menu.");
+    expect(art?.nextElementSibling?.textContent).toBe("No notes yetAdd one from the menu.");
   });
 
   it("offers the next-meeting note and existing document in the Add menu", async () => {

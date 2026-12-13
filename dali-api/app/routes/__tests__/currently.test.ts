@@ -11,7 +11,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
@@ -21,11 +21,20 @@ vi.mock("~/lib/roles", () => ({
 vi.mock("~/lib/photo", () => ({
   resolvePhotoUrl: vi.fn(async (key: string | null) => (key ? `signed:${key}` : null)),
 }));
+vi.mock("~/projects/lib/project-cover.server", () => ({
+  resolveProjectCoverThumb: vi.fn(async (key: string | null) => (key ? `thumb:${key}` : null)),
+}));
+vi.mock("~/blog/lib/story-cover.server", () => ({
+  resolveStoryCover: vi.fn(async (src: string | null) => ({
+    coverImageUrl: src ? `signed:${src}` : null,
+    coverThumbUrl: src ? `thumb:${src}` : null,
+  })),
+}));
 vi.mock("~/blog/lib/blog-post.server", () => ({ BLOG_LISTING_ORDER: [{ publishedAt: "desc" }] }));
 vi.mock("~/community/lib/gallery.server", () => ({ loadGalleryHighlights: vi.fn() }));
 vi.mock("~/projects/lib/showcase-view.server", () => ({ listShowcaseCards: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { getUserRoles, currentTerm, currentTermMemberWhere } from "~/lib/roles";
 import { loadGalleryHighlights } from "~/community/lib/gallery.server";
 import { listShowcaseCards } from "~/projects/lib/showcase-view.server";
@@ -43,8 +52,8 @@ const TILE = { id: "g1", imageUrl: "https://img/thumb" };
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false, isCore: false } as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false, isCore: false } as never);
   vi.mocked(currentTerm).mockResolvedValue({
     id: "t1",
     code: "26F",
@@ -108,6 +117,7 @@ describe("Currently at DALI loader", () => {
         status: "Active",
         firstTermCode: "25W",
         imageUrl: "signed:cover-key",
+        thumbUrl: "thumb:cover-key",
         partners: [{ name: "Acme", logoUrl: null }],
         showcaseStatus: "Published",
       },
@@ -129,12 +139,49 @@ describe("Currently at DALI loader", () => {
         id: "b1",
         title: "Shipping week",
         excerpt: "A short recap.",
-        coverImageUrl: "/cover.png",
+        coverImageUrl: "signed:/cover.png",
+        coverThumbUrl: "thumb:/cover.png",
         isPublic: true,
         author: "Ada Lovelace",
       }),
     ]);
     expect(data.storiesTotal).toBe(12);
+  });
+
+  it("signs story covers from the custom cover first", async () => {
+    prisma.blogPost.findMany.mockResolvedValue([
+      {
+        id: "b2",
+        title: "Demo day",
+        summary: null,
+        excerpt: "Body",
+        customCoverUrl: "/custom.png",
+        coverImageUrl: "/first-image.png",
+        visibility: "Internal",
+        publishedAt: null,
+        author: { firstName: "Ada", lastName: "Lovelace" },
+      },
+    ]);
+    const data = await run();
+    expect(data.stories[0]).toMatchObject({
+      coverImageUrl: "signed:/custom.png",
+      coverThumbUrl: "thumb:/custom.png",
+      isPublic: false,
+      date: null,
+    });
+  });
+
+  it("looks up the portal check, roles and term at the same time", async () => {
+    let releasePortal!: (v: null) => void;
+    vi.mocked(redirectToPortalUnlessLabMember).mockReturnValue(
+      new Promise((resolve) => (releasePortal = resolve)) as never,
+    );
+    const pending = run();
+    await Promise.resolve();
+    expect(getUserRoles).toHaveBeenCalled();
+    expect(currentTerm).toHaveBeenCalled();
+    releasePortal(null);
+    await pending;
   });
 
   it("reads gallery highlights as the signed-in viewer", async () => {
@@ -155,13 +202,13 @@ describe("Currently at DALI loader", () => {
 
   it("sends a non-member to the portal", async () => {
     const portal = new Response(null, { status: 302, headers: { Location: "/portal" } });
-    vi.mocked(redirectNonMemberToPortal).mockResolvedValue(portal as never);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(portal as never);
     const res = await run();
     expect(res).toBe(portal);
   });
 
   it("gives an alumni viewer showcase cards instead of internal projects", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true, isCore: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true, isCore: false } as never);
     const card = { id: "p1", name: "Beacon", tagline: "A thing", year: 2026, partners: [], coverUrl: null };
     vi.mocked(listShowcaseCards).mockResolvedValue([card] as never);
     const data = await run();

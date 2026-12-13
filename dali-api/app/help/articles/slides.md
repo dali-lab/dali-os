@@ -1,6 +1,7 @@
 ---
 title: Slide decks
 summary: Create a slide deck in Drive, edit its slides, and preview it full screen.
+audience: [alumni]
 flag: drive-slides
 paths: [/slides/:pageId]
 keywords: [slides, deck, presentation, present, preview]

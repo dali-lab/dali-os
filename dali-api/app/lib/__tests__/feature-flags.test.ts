@@ -9,14 +9,14 @@ import {
 import type { UserRoles } from "../roles";
 
 const noRoles: UserRoles = {
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,

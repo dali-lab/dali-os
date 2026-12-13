@@ -1,6 +1,7 @@
 ---
 title: Writing in documents
 summary: How the document editor works: blocks and the slash menu, mentions, comments, version history, find and replace, AI writing help, exporting and printing.
+audience: [alumni]
 paths: [/documents/:pageId, /documents/:pageId/export]
 keywords: [document, editor, slash menu, mention, comment, version history, history, export, pdf, word, markdown, ai, task block, find, template, duplicate]
 questions: ["How do I mention a person or page in a document?","How do I see an older version of a document?","How do I export or print a document?"]

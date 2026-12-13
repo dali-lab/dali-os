@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/mcp/registry", async () => ({ requireForAction: (await import("~/mcp/errors")).requireForAction }));
 vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn(), update: vi.fn() } } }));
 vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ duplicatePage: vi.fn() }));
 vi.mock("~/lib/user-pages.server", () => ({ setFavorite: vi.fn() }));

@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 const h = vi.hoisted(() => ({
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isAdmin: vi.fn(),
   currentTerm: vi.fn(),
   logAuditEvent: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
-  isLabMemberOrAlum: h.isLabMemberOrAlum,
+  isLabMember: h.isLabMember,
   isAdmin: h.isAdmin,
   currentTerm: h.currentTerm,
 }));
@@ -43,7 +43,7 @@ const ACCOUNT = { kind: "serviceAccount" as const, serviceAccountId: "sa1" };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
   h.isAdmin.mockResolvedValue(false);
   h.currentTerm.mockResolvedValue({ endDate: new Date("2027-03-10T00:00:00Z") });
   db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
@@ -147,7 +147,7 @@ describe("createApiKey", () => {
   });
 
   it("refuses people who are not members or alumni", async () => {
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     await expect(createApiKey(base)).rejects.toMatchObject({ status: 403 });
     expect(db.apiKey.create).not.toHaveBeenCalled();
   });

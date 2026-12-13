@@ -4,7 +4,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { notify } from "~/lib/notify.server";
 import { adminRecipientIds } from "~/lib/promotion-notify.server";
-import { isAdmin, isLabMember } from "~/lib/roles";
+import { isAdmin, isCurrentMember } from "~/lib/roles";
 
 export const SERVICE_ACCOUNT_POLICIES = ["member_read", "project", "public_site"] as const satisfies readonly ServiceAccountPolicy[];
 
@@ -47,7 +47,7 @@ async function validate(fields: Fields, checkResponsible: boolean): Promise<void
   } else if (fields.projectId) {
     throw new BadRequestError("Only project service accounts take a project.");
   }
-  if (checkResponsible && !(await isLabMember(fields.responsibleUserId))) {
+  if (checkResponsible && !(await isCurrentMember(fields.responsibleUserId))) {
     throw new BadRequestError("The responsible person must be a current member.");
   }
 }

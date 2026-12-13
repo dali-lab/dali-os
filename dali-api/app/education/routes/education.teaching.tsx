@@ -7,7 +7,8 @@ import { getUserRoles } from "~/lib/roles";
 import { listTeaching } from "~/education/lib/offerings.server";
 import { OFFERING_STAGES, offeringStage, teachingNextAction } from "~/education/lib/studio-model";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
-import { TypeBadge } from "~/education/components/OfferingCard";
+import { TermBadge, TypeBadge } from "~/education/components/OfferingCard";
+import { NoTeachingState } from "~/education/components/EducationEmptyStates";
 import { buttonClasses } from "~/components/ui/Button";
 import { formatDateShort } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -72,11 +73,7 @@ export default function Teaching() {
         </div>
       </header>
 
-      {rows.length === 0 && (
-        <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
-          Nothing to teach yet. Offerings you instruct show up here.
-        </p>
-      )}
+      {rows.length === 0 && <NoTeachingState />}
 
       {staged.map(({ stage, rows: group }) => (
         <section key={stage} className="flex flex-col gap-2.5">
@@ -106,6 +103,7 @@ export default function Teaching() {
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-os-grey">
                         <TypeBadge type={o.type} />
+                        <TermBadge code={o.termCode} />
                         {meta(o, stage)}
                       </span>
                     </span>

@@ -51,7 +51,7 @@ function DisplayedPage({ children }: { children: ReactNode }) {
 /** Whose nav the trail follows: the shell's resolved flags and roles. */
 export type PageBarNav = {
   flags: Partial<FeatureFlagMap>
-  roles: Pick<RoleFlags, 'isAlumni' | 'isNewMember'>
+  roles: Pick<RoleFlags, 'hasAlumniView' | 'isNewMember'>
 }
 
 function PageBarCrumbs({ nav }: { nav?: PageBarNav }) {

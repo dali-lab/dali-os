@@ -1,4 +1,4 @@
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
@@ -33,7 +33,7 @@ export const DRIVE_VISIBILITY = {
     if (file.workspaceType === "Member") return file.workspaceId === viewer.userId;
     return canViewFile(viewer.userId, file, request);
   },
-  "drive-lab": async (_event, viewer, request) => isLabMemberOrAlum(viewer.userId, request),
+  "drive-lab": async (_event, viewer, request) => isLabMember(viewer.userId, request),
   "drive-slide-template": keyedBy(["workspaceType", "workspaceId"], async (event, viewer) => {
     const data = (event.data ?? {}) as { workspaceType?: string; workspaceId?: string | null };
     if (data.workspaceType !== "Lab" && data.workspaceType !== "Project") return false;
@@ -46,7 +46,7 @@ export const DRIVE_VISIBILITY = {
     if (await isCore(viewer.userId, request)) return true;
     const projectId = data.projectId ?? (data.workspaceType === "Project" ? data.workspaceId : null);
     if (projectId) return isProjectMember(viewer.userId, projectId);
-    if (data.workspaceType === "Lab") return isLabMemberOrAlum(viewer.userId, request);
+    if (data.workspaceType === "Lab") return isLabMember(viewer.userId, request);
     return false;
   }),
 } as const satisfies Record<string, VisibilityRule>;

@@ -6,9 +6,10 @@ import { createRoutesStub } from "react-router";
 
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 vi.mock("~/components/TermFilter", () => ({ TermFilter: () => null }));
+const view = vi.hoisted(() => ({ current: "card" }));
 vi.mock("~/components/ViewToggle", () => ({
   ViewToggle: () => null,
-  useViewPreference: () => ["card", () => {}],
+  useViewPreference: () => [view.current, () => {}],
 }));
 
 import { OfferingsBrowser, whenLabel, type BrowseOffering } from "../OfferingsBrowser";
@@ -23,6 +24,7 @@ const offering = (id: string, over: Partial<BrowseOffering> = {}): BrowseOfferin
   title: `Course ${id}`,
   type: "Workshop",
   coverSrc: null,
+  termCode: null,
   startsAt: "2026-11-18T22:00:00Z",
   endsAt: "2026-11-18T23:00:00Z",
   sessionCount: 1,
@@ -54,6 +56,7 @@ function mount(
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  view.current = "card";
 });
 
 const actionFor = (id: string) =>
@@ -75,6 +78,20 @@ describe("OfferingsBrowser", () => {
     expect(actionFor("o")?.textContent).toBe("Sign up");
     expect(actionFor("o")?.getAttribute("href")).toBe("/education/o");
     expect(actionFor("c")?.textContent).toBe("View");
+  });
+
+  it("tags each card with its term, and none without one", () => {
+    mount([offering("f", { termCode: "25F" }), offering("n")]);
+    const card = (id: string) => [...container.querySelectorAll("article")].find((a) => a.textContent?.includes(`Course ${id}`))!;
+    expect([...card("f").querySelectorAll("span")].some((s) => s.textContent === "25F")).toBe(true);
+    expect(card("n").textContent).not.toMatch(/\d{2}[WSXF]\b/);
+  });
+
+  it("leads the table's detail line with the term", () => {
+    view.current = "list";
+    mount([offering("f", { termCode: "25F" }), offering("n")]);
+    const details = [...container.querySelectorAll("tbody p")].map((p) => p.textContent);
+    expect(details).toEqual(["25F · Workshop · 1 session · DALI Lab", "Workshop · 1 session · DALI Lab"]);
   });
 
   it("marks sign-ups open or closed on each card", () => {

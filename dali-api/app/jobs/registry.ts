@@ -78,9 +78,8 @@ import { runGoogleMeetingSync } from "~/calendar/lib/google-reconcile.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 import { runSessionFeedbackSweep } from "~/jobs/session-feedback-sweep.server";
 import { runSessionReminderSweep } from "~/jobs/session-reminder-sweep.server";
+import { runSessionInviteSync } from "~/jobs/session-invite-sync.server";
 import { runDailyDigest, runWeeklyDigest } from "~/lib/notification-digest.server";
-import { runReleaseNotesRecap } from "~/jobs/release-notes-recap.server";
-import { runReleaseNotesDraft } from "~/jobs/release-notes-draft.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
@@ -198,6 +197,14 @@ export const JOBS: JobDefinition[] = [
     handler: runSessionFeedbackSweep,
   },
   {
+    name: "session-invite-sync",
+    description:
+      "Sends approved students a Google Calendar invite for each upcoming education session, from the Education sender, and keeps the invites in step when sessions change. Prod only.",
+    intervalMinutes: 5,
+    enabledByDefault: false,
+    handler: runSessionInviteSync,
+  },
+  {
     name: "session-reminder-sweep",
     description:
       "Reminds enrolled students before an education session starts (once per session).",
@@ -256,38 +263,6 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runWeeklyDigest,
-  },
-  {
-    name: "release-notes-draft",
-    description:
-      "Prod only. When prod moves, drafts release note entries from the merged PRs with the AI model and queues them for Core review. Needs the release-notes flag on and a GitHub App with read access to contents and pull requests on RELEASE_NOTES_REPO (default dali-lab/dali-os). The first run only records the current prod commit.",
-    intervalMinutes: 10,
-    handler: runReleaseNotesDraft,
-  },
-  {
-    name: "release-notes-recap",
-    description:
-      "Posts the weekly release notes recap to Slack, marks the week's entries as recapped, and dismisses drafts left untouched for a week. The channel comes from RELEASE_NOTES_SLACK_CHANNEL_ID.",
-    intervalMinutes: 15,
-    settings: [
-      {
-        key: "weekday",
-        label: "Post day (0=Sun … 6=Sat)",
-        unit: "",
-        min: 0,
-        max: 6,
-        default: 4,
-      },
-      {
-        key: "hour",
-        label: "Post hour (ET, 0–23)",
-        unit: "h",
-        min: 0,
-        max: 23,
-        default: 10,
-      },
-    ],
-    handler: runReleaseNotesRecap,
   },
   {
     name: "interview-reminders",

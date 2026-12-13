@@ -4,15 +4,15 @@ const h = vi.hoisted(() => ({
   db: { webhookSubscription: { findMany: vi.fn() }, webhookDelivery: { deleteMany: vi.fn() } },
   task: vi.fn(),
   ownerOnly: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   kick: vi.fn(),
 }));
 vi.mock("~/lib/events/bus.server", () => ({ kickWebhookDelivery: h.kick }));
 vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: h.isLabMemberOrAlum }));
+vi.mock("~/lib/roles", () => ({ isLabMember: h.isLabMember }));
 vi.mock("~/lib/events/visibility.server", () => ({ VISIBILITY: { task: h.task, "owner-only": h.ownerOnly } }));
 
-import { isMemberOnly } from "~/lib/member-only.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { insertDeliveries, matchDeliveries, webhookFanOut } from "../fan-out.server";
 import type { EventRow } from "~/lib/events/types";
 
@@ -41,7 +41,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.task.mockResolvedValue(true);
   h.ownerOnly.mockResolvedValue(true);
-  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
 });
 
 describe("matchDeliveries", () => {
@@ -69,10 +69,10 @@ describe("matchDeliveries", () => {
   it("evaluates visibility as a plain member, so a Core owner's webhook sees only what a member sees", async () => {
     h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
     const seen: boolean[] = [];
-    h.task.mockImplementation(async () => (seen.push(isMemberOnly()), true));
+    h.task.mockImplementation(async () => (seen.push(elevatedRolesWithheld()), true));
     await matchDeliveries([event()]);
     expect(seen).toEqual([true]);
-    expect(isMemberOnly()).toBe(false);
+    expect(elevatedRolesWithheld()).toBe(false);
   });
 
   it("shares one request across the run so the access checks can memoise", async () => {
@@ -80,7 +80,7 @@ describe("matchDeliveries", () => {
     await matchDeliveries([event(), event({ id: "e2", entityId: "t2" })]);
     const requests = new Set(h.task.mock.calls.map((c) => c[2]));
     expect(requests.size).toBe(1);
-    expect(h.isLabMemberOrAlum.mock.calls.every((c) => c[1] === [...requests][0])).toBe(true);
+    expect(h.isLabMember.mock.calls.every((c) => c[1] === [...requests][0])).toBe(true);
   });
 
   it("asks once per rule, entity, actor and owner, however many subscriptions", async () => {
@@ -91,7 +91,7 @@ describe("matchDeliveries", () => {
 
   it("stops delivering to an owner who is no longer a member", async () => {
     h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     expect(await matchDeliveries([event()])).toEqual([]);
     expect(h.task).not.toHaveBeenCalled();
   });
@@ -104,7 +104,7 @@ describe("matchDeliveries", () => {
     ]);
     expect(await matchDeliveries([event()])).toEqual([{ subscriptionId: "s1", eventId: "e1" }]);
     expect(h.task).toHaveBeenCalledWith(expect.anything(), { userId: "svc1" }, expect.any(Request));
-    expect(h.isLabMemberOrAlum).not.toHaveBeenCalled();
+    expect(h.isLabMember).not.toHaveBeenCalled();
   });
 
   it("sends a test event to its own subscription only, whatever the types say", async () => {

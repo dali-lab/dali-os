@@ -10,7 +10,7 @@ import { loadTunnelRunAggregates, loadTunnelRunsPerDay } from "~/admin/lib/tunne
 import { fillDays } from "~/components/analytics/chart-range";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { InfoTip } from "~/components/ui/floating";
 import { requireAuth } from "~/lib/auth";
 import { cn } from "~/lib/cn";

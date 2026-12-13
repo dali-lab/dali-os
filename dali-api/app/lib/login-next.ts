@@ -4,14 +4,15 @@
 
 import { redirect } from "react-router";
 import { getAppEnv } from "./app-env";
+import { impersonatedWriteResponse, isImpersonatedWriteDenied } from "./impersonated-write";
 
 export const LOGIN_NEXT_COOKIE = "__dali_login_next";
 const LOGIN_NEXT_MAX_AGE = 600; // 10 minutes — matches oauth state cookie TTL
 
-/** Same-origin relative paths only — blocks open redirects. */
+// Browsers read "/\host" as "//host", and drop tabs and newlines before parsing.
 export function isSafeLoginNext(next: string | null | undefined): next is string {
-  if (!next) return false;
-  return next.startsWith("/") && !next.startsWith("//");
+  if (!next || next[0] !== "/" || next[1] === "/" || next[1] === "\\") return false;
+  return !/[\u0000-\u001f\u007f]/.test(next);
 }
 
 export function pickSafeLoginNext(
@@ -26,6 +27,8 @@ export function loginLandingUrl(next: string | null): string {
 
 /** Redirect unauthenticated visitors to /login, preserving the current URL. */
 export function redirectToLogin(request: Request): Response {
+  // Callers can't tell a read-only impersonated write from a signed-out visitor; login would bounce it to the action URL.
+  if (isImpersonatedWriteDenied(request)) return impersonatedWriteResponse();
   const url = new URL(request.url);
   const next = `${url.pathname}${url.search}`;
   const target = isSafeLoginNext(next)
@@ -75,8 +78,7 @@ export function clearLoginNextCookie(headers: Headers): void {
 }
 
 /**
- * Read a safe next from the cookie and clear it. Use on final auth landings
- * (not when chaining Google → CAS link — leave the cookie for the final hop).
+ * Read a safe next from the cookie and clear it. Use on final auth landings.
  */
 export function consumeLoginNext(
   request: Request,

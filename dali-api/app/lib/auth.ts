@@ -2,11 +2,12 @@ import { redirect } from "react-router";
 import { clearSessionCookie, parseBearerHeader } from "~/lib/cookies";
 import { logAuditEvent } from "~/lib/audit";
 import { withCors } from "~/lib/cors";
-import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { findMemberRecord, getUserRoles, isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { getAppEnv } from "~/lib/app-env";
 import { sampleDuration } from "~/lib/perf-stats";
+import { impersonatedWriteResponse, markImpersonatedWriteDenied } from "~/lib/impersonated-write";
 
 // Session-backed auth middleware. See specs/archive/SESSION_AUTH_PLAN.md for design.
 // The `user.sub` shape is preserved from the legacy JWT payload so existing
@@ -16,7 +17,7 @@ import { sampleDuration } from "~/lib/perf-stats";
 // Derived from the User row, never stored: a DALI Workspace address types
 // "member", a NetID without one "dartmouth", neither "partner". It is a hint
 // about how the person signed in, not a role — lab membership is the
-// DALIMember row (isLabMemberOrAlum), and a NetID-native member types "dartmouth".
+// DALIMember row (isLabMember), and a NetID-native member types "dartmouth".
 export type AuthType = "member" | "dartmouth" | "partner";
 
 export type AuthUser = {
@@ -113,15 +114,10 @@ export async function requireAuth(
   if (!result.ok || isReadOnlyMethod(request.method)) return result;
   if (opts?.allowImpersonatedWrite || !isImpersonating(result)) return result;
   if (impersonationAllowsWrites()) return result;
+  markImpersonatedWriteDenied(request);
   return {
     ok: false,
-    response: withCors(
-      request,
-      Response.json(
-        { error: "Impersonation is read-only", reason: "impersonating" },
-        { status: 403 },
-      ),
-    ),
+    response: withCors(request, impersonatedWriteResponse()),
     reason: "impersonated_write",
   };
 }
@@ -214,15 +210,12 @@ export async function requireCoreOrDomainLead(
   return { ok: true, auth };
 }
 
-export async function requireMemberSession(
+export async function requireLabMemberSession(
   request: Request,
 ): Promise<{ ok: true; auth: AuthSuccess } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return {
       ok: false,
       response: withCors(
@@ -260,29 +253,19 @@ async function isEducationBoardInstructor(userId: string, projectId: string, req
   return isCurrentTermInstructor(userId, request);
 }
 
-// Non-members (applicants, Dartmouth students, external instructors, partner
-// contacts) belong on /portal, not the member shell. Keyed on the DALIMember
-// row rather than `type`, the same way the shell's layout gate decides: a
-// NetID-native member types "dartmouth" and must not be misfiled. The lookup
-// is memoized per request, so pages already behind the layout gate pay
-// nothing extra. Actions and API routes call this themselves because the
-// layout loader does not run for them.
-export async function isNonMember(auth: AuthSuccess, request: Request): Promise<boolean> {
-  return !(await isLabMemberOrAlum(auth.user.sub, request));
+export async function hasLabMemberRecord(auth: AuthSuccess): Promise<boolean> {
+  return (await findMemberRecord(auth.user.sub)) !== null;
 }
 
-export async function redirectNonMemberToPortal(
+export async function isLabMemberSession(auth: AuthSuccess, request: Request): Promise<boolean> {
+  return isLabMember(auth.user.sub, request);
+}
+
+export async function redirectToPortalUnlessLabMember(
   auth: AuthSuccess,
   request: Request,
 ): Promise<Response | null> {
-  return (await isNonMember(auth, request)) ? redirect("/portal") : null;
-}
-
-export async function forbidNonMember(
-  auth: AuthSuccess,
-  request: Request,
-): Promise<Response | null> {
-  return (await isNonMember(auth, request)) ? forbidden(request) : null;
+  return (await isLabMemberSession(auth, request)) ? null : redirect("/portal");
 }
 
 // Partner accounts belong in /partner, not the member shell or applicant

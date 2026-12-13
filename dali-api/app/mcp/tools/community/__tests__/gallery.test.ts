@@ -5,7 +5,7 @@ const db = vi.hoisted(() => ({
   galleryComment: { findFirst: vi.fn() },
 }));
 const roles = vi.hoisted(() => ({
-  isLabMemberOrAlum: vi.fn(async () => true),
+  isLabMember: vi.fn(async () => true),
   getUserRoles: vi.fn(async () => ({ isCore: false })),
 }));
 const s3 = vi.hoisted(() => ({
@@ -99,7 +99,7 @@ const tile = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  roles.isLabMemberOrAlum.mockResolvedValue(true);
+  roles.isLabMember.mockResolvedValue(true);
   roles.getUserRoles.mockResolvedValue({ isCore: false });
   s3.isS3Configured.mockReturnValue(true);
   s3.headObject.mockResolvedValue({ sizeBytes: 1, contentType: "image/jpeg" });
@@ -131,7 +131,7 @@ describe("registration", () => {
 
 describe("access", () => {
   it("refuses people who aren't members or alumni", async () => {
-    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    roles.isLabMember.mockResolvedValue(false);
     await expect(runListGalleryPosts(ctx, {})).rejects.toMatchObject({ status: 403 });
     expect(gallery.loadGalleryPage).not.toHaveBeenCalled();
   });
@@ -170,7 +170,7 @@ describe("find_similar_gallery_posts", () => {
   });
 
   it("refuses people who aren't members or alumni", async () => {
-    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    roles.isLabMember.mockResolvedValue(false);
     await expect(runFindSimilarGalleryPosts(ctx, { postId: "p1" })).rejects.toMatchObject({ status: 403 });
     expect(gallery.loadSimilarPosts).not.toHaveBeenCalled();
   });
@@ -453,7 +453,7 @@ describe("list_gallery_albums", () => {
   });
 
   it("refuses people who aren't members or alumni", async () => {
-    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    roles.isLabMember.mockResolvedValue(false);
     await expect(runListGalleryAlbums(ctx, {})).rejects.toMatchObject({ status: 403 });
   });
 });
@@ -506,7 +506,7 @@ describe("manage_gallery_album", () => {
   });
 
   it("refuses people who aren't members or alumni", async () => {
-    roles.isLabMemberOrAlum.mockResolvedValue(false);
+    roles.isLabMember.mockResolvedValue(false);
     await expect(runManageGalleryAlbum(ctx, { action: "create", title: "X" })).rejects.toMatchObject({ status: 403 });
     expect(gallery.applyGalleryIntent).not.toHaveBeenCalled();
   });

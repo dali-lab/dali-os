@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: { scheduledMeeting: { findUnique: vi.fn() } } }));
@@ -13,7 +13,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("~/calendar/lib/tracked-edit.server", () => ({ trackedEditAccess: vi.fn() }));
 
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
 import { trackedEditAccess } from "~/calendar/lib/tracked-edit.server";
@@ -35,7 +35,7 @@ const load = () => loader({ request: new Request("http://localhost/x"), params: 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "org1", type: "member" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   findMeeting.mockResolvedValue(row());
 });
@@ -85,7 +85,7 @@ describe("edit-access", () => {
   });
 
   it("is forbidden for a non-member", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
 
     expect((await load()).status).toBe(403);
   });

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { CoverStudio } from "~/components/cover/CoverStudio";
+import { uploadProjectCoverThumb } from "~/projects/lib/project-cover-upload";
 import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, fileMatchesAccept } from "~/lib/file-validation";
 
 const ACCEPT = "image/png,image/jpeg,image/webp,image/gif";
@@ -27,6 +28,7 @@ export async function uploadProjectImage(projectId: string, file: File): Promise
   form.append("file", file, file.name);
   const res = await fetch(url, { method: "POST", body: form });
   if (!res.ok) throw new Error("Upload failed");
+  await uploadProjectCoverThumb(key, file);
   return key as string;
 }
 

@@ -19,6 +19,7 @@ import { ExpenseList } from "./ExpenseList";
 import { NoReceiptForm, type NoReceiptCharge } from "./NoReceiptForm";
 import { formatCents } from "../lib/money";
 import { formatDay } from "./format";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { TAB_LABELS, allPageSummary, expenseStats, filterRows, nextInQueue, pageHref, type PaidFilter } from "./page-model";
 import { useExpenseActions } from "./useExpenseActions";
 import { useReceiptIntake } from "./useReceiptIntake";
@@ -156,7 +157,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
                 ]}
               />
             </div>
-            <ExpenseList rows={filterRows(data.rows, paidFilter)} onOpen={open} empty="Nothing here yet. Drop a receipt to start." />
+            <ExpenseList rows={filterRows(data.rows, paidFilter)} onOpen={open} empty={<EmptyState art="receipt" title="No expenses yet">Receipts you file or drop on this page show up here with their status.</EmptyState>} />
           </section>
         </>
       )}
@@ -164,7 +165,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
       {data.tab === "approvals" && (
         <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
           <section className={cn(panel, "p-2")} aria-label="Waiting on approval">
-            <ExpenseList rows={data.rows} onOpen={open} selectedId={data.expense?.id} showFiler empty="Nothing is waiting on you." />
+            <ExpenseList rows={data.rows} onOpen={open} selectedId={data.expense?.id} showFiler empty={<EmptyState title="Nothing is waiting on you" />} />
           </section>
           <section className={cn(panel, "p-5")}>{card ?? <p className="text-sm text-os-grey">Pick an expense to review.</p>}</section>
         </div>
@@ -180,7 +181,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
             terms={data.terms}
           />
           <section className={cn(panel, "p-2")}>
-            <ExpenseList rows={data.rows} onOpen={open} showFiler empty="No expenses match." />
+            <ExpenseList rows={data.rows} onOpen={open} showFiler empty={<EmptyState art="search" title="No expenses match" />} />
           </section>
           {data.allPage && data.allPage.total > 0 && (
             <div className="flex flex-col gap-2">

@@ -12,7 +12,7 @@ questions: ["How is the app laid out?","How do two machines avoid running the sa
 | Database | Postgres 16 on Neon, through Prisma 7 and `@prisma/adapter-pg` in every environment (`app/lib/db.server.ts`) |
 | Realtime documents | Hocuspocus server, Yjs, BlockNote editor |
 | Redis | `ioredis`, optional locally and on staging, present in production |
-| Auth | Google OAuth and Dartmouth CAS on BetterAuth |
+| Auth | Passwordless sign-in (email code, magic link, passkeys) on BetterAuth |
 | AI | Anthropic SDK, first-party key or the Dartmouth Chat gateway |
 | Styling | Tailwind CSS 4, tokens in `app/app.css` |
 | Hosting | Fly.io, with Neon for the database |
@@ -69,7 +69,7 @@ The drain ends in `sendEmail`, which handles environment safety itself: developm
 
 ## Auth
 
-Google OAuth and Dartmouth CAS run on BetterAuth (`app/lib/betterauth.server.ts`). `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions from a cookie or a bearer token. New auth code targets BetterAuth only. Never log tokens, session cookies, OAuth codes or CAS tickets.
+Sign-in is passwordless on BetterAuth (`app/lib/betterauth.server.ts`): an email code, a magic link or a passkey. `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions from a cookie or a bearer token. New auth code targets BetterAuth only. Never log tokens, session cookies, OAuth codes, sign-in codes or magic links.
 
 Two other kinds of caller exist alongside people:
 

@@ -106,7 +106,7 @@ async function loadTimeline(
   const endMs = term ? Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate()) : 0;
   const index = term ? labWeekNumber(easternToday(), { startMs, endMs }) : 0;
   const [events, projects, gap, peers] = await Promise.all([
-    loadHomeEvents({ id: userId, isAlumni: true }),
+    loadHomeEvents({ id: userId, hasAlumniView: true }),
     term && index >= 1 ? loadTermProjects(userId, term.id) : null,
     term ? null : loadTermGap(),
     loadProjectPeers(userId),
@@ -134,7 +134,7 @@ async function loadAlumniProfile(userId: string, rawStep: string | null) {
 }
 
 async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {
-  return (await readOnlyRoles(userId, request)).isAlumni;
+  return (await readOnlyRoles(userId, request)).hasAlumniView;
 }
 
 async function loadBirthdaysToday(): Promise<BirthdayPerson[]> {

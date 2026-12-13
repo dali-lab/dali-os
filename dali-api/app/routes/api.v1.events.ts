@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.v1.events";
 import { apiError } from "~/lib/api-v1.server";
 import { authenticateApiV1 } from "~/lib/api-v1-request.server";
-import { runAsMemberOnly } from "~/lib/member-only.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { EventsInputError, listEvents } from "~/lib/events/list.server";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
@@ -20,7 +20,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const limitParam = params.get("limit");
   try {
     return Response.json(
-      await runAsMemberOnly(() =>
+      await runWithoutElevatedRoles(() =>
         listEvents({
           viewer: { userId: caller.user.id },
           after,

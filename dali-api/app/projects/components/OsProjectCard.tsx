@@ -14,6 +14,7 @@ export type OsProjectCardProject = {
   status: ProjectStatus;
   firstTermCode: string | null;
   imageUrl: string | null;
+  thumbUrl?: string | null;
   partners: { name: string; logoUrl: string | null }[];
   showcaseStatus: ShowcaseStatusValue | null;
 };
@@ -60,10 +61,12 @@ export function PublicPill({ status }: { status: ShowcaseStatusValue | null }) {
 export function OsProjectCard({
   project,
   fill = false,
+  lazy = false,
 }: {
   project: OsProjectCardProject;
   /** Stretch to the parent's height, the cover absorbing the flex. */
   fill?: boolean;
+  lazy?: boolean;
 }) {
   const [first, ...restPartners] = project.partners;
   const coverSize = fill ? "h-full min-h-24 w-full" : "h-[183px] w-full";
@@ -80,6 +83,8 @@ export function OsProjectCard({
         <ProjectCoverImage
           name={project.name}
           imageUrl={project.imageUrl}
+          thumbUrl={project.thumbUrl}
+          lazy={lazy}
           className={`${coverSize} object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]`}
           placeholderClassName={`${coverSize} transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]`}
         />
@@ -106,6 +111,8 @@ export function OsProjectCard({
                 <img
                   src={first.logoUrl}
                   alt=""
+                  loading={lazy ? "lazy" : undefined}
+                  decoding="async"
                   className="h-5 w-5 flex-shrink-0 rounded-full object-contain"
                 />
               ) : (

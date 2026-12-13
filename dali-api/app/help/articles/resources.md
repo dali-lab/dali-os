@@ -1,6 +1,7 @@
 ---
 title: Resources
 summary: Find your domain's hub, read or edit it, and change its title and cover.
+audience: [alumni]
 flag: resources
 paths: [/resources, /resources/:pageId]
 keywords: [resources, hub, domain, guides, publish, draft, cover]

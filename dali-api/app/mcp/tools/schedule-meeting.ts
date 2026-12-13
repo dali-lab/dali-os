@@ -4,7 +4,7 @@
 // api.scheduled-meetings.ts POST. Requires the `mcp:write` scope.
 
 import { createScheduledMeeting, type ScheduledMeetingScope } from "~/calendar/lib/scheduled-meeting.server";
-import { isCore, canViewForms, isLabMember } from "~/lib/roles";
+import { isCore, canViewForms, isCurrentMember } from "~/lib/roles";
 import { isCoreGroup } from "~/lib/groups.server";
 import { notebookChoiceSchema } from "~/calendar/lib/notebook-choice";
 import { assertMeetingRoomsFree } from "~/rooms/lib/rooms.server";
@@ -202,7 +202,7 @@ export async function runScheduleMeeting(
     if (!input.startTime) throw new ScheduleMeetingError("roomIds requires startTime");
     const selectedAt = new Date(input.startTime);
     if (Number.isNaN(selectedAt.getTime())) throw new ScheduleMeetingError("startTime is not a valid time");
-    if (!(await isLabMember(user.id))) throw new ScheduleMeetingError("Only current lab members can book rooms");
+    if (!(await isCurrentMember(user.id))) throw new ScheduleMeetingError("Only current lab members can book rooms");
     const free = await assertMeetingRoomsFree({
       roomIds,
       selectedAt,

@@ -45,7 +45,7 @@ const { prismaMock, projectRow } = vi.hoisted(() => {
 });
 
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
   getUserRoles: vi.fn(),
@@ -72,7 +72,7 @@ vi.mock("~/lib/core-members.server", () => ({
 }));
 vi.mock("~/projects/lib/project-calendar.server", () => ({ buildProjectCalendar: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import * as roles from "~/lib/roles";
 import { recordRouteVisit } from "~/lib/user-pages.server";
@@ -92,7 +92,7 @@ beforeEach(() => {
     ok: true,
     user: { sub: "u1", firstName: "Ada", lastName: "Lovelace", email: "ada@example.edu" },
   } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(roles.getUserRoles).mockResolvedValue(memberRoles);
   vi.mocked(roles.isProjectMember).mockResolvedValue(false);
   vi.mocked(roles.canManageStaffing).mockResolvedValue(false);
@@ -111,7 +111,7 @@ describe("loadProjectDetail", () => {
 
   it("returns the portal redirect for a non-member", async () => {
     const portal = new Response(null, { status: 302 });
-    vi.mocked(redirectNonMemberToPortal).mockResolvedValue(portal as never);
+    vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(portal as never);
     expect(await load()).toBe(portal);
   });
 

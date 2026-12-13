@@ -26,7 +26,7 @@ beforeEach(() => {
 
 describe("settings.security loader", () => {
   it("lists the signed-in user's contact email options", async () => {
-    const contactEmail = { options: [{ address: "a@b.co", proven: true, current: true }], preselected: "a@b.co" };
+    const contactEmail = { options: [{ address: "a@b.co", proven: true, current: true }], preselected: "a@b.co", pending: null };
     vi.mocked(listContactEmailOptions).mockResolvedValue(contactEmail);
     expect(await loader({ request: request() } as never)).toEqual({ contactEmail });
     expect(listContactEmailOptions).toHaveBeenCalledWith("u1");
@@ -34,7 +34,7 @@ describe("settings.security loader", () => {
 
   it("returns no options when signed out", async () => {
     mockAuth.mockResolvedValue({ ok: false } as never);
-    expect(await loader({ request: request() } as never)).toEqual({ contactEmail: { options: [], preselected: null } });
+    expect(await loader({ request: request() } as never)).toEqual({ contactEmail: { options: [], preselected: null, pending: null } });
     expect(listContactEmailOptions).not.toHaveBeenCalled();
   });
 });

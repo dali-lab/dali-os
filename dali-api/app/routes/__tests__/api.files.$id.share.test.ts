@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_req: Request, res: Response) => res,
@@ -28,7 +28,7 @@ vi.mock("~/lib/file-share-access.server", async () => {
   };
 });
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { loadShareOptions } from "~/lib/share-params.server";
 import { listFileShares } from "~/lib/file-sharing.server";
 import { SharePrincipalError } from "~/lib/page-sharing.server";
@@ -61,7 +61,7 @@ function run(intent: string, fields: Record<string, string> = {}, method = "POST
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "me" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "me" } } } as never);
   vi.mocked(requireFileShareManager).mockResolvedValue(CONTEXT as never);
   vi.mocked(listFileShares).mockResolvedValue([{ id: "s1" }] as never);
 });
@@ -72,7 +72,7 @@ describe("POST /api/files/:id/share", () => {
   });
 
   it("passes through the session gate's response", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: Response.json({ error: "Unauthorized" }, { status: 401 }),
     } as never);

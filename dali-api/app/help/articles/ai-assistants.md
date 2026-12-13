@@ -1,6 +1,7 @@
 ---
 title: Connect an AI assistant
 summary: Connect Claude Code, Claude Desktop, Codex or another AI assistant to DALI OS, choose what it may do, and revoke access later.
+audience: [alumni]
 paths: [/settings/connections]
 keywords: [mcp, claude code, claude desktop, codex, ai assistant, connect, authorize, oauth, connected apps, revoke, scopes, read, write, email, gmail, labels, drafts]
 questions: ["How do I connect Claude to DALI OS?","What can a connected AI assistant do?","How do I revoke an assistant's access?"]

@@ -1,6 +1,6 @@
 import { data, useLoaderData } from "react-router";
 import type { Route } from "./+types/community";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { resolveUserTimeZone } from "~/lib/timezone";
@@ -21,7 +21,7 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const [community, me] = await Promise.all([
@@ -34,7 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const { viewer } = community;
   return {
     ...community,
-    events: viewer.isAlumni ? community.events : community.events.filter((e) => e.source !== "dali"),
+    events: viewer.isAlum ? community.events : community.events.filter((e) => e.source !== "dali"),
     tz: resolveUserTimeZone(me),
     openTo: { coffeeChats: me?.openToCoffeeChats ?? false, resumeReviews: me?.openToResumeReviews ?? false },
   };

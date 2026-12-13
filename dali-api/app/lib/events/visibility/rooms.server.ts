@@ -10,7 +10,7 @@ export const ROOMS_VISIBILITY = {
   "rooms-booking": async (event, viewer, request) => {
     const roles = await getUserRoles(viewer.userId, request);
     if (roles.isCore) return true;
-    if (!roles.isLabMemberOrAlum) return false;
+    if (!roles.isLabMember) return false;
     const booking = await prisma.roomBooking.findUnique({
       where: { id: event.entityId },
       select: { source: true, userId: true },

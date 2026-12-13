@@ -15,7 +15,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
@@ -58,7 +58,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
@@ -116,8 +116,8 @@ beforeEach(() => {
   vi.mocked(offeringSpaceState).mockResolvedValue({ archived: false, pastReader: false, instructor: false });
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(true);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(isLabMember).mockResolvedValue(true);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(getPageAccess).mockResolvedValue(view as never);
   vi.mocked(getPageAccessBulk).mockImplementation(async (_u, pages) => new Map(pages.map((p) => [p.id, view as never])));
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);

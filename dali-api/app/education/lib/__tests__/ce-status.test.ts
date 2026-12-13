@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { automaticOutcome, ceStandingLine, ceState, isCeComplete } from "~/education/lib/ce-status";
+import { automaticOutcome, ceStandingLine, ceState, isCeComplete, isCeExempt } from "~/education/lib/ce-status";
 
 describe("ceState", () => {
   const base = { hasCredit: false, reflected: false, completion: null };
@@ -56,5 +56,16 @@ describe("automaticOutcome", () => {
     expect(automaticOutcome(true, true)).toBe("Automatic would be complete.");
     expect(automaticOutcome(true, false)).toBe("Automatic would be not complete (no reflection yet).");
     expect(automaticOutcome(false, true)).toBe("Automatic would be not complete (no credit yet).");
+  });
+});
+
+describe("isCeExempt", () => {
+  it("exempts staff and alumni", () => {
+    expect(isCeExempt({ isStaff: true, isAlum: false })).toBe(true);
+    expect(isCeExempt({ isStaff: false, isAlum: true })).toBe(true);
+  });
+
+  it("holds everyone else to CE", () => {
+    expect(isCeExempt({ isStaff: false, isAlum: false })).toBe(false);
   });
 });

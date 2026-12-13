@@ -37,9 +37,14 @@ In the editor:
 
 - Click **Add module** to add a module. Drag from one module's right dot onto another to make a prerequisite. Click a connection and press Delete to remove it.
 - Click a module to edit its details, pages, slides, lab and quiz.
+- On a module's **Slides** tab, click **Add slides** to start from scratch, upload a PDF or images (each page or image becomes a slide), or paste a Google Slides link. The deck has to be shared so anyone with the link can view. Slides are copied into DALI, so they still show if the original moves or is unshared.
 - Changes save as a draft. Learners see them only after you click **Publish**. If something needs fixing first, Publish stays disabled and the issues are listed.
 - **Preview** shows the draft as a learner would see it, with every module open.
 - **Discard** drops unpublished changes. **Delete journey** removes it for learners along with their progress.
+
+## Duplicate a journey
+
+Core, domain leads and instructors can copy a journey to make their own version, for example to adapt last term's course journey. Click **Duplicate** on the journey's page or in its editor. You get a new unpublished draft titled "[name] (copy)" that you own, with the same modules, lessons, labs and quizzes. If you edit the original, the copy has your latest draft. Otherwise it has the published version. The original, its learners and their progress stay as they are, and the copy isn't linked to any course.
 
 ## Share editing
 

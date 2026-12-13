@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: { partnerOrg: { findUnique: vi.fn() } },
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({
   redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })),
 }));
@@ -15,7 +15,7 @@ vi.mock("../../lib/invites.server", () => ({ listPendingInvites: vi.fn() }));
 vi.mock("../../lib/org-actions.server", () => ({ runPartnerOrgAction: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { runPartnerOrgAction } from "../../lib/org-actions.server";
 import { loadPartnerOrgDetail } from "../../lib/org-detail.server";
@@ -31,13 +31,13 @@ function formRequest(fields: Record<string, string>) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(true);
 });
 
 describe("partner org loader gate", () => {
   it("sends a non-member to the portal", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     const res = (await loadPartnerOrgDetail(new Request("http://localhost/x"), "org1")) as Response;
     expect(res.headers.get("Location")).toBe("/portal");
   });

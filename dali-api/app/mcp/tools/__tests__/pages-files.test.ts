@@ -18,7 +18,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn(), isLabMemberOrAlum: vi.fn() };
+  return { ...real, isCore: vi.fn(), isProjectMember: vi.fn(), isLabMember: vi.fn() };
 });
 vi.mock("~/collab/read", () => ({
   readDocAsBlocks: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock("~/lib/collabAuth.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
 import { readDocAsBlocks } from "~/collab/read";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { replaceCollabDocContent } from "~/collab/write";
@@ -413,7 +413,7 @@ describe("pages + files tools", () => {
     it("refuses a member who is not an instructor on the offering", async () => {
       vi.mocked(isCore).mockResolvedValue(false);
       instructorLookup().mockResolvedValue(null);
-      vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(true);
       mockPrisma.page.findUnique.mockResolvedValue(materialPage);
       await expect(loadEditablePage("u1", "mat1")).rejects.toMatchObject({ status: 403 });
     });

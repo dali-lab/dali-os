@@ -27,14 +27,14 @@ import type { UserRoles } from "~/lib/roles";
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 
 const MEMBER: UserRoles = {
-  isLabMemberOrAlum: true,
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: true,
   canViewStaffing: false,

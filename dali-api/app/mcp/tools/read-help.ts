@@ -2,7 +2,7 @@ import { getUserRoles } from "~/lib/roles";
 import { findHelpArticle, visibleHelpArticles } from "~/help/library.server";
 import { findDocPage } from "~/docs/library";
 import { docHref } from "~/docs/model";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import { McpNotFoundError } from "../errors";
 import type { McpCtx } from "../registry";
 
@@ -29,7 +29,7 @@ export async function runReadHelp(ctx: Pick<McpCtx, "user" | "request">, args: {
     return { articles: articles.map((a) => ({ slug: a.slug, title: a.title, summary: a.summary })) };
   }
   if (args.slug.startsWith(DOCS_PREFIX)) {
-    const page = DEVELOPER_ACCESS.allow(viewer.roles) ? findDocPage(args.slug.slice(DOCS_PREFIX.length)) : null;
+    const page = DEVELOPER_DOCS_ACCESS.allow(viewer.roles) ? findDocPage(args.slug.slice(DOCS_PREFIX.length)) : null;
     if (!page) throw new McpNotFoundError(`No docs page "${args.slug}".`);
     return { slug: args.slug, title: page.title, url: docHref(page.slug), body: page.body };
   }

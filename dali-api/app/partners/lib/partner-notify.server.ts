@@ -14,10 +14,26 @@ import { notify, type NotifyResult } from "~/lib/notify.server";
 import { getCoreAccessTermIds, getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { EventType } from "~/lib/notification-events";
 
-/** Every active Core member's userId (env admins, AdminMembership, and the active cycle's CoreAssignment rows for non-alumni), deduped. */
+/**
+ * Who partner events reach: the active cycle's Core members holding a partner
+ * lead title. When nobody holds one, every active Core member (env admins,
+ * AdminMembership, and the active cycle's CoreAssignment rows for non-alumni),
+ * deduped — a missing title must not silently drop partner inquiries.
+ */
 export async function partnerNotifyRecipients(): Promise<string[]> {
-  const envIds = getAdminUserIdsFromEnv();
   const cycleTermIds = await getCoreAccessTermIds();
+  if (cycleTermIds.length > 0) {
+    const partnerLeads = await prisma.coreAssignment.findMany({
+      where: {
+        termId: { in: cycleTermIds },
+        user: { membershipStatus: { not: "Alumni" } },
+        leadTitle: { contains: "partner", mode: "insensitive" },
+      },
+      select: { userId: true },
+    });
+    if (partnerLeads.length > 0) return [...new Set(partnerLeads.map((a) => a.userId))];
+  }
+  const envIds = getAdminUserIdsFromEnv();
   const [admins, coreAssignments] = await Promise.all([
     prisma.adminMembership.findMany({ select: { userId: true } }),
     cycleTermIds.length > 0

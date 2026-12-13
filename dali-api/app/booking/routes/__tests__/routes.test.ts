@@ -115,7 +115,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   _resetForTests();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "host1" } });
-  h.getUserRoles.mockResolvedValue({ isLabMemberOrAlum: true });
+  h.getUserRoles.mockResolvedValue({ isLabMember: true });
   h.isFeatureEnabled.mockResolvedValue(true);
   h.user.findUnique.mockResolvedValue({ firstName: "Grace", lastName: "Hopper", email: "grace@example.edu", daliEmail: null, dartmouthEmail: null });
   h.resolveLink.mockResolvedValue({ found: true, link: linkRow(), renamedFrom: null });

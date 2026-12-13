@@ -6,7 +6,9 @@ import { createRoutesStub } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import type { SetupFormOptions } from "~/lib/infra/setup/types";
 import { SetupDialog } from "../SetupDialog";
-import { buttonByText, fieldByLabel, makeRun, settle, typeInto } from "./helpers";
+import { buttonByText, fieldByLabel, makeRun, typeInto } from "./helpers";
+
+const settle = (ms = 0) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,6 +71,7 @@ const submit = () => document.body.querySelector<HTMLButtonElement>("button[type
 const text = () => document.body.textContent ?? "";
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   formOptions = baseOptions;
   posted = [];
   checkReply = (b) => ({ ...(b.token ? { token: { ok: true, orgSlug: b.orgSlug } } : {}), ...(b.appName ? { name: { ok: true, appName: b.appName } } : {}) });
@@ -82,6 +85,7 @@ afterEach(() => {
   container.remove();
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("SetupDialog", () => {

@@ -1,4 +1,5 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
+import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
   Form,
   Link,
@@ -12,7 +13,7 @@ import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.partners.directory";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { createPartnerOrg } from "../lib/partner-org-records.server";
@@ -63,7 +64,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   return { rows: await listPartnerDirectoryRows() };
@@ -380,9 +381,7 @@ export default function PartnersDirectory() {
 
       <div className={cn(os.panel, "overflow-hidden pt-2")}>
         {filtered.length === 0 ? (
-          <EmptyPanel>
-            {hasNarrowing ? "No records match this search." : "No partners yet."}
-          </EmptyPanel>
+          <PartnerDirectoryEmpty filtered={hasNarrowing} />
         ) : (
           <DirectoryTable
             rows={filtered}
@@ -394,8 +393,4 @@ export default function PartnersDirectory() {
       </div>
     </div>
   );
-}
-
-function EmptyPanel({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>;
 }

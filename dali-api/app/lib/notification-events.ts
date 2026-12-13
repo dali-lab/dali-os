@@ -30,7 +30,6 @@ export type EventDef = {
     | "Education"
     | "Mentorship"
     | "Announcements"
-    | "Release notes"
     | "Forms"
     | "Onboarding"
     | "Partners"
@@ -564,13 +563,6 @@ export const EVENT_TYPES = {
     description: "New listserv submissions to review, and updates on the ones you submitted.",
     coreOnly: true,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
-  },
-  "release.published": {
-    kind: "General",
-    area: "Release notes",
-    label: "Highlighted release notes",
-    description: "New features that Core marks as highlights.",
-    defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "member.onboarding": {
     kind: "SystemAnnouncement",

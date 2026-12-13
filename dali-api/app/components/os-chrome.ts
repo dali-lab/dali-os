@@ -31,9 +31,7 @@ export function useOsChrome() {
     panel: "rounded-os-card bg-os-card",
     /** A hand-rolled popover: the dress the floating primitives wear. */
     popover: OS_SURFACE_CLASS,
-    /** The page's own title: bold in the sidebar's own face (Mulish, the shell
-     *  body font), not the heading font. */
-    pageTitle: "text-2xl font-bold text-foreground",
+    pageTitle: "font-os text-2xl font-bold text-foreground",
     /** A page section that is not itself a card. Drawn as a title on the page
      *  ground with its content on a surface below it (`.pd-section`), rather
      *  than boxing the whole thing — so a section that holds a card no longer

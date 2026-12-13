@@ -10,14 +10,16 @@ import { cn } from "~/lib/cn";
 import { parseJson } from "~/lib/validate";
 import { NoEditAccess } from "~/journeys/components/NoEditAccess";
 import { EditorGraph, parseEdgeId } from "~/journeys/components/graph/EditorGraph";
-import { EditorModuleList, type ModuleEditorTab } from "~/journeys/components/editor/EditorModuleList";
+import { EditorModuleList } from "~/journeys/components/editor/EditorModuleList";
 import { JourneyOverviewPanel } from "~/journeys/components/editor/JourneyOverviewPanel";
 import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPanel";
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
 import { journeyContentSchema, parseJourneyContent } from "~/journeys/lib/content-schema";
 import {
+  canDuplicateIn,
   deleteJourney,
   discardDraft,
+  duplicateJourney,
   findDomain,
   loadEditorJourney,
   publishJourney,
@@ -29,14 +31,15 @@ import {
 import { journeyTitle, sameContent } from "~/journeys/lib/journey";
 import { addDependency, createModule, removeDependency, updateModule } from "~/journeys/lib/journey-edit";
 import { validateJourney } from "~/journeys/lib/journey-validation";
-import { domainPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
+import { domainPath, editPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
+import { DuplicateJourneyButton } from "~/journeys/components/DuplicateJourneyButton";
 import { AccessButton } from "~/journeys/components/AccessDialog";
 import { BackLink } from "~/journeys/components/BackLink";
 import type { Journey } from "~/journeys/lib/types";
 
 export const meta: Route.MetaFunction = () => [{ title: "Edit journey · DALI OS" }];
 
-export const handle = { fitViewport: true, hideBreadcrumbs: true };
+export const handle = { hideBreadcrumbs: true };
 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const viewer = await requireJourneyViewer(request);
@@ -44,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!domain) throw redirect(JOURNEYS_HOME);
   const editor = await loadEditorJourney(viewer, domain.id, params.journeyId);
   if (!editor) throw redirect(domainPath(toDomain(domain).slug));
-  return { domain: toDomain(domain), editor };
+  return { domain: toDomain(domain), editor, canDuplicate: await canDuplicateIn(viewer, domain.id) };
 }
 
 // Journey JSON carries whole lesson documents, so it outgrows the 1 MB default.
@@ -56,6 +59,7 @@ const bodySchema = z.discriminatedUnion("intent", [
   z.object({ intent: z.literal("unpublish") }),
   z.object({ intent: z.literal("discard") }),
   z.object({ intent: z.literal("delete") }),
+  z.object({ intent: z.literal("duplicate") }),
 ]);
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -78,9 +82,12 @@ export async function action({ request, params }: Route.ActionArgs) {
         return discardDraft(viewer, params.journeyId, request);
       case "delete":
         return deleteJourney(viewer, params.journeyId, request);
+      case "duplicate":
+        return duplicateJourney(viewer, params.journeyId, request);
     }
   })();
   if (!result.ok) return data(result, { status: result.status });
+  if (body.intent === "duplicate" && "id" in result) throw redirect(editPath(params.domain, String(result.id)));
   if (body.intent === "delete" || ("deleted" in result && result.deleted)) {
     throw redirect(domainPath(params.domain));
   }
@@ -100,7 +107,7 @@ export function shouldRevalidate({
 }
 
 export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps) {
-  const { domain, editor } = loaderData;
+  const { domain, editor, canDuplicate } = loaderData;
   // Bumped after a discard so the working copy restarts from the server's draft.
   const [generation, setGeneration] = useState(0);
   if (!editor.role) {
@@ -110,11 +117,12 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
         owners={editor.owners}
         backHref={domainPath(domain.slug)}
         viewHref={editor.isPublished ? journeyPath(domain.slug, editor.id) : undefined}
+        duplicate={canDuplicate ? <DuplicateJourneyButton domainSlug={domain.slug} journeyId={editor.id} /> : undefined}
       />
     );
   }
   if (editor.published) {
-    return <PublishedLockScreen domain={domain} journey={editor.published} />;
+    return <PublishedLockScreen domain={domain} journey={editor.published} canDuplicate={canDuplicate} />;
   }
   return (
     <JourneyEditor
@@ -125,12 +133,21 @@ export default function JourneyEditorRoute({ loaderData }: Route.ComponentProps)
       published={editor.published}
       version={editor.version}
       isOwner={editor.role === "owner"}
+      canDuplicate={canDuplicate}
     />
   );
 }
 
 /** A live journey can't be edited: unpublishing pins started learners to the current version and unlocks the draft. */
-function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name: string }; journey: Journey }) {
+function PublishedLockScreen({
+  domain,
+  journey,
+  canDuplicate,
+}: {
+  domain: { slug: string; name: string };
+  journey: Journey;
+  canDuplicate: boolean;
+}) {
   const dialog = useDialog();
   const lifecycle = useFetcher<{ ok: boolean; error?: string }>();
   const busy = lifecycle.state !== "idle";
@@ -146,7 +163,7 @@ function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
         <h1 className="mt-2 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h1>
@@ -170,6 +187,7 @@ function PublishedLockScreen({ domain, journey }: { domain: { slug: string; name
             View live
           </Link>
           <AccessButton journeyId={journey.id} variant="button" />
+          {canDuplicate && <DuplicateJourneyButton domainSlug={domain.slug} journeyId={journey.id} />}
         </div>
       </div>
     </div>
@@ -214,6 +232,7 @@ function JourneyEditor({
   published,
   version,
   isOwner,
+  canDuplicate,
   onDiscarded,
 }: {
   domain: { slug: string; name: string };
@@ -221,6 +240,7 @@ function JourneyEditor({
   published: Journey | null;
   version: string;
   isOwner: boolean;
+  canDuplicate: boolean;
   onDiscarded: () => void;
 }) {
   const dialog = useDialog();
@@ -229,7 +249,6 @@ function JourneyEditor({
   const { draft, edit, state, error, publish, retry, publishing, published: publishCount } = useDraftAutosave(initialDraft, version);
   const lifecycle = useFetcher<{ ok: boolean; intent?: string; error?: string }>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [panelTab, setPanelTab] = useState<{ tab: ModuleEditorTab; n: number }>({ tab: "details", n: 0 });
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [justPublished, setJustPublished] = useState(false);
   const [params, setParams] = useSearchParams();
@@ -305,7 +324,7 @@ function JourneyEditor({
   }, [lifecycle.state, lifecycle.data, onDiscarded]);
 
   return (
-    <div className="flex min-h-[760px] flex-1 flex-col gap-4 md:min-h-0">
+    <div className="flex flex-col gap-4">
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
@@ -316,6 +335,14 @@ function JourneyEditor({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <AccessButton journeyId={draft.id} variant="button" />
+          {canDuplicate && (
+            <DuplicateJourneyButton
+              domainSlug={domain.slug}
+              journeyId={draft.id}
+              disabled={state !== "saved"}
+              title={state === "saved" ? undefined : "Wait for your changes to save"}
+            />
+          )}
           {state === "conflict" && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload
@@ -359,33 +386,25 @@ function JourneyEditor({
         </div>
       </header>
 
-      <div className={cn("flex min-h-0 flex-1 flex-col gap-4", layout === "list" && "md:flex-row")}>
-        <div
-          className={cn(
-            "relative",
-            layout === "list"
-              ? "flex min-h-[320px] flex-1 flex-col md:min-h-0 md:basis-1/2"
-              : "h-[300px] shrink-0 overflow-hidden rounded-os-card bg-os-well",
-          )}
-        >
+      <div className="flex flex-col gap-4">
+        <div className={cn("relative h-[60vh] min-h-[360px] shrink-0 overflow-hidden rounded-os-card bg-os-well", layout === "list" && "flex flex-col")}>
           {layout === "list" ? (
             <>
-              <div className="flex shrink-0 items-center justify-between gap-2 pb-3">
+              <div className="flex shrink-0 items-center justify-between gap-2 px-4 pt-4">
                 <button type="button" onClick={handleAddModule} className={buttonClasses("secondary", "sm")}>
                   <Plus className="h-3.5 w-3.5" aria-hidden />
                   {selected ? "Add module after this" : "Add module"}
                 </button>
                 <LayoutSwitch layout={layout} onChange={setLayout} />
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-3">
                 <EditorModuleList
                   journey={draft}
                   selectedId={selectedId}
                   issueCounts={issueCounts}
-                  onSelect={(id, tab = "details") => {
+                  onSelect={(id) => {
                     setSelectedEdgeId(null);
                     setSelectedId(id);
-                    setPanelTab((prev) => ({ tab, n: prev.n + 1 }));
                   }}
                 />
               </div>
@@ -427,15 +446,11 @@ function JourneyEditor({
 
         <aside
           aria-label={selected ? "Module editor" : "Journey settings"}
-          className={cn(
-            "flex min-h-[520px] flex-1 flex-col overflow-hidden rounded-os-card bg-os-card md:min-h-0",
-            layout === "list" && "md:basis-1/2",
-          )}
+          className="flex flex-col rounded-os-card bg-os-card"
         >
           {selected ? (
             <ModuleEditorPanel
-              key={`${selected.id}:${panelTab.n}`}
-              initialTab={panelTab.tab}
+              key={selected.id}
               journey={draft}
               module={selected}
               issues={issues.filter((i) => i.moduleId === selected.id)}

@@ -1,10 +1,10 @@
 import type { Route } from "./+types/api.drive.space";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { loadSpaceFacts } from "~/drive/lib/space-data.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const params = new URL(request.url).searchParams;
   const kind = params.get("kind");

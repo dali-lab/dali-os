@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.drive.home-search";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { searchHome } from "~/drive/lib/home-data.server";
 import { MODIFIED_DAYS, NO_HOME_FILTERS } from "~/drive/lib/space-ui";
 
@@ -7,7 +7,7 @@ const MIN_QUERY = 2;
 const TYPES = new Set(["all", "doc", "whiteboard", "slides", "file", "form", "folder"]);
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const params = new URL(request.url).searchParams;
   const q = (params.get("q") ?? "").trim();

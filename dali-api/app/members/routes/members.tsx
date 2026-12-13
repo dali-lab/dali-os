@@ -10,7 +10,7 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/members";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
@@ -35,6 +35,7 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import {
@@ -81,7 +82,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const url = new URL(request.url);
@@ -235,7 +236,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) {
     return { error: "You don't have permission to add members." };
@@ -426,13 +427,15 @@ export default function MembersList() {
       </div>
 
       {filtered.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {status === "alumni"
-            ? rows.length === 0
-              ? "No alumni yet."
-              : "No alumni match."
-            : "No members match."}
-        </div>
+        status === "alumni" && rows.length === 0 ? (
+          <EmptyState art="grad-cap" title="No alumni yet">
+            Members who finish their time at DALI show up here.
+          </EmptyState>
+        ) : (
+          <EmptyState art="search" title={status === "alumni" ? "No alumni match" : "No members match"}>
+            {status === "alumni" ? "Alumni that match the search show up here." : "Members that match the search show up here."}
+          </EmptyState>
+        )
       ) : (
         <MembersTable
           rows={filtered}

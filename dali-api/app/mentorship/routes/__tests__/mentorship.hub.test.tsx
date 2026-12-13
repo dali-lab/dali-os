@@ -99,4 +99,12 @@ describe("mentorship hub notes link", () => {
 
     expect(notesLink()).toBeNull();
   });
+
+  it("pictures a mentor with no mentees this term", async () => {
+    mount({ isCore: false, phase: "in-term", termId: "t1", behindCount: 0 });
+    await act(async () => {});
+
+    expect(container.querySelector('[data-empty-state-art="pairs"]')).not.toBeNull();
+    expect(container.textContent).toContain("No mentees this term");
+  });
 });

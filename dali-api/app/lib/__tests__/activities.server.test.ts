@@ -192,12 +192,33 @@ describe("resolveActivityRoster", () => {
       prismaMock.instructorAssignment.findMany.mockResolvedValue([{ userId: "i1" }]);
       prismaMock.cycleInterviewer.findMany.mockResolvedValue([{ userId: "v1" }]);
       prismaMock.user.findMany.mockResolvedValueOnce([{ id: "al1" }]);
-      expect(await idsFor(["isInstructor", "isInterviewer", "isAlumni"])).toEqual(["al1", "i1", "v1"]);
+      expect(await idsFor(["isInstructor", "isInterviewer", "hasAlumniView"])).toEqual(["al1", "i1", "v1"]);
       expect(prismaMock.user.findMany.mock.calls[0][0]).toEqual({
         where: { membershipStatus: "Alumni" },
         select: { id: true },
       });
+    });
+
+    it("instructor and interviewer targets skip the admin and core reads", async () => {
+      prismaMock.instructorAssignment.findMany.mockResolvedValue([{ userId: "i1" }]);
+      prismaMock.cycleInterviewer.findMany.mockResolvedValue([{ userId: "v1" }]);
+      expect(await idsFor(["isInstructor", "isInterviewer"])).toEqual(["i1", "v1"]);
       expect(prismaMock.adminMembership.findMany).not.toHaveBeenCalled();
+      expect(getCoreAccessTermIds).not.toHaveBeenCalled();
+    });
+
+    it("the alumni view leaves out alumni who are Core or Admin, as getUserRoles does", async () => {
+      adminEnv.mockReturnValue(["envAlum"]);
+      getCoreAccessTermIds.mockResolvedValue(["t1"]);
+      prismaMock.adminMembership.findMany.mockResolvedValue([{ userId: "adminAlum", isStaff: false }]);
+      prismaMock.coreAssignment.findMany.mockResolvedValue([{ userId: "coreAlum" }]);
+      prismaMock.user.findMany.mockResolvedValueOnce([
+        { id: "al1" },
+        { id: "adminAlum" },
+        { id: "coreAlum" },
+        { id: "envAlum" },
+      ]);
+      expect(await idsFor(["hasAlumniView"])).toEqual(["al1"]);
     });
 
     it("ignores unknown role keys", async () => {
@@ -495,8 +516,8 @@ describe("admin CRUD", () => {
 
     it("drops unknown audience roles and clamps team size", async () => {
       prismaMock.activity.findUnique.mockResolvedValue({ id: "a1", kind: "scavenger_hunt" });
-      await updateActivity("a1", { audienceRoles: ["isCore", "isBogus", "isAlumni"], teamSize: 99 }, "ada");
-      expect(prismaMock.activity.update.mock.calls[0][0].data).toEqual({ audienceRoles: ["isCore", "isAlumni"], teamSize: 12 });
+      await updateActivity("a1", { audienceRoles: ["isCore", "isBogus", "hasAlumniView"], teamSize: 99 }, "ada");
+      expect(prismaMock.activity.update.mock.calls[0][0].data).toEqual({ audienceRoles: ["isCore", "hasAlumniView"], teamSize: 12 });
       await updateActivity("a1", { teamSize: 0 }, "ada");
       expect(prismaMock.activity.update.mock.calls[1][0].data).toEqual({ teamSize: 2 });
     });

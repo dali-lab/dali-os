@@ -11,7 +11,7 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
-  return { ...real, getUserRoles: vi.fn(), isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() };
+  return { ...real, getUserRoles: vi.fn(), isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -29,7 +29,7 @@ vi.mock("~/drive/lib/drive-roots.server", () => ({ findRoot: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles, isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { getUserRoles, isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
@@ -86,9 +86,9 @@ beforeEach(() => {
     user: { sub: "u1", email: "u@test.com", type: "user" },
   } as any);
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as any);
   vi.mocked(isOfferingManager).mockResolvedValue(false);
   vi.mocked(getPageAccess).mockResolvedValue({
     canView: true,
@@ -164,13 +164,13 @@ describe("POST /api/drive/files — Lab scope", () => {
   });
 
   it("returns 403 when the caller is not a lab member", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(403);
   });
 
   it("returns 403 and registers nothing when the caller is an alum", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as any);
     const res = await action({ request: makeRequest(VALID_LAB_BODY) });
     expect((res as Response).status).toBe(403);
     expect(createFileWithVersion).not.toHaveBeenCalled();
@@ -356,9 +356,9 @@ describe("POST /api/drive/files — reserving a name before the bytes are sent",
   });
 
   it("applies the same access rules as a registration", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as any);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as any);
     expect(((await action({ request: makeRequest(RESERVE) })) as Response).status).toBe(403);
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as any);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as any);
     vi.mocked(getPageAccess).mockResolvedValue({ canView: true, canEdit: false, canComment: true } as any);
     expect(
       ((await action({ request: makeRequest({ ...RESERVE, folderPageId: "f1" }) })) as Response).status,

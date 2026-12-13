@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.propose-time";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { notify } from "~/lib/notify.server";
@@ -18,7 +18,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (await isNonMember(auth, request)) return forbidden(request);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
 
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));

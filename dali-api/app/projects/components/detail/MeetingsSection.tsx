@@ -4,6 +4,7 @@ import { MonthCalendarPanel } from "~/components/MonthCalendarPanel";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { type LoaderData } from "~/projects/components/detail/types";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export function MeetingsSection({
   meetings,
@@ -42,10 +43,12 @@ export function MeetingsSection({
     return (
       <div className="flex flex-col gap-4">
         {grid}
-        <section className="rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-          {calendar && !calendar.calendarEmail
-            ? "No meetings scheduled for this project. Set a calendar email in Details to tie this grid to the project's calendar identity."
-            : "No meetings scheduled for this project."}
+        <section className="rounded-lg border border-border bg-card">
+          <EmptyState art="week-slot" title="No meetings scheduled">
+            {calendar && !calendar.calendarEmail
+              ? "Set a calendar email in Details to tie this grid to the project's calendar identity."
+              : "Meetings for this project will show up here."}
+          </EmptyState>
         </section>
       </div>
     );

@@ -24,6 +24,19 @@ describe("isSafeLoginNext", () => {
     expect(isSafeLoginNext(null)).toBe(false);
     expect(isSafeLoginNext("")).toBe(false);
   });
+
+  it("rejects paths a browser reads as another host", () => {
+    expect(isSafeLoginNext("/\\evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\t/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\n/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\r/evil.com")).toBe(false);
+    expect(isSafeLoginNext("/\u0000/evil.com")).toBe(false);
+  });
+
+  it("keeps a backslash or encoded slash later in the path", () => {
+    expect(isSafeLoginNext("/docs/a\\b")).toBe(true);
+    expect(isSafeLoginNext("/search?q=%2F%2Fx")).toBe(true);
+  });
 });
 
 describe("pickSafeLoginNext", () => {

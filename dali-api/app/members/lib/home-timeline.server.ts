@@ -10,7 +10,7 @@ export const TIMELINE_EVENT_LIMIT = 3;
 const DALI_WINDOW_DAYS = 90;
 
 export async function loadHomeEvents(
-  viewer: { id: string; isAlumni: boolean },
+  viewer: { id: string; hasAlumniView: boolean },
   now: Date = new Date(),
 ): Promise<TimelineEvent[]> {
   const [rows, meetings, me] = await Promise.all([
@@ -18,7 +18,7 @@ export async function loadHomeEvents(
       where: {
         cancelledAt: null,
         endsAt: { gte: now },
-        ...(viewer.isAlumni ? {} : { audience: "alumni_and_students" }),
+        ...(viewer.hasAlumniView ? {} : { audience: "alumni_and_students" }),
       },
       orderBy: { startsAt: "asc" },
       take: TIMELINE_EVENT_LIMIT,

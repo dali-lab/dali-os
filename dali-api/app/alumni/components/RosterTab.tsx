@@ -5,7 +5,7 @@ import { PageRowControls } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { SortableTh } from "~/components/ui/SortableTh";
 import { Select } from "~/components/ui/floating";

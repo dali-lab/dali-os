@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { resetPresence, heartbeat, presenceCounts } from "~/alumni/lib/alumni-presence.server";
 import { SERVER_CAPACITY } from "~/components/alumni-game/servers";
 import { DEFAULT_AVATAR } from "~/components/alumni-game/pixel-avatar";
@@ -29,7 +29,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("REDIS_URL", "");
   resetPresence();
-  vi.mocked(requireMemberSession).mockResolvedValue({
+  vi.mocked(requireLabMemberSession).mockResolvedValue({
     ok: true,
     auth: { user: { sub: "u1", firstName: "Ada" } },
   } as never);
@@ -39,7 +39,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/alumni-game/presence", () => {
   it("rejects a caller without a member session", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);

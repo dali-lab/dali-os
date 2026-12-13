@@ -31,6 +31,7 @@ import {
   type ListSort,
 } from "../list/list-model";
 import type { ListViewProps } from "./props";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 const TH = "whitespace-nowrap px-3 py-2.5 text-left text-xs font-semibold text-os-muted first:pl-4 last:pr-4";
 const TD = "px-3 py-2.5 text-sm first:pl-4 last:pr-4";
@@ -161,6 +162,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
     [tasks, sprint.all, sprint.selected, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
+  const filtered = tasks.length > 0;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
   const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
 
@@ -212,8 +214,16 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
           <tbody>
             {rows.length === 0 && (
               <tr>
-                <td colSpan={columns.length + (canEdit ? 2 : 1)} className="px-4 py-8 text-center text-sm text-muted-foreground">
-                  {isOutreach ? "No alumni to show." : "No tasks to show."}
+                <td colSpan={columns.length + (canEdit ? 2 : 1)}>
+                  {filtered ? (
+                    <EmptyState art="search" title={isOutreach ? "No alumni match" : "No tasks match"}>
+                      Try different filters.
+                    </EmptyState>
+                  ) : (
+                    <EmptyState art="checkboxes" title={isOutreach ? "No alumni yet" : "No tasks yet"}>
+                      {isOutreach ? "Alumni will show up here." : "Tasks will show up here once they are added."}
+                    </EmptyState>
+                  )}
                 </td>
               </tr>
             )}

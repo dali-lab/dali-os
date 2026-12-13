@@ -15,6 +15,7 @@ import { prisma } from "~/lib/db.server";
 import type { Level } from "~/lib/level";
 import type { Question } from "~/types";
 import { interpretBidForm } from "./bid-form-interpreter";
+import { LEVEL_RANK } from "./level-rules";
 import { validateMapping, type ColumnMapping } from "./slot-roles";
 
 // Re-export under the legacy name for callers that still import `BidLevel`.
@@ -120,7 +121,6 @@ export async function validateBids(
   //      row instead of vanishing.
   //   4. else null — no domain anywhere; the bid produces no row (only when the
   //      member has zero eligibility AND the project declares zero domains).
-  const LEVEL_RANK: Record<BidLevel, number> = { P1: 1, P2: 2, P3: 3 };
   const memberDomainsByLevelDesc = [...levelByDomain.entries()].sort(
     (a, b) => LEVEL_RANK[b[1] as BidLevel] - LEVEL_RANK[a[1] as BidLevel],
   );

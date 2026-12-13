@@ -1,387 +1,277 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { useConfirmSubmit } from "~/components/ui/dialog";
-import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { FIELD_COL, WEEKDAYS, WEEKDAY_NAMES } from "./manage-ui";
-import { SessionMaterials } from "./SessionMaterials";
-import { Form } from "react-router";
-import { AddFormModal } from "~/education/components/AddFormModal";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { Button } from "~/components/ui/Button";
-import { ToggleChipGroup } from "~/components/ui/ToggleChip";
+import { IconButton } from "~/components/ui/IconButton";
+import { Segmented } from "~/components/ui/Segmented";
 import { isMultiSession } from "~/education/lib/offering-type";
 import { toDatetimeLocal } from "~/education/components/OfferingFields";
-import { DateField } from "~/components/ui/DateField";
+import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
-
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
-import { TextInput } from "~/components/ui/TextInput";
-import { TextArea } from "~/components/ui/TextArea";
+import { SessionMaterials } from "./SessionMaterials";
+import { SessionModules } from "./SessionModules";
+import { SessionCalendar, type CalendarSession } from "./SessionCalendar";
+import { SessionDialog, type SessionDialogState } from "./SessionDialog";
+import {
+  addDays,
+  formatMonthLabel,
+  formatWeekLabel,
+  initialFocusDay,
+  monthOf,
+  nextSessionDefaults,
+  shiftMonth,
+  splitLocal,
+  ymd,
+  type CalendarView,
+} from "./session-calendar";
+
+type Session = ManageOfferingLoaderData["offering"]["sessions"][number];
+
+const sessionLabel = (s: Session) => (s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`);
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
-  const { offering, materials, offeringFiles, assignments, attendanceMatrix } = data;
+  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms } = data;
   const tz = useUserTimeZone();
-  const confirmSubmit = useConfirmSubmit();
   const [, setSearchParams] = useSearchParams();
-  const [addSessionOpen, setAddSessionOpen] = useState(false);
-  const [generateOpen, setGenerateOpen] = useState(false);
+  const today = toDatetimeLocal(new Date()).slice(0, 10);
 
-  // Per-session rollups so the Sessions tab connects to the rest of the offering
-  // (attendance, materials, assignments) instead of being a bare date list.
-  const totalRosterStudents = attendanceMatrix.students.length;
-  const presentBySession = new Map<string, number>();
-  for (const s of attendanceMatrix.sessions) {
-    presentBySession.set(
-      s.id,
-      attendanceMatrix.students.filter((st) => st.marks[s.id] === "Present").length,
-    );
-  }
-  // Pages and uploaded files are one thing to an instructor ("the material for
-  // week 3"), and both carry a sessionId, so the session card treats them as
-  // one list and remembers which intent each needs on the way back.
-  const allMaterials: {
-    id: string;
-    title: string;
-    kind: "page" | "file";
-    sessionId: string | null;
-    href: string;
-  }[] = [];
-  for (const top of materials) {
-    // A folder holds material, it isn't material — only its children (and
-    // top-level pages, which are never folders when isFolder is false) attach
-    // to a session.
-    for (const m of [...(top.isFolder ? [] : [top]), ...top.children]) {
-      allMaterials.push({
-        id: m.id,
-        title: m.title,
-        kind: "page",
-        sessionId: m.sessionId,
-        href: `/documents/${m.id}`,
-      });
-    }
-  }
-  for (const f of offeringFiles) {
-    allMaterials.push({
-      id: f.id,
-      title: f.title,
-      kind: "file",
-      sessionId: f.sessionId,
-      href: f.href,
+  const calendarSessions = useMemo<CalendarSession[]>(
+    () =>
+      offering.sessions.map((s) => {
+        const start = splitLocal(toDatetimeLocal(s.datetime));
+        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt)) : null;
+        return {
+          id: s.id,
+          day: start.day,
+          start: start.time,
+          end: end && end.day === start.day ? end.time : null,
+          label: sessionLabel(s),
+          location: s.location,
+        };
+      }),
+    [offering.sessions],
+  );
+
+  const [view, setView] = useState<CalendarView>("month");
+  const [focusDay, setFocusDay] = useState(() => initialFocusDay(calendarSessions, today));
+  const [dialog, setDialog] = useState<SessionDialogState | null>(null);
+
+  const step = (dir: 1 | -1) => {
+    if (view === "week") return setFocusDay(addDays(focusDay, 7 * dir));
+    const next = shiftMonth(monthOf(focusDay), dir);
+    setFocusDay(ymd(next.year, next.month, 1));
+  };
+
+  const openNew = (day: string | null) => {
+    const d = nextSessionDefaults(calendarSessions, day, today);
+    setDialog({
+      kind: "new",
+      draft: {
+        date: d.date,
+        start: d.start,
+        end: d.end,
+        title: "",
+        location: d.location,
+        recordingUrl: "",
+        notes: "",
+        journeyModuleIds: [],
+      },
     });
-  }
-  const assignmentsBySession = new Map<string, { id: string; title: string }[]>();
-  for (const a of assignments) {
-    if (!a.sessionId) continue;
-    const list = assignmentsBySession.get(a.sessionId) ?? [];
-    list.push({ id: a.id, title: a.title });
-    assignmentsBySession.set(a.sessionId, list);
-  }
+  };
+
+  const openEdit = (id: string) => {
+    const s = offering.sessions.find((x) => x.id === id);
+    const local = calendarSessions.find((x) => x.id === id);
+    if (!s || !local) return;
+    setDialog({
+      kind: "edit",
+      sessionId: s.id,
+      label: sessionLabel(s),
+      deletable: !attendanceMatrix.students.some((st) => st.marks[s.id]),
+      draft: {
+        date: local.day,
+        start: local.start,
+        end: local.end ?? "",
+        title: s.title ?? "",
+        location: s.location ?? "",
+        recordingUrl: s.recordingUrl ?? "",
+        notes: s.notes ?? "",
+        journeyModuleIds: s.journeyModuleIds ?? [],
+      },
+    });
+  };
+
+  const connections = makeConnections(data);
+  const editingId = dialog?.kind === "edit" ? dialog.sessionId : null;
+  const editing = editingId ? offering.sessions.find((s) => s.id === editingId) : undefined;
 
   return (
-        // A term's worth of sessions is a long scroll of near-identical cards,
-        // so the list of titles stays on screen beside them as the way in.
-        // Both columns fill the page's scroll region and scroll inside it, so
-        // the nav stays put and the two always end on the same line.
-        <div className="flex min-h-0 flex-1 items-stretch gap-6">
-          {offering.sessions.length > 1 && (
-            <nav
-              aria-label="Sessions"
-              className="hidden w-56 shrink-0 flex-col gap-1 overflow-y-auto rounded-os-card bg-os-card p-2 lg:flex"
-            >
-              {offering.sessions.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => {
-                    document
-                      .getElementById(`session-${s.id}`)
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className="rounded-os-item px-3 py-2 text-left text-sm text-os-grey transition-colors hover:bg-os-well hover:text-foreground"
-                >
-                  <span className="block truncate font-medium text-foreground">
-                    {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
-                  </span>
-                  <span className="block truncate text-[13px]">
-                    {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                  </span>
-                </button>
-              ))}
-            </nav>
-          )}
-        <div className="flex min-w-0 flex-1 flex-col gap-4 lg:overflow-y-auto lg:pb-2 lg:pr-1">
-          {offering.sessions.length === 0 ? (
-            <p className="rounded-os-card bg-os-card px-6 py-5 text-sm italic text-os-grey">
-              No sessions yet.{" "}
-              {isMultiSession(offering.type)
-                ? `A ${offering.type.toLowerCase()} needs at least one session before it can publish.`
-                : "Add the workshop's session below."}
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-4">
-              {offering.sessions.map((s) => (
-                <li
-                  key={s.id}
-                  id={`session-${s.id}`}
-                  // Clear the sticky nav's own top offset when scrolled to.
-                  className="scroll-mt-4 rounded-os-card bg-os-card p-5"
-                >
-                  <div className="mb-5 flex items-start justify-between gap-4">
-                    <div className="min-w-0">
-                      <h3 className="font-heading text-[19px] font-semibold text-foreground">
-                        {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
-                      </h3>
-                      <p className="mt-0.5 text-sm text-os-grey">
-                        {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                      </p>
-                    </div>
-                    <Form
-                      method="post"
-                      onSubmit={confirmSubmit({
-                        title: "Delete this session?",
-                        description: "Attendance recorded for it is deleted with it.",
-                        confirmLabel: "Delete",
-                        tone: "destructive",
-                      })}
-                    >
-                      <input type="hidden" name="intent" value="delete-session" />
-                      <input type="hidden" name="sessionId" value={s.id} />
-                      <Button type="submit" variant="ghost" size="sm">
-                        Delete
-                      </Button>
-                    </Form>
-                  </div>
-                  {/* Topic leads on its own line: it's the session's name and
-                      the longest thing you type here, so sharing a row with
-                      three short fields left it a stub. */}
-                  <Form method="post" className="os-form flex flex-col gap-4">
-                    <input type="hidden" name="intent" value="update-session" />
-                    <input type="hidden" name="sessionId" value={s.id} />
-                    <label className={FIELD_COL}>
-                      <span className="os-field-label">Topic</span>
-                      <TextInput
-                        name="title"
-                        placeholder="e.g. Intro to Figma"
-                        defaultValue={s.title ?? ""}
-                      />
-                    </label>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      <label className={FIELD_COL}>
-                        <span className="os-field-label">Starts</span>
-                        <DateField
-                          mode="datetime-local"
-                          name="datetime"
-                          required
-                          defaultValue={toDatetimeLocal(s.datetime)}
-                          className="w-full"
-                          ariaLabel="Session start date and time"
-                        />
-                      </label>
-                      <label className={FIELD_COL}>
-                        <span className="os-field-label">Ends</span>
-                        <DateField
-                          mode="datetime-local"
-                          name="endsAt"
-                          defaultValue={s.endsAt ? toDatetimeLocal(s.endsAt) : ""}
-                          className="w-full"
-                          ariaLabel="Session end date and time"
-                        />
-                      </label>
-                      <label className={FIELD_COL}>
-                        <span className="os-field-label">Location</span>
-                        <TextInput
-                          name="location"
-                          defaultValue={s.location ?? ""}
-                        />
-                      </label>
-                      <label className={FIELD_COL}>
-                        <span className="os-field-label">Recording URL</span>
-                        <TextInput
-                          type="url"
-                          name="recordingUrl"
-                          defaultValue={s.recordingUrl ?? ""}
-                        />
-                      </label>
-                    </div>
-                    <label className={FIELD_COL}>
-                      <span className="os-field-label">Notes for students</span>
-                      <TextArea
-                        name="notes"
-                        rows={2}
-                        defaultValue={s.notes ?? ""}
-                        placeholder="Prep work, what to bring, links. Students see this on the course page."
-                      />
-                    </label>
-                    <div className="flex justify-end">
-                      <Button type="submit" variant="secondary">
-                        Save
-                      </Button>
-                    </div>
-                  </Form>
-                  {/* What this session connects to — attendance, materials and
-                      assignments — so the tab isn't just a bare date list. */}
-                  <div className="mt-5 flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3 text-sm">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-os-grey">
-                        {totalRosterStudents > 0
-                          ? `${presentBySession.get(s.id) ?? 0} of ${totalRosterStudents} present`
-                          : "No enrolled students yet"}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setSearchParams({ tab: "roster", session: s.id })}
-                        className="font-medium text-os-accent hover:underline"
-                      >
-                        Take attendance
-                      </button>
-                    </div>
-                    <SessionMaterials
-                      offeringId={offering.id}
-                      sessionId={s.id}
-                      materials={allMaterials}
-                    />
-                    {(assignmentsBySession.get(s.id)?.length ?? 0) > 0 && (
-                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="text-os-grey">Assignments:</span>
-                        {assignmentsBySession.get(s.id)!.map((a) => (
-                          <a
-                            key={a.id}
-                            href={`/education/manage/assignments/${a.id}`}
-                            className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline"
-                          >
-                            {a.title}
-                          </a>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {/* Adding a session is occasional; the form sat open permanently above
-              the list you actually came to read. The button reveals it. */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant={addSessionOpen ? "secondary" : "primary"}
-              onClick={() => setAddSessionOpen((o) => !o)}
-            >
-              Add session
-            </Button>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setGenerateOpen((o) => !o)}
-            >
-              Generate weekly series
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        {view !== "list" && (
+          <div className="flex items-center gap-1">
+            <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
+            <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
+            <Button variant="ghost" size="sm" onClick={() => setFocusDay(today)}>
+              Today
             </Button>
           </div>
-
-          <AddFormModal
-            open={addSessionOpen}
-            onClose={() => setAddSessionOpen(false)}
-            title="Add session"
-            intent="add-session"
-            submitLabel="Add session"
-          >
-            <label className={FIELD_COL}>
-              <span className="os-field-label">Topic</span>
-              <TextInput name="title" placeholder="e.g. Intro to Figma" />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={FIELD_COL}>
-                <span className="os-field-label">Starts</span>
-                <DateField
-                  mode="datetime-local"
-                  name="datetime"
-                  required
-                  className="w-full"
-                  ariaLabel="Session start date and time"
-                />
-              </label>
-              <label className={FIELD_COL}>
-                <span className="os-field-label">Ends</span>
-                <DateField
-                  mode="datetime-local"
-                  name="endsAt"
-                  className="w-full"
-                  ariaLabel="Session end date and time"
-                />
-              </label>
-            </div>
-            <label className={FIELD_COL}>
-              <span className="os-field-label">Location</span>
-              <TextInput name="location" placeholder="Sudikoff 007" />
-            </label>
-            <label className={FIELD_COL}>
-              <span className="os-field-label">Notes for students</span>
-              <TextArea
-                name="notes"
-                rows={2}
-                placeholder="Prep work, what to bring, links. Students see this on the course page."
-              />
-            </label>
-          </AddFormModal>
-
-          <AddFormModal
-            open={generateOpen}
-            onClose={() => setGenerateOpen(false)}
-            title="Generate a session series"
-            subtitle="Pick the weekdays this class meets — a Mon/Wed class fills in both, in date order. Rename or retime any session afterward."
-            intent="generate-sessions"
-            submitLabel="Generate"
-          >
-            <label className={FIELD_COL}>
-              <span className="os-field-label">Starting the week of</span>
-              <DateField
-                mode="date"
-                name="startDate"
-                required
-                className="w-full"
-                ariaLabel="Series start date"
-              />
-            </label>
-            <div className={FIELD_COL}>
-              <span className="os-field-label">Meets on</span>
-              <ToggleChipGroup
-                name="weekdays"
-                shape="circle"
-                ariaLabel="Meets on"
-                options={WEEKDAYS.map((label, i) => ({ value: String(i), label, title: WEEKDAY_NAMES[i] }))}
-              />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className={FIELD_COL}>
-                <span className="os-field-label">Starts</span>
-                <DateField
-                  mode="time"
-                  name="startTime"
-                  required
-                  className="w-full"
-                  ariaLabel="Session start time"
-                />
-              </label>
-              <label className={FIELD_COL}>
-                <span className="os-field-label">Ends</span>
-                <DateField
-                  mode="time"
-                  name="endTime"
-                  className="w-full"
-                  ariaLabel="Session end time"
-                />
-              </label>
-              <label className={FIELD_COL}>
-                <span className="os-field-label">Weeks</span>
-                <TextInput type="number" name="weeks" min={1} max={26} defaultValue={6} />
-              </label>
-            </div>
-            <label className={FIELD_COL}>
-              <span className="os-field-label">Location</span>
-              <TextInput name="location" placeholder="Sudikoff 007" />
-            </label>
-          </AddFormModal>
+        )}
+        <h2 className="font-heading text-[19px] font-semibold text-foreground">
+          {view === "month"
+            ? formatMonthLabel(monthOf(focusDay))
+            : view === "week"
+              ? formatWeekLabel(focusDay)
+              : `${offering.sessions.length} ${offering.sessions.length === 1 ? "session" : "sessions"}`}
+        </h2>
+        <div className="ml-auto flex items-center gap-2">
+          <Segmented<CalendarView>
+            value={view}
+            onChange={setView}
+            ariaLabel="Session view"
+            options={[
+              { value: "month", label: "Month" },
+              { value: "week", label: "Week" },
+              { value: "list", label: "List" },
+            ]}
+          />
+          <Button onClick={() => openNew(null)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            Add session
+          </Button>
         </div>
+      </div>
+
+      {offering.sessions.length === 0 && (
+        <p className="rounded-os-card bg-os-card px-6 py-4 text-sm text-os-grey">
+          No sessions yet.{" "}
+          {isMultiSession(offering.type)
+            ? `A ${offering.type.toLowerCase()} needs at least one session before it can publish. Click a day to add one, and set it to repeat to add the rest.`
+            : "Click a day to add the workshop's session."}
+        </p>
+      )}
+
+      {view === "list" ? (
+        <ul className="flex flex-col gap-3">
+          {offering.sessions.map((s) => (
+            <li key={s.id} className="rounded-os-card bg-os-card p-5">
+              <div className="mb-3 flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h3 className="font-heading text-[17px] font-semibold text-foreground">{sessionLabel(s)}</h3>
+                  <p className="mt-0.5 text-sm text-os-grey">
+                    {formatSessionWhen(s.datetime, s.endsAt, tz)}
+                    {s.location && ` · ${s.location}`}
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => openEdit(s.id)}>
+                  Edit
+                </Button>
+              </div>
+              {connections(s)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="pb-6">
+          <SessionCalendar
+            view={view}
+            focusDay={focusDay}
+            today={today}
+            sessions={calendarSessions}
+            onOpen={openEdit}
+            onNew={openNew}
+          />
         </div>
+      )}
+
+      <SessionDialog
+        state={dialog}
+        onClose={() => setDialog(null)}
+        terms={repeatTerms}
+        journeyModules={journey?.modules ?? null}
+        connected={
+          editing &&
+          connections(
+            editing,
+            () => {
+              setDialog(null);
+              setSearchParams({ tab: "roster", session: editing.id });
+            },
+            { modules: false },
+          )
+        }
+      />
+    </div>
   );
+
+  function makeConnections(d: ManageOfferingLoaderData) {
+    const totalRosterStudents = d.attendanceMatrix.students.length;
+    const presentBySession = new Map(
+      d.attendanceMatrix.sessions.map((s) => [
+        s.id,
+        d.attendanceMatrix.students.filter((st) => st.marks[s.id] === "Present").length,
+      ]),
+    );
+    const allMaterials = [
+      ...materials.flatMap((top) =>
+        [...(top.isFolder ? [] : [top]), ...top.children].map((m) => ({
+          id: m.id,
+          title: m.title,
+          kind: "page" as const,
+          sessionId: m.sessionId,
+          href: `/documents/${m.id}`,
+        })),
+      ),
+      ...offeringFiles.map((f) => ({ id: f.id, title: f.title, kind: "file" as const, sessionId: f.sessionId, href: f.href })),
+    ];
+    const finishedCount = (moduleId: string) =>
+      journeyActivity?.students.filter((st) => st.modules[moduleId]?.done).length ?? 0;
+
+    return (s: Session, onAttendance?: () => void, show: { modules: boolean } = { modules: true }) => {
+      const sessionAssignments = assignments.filter((a) => a.sessionId === s.id);
+      return (
+        <div className="flex flex-col gap-2 rounded-os-item bg-os-well px-4 py-3 text-sm">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-os-grey">
+              {totalRosterStudents > 0
+                ? `${presentBySession.get(s.id) ?? 0} of ${totalRosterStudents} present`
+                : "No enrolled students yet"}
+            </span>
+            <button
+              type="button"
+              onClick={onAttendance ?? (() => setSearchParams({ tab: "roster", session: s.id }))}
+              className="font-medium text-os-accent hover:underline"
+            >
+              Take attendance
+            </button>
+          </div>
+          <SessionMaterials offeringId={offering.id} sessionId={s.id} materials={allMaterials} />
+          {journey && show.modules && (
+            <SessionModules
+              sessionId={s.id}
+              linkedIds={s.journeyModuleIds ?? []}
+              modules={journey.modules}
+              finishedCount={finishedCount}
+              studentCount={journeyActivity?.students.length ?? 0}
+            />
+          )}
+          {sessionAssignments.length > 0 && (
+            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <span className="text-os-grey">Assignments:</span>
+              {sessionAssignments.map((a) => (
+                <a
+                  key={a.id}
+                  href={`/education/manage/assignments/${a.id}`}
+                  className="text-foreground hover:text-[color:var(--area,var(--color-os-accent))] hover:underline"
+                >
+                  {a.title}
+                </a>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    };
+  }
 }

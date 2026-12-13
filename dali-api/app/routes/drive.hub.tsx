@@ -145,7 +145,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     terms: termFilter.terms,
     selectedTerm: termFilter.selected,
     canManageAgreements: userCanManageAgreements,
-    isAlumni: roles.isAlumni,
+    hasAlumniView: roles.hasAlumniView,
     // My Drive is the Member workspace keyed by the viewer's own id — the
     // cross-drive move needs it to name the source workspace it's leaving.
     viewerId: userId,
@@ -188,7 +188,7 @@ export default function DriveHub() {
     terms,
     selectedTerm,
     canManageAgreements,
-    isAlumni,
+    hasAlumniView,
     viewerId,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -642,7 +642,7 @@ export default function DriveHub() {
   // New is a fixture of the toolbar: at the drive chooser, where there is no
   // scope to create into, it greys out in place rather than leaving a hole that
   // shifts every control beside it once a drive is opened.
-  const labReadOnly = currentScope !== null && isReadOnlyForAlumni(isAlumni, currentScope.id);
+  const labReadOnly = currentScope !== null && isReadOnlyForAlumni(hasAlumniView, currentScope.id);
   const toolbarActions = labReadOnly ? null : currentScope && currentActions ? (
       <NewMenu
         scope={currentScope}

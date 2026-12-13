@@ -783,6 +783,12 @@ export const prisma = {
     findMany: vi.fn().mockResolvedValue([]),
     update: vi.fn(),
   },
+  onboardingJourneyProgress: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
+  onboardingLabSubmission: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
   educationSession: {
     findUnique: vi.fn(),
     findFirst: vi.fn(),

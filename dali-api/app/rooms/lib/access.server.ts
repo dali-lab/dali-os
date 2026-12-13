@@ -1,4 +1,4 @@
-import { requireAuth, forbidden, type AuthUser, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, type AuthUser, isLabMemberSession } from "~/lib/auth";
 import { withCors } from "~/lib/cors";
 import { getUserRoles } from "~/lib/roles";
 
@@ -8,12 +8,12 @@ export async function requireRoomBookingUser(
 ): Promise<{ ok: true; user: AuthUser } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: withCors(request, auth.response) };
-  if (await isNonMember(auth, request)) return { ok: false, response: forbidden(request) };
-  if ((await getUserRoles(auth.user.sub, request)).isAlumni) return { ok: false, response: forbidden(request) };
+  if (!(await isLabMemberSession(auth, request))) return { ok: false, response: forbidden(request) };
+  if ((await getUserRoles(auth.user.sub, request)).hasAlumniView) return { ok: false, response: forbidden(request) };
   return { ok: true, user: auth.user };
 }
 
 export async function canUseRooms(userId: string): Promise<boolean> {
   const roles = await getUserRoles(userId);
-  return roles.isLabMemberOrAlum && !roles.isAlumni;
+  return roles.isLabMember && !roles.hasAlumniView;
 }

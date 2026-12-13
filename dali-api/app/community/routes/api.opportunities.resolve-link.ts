@@ -3,7 +3,7 @@ import { checkRateLimit } from "~/lib/rate-limit";
 import { inlineLogoDataUrl, logoUrlForKey, resolveJobLink, storeLogo } from "~/community/lib/job-link.server";
 
 export async function action({ request }: { request: Request }) {
-  const { user } = await requireCommunityViewer(request);
+  const { user } = await requireCommunityViewer(request, { allowImpersonatedWrite: true });
   const limited = checkRateLimit(request, { max: 20, windowMs: 60_000 }, `opp-resolve:${user.sub}`);
   if (limited) return limited;
 

@@ -36,7 +36,19 @@ export type OfferingCardData = {
   instructorNames: string[];
   instructors: { userId: string; name: string; photoUrl: string | null }[];
   approvedCount: number;
+  termCode?: string | null;
 };
+
+export function TermBadge({ code }: { code: string | null | undefined }) {
+  if (!code) return null;
+  return (
+    <Tooltip content="The term it runs in, from its first session" placement="top">
+      <span className="inline-flex">
+        <Pill outline>{code}</Pill>
+      </span>
+    </Tooltip>
+  );
+}
 
 export function TypeBadge({ type }: { type: OfferingCardData["type"] }) {
   const tip = OFFERING_TYPE_DESCRIPTIONS[type];
@@ -198,6 +210,7 @@ export function OfferingCard({
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <TypeBadge type={offering.type} />
+              <TermBadge code={offering.termCode} />
               {showStatus && <StatusBadge status={offering.status} />}
               {myStatus !== undefined && <MyStatusChip status={myStatus} />}
               {openAssignments != null && openAssignments > 0 && (

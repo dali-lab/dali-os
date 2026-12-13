@@ -6,7 +6,7 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_req: Request, res: Response) => res,
 }));
-vi.mock("~/lib/roles", () => ({ isLabMemberOrAlum: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({ listVisibleGroupsForUser: vi.fn() }));
 vi.mock("~/lib/page-sharing.server", async () => {
   const { BadRequestError } = await import("~/lib/http-error");
@@ -34,7 +34,7 @@ vi.mock("~/drive/lib/access-sources.server", () => ({ describeAccessSources: vi.
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { isLabMemberOrAlum } from "~/lib/roles";
+import { isLabMember } from "~/lib/roles";
 import { listVisibleGroupsForUser } from "~/lib/groups.server";
 import { listPageShares, addPageShare, removePageShare, SharePrincipalError } from "~/lib/page-sharing.server";
 import {
@@ -295,7 +295,7 @@ describe("POST /api/pages/:id/share — share-remove, general-access, folder-lim
 
 describe("POST /api/pages/:id/share — share-options", () => {
   beforeEach(() => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     vi.mocked(listVisibleGroupsForUser).mockResolvedValue([{ id: "g1", name: "Core" }] as never);
     vi.mocked(prisma.user.findMany).mockResolvedValue([
       { id: "u2", firstName: "Grace", lastName: "Hopper" },
@@ -303,7 +303,7 @@ describe("POST /api/pages/:id/share — share-options", () => {
   });
 
   it("is forbidden for non-lab-members and queries nothing", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     const res = await run("share-options", { q: "gr" });
     expect(res.status).toBe(403);
     expect(prisma.user.findMany).not.toHaveBeenCalled();

@@ -11,6 +11,7 @@ import {
   CE_OFFERING_TYPES,
   ceState,
   isCeComplete,
+  isCeExempt,
   type CeState,
 } from "~/education/lib/ce-status";
 import { currentTerm, currentTermMemberWhere } from "~/lib/roles";
@@ -391,7 +392,8 @@ export async function myCeStatus(userId: string, termId: string): Promise<CeStat
       adminMembership: { select: { isStaff: true } },
     },
   });
-  if (!user || user.adminMembership?.isStaff || user.membershipStatus === "Alumni") return null;
+  if (!user || isCeExempt({ isStaff: user.adminMembership?.isStaff === true, isAlum: user.membershipStatus === "Alumni" }))
+    return null;
   const [row] = await statusRows(termId, [user]);
   return row;
 }

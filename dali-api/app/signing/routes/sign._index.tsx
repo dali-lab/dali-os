@@ -1,6 +1,6 @@
 import { Link, useLoaderData } from "react-router";
 import { FileSignature } from "lucide-react";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/sign._index";
 import { requireAuth } from "~/lib/auth";
@@ -25,7 +25,7 @@ export default function SignInboxPage() {
       <h1 className={chrome.pageTitle}>Documents to sign</h1>
 
       {outstanding.length === 0 ? (
-        <EmptyState title="You're all caught up">There is nothing to sign right now.</EmptyState>
+        <EmptyState art="signed-page" title="You're all caught up">Agreements waiting for your signature show up here.</EmptyState>
       ) : (
         <ul className="space-y-3">
           {outstanding.map((o) => (

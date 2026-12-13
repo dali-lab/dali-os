@@ -17,7 +17,7 @@ vi.mock("~/wallet/lib/wallet-token.server", () => ({ walletTokensConfigured: () 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   redirectPartnerToPortal: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/public-doc.server", () => ({ publicDocRedirectForPath: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
@@ -42,7 +42,7 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ ensureOccurrenceRoster:
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectPartnerToPortal, isNonMember } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { groupIdsForUser } from "~/lib/page-sharing.server";
 import { notebookItemLocation, pageItemLocation } from "~/lib/note-path.server";
@@ -100,7 +100,7 @@ const access = (canEdit: boolean) => ({ canView: true, canEdit, canComment: canE
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", firstName: "A", lastName: "B", email: "a@b.c" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as any);
   db.page.findUnique.mockResolvedValue(page());
   db.page.findMany.mockResolvedValue([]);
@@ -143,7 +143,7 @@ const meeting = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", firstName: "A", lastName: "B", email: "a@b.c" } } as any);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as any);
   db.page.findUnique.mockResolvedValue(page({ meetingNoteId: "m1" }));
   db.page.findMany.mockResolvedValue([]);

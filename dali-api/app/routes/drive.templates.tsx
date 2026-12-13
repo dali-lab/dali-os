@@ -7,6 +7,7 @@ import {
   LayoutTemplate,
   Lock,
 } from "lucide-react";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { loadTemplates, type TemplateItem, type TemplateKind } from "~/drive/lib/drive-templates.server";
 
@@ -23,6 +24,14 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const templates = await loadTemplates(auth.user.sub);
   return { templates, userId: auth.user.sub };
+}
+
+export function EmptyTemplates() {
+  return (
+    <EmptyState art="template-copy" title="No templates yet">
+      Documents and projects saved as templates show up here.
+    </EmptyState>
+  );
 }
 
 // Display metadata per kind. Order here is the section order in the gallery.
@@ -79,12 +88,7 @@ export default function DriveTemplates() {
         </p>
       </div>
 
-      {!hasAny && (
-        <p className="text-sm text-muted-foreground italic py-8 text-center">
-          No templates yet. Open a document and choose “Mark as template” from its ⋯ menu,
-          or save a project as a template from its settings.
-        </p>
-      )}
+      {!hasAny && <EmptyTemplates />}
 
       {KIND_META.map(({ kind, label, icon, blurb }) => {
         const items = byKind(kind);

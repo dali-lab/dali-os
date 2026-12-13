@@ -7,7 +7,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
-import { getUserRoles, isLabMemberOrAlum } from "~/lib/roles";
+import { getUserRoles, isLabMember } from "~/lib/roles";
 import { getUploadPost, headObject, isS3Configured } from "~/lib/s3.server";
 import { fileMatchesAccept, uploadCapForKey } from "~/lib/file-validation";
 import { loadAlbumsGrid } from "~/community/lib/gallery-albums.server";
@@ -227,7 +227,7 @@ export const MODERATE_GALLERY_POST_DEF = {
 // The web route's gate: members and alumni.
 export async function galleryViewerFor(ctx: McpCtx): Promise<GalleryViewer> {
   const { id } = ctx.user;
-  if (!(await isLabMemberOrAlum(id, ctx.request))) throw new McpForbiddenError();
+  if (!(await isLabMember(id, ctx.request))) throw new McpForbiddenError();
   const roles = await getUserRoles(id, ctx.request);
   return { id, core: roles.isCore, name: fullName(ctx.user) || ctx.user.daliEmail || "" };
 }

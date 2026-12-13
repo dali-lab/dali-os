@@ -25,7 +25,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   isProjectMember: vi.fn(),
   isDomainLead: vi.fn(),
 }));
@@ -44,7 +44,7 @@ vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn().mockResolvedValue([])
 vi.mock("~/collab/blocknote-server", () => ({ blocksToMarkdown: vi.fn().mockResolvedValue("") }));
 vi.mock("~/collab/agent-presence.server", () => ({ announceAgent: vi.fn(), pagePresenceRoom: vi.fn() }));
 
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMember } from "~/lib/roles";
 import { runReadPage } from "../read-page";
 
 const note = (over: Row = {}) => ({
@@ -77,7 +77,7 @@ beforeEach(() => {
   db.pages = { n1: note() };
   db.shares = [];
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
 });
 
 describe("read_page on a personal note", () => {

@@ -7,7 +7,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
+  redirectToPortalUnlessLabMember: vi.fn().mockResolvedValue(null),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
@@ -425,7 +425,7 @@ describe("coffee chats", () => {
 
 describe("an alum's roles on their own profile", () => {
   beforeEach(() => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
   });
 
   it("saves the overall roles, sets and unsets a project's role, and reports a correction", async () => {
@@ -449,7 +449,7 @@ describe("an alum's roles on their own profile", () => {
     expect(await run({ intent: "save-roles", domainIds: "[]" }, { targetId: OTHER })).toEqual({
       error: "Only alumni can change their own roles.",
     });
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     expect(await run({ intent: "set-role", projectId: "p1", domainId: "d1" })).toEqual({
       error: "Only alumni can change their own roles.",
     });

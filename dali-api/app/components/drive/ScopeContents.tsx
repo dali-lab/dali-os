@@ -18,7 +18,7 @@ import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { Truncated } from "~/components/ui/Truncated";
 import { ItemTitle } from "./inline-rename";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { ModifiedCaption, RowTags, RowAudience } from "./ColumnView";
 import { itemMenuItems, RowActionsMenu } from "./RowActionsMenu";
 import { EmptyLine } from "./SearchResults";
@@ -69,7 +69,7 @@ export function ScopeContents({
     return isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
-      <EmptyState>This folder is empty.<span className="touch:hidden"> Drop files here to upload.</span></EmptyState>
+      <EmptyState art="folder-upload" title="This folder is empty">Files dropped here upload to this folder.</EmptyState>
     );
   }
 

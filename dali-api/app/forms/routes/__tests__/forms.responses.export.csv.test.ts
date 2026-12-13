@@ -7,7 +7,7 @@ vi.mock("~/lib/db.server", () => ({
     formSubmission: { findMany: vi.fn() },
   },
 }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectNonMemberToPortal: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectToPortalUnlessLabMember: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canBuildForm: vi.fn() }));
 vi.mock("~/forms/lib/answer-rows.server", () => ({
@@ -20,7 +20,7 @@ vi.mock("~/forms/lib/version-responses.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { memberColumnValues, versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { buildResponseGrid, responsesCsvRows, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
@@ -46,7 +46,7 @@ const call = (query: string) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canBuildForm).mockResolvedValue(true);
   db.form.findUnique.mockResolvedValue({ id: "f1", name: "Intake" });
   db.formVersion.findFirst.mockResolvedValue({ id: "v2", questions });

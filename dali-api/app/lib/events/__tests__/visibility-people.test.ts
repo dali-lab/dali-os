@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   findResponse: vi.fn(),
   findEvent: vi.fn(),
   findInvite: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
   inAudience: vi.fn(),
 }));
@@ -25,7 +25,7 @@ vi.mock("~/signing/lib/state.server", () => ({ isInMemberAudience: h.inAudience 
 vi.mock("~/lib/roles", () => ({
   isCore: h.isCore,
   isAdmin: h.isAdmin,
-  isLabMemberOrAlum: h.isLabMemberOrAlum,
+  isLabMember: h.isLabMember,
   getUserRoles: h.getUserRoles,
 }));
 
@@ -42,8 +42,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.isCore.mockResolvedValue(false);
   h.isAdmin.mockResolvedValue(false);
-  h.isLabMemberOrAlum.mockResolvedValue(true);
-  h.getUserRoles.mockResolvedValue({ isAlumni: false });
+  h.isLabMember.mockResolvedValue(true);
+  h.getUserRoles.mockResolvedValue({ hasAlumniView: false });
 });
 
 describe("members-core", () => {
@@ -133,8 +133,8 @@ describe("alumni-core-or-subject", () => {
 describe("community rules", () => {
   it("community-lab defers to lab membership", async () => {
     expect(await VISIBILITY["community-lab"]!(row(), { userId: "v" }, request)).toBe(true);
-    expect(h.isLabMemberOrAlum).toHaveBeenCalledWith("v", request);
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    expect(h.isLabMember).toHaveBeenCalledWith("v", request);
+    h.isLabMember.mockResolvedValue(false);
     expect(await VISIBILITY["community-lab"]!(row(), { userId: "v" }, request)).toBe(false);
   });
 
@@ -148,7 +148,7 @@ describe("community rules", () => {
   });
 
   it("community-event hides everything from non-lab viewers", async () => {
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(false);
     expect(h.findEvent).not.toHaveBeenCalled();
   });
@@ -159,9 +159,9 @@ describe("community rules", () => {
     h.findEvent.mockResolvedValue({ audience: "alumni", hostId: "host" });
     expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(false);
     expect(await VISIBILITY["community-event"]!(row(), { userId: "host" }, request)).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isAlumni: true });
+    h.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(true);
-    h.getUserRoles.mockResolvedValue({ isAlumni: false });
+    h.getUserRoles.mockResolvedValue({ hasAlumniView: false });
     h.isCore.mockResolvedValue(true);
     expect(await VISIBILITY["community-event"]!(row(), { userId: "v" }, request)).toBe(true);
   });
@@ -196,14 +196,14 @@ describe("community rules", () => {
 describe("members-lab-or-subject", () => {
   it("shows a profile change to the member and to lab members only", async () => {
     expect(await VISIBILITY["members-lab-or-subject"]!(row({ entityId: "v" }), { userId: "v" }, request)).toBe(true);
-    expect(h.isLabMemberOrAlum).not.toHaveBeenCalled();
+    expect(h.isLabMember).not.toHaveBeenCalled();
     expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(true);
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
   });
 
   it("shows a non-member subject's profile change only to Core and the subject", async () => {
-    h.isLabMemberOrAlum.mockImplementation(async (id: string) => id !== "u1");
+    h.isLabMember.mockImplementation(async (id: string) => id !== "u1");
     h.isCore.mockResolvedValue(false);
     expect(await VISIBILITY["members-lab-or-subject"]!(row(), { userId: "v" }, request)).toBe(false);
     expect(await VISIBILITY["members-lab-or-subject"]!(row({ entityId: "v" }), { userId: "v" }, request)).toBe(true);

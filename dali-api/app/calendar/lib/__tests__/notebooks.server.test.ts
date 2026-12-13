@@ -23,7 +23,7 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMemberOrAlum: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
@@ -46,7 +46,7 @@ vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.f
 
 import { prisma } from "~/lib/db.server";
 import { trashPage } from "~/drive/lib/page-trash.server";
-import { isCore, isLabMemberOrAlum, isProjectMember } from "~/lib/roles";
+import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
 import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
 import { canManageSharing } from "~/lib/page-share-access.server";
 import {
@@ -154,7 +154,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   access({});
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
   vi.mocked(canManageSharing).mockResolvedValue(true);
   vi.mocked(pageDepth).mockResolvedValue(0);
@@ -235,7 +235,7 @@ describe("createNotebook", () => {
   });
 
   it("403s a non-member for a lab notebook", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect((await rejection(createNotebook(lab))).status).toBe(403);
     expect(createLabPage).not.toHaveBeenCalled();
   });

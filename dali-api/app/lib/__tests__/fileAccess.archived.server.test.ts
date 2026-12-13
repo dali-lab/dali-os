@@ -4,14 +4,14 @@ vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
 vi.mock("~/lib/file-sharing.server", () => ({ sharePermissionForFile: vi.fn() }));
 vi.mock("~/lib/space-access.server", () => ({ projectSpaceState: vi.fn(), offeringSpaceState: vi.fn() }));
 
-import { isCore, isProjectMember, isLabMemberOrAlum, getUserRoles } from "~/lib/roles";
+import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { sharePermissionForFile } from "~/lib/file-sharing.server";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
@@ -25,8 +25,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(isLabMember).mockResolvedValue(false);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(sharePermissionForFile).mockResolvedValue(null);
   vi.mocked(projectSpaceState).mockResolvedValue(open);
   vi.mocked(offeringSpaceState).mockResolvedValue({ archived: false, pastReader: false, instructor: false });
@@ -66,9 +66,9 @@ describe("files in ended project spaces", () => {
 
   it("keeps lab members' view and denies a stranger", async () => {
     vi.mocked(projectSpaceState).mockResolvedValue({ archived: true, earlierOnly: false, pastReader: false });
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canViewFile("lab", project)).toBe(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     expect(await canViewFile("stranger", project)).toBe(false);
   });
 });
@@ -82,7 +82,7 @@ describe("files on an active project", () => {
   it("gives an earlier-term member view only", async () => {
     vi.mocked(projectSpaceState).mockResolvedValue({ archived: false, earlierOnly: true, pastReader: true });
     vi.mocked(isProjectMember).mockResolvedValue(true);
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+    vi.mocked(isLabMember).mockResolvedValue(true);
     expect(await canViewFile("u", project)).toBe(true);
     expect(await canEditFile("u", project)).toBe(false);
   });

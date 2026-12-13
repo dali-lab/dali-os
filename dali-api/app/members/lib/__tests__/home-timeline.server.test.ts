@@ -33,7 +33,7 @@ beforeEach(() => {
 
 describe("loadHomeEvents", () => {
   it("asks only for upcoming, uncancelled events soonest first, capped at three", async () => {
-    await loadHomeEvents({ id: "u1", isAlumni: true }, now);
+    await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
     expect(db.communityEvent.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { cancelledAt: null, endsAt: { gte: now } },
@@ -44,7 +44,7 @@ describe("loadHomeEvents", () => {
   });
 
   it("hides alumni-only events from anyone who is not alumni", async () => {
-    await loadHomeEvents({ id: "u1", isAlumni: false }, now);
+    await loadHomeEvents({ id: "u1", hasAlumniView: false }, now);
     expect(db.communityEvent.findMany.mock.calls[0][0].where).toMatchObject({ audience: "alumni_and_students" });
   });
 
@@ -57,7 +57,7 @@ describe("loadHomeEvents", () => {
       ]),
       row("b", "2026-11-21T00:00:00Z"),
     ]);
-    const [a, b] = await loadHomeEvents({ id: "u1", isAlumni: true }, now);
+    const [a, b] = await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
     expect(a).toMatchObject({ id: "a", source: "alumni", viewerGoing: true, goingCount: 3, classmates: 1, hostName: "Ada Lovelace" });
     expect(b).toMatchObject({ viewerGoing: false, goingCount: 0, classmates: 0 });
   });
@@ -67,7 +67,7 @@ describe("loadHomeEvents", () => {
     db.communityEvent.findMany.mockResolvedValue([
       row("a", "2026-11-20T00:00:00Z", [{ userId: "u2", user: { classYear: null } }]),
     ]);
-    const [a] = await loadHomeEvents({ id: "u1", isAlumni: true }, now);
+    const [a] = await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
     expect(a.classmates).toBe(0);
   });
 
@@ -81,14 +81,14 @@ describe("loadHomeEvents", () => {
       { id: "m1", title: "Open house", startsAt: "2026-11-22T00:00:00Z", occurrenceStart: "2026-11-22T00:00:00Z", location: "Sudikoff", meetingUrl: null, attendeeCount: 9, source: "dali" },
       { id: "i1", title: "Interview", startsAt: "2026-11-18T00:00:00Z", occurrenceStart: "2026-11-18T00:00:00Z", location: null, meetingUrl: null, attendeeCount: 1, source: "interview" },
     ]);
-    const events = await loadHomeEvents({ id: "u1", isAlumni: true }, now);
+    const events = await loadHomeEvents({ id: "u1", hasAlumniView: true }, now);
     expect(events.map((e) => e.id.split(":")[0])).toEqual(["dali", "a", "b"]);
     expect(events[0]).toMatchObject({ source: "dali", location: "Sudikoff", goingCount: 9, viewerGoing: false });
     expect(events[0].href).toContain("m1");
   });
 
   it("is empty when nothing is upcoming", async () => {
-    expect(await loadHomeEvents({ id: "u1", isAlumni: true }, now)).toEqual([]);
+    expect(await loadHomeEvents({ id: "u1", hasAlumniView: true }, now)).toEqual([]);
   });
 });
 

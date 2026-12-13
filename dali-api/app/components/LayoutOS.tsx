@@ -77,8 +77,9 @@ interface LayoutOSProps {
   hasActiveHiringAccess?: boolean
   isLabMentor?: boolean
   isInstructor?: boolean
-  isAlumni?: boolean
+  hasAlumniView?: boolean
   isNewMember?: boolean
+  owesCeCredit?: boolean
   /** Starred pages/routes, most-recently pinned first — carried by the top bar. */
   favorites?: FavoritePage[]
   /** Receives local reorders of `favorites` (drag, Move left/right, Remove). */
@@ -87,8 +88,6 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
-  /** A published release note the viewer can see is newer than their last visit. */
-  hasUnseenReleaseNotes?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -117,14 +116,14 @@ export function LayoutOS({
   hasActiveHiringAccess = false,
   isLabMentor = false,
   isInstructor = false,
-  isAlumni = false,
+  hasAlumniView = false,
   isNewMember = false,
+  owesCeCredit = false,
   favorites = [],
   onFavoritesChange,
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
-  hasUnseenReleaseNotes = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -222,8 +221,9 @@ export function LayoutOS({
     hasActiveHiringAccess,
     isLabMentor,
     isInstructor,
-    isAlumni,
+    hasAlumniView,
     isNewMember,
+    owesCeCredit,
   }
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
@@ -236,7 +236,6 @@ export function LayoutOS({
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
-  const releaseNotesEnabled = useFeatureFlag('release-notes')
   const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
@@ -304,16 +303,8 @@ export function LayoutOS({
   const openCurrentPageInDesktop = useOpenCurrentPageInDesktop()
   useDesktopHint({ enabled: browserDesktop, dismissed: desktopHintDismissed })
   const userMenuItems = userMenuEntries({
-    releaseNotes: releaseNotesEnabled,
     desktopDownload: browserDesktop,
   })
-  const onReleaseNotes = path.startsWith('/release-notes')
-  // The layout loader rarely revalidates, so its flag stays stale after a visit.
-  const [visitedReleaseNotes, setVisitedReleaseNotes] = useState(onReleaseNotes)
-  useEffect(() => {
-    if (onReleaseNotes) setVisitedReleaseNotes(true)
-  }, [onReleaseNotes])
-  const showWhatsNewDot = hasUnseenReleaseNotes && !onReleaseNotes && !visitedReleaseNotes
 
   const tasksDrawer = (
     <TasksDrawer
@@ -323,7 +314,7 @@ export function LayoutOS({
       notifications={feedItems}
       projectTasks={projectTasks}
       totals={feedTotals}
-      singleFeed={isAlumni}
+      singleFeed={hasAlumniView}
       onOpen={(url, label) => {
         closeBellPanel()
         openInWorkspace({ url, label })
@@ -368,7 +359,7 @@ export function LayoutOS({
       photoUrl={photoUrl}
       path={path}
       navFlags={navFlags}
-      isAlumni={isAlumni}
+      hasAlumniView={hasAlumniView}
       isNewMember={isNewMember}
       home={home}
       pinned={pinned}
@@ -392,7 +383,6 @@ export function LayoutOS({
       subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount, [CORE_TERM_FORMS_HREF]: termFormsCount, [CORE_AGREEMENTS_HREF]: agreementsCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
-      showWhatsNewDot={showWhatsNewDot}
       topInset={!showTabs}
     />
   )

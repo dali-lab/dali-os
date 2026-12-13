@@ -12,7 +12,7 @@ import {
   UserCircle2,
 } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals.$id";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import {
@@ -56,7 +56,7 @@ export const handle = coreHandle(
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const referral = await getReferralForCore(params.id);

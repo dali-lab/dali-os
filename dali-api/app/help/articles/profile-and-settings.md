@@ -1,6 +1,7 @@
 ---
 title: Profile and settings
 summary: Edit your profile, and use the four Settings tabs for appearance, notifications, connected accounts, passkeys and signed-in devices.
+audience: [alumni]
 paths: [/profile, /members/:id, /settings, /settings/general, /settings/notifications, /settings/connections, /settings/security]
 keywords: [profile, photo, resume, pronouns, theme, dark mode, passkey, session, sign out, slack, google calendar, connected apps, wallet pass, appear away, emoji]
 questions: ["Where do I change my appearance settings?","How do I add a passkey?","Where do I see the devices I am signed in on?"]

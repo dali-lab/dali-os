@@ -34,7 +34,6 @@ describe("auditTargetModel", () => {
     ["education.certificate.issue", "educationOffering"],
     ["activities.clone", "activity"],
     ["room.update", "room"],
-    ["release_note.publish", "releaseNote"],
   ])("%s resolves against %s", (action, model) => {
     expect(auditTargetModel(action)).toBe(model);
   });
@@ -51,6 +50,7 @@ describe("auditTargetModel", () => {
     "staffing.assign",
     "mcp.tool_called",
     "education.session.create",
+    "release_note.publish",
   ])("%s has no model (target is a user, mixed, or unlabeled)", (action) => {
     expect(auditTargetModel(action)).toBeNull();
   });

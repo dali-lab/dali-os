@@ -624,7 +624,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
 
   const coreCycleTermIdSet = new Set(coreCycleTermIds);
   const isInCore = userCoreAssignments.some((r) => coreCycleTermIdSet.has(r.termId));
-  const isAlumni = userRow?.membershipStatus === "Alumni" && userRow.daliMember != null;
+  const isAlum = userRow?.membershipStatus === "Alumni" && userRow.daliMember != null;
   // Mirrors resolveDomainMembers' `user: ACTIVE_LAB_MEMBER_WHERE` gate.
   const isActiveLabMember =
     userRow?.membershipStatus === "Active" && userRow.daliMember != null;
@@ -658,7 +658,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
           case "core":     isMember = isInCore; break;
           case "hiring":   isMember = isInHiring; break;
           case "mentors":  isMember = isInMentors; break;
-          case "alumni":   isMember = isAlumni; break;
+          case "alumni":   isMember = isAlum; break;
           default:         isMember = false; break;
         }
       }

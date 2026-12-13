@@ -36,7 +36,7 @@ export function EducationTimelineView() {
         rows={rows}
         todayMs={data.todayMs}
         onSelect={(id) => write((p) => applyOfferingToBoardParams(p, id))}
-        emptyText="No timeline for this year yet. Terms appear here once they are set up."
+        emptyText="Terms appear here once they are set up."
       />
     </div>
   );

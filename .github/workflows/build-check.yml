@@ -16,7 +16,7 @@ jobs:
     needs: changes
     # A preview deploy builds the same image, so skip the duplicate build.
     if: needs.changes.outputs.api == 'true' && !contains(github.event.pull_request.labels.*.name, 'preview')
-    runs-on: blacksmith-2vcpu-ubuntu-2404
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5

@@ -38,7 +38,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return redirectToLogin(request);
   const userId = auth.user.sub;
   const roles = await readOnlyRoles(userId, request);
-  if (!roles.isAlumni) return redirect("/");
+  if (!roles.hasAlumniView) return redirect("/");
 
   const [data, contactEmail, progress, avatar] = await Promise.all([
     loadOnboarding(userId),
@@ -58,7 +58,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (!auth.ok) return Response.json({ error: "Sign in again to continue." }, { status: 401 });
   const userId = auth.user.sub;
   const roles = await getUserRoles(userId, request);
-  if (!roles.isAlumni) {
+  if (!roles.hasAlumniView) {
     return Response.json({ error: "Not available." }, { status: 403 });
   }
 

@@ -1,6 +1,7 @@
 ---
 title: Calendar
 summary: Link Google accounts, choose which calendars count as busy, set working hours, and use the calendar views.
+audience: [member]
 paths: [/calendar, /settings/connections]
 keywords: [google calendar, busy, availability, working hours, buffer, views, month, week, day, agenda, link account, main calendar]
 questions: ["How do I link my Google account?","Which calendars count as busy and how do I choose?","How do I set my working hours?"]

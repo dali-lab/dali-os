@@ -594,6 +594,7 @@ export async function listSessionsWithMyAttendance(
       notes: true,
       recordingUrl: true,
       checkInOpenAt: true,
+      journeyModuleIds: true,
     },
   });
   // checkInOpenAt is internal — students only need the derived "is it open now"
@@ -709,15 +710,31 @@ export async function getHubData(args: {
       },
     },
   });
-  let journey: { id: string; href: string; title: string; done: number; total: number; started: boolean } | null = null;
+  let journey: {
+    id: string;
+    href: string;
+    title: string;
+    done: number;
+    total: number;
+    started: boolean;
+    modules: { id: string; title: string; href: string; done: boolean }[];
+  } | null = null;
   if (paired?.journey) {
     const j = paired.journey;
     const effective = (j.progress[0]?.version?.content ?? j.published) as unknown as JourneyContent | null;
     if (effective) {
-      const { done, total } = getJourneyProgress(effective, new Set(j.progress[0]?.completed ?? []));
+      const completed = new Set(j.progress[0]?.completed ?? []);
+      const { done, total } = getJourneyProgress(effective, completed);
+      const href = `/journeys/${j.domain.code.toLowerCase()}/${j.id}`;
       journey = {
         id: j.id,
-        href: `/journeys/${j.domain.code.toLowerCase()}/${j.id}`,
+        href,
+        modules: effective.modules.map((m) => ({
+          id: m.id,
+          title: m.title?.trim() || "Untitled module",
+          href: `${href}/${m.id}`,
+          done: completed.has(m.id),
+        })),
         title: effective.title?.trim() || "Untitled journey",
         done,
         total,

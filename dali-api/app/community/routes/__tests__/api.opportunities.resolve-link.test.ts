@@ -39,6 +39,13 @@ describe("POST resolve-link", () => {
     expect(mocks.resolveJobLink).not.toHaveBeenCalled();
   });
 
+  it("lets an impersonating admin read a link, since it changes nothing on the account", async () => {
+    mocks.resolveJobLink.mockResolvedValue(null);
+    const request = req("https://x.com");
+    await action({ request });
+    expect(mocks.requireCommunityViewer).toHaveBeenCalledWith(request, { allowImpersonatedWrite: true });
+  });
+
   it("returns the rate limit response", async () => {
     const limited = new Response("{}", { status: 429 });
     mocks.checkRateLimit.mockReturnValue(limited);

@@ -1,6 +1,7 @@
 ---
 title: Alumni welcome flow
 summary: Choose between the form and the pixel lab, then check your details, add a few things about yourself and choose what you are open to.
+audience: [alumni]
 keywords: [alumni, onboarding, welcome, profile, majors, minors, based in, open to, coffee chats, resume reviews, ask me about, email, invite link, sign in, expired link, roles, work history, resume, linkedin, dietary]
 paths: [/alumni/onboarding, /alumni/invite/:token, /settings/security]
 questions: ["Should I use the form or the pixel lab to get started?","What happens if my welcome link expired?","Can I change my alumni answers later?"]

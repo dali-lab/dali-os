@@ -17,7 +17,6 @@ import {
   markAlumniOnboarded,
   questProgress,
   setPreferredEmail,
-  addQuestWorkExperience,
 } from "../alumni-game.server";
 import { getUserRoles } from "~/lib/roles";
 import { chooseContactEmail } from "~/members/lib/contact-email.server";
@@ -227,16 +226,6 @@ describe("setPreferredEmail", () => {
   });
 });
 
-describe("addQuestWorkExperience", () => {
-  it("adds a current job with no start date", async () => {
-    (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
-    await addQuestWorkExperience("u1", "Google", "Designer");
-    expect(prisma.workExperience.create).toHaveBeenCalledWith({
-      data: { userId: "u1", company: "Google", position: "Designer", startDate: null, endDate: null },
-    });
-  });
-});
-
 describe("questProgress", () => {
   const everyField = [
     "name", "email", "classYear", "currentLocation", "work", "pastWork", "history", "funFact", "askMeAbout",
@@ -261,7 +250,7 @@ describe("questProgress", () => {
 
   it("marks an alum onboarded once every question is answered", async () => {
     done();
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
     expect((await questProgress("u1")).percent).toBe(100);
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
       where: { id: "u1", alumniOnboardedAt: null },
@@ -271,7 +260,7 @@ describe("questProgress", () => {
 
   it("never marks a Core member, admin or student onboarded at 100%", async () => {
     done();
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
     await questProgress("u1");
     expect(prisma.user.updateMany).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { prisma } from "~/lib/db.server";
 import { isLabMentor, type UserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { FEATURE_FLAGS, type FeatureFlagKey } from "~/lib/feature-flags";
@@ -15,7 +16,7 @@ export function shortcutsArticle(): HelpArticleDoc {
     slug: "shortcuts",
     title: "Keyboard shortcuts",
     summary: "Every keyboard shortcut in DALI OS. On Windows and Linux, Ctrl stands in for ⌘ and Alt for ⌥.",
-    audience: [],
+    audience: ["alumni"],
     flag: null,
     paths: ["/help/shortcuts"],
     keywords: ["keyboard", "hotkeys", "keys"],
@@ -41,8 +42,7 @@ export function helpArticles(): HelpArticleDoc[] {
 
 export type HelpViewer = { userId: string; roles: UserRoles; request?: Request };
 
-const ROLE_AUDIENCES: Record<Exclude<HelpAudience, "mentor">, keyof UserRoles> = {
-  member: "isLabMemberOrAlum",
+const ROLE_AUDIENCES: Record<Exclude<HelpAudience, "mentor" | "member" | "alumni" | "reviewer">, keyof UserRoles> = {
   core: "isCore",
   admin: "isAdmin",
   staff: "isStaff",
@@ -57,15 +57,26 @@ export async function visibleHelpArticles(
   viewer: HelpViewer,
   articles: HelpArticleDoc[] = helpArticles(),
 ): Promise<HelpArticleDoc[]> {
-  if (!viewer.roles.isLabMemberOrAlum && !viewer.roles.isCore) return [];
+  if (!viewer.roles.isLabMember && !viewer.roles.isCore) return [];
   let mentor: Promise<boolean> | null = null;
+  let reviewer: Promise<boolean> | null = null;
   const flags = new Map<string, Promise<boolean>>();
+  const alumniView = viewer.roles.hasAlumniView;
   const inAudience = async (a: HelpArticleDoc) => {
-    if (a.audience.length === 0) return true;
-    for (const who of a.audience) {
-      if (who === "mentor") {
+    if (alumniView && a.audience.includes("alumni")) return true;
+    const roles = a.audience.filter((who): who is Exclude<HelpAudience, "alumni"> => who !== "alumni");
+    if (roles.length === 0) return !alumniView;
+    for (const who of roles) {
+      if (who === "member") {
+        if (!alumniView) return true;
+      } else if (who === "mentor") {
         mentor ??= isLabMentor(viewer.userId, undefined, viewer.request);
         if (await mentor) return true;
+      } else if (who === "reviewer") {
+        reviewer ??= prisma.cycleReviewer
+          .findFirst({ where: { userId: viewer.userId }, select: { id: true } })
+          .then((r) => r !== null);
+        if (await reviewer) return true;
       } else if (viewer.roles[ROLE_AUDIENCES[who]]) {
         return true;
       }

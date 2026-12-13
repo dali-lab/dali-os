@@ -14,7 +14,7 @@ vi.mock("~/lib/roles", () => ({
   isDomainLead: vi.fn().mockResolvedValue(false),
   isCore: vi.fn().mockResolvedValue(false),
   isProjectMember: vi.fn().mockResolvedValue(false),
-  isLabMemberOrAlum: vi.fn().mockResolvedValue(true),
+  isLabMember: vi.fn().mockResolvedValue(true),
 }));
 
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -31,7 +31,7 @@ vi.mock("~/lib/groups.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { isCore, isLabMember } from "~/lib/roles";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { authorizeCollabDoc } from "../collabAuth.server";
 
@@ -97,7 +97,7 @@ function childPage(id: string, kind: "doc" | "whiteboard"): Row {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
   mockPrisma.pageShare.findMany.mockResolvedValue([]);
   mockPrisma.page.findFirst.mockResolvedValue(null);
@@ -132,7 +132,7 @@ describe.each([
   });
 
   it("denies a non-member without a lab role", async () => {
-    vi.mocked(isLabMemberOrAlum).mockResolvedValue(false);
+    vi.mocked(isLabMember).mockResolvedValue(false);
     seedPages([limitedFolder(), childPage("child", kind)], [groupShare("Edit")]);
     expect(await authorizeCollabDoc("outsider", name)).toMatchObject({ allowed: false });
   });

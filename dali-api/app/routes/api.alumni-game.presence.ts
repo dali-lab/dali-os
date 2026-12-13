@@ -1,12 +1,12 @@
 import type { Route } from "./+types/api.alumni-game.presence";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { heartbeat, leave } from "~/alumni/lib/alumni-presence.server";
 import { isLabServerId } from "~/components/alumni-game/servers";
 import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 import { WORLD } from "~/components/alumni-game/lab-data";
 
 export async function action({ request }: Route.ActionArgs) {
-  const session = await requireMemberSession(request);
+  const session = await requireLabMemberSession(request);
   if (!session.ok) return session.response;
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });

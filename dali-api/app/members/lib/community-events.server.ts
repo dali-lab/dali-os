@@ -120,7 +120,7 @@ export async function createEvent(
   request?: Request,
 ): Promise<EventResult> {
   const roles = await getUserRoles(hostId, request);
-  if (!roles.isAlumni) return fail(403, "Only alumni can host events.");
+  if (!roles.hasAlumniView) return fail(403, "Only alumni can host events.");
 
   const parsed = parseEvent(raw, { now: new Date(), requireFutureStart: true });
   if (!parsed.ok) return fail(400, parsed.error);

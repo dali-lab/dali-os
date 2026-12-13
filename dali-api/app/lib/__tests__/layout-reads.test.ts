@@ -8,8 +8,6 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isLabMentor: vi.fn() }));
 vi.mock("~/lib/user-pages.server", () => ({ listFavoritesAndRecents: vi.fn() }));
-vi.mock("~/lib/release-notes.server", () => ({ viewerHasUnseenReleaseNotes: vi.fn() }));
-vi.mock("~/lib/groups.server", () => ({ listVisibleGroupIdsForUser: vi.fn() }));
 vi.mock("~/signing/lib/state.server", () => ({ getAppGateOutstanding: vi.fn() }));
 vi.mock("~/forms/lib/gate.server", () => ({ getBoundFormGateOutstanding: vi.fn() }));
 vi.mock("~/hiring/lib/new-member-cohort.server", () => ({ isNewMemberCohort: vi.fn() }));
@@ -18,8 +16,6 @@ vi.mock("~/lib/realtime-bus.server", () => ({ publish: vi.fn(), subscribe: vi.fn
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isLabMentor } from "~/lib/roles";
 import { listFavoritesAndRecents } from "~/lib/user-pages.server";
-import { viewerHasUnseenReleaseNotes } from "~/lib/release-notes.server";
-import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { getAppGateOutstanding } from "~/signing/lib/state.server";
 import { getBoundFormGateOutstanding } from "~/forms/lib/gate.server";
 import { isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
@@ -30,7 +26,6 @@ import {
   layoutFavorites,
   layoutFormGate,
   layoutHasLiveCycleRole,
-  layoutHasUnseenReleaseNotes,
   layoutIsAnyCycleReviewer,
   layoutIsLabMentor,
   layoutIsLiveInterviewer,
@@ -58,7 +53,7 @@ afterEach(() => {
 
 describe("layoutRoles", () => {
   it("caches a lab member's roles", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMemberOrAlum: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
     await twice(() => layoutRoles("ada", request));
     expect(getUserRoles).toHaveBeenCalledOnce();
     expect(getUserRoles).toHaveBeenCalledWith("ada", request);
@@ -66,16 +61,16 @@ describe("layoutRoles", () => {
 
   it("re-reads a non-member every time, so a new member is let in at once", async () => {
     vi.mocked(getUserRoles)
-      .mockResolvedValueOnce({ isLabMemberOrAlum: false } as never)
-      .mockResolvedValueOnce({ isLabMemberOrAlum: true } as never);
+      .mockResolvedValueOnce({ isLabMember: false } as never)
+      .mockResolvedValueOnce({ isLabMember: true } as never);
     expect(await twice(() => layoutRoles("ada", request))).toEqual([
-      { isLabMemberOrAlum: false },
-      { isLabMemberOrAlum: true },
+      { isLabMember: false },
+      { isLabMember: true },
     ]);
   });
 
   it("re-reads after a roles clear", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMemberOrAlum: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
     await layoutRoles("ada", request);
     invalidateLayoutCache("roles");
     await layoutRoles("ada", request);
@@ -85,26 +80,26 @@ describe("layoutRoles", () => {
 
 describe("readOnlyRoles", () => {
   it("shares the shell's cache entry, so a loader after a layout hit reads nothing", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMemberOrAlum: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
     await layoutRoles("ada", request);
-    expect(await readOnlyRoles("ada", new Request("http://test/other"))).toEqual({ isLabMemberOrAlum: true });
+    expect(await readOnlyRoles("ada", new Request("http://test/other"))).toEqual({ isLabMember: true });
     expect(getUserRoles).toHaveBeenCalledOnce();
   });
 
   it("keeps users apart", async () => {
-    vi.mocked(getUserRoles).mockImplementation(async (id) => ({ isLabMemberOrAlum: true, isCore: id === "ada" }) as never);
+    vi.mocked(getUserRoles).mockImplementation(async (id) => ({ isLabMember: true, isCore: id === "ada" }) as never);
     expect(await readOnlyRoles("ada", request)).toMatchObject({ isCore: true });
     expect(await readOnlyRoles("grace", request)).toMatchObject({ isCore: false });
   });
 
   it("re-reads a non-member every time", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMemberOrAlum: false } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: false } as never);
     await twice(() => readOnlyRoles("ada", request));
     expect(getUserRoles).toHaveBeenCalledTimes(2);
   });
 
   it("re-reads after a roles clear", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isLabMemberOrAlum: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
     await readOnlyRoles("ada", request);
     invalidateLayoutCache("roles", ["ada"]);
     await readOnlyRoles("ada", request);
@@ -203,34 +198,6 @@ describe("hiring gates", () => {
     await layoutIsAnyCycleReviewer("ada");
     invalidateLayoutCache("hiring");
     expect(await layoutIsAnyCycleReviewer("ada")).toBe(true);
-  });
-});
-
-describe("layoutHasUnseenReleaseNotes", () => {
-  it("passes the user's visible groups and caches the answer", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1" }, { id: "g2" }] as never);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValue(true);
-    expect(await twice(() => layoutHasUnseenReleaseNotes("ada", false, request))).toEqual([true, true]);
-    expect(viewerHasUnseenReleaseNotes).toHaveBeenCalledExactlyOnceWith({
-      userId: "ada",
-      isCore: false,
-      groupIds: ["g1", "g2"],
-    });
-  });
-
-  it("keeps the Core and member answers apart", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    expect(await layoutHasUnseenReleaseNotes("ada", false, request)).toBe(false);
-    expect(await layoutHasUnseenReleaseNotes("ada", true, request)).toBe(true);
-  });
-
-  it("re-reads after the user's release notes are cleared", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    await layoutHasUnseenReleaseNotes("ada", false, request);
-    invalidateLayoutCache("releaseNotes", ["ada"]);
-    expect(await layoutHasUnseenReleaseNotes("ada", false, request)).toBe(false);
   });
 });
 

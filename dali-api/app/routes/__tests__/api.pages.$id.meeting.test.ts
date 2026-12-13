@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
@@ -25,7 +25,7 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
   };
 });
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { NotebookError, attachNote, detachNote } from "~/calendar/lib/notebooks.server";
 import { action } from "~/routes/api.pages.$id.meeting";
 
@@ -42,7 +42,7 @@ function post(body: unknown, method = "POST") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
 });
 
 describe("POST /api/pages/:id/meeting", () => {
@@ -66,7 +66,7 @@ describe("POST /api/pages/:id/meeting", () => {
   });
 
   it("returns the session gate's response when not a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);

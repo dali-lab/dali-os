@@ -6,7 +6,7 @@
 
 import { redirect } from "react-router";
 import type { Route } from "./+types/api.partner-directory.csv";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { csvResponse, rowsToCsv } from "~/lib/csv";
@@ -20,7 +20,7 @@ import { listPartnerDirectoryRows } from "../lib/partner-directory.server";
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const params = new URL(request.url).searchParams;

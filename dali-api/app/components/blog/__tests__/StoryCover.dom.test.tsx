@@ -67,4 +67,24 @@ describe("StoryCover", () => {
       "/blog-default-cover.svg",
     );
   });
+
+  it("uses a small copy the loader already signed, falling back to the cover", () => {
+    const img = render({ src: "https://s3/cover", thumb: "https://s3/thumb" });
+    expect(img().getAttribute("src")).toBe("https://s3/thumb");
+    act(() => {
+      img().dispatchEvent(new Event("error"));
+    });
+    expect(img().getAttribute("src")).toBe("https://s3/cover");
+  });
+
+  it("loads the cover itself when the loader found no small copy", () => {
+    expect(render({ src: COVER, small: true, thumb: null }).call(null).getAttribute("src")).toBe(COVER);
+  });
+
+  it("passes loading hints to the image", () => {
+    const img = render({ src: COVER, loading: "lazy", fetchPriority: "high" })();
+    expect(img.getAttribute("loading")).toBe("lazy");
+    expect(img.getAttribute("fetchpriority")).toBe("high");
+    expect(img.getAttribute("decoding")).toBe("async");
+  });
 });

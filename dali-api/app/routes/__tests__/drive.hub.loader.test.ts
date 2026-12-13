@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -22,7 +22,7 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadItemTagIds: vi.fn(),
 }));
 
-import { requireAuth, isNonMember, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -38,7 +38,7 @@ import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { loader } from "~/routes/drive.hub";
 
 const AUTH = { ok: true, user: { sub: "u1" } };
-const ROLES = { isCore: false, isAlumni: false, canViewForms: true };
+const ROLES = { isCore: false, hasAlumniView: false, canViewForms: true };
 const DRIVES = ["mine", "favorites", "shared", "lab", "projects", "projects-all", "education"].map((id) => ({ id, items: [], loaded: false }));
 const filled = (id: string, ids: string[]) => ({ id, items: ids.map((i) => ({ id: i })), loaded: undefined });
 const run = (url = "http://localhost/drive") => loader({ request: new Request(url) } as never) as Promise<any>;
@@ -53,7 +53,7 @@ const thrown = (p: Promise<unknown>) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(AUTH as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(getUserRoles).mockResolvedValue(ROLES as never);
   vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: false, termId: "t1", terms: [], selected: null } as never);
@@ -102,7 +102,7 @@ describe("drive hub loader", () => {
       allTags: [{ id: "t1" }],
       itemTagIds: {},
       canManageAgreements: false,
-      isAlumni: false,
+      hasAlumniView: false,
       viewerId: "u1",
     });
     expect(loadDriveScopeContents).not.toHaveBeenCalled();
@@ -174,17 +174,17 @@ describe("drive hub loader", () => {
   });
 
   it("tells the client when the viewer is an alum", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, isAlumni: true } as never);
-    expect(await run()).toMatchObject({ isAlumni: true });
+    vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, hasAlumniView: true } as never);
+    expect(await run()).toMatchObject({ hasAlumniView: true });
   });
 
   it("redirects an anonymous visitor, a non-member and a partner before reading anything else", async () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
     expect(await thrown(run())).toBeInstanceOf(Response);
     vi.mocked(requireAuth).mockResolvedValue(AUTH as never);
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
     expect((await thrown(run())).headers.get("Location")).toBe("/portal");
-    vi.mocked(isNonMember).mockResolvedValue(false);
+    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     const partner = new Response(null, { status: 302 });
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(partner as never);
     expect(await thrown(run())).toBe(partner);

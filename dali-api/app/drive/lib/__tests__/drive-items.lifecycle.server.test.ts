@@ -13,7 +13,7 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/roles", () => ({
   isCore: vi.fn(),
   isProjectMember: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   getUserRoles: vi.fn(),
 }));
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
@@ -57,7 +57,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { isLabMemberOrAlum, isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { isLabMember, isCore, isProjectMember, getUserRoles } from "~/lib/roles";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { createForm, renameForm, setFormArchived } from "~/forms/lib/form-page.server";
@@ -122,10 +122,10 @@ beforeEach(() => {
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(getPageAccess).mockResolvedValue(edit);
   vi.mocked(pageCapabilities).mockResolvedValue(CAN);
-  vi.mocked(isLabMemberOrAlum).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: false } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(collectSubtree).mockResolvedValue({ ids: [], height: 0 });
   vi.mocked(trashPage).mockResolvedValue({ archivedDescendants: 0, archivedFiles: 0 });
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
@@ -571,7 +571,7 @@ describe("createItem", () => {
   });
 
   it("keeps alumni out of the lab Drive", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isAlumni: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
     expect(await create({ drive: { workspaceType: "Lab", workspaceId: null } })).toMatchObject({ status: 403 });
     expect(createLabPage).not.toHaveBeenCalled();
   });

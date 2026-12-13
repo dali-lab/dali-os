@@ -65,7 +65,7 @@ const requestFor = () => new Request("https://os.example/login");
 
 describe("alumniLandingFor", () => {
   beforeEach(() => {
-    mockRoles.mockResolvedValue({ isAlumni: true });
+    mockRoles.mockResolvedValue({ hasAlumniView: true });
     mockFlag.mockResolvedValue(true);
     mockRequireAuth.mockResolvedValue({ ok: false });
     mockImpersonating.mockReturnValue(false);
@@ -77,7 +77,7 @@ describe("alumniLandingFor", () => {
     expect(await alumniLandingFor("u1", "/projects?x=1", requestFor())).toBe(
       "/alumni/onboarding?next=%2Fprojects%3Fx%3D1",
     );
-    expect(mockFlag).toHaveBeenCalledWith("alumni-onboarding-v5", "u1", { isAlumni: true }, expect.any(Request));
+    expect(mockFlag).toHaveBeenCalledWith("alumni-onboarding-v5", "u1", { hasAlumniView: true }, expect.any(Request));
   });
 
   it("reads onboarding state fresh from the user row", async () => {
@@ -91,7 +91,7 @@ describe("alumniLandingFor", () => {
   });
 
   it("lands on the requested page for someone who is not an alum, including Core and Admin alumni", async () => {
-    mockRoles.mockResolvedValue({ isAlumni: false });
+    mockRoles.mockResolvedValue({ hasAlumniView: false });
     expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
     expect(db.user.findUnique).not.toHaveBeenCalled();
   });

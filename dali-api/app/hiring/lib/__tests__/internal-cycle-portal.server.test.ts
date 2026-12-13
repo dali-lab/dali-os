@@ -6,7 +6,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ requireMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ findMemberRecord: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/cycles", () => ({ getActiveCycleById: vi.fn(), getActiveCycles: vi.fn() }));
 vi.mock("~/hiring/lib/domain-application", () => ({ reconcileDomainApplications: vi.fn() }));
@@ -28,7 +28,7 @@ vi.mock("~/hiring/lib/applicant-groups.server", () => ({
 import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import { getActiveCycleById, getActiveCycles } from "~/hiring/lib/cycles";
 import { reconcileDomainApplications } from "~/hiring/lib/domain-application";
 import { loadHiringForm } from "~/hiring/lib/application-form.server";
@@ -71,7 +71,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers({ now: new Date("2026-10-21T14:00:00.000Z"), toFake: ["Date"] });
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as any);
-  vi.mocked(requireMember).mockResolvedValue({ id: "m1" } as any);
+  vi.mocked(findMemberRecord).mockResolvedValue({ id: "m1" } as any);
   vi.mocked(getActiveCycleById).mockResolvedValue(ACTIVE as any);
   vi.mocked(getActiveCycles).mockResolvedValue([ACTIVE] as any);
   vi.mocked(loadHiringForm).mockResolvedValue({

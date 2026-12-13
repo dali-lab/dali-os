@@ -37,6 +37,22 @@ afterEach(() => {
   container.remove();
 });
 
+describe("DocsArticle change labels", () => {
+  it("renders Added and Changed as id-less labels, green for Added, and keeps other h3s anchored", () => {
+    article("## December 2026\n\n### Added\n\n- a\n\n### Changed\n\n- b\n\n## November 2026\n\n### Added\n\n- c\n\n### Other\n");
+    const h3s = [...container.querySelectorAll("h3")];
+    expect(h3s.map((h) => h.textContent)).toEqual(["Added", "Changed", "Added", "Other"]);
+    expect(h3s[0].id).toBe("");
+    expect(h3s[0].querySelector("a")).toBeNull();
+    expect(h3s[0].className).toContain("uppercase");
+    expect(h3s[0].className).toContain("text-os-green");
+    expect(h3s[1].className).toContain("text-os-grey");
+    expect(h3s[3].id).toBe("other");
+    const ids = [...container.querySelectorAll("[id]")].map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe("DocsArticle", () => {
   it("shows the title and summary, and gives h2 and h3 headings ids with anchor links", () => {
     article("## What gets delivered\n\n### A `code` step\n");

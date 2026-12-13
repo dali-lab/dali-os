@@ -11,7 +11,7 @@
 import type { UserRoles } from "~/lib/roles";
 
 // Role flags that a flag may target. A subset of UserRoles keys — the boolean
-// authority flags that make sense as an audience (excludes isLabMemberOrAlum, which
+// authority flags that make sense as an audience (excludes isLabMember, which
 // is "everyone signed in"). Must be keys of UserRoles, since evaluateFlag reads
 // them off the resolved roles object. The admin action constrains writes here.
 export const ROLE_TARGETS = [
@@ -21,7 +21,7 @@ export const ROLE_TARGETS = [
   "isInstructor",
   "isInterviewer",
   "isStaff",
-  "isAlumni",
+  "hasAlumniView",
 ] as const satisfies readonly (keyof UserRoles)[];
 
 export type RoleTarget = (typeof ROLE_TARGETS)[number];
@@ -54,12 +54,6 @@ export const FEATURE_FLAGS = [
     label: "Google Calendar sync into meetings",
     description:
       "Every 15 minutes, and when a meeting opens, DALI reads each Google-backed meeting from Google Calendar and updates its time, cancelled and moved occurrences, title and guests to match. Only the whole-lab setting counts, because background jobs act for everyone. Turning it off stops new changes; the write log keeps the before and after of each one. Ships off.",
-  },
-  {
-    key: "release-notes",
-    label: "Release notes",
-    description:
-      "A /release-notes page listing what shipped, with demo videos, and a \"What's new\" item in the account menu that shows a dot when there is something unread. Core also gets Communications > Release notes to write, review and publish entries. Ships off.",
   },
   {
     key: "infra-dashboard",

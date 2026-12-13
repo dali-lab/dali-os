@@ -1,10 +1,10 @@
 import { prisma } from "~/lib/db.server";
-import { getUserRoles, isCore, isLabMemberOrAlum } from "~/lib/roles";
+import { getUserRoles, isCore, isLabMember } from "~/lib/roles";
 import type { VisibilityRule } from "../types";
 import { keyedBy } from "../visibility-keys";
 
 export const COMMUNITY_VISIBILITY = {
-  "community-lab": (_event, viewer, request) => isLabMemberOrAlum(viewer.userId, request),
+  "community-lab": (_event, viewer, request) => isLabMember(viewer.userId, request),
   "community-opportunity-response": async (event, viewer, request) => {
     if (event.actorId === viewer.userId || (await isCore(viewer.userId, request))) return true;
     const response = await prisma.opportunityResponse.findUnique({
@@ -14,14 +14,14 @@ export const COMMUNITY_VISIBILITY = {
     return response?.post.authorId === viewer.userId;
   },
   "community-event": async (event, viewer, request) => {
-    if (!(await isLabMemberOrAlum(viewer.userId, request))) return false;
+    if (!(await isLabMember(viewer.userId, request))) return false;
     const found = await prisma.communityEvent.findUnique({
       where: { id: event.entityId },
       select: { audience: true, hostId: true },
     });
     if (!found) return false;
     if (found.audience !== "alumni" || found.hostId === viewer.userId) return true;
-    return (await getUserRoles(viewer.userId, request)).isAlumni || (await isCore(viewer.userId, request));
+    return (await getUserRoles(viewer.userId, request)).hasAlumniView || (await isCore(viewer.userId, request));
   },
   "community-event-organizer": async (event, viewer, request) => {
     if (event.actorId === viewer.userId || (await isCore(viewer.userId, request))) return true;

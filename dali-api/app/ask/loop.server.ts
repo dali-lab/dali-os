@@ -10,7 +10,7 @@ import { visibleHelpArticles } from "~/help/library.server";
 import type { HelpArticleDoc } from "~/help/article-format";
 import { getUserRoles } from "~/lib/roles";
 import { findDocPage } from "~/docs/library";
-import { DEVELOPER_ACCESS } from "~/lib/developer-access";
+import { DEVELOPER_DOCS_ACCESS } from "~/lib/developer-access";
 import type { AskPageContext } from "./page-context";
 
 export type { AskEvent };
@@ -181,7 +181,7 @@ export async function runAsk(opts: {
   const { provider, caller, emit, signal } = opts;
   const roles = await getUserRoles(caller.user.id, caller.request);
   const articles = await visibleHelpArticles({ userId: caller.user.id, roles, request: caller.request });
-  const page = resolvePage(opts.page ?? null, articles, DEVELOPER_ACCESS.allow(roles));
+  const page = resolvePage(opts.page ?? null, articles, DEVELOPER_DOCS_ACCESS.allow(roles));
   const system = askSystemPrompt(caller.user.firstName, opts.now ?? new Date(), articles, page);
   const tools = askToolDefs();
   const registry = new SourceRegistry();

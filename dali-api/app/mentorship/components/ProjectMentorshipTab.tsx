@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ChevronRight } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 type Person = { id: string; firstName: string; lastName: string };
 

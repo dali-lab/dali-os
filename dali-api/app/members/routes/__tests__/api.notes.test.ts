@@ -9,7 +9,7 @@ import { beforeEach as __txBefore } from "vitest";
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isCore: vi.fn(),
-  isLabMemberOrAlum: vi.fn(),
+  isLabMember: vi.fn(),
   listVisibleGroupsForUser: vi.fn(),
   userFindMany: vi.fn(),
   moveItem: vi.fn(),
@@ -33,7 +33,7 @@ vi.mock("~/lib/auth", async (importOriginal) => ({
   requireAuth: h.requireAuth,
 }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
-vi.mock("~/lib/roles", () => ({ isCore: h.isCore, isLabMemberOrAlum: h.isLabMemberOrAlum }));
+vi.mock("~/lib/roles", () => ({ isCore: h.isCore, isLabMember: h.isLabMember }));
 vi.mock("~/lib/groups.server", () => ({ listVisibleGroupsForUser: h.listVisibleGroupsForUser }));
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findMany: h.userFindMany } } }));
 vi.mock("~/members/lib/personal-notes.server", () => {
@@ -72,7 +72,7 @@ beforeEach(() => {
     sessionId: "s1",
   });
   h.isCore.mockResolvedValue(false);
-  h.isLabMemberOrAlum.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
   h.listVisibleGroupsForUser.mockResolvedValue([]);
   h.userFindMany.mockResolvedValue([]);
   h.moveItem.mockResolvedValue({ ok: true });
@@ -218,7 +218,7 @@ describe("sharing intents", () => {
 
 describe("share-options (the share picker must not be a directory dump)", () => {
   it("403s a non-lab-member", async () => {
-    h.isLabMemberOrAlum.mockResolvedValue(false);
+    h.isLabMember.mockResolvedValue(false);
     const res = await post("share-options", { q: "gr" });
     expect(res.status).toBe(403);
     expect(h.userFindMany).not.toHaveBeenCalled();

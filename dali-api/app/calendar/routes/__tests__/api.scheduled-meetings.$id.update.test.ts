@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: () => new Response("forbidden", { status: 403 }),
 }));
 vi.mock("~/lib/cors", () => ({
@@ -14,7 +14,7 @@ vi.mock("~/calendar/lib/scheduled-meeting.server", () => ({ updateScheduledMeeti
 vi.mock("~/rooms/lib/rooms.server", () => ({ assertMeetingRoomsFree: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { handlePreflight } from "~/lib/cors";
 import { updateScheduledMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import { assertMeetingRoomsFree } from "~/rooms/lib/rooms.server";
@@ -44,7 +44,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(handlePreflight).mockReturnValue(null);
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "org-1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   findMeeting.mockResolvedValue({ rooms: [] } as never);
   roomsFree.mockResolvedValue({ ok: true } as never);
   update.mockResolvedValue({ ok: true, meeting: { id: "m1" }, gcalError: null } as never);
@@ -66,7 +66,7 @@ describe("POST /api/scheduled-meetings/:id/update", () => {
   });
 
   it("refuses a non-member", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
 
     expect((await post(base)).status).toBe(403);
     expect(update).not.toHaveBeenCalled();

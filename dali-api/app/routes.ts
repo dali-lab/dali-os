@@ -130,7 +130,6 @@ export default [
       route("listserv", "core/routes/core.communications.listserv.tsx"),
       route("banners", "core/routes/core.communications.banners.tsx"),
       route("banners/:bannerId", "core/routes/core.communications.banners.$bannerId.tsx"),
-      route("release-notes", "core/routes/core.communications.release-notes.tsx"),
       route("email", "core/routes/core.communications.email.tsx"),
     ]),
 
@@ -190,8 +189,6 @@ export default [
     route("refer", "partners/routes/refer.tsx"),
     route("refer/new", "partners/routes/refer.new.tsx"),
     route("refer/done", "partners/routes/refer.done.tsx"),
-    route("release-notes", "routes/release-notes._index.tsx"),
-    route("release-notes/:id", "routes/release-notes.$id.tsx"),
 
     // Drive — the unified documents + files + forms + agreements hub. This is the
     // only browsing surface; the old /documents and /forms hubs have been removed
@@ -298,7 +295,7 @@ export default [
     // Internal applicant portal — Interns cycles (Fellowship, intern →
     // full-time) and Lab members cycles (member → Core). Authenticated member
     // routes (not under /portal) so members use their existing session rather
-    // than the CAS flow built for external applicants. Both render the shared
+    // than the public portal built for external applicants. Both render the shared
     // internal-cycle portal. :cycleId is optional: without it the portal shows
     // the one open cycle, or a chooser when several are open.
     // Core's portal lives at /core/apply, not /core: the nav-regroup Core hub
@@ -439,8 +436,6 @@ export default [
   // anywhere yet — reachable by direct URL.
   route("download", "routes/download.tsx"),
 
-  // Alumni onboarding game (no layout — full-screen pixel lab). Flag-gated
-  // in each loader; see specs via app/components/alumni-game/.
   route("alumni/welcome", "routes/alumni.welcome.tsx"),
   route("alumni/lab", "routes/alumni.lab.tsx"),
   route("alumni/onboarding", "routes/alumni.onboarding.tsx"),
@@ -553,7 +548,6 @@ export default [
   route("api/opportunities/posts", "community/routes/api.opportunities.posts.ts"),
   route("api/opportunities/resolve-link", "community/routes/api.opportunities.resolve-link.ts"),
   route("api/custom-emoji", "routes/api.custom-emoji.ts"),
-  route("api/release-notes", "routes/api.release-notes.ts"),
   route("api/announcements/sent", "routes/api.announcements.sent.ts"),
   route("api/coffee-chats/waiting", "routes/api.coffee-chats.waiting.ts"),
   route("api/notifications", "routes/api.notifications.ts"),
@@ -964,6 +958,7 @@ export default [
 
   // S3 file upload
   route("api/upload/presign", "routes/api.upload.presign.ts"),
+  route("api/slides/import-link", "routes/api.slides.import-link.ts"),
   route("api/banners/active", "core/routes/api.banners.active.ts"),
   route("api/banners/:bannerId/event", "core/routes/api.banners.$bannerId.event.ts"),
   route("api/upload/url", "routes/api.upload.url.ts"),

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.new-task.projects";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { isCore } from "~/lib/roles";
 import { listMyProjects } from "../lib/my-projects.server";
@@ -12,7 +12,7 @@ import { listMyProjects } from "../lib/my-projects.server";
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const userId = gate.auth.user.sub;
 

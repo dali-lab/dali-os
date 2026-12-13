@@ -68,14 +68,14 @@ let container: HTMLDivElement;
 let root: Root;
 let fetchMock: ReturnType<typeof vi.fn>;
 
-async function render(url = "/?view=list", canEdit = true) {
+async function render(url = "/?view=list", canEdit = true, boardTasks: TaskCardModel[] = tasks) {
   const router = createMemoryRouter(
     [
       {
         path: "/",
         element: (
           <ToastProvider>
-            <ProgressTab data={data} tasks={tasks} options={options} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
+            <ProgressTab data={data} tasks={boardTasks} options={options} canEdit={canEdit} currentUserId="u1" currentUserName="Ada" timeline={null} />
           </ToastProvider>
         ),
       },
@@ -126,6 +126,18 @@ describe("ListView", () => {
   it("shows another sprint through the URL", async () => {
     await render(`/?view=list&sprint=${new Date(start).toISOString().slice(0, 10)}`);
     expect(titles()).toEqual(["Old sprint task"]);
+  });
+
+  it("shows the search art when filters leave no tasks", async () => {
+    await render(`/?view=list&sprint=${new Date(start + 14 * DAY).toISOString().slice(0, 10)}`);
+    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+    expect(container.textContent).toContain("No tasks match");
+  });
+
+  it("shows the checkboxes art when the board has no tasks", async () => {
+    await render("/?view=list", true, []);
+    expect(container.querySelector('[data-empty-state-art="checkboxes"]')).not.toBeNull();
+    expect(container.textContent).toContain("No tasks yet");
   });
 
   it("sorts when a header is clicked and flips on a second click", async () => {

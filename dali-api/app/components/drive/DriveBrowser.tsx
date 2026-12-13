@@ -13,7 +13,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEven
 import { DndContext, DragOverlay, pointerWithin } from "@dnd-kit/core";
 import { ChevronLeft, ChevronRight, Search, X, List as ListIcon, LayoutGrid, Upload, Columns } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
-import { listedUnderFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
+import { type DriveTypeFilter } from "~/components/drive/type-filter";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { ContextMenu, Tooltip, isInFloatingLayer } from "~/components/ui/floating";
 import { useSidePanel } from "~/components/side-panel/use-side-panel";
@@ -34,7 +34,7 @@ import { useDriveSelection } from "~/components/drive/use-drive-selection";
 import { useDriveKeyboard } from "~/components/drive/use-drive-keyboard";
 import { useDriveDnd } from "~/components/drive/use-drive-dnd";
 import { FolderSettingsModal } from "~/components/drive/FolderSettingsModal";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import {
   PageRowControls,
   usePageRowScoped,
@@ -53,7 +53,7 @@ import { ScopeList } from "./ScopeList";
 import { useSpacesLayout } from "./spaces/spaces-layout";
 import { SearchResults } from "./SearchResults";
 import { BesideContext, besideTarget, type BesideState } from "./beside";
-import { childrenAt, sortItems, searchAll, withContentHits, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
+import { listingAt, searchAll, withContentHits, restoredViewMode, type SortKey, type SortDir, type ViewMode, type DriveLocation } from "./browser-items";
 import { focusPane, isPlainDocument, FileDropContext, DROP_OVERLAY, type FileDropOptions } from "./drop-zone";
 import { itemIcon } from "./item-icons";
 import { RenameContext, type RenameState } from "./inline-rename";
@@ -422,10 +422,7 @@ export function DriveBrowser({
 
   const listing = useMemo(() => {
     if (!currentScope) return [];
-    const kids = childrenAt(currentScope.items, currentFolderId).filter(
-      (it) => listedUnderFilter(it, typeFilter),
-    );
-    return sortItems(kids, sort.key, sort.dir);
+    return listingAt(currentScope.items, currentFolderId, typeFilter, sort);
   }, [currentScope, currentFolderId, typeFilter, sort]);
 
   /** Row order of the list, grid and search views (columns order rows per column). */
@@ -705,11 +702,7 @@ export function DriveBrowser({
     if (level.kind === "root") return [];
     const scope = scopeForLevel(level);
     if (!scope) return [];
-    const folderId = level.folderId;
-    const kids = childrenAt(scope.items, folderId).filter(
-      (it) => listedUnderFilter(it, typeFilter),
-    );
-    return sortItems(kids, sort.key, sort.dir);
+    return listingAt(scope.items, level.folderId, typeFilter, sort);
   }
 
   // Get the scope id for a given column level (for actions).
@@ -1083,7 +1076,7 @@ export function DriveBrowser({
                           ? "Documents shared with you by name appear here."
                           : sId === FAVORITES_SPACE_KEY
                             ? "Items you favorite appear here."
-                            : <EmptyState className="py-6">This folder is empty.</EmptyState>
+                            : <EmptyState art="folder-upload" title="This folder is empty" className="py-6">Files dropped here upload to this folder.</EmptyState>
                       }
                       marquee={marqueeFor(levelIdx)}
                     >

@@ -1,12 +1,12 @@
 import type { Route } from "./+types/api.alumni-game.avatar";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { markLabStepIfUnset } from "~/alumni/lib/alumni-onboarding.server";
 import { isAvatarConfig } from "~/components/alumni-game/pixel-avatar";
 
 export async function action({ request }: Route.ActionArgs) {
-  const session = await requireMemberSession(request);
+  const session = await requireLabMemberSession(request);
   if (!session.ok) return session.response;
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
@@ -29,6 +29,6 @@ export async function action({ request }: Route.ActionArgs) {
     create: { userId, ...data },
     update: data,
   });
-  if ((await getUserRoles(userId, request)).isAlumni) await markLabStepIfUnset(userId);
+  if ((await getUserRoles(userId, request)).hasAlumniView) await markLabStepIfUnset(userId);
   return Response.json({ ok: true });
 }

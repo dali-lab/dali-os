@@ -7,6 +7,7 @@ vi.mock("~/lib/login-next", () => ({
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/terms", () => ({ resolveTermFilter: vi.fn() }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ redirectDartmouthToPortal: vi.fn() }));
 vi.mock("~/education/lib/ce-credits.server", () => ({
   ceOfferingsForTerm: vi.fn(),
@@ -21,6 +22,7 @@ import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { resolveTermFilter } from "~/lib/terms";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { redirectDartmouthToPortal } from "~/education/lib/access.server";
 import {
   ceOfferingsForTerm,
@@ -97,6 +99,35 @@ describe("CE compliance page", () => {
           row(`u${i}`, i === 9 ? "Zed Search" : `Member ${i}`, i < 4 ? "auto" : i < 7 ? "credit_due" : "reflection_due"),
         ) as never,
       );
+    });
+
+    it("opens on the newest term that has started, not the next one during a break", async () => {
+      await call(compliance.loader, URL_);
+      expect(resolveTermFilter).toHaveBeenCalledWith(expect.any(Request), { default: "started" });
+    });
+
+    it("turns stored photo keys into loadable URLs for the rows on the page", async () => {
+      vi.mocked(complianceForTerm).mockResolvedValue([
+        { ...row("u1", "Ada", "auto"), photoUrl: "uploads/ada.jpg" },
+        row("u2", "Bea", "auto"),
+      ] as never);
+      vi.mocked(resolvePhotoUrl).mockImplementation(async (v) => (v ? `https://signed/${v}` : null));
+      const data = (await call(compliance.loader, URL_)) as { rows: { photoUrl: string | null }[] };
+      expect(data.rows.map((r) => r.photoUrl)).toEqual(["https://signed/uploads/ada.jpg", null]);
+    });
+
+    it("resolves the photo for the member in the edit and response dialogs, even off the current page", async () => {
+      vi.mocked(complianceForTerm).mockResolvedValue([
+        row("u1", "Ada", "auto"),
+        { ...row("u2", "Bea", "auto"), photoUrl: "uploads/bea.jpg" },
+      ] as never);
+      vi.mocked(resolvePhotoUrl).mockImplementation(async (v) => (v ? `https://signed/${v}` : null));
+      const data = (await call(compliance.loader, `${URL_}?q=ada&member=u2&view=u2`)) as {
+        editing: { photoUrl: string | null } | null;
+        viewing: { photoUrl: string | null } | null;
+      };
+      expect(data.editing?.photoUrl).toBe("https://signed/uploads/bea.jpg");
+      expect(data.viewing?.photoUrl).toBe("https://signed/uploads/bea.jpg");
     });
 
     it("counts completion across the roster and pages 8 rows at a time", async () => {
