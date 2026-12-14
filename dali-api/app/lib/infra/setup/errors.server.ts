@@ -1,6 +1,7 @@
 import { FlyApiError } from "~/lib/infra/fly.server";
 import { NeonApiError, NeonOperationError } from "~/lib/infra/neon.server";
 import { ProtectedResourceError } from "~/lib/infra/guard.server";
+import { InfraLinkError } from "~/lib/infra/link-guard.server";
 
 export class SetupStepError extends Error {
   link?: { label: string; href: string };
@@ -38,7 +39,7 @@ export function githubPermissionMessage(permission: string): string {
 /** Plain, calm message for the run panel. The raw provider text never leaves the server log. */
 export function plainSetupError(err: unknown, ctx: { orgSlug?: string; appName?: string } = {}): string {
   if (err instanceof SetupStepError) return err.message;
-  if (err instanceof ProtectedResourceError) return err.message;
+  if (err instanceof ProtectedResourceError || err instanceof InfraLinkError) return err.message;
   if (err instanceof FlyApiError) {
     if (isFlyNameTaken(err)) return `Another Fly app already uses the name ${ctx.appName ?? "you chose"}, so setup needs a different name.`;
     if (isFlyTokenRejected(err)) {

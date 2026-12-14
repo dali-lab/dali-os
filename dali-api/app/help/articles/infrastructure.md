@@ -49,7 +49,13 @@ The page shows everything members see, plus **Team access** with one row per pro
 - **Fly:** the row names anyone on the team who isn't in the project's Fly org. Click **Copy email** and then **Invite in Fly** to add them. Fly invites stay manual.
 - **Vaultwarden:** the row names who isn't in the group and who isn't confirmed yet. **Add to group** adds everyone staffed who is missing. **Manage** opens the group.
 
-The [infrastructure console](/help/articles/infrastructure-console) in Admin shows what needs Core across every project. The gear at the top links a Fly org or a Neon database and picks the Vaultwarden group. When a database is stopped by its limit, **Raise limit** sets a higher monthly compute limit. When a Fly org token stops working, **Paste a new token** saves a new one.
+The [infrastructure console](/help/articles/infrastructure-console) in Admin shows what needs Core across every project. When a database is stopped by its limit, **Raise limit** sets a higher monthly compute limit.
+
+### Link a Fly org or a database
+
+Only an Admin can link infrastructure to a project. The gear at the top links a Fly org, Fly apps or a Neon database and picks the Vaultwarden group. When a Fly org token stops working, **Paste a new token** saves a new one. Core who aren't Admin see the page without the gear.
+
+A Fly app or Neon database can belong to one project only, so one that another project already has can't be linked. Protected platform apps and databases, including the ones DALI OS itself runs on, can't be linked to any project, and staffing never adds anyone to them.
 
 ### Manage a Vaultwarden group
 
@@ -66,4 +72,4 @@ After someone accepts a Vaultwarden invite, a Core member still confirms them in
 
 ### Create a group for a project
 
-Open the gear and pick **Create a group for this project** under **Vaultwarden group**, then save. The new group is named after the project, and everyone staffed on the project this term is added to it. People who aren't in the lab's Vaultwarden yet get an invite email. A group can be linked to only one project.
+An Admin opens the gear and picks **Create a group for this project** under **Vaultwarden group**, then save. The new group is named after the project, and everyone staffed on the project this term is added to it. People who aren't in the lab's Vaultwarden yet get an invite email. A group can be linked to only one project.

@@ -909,6 +909,18 @@ describe("github step", () => {
     expect(r.message.startsWith("atlas-2 (new)")).toBe(true);
   });
 
+  it("touches nothing for a protected team", async () => {
+    process.env.GITHUB_PROTECTED_TEAMS = "owners";
+    try {
+      expect(await gh({ githubTeamSlug: "Owners" })).toEqual({ status: "skipped", message: 'Team "Owners" can\'t be managed from DALI OS.' });
+      expect(ensureTeam).not.toHaveBeenCalled();
+      expect(addTeamMember).not.toHaveBeenCalled();
+      expect(grantTeamRepos).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.GITHUB_PROTECTED_TEAMS;
+    }
+  });
+
   it("stores the slug GitHub returned, not the normalized input", async () => {
     vi.mocked(ensureTeam).mockResolvedValue({ slug: "atlas-team", created: true } as never);
     await gh({ githubTeamSlug: "Atlas Team" });

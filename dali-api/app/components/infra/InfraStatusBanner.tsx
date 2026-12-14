@@ -46,7 +46,7 @@ export function InfraStatusBanners({
   now: Date;
   flyOrg: string | null;
   onRaiseLimit: () => void;
-  onPasteToken: () => void;
+  onPasteToken?: () => void;
 }) {
   const { level, line } = view.status;
   const banners: React.ReactNode[] = [];
@@ -59,7 +59,7 @@ export function InfraStatusBanners({
         icon={<AlertTriangle className="h-6 w-6 shrink-0 text-os-amber" aria-hidden />}
         title={`Fly apps were last checked ${shortDate(view.flyStaleSince)}`}
         detail={`The ${flyOrg ?? "Fly"} org token stopped working ${shortDate(view.flyStaleSince)}`}
-        action={core ? <Button size="sm" onClick={onPasteToken}>Paste a new token</Button> : undefined}
+        action={core && onPasteToken ? <Button size="sm" onClick={onPasteToken}>Paste a new token</Button> : undefined}
       />,
     );
   }

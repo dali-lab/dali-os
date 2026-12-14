@@ -20,7 +20,7 @@ export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!roles.isCore) return forbidden(request);
+  if (!roles.isAdmin) return forbidden(request);
   if (!(await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))) return forbidden(request);
 
   const parsed = await parseJson(request, Body);

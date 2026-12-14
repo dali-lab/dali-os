@@ -26,7 +26,7 @@ Select a card to open the task in a panel beside the page. Every field saves as 
 
 ## Link a GitHub issue
 
-If a repository is listed under the project's **Repositories** on **Project details**, a task shows a **GitHub** section. Click **Add GitHub issue**, pick the repository, then either **Create new issue** or enter an existing issue number and click **Link**. **Unlink** removes the connection.
+If a repository is listed under the project's **Repositories** on **Project details**, a task shows a **GitHub** section. Core sets that list, and a task can only link to a repository on it. Click **Add GitHub issue**, pick the repository, then either **Create new issue** or enter an existing issue number and click **Link**. **Unlink** removes the connection.
 
 Linked issues stay in step with the task: closing the issue on GitHub moves the task to Done (or Cancelled if closed as not planned), and reopening it moves the task back to In progress. Assignees and comments also sync.
 

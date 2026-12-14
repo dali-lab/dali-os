@@ -61,7 +61,7 @@ function expectNothingSaved() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: true } as never);
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(infraCryptoConfigured).mockReturnValue(true);
   flyMock.listApps.mockResolvedValue([{ name: "web" }, { name: "api" }]);
@@ -72,8 +72,11 @@ beforeEach(() => {
 });
 
 describe("api.infra.fly-org access", () => {
-  it("refuses non-Core", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
+  it.each([
+    ["a member", { isCore: false, isAdmin: false }],
+    ["Core who isn't Admin", { isCore: true, isAdmin: false }],
+  ])("refuses %s", async (_who, roles) => {
+    vi.mocked(getUserRoles).mockResolvedValue(roles as never);
     expect((await call({ orgSlug: "ultrasound", token: TOKEN })).status).toBe(403);
     expect(flyMock.listApps).not.toHaveBeenCalled();
     expectNothingSaved();

@@ -4,6 +4,7 @@ import { refreshProjectInfra } from "~/jobs/infra-snapshot.server";
 import { buildInfraConfigUpdate, infraConfigFromForm } from "./project-infra.server";
 import { createProjectVaultGroup } from "./vault-sync.server";
 import { NEW_VAULT_GROUP } from "./vault-scope";
+import { assertInfraLinkable, infraLinkRefusal } from "./link-guard.server";
 
 export async function saveInfraConfig(opts: {
   userId: string;
@@ -14,6 +15,11 @@ export async function saveInfraConfig(opts: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const data = buildInfraConfigUpdate(infraConfigFromForm(opts.form));
   if (!opts.canLinkVault) delete data.vaultwardenGroupId;
+  try {
+    await assertInfraLinkable(opts.projectId, { neonProjectIds: data.neonProjectIds, flyAppNames: data.flyAppNames });
+  } catch (err) {
+    return { ok: false, error: infraLinkRefusal(err) ?? "Neon couldn't confirm that database. Check the id and try again." };
+  }
   if (data.vaultwardenGroupId && data.vaultwardenGroupId !== NEW_VAULT_GROUP) {
     const taken = await prisma.project.findFirst({
       where: { vaultwardenGroupId: data.vaultwardenGroupId, id: { not: opts.projectId } },

@@ -26,21 +26,24 @@ function post() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: true } as never);
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(prisma.project.findUnique).mockResolvedValue({ id: "p1" } as never);
   vi.mocked(saveInfraConfig).mockResolvedValue({ ok: true });
 });
 
 describe("api.infra.config", () => {
-  it("saves through the shared save path for Core", async () => {
+  it("saves through the shared save path for an Admin", async () => {
     const res = (await post()) as Response;
     expect(await res.json()).toEqual({ ok: true });
     expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ userId: "u1", projectId: "p1", canLinkVault: true });
   });
 
-  it("refuses non-Core", async () => {
-    vi.mocked(getUserRoles).mockResolvedValue({ isCore: false } as never);
+  it.each([
+    ["a member", { isCore: false, isAdmin: false }],
+    ["Core who isn't Admin", { isCore: true, isAdmin: false }],
+  ])("refuses %s", async (_who, roles) => {
+    vi.mocked(getUserRoles).mockResolvedValue(roles as never);
     expect(((await post()) as Response).status).toBe(403);
     expect(saveInfraConfig).not.toHaveBeenCalled();
   });

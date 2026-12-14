@@ -80,6 +80,19 @@ describe("NeedsYou", () => {
     expect(button("Open")?.getAttribute("href")).toBe("/projects/p1/infrastructure");
   });
 
+  it("gives Core who aren't Admin no way to assign a database or link a Fly org", async () => {
+    await mountNeeds(
+      [
+        item({ id: "a", tag: "No owner", title: "3 databases", projectId: null, action: { kind: "assign-databases", unlinked: 3, matches: [{ neonProjectId: "np-2", databaseName: "Deserto db", neonOrgId: "org", projectId: "p2", projectName: "Deserto" }] } }),
+        item({ id: "b", tag: "No owner", title: "1 Fly org", projectId: null, action: { kind: "link-fly-orgs", orgs: [{ orgSlug: "custom-tours", projectId: "p1", projectName: "Trails", reason: "no-project" }] } }),
+      ],
+      false,
+    );
+    expect(button("Review matches")).toBeUndefined();
+    expect(button("Review 1")).toBeUndefined();
+    expect(text().match(/Admin only/g)).toHaveLength(2);
+  });
+
   it("offers no Open link for an item that belongs to no project", async () => {
     await mountNeeds([item({ id: "a", tag: "No owner", title: "x", projectId: null })]);
     expect(button("Open")).toBeUndefined();

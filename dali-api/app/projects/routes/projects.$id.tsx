@@ -15,7 +15,7 @@ import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { isAdmin, isCore, isProjectMember } from "~/lib/roles";
 import { ProjectMentorshipTab } from "~/mentorship/components/ProjectMentorshipTab";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import { LEGACY_TAB_TO_TAB } from "../lib/project-tabs";
@@ -114,6 +114,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     projectId: params.id,
     userId: auth.user.sub,
     core,
+    admin: core && (await isAdmin(auth.user.sub)),
     form: await request.formData(),
   });
 }

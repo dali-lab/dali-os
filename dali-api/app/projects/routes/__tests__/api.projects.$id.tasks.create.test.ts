@@ -45,6 +45,7 @@ function post(body: unknown, method = "POST", raw?: string) {
 const DUE = "2026-05-01T12:00:00Z";
 
 beforeEach(() => {
+  process.env.GITHUB_ORG = "example";
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
   db.educationOffering.findUnique.mockResolvedValue({ id: "o1" });

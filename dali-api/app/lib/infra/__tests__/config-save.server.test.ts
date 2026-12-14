@@ -22,7 +22,49 @@ function form(entries: [string, string][]) {
   return f;
 }
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  prismaMock.project.findFirst.mockReset();
+  delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
+  delete process.env.INFRA_PROTECTED_FLY_APPS;
+});
+
+describe("saveInfraConfig link checks", () => {
+  const save = (entries: [string, string][]) =>
+    saveInfraConfig({ userId: "u1", projectId: "p1", request, canLinkVault: true, form: form(entries) });
+
+  it("refuses a protected Neon project and saves nothing", async () => {
+    process.env.INFRA_PROTECTED_NEON_PROJECTS = "np-platform";
+    const out = await save([["neonOrgId", "org-1"], ["neonProjectIds", "np-a"], ["neonProjectIds", "np-platform"]]);
+    expect(out).toEqual({ ok: false, error: expect.stringContaining('"np-platform" is a protected platform resource') });
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it("refuses a protected Fly app and saves nothing", async () => {
+    const out = await save([["flyOrgSlug", "dali-os"], ["flyAppNames", "dali-api-prod"]]);
+    expect(out).toEqual({ ok: false, error: expect.stringContaining('"dali-api-prod" is a protected platform resource') });
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Neon project another project already has", async () => {
+    prismaMock.project.findFirst.mockResolvedValue({ name: "Atlas", neonProjectIds: ["np-a"], flyAppNames: [] });
+    const out = await save([["neonOrgId", "org-1"], ["neonProjectIds", "np-a"]]);
+    expect(out).toEqual({ ok: false, error: "Atlas already has np-a." });
+    expect(prismaMock.project.findFirst).toHaveBeenCalledWith({
+      where: { id: { not: "p1" }, OR: [{ neonProjectIds: { hasSome: ["np-a"] } }] },
+      select: { name: true, neonProjectIds: true, flyAppNames: true },
+    });
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Fly app another project already has", async () => {
+    prismaMock.project.findFirst.mockResolvedValue({ name: "Atlas", neonProjectIds: [], flyAppNames: ["web"] });
+    const out = await save([["flyOrgSlug", "dali-os"], ["flyAppNames", "web"]]);
+    expect(out).toEqual({ ok: false, error: "Atlas already has web." });
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+  });
+});
 
 describe("saveInfraConfig", () => {
   it("saves, refreshes, and audits without token values", async () => {

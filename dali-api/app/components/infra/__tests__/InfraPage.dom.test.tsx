@@ -269,8 +269,29 @@ describe("InfraPage states", () => {
     expect(text()).toContain("No cloud infrastructure is linked to this project yet.");
     expect(text()).toContain("Use the gear");
     unmount();
-    await mount({ ...data, core: false });
+    await mount({ ...data, core: false, canLink: false });
     expect(text()).not.toContain("Use the gear");
+  });
+
+  it("gives Core who aren't Admin no gear or setup, and says who can link", async () => {
+    await mount(pageData(trailsFleet({ flyError: { status: 403, at: "2026-12-02T10:00:00Z" } }), { core: true, admin: false }), { run: null });
+    expect(document.querySelector('[aria-label="Infrastructure settings"]')).toBeNull();
+    expect(button("Paste a new token")).toBeUndefined();
+    expect(text()).toContain("Only an Admin can link or set up infrastructure.");
+    expect(text()).toContain("Team access");
+    unmount();
+    const empty = { ...pageData(trailsFleet(), { core: true, admin: false }), view: null, configured: false };
+    await mount(empty, { run: null });
+    expect(button("Set up infrastructure")).toBeUndefined();
+    expect(button("Link existing")).toBeUndefined();
+  });
+
+  it("does not tell members or Admin who can link", async () => {
+    await mount(pageData(trailsFleet(), { core: true }));
+    expect(text()).not.toContain("Only an Admin can link");
+    unmount();
+    await mount(pageData(trailsFleet(), { core: false }));
+    expect(text()).not.toContain("Only an Admin can link");
   });
 
   it("explains an empty inventory before the first check", async () => {

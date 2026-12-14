@@ -27,11 +27,14 @@ const external = (href: string, label: string) => (
   </a>
 );
 
-function Primary({ item, onOpen }: { item: NeedsItem; onOpen: () => void }) {
+const ADMIN_ONLY_KINDS: NeedsAction["kind"][] = ["assign-databases", "link-fly-orgs"];
+
+function Primary({ item, isAdmin, onOpen }: { item: NeedsItem; isAdmin: boolean; onOpen: () => void }) {
   const a = item.action;
   const copyEmails = useCopyEmails();
   const { batch, busy } = useInfraAction();
   if (!a) return null;
+  if (!isAdmin && ADMIN_ONLY_KINDS.includes(a.kind)) return <span className="text-sm text-os-grey">Admin only</span>;
   switch (a.kind) {
     case "fly-invite":
       return (
@@ -160,7 +163,7 @@ export function NeedsYou({
                   <span className="block text-sm text-os-grey">{item.subtitle}</span>
                 </span>
                 <span className="flex items-center gap-2">
-                  <Primary item={item} onOpen={() => setOpenId(item.id)} />
+                  <Primary item={item} isAdmin={isAdmin} onOpen={() => setOpenId(item.id)} />
                   {item.projectId && (
                     <Link
                       to={`/projects/${item.projectId}/infrastructure`}

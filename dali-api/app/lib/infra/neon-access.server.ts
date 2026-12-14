@@ -5,6 +5,7 @@ import { currentTerm } from "~/lib/roles";
 import * as neon from "./neon.server";
 import { NEON_ACCESS_BATCH, planNeonAccess } from "./neon-access";
 import { loadVaultRosters } from "./vault-read.server";
+import { assertInfraLinkable } from "./link-guard.server";
 import type { NeonAccessPayload } from "./types";
 
 export type NeonAccessResult = { invited: number; granted: number; revoked: number; failed: number; payload: NeonAccessPayload };
@@ -44,6 +45,13 @@ export async function syncProjectNeonAccess(
 
   const invited = new Set<string>();
   for (const neonProjectId of project.neonProjectIds) {
+    try {
+      await assertInfraLinkable(project.id, { neonProjectIds: [neonProjectId] });
+    } catch (err) {
+      result.failed++;
+      logError("infra.neon.access.refused", err, { projectId: project.id, neonProjectId });
+      continue;
+    }
     const grants = await neon.listProjectGrants(neonProjectId);
     const plan = planNeonAccess({ staffed, formerlyStaffed: former, members: org.members, invited: org.invited, grants });
     const changed = { invited: [] as string[], granted: [] as string[], revoked: [] as string[] };

@@ -4630,7 +4630,7 @@ Edit your own profile fields. All fields are optional; provide only those you wa
 
 ### `update_project`
 
-Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status and isPrivate are Core only. Pairs with `get_project (include settings)` which reads these same fields.
+Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4639,18 +4639,18 @@ Edit a project's settings. Writable fields: name, status (Active/Paused/Archived
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `calendarEmail` | string | No | Google Calendar email for the project. Pass an empty string to clear. |
+| `calendarEmail` | string | No | Google Calendar email for the project. Core only. Pass an empty string to clear. |
 | `deploymentUrl` | string | No | Live deployment URL. Pass an empty string to clear. |
 | `deploymentUrlPartnerVisible` | boolean | No | When true, partners linked to the project can open the deployment URL from the partner portal. |
 | `description` | string | No | Short plain-text description. Pass an empty string to clear. |
-| `githubTeamSlug` | string | No | GitHub team slug (will be normalised to lowercase-hyphenated). Pass an empty string to clear. |
+| `githubTeamSlug` | string | No | GitHub team slug (will be normalised to lowercase-hyphenated). Core only. Pass an empty string to clear. |
 | `iconEmoji` | string | No | Single emoji icon. Pass an empty string to clear. |
 | `imageUrl` | string | No | Banner image URL. Pass an empty string to clear. |
 | `isPrivate` | boolean | No | When true the project is hidden from non-members. |
 | `name` | string | No | Display name. Minimum length 1. |
 | `projectId` | string | Yes | Project.id to update. Minimum length 1. |
-| `repoUrls` | string[] | No | GitHub repo URLs / slugs (one per entry). Replaces the full list. |
-| `slackChannelName` | string | No | Slack channel name (will be normalised to Slack rules). Pass an empty string to clear. |
+| `repoUrls` | string[] | No | GitHub repo links, https://github.com/&lt;org&gt;/&lt;repo&gt;, in the lab's GitHub organization (one per entry). Core only. Replaces the full list. |
+| `slackChannelName` | string | No | Slack channel name (will be normalised to Slack rules). Core only. Pass an empty string to clear. |
 | `status` | enum | No | Project lifecycle status. One of `"Active"`, `"Paused"`, `"Archived"`. |
 | `termCount` | integer | No | Planned number of terms for this project. Minimum 1. |
 

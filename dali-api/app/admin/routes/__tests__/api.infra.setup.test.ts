@@ -67,7 +67,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.GITHUB_ORG = "dali-lab";
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true } as never);
+  vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: true } as never);
   vi.mocked(isFeatureEnabled).mockResolvedValue(true);
   vi.mocked(getFlyWriteTokenForOrg).mockResolvedValue("FlyV1 stored");
   vi.mocked(fly.lookupApp).mockResolvedValue({ exists: false });
@@ -89,6 +89,24 @@ describe("access", () => {
     expect((await get("view=options&projectId=p1")).status).toBe(403);
     expect(forbidden).toHaveBeenCalled();
     expect(runs.startSetupRun).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["start", { projectId: "p1", options: startOptions }],
+    ["start with a pasted token", { projectId: "p1", options: startOptions, flyToken: "FlyV1 mine" }],
+    ["resume", { runId: "run1" }],
+    ["retry", { runId: "run1", step: "connect" }],
+    ["remove", { runId: "run1" }],
+    ["skip", { runId: "run1", step: "team" }],
+    ["cancel", { runId: "run1" }],
+  ])("refuses %s from Core who isn't Admin, but still lets them read", async (name, body) => {
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isAdmin: false } as never);
+    expect((await post({ intent: name.split(" ")[0], ...body })).status).toBe(403);
+    for (const fn of ["startSetupRun", "executeRun", "resumeRun", "retryStep", "removeCreated", "skipStep", "cancelRun"] as const) {
+      expect(runs[fn]).not.toHaveBeenCalled();
+    }
+    expect(saveFlyOrgToken).not.toHaveBeenCalled();
+    expect((await get("view=run&projectId=p1")).status).toBe(200);
   });
 
   it("refuses when infra-dashboard is off", async () => {

@@ -238,13 +238,12 @@ describe("cleanup.apps", () => {
 describe("neon.assign", () => {
   const assign = { intent: "neon.assign", projectId: "p2", neonProjectId: "np-9" };
   beforeEach(() => {
-    roles({ isAdmin: false });
     prismaMock.project.findUnique.mockResolvedValue({ id: "p2", name: "Trails", kind: "Standard", neonOrgId: null });
     prismaMock.project.findFirst.mockResolvedValue(null);
     listKnownOrgs.mockResolvedValue({ neon: [{ orgId: "org", resources: [{ id: "np-9", name: "Trails db" }] }] });
   });
 
-  it("lets Core link a shared-org database, setting the org when the project has none", async () => {
+  it("lets an Admin link a shared-org database, setting the org when the project has none", async () => {
     const res = await call(assign);
     expect(await res.json()).toEqual({ ok: true, projectName: "Trails", databaseName: "Trails db" });
     expect(prismaMock.project.update).toHaveBeenCalledWith({
@@ -274,8 +273,20 @@ describe("neon.assign", () => {
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("is closed to people who aren't Core", async () => {
-    roles({ isCore: false, isAdmin: false });
+  it.each([
+    ["members", { isCore: false, isAdmin: false }],
+    ["Core who aren't Admin", { isAdmin: false }],
+  ])("is closed to %s", async (_who, over) => {
+    roles(over);
     expect((await call(assign)).status).toBe(403);
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a protected database", async () => {
+    process.env.INFRA_PROTECTED_NEON_PROJECTS = "np-9";
+    const res = await call(assign);
+    expect(res.status).toBe(403);
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 });

@@ -388,6 +388,7 @@ export const AUDIT_ACTIONS = [
   "infra.reap",
   "infra.config",
   "infra.setup.start",
+  "infra.setup.connect",
   "infra.setup.cancel",
   "infra.setup.resume",
   "infra.setup.retry",

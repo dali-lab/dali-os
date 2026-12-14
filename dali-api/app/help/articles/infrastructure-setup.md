@@ -8,7 +8,7 @@ keywords: [infrastructure, setup, neon, fly, github, database, deploy, repo, tem
 questions: ["How do I start a setup for a project?","What do I do when a setup step fails?","How do I remove what a setup created?"]
 ---
 
-Setup creates a project's database on Neon, its app on Fly, its code on GitHub, and connects them. Only Core and Admin can run it, cancel it, retry a step, or remove what it created. Everyone else sees the result on the project's infrastructure page.
+Setup creates a project's database on Neon, its app on Fly, its code on GitHub, and connects them. Only an Admin can run it, cancel it, retry or skip a step, or remove what it created. Core can follow a run on the project's infrastructure page, and everyone else sees the result there.
 
 ## Start a setup
 
@@ -17,7 +17,7 @@ Open the project's **Infrastructure** page. On a project with nothing set up, cl
 - **Database on Neon**: a database in the lab's Neon organization, with an optional staging branch that sleeps when idle. New databases get a limit of 1,000 compute hours and 100 GB of data transfer a month, and 10 GB of storage per branch, so a runaway database can't use unlimited resources.
 - **App on Fly**: pick one of the Fly orgs DALI OS already has a token for, or choose **New org for this project**. For a new org, create it in Fly with **New org in Fly**, create an org token on the org's Tokens page, and paste the token. The dialog checks the token and the app name before **Set up** turns on. The app starts as shared 1x with 1 GB in Virginia and sleeps when idle. **Change** offers a few other sizes.
 - **Code on GitHub**: start from a lab template or an empty repo. Each template shows whether it already deploys to Fly, only needs deploy files added, or needs a Dockerfile. The repo is private, and **Project team write access** gives the project's GitHub team write access.
-- **Connect them**: sets the database address on the app, stores a deploy token on the repo, and adds the deploy files and workflow when the template doesn't have them.
+- **Connect them**: sets the database address on the app, stores a deploy token on the repo, and adds the deploy files and workflow when the template doesn't have them. It stops if the app or database is protected or already belongs to another project, and it only stores a deploy token on a repo in the lab's GitHub organization. Each connect is recorded in the audit log.
 
 On a project that only has a database, **Set up a Fly app** offers just the app and connects it to that database.
 

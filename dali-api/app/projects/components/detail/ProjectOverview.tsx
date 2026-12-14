@@ -396,13 +396,21 @@ function ChangePiDialog({
   );
 }
 
-function AddLinkDialog({ project, onClose }: { project: LoaderData["project"]; onClose: () => void }) {
+function AddLinkDialog({
+  project,
+  canEditIntegrations,
+  onClose,
+}: {
+  project: LoaderData["project"];
+  canEditIntegrations: boolean;
+  onClose: () => void;
+}) {
   return (
     <Modal open onClose={onClose} labelledBy="overview-links-title" containerClassName={modalCardClass("max-w-2xl")}>
       <Form method="post" className="os-form w-full" onSubmit={onClose}>
         <ModalHeader titleId="overview-links-title" title="Links and details" onClose={onClose} />
         <input type="hidden" name="intent" value="details" />
-        <DetailsEditOs project={project} canEditFinance={false} />
+        <DetailsEditOs project={project} canEditFinance={false} canEditIntegrations={canEditIntegrations} />
         <ModalFooter onCancel={onClose}>
           <Button type="submit" size="sm">
             Save
@@ -499,7 +507,9 @@ export function ProjectOverview({
         <InfraSummaryCard projectId={project.id} card={infra.card} setupErrors={infra.setupErrors} />
       </aside>
 
-      {addingLink && <AddLinkDialog project={project} onClose={() => setAddingLink(false)} />}
+      {addingLink && (
+        <AddLinkDialog project={project} canEditIntegrations={canEditFinance} onClose={() => setAddingLink(false)} />
+      )}
       {piTerm && (
         <ChangePiDialog
           termId={piTerm.id}

@@ -44,7 +44,7 @@ const prisma = realPrisma as unknown as Record<string, Record<string, ReturnType
   $transaction: ReturnType<typeof vi.fn>;
 };
 
-function run(fields: Record<string, string | string[]>, core: boolean) {
+function run(fields: Record<string, string | string[]>, core: boolean, admin = false) {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) {
     for (const item of Array.isArray(v) ? v : [v]) form.append(k, item);
@@ -54,6 +54,7 @@ function run(fields: Record<string, string | string[]>, core: boolean) {
     projectId: "p1",
     userId: "u1",
     core,
+    admin,
     form,
   });
 }
@@ -81,9 +82,9 @@ describe("project detail action dispatch", () => {
   );
 
   it("treats an unknown intent as the details form", async () => {
-    const res = await run({ intent: "constructor", calendarEmail: "x@example.edu" }, false);
+    const res = await run({ intent: "constructor", deploymentUrl: "https://x.example.edu" }, false);
     expect(res).toBeInstanceOf(Response);
-    expect(updateData()).toMatchObject({ calendarEmail: "x@example.edu" });
+    expect(updateData()).toMatchObject({ deploymentUrl: "https://x.example.edu" });
   });
 
   it("treats a missing intent as the details form", async () => {
@@ -129,12 +130,25 @@ describe("pi", () => {
 
 describe("infra-config intent", () => {
   it.each([
-    [true, true],
-    [false, false],
-  ])("lets only Core link a Vaultwarden group (core %s)", async (core, canLinkVault) => {
+    ["a project member", false, false],
+    ["Core", true, false],
+  ])("refuses %s", async (_who, core, admin) => {
+    expect(await run({ intent: "infra-config", neonProjectIds: "np-other", infraEnabled: "on" }, core, admin)).toEqual({
+      error: "Only an Admin can change infrastructure settings.",
+    });
+    expect(saveInfraConfig).not.toHaveBeenCalled();
+    expect(prisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("saves for an Admin", async () => {
     vi.mocked(saveInfraConfig).mockResolvedValue({ ok: true });
-    await run({ intent: "infra-config", vaultwardenGroupId: "g1" }, core);
-    expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ projectId: "p1", userId: "u1", canLinkVault });
+    expect(await run({ intent: "infra-config", vaultwardenGroupId: "g1" }, true, true)).toEqual({ ok: true });
+    expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ projectId: "p1", userId: "u1", canLinkVault: true });
+  });
+
+  it("passes a refused save back as an error", async () => {
+    vi.mocked(saveInfraConfig).mockResolvedValue({ ok: false, error: "Atlas already has np-1." });
+    expect(await run({ intent: "infra-config" }, true, true)).toEqual({ error: "Atlas already has np-1." });
   });
 });
 
@@ -307,31 +321,57 @@ describe("scopesBulk, domains, terms", () => {
 });
 
 describe("details", () => {
-  it("normalizes slugs, lists and the term count", async () => {
+  it("normalizes slugs, lists and the term count for Core", async () => {
     await run(
       {
         intent: "details",
         githubTeamSlug: " My Team_X! ",
         slackChannelName: ` Proj  Chat! ${"x".repeat(100)}`,
         termCount: "",
-        repoUrls: "a\n\n b \n",
+        repoUrls: "https://github.com/dali-lab/a\n\n https://github.com/dali-lab/b.git \n",
         figmaUrls: "",
         calendarEmail: "",
         deploymentUrl: "  ",
       },
-      false,
+      true,
     );
     const data = updateData();
     expect(data).toMatchObject({
       githubTeamSlug: "my-team-x",
       termCount: 1,
-      repoUrls: ["a", "b"],
+      repoUrls: ["https://github.com/dali-lab/a", "https://github.com/dali-lab/b"],
       figmaUrls: [],
       calendarEmail: null,
       deploymentUrl: null,
     });
     expect(data.slackChannelName).toMatch(/^proj-chat-x+$/);
     expect(data.slackChannelName).toHaveLength(80);
+  });
+
+  it.each(["calendarEmail", "repoUrls", "githubTeamSlug", "slackChannelName"])(
+    "refuses %s from a project member and writes nothing",
+    async (field) => {
+      expect(await run({ intent: "details", [field]: "x", deploymentUrl: "https://x.example.edu" }, false)).toEqual({
+        error: "Only Core or Admin can change the calendar address, GitHub repos, GitHub team or Slack channel.",
+      });
+      expect(prisma.project.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it("lets a project member save the other details and leaves the Core-only ones alone", async () => {
+    await run({ intent: "details", figmaUrls: "https://figma.com/x", deploymentUrl: "", termCount: "2" }, false);
+    const data = updateData();
+    expect(data).toMatchObject({ figmaUrls: ["https://figma.com/x"], termCount: 2 });
+    for (const field of ["calendarEmail", "repoUrls", "githubTeamSlug", "slackChannelName"]) {
+      expect(data).not.toHaveProperty(field);
+    }
+  });
+
+  it("reports a repo outside the lab's GitHub org instead of saving", async () => {
+    expect(await run({ intent: "details", repoUrls: "https://github.com/someone-else/repo" }, true)).toEqual({
+      error: expect.stringContaining("can't be added"),
+    });
+    expect(prisma.project.update).not.toHaveBeenCalled();
   });
 
   it("saves the partner-visible toggle from the checkbox, for a non-Core member", async () => {
@@ -345,7 +385,7 @@ describe("details", () => {
   });
 
   it("clears blank slugs to null", async () => {
-    await run({ intent: "details", githubTeamSlug: "", slackChannelName: "" }, false);
+    await run({ intent: "details", githubTeamSlug: "", slackChannelName: "" }, true);
     expect(updateData()).toMatchObject({ githubTeamSlug: null, slackChannelName: null });
   });
 });

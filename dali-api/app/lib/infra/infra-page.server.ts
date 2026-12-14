@@ -21,6 +21,7 @@ type Base = {
   fleet: ProjectFleet;
   roster: RosterPerson[];
   core: boolean;
+  admin: boolean;
   viewerEmail: string | null;
 };
 
@@ -34,12 +35,13 @@ async function loadBase(projectId: string, userId: string, request: Request): Pr
     prisma.user.findUnique({ where: { id: userId }, select: { daliEmail: true } }),
   ]);
   if (!project || project.kind !== "Standard") return null;
-  if (!fleet) return { project: { id: project.id, name: project.name }, fleet: null as never, roster: [], core: roles.isCore, viewerEmail: null };
+  if (!fleet) return { project: { id: project.id, name: project.name }, fleet: null as never, roster: [], core: roles.isCore, admin: roles.isAdmin, viewerEmail: null };
   return {
     project: { id: project.id, name: project.name },
     fleet,
     roster: rosters.get(projectId) ?? [],
     core: roles.isCore,
+    admin: roles.isAdmin,
     viewerEmail: viewer?.daliEmail?.trim().toLowerCase() ?? null,
   };
 }
@@ -66,12 +68,12 @@ export async function loadInfraPage(
 ): Promise<InfraPageData | null> {
   const base = await loadBase(projectId, userId, request);
   if (!base || base === "off") return null;
-  const { project, core } = base;
+  const { project, core, admin: canLink } = base;
   if (!base.fleet) {
     return {
-      project, core, configured: false, view: null, chart: {}, access: null, own: null, ownLine: null,
+      project, core, canLink, configured: false, view: null, chart: {}, access: null, own: null, ownLine: null,
       vaultManage: null, vaultOrgUrl: null, vaultGroupUrl: null, flyOrgSlug: null, neonOrgId: null, neonPlan: null,
-      setupFlyOrg: null, ...(core ? await loadConfig(projectId) : { config: null, knownOrgs: null }),
+      setupFlyOrg: null, ...(canLink ? await loadConfig(projectId) : { config: null, knownOrgs: null }),
     };
   }
   const { fleet, roster } = base;
@@ -81,6 +83,7 @@ export async function loadInfraPage(
   return {
     project,
     core,
+    canLink,
     configured: true,
     view,
     chart: chartSeries(fleet),

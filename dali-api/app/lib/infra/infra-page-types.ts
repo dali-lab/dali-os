@@ -29,6 +29,7 @@ export type VaultManageData = {
 export type InfraPageData = {
   project: { id: string; name: string };
   core: boolean;
+  canLink: boolean;
   configured: boolean;
   view: InfraView | null;
   chart: Partial<Record<ChartMetric, ChartRow[]>>;

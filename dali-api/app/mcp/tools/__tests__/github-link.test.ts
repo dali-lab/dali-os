@@ -25,7 +25,10 @@ const mockPrisma = prisma as unknown as {
   task: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env.GITHUB_ORG = "dali";
+});
 
 describe("github link / unlink", () => {
   it("link rejects when already linked", async () => {
@@ -38,6 +41,17 @@ describe("github link / unlink", () => {
     await expect(
       runLinkTaskToGithub("u1", { taskId: "t1", repo: "dali/alpha" }),
     ).rejects.toMatchObject({ status: 400 });
+  });
+
+  it("link rejects a listed repo outside the allowed organizations", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue({
+      id: "t1",
+      projectId: "p1",
+      githubIssueNumber: null,
+      project: { repoUrls: ["other-org/private"] },
+    });
+    await expect(runLinkTaskToGithub("u1", { taskId: "t1", repo: "other-org/private" })).rejects.toMatchObject({ status: 400 });
+    expect(createIssueForTask).not.toHaveBeenCalled();
   });
 
   it("link rejects a repo not in project.repoUrls", async () => {

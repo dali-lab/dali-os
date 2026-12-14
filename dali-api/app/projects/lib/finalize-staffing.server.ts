@@ -9,6 +9,7 @@ import {
 } from "~/slack/lib/slack-client";
 import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
+import { isAllowedTeamSlug, normalizeGithubTeamSlug } from "~/lib/github-repo-policy.server";
 import {
   workspaceConfigured,
   deriveProjectEmails,
@@ -600,6 +601,8 @@ export async function finalizeStaffing(
       results.github = { status: "skipped", message: "GITHUB_ORG not set." };
     } else if (!slug) {
       results.github = { status: "skipped", message: "No team slug set." };
+    } else if (!isAllowedTeamSlug(normalizeGithubTeamSlug(slug) ?? "")) {
+      results.github = { status: "skipped", message: `Team "${slug}" can't be managed from DALI OS.` };
     } else if (
       (await prisma.project.count({
         where: { id: { not: project.id }, githubTeamSlug: { equals: slug, mode: "insensitive" } },

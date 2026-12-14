@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { ensureTeam, addTeamMember, grantTeamRepo, isNotFound, isNo2fa } from "~/lib/github";
 import { normalizeRepo } from "~/projects/lib/github-task-sync";
+import { isAllowedRepo, isAllowedTeamSlug } from "~/lib/github-repo-policy.server";
 import { currentTerm } from "~/lib/roles";
 import { slackErrorMessage } from "~/slack/lib/slack-client";
 
@@ -71,6 +72,10 @@ export async function grantTeamRepos(
       results.push({ repo: raw, status: "skipped", message: "Not a parseable owner/repo." });
       continue;
     }
+    if (!isAllowedRepo(norm)) {
+      results.push({ repo: norm, status: "skipped", message: "Not a repo DALI OS is allowed to manage." });
+      continue;
+    }
     const [owner, repo] = norm.split("/");
     try {
       await grantTeamRepo(teamSlug, owner, repo, "push");
@@ -126,6 +131,10 @@ export async function syncProjectTeam(
       "skipped",
       "No GitHub team slug — set one on the project page.",
     );
+  }
+
+  if (!isAllowedTeamSlug(slug)) {
+    return emptyReport(project.id, project.name, slug, "skipped", "That GitHub team can't be managed from DALI OS.");
   }
 
   // Desired member set: dedupe by user id (a user holds one ProjectAssignment

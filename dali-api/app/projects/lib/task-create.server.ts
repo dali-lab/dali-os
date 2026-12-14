@@ -6,6 +6,7 @@ import type { Prisma, Priority } from "~/generated/prisma/client";
 import { isTaskStatus, type TaskStatus } from "./task-board";
 import { boardPolicy, rejectedStatusMessage } from "./board-policy";
 import { createIssueForTask, normalizeRepo } from "./github-task-sync";
+import { isAllowedRepo } from "~/lib/github-repo-policy.server";
 import { applyTaskAssignees } from "./task-assignees.server";
 import { notifyTaskAssigned } from "./task-notifications.server";
 import { isLinkableOffering } from "./education-board.server";
@@ -168,7 +169,7 @@ export async function createTask(a: CreateTaskArgs, tx?: EventTx): Promise<{
     const requested = normalizeRepo(a.mirrorToGithubRepo);
     if (!requested) throw new TaskCreateError("Invalid GitHub repo", 400);
     const allowed = project.repoUrls.map(normalizeRepo).filter((r): r is string => !!r);
-    if (!allowed.includes(requested)) {
+    if (!allowed.includes(requested) || !isAllowedRepo(requested)) {
       throw new TaskCreateError("That GitHub repo is not one of the project's repos", 400);
     }
     githubRepo = requested;

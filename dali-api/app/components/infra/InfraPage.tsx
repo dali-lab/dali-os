@@ -102,7 +102,7 @@ export function InfraPage({
     setRun(next);
   };
   const close = () => setDialog(null);
-  const { view, core } = data;
+  const { view, core, canLink } = data;
   const flyUrl = data.flyOrgSlug ? `https://fly.io/dashboard/${encodeURIComponent(data.flyOrgSlug)}` : null;
   const neonUrl = data.neonOrgId ? `https://console.neon.tech/app/${encodeURIComponent(data.neonOrgId)}` : null;
   const stopped = view?.status.stopped[0] ?? null;
@@ -118,12 +118,12 @@ export function InfraPage({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className={chrome.pageTitle}>Infrastructure</h1>
         <div className="flex flex-wrap items-center gap-2">
-          {setup && view && !view.hasFly && view.hasNeon && !showProgress && (
+          {setup && canLink && view && !view.hasFly && view.hasNeon && !showProgress && (
             <Button onClick={() => setDialog("setup-app")}>Set up a Fly app</Button>
           )}
           {flyUrl && ext(flyUrl, "Open in Fly")}
           {neonUrl && ext(neonUrl, "Open in Neon")}
-          {core && (
+          {canLink && (
             <button type="button" aria-label="Infrastructure settings" className={chrome.iconBtn} onClick={() => setDialog("config")}>
               <Settings className="h-4 w-4" />
             </button>
@@ -131,11 +131,13 @@ export function InfraPage({
         </div>
       </header>
 
+      {core && !canLink && <p className="text-sm text-os-grey">Only an Admin can link or set up infrastructure.</p>}
+
       {showProgress && run && (
         <SetupProgress
           projectId={data.project.id}
           initialRun={run}
-          canManage={core}
+          canManage={canLink}
           onChange={changed}
           onViewInfrastructure={() => {
             setStartedHere(false);
@@ -148,14 +150,14 @@ export function InfraPage({
         <SetupEmptyState
           projectId={data.project.id}
           projectName={data.project.name}
-          canSetUp
+          canSetUp={canLink}
           onLinkExisting={() => setDialog("config")}
           onStarted={started}
         />
       ) : !view ? (
         <div className="rounded-os-card bg-os-card p-6 text-sm text-os-grey">
           <p>No cloud infrastructure is linked to this project yet.</p>
-          {core && <p className="mt-1">Use the gear to link a Fly org or a Neon database.</p>}
+          {canLink && <p className="mt-1">Use the gear to link a Fly org or a Neon database.</p>}
         </div>
       ) : (
         <>
@@ -165,7 +167,7 @@ export function InfraPage({
             now={now}
             flyOrg={data.flyOrgSlug}
             onRaiseLimit={() => setDialog("raise")}
-            onPasteToken={() => setDialog("token")}
+            onPasteToken={canLink ? () => setDialog("token") : undefined}
           />
           {core && data.access && (
             <TeamAccessStrip
@@ -193,8 +195,8 @@ export function InfraPage({
         </>
       )}
 
-      {core && <ConfigDialog data={data} open={dialog === "config"} onClose={close} />}
-      {setup && (
+      {canLink && <ConfigDialog data={data} open={dialog === "config"} onClose={close} />}
+      {setup && canLink && (
         <SetupDialog
           open={dialog === "setup-app"}
           onClose={close}
@@ -215,7 +217,7 @@ export function InfraPage({
           database={stopped ? { id: stopped.project, name: stopped.name, limitHours: stopped.limit } : null}
         />
       )}
-      {core && data.setupFlyOrg && (
+      {canLink && data.setupFlyOrg && (
         <LinkFlyOrgDialog
           open={dialog === "token"}
           onClose={close}

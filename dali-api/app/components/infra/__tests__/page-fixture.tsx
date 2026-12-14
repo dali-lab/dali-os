@@ -52,12 +52,13 @@ export function trailsFleet(over: Partial<ProjectFleet> = {}): ProjectFleet {
   });
 }
 
-export function pageData(f: ProjectFleet, opts: { core: boolean; viewer?: string }): InfraPageData {
+export function pageData(f: ProjectFleet, opts: { core: boolean; admin?: boolean; viewer?: string }): InfraPageData {
   const view = buildInfraView(f, NOW);
   const own = opts.core ? null : ownAccess(f, roster, opts.viewer ?? "lynn@example.edu");
   return {
     project: { id: "p1", name: "Trail conditions map" },
     core: opts.core,
+    canLink: opts.admin ?? opts.core,
     configured: true,
     view,
     chart: chartSeries(f),
