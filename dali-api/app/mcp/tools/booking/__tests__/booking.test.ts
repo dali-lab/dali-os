@@ -13,10 +13,10 @@ const ctx = { user: { id: "u1" }, scopes: ["mcp:read"], request: new Request("ht
 beforeEach(() => vi.clearAllMocks());
 
 describe("list_my_booking_links", () => {
-  it("is a read tool, gated by the booking-links flag, and registered", () => {
+  it("is a read tool with no flag, and registered", () => {
     expect(LIST_MY_BOOKING_LINKS_DEF.requiredScope).toBe("mcp:read");
-    expect(BOOKING_TOOLS[0].featureFlag).toBe("booking-links");
-    expect(REGISTRY_TOOLS.some((t) => t.def.name === "list_my_booking_links" && t.featureFlag === "booking-links")).toBe(true);
+    expect(BOOKING_TOOLS[0].featureFlag).toBeUndefined();
+    expect(REGISTRY_TOOLS.some((t) => t.def.name === "list_my_booking_links")).toBe(true);
   });
 
   it("returns only the caller's links, in a narrow shape", async () => {

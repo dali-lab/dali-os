@@ -12,8 +12,7 @@ const links: NonNullable<LoaderData["bookingLinks"]> = [
   { id: "l3", title: "Partner intro", artSalt: null, paused: true, url: "https://os.example.edu/book/ada/partner" },
 ];
 
-const mountSection = (value: LoaderData["bookingLinks"], flags?: Record<string, boolean>) =>
-  mountPage(<BookingLinksSection links={value} />, { flags });
+const mountSection = (value: LoaderData["bookingLinks"]) => mountPage(<BookingLinksSection links={value} />);
 
 afterEach(() => {
   vi.useRealTimers();
@@ -59,11 +58,6 @@ describe("BookingLinksSection", () => {
     await mountSection([]);
     expect(bodyText()).toContain("No booking links yet.");
     expect(document.body.querySelector("a[href='/calendar/booking-links']")).not.toBeNull();
-  });
-
-  it("renders nothing when the flag is off", async () => {
-    await mountSection(links, { "booking-links": false });
-    expect(bodyText()).not.toContain("Booking links");
   });
 
   it("renders nothing when the loader sent no links", async () => {
@@ -116,12 +110,6 @@ describe("CalendarSidebar", () => {
     await mountPage(sidebar(true));
     expect(bodyText()).not.toContain("Booking links");
     expect(bodyText()).not.toContain("Meet with");
-  });
-
-  it("hides it when the flag is off", async () => {
-    await mountPage(sidebar(false), { flags: { "booking-links": false } });
-    expect(bodyText()).not.toContain("Booking links");
-    expect(bodyText()).toContain("My calendars");
   });
 });
 

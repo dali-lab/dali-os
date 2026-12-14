@@ -132,12 +132,6 @@ export const FEATURE_FLAGS = [
       "Core gets a Term forms page that replaces Intent to Work, Project Bids and Level Up: each form shows which term it is for, whether it is open, who has responded and who is missing, with Open, Close, Reopen and Remind, plus Needs Core badges for term forms and Agreements. Members see the same open form in Paperwork. Ships off.",
   },
   {
-    key: "booking-links",
-    label: "Booking links",
-    description:
-      "Shareable pages where anyone, with or without an account, can book time on a member's calendar. Members make and manage them under Calendar, and guests book from /book. Ships off.",
-  },
-  {
     key: "alumni-outreach",
     label: "Alumni roster and outreach",
     description:

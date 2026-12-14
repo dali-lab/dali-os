@@ -139,7 +139,6 @@ export type ManageView = {
 };
 
 export type BookingErrorCode =
-  | "flag_off"
   | "not_found"
   | "paused"
   | "members_only"
