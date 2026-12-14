@@ -114,12 +114,16 @@ Built to take more sources than education (calendar events next). Each source pl
 - [x] Floating button on the Create A Reservation page that opens the panel (closed Shadow DOM). The panel already loads courses and sessions with their booking status, and handles signed out, errors and nothing to book.
 - [x] `daliDev` in the worker console for testing the save call before Phase 5
 
-### Phase 3: EMS adapter (read only)
+### Phase 3: EMS adapter (read only, built Dec 13)
 
-- [ ] `ems.js`: one `call(method, body)` helper that adds the headers and CSRF token and parses `d`
-- [ ] Read `TemplateId`, `TimeZoneId` and the other IDs from the page, never hardcode them
-- [ ] `searchSlot(slot)`: one `GetAvailabilityList` per time slot with all its dates
-- [ ] Login check: a failed call or a redirect means signed out, so show a sign-in prompt
+- [x] `lib/ems.js`: one `call(method, body)` helper that adds the headers and CSRF token and parses `d`
+- [x] Template settings come from the page globals on `RoomRequest.aspx` (`templateRules`, `groups`, `roomRequestModel.templateId()`), copied by `lib/page-context.js` and parsed by `parseTemplateRules`; never hardcoded. No template picked shows "Pick a template in EMS first".
+- [x] Template limits: sessions outside `FirstAllowedBookingDate` to `LastAllowedBookingDate` aren't searched; a warning when sessions exceed `MaxBookings`. Building filter from `Facilities`.
+- [x] `RecordType` confirmed from EMS's code: 1 = Reserve (confirmed), 2 = Request (pending). `approvalStatusFor()` maps it for Phase 5.
+- [ ] **To confirm on real EMS:** the search works with these settings
+- [x] `searchSlot(slot)`: one `GetAvailabilityList` per time slot with all its dates, parsed into rooms with free and busy dates, needs-approval (`RecordType` 2), setup type, alerts and fees
+- [x] Session check: a missing token, a redirect, an HTML page or a 401 shows "EMS session expired, refresh the EMS page and sign in" (EMS signs out after 20 minutes idle)
+- [x] Past sessions are left out of searches and marked Past; DALI's "to book" count only counts upcoming sessions
 
 ### Phase 4: Recommendation and modal
 

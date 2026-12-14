@@ -66,7 +66,7 @@ export const educationSource: EmsBookingSource = {
         type: true,
         sessions: {
           orderBy: { datetime: "asc" },
-          select: { datetime: true, emsBooking: { select: { approvalStatus: true } } },
+          select: { datetime: true, endsAt: true, emsBooking: { select: { approvalStatus: true } } },
         },
       },
     });
@@ -76,7 +76,9 @@ export const educationSource: EmsBookingSource = {
         title: o.title,
         type: o.type,
         sessionCount: o.sessions.length,
-        unbookedCount: o.sessions.filter((s) => !s.emsBooking || s.emsBooking.approvalStatus === "Denied").length,
+        unbookedCount: o.sessions.filter(
+          (s) => sessionEnd(s) >= now && (!s.emsBooking || s.emsBooking.approvalStatus === "Denied"),
+        ).length,
         firstSessionAt: o.sessions[0]?.datetime.toISOString() ?? null,
       }))
       .sort((a, b) => (a.firstSessionAt ?? "").localeCompare(b.firstSessionAt ?? ""));

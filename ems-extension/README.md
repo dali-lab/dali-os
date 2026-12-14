@@ -2,7 +2,7 @@
 
 Books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS. Core and Admin only. The build plan is in `ems-plan.md` and the EMS request reference in `ems-endpoints.md`.
 
-**Status: Phase 2.** The extension shows a **Book rooms from DALI OS** button on EMS's Create A Reservation page. The button opens a panel that loads your courses and their sessions from DALI OS, with each session's booking status. It doesn't call EMS yet, so nothing gets booked.
+**Status: Phase 3.** The extension shows a **Book rooms from DALI OS** button on EMS's Create A Reservation page. The panel loads your courses and their sessions from DALI OS, then searches EMS for rooms for every upcoming session that still needs one. It only reads from EMS, so nothing gets booked yet.
 
 ## Install (load unpacked)
 
@@ -21,6 +21,11 @@ Click the extension's toolbar icon to choose **Production**, **Staging** or **Lo
 
 - `content.js` runs on `dartmouth.emscloudservice.com/web/*`. It shows the button only when the page heading says Create A Reservation, and draws the button and panel inside a closed Shadow DOM so EMS styles can't leak in.
 - Every DALI OS call goes through the background worker (`background.js` → `lib/dali.js`). A content script's fetch counts as the EMS page's, so Chrome would drop the `SameSite=Lax` DALI session cookie. The worker runs on the extension's origin with `host_permissions` for DALI, so the cookie goes along and CORS doesn't apply.
+- EMS calls run in the content script (`lib/ems.js`), because it's on the EMS origin: the session cookie goes along on its own, and the CSRF token is read from `#deaCSRFToken` before every call. Responses come back as `{ d: "<JSON>" }` and are parsed twice. A missing token, a redirect, an HTML page or a 401 means you're signed out of EMS.
+- Sessions are grouped by start and end time, and each group gets one `GetAvailabilityList` search covering all its dates. Past sessions and sessions that already have a room are skipped. Corridors, walkways and rooms under the headcount are dropped.
+- EMS IDs are never hardcoded. On `RoomRequest.aspx`, EMS defines `templateRules`, `groups` and `roomRequestModel` as page globals. `lib/page-context.js` runs in the page's own JavaScript, copies only the fields the extension uses (template and time zone IDs, minute bias, event types, setup types, buildings, booking limits and dates, reserve and request statuses, contact requirements, and bookable groups), and posts that copy to the content script on load and whenever the panel searches. `parseTemplateRules` in `lib/ems.js` turns it into the config every EMS call uses.
+- With no template picked (`templateRules` missing or `Id` 0), the panel says **Pick a template in EMS first**. Sessions outside the template's first and last allowed booking dates aren't searched, and the panel warns when there are more sessions than the template's `MaxBookings`.
+- EMS signs you out after 20 minutes idle. A redirect or non-JSON response from any `ServerApi` call shows **EMS session expired, refresh the EMS page and sign in**.
 - The content script and worker talk through `chrome.runtime.sendMessage({ type: "ems:dali", op, ... })`, where `op` is `list`, `get` or `save`.
 - Nothing is stored except the server choice. No passwords or cookies.
 

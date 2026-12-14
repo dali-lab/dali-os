@@ -4,6 +4,9 @@ EMS has an internal JSON API at `https://dartmouth.emscloudservice.com/web/Serve
 
 ## Shared rules
 
+- **Template settings live in page globals** on `RoomRequest.aspx` (inline script, top-level `var`s in the page's own JS world): `templateRules` (`.Id`, `.TimeZoneId`, `.TimeZones[0].MinuteBias`, `.EventTypes`, `.SetupTypes`, `.Facilities`, `.MaxBookings`, `.MaxDays`, `.FirstAllowedBookingDate`, `.LastAllowedBookingDate`, `.ReserveStatus`, `.RequestStatus`, `.Parameters.ReservationsRequireContactPhone` / `...Email`), `groups` (`GroupId`, `GroupName`, `ContactsRequired`; skip `GroupId` 0) and `roomRequestModel.templateId()` (Knockout observable).
+- EMS signs out after 20 minutes idle.
+
 - Never store or log the `emsAuthToken` cookie. The browser sends it; the extension never touches it.
 - Dates are `"YYYY-MM-DD HH:mm:ss"` in the booking's local time zone. `SaveReservation` also wants GMT times.
 - IDs like `TemplateId`, `TimeZoneId`, `SetupTypeId`, `EventTypeId`, `GroupId` are read from the page or earlier calls, never hardcoded. They can differ by template and user.
@@ -126,7 +129,7 @@ The body is `{"d": "<JSON string>"}`, so parse twice: `JSON.parse(res.d)`. Insid
 | `BuildingId` / `BuildingDescription` | Building filter and display. |
 | `RoomTypeDescription` | Lets us skip non-rooms like "Public Corridor" and "Hardscape - Walkways". |
 | `DefaultSetupTypeId` / `AvailableSetupTypes` | Setup type for `SaveReservation`. Some rooms have default `0`, so fall back to the first of `AvailableSetupTypes`. |
-| `RecordType` | Varies by room (1 or 2) and is sent back in `cartBookings`. Copy it from here. Most likely 1 = reserve (guaranteed) and 2 = request (needs approval). Drives emsApprovalStatus; still to confirm. |
+| `RecordType` | Varies by room (1 or 2) and is sent back in `cartBookings`. Copy it from here. Confirmed from EMS's own code: 1 = Reserve ("Confirmed"), 2 = Request ("Pending Request"). Drives emsApprovalStatus. |
 | `Alert` / `ShowAlert` | Room notes like "reserved primarily for Thayer events". Show them, and rank these rooms lower. |
 | `PromptForBillingReference` | `true` = the room charges a fee (Irving rooms). Skip by default. |
 

@@ -85,29 +85,30 @@ describe("educationSource", () => {
     expect(await educationSource.canUse("u1")).toBe(true);
   });
 
-  it("lists draft and published offerings with upcoming sessions, soonest first, counting denied as unbooked", async () => {
+  it("lists draft and published offerings with upcoming sessions, soonest first, counting upcoming unbooked and denied sessions as left to book", async () => {
     const now = new Date("2027-01-01T00:00:00Z");
     db.educationOffering.findMany.mockResolvedValue([
       {
         id: "late",
         title: "Python",
         type: "Miniseries",
-        sessions: [{ datetime: new Date("2027-02-01T00:00:00Z"), emsBooking: null }],
+        sessions: [{ datetime: new Date("2027-02-01T00:00:00Z"), endsAt: null, emsBooking: null }],
       },
       {
         id: "soon",
         title: "Web",
         type: "Workshop",
         sessions: [
-          { datetime: new Date("2027-01-10T00:00:00Z"), emsBooking: { approvalStatus: "Confirmed" } },
-          { datetime: new Date("2027-01-17T00:00:00Z"), emsBooking: { approvalStatus: "Denied" } },
-          { datetime: new Date("2027-01-24T00:00:00Z"), emsBooking: null },
+          { datetime: new Date("2026-12-20T00:00:00Z"), endsAt: null, emsBooking: null },
+          { datetime: new Date("2027-01-10T00:00:00Z"), endsAt: null, emsBooking: { approvalStatus: "Confirmed" } },
+          { datetime: new Date("2027-01-17T00:00:00Z"), endsAt: null, emsBooking: { approvalStatus: "Denied" } },
+          { datetime: new Date("2027-01-24T00:00:00Z"), endsAt: null, emsBooking: null },
         ],
       },
     ]);
     const items = await educationSource.list(now);
     expect(items).toEqual([
-      { id: "soon", title: "Web", type: "Workshop", sessionCount: 3, unbookedCount: 2, firstSessionAt: "2027-01-10T00:00:00.000Z" },
+      { id: "soon", title: "Web", type: "Workshop", sessionCount: 4, unbookedCount: 2, firstSessionAt: "2026-12-20T00:00:00.000Z" },
       { id: "late", title: "Python", type: "Miniseries", sessionCount: 1, unbookedCount: 1, firstSessionAt: "2027-02-01T00:00:00.000Z" },
     ]);
     const where = db.educationOffering.findMany.mock.calls[0][0].where;

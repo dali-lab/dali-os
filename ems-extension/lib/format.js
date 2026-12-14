@@ -25,9 +25,18 @@
     return `${dayLabel(s.date)} · ${timeRange(s.start, s.end)}`;
   }
 
-  function sessionStatus(s) {
+  function todayYmd(now = new Date()) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  }
+
+  function needsRoom(s, today) {
+    return s.date >= today && (!s.emsApprovalStatus || s.emsApprovalStatus === "denied");
+  }
+
+  function sessionStatus(s, today = "") {
     if (s.emsApprovalStatus === "confirmed") return { tone: "booked", label: `Booked · ${s.roomName}` };
     if (s.emsApprovalStatus === "pending") return { tone: "pending", label: `Needs approval · ${s.roomName}` };
+    if (s.date < today) return { tone: "past", label: "Past" };
     if (s.emsApprovalStatus === "denied") return { tone: "denied", label: `Denied · ${s.roomName}` };
     return { tone: "open", label: "Not booked" };
   }
@@ -43,5 +52,5 @@
     return /create a reservation/i.test(headingText || "");
   }
 
-  globalThis.EmsFormat = { timeRange, dayLabel, sessionWhen, sessionStatus, offeringOption, isReservationPage };
+  globalThis.EmsFormat = { timeRange, dayLabel, sessionWhen, todayYmd, needsRoom, sessionStatus, offeringOption, isReservationPage };
 })();

@@ -1,9 +1,11 @@
 {
   "manifest_version": 3,
   "name": "DALI OS → EMS Room Booking",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS.",
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://dartmouth.emscloudservice.com/*",
     "https://os.dali.dartmouth.edu/*",
@@ -16,8 +18,24 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://dartmouth.emscloudservice.com/web/*"],
-      "js": ["lib/format.js", "content.js"],
+      "matches": [
+        "https://dartmouth.emscloudservice.com/web/*"
+      ],
+      "js": [
+        "lib/page-context.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://dartmouth.emscloudservice.com/web/*"
+      ],
+      "js": [
+        "lib/format.js",
+        "lib/ems.js",
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
