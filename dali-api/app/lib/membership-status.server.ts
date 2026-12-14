@@ -147,20 +147,18 @@ export async function recomputeMembershipStatus(
   return status;
 }
 
-/**
- * Refresh Dartmouth signals, then recompute — the unit used by login callbacks
- * (throttled) and the term-rollover / ambiguous-set sweeps (force). Swallows
- * its own failures so it is safe to `void` fire-and-forget and so one user's
- * error never aborts a sweep batch.
- */
 export async function syncAndRecomputeMembershipStatus(
   userId: string,
   opts: RefreshOptions = {},
-): Promise<void> {
+): Promise<boolean> {
+  const { swallow = true } = opts;
   try {
-    await refreshDartmouthSignals(userId, opts);
+    const refreshed = await refreshDartmouthSignals(userId, opts);
     await recomputeMembershipStatus(userId);
+    return refreshed;
   } catch (err) {
+    if (!swallow) throw err;
     console.warn(`membership-status: sync failed for userId=${userId}: ${err}`);
+    return false;
   }
 }

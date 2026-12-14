@@ -75,7 +75,30 @@ describe("runSigningIssuance", () => {
     const result = await runSigningIssuance(CTX);
 
     expect(mockActivate).toHaveBeenCalledTimes(2);
-    expect(result.items).toBe(1);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["document doc1: Version not found."] });
+  });
+
+  it("counts a document whose activation throws and keeps going", async () => {
+    mockPrisma.signingDocument.findMany.mockResolvedValue([
+      { id: "doc1", bindings: [{ versionId: "v1" }] },
+      { id: "doc2", bindings: [{ versionId: "v2" }] },
+    ]);
+    mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
+    mockActivate.mockRejectedValueOnce(new Error("db down")).mockResolvedValueOnce({ ok: true, bindingId: "b2" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await runSigningIssuance(CTX);
+
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["document doc1: db down"] });
+  });
+
+  it("reports every activation failing with nothing issued", async () => {
+    mockPrisma.signingDocument.findMany.mockResolvedValue([{ id: "doc1", bindings: [{ versionId: "v1" }] }]);
+    mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
+    mockActivate.mockResolvedValue({ error: "Version not found." });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await runSigningIssuance(CTX)).toMatchObject({ items: 0, failed: 1 });
   });
 
   it("no-ops when there is no current term", async () => {

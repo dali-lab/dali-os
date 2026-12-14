@@ -181,6 +181,7 @@ export type GoogleWalletPatchResult = {
   patched: number;
   failed: number;
   skipped: number;
+  errors: string[];
 };
 
 /**
@@ -204,7 +205,7 @@ export async function patchAllGoogleWalletObjects(
   const classId = `${issuerId}.dali_membership`;
   const token = await getWalletAccessToken();
 
-  const result: GoogleWalletPatchResult = { total: 0, patched: 0, failed: 0, skipped: 0 };
+  const result: GoogleWalletPatchResult = { total: 0, patched: 0, failed: 0, skipped: 0, errors: [] };
 
   let pageToken: string | undefined;
   do {
@@ -243,10 +244,9 @@ export async function patchAllGoogleWalletObjects(
         result.patched++;
       } catch (err) {
         result.failed++;
-        console.warn(
-          `[wallet-google] patch failed for ${obj.id}:`,
-          err instanceof Error ? err.message : err,
-        );
+        const message = err instanceof Error ? err.message : String(err);
+        if (result.errors.length < 5) result.errors.push(`google object ${obj.id}: ${message}`);
+        console.warn(`[wallet-google] patch failed for ${obj.id}:`, message);
       }
     }
     pageToken = body.pagination?.nextPageToken;

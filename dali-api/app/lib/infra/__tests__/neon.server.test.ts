@@ -150,6 +150,35 @@ describe("getNeonInventory", () => {
   });
 });
 
+describe("getNeonInventory degraded reads", () => {
+  it("logs a project whose branches or endpoints can't be read and keeps it with empty lists", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path.endsWith("/projects")) return json({ projects: [{ id: "np-a", name: "Trails" }] });
+      if (path.includes("/organizations/")) return json({ plan: "launch" });
+      return new Response("", { status: 500 });
+    });
+    const inv = await getNeonInventory("org");
+    expect(inv.projects[0]).toMatchObject({ id: "np-a", branches: [], endpoints: [] });
+    expect(error.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+      ["infra neon branches read failed", "np-a"],
+      ["infra neon endpoints read failed", "np-a"],
+    ]);
+    error.mockRestore();
+  });
+
+  it("logs a plan that can't be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes("/organizations/") ? new Response("", { status: 404 }) : json({ projects: [] }),
+    );
+    await getNeonInventory("org-dali-1");
+    expect(error.mock.calls[0].slice(0, 2)).toEqual(["infra neon plan read failed", "org-dali-1"]);
+    error.mockRestore();
+  });
+});
+
 describe("setProjectQuota", () => {
   const project = (quota?: Record<string, number>) => json({ project: { id: "np-a", settings: quota ? { quota } : {} } });
   const patchBody = () => JSON.parse((fetchMock.mock.calls[1][1] as RequestInit).body as string);

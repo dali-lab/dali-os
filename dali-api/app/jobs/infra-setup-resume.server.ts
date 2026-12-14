@@ -1,7 +1,10 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 import { resumeStaleRuns } from "~/lib/infra/setup/run.server";
 
 export async function runInfraSetupResume(ctx: JobContext): Promise<JobResult> {
-  const items = await resumeStaleRuns(ctx.now);
-  return { items };
+  const { resumed, failures: failed } = await resumeStaleRuns(ctx.now);
+  const failures = jobFailures("infra-setup-resume");
+  for (const f of failed) failures.record(`run ${f.runId}`, f.error);
+  return { items: resumed, ...failures.result() };
 }

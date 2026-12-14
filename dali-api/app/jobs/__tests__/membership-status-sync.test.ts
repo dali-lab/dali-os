@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 const currentTermPhase = vi.fn();
 const syncAndRecomputeMembershipStatus = vi.fn();
 const resolveMembershipStatus = vi.fn();
 const writeMembershipStatus = vi.fn();
+const getAppEnv = vi.fn();
 vi.mock("~/lib/roles", () => ({ currentTermPhase: (...a: unknown[]) => currentTermPhase(...a) }));
+vi.mock("~/lib/app-env", () => ({ getAppEnv: () => getAppEnv() }));
 vi.mock("~/lib/membership-status.server", () => ({
   syncAndRecomputeMembershipStatus: (...a: unknown[]) => syncAndRecomputeMembershipStatus(...a),
   resolveMembershipStatus: (...a: unknown[]) => resolveMembershipStatus(...a),
@@ -36,8 +38,13 @@ beforeEach(() => {
   currentTermPhase.mockResolvedValue({ state: "in-term", term: { startDate: TERM_START } });
   db.user.findMany.mockResolvedValueOnce([] as never).mockResolvedValueOnce([] as never);
   resolveMembershipStatus.mockReturnValue("Active");
-  syncAndRecomputeMembershipStatus.mockResolvedValue(undefined);
+  syncAndRecomputeMembershipStatus.mockResolvedValue(true);
+  getAppEnv.mockReturnValue("prod");
+  vi.stubEnv("DARTMOUTH_API_KEY", "test-key");
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe("membership-status-sync candidates", () => {
   it("caps candidates at maxApiPerRun, defaulting to 200", async () => {
@@ -109,9 +116,40 @@ describe("membership-status-sync candidates", () => {
   it("force-syncs every candidate", async () => {
     db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never).mockResolvedValueOnce([] as never);
     const result = await runMembershipStatusSync(ctx());
-    expect(syncAndRecomputeMembershipStatus).toHaveBeenCalledWith("a", { force: true });
-    expect(syncAndRecomputeMembershipStatus).toHaveBeenCalledWith("b", { force: true });
-    expect(result.note).toBe("2 refreshed");
+    expect(syncAndRecomputeMembershipStatus).toHaveBeenCalledWith("a", { force: true, swallow: false });
+    expect(syncAndRecomputeMembershipStatus).toHaveBeenCalledWith("b", { force: true, swallow: false });
+    expect(result).toEqual({ items: 2, failed: 0, errors: [], note: "2 refreshed" });
+  });
+
+  it("counts a failed refresh and keeps going", async () => {
+    db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never).mockResolvedValueOnce([] as never);
+    syncAndRecomputeMembershipStatus.mockRejectedValueOnce(new Error("People API 503"));
+    const result = await runMembershipStatusSync(ctx());
+    expect(syncAndRecomputeMembershipStatus).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ items: 1, failed: 1, errors: ["user a: People API 503"], note: "1 refreshed" });
+  });
+
+  it("does not count a candidate that was skipped as refreshed", async () => {
+    db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }] as never).mockResolvedValueOnce([] as never);
+    syncAndRecomputeMembershipStatus.mockResolvedValue(false);
+    expect(await runMembershipStatusSync(ctx())).toMatchObject({ items: 0, failed: 0 });
+  });
+});
+
+describe("membership-status-sync without the Dartmouth API key", () => {
+  beforeEach(() => vi.stubEnv("DARTMOUTH_API_KEY", ""));
+
+  it("fails the run in prod", async () => {
+    await expect(runMembershipStatusSync(ctx())).rejects.toThrow("DARTMOUTH_API_KEY is not set");
+    expect(writeMembershipStatus).not.toHaveBeenCalled();
+  });
+
+  it.each(["staging", "dev"])("recomputes only on %s and says so", async (env) => {
+    getAppEnv.mockReturnValue(env);
+    db.user.findMany.mockReset().mockResolvedValueOnce([member({ membershipStatusComputedAt: null })] as never);
+    const result = await runMembershipStatusSync(ctx());
+    expect(syncAndRecomputeMembershipStatus).not.toHaveBeenCalled();
+    expect(result).toEqual({ items: 1, failed: 0, errors: [], note: "Dartmouth API key not set, recompute only; 1 status change(s)" });
   });
 });
 
@@ -138,12 +176,23 @@ describe("membership-status-sync recompute", () => {
       .mockResolvedValueOnce([{ id: "a" }] as never)
       .mockResolvedValueOnce([member({ membershipStatusComputedAt: null })] as never);
     const result = await runMembershipStatusSync(ctx());
-    expect(result).toEqual({ items: 1, note: "1 refreshed; 1 status change(s)" });
+    expect(result).toEqual({ items: 2, failed: 0, errors: [], note: "1 refreshed; 1 status change(s)" });
+  });
+
+  it("counts a failed status write and keeps going", async () => {
+    db.user.findMany
+      .mockReset()
+      .mockResolvedValueOnce([] as never)
+      .mockResolvedValueOnce([member({ id: "x", membershipStatusComputedAt: null }), member({ id: "y", membershipStatusComputedAt: null })] as never);
+    writeMembershipStatus.mockRejectedValueOnce(new Error("db down"));
+    const result = await runMembershipStatusSync(ctx());
+    expect(writeMembershipStatus).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["status write x: db down"] });
   });
 
   it("returns no note when there is nothing to report", async () => {
     const result = await runMembershipStatusSync(ctx());
-    expect(result).toEqual({ items: 0, note: undefined });
+    expect(result).toEqual({ items: 0, failed: 0, errors: [], note: undefined });
     expect(writeMembershipStatus).not.toHaveBeenCalled();
   });
 });
