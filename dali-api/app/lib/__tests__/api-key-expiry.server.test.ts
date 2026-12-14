@@ -9,7 +9,7 @@ vi.mock("~/lib/db.server", () => ({ prisma: h.db }));
 vi.mock("~/lib/audit", () => ({ writeAuditEvent: h.writeAuditEvent }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 
-import { jobFailures, type JobFailures } from "~/jobs/failures.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { REMINDER_LEAD_MS, auditExpiredKeys, remindExpiringKeys } from "~/lib/api-key-expiry.server";
 
 const db = h.db;

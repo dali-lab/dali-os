@@ -1,13 +1,11 @@
 // Post-meeting nudge: once a transcript is Done and hasn't been inserted
 // into its note, tell the recorder once. See specs/meeting-notes-model.md
 // "5. Post-meeting nudge".
-//
-// Idempotency: MeetingReminderLog keyed on (meeting, occurrence, user, kind)
-// — same ledger as meeting-reminders / meeting-record-prompts, a dedicated
-// `kind` so the three don't collide on the unique index.
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { jobFailures } from "~/lib/job-failures.server";
+import { claimLabel, sendClaimed, type MeetingReminderClaim } from "~/jobs/meeting-reminder-log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const MINUTE_MS = 60_000;
@@ -44,9 +42,15 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
     take: SCAN_TAKE,
   });
 
+  const failures = jobFailures("meeting-notes-nudge");
   let sent = 0;
+  let attempted = 0;
+  let capped = false;
   for (const rec of recordings) {
-    if (sent >= CAP) break;
+    if (attempted >= CAP) {
+      capped = true;
+      break;
+    }
     // No meeting link (ad-hoc recording) — nothing to nudge about yet.
     if (!rec.scheduledMeetingId || !rec.occurrenceStart || !rec.scheduledMeeting) continue;
 
@@ -56,39 +60,38 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
     const pageId = pageIdFromDocumentName(rec.documentName);
     if (!pageId) continue;
 
-    // Claim before sending: a unique violation means another machine (or a
-    // previous tick) already nudged this (meeting, occurrence, user, kind).
+    const claim: MeetingReminderClaim = {
+      scheduledMeetingId: rec.scheduledMeetingId,
+      occurrenceStart: rec.occurrenceStart,
+      userId: rec.userId,
+      kind: "TranscriptReady",
+    };
+    const title = rec.scheduledMeeting.title;
     try {
-      await prisma.meetingReminderLog.create({
-        data: {
-          scheduledMeetingId: rec.scheduledMeetingId,
-          occurrenceStart: rec.occurrenceStart,
-          userId: rec.userId,
-          kind: "TranscriptReady",
-        },
-      });
+      const outcome = await sendClaimed(claim, (dedupKey) =>
+        notify({
+          eventType: "meeting.transcript_ready",
+          message: {
+            vars: { itemTitle: title },
+            link: `/documents/${pageId}?transcript=${rec.id}`,
+            scheduledMeetingId: claim.scheduledMeetingId,
+            occurrenceStart: claim.occurrenceStart,
+            dedupKey,
+          },
+          recipients: [{ userId: rec.userId }],
+        }),
+      );
+      if (outcome === "taken") continue;
+      attempted += 1;
+      if (outcome === "sent") sent += 1;
     } catch (err) {
-      if ((err as { code?: string }).code === "P2002") continue;
-      throw err;
-    }
-
-    try {
-      await notify({
-        eventType: "meeting.transcript_ready",
-        message: {
-          vars: { itemTitle: rec.scheduledMeeting.title },
-          link: `/documents/${pageId}?transcript=${rec.id}`,
-          scheduledMeetingId: rec.scheduledMeetingId,
-          occurrenceStart: rec.occurrenceStart,
-        },
-        recipients: [{ userId: rec.userId }],
-      });
-      sent += 1;
-    } catch (err) {
-      // Log row already exists → this nudge is lost, not duplicated.
-      console.error(`[jobs] transcript-ready nudge ${rec.id} failed:`, err);
+      attempted += 1;
+      failures.record(`transcript nudge ${rec.id} (${claimLabel(claim)})`, err);
     }
   }
 
-  return { items: sent };
+  const notes: string[] = [];
+  if (capped) notes.push(`stopped at ${CAP} nudges, the rest go next run`);
+  if (recordings.length === SCAN_TAKE) notes.push(`scanned the first ${SCAN_TAKE} recordings only`);
+  return { items: sent, ...failures.result(), ...(notes.length ? { note: notes.join("; ") } : {}) };
 }

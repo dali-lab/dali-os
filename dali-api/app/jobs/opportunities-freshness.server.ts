@@ -3,7 +3,7 @@ import { closeOpportunityPostsAsSystem } from "~/community/lib/opportunity-write
 import { notify } from "~/lib/notify.server";
 import { checkJobLinkAlive } from "~/community/lib/job-link.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ASK_SCAN_TAKE = 200;

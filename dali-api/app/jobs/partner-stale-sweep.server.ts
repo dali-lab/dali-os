@@ -6,7 +6,7 @@ import {
 } from "~/partners/lib/partner-notify.server";
 import { OPEN_STAGES, isStale } from "~/partners/lib/partner-application";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const CAP = 200;
 const DEFAULT_STALE_DAYS = 14;

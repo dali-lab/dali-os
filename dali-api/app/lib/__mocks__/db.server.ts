@@ -152,6 +152,7 @@ export const prisma = {
   },
   interviewReminderLog: {
     create: vi.fn(),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   },
   application: {
     findUnique: vi.fn(),

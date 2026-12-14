@@ -1,8 +1,6 @@
 // Backstop for recordings whose client never confirmed Stop cleanly, or
 // whose transcription job never called back. See specs/meeting-transcription
-// .md "Jobs" (a)(b)(c)(d), plus (e) deleting audio past its retention. Idempotent:
-// a row only matches one of the five queries at a time, and each branch's own update moves it out of that
-// query for the next tick.
+// .md "Jobs" (a)(b)(c)(d), plus (e) deleting audio past its retention.
 
 import { prisma } from "~/lib/db.server";
 import {
@@ -14,6 +12,7 @@ import {
 } from "~/calendar/lib/meeting-recording.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { SYSTEM } from "~/lib/events/actor";
+import { jobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const TAKE = 50;
@@ -24,11 +23,26 @@ const STOPPED_UNFINISHED_MS = 30 * 60_000;
 const AUDIO_RETENTION_MS = 24 * 60 * 60_000;
 
 export async function runRecordingFinalizer({ now }: JobContext): Promise<JobResult> {
-  // (a) A client that stopped uploading without confirming Stop (closed tab,
-  // crashed app, or never claimed at all). lastChunkAt only moves forward on
-  // a real chunk upload, so a long gap means the session is over; a row that
-  // never got a single chunk has no lastChunkAt to go stale, so updatedAt
-  // (set at claim/create) is the fallback staleness signal.
+  const failures = jobFailures("recording-finalizer");
+  let done = 0;
+
+  const each = async <T extends { id: string }>(rows: T[], branch: string, handle: (rec: T) => Promise<unknown>) => {
+    for (const rec of rows) {
+      try {
+        if ((await handle(rec)) !== false) done += 1;
+      } catch (err) {
+        failures.record(`${branch} ${rec.id}`, err);
+      }
+    }
+  };
+
+  const dispatch = async (rec: { id: string }): Promise<boolean> => {
+    const outcome = await startProcessing(rec);
+    if (outcome.status === "failed") throw new Error(outcome.error);
+    return outcome.status === "dispatched";
+  };
+
+  // (a) lastChunkAt only moves on a real upload; a row that never got a chunk falls back to updatedAt.
   const abandoned = await prisma.meetingRecording.findMany({
     where: {
       status: "Recording",
@@ -39,74 +53,59 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
     },
     take: TAKE,
   });
-  for (const rec of abandoned) {
-    if (rec.channels.length > 0) {
-      await startProcessing(rec);
-    } else {
-      await finalizeEmpty(rec);
-    }
-  }
+  await each(abandoned, "abandoned", (rec) => (rec.channels.length > 0 ? dispatch(rec) : finalizeEmpty(rec)));
 
-  // (b) A dispatched job that never called back. Retry once (tagging the row
-  // so a second timeout is recognized as a retry, not a first attempt); fail
-  // it — deleting the audio — on the second timeout. A late callback after
-  // that still applies via applyResult's own idempotency.
+  // (b) A dispatched job that never called back: retry once, fail on the second timeout.
   const stuck = await prisma.meetingRecording.findMany({
     where: { status: "Processing", updatedAt: { lt: new Date(now.getTime() - PROCESSING_TIMEOUT_MS) } },
     take: TAKE,
   });
-  for (const rec of stuck) {
+  await each(stuck, "stuck", async (rec) => {
     if (rec.error === RETRY_PENDING_MARKER) {
       await applyResult(rec, { channels: {}, error: "Transcription timed out." });
-    } else {
-      await prisma.meetingRecording.update({ where: { id: rec.id }, data: { error: RETRY_PENDING_MARKER } });
-      await startProcessing(rec);
+      return;
     }
-  }
+    const released = await prisma.meetingRecording.updateMany({
+      where: { id: rec.id, status: "Processing" },
+      data: { status: "Stopped", error: RETRY_PENDING_MARKER },
+    });
+    if (released.count === 0) return false;
+    return dispatch(rec);
+  });
 
-  // (c) Pending too long. With no audio, nothing ever claimed it. With audio,
-  // a Continue never got going, so keep what was recorded. updatedAt, because
-  // Continue puts an old row back in Pending.
+  // (c) updatedAt, because Continue puts an old row back in Pending.
   const unclaimed = await prisma.meetingRecording.findMany({
     where: { status: "Pending", updatedAt: { lt: new Date(now.getTime() - PENDING_UNCLAIMED_MS) } },
     take: TAKE,
   });
-  for (const rec of unclaimed) {
-    if (rec.channels.length > 0) {
-      await startProcessing(rec);
-    } else {
-      await deletePrefix(rec.id);
-      await deleteRecordings([rec], SYSTEM, { reason: "unclaimed" });
-    }
-  }
+  await each(unclaimed, "unclaimed", async (rec) => {
+    if (rec.channels.length > 0) return dispatch(rec);
+    await deletePrefix(rec.id);
+    await deleteRecordings([rec], SYSTEM, { reason: "unclaimed" });
+  });
 
-  // (d) The owner pressed Stop but never came back to press Transcribe or
-  // Discard. Same disposition as (a): transcribe what's there, or finalize
-  // empty.
+  // (d) The owner pressed Stop but never pressed Transcribe or Discard.
   const stoppedUnfinished = await prisma.meetingRecording.findMany({
     where: { status: "Stopped", finalizedAt: null, updatedAt: { lt: new Date(now.getTime() - STOPPED_UNFINISHED_MS) } },
     take: TAKE,
   });
-  for (const rec of stoppedUnfinished) {
-    if (rec.channels.length > 0) {
-      await startProcessing(rec);
-    } else {
-      await finalizeEmpty(rec);
-    }
-  }
+  await each(stoppedUnfinished, "stopped", (rec) => (rec.channels.length > 0 ? dispatch(rec) : finalizeEmpty(rec)));
 
-  // (e) Finished recordings keep their audio for a day, then lose it.
+  // (e) Finished recordings keep their audio for a day.
   const expiredAudio = await prisma.meetingRecording.findMany({
     where: { finalizedAt: { lt: new Date(now.getTime() - AUDIO_RETENTION_MS) }, audioDeletedAt: null },
     take: TAKE,
   });
-  for (const rec of expiredAudio) {
+  await each(expiredAudio, "expired audio", async (rec) => {
     await deletePrefix(rec.id);
     await prisma.meetingRecording.update({ where: { id: rec.id }, data: { audioDeletedAt: now } });
-  }
+  });
 
-  return {
-    items: abandoned.length + stuck.length + unclaimed.length + stoppedUnfinished.length + expiredAudio.length,
-    note: `abandoned=${abandoned.length} stuck=${stuck.length} unclaimed=${unclaimed.length} stoppedUnfinished=${stoppedUnfinished.length} expiredAudio=${expiredAudio.length}`,
-  };
+  const counts = { abandoned, stuck, unclaimed, stoppedUnfinished, expiredAudio };
+  const capped = Object.entries(counts).filter(([, rows]) => rows.length === TAKE).map(([name]) => name);
+  const note = [
+    Object.entries(counts).map(([name, rows]) => `${name}=${rows.length}`).join(" "),
+    ...(capped.length ? [`${capped.join(", ")} hit the ${TAKE}-row limit, the rest go next run`] : []),
+  ].join("; ");
+  return { items: done, ...failures.result(), note };
 }

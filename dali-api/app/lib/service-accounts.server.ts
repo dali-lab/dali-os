@@ -4,7 +4,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { notify } from "~/lib/notify.server";
 import { adminRecipientIds } from "~/lib/promotion-notify.server";
-import type { JobFailures } from "~/jobs/failures.server";
+import type { JobFailures } from "~/lib/job-failures.server";
 import { isAdmin, isCurrentMember } from "~/lib/roles";
 
 export const SERVICE_ACCOUNT_POLICIES = ["member_read", "project", "public_site"] as const satisfies readonly ServiceAccountPolicy[];

@@ -561,7 +561,7 @@ describe("startProcessing / finalizeEmpty", () => {
     const process = vi.fn().mockResolvedValue(undefined);
     vi.mocked(getTranscriptionProvider).mockReturnValue({ process });
 
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "dispatched" });
 
     expect(prisma.meetingRecording.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -615,14 +615,14 @@ describe("startProcessing / finalizeEmpty", () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue({ process });
     vi.mocked(prisma.meetingRecording.updateMany).mockResolvedValue({ count: 0 });
 
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "not-claimed" });
 
     expect(process).not.toHaveBeenCalled();
   });
 
   it("fails immediately when no provider is configured", async () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue(null);
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "failed", error: "Transcription is not configured." });
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: "Failed", error: "Transcription is not configured." }),
@@ -635,7 +635,7 @@ describe("startProcessing / finalizeEmpty", () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue({
       process: vi.fn().mockRejectedValue(new Error("network down")),
     });
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "failed", error: "network down" });
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "Failed", error: "network down" }) }),
     );

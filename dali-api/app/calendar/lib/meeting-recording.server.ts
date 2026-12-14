@@ -380,37 +380,34 @@ function buildProcessRequest(
   };
 }
 
-/** Dispatches the recording to the transcription provider. Sets Failed (and
- *  cleans up S3) immediately on dispatch failure or a missing provider;
- *  otherwise leaves the row Processing for the callback (or the finalizer's
- *  timeout) to resolve. */
-/** Claims the recording for processing and dispatches it. The claim is a
- *  conditional update so two stop { final } requests (the page and the
- *  desktop app can both send one) dispatch exactly one job; the job is built
- *  from a fresh read so chunks that landed just before the claim are in it. */
-export async function startProcessing(rec: Pick<MeetingRecording, "id">): Promise<void> {
+export type StartProcessingOutcome =
+  | { status: "dispatched" }
+  | { status: "not-claimed" }
+  | { status: "failed"; error: string };
+
+// The claim is conditional so two stop { final } requests (page and desktop app) dispatch exactly one job.
+export async function startProcessing(rec: Pick<MeetingRecording, "id">): Promise<StartProcessingOutcome> {
   const claimed = await prisma.meetingRecording.updateMany({
     where: { id: rec.id, status: { notIn: ["Processing", "Done"] }, finalizedAt: null },
     data: { status: "Processing" },
   });
-  if (claimed.count === 0) return;
+  if (claimed.count === 0) return { status: "not-claimed" };
   const fresh = await prisma.meetingRecording.findUnique({ where: { id: rec.id } });
-  if (!fresh) return;
+  if (!fresh) return { status: "not-claimed" };
 
   const provider = getTranscriptionProvider();
   if (!provider) {
-    await failRecording(rec, "Transcription is not configured.");
-    return;
+    const error = "Transcription is not configured.";
+    await failRecording(rec, error);
+    return { status: "failed", error };
   }
   try {
     await provider.process(buildProcessRequest(fresh));
+    return { status: "dispatched" };
   } catch (err) {
-    // Dispatch failures (Modal down, secret missing) are transient: keep the
-    // audio so Try again can re-dispatch. Only a job that ran and failed, or
-    // the finalizer's timeout, deletes it.
-    await failRecording(rec, err instanceof Error ? err.message : "Transcription dispatch failed.", {
-      keepAudio: true,
-    });
+    const error = err instanceof Error ? err.message : "Transcription dispatch failed.";
+    await failRecording(rec, error, { keepAudio: true });
+    return { status: "failed", error };
   }
 }
 

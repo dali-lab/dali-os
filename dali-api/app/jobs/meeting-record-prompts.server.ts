@@ -3,10 +3,6 @@
 // specs/meeting-transcription.md "Record this meeting? prompt" (1). The
 // in-page banner and the desktop one-tap surface are separate; this job only
 // owns the bell/desktop-banner/Slack notification.
-//
-// Idempotency: MeetingReminderLog keyed on (meeting, ORIGINAL occurrence
-// start, user, kind) — same ledger as meeting-reminders.server.ts, a
-// different `kind` so the two reminders don't collide on the unique index.
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
@@ -15,6 +11,8 @@ import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { isGoogleEventCancelled } from "~/calendar/lib/google-calendar.server";
+import { jobFailures } from "~/lib/job-failures.server";
+import { claimLabel, sendClaimed, type MeetingReminderClaim } from "~/jobs/meeting-reminder-log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const MINUTE_MS = 60_000;
@@ -83,9 +81,15 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
     },
   });
 
+  const failures = jobFailures("meeting-record-prompts");
   let sent = 0;
+  let attempted = 0;
+  let capped = false;
   for (const meeting of meetings) {
-    if (sent >= CAP) break;
+    if (attempted >= CAP) {
+      capped = true;
+      break;
+    }
     if (meeting.project?.recordingPolicy === "Disabled") continue;
     // Nothing to record into: a meeting with no type and no existing note
     // can't resolve one here (attachMeetingNote needs an interactive type
@@ -122,7 +126,10 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
     }
 
     for (const occ of occurrences) {
-      if (sent >= CAP) break;
+      if (attempted >= CAP) {
+        capped = true;
+        break;
+      }
 
       const existingRecording = await prisma.meetingRecording.findFirst({
         where: {
@@ -135,48 +142,44 @@ export async function runMeetingRecordPrompts({ now, settings }: JobContext): Pr
       if (existingRecording) continue;
       if (await cancelledOnGoogle(meeting, occ.originalStart)) continue;
 
-      // Claim before sending: a unique violation means another machine (or a
-      // previous crash) already owns this (meeting, occurrence, user, kind).
-      try {
-        await prisma.meetingReminderLog.create({
-          data: {
-            scheduledMeetingId: meeting.id,
-            occurrenceStart: occ.originalStart,
-            userId: meeting.organizerId,
-            kind: "RecordPrompt",
-          },
-        });
-      } catch (err) {
-        if ((err as { code?: string }).code === "P2002") continue;
-        throw err;
-      }
-
       const notePageId = noteForOccurrence(meeting.notePages, occ.originalStart)?.id ?? null;
       const link = notePageId
         ? `/documents/${notePageId}?record=1`
         : meetingOccurrenceHref(meeting.id, occ.originalStart.toISOString());
+      const claim: MeetingReminderClaim = {
+        scheduledMeetingId: meeting.id,
+        occurrenceStart: occ.originalStart,
+        userId: meeting.organizerId,
+        kind: "RecordPrompt",
+      };
 
       try {
-        await notify({
-          eventType: "meeting.record_prompt",
-          message: {
-            vars: { itemTitle: meeting.title },
-            link,
-            scheduledMeetingId: meeting.id,
-            occurrenceStart: occ.originalStart,
-          },
-          recipients: [{ userId: meeting.organizerId }],
-        });
-        sent += 1;
-      } catch (err) {
-        // Log row already exists → this prompt is lost, not duplicated.
-        console.error(
-          `[jobs] record prompt ${meeting.id}/${occ.originalStart.toISOString()} failed:`,
-          err,
+        const outcome = await sendClaimed(claim, (dedupKey) =>
+          notify({
+            eventType: "meeting.record_prompt",
+            message: {
+              vars: { itemTitle: meeting.title },
+              link,
+              scheduledMeetingId: meeting.id,
+              occurrenceStart: occ.originalStart,
+              dedupKey,
+            },
+            recipients: [{ userId: meeting.organizerId }],
+          }),
         );
+        if (outcome === "taken") continue;
+        attempted += 1;
+        if (outcome === "sent") sent += 1;
+      } catch (err) {
+        attempted += 1;
+        failures.record(`record prompt ${claimLabel(claim)}`, err);
       }
     }
   }
 
-  return { items: sent };
+  return {
+    items: sent,
+    ...failures.result(),
+    ...(capped ? { note: `stopped at ${CAP} prompts, the rest go next run` } : {}),
+  };
 }

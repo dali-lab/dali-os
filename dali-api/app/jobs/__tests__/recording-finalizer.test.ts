@@ -26,6 +26,9 @@ beforeEach(() => {
   mockPrisma.meetingRecording.findMany.mockResolvedValue([]);
   mockPrisma.meetingRecording.update.mockResolvedValue({});
   mockPrisma.meetingRecording.delete.mockResolvedValue({});
+  mockPrisma.meetingRecording.updateMany.mockResolvedValue({ count: 1 });
+  vi.mocked(startProcessing).mockResolvedValue({ status: "dispatched" });
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("recording-finalizer", () => {
@@ -93,9 +96,9 @@ describe("recording-finalizer", () => {
 
     await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
 
-    expect(mockPrisma.meetingRecording.update).toHaveBeenCalledWith({
-      where: { id: "r2" },
-      data: { error: "__retry_pending__" },
+    expect(mockPrisma.meetingRecording.updateMany).toHaveBeenCalledWith({
+      where: { id: "r2", status: "Processing" },
+      data: { status: "Stopped", error: "__retry_pending__" },
     });
     expect(startProcessing).toHaveBeenCalledWith(rec);
     expect(applyResult).not.toHaveBeenCalled();
@@ -218,5 +221,68 @@ describe("recording-finalizer", () => {
   it("is a no-op tick when nothing matches any branch", async () => {
     const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(result.items).toBe(0);
+  });
+
+  it("(b) does not retry a row whose callback landed after the scan", async () => {
+    mockPrisma.meetingRecording.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "r2", status: "Processing", error: null }]);
+    mockPrisma.meetingRecording.updateMany.mockResolvedValue({ count: 0 });
+
+    const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(startProcessing).not.toHaveBeenCalled();
+    expect(result.items).toBe(0);
+  });
+
+  it("counts a failed dispatch and keeps going", async () => {
+    mockPrisma.meetingRecording.findMany.mockResolvedValueOnce([
+      { id: "r1", status: "Recording", channels: ["mic"] },
+      { id: "r2", status: "Recording", channels: ["mic"] },
+    ]);
+    vi.mocked(startProcessing)
+      .mockResolvedValueOnce({ status: "failed", error: "Transcription is not configured." })
+      .mockResolvedValueOnce({ status: "dispatched" });
+
+    const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["abandoned r1: Transcription is not configured."] });
+  });
+
+  it("does not count a row another request already claimed", async () => {
+    mockPrisma.meetingRecording.findMany.mockResolvedValueOnce([{ id: "r1", status: "Recording", channels: ["mic"] }]);
+    vi.mocked(startProcessing).mockResolvedValue({ status: "not-claimed" });
+
+    const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(result).toMatchObject({ items: 0, failed: 0 });
+  });
+
+  it("isolates a row that throws and still handles the next branch", async () => {
+    mockPrisma.meetingRecording.findMany
+      .mockResolvedValueOnce([{ id: "r1", status: "Recording", channels: [] }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: "r9" }]);
+    vi.mocked(finalizeEmpty).mockRejectedValueOnce(new Error("s3 down"));
+
+    const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(deletePrefix).toHaveBeenCalledWith("r9");
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["abandoned r1: s3 down"] });
+  });
+
+  it("notes a branch that hit the per-run row limit", async () => {
+    mockPrisma.meetingRecording.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(Array.from({ length: 50 }, (_, i) => ({ id: `r${i}` })));
+
+    const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(result.note).toBe(
+      "abandoned=0 stuck=0 unclaimed=0 stoppedUnfinished=0 expiredAudio=50; expiredAudio hit the 50-row limit, the rest go next run",
+    );
   });
 });

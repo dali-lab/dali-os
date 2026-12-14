@@ -2,7 +2,7 @@
 // passes already on members' phones. Patching an unchanged pass is a no-op.
 
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { runWalletRestyleBroadcast } from "~/wallet/lib/wallet-broadcast.server";
 import { walletGoogleConfigured } from "~/wallet/lib/wallet-google.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";

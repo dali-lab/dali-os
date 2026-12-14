@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { describeError, jobFailures } from "~/jobs/failures.server";
+import { describeError, jobFailures } from "~/lib/job-failures.server";
 
 describe("jobFailures", () => {
   it("counts every failure but keeps only the first five samples", () => {

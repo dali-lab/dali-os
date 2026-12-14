@@ -13,7 +13,7 @@
 
 import { prisma } from "~/lib/db.server";
 import type { JobRunStatus, JobRunTrigger } from "~/generated/prisma/client";
-import { describeError } from "~/jobs/failures.server";
+import { describeError } from "~/lib/job-failures.server";
 import { onEventDispatchKick, onWebhookDeliveryKick } from "~/lib/events/bus.server";
 import {
   JOBS,

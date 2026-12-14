@@ -10,7 +10,7 @@ import { prisma } from "~/lib/db.server";
 import { sendAnnouncement } from "~/lib/announcements.server";
 import { recordAnnouncementSent } from "~/lib/announcement-records.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const BATCH = 20;
 

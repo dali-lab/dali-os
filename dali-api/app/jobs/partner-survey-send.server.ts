@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { getSurveyFormBinding, sendPartnerSurvey } from "~/partners/lib/partner-survey.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const CAP = 200;
 const LOOKBACK_DAYS = 30;

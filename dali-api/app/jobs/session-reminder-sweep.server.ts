@@ -1,10 +1,6 @@
-// Reminds approved enrollees before each education session starts. Idempotent
-// via EducationSession.reminderSentAt — a session is reminded at most once,
-// so re-ticks/retries never double-send. Fires for sessions starting within
-// leadHours (default 24) that are still in the future.
-
 import { prisma } from "~/lib/db.server";
 import { notifySessionReminder } from "~/education/lib/notifications.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const HOUR_MS = 3_600_000;
@@ -32,10 +28,12 @@ export async function runSessionReminderSweep({ now, settings }: JobContext): Pr
     take: BATCH,
   });
 
+  const failures = jobFailures("session-reminder-sweep");
   let sent = 0;
+  let empty = 0;
   for (const session of sessions) {
     try {
-      await notifySessionReminder({
+      const { recipients } = await notifySessionReminder({
         sessionId: session.id,
         offeringId: session.offeringId,
         offeringTitle: session.offering.title,
@@ -44,16 +42,19 @@ export async function runSessionReminderSweep({ now, settings }: JobContext): Pr
         datetime: session.datetime,
         location: session.location,
       });
-      // Stamp after a successful fan-out so a mid-batch failure re-tries next tick.
       await prisma.educationSession.update({
         where: { id: session.id },
         data: { reminderSentAt: now },
       });
-      sent += 1;
+      if (recipients > 0) sent += 1;
+      else empty += 1;
     } catch (err) {
-      console.error(`[jobs] session reminder for session ${session.id} failed:`, err);
+      failures.record(`session ${session.id}`, err);
     }
   }
 
-  return { items: sent };
+  const notes: string[] = [];
+  if (empty > 0) notes.push(`${empty} session(s) had no enrolled students`);
+  if (sessions.length === BATCH) notes.push(`stopped at ${BATCH} sessions, the rest go next run`);
+  return { items: sent, ...failures.result(), ...(notes.length ? { note: notes.join("; ") } : {}) };
 }

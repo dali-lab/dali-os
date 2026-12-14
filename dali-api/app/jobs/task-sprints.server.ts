@@ -9,7 +9,7 @@ import {
 } from "~/jobs/board-sprint-grid.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { moveTasksToSprint, snapToSprints } from "~/projects/lib/task-sprint.server";
-import { jobFailures, type JobFailures } from "~/jobs/failures.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const BACKFILL_BATCH = 500;

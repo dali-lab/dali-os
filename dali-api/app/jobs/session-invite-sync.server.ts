@@ -9,6 +9,7 @@ import {
 } from "~/calendar/lib/google-calendar.server";
 import { recipientEmail } from "~/education/lib/notifications.server";
 import { planSessionInvite, sessionEnd, type InviteEvent } from "~/education/lib/session-invites";
+import { jobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const MAX_GOOGLE_CALLS = 60;
@@ -20,7 +21,7 @@ const isGone = (err: unknown) => /\((404|410)\)/.test(errorMessage(err));
 export async function runSessionInviteSync({ now }: JobContext): Promise<JobResult> {
   if (getAppEnv() !== "prod") return { note: "Session invites only go out from prod" };
   const sender = await getCalendarSender("Education");
-  if (!sender) return { note: "Connect the Education sender with calendar access in Admin → Email senders" };
+  if (!sender) throw new Error("No Education sender with calendar access. Connect one in Admin → Email senders");
 
   let accessToken: string;
   try {
@@ -39,9 +40,9 @@ export async function runSessionInviteSync({ now }: JobContext): Promise<JobResu
     attendees: e.attendees.map((email) => ({ email })),
   });
 
+  const failures = jobFailures("session-invite-sync");
   let calls = 0;
   let changed = 0;
-  let failed = 0;
 
   const cancellations = await prisma.educationInviteCancellation.findMany({
     orderBy: { createdAt: "asc" },
@@ -54,8 +55,7 @@ export async function runSessionInviteSync({ now }: JobContext): Promise<JobResu
       await prisma.educationInviteCancellation.delete({ where: { eventId: c.eventId } });
       changed += 1;
     } catch (err) {
-      failed += 1;
-      console.error(`[jobs] session invite cancel ${c.eventId} failed:`, err);
+      failures.record(`cancel ${c.eventId}`, err);
     }
   }
 
@@ -94,8 +94,8 @@ export async function runSessionInviteSync({ now }: JobContext): Promise<JobResu
     },
   });
 
+  let capped = false;
   for (const s of sessions) {
-    if (calls >= MAX_GOOGLE_CALLS) break;
     if (sessionEnd(s) <= now) continue;
     const plan = planSessionInvite({
       session: s,
@@ -105,6 +105,10 @@ export async function runSessionInviteSync({ now }: JobContext): Promise<JobResu
       now,
     });
     if (plan.kind === "skip") continue;
+    if (calls >= MAX_GOOGLE_CALLS) {
+      capped = true;
+      break;
+    }
     calls += 1;
     try {
       if (plan.kind === "delete") {
@@ -140,11 +144,14 @@ export async function runSessionInviteSync({ now }: JobContext): Promise<JobResu
       }
       changed += 1;
     } catch (err) {
-      failed += 1;
-      console.error(`[jobs] session invite sync for session ${s.id} failed:`, err);
+      failures.record(`session ${s.id}`, err);
     }
   }
 
-  await noteSenderHealth(sender.id, failed > 0 ? `${failed} session invite updates failed` : null);
-  return { items: changed, note: failed > 0 ? `${failed} failed, retrying next run` : undefined };
+  await noteSenderHealth(sender.id, failures.count > 0 ? `${failures.count} session invite updates failed` : null);
+  return {
+    items: changed,
+    ...failures.result(),
+    ...(capped ? { note: `stopped at ${MAX_GOOGLE_CALLS} calendar calls, the rest go next run` } : {}),
+  };
 }

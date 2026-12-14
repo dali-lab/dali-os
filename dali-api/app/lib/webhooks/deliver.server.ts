@@ -8,7 +8,7 @@ import { getEnv } from "~/lib/env.server";
 import { CLAIM_LEASE_MS } from "./lease";
 import { postJson, type PostResult } from "./http.server";
 import { webhookSecretBox } from "./secret.server";
-import type { JobFailures } from "~/jobs/failures.server";
+import type { JobFailures } from "~/lib/job-failures.server";
 
 export const DELIVERY_CONCURRENCY = 8;
 export const RUN_WALL_BUDGET_MS = 3 * 60_000;

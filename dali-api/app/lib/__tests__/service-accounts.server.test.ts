@@ -29,7 +29,7 @@ import {
   listServiceAccounts,
   updateServiceAccount,
 } from "~/lib/service-accounts.server";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const db = h.db;
 

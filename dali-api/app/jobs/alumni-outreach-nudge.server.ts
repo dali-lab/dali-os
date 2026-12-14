@@ -4,7 +4,7 @@ import { notify } from "~/lib/notify.server";
 import { taskHref } from "~/lib/task-href";
 import { NUDGE_AFTER_DAYS } from "~/alumni/lib/outreach-model";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const DAY_MS = 86_400_000;
 export const NUDGE_BATCH = 200;

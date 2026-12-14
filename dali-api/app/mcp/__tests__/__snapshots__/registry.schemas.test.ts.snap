@@ -7550,7 +7550,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_jobs",
-  "description": "List all background jobs with their interval, settings, enabled state and last run. Core leads only.",
+  "description": "List all background jobs with their interval, settings, enabled state, health and last run (items done, failed count, note, error). Core leads only.",
   "inputSchema": {
     "type": "object",
     "properties": {},

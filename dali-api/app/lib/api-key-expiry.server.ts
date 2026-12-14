@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { writeAuditEvent } from "~/lib/audit";
 import { notify } from "~/lib/notify.server";
-import type { JobFailures } from "~/jobs/failures.server";
+import type { JobFailures } from "~/lib/job-failures.server";
 
 export const REMINDER_LEAD_MS = 7 * 86_400_000;
 export const EXPIRE_LOOKBACK_MS = 14 * 86_400_000;

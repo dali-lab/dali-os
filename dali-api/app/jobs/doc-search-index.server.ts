@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { isDecodeFailure, stateToBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
 import { indexPageBody, markPageIndexed } from "~/lib/doc-search.server";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const STATE_CHUNK = 25;
 

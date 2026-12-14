@@ -1,5 +1,5 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { auditExpiredKeys, remindExpiringKeys } from "~/lib/api-key-expiry.server";
 import { disableAccountsOfOffboardedMembers } from "~/lib/service-accounts.server";
 import { disableWebhooksOfOffboardedMembers } from "~/lib/webhooks/subscriptions.server";

@@ -6,7 +6,7 @@ import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
 import { getAppEnv } from "~/lib/app-env";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 export async function runSlackIdentitySync(ctx: JobContext): Promise<JobResult> {
   if (!slackConfigured()) {

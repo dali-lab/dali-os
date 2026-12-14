@@ -33,7 +33,11 @@ function recording(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.resetAllMocks();
   mockPrisma.meetingRecording = { findMany: vi.fn().mockResolvedValue([recording()]) } as never;
-  mockPrisma.meetingReminderLog = { create: vi.fn().mockResolvedValue({}) } as never;
+  mockPrisma.meetingReminderLog = {
+    create: vi.fn().mockResolvedValue({}),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+  } as never;
+  vi.spyOn(console, "error").mockImplementation(() => {});
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
 });
 
@@ -71,6 +75,7 @@ describe("runMeetingNotesNudge", () => {
           link: "/documents/page1?transcript=rec1",
           scheduledMeetingId: "m1",
           occurrenceStart: OCCURRENCE_START,
+          dedupKey: `meeting.TranscriptReady:m1:${OCCURRENCE_START.toISOString()}`,
         }),
       }),
     );
@@ -147,5 +152,36 @@ describe("runMeetingNotesNudge", () => {
     });
     expect(result.items).toBe(0);
     expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  describe("failures", () => {
+    const run = () => runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
+
+    it("releases the claim and counts a failed send so the next run retries it", async () => {
+      mockNotify.mockRejectedValue(new Error("outbox down"));
+      const result = await run();
+      expect(result).toMatchObject({ items: 0, failed: 1 });
+      expect(mockPrisma.meetingReminderLog.deleteMany).toHaveBeenCalledExactlyOnceWith({
+        where: { scheduledMeetingId: "m1", occurrenceStart: OCCURRENCE_START, userId: "u1", kind: "TranscriptReady" },
+      });
+    });
+
+    it("keeps going after a failed nudge", async () => {
+      mockPrisma.meetingRecording.findMany.mockResolvedValue([recording(), recording({ id: "rec2", userId: "u2" })]);
+      mockNotify.mockRejectedValueOnce(new Error("outbox down"));
+      expect(await run()).toMatchObject({ items: 1, failed: 1 });
+    });
+
+    it("does not count a nudge that reached no channel", async () => {
+      mockNotify.mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 });
+      expect(await run()).toMatchObject({ items: 0, failed: 0 });
+    });
+
+    it("notes when the scan limit was reached", async () => {
+      mockPrisma.meetingRecording.findMany.mockResolvedValue(
+        Array.from({ length: 500 }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" })),
+      );
+      expect((await run()).note).toBe("scanned the first 500 recordings only");
+    });
   });
 });

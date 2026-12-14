@@ -1,5 +1,5 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { getAppEnv } from "~/lib/app-env";
 import { prisma } from "~/lib/db.server";
 import { isS3Configured } from "~/lib/s3.server";

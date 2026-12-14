@@ -27,7 +27,7 @@ import { getZonedParts, zonedWallTimeUtc, APPLICATION_TZ } from "~/lib/timezone"
 import { NOT_CANCELLED_MEETING } from "~/lib/notifications.server";
 import { EVENT_TYPES, type EventDef } from "~/lib/notification-events";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 export type DigestFrequency = "Daily" | "Weekly";
 

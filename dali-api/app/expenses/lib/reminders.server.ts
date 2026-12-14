@@ -3,7 +3,7 @@ import { resolveGroupMembers } from "~/lib/groups.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { notify } from "~/lib/notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { canImportStatement, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
 import { formatCents, parseMoneyToCents } from "./money";

@@ -1,6 +1,6 @@
 import { logError } from "~/lib/log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures, type JobFailures } from "~/jobs/failures.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import {

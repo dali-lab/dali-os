@@ -1,5 +1,5 @@
 import type { JobContext, JobResult, JobSettingDef } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { getAppEnv } from "~/lib/app-env";
 import { DELIVERY_CONCURRENCY, pruneDeliveries, runDeliveryPass, webhookDeliverySkipReason } from "~/lib/webhooks/deliver.server";
 

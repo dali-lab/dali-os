@@ -25,7 +25,7 @@
 
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures, type JobFailures } from "~/jobs/failures.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { getAppEnv } from "~/lib/app-env";
 import { currentTermPhase } from "~/lib/roles";
 import {

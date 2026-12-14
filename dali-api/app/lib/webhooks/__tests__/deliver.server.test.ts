@@ -15,7 +15,7 @@ vi.mock("../http.server", () => ({ postJson: h.postJson }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 
 import { createHmac } from "node:crypto";
-import { jobFailures, type JobFailures } from "~/jobs/failures.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { webhookSecretBox } from "../secret.server";
 import {
   CLAIM_LEASE_MS,

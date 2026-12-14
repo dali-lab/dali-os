@@ -1,5 +1,5 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { resumeStaleRuns } from "~/lib/infra/setup/run.server";
 
 export async function runInfraSetupResume(ctx: JobContext): Promise<JobResult> {

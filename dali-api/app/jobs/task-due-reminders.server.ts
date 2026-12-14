@@ -24,7 +24,7 @@ import {
   zonedDayEndUtc,
 } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { taskHref } from "~/lib/task-href";
 import type { ReminderKind } from "~/generated/prisma/client";
 

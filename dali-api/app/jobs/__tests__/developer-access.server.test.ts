@@ -16,7 +16,7 @@ vi.mock("~/lib/webhooks/subscriptions.server", () => ({ disableWebhooksOfOffboar
 vi.mock("~/lib/app-env", () => ({ getAppEnv: h.appEnv }));
 vi.mock("~/lib/webhooks/deliver.server", () => ({ DELIVERY_CONCURRENCY: 8, runDeliveryPass: h.deliver, pruneDeliveries: h.prune, webhookDeliverySkipReason: h.skip }));
 
-import type { JobFailures } from "../failures.server";
+import type { JobFailures } from "~/lib/job-failures.server";
 import { runDeveloperAccessSweep } from "../developer-access.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "../webhook-deliver.server";
 

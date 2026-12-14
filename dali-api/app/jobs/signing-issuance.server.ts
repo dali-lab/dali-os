@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { currentTerm } from "~/lib/roles";
 import { activateVersion } from "~/signing/lib/activate.server";
 

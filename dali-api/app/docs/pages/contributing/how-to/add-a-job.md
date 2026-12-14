@@ -1,7 +1,7 @@
 ---
 title: "Add a job"
 description: "Write a background job handler and register it."
-questions: ["How do I add a background job?","How do I run a job by hand?","What rules must a job handler follow?","How does a job report failures?"]
+questions: ["How do I add a background job?","How does a job report failures?","How do I run a job by hand?"]
 ---
 
 Jobs run in-process on a 60 second tick, with a Postgres lease so only one machine runs each job.
@@ -32,7 +32,7 @@ Set `enabledByDefault: false` for a job that should only run after an operator t
 Return `{ items, failed, errors, note }`. Admin, Jobs shows all four, and runs that did work or failed are kept in the job's history.
 
 - `items` counts work that went through, not rows found or attempted.
-- `failed` counts work that did not go through. Collect it with `jobFailures()` from `app/jobs/failures.server.ts`, which logs each failure and keeps a few messages for `errors`.
+- `failed` counts work that did not go through. Collect it with `jobFailures()` from `app/lib/job-failures.server.ts`, which logs each failure and keeps a few messages for `errors`.
 - With `failed > 0` the run is recorded as a warning, or as an error when nothing went through. Either way `lastSuccessAt` does not advance, so a job that uses it as a cursor tries the same window again.
 - Throw when the job cannot run at all, such as a missing credential in prod. Do not return a note for that, because a note reads as a healthy run.
 - Use `note` for a short line on what the run did or why it did nothing ("no current term", "not prod").

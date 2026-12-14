@@ -9,7 +9,7 @@ import { shouldRunDigest, weekdayInZone } from "~/lib/notification-digest.server
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 import { getAppEnv } from "~/lib/app-env";
 
 const PROMPT =

@@ -5,7 +5,7 @@ import {
   requirePartnerNotifyRecipients,
 } from "~/partners/lib/partner-notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const CAP = 200;
 const RENEWAL_WINDOW_MS = 30 * 24 * 3_600_000;

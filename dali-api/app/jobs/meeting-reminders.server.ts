@@ -1,20 +1,11 @@
-// Meeting reminders: everyone on a Confirmed meeting hears `leadMinutes`
-// (admin-configurable, default 15) before an occurrence starts. First real
-// consumer of MeetingException — cancelled occurrences are skipped and
-// overridden ones are retimed.
-//
-// Idempotency: MeetingReminderLog keyed on (meeting, ORIGINAL occurrence
-// start, user). Claim-then-send — the log row is created before notify(), so
-// a crash mid-send loses that one reminder rather than duplicating it (the
-// right trade-off for a 15-minute-lead ping; task reminders make the
-// opposite choice because their windows are hours wide).
-
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { expandOccurrences } from "~/calendar/lib/meeting-occurrences";
 import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { listMeetingsWithOccurrenceIn } from "~/calendar/lib/due-meetings.server";
 import { APPLICATION_TZ, formatInstantWithZoneLabel, resolveUserTimeZone } from "~/lib/timezone";
+import { jobFailures } from "~/lib/job-failures.server";
+import { claimLabel, sendClaimed, type MeetingReminderClaim } from "~/jobs/meeting-reminder-log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 const MINUTE_MS = 60_000;
@@ -47,9 +38,15 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
     },
   });
 
+  const failures = jobFailures("meeting-reminders");
   let sent = 0;
+  let attempted = 0;
+  let capped = false;
   for (const meeting of meetings) {
-    if (sent >= CAP) break;
+    if (attempted >= CAP) {
+      capped = true;
+      break;
+    }
     let occurrences = expandOccurrences(
       meeting,
       meeting.exceptions,
@@ -99,55 +96,48 @@ export async function runMeetingReminders({ now, settings }: JobContext): Promis
       const recipients = new Set([meeting.organizerId, ...meeting.participantUserIds]);
       for (const userId of recipients) {
         if (declined.has(userId)) continue;
-        if (sent >= CAP) break;
-        // Claim before sending: a unique violation means another machine
-        // (or a previous crash) already owns this (meeting, occurrence, user).
-        try {
-          await prisma.meetingReminderLog.create({
-            data: {
-              scheduledMeetingId: meeting.id,
-              occurrenceStart: occ.originalStart,
-              userId,
-            },
-          });
-        } catch (err) {
-          if ((err as { code?: string }).code === "P2002") continue;
-          throw err;
+        if (attempted >= CAP) {
+          capped = true;
+          break;
         }
-
+        const claim: MeetingReminderClaim = {
+          scheduledMeetingId: meeting.id,
+          occurrenceStart: occ.originalStart,
+          userId,
+          kind: "Reminder",
+        };
         try {
-          await notify({
-            eventType: "meeting.reminder",
-            message: {
-              kind: "MeetingReminder",
-              vars: {
-                itemTitle: meeting.title,
-                // The recipient's own zone — the reason formatting stays here
-                // and not in the template.
-                when: formatInstantWithZoneLabel(
-                  occ.start,
-                  tzByUser.get(userId) ?? APPLICATION_TZ,
-                ),
+          const outcome = await sendClaimed(claim, (dedupKey) =>
+            notify({
+              eventType: "meeting.reminder",
+              message: {
+                kind: "MeetingReminder",
+                vars: {
+                  itemTitle: meeting.title,
+                  when: formatInstantWithZoneLabel(occ.start, tzByUser.get(userId) ?? APPLICATION_TZ),
+                },
+                link: `/calendar?meeting=${meeting.id}`,
+                scheduledMeetingId: meeting.id,
+                dueAt: occ.start,
+                dedupKey,
               },
-              link: `/calendar?meeting=${meeting.id}`,
-              scheduledMeetingId: meeting.id,
-              // Stamp the occurrence start so past reminders drop off Tasks
-              // once the meeting has begun (see listOpenTasks).
-              dueAt: occ.start,
-            },
-            recipients: [{ userId }],
-          });
-          sent += 1;
-        } catch (err) {
-          // Log row already exists → this reminder is lost, not duplicated.
-          console.error(
-            `[jobs] meeting reminder ${meeting.id}/${occ.originalStart.toISOString()}/${userId} failed:`,
-            err,
+              recipients: [{ userId }],
+            }),
           );
+          if (outcome === "taken") continue;
+          attempted += 1;
+          if (outcome === "sent") sent += 1;
+        } catch (err) {
+          attempted += 1;
+          failures.record(`reminder ${claimLabel(claim)}`, err);
         }
       }
     }
   }
 
-  return { items: sent };
+  return {
+    items: sent,
+    ...failures.result(),
+    ...(capped ? { note: `stopped at ${CAP} reminders, the rest go next run` } : {}),
+  };
 }

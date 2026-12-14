@@ -30,7 +30,7 @@ import { getAppEnv } from "~/lib/app-env";
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import type { EmailSendPurpose } from "~/generated/prisma/client";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 export type OutboundChannel = "email" | "slack_dm" | "slack_channel";
 

@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { defaultReminderMessage } from "~/forms/lib/form-tracker";
 import { sendCloseReminder } from "~/forms/lib/form-tracker.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const LEAD_MS = 24 * 60 * 60_000;
 const FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60_000;

@@ -5,7 +5,7 @@ import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { isRoot } from "~/drive/lib/drive-roots";
 import { purgePage } from "~/drive/lib/page-trash.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DRIVE_TRASH_PURGE_JOB = "drive-trash-purge";

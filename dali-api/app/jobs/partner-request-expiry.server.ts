@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { emit, SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { jobFailures } from "~/jobs/failures.server";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const CAP = 200;
 

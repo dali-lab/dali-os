@@ -41,7 +41,9 @@ beforeEach(() => {
   mockPrisma.meetingReminderLog = {
     create: vi.fn().mockResolvedValue({}),
     count: vi.fn().mockResolvedValue(0),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   } as never;
+  vi.spyOn(console, "error").mockImplementation(() => {});
   mockReconcile.mockResolvedValue(false);
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
 });
@@ -108,7 +110,7 @@ describe("runMeetingReminders", () => {
     expect(result.items).toBe(3);
     expect(mockPrisma.meetingReminderLog.create).toHaveBeenCalledTimes(3);
     expect(mockPrisma.meetingReminderLog.create).toHaveBeenCalledWith({
-      data: { scheduledMeetingId: "m1", occurrenceStart: IN_10_MIN, userId: "org" },
+      data: { scheduledMeetingId: "m1", occurrenceStart: IN_10_MIN, userId: "org", kind: "Reminder" },
     });
     expect(mockNotify).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -118,6 +120,7 @@ describe("runMeetingReminders", () => {
           vars: expect.objectContaining({ itemTitle: "Design sync" }),
           scheduledMeetingId: "m1",
           dueAt: IN_10_MIN,
+          dedupKey: `meeting.Reminder:m1:${IN_10_MIN.toISOString()}`,
         }),
       }),
     );
@@ -193,7 +196,7 @@ describe("runMeetingReminders", () => {
     ]);
     await runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
     expect(mockPrisma.meetingReminderLog.create).toHaveBeenCalledWith({
-      data: { scheduledMeetingId: "m1", occurrenceStart: original, userId: "org" },
+      data: { scheduledMeetingId: "m1", occurrenceStart: original, userId: "org", kind: "Reminder" },
     });
   });
 
@@ -251,5 +254,56 @@ describe("runMeetingReminders", () => {
       settings: { leadMinutes: 60 },
     });
     expect(result.items).toBe(3);
+  });
+
+  describe("failures", () => {
+    const run = () => runMeetingReminders({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 15 } });
+
+    it("releases the claim and counts a failed send so the next run retries it", async () => {
+      mockNotify.mockRejectedValueOnce(new Error("outbox down"));
+      const result = await run();
+      expect(result.items).toBe(2);
+      expect(result.failed).toBe(1);
+      expect(result.errors).toEqual([`reminder m1/${IN_10_MIN.toISOString()}/org: outbox down`]);
+      expect(mockPrisma.meetingReminderLog.deleteMany).toHaveBeenCalledExactlyOnceWith({
+        where: { scheduledMeetingId: "m1", occurrenceStart: IN_10_MIN, userId: "org", kind: "Reminder" },
+      });
+    });
+
+    it("sends a released reminder on the next run", async () => {
+      mockNotify.mockRejectedValueOnce(new Error("outbox down"));
+      await run();
+      const claimed = new Set<string>();
+      mockPrisma.meetingReminderLog.create.mockImplementation(async ({ data }: { data: { userId: string } }) => {
+        if (claimed.has(data.userId)) throw Object.assign(new Error("unique"), { code: "P2002" });
+        claimed.add(data.userId);
+      });
+      claimed.add("u1").add("u2");
+      mockNotify.mockClear();
+      const retry = await run();
+      expect(retry.items).toBe(1);
+      expect(mockNotify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ recipients: [{ userId: "org" }] }));
+    });
+
+    it("reports zero items when every send fails", async () => {
+      mockNotify.mockRejectedValue(new Error("down"));
+      expect(await run()).toMatchObject({ items: 0, failed: 3 });
+    });
+
+    it("does not count a reminder that reached no channel", async () => {
+      mockNotify.mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 });
+      const result = await run();
+      expect(result).toMatchObject({ items: 0, failed: 0 });
+      expect(mockPrisma.meetingReminderLog.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("notes when the per-run cap cut work short", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([
+        meeting({ participantUserIds: Array.from({ length: 250 }, (_, i) => `p${i}`) }),
+      ]);
+      const result = await run();
+      expect(result.items).toBe(200);
+      expect(result.note).toBe("stopped at 200 reminders, the rest go next run");
+    });
   });
 });
