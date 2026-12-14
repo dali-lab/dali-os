@@ -54,6 +54,7 @@ vi.mock("~/education/lib/journey-link.server", () => ({
   setJourneyPublicized: vi.fn(),
   setSessionJourneyModules: vi.fn(),
 }));
+vi.mock("~/education/lib/ems-booking.server", () => ({ setEducationEmsApproval: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
@@ -65,6 +66,7 @@ import { decideApplication } from "~/education/lib/decisions.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
 import { setSessionJourneyModules } from "~/education/lib/journey-link.server";
+import { setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import {
   MANAGE_CONTENT_ACTIONS,
   isManageContentIntent,
@@ -89,8 +91,8 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 29 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(29);
+  it("registers the 30 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(30);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
   });
@@ -197,6 +199,35 @@ describe("set-session-modules", () => {
     vi.mocked(isOfferingManager).mockResolvedValue(false);
     expect(((await postModules(["m1"])) as Response).status).toBe(403);
     expect(setSessionJourneyModules).not.toHaveBeenCalled();
+  });
+});
+
+describe("set-ems-approval", () => {
+  beforeEach(() => vi.mocked(isCore).mockResolvedValue(true));
+
+  it("sets the status on a booking scoped to the URL offering", async () => {
+    vi.mocked(setEducationEmsApproval).mockResolvedValue(true);
+    expect(await run({ intent: "set-ems-approval", bookingId: "b1", status: "Denied" })).toEqual({ ok: true });
+    expect(setEducationEmsApproval).toHaveBeenCalledWith("off1", "b1", "Denied");
+  });
+
+  it("is Core only, even for an instructor", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    const res = (await run({ intent: "set-ems-approval", bookingId: "b1", status: "Confirmed" })) as Response;
+    expect(res.status).toBe(403);
+    expect(setEducationEmsApproval).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown status", async () => {
+    const res = (await run({ intent: "set-ems-approval", bookingId: "b1", status: "denied" })) as Response;
+    expect(res.status).toBe(400);
+    expect(setEducationEmsApproval).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 for a booking outside this offering", async () => {
+    vi.mocked(setEducationEmsApproval).mockResolvedValue(false);
+    const res = (await run({ intent: "set-ems-approval", bookingId: "b9", status: "Pending" })) as Response;
+    expect(res.status).toBe(404);
   });
 });
 

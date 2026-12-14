@@ -26,6 +26,8 @@ import type {
   SubmissionType,
 } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { isEmsApprovalStatus } from "~/education/lib/ems-booking";
+import { setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 
 
@@ -379,6 +381,14 @@ const setSessionModulesHandler: ManageContentHandler = async ({ formData, offeri
   return "error" in result ? fail(result) : { ok: true };
 };
 
+const setEmsApprovalHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
+  if (!(await isCore(userId, request))) return fail({ error: "Only Core can change EMS approval", status: 403 });
+  const status = formData.get("status");
+  if (!isEmsApprovalStatus(status)) return fail({ error: "Pick confirmed, pending or denied", status: 400 });
+  const updated = await setEducationEmsApproval(offeringId, String(formData.get("bookingId") ?? ""), status);
+  return updated ? { ok: true } : fail({ error: "Booking not found", status: 404 });
+};
+
 export const MANAGE_CONTENT_ACTIONS = {
   "decide-application": decideApplicationHandler,
   "approve-all-pending": approveAllPendingHandler,
@@ -409,6 +419,7 @@ export const MANAGE_CONTENT_ACTIONS = {
   "unpair-journey": unpairJourneyHandler,
   "set-journey-publicized": setJourneyPublicizedHandler,
   "set-session-modules": setSessionModulesHandler,
+  "set-ems-approval": setEmsApprovalHandler,
 } satisfies Record<string, ManageContentHandler>;
 
 export type ManageContentIntent = keyof typeof MANAGE_CONTENT_ACTIONS;

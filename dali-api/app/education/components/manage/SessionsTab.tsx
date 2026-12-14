@@ -9,6 +9,7 @@ import { toDatetimeLocal } from "~/education/components/OfferingFields";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
+import { SessionEmsTag } from "./SessionEmsTag";
 import { SessionMaterials } from "./SessionMaterials";
 import { SessionModules } from "./SessionModules";
 import { SessionCalendar, type CalendarSession } from "./SessionCalendar";
@@ -31,7 +32,7 @@ type Session = ManageOfferingLoaderData["offering"]["sessions"][number];
 const sessionLabel = (s: Session) => (s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`);
 
 export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
-  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms } = data;
+  const { offering, materials, offeringFiles, assignments, attendanceMatrix, journey, journeyActivity, repeatTerms, emsBookings, isCore } = data;
   const tz = useUserTimeZone();
   const [, setSearchParams] = useSearchParams();
   const today = toDatetimeLocal(new Date()).slice(0, 10);
@@ -163,6 +164,11 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
                     {formatSessionWhen(s.datetime, s.endsAt, tz)}
                     {s.location && ` · ${s.location}`}
                   </p>
+                  {emsBookings[s.id] && (
+                    <div className="mt-1.5">
+                      <SessionEmsTag booking={emsBookings[s.id]!} canEdit={isCore} />
+                    </div>
+                  )}
                 </div>
                 <Button variant="secondary" size="sm" onClick={() => openEdit(s.id)}>
                   Edit

@@ -31,6 +31,8 @@ The **Sessions** tab shows your sessions on a calendar. Switch between **Month**
 
 When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
 
+When Core books a room in EMS for a session, the session's location changes to that room, and in **List** view the session shows **Room booked**, **Room needs approval** or **Room denied**, with a link to the EMS reservation. Some EMS rooms need approval from EMS staff. When the approval email arrives, Core clicks the tag to mark the room booked or denied. A denied session can be booked again.
+
 ## Course journey
 
 A course can have one journey as its self-paced curriculum. Pair it under **Curriculum** in the **Journey** section: pick a domain to narrow the list, or type to search journeys by title or domain. You can pair a journey you created or were added to as an editor (Core can pair any). A journey can be paired with only one course at a time, so to reuse one from a past course, duplicate it in Journeys and pair the copy. Choose **Also in Journeys** to list it for everyone in its domain, or keep it to the course so only enrolled students, instructors and the journey's editors can open it.

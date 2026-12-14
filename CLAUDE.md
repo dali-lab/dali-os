@@ -114,6 +114,7 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 - **Mobile app**: `/api/mobile/*` and `/api/meeting-recordings/*`, plus calls outside those prefixes: `/api/tasks/:id/move`, `/api/notebooks`, `/api/notebooks/:id`, `/api/notifications/:id/rsvp`, `/api/wallet/google/save-url`, `/auth/handoff`, and `/documents/:id?embed=1` (WebView). Builds already on phones keep calling the old shape until users update.
 - **iOS room display**: `/api/room-display/*`.
 - **JobX extension**: `/api/timesheets/export`.
+- **EMS booking extension** (`ems-extension/`): `/api/ems/sources/:kind`, `/api/ems/sources/:kind/:id` and `/api/ems/sources/:kind/:id/bookings`. New booking sources go in `app/ems/registry.server.ts`.
 - **dali-kiosk**: reads `TaskStatusChange` directly from Postgres, so don't rename or reshape that table or its columns.
 - **dali.website**: `/api/v1/public/*`, with a `public_site` key.
 - **MCP clients**: tool names and input schemas in `app/mcp/`. Rename or merge tools outright; clients refetch `tools/list`.

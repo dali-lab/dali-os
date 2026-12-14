@@ -67,6 +67,13 @@ describe("planSessionInvite", () => {
     expect(plan({ ...existing, datetime: new Date("2027-01-13T22:30:00Z") })).toMatchObject({ kind: "patch" });
   });
 
+  it("patches the room when a booked EMS room replaces the location", () => {
+    const created = plan(session());
+    if (created.kind !== "create") throw new Error("expected create");
+    const moved = plan(session({ inviteEventId: "ev1", inviteSignature: created.signature, location: "ECSC B12 Conference Room" }));
+    expect(moved).toMatchObject({ kind: "patch", eventId: "ev1", event: { location: "ECSC B12 Conference Room" } });
+  });
+
   it("cancels the event when the course is unpublished or every student leaves", () => {
     const existing = session({ inviteEventId: "ev1", inviteSignature: "x" });
     expect(plan(existing, ["a@x.edu"], false)).toEqual({ kind: "delete", eventId: "ev1" });
