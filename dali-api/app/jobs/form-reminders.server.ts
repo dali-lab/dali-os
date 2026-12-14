@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { defaultReminderMessage } from "~/forms/lib/form-tracker";
 import { sendCloseReminder } from "~/forms/lib/form-tracker.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 
 const LEAD_MS = 24 * 60 * 60_000;
 const FIRST_RUN_LOOKBACK_MS = 24 * 60 * 60_000;
@@ -28,12 +29,17 @@ export async function runFormReminders({
     select: { id: true },
   });
 
+  const failures = jobFailures("form-reminders");
   let people = 0;
   for (const { id } of due) {
-    people += await sendCloseReminder({
-      formId: id,
-      message: (form) => defaultReminderMessage(form.name, form.closesAt, LAB_TIME_ZONE),
-    });
+    try {
+      people += await sendCloseReminder({
+        formId: id,
+        message: (form) => defaultReminderMessage(form.name, form.closesAt, LAB_TIME_ZONE),
+      });
+    } catch (err) {
+      failures.record(`form ${id}`, err);
+    }
   }
-  return { items: people, note: `forms=${due.length} reminded=${people}` };
+  return { items: people, ...failures.result(), note: `forms=${due.length} reminded=${people}` };
 }

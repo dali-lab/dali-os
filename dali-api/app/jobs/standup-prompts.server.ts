@@ -9,6 +9,8 @@ import { shouldRunDigest, weekdayInZone } from "~/lib/notification-digest.server
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
+import { getAppEnv } from "~/lib/app-env";
 
 const PROMPT =
   ":sunny: Standup time! What did you get done yesterday, what's up next, and is anything blocking you?";
@@ -25,8 +27,12 @@ export async function runStandupPrompts({
   if (!shouldRunDigest("Daily", lastSuccessAt, now, { sendHourEt: settings.sendHourEt })) {
     return { items: 0, note: "outside send window" };
   }
-  if (!slackConfigured() || !slackSendAllowed()) {
-    return { items: 0, note: "slack unavailable or non-prod" };
+  if (!slackConfigured()) {
+    if (getAppEnv() === "prod") throw new Error("SLACK_BOT_TOKEN is not set");
+    return { items: 0, note: "slack not configured" };
+  }
+  if (!slackSendAllowed()) {
+    return { items: 0, note: "not prod" };
   }
 
   const projects = await prisma.project.findMany({
@@ -35,6 +41,7 @@ export async function runStandupPrompts({
   });
 
   const utcDay = new Date(now).toISOString().slice(0, 10);
+  const failures = jobFailures("standup-prompts");
   const ids: Array<string | null> = [];
   for (const project of projects) {
     try {
@@ -47,10 +54,9 @@ export async function runStandupPrompts({
       });
       ids.push(id);
     } catch (err) {
-      console.error(`[jobs] standup enqueue for ${project.id} failed:`, err);
+      failures.record(`project ${project.id}`, err);
     }
   }
   await drainNow(ids);
-  // Count non-deduped enqueues (id non-null = newly enqueued this run).
-  return { items: ids.filter(Boolean).length };
+  return { items: ids.filter(Boolean).length, ...failures.result() };
 }

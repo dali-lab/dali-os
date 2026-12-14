@@ -436,8 +436,6 @@ export async function notify(args: {
     }
   }
 
-  // Slack DM — prod-gated at enqueue so staging never writes a Slack row (the
-  // drain also refuses to send them, as defense-in-depth).
   let slackDmed = 0;
   const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId);
   if (slackConfigured() && slackSendAllowed()) {
@@ -463,6 +461,10 @@ export async function notify(args: {
   } else if (!slackSendAllowed() && dmTargets.length > 0) {
     console.info(
       `[slack-dm:${getAppEnv()}] skipped ${dmTargets.length} DM(s) for ${args.eventType} (prod-only; set NOTIFY_SLACK_DM_OVERRIDE=1 to test)`,
+    );
+  } else if (dmTargets.length > 0) {
+    console.warn(
+      `[slack-dm:${getAppEnv()}] dropped ${dmTargets.length} DM(s) for ${args.eventType}: SLACK_BOT_TOKEN is not set`,
     );
   }
 

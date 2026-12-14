@@ -24,6 +24,7 @@ import {
   zonedDayEndUtc,
 } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 import { taskHref } from "~/lib/task-href";
 import type { ReminderKind } from "~/generated/prisma/client";
 
@@ -142,6 +143,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
   });
   const tzByUser = new Map(tzRows.map((r) => [r.id, resolveUserTimeZone(r)]));
 
+  const failures = jobFailures("task-due-reminders");
   let sent = 0;
   for (const reminder of pending) {
     const task = reminder.task;
@@ -175,7 +177,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
                 link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
                 dueAt: task.dueAt,
               },
-        recipients: [{ userId: reminder.userId }],
+        recipients: [{ userId: reminder.userId, dedupKey: `task-due:${reminder.id}` }],
       });
       await prisma.taskReminder.update({
         where: { id: reminder.id },
@@ -183,10 +185,9 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
       });
       sent += 1;
     } catch (err) {
-      // Leave sentAt null — the next tick retries while the window is open.
-      console.error(`[jobs] task reminder ${reminder.id} failed:`, err);
+      failures.record(`reminder ${reminder.id}`, err);
     }
   }
 
-  return { items: sent };
+  return { items: sent, ...failures.result() };
 }

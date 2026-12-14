@@ -27,6 +27,7 @@ import { getZonedParts, zonedWallTimeUtc, APPLICATION_TZ } from "~/lib/timezone"
 import { NOT_CANCELLED_MEETING } from "~/lib/notifications.server";
 import { EVENT_TYPES, type EventDef } from "~/lib/notification-events";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 
 export type DigestFrequency = "Daily" | "Weekly";
 
@@ -303,14 +304,19 @@ export async function runDigest(
   const matched = rows.filter((r) => wantedByUser.get(r.recipientUserId)?.has(r.eventType));
   if (matched.length === 0) return { items: 0, note: "nothing unread" };
 
+  const failures = jobFailures(`notification-digest-${freq.toLowerCase()}`);
   const enqueuedIds: Array<string | null> = [];
   let sent = 0;
+  let noEmail = 0;
   for (const user of pending) {
     const userId = user.id;
-    const to = user.email ?? user.daliEmail ?? user.dartmouthEmail ?? user.personalEmail;
-    if (!to) continue;
     const userRows = matched.filter((r) => r.recipientUserId === userId);
-    if (userRows.length === 0) continue; // no empty digests
+    if (userRows.length === 0) continue;
+    const to = user.email ?? user.daliEmail ?? user.dartmouthEmail ?? user.personalEmail;
+    if (!to) {
+      noEmail += 1;
+      continue;
+    }
 
     const digestArgs = { firstName: user.firstName, now, rows: userRows, frequency: freq };
     const { subject, html, text } = renderDigestEmailDocument(digestArgs);
@@ -343,13 +349,16 @@ export async function runDigest(
         sent += 1;
       }
     } catch (err) {
-      // Rows stay emailedAt-null and fall into the next run's window.
-      console.error(`[jobs] digest enqueue for ${userId} failed:`, err);
+      failures.record(`user ${userId}`, err);
     }
   }
 
   await drainNow(enqueuedIds);
-  return { items: sent };
+  return {
+    items: sent,
+    ...failures.result(),
+    ...(noEmail > 0 ? { note: `${noEmail} skipped: no email address` } : {}),
+  };
 }
 
 export async function runDailyDigest({ now, settings }: JobContext): Promise<JobResult> {

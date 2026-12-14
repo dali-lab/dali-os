@@ -147,7 +147,7 @@ describe("runTaskDueReminders", () => {
           vars: expect.objectContaining({ itemTitle: "Ship it" }),
           link: "/projects/p1?side=task:t1",
         }),
-        recipients: [{ userId: "u1" }],
+        recipients: [{ userId: "u1", dedupKey: "task-due:r1" }],
       }),
     );
     expect(mockPrisma.taskReminder.update).toHaveBeenCalledWith({
@@ -223,8 +223,24 @@ describe("runTaskDueReminders", () => {
   it("leaves sentAt null when notify() fails, so the next tick retries", async () => {
     mockPrisma.taskReminder.findMany.mockResolvedValue([pendingRow()]);
     mockNotify.mockRejectedValue(new Error("slack down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await runTaskDueReminders({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(mockPrisma.taskReminder.update).not.toHaveBeenCalled();
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 1, errors: ["reminder r1: slack down"] });
+    err.mockRestore();
+  });
+
+  it("counts a failed stamp as failed and retries with the same dedup key", async () => {
+    mockPrisma.taskReminder.findMany.mockResolvedValue([pendingRow(), pendingRow({ id: "r2" })]);
+    mockPrisma.taskReminder.update.mockRejectedValueOnce(new Error("db blip"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runTaskDueReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(result).toMatchObject({ items: 1, failed: 1 });
+
+    mockPrisma.taskReminder.findMany.mockResolvedValue([pendingRow()]);
+    await runTaskDueReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    const keys = mockNotify.mock.calls.map((c) => c[0].recipients[0].dedupKey);
+    expect(keys).toEqual(["task-due:r1", "task-due:r2", "task-due:r1"]);
+    err.mockRestore();
   });
 });

@@ -78,10 +78,11 @@ describe("form-windows", () => {
     });
   });
 
-  it("skips forms with no versions, like manual publish does", async () => {
-    mockPrisma.form.findMany.mockResolvedValue([
-      { id: "f1", publicToken: null, _count: { versions: 0 } },
+  it("skips forms with no versions, names them in the note and a warning, and does not fail the run", async () => {
+    mockPrisma.form.findMany.mockResolvedValueOnce([
+      { id: "f1", name: "Intake", publicToken: null, _count: { versions: 0 } },
     ]);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const result = await runFormWindows({
       now: NOW,
@@ -90,7 +91,17 @@ describe("form-windows", () => {
     });
 
     expect(mockPrisma.form.update).not.toHaveBeenCalled();
-    expect(result.note).toContain("skippedNoVersions=1");
+    expect(result).toEqual({
+      items: 0,
+      note: "opened=0 closed=0; not opened, no saved version: Intake",
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('form "Intake" (f1)'));
+    warn.mockRestore();
+  });
+
+  it("selects the form name so a skipped form can be named", async () => {
+    await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+    expect(mockPrisma.form.findMany.mock.calls[0][0].select).toMatchObject({ name: true });
   });
 
   it("unpublishes forms whose closesAt crossed", async () => {

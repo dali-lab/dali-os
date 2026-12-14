@@ -62,7 +62,7 @@ beforeEach(() => {
   p.outboundMessage.updateMany.mockResolvedValue({ count: 1 });
   p.outboundMessage.update.mockResolvedValue({});
   p.outboundMessage.findMany.mockResolvedValue([{ id: "om1" }]);
-  p.notification.update.mockResolvedValue({});
+  p.notification.updateMany.mockResolvedValue({ count: 1 });
   p.gmailIntegration.findUnique.mockResolvedValue({ dailyCap: null });
   p.senderDailyUsage.findUnique.mockResolvedValue({ count: 0 });
   p.senderDailyUsage.upsert.mockResolvedValue({});
@@ -114,7 +114,7 @@ describe("runOutboundDrain — email", () => {
     expect(p.outboundMessage.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "Sent" }) }),
     );
-    expect(p.notification.update).toHaveBeenCalledWith(
+    expect(p.notification.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "n1" },
         data: expect.objectContaining({ emailedAt: expect.any(Date) }),
@@ -135,7 +135,7 @@ describe("runOutboundDrain — email", () => {
 
     const res = await runOutboundDrain(ctx());
 
-    expect(res.items).toBe(0);
+    expect(res).toMatchObject({ items: 0, failed: 0, note: "1 deferred" });
     expect(sendEmail).not.toHaveBeenCalled();
     const call = p.outboundMessage.update.mock.calls[0][0];
     expect(call.data.status).toBe("Pending");
@@ -149,6 +149,8 @@ describe("runOutboundDrain — email", () => {
     const res = await runOutboundDrain(ctx());
 
     expect(res.items).toBe(0);
+    expect(res.failed).toBe(1);
+    expect(res.errors).toEqual(["email om1: gmail 429"]);
     expect(noteSenderHealth).toHaveBeenCalledWith("g1", "gmail 429");
     const call = p.outboundMessage.update.mock.calls[0][0];
     expect(call.data.status).toBe("Pending");
@@ -160,11 +162,78 @@ describe("runOutboundDrain — email", () => {
     p.outboundMessage.findUnique.mockResolvedValue(emailRow({ attempts: 5 }));
     anyFn(sendEmail).mockRejectedValue(new Error("still failing"));
 
-    await runOutboundDrain(ctx());
+    const res = await runOutboundDrain(ctx());
 
     expect(p.outboundMessage.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "Dead", attempts: 6 }) }),
     );
+    expect(res).toMatchObject({ items: 0, failed: 1 });
+  });
+
+  it("counts sends and failures separately in one batch", async () => {
+    p.outboundMessage.findMany.mockResolvedValue([{ id: "om1" }, { id: "om2" }]);
+    p.outboundMessage.findUnique.mockImplementation(({ where }: { where: { id: string } }) =>
+      Promise.resolve(emailRow({ id: where.id })),
+    );
+    anyFn(sendEmail).mockResolvedValueOnce({}).mockRejectedValueOnce(new Error("bounce"));
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(res).toMatchObject({ items: 1, failed: 1, errors: ["email om2: bounce"] });
+    expect(res.note).toBeUndefined();
+  });
+
+  it("never re-queues a sent email when usage bookkeeping fails", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue(emailRow());
+    p.senderDailyUsage.upsert.mockRejectedValue(new Error("db blip"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(res).toMatchObject({ items: 1, failed: 0 });
+    const statuses = p.outboundMessage.update.mock.calls.map((c) => c[0].data.status);
+    expect(statuses).toEqual(["Sent"]);
+    expect(p.notification.updateMany).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it("marks the row Sent before recording usage and sender health", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue(emailRow());
+    const order: string[] = [];
+    p.outboundMessage.update.mockImplementation(async () => void order.push("sent"));
+    p.senderDailyUsage.upsert.mockImplementation(async () => void order.push("usage"));
+    anyFn(noteSenderHealth).mockImplementation(async () => void order.push("health"));
+
+    await runOutboundDrain(ctx());
+
+    expect(order).toEqual(["sent", "usage", "health"]);
+  });
+
+  it("never re-queues a sent email when the notification stamp fails", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue(emailRow());
+    p.notification.updateMany.mockRejectedValue(new Error("gone"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(res).toMatchObject({ items: 1, failed: 0 });
+    expect(p.outboundMessage.update.mock.calls.map((c) => c[0].data.status)).toEqual(["Sent"]);
+    err.mockRestore();
+  });
+
+  it("reports a send it could not mark Sent as failed without re-queueing it", async () => {
+    p.outboundMessage.findUnique.mockResolvedValue(emailRow());
+    p.outboundMessage.update.mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await runOutboundDrain(ctx());
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ items: 0, failed: 1 });
+    expect(res.errors?.[0]).toContain("sent but not marked Sent");
+    expect(p.outboundMessage.update).toHaveBeenCalledTimes(1);
+    expect(p.senderDailyUsage.upsert).not.toHaveBeenCalled();
+    err.mockRestore();
   });
 
   it("skips a row it loses the CAS claim on", async () => {
@@ -186,12 +255,13 @@ describe("runOutboundDrain — slack safety", () => {
       emailRow({ channel: "slack_dm", target: "U123", slackText: "ping", notificationId: null }),
     );
 
-    await runOutboundDrain(ctx());
+    const res = await runOutboundDrain(ctx());
 
     expect(sendDm).not.toHaveBeenCalled();
     expect(p.outboundMessage.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "Canceled" }) }),
     );
+    expect(res).toMatchObject({ items: 0, failed: 0, note: "1 canceled" });
   });
 
   it("posts a slack channel message in prod", async () => {

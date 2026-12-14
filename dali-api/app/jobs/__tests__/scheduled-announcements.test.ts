@@ -121,7 +121,11 @@ describe("runScheduledAnnouncements", () => {
       data: { lastError: "Attach a published form (publish it first)." },
     });
     expect(recordAnnouncementSent).not.toHaveBeenCalled();
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({
+      items: 0,
+      failed: 1,
+      errors: ["announcement sa1: Attach a published form (publish it first)."],
+    });
   });
 
   it("records a thrown error on the claimed row", async () => {
@@ -131,7 +135,14 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1" },
       data: { lastError: "db down" },
     });
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 1, errors: ["announcement sa1: db down"] });
+  });
+
+  it("counts fired and failed rows separately", async () => {
+    mockPrisma.scheduledAnnouncement.findMany.mockResolvedValue([row(), row({ id: "sa2" })]);
+    mockSend.mockResolvedValueOnce({ ok: true, count: 3 }).mockRejectedValueOnce(new Error("boom"));
+    const result = await runScheduledAnnouncements({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["announcement sa2: boom"] });
   });
 
   it("logs when recording the error itself fails, and keeps going", async () => {
@@ -140,6 +151,6 @@ describe("runScheduledAnnouncements", () => {
     mockPrisma.scheduledAnnouncement.update.mockRejectedValue(writeFailure);
     const result = await runScheduledAnnouncements({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(logError).toHaveBeenCalledWith("jobs.scheduled-announcement.record-error", writeFailure, { id: "sa1" });
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 1 });
   });
 });

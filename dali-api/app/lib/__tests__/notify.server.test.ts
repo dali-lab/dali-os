@@ -441,6 +441,36 @@ describe("notify", () => {
     expect(res.slackDmed).toBe(1);
   });
 
+  it("warns when prod drops Slack DMs because Slack is not configured", async () => {
+    mockGetAppEnv.mockReturnValue("prod");
+    mockSlackConfigured.mockReturnValue(false);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockPrisma.user.findMany.mockResolvedValue([user("u1", { slackUserId: "U123" })]);
+    const res = await notify({
+      eventType: "task.due_reminder",
+      message: { title: "Task due" },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(res.slackDmed).toBe(0);
+    expect(slackCalls()).toHaveLength(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("SLACK_BOT_TOKEN is not set"));
+    warn.mockRestore();
+  });
+
+  it("does not warn about Slack when nobody wanted a DM", async () => {
+    mockGetAppEnv.mockReturnValue("prod");
+    mockSlackConfigured.mockReturnValue(false);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockPrisma.user.findMany.mockResolvedValue([user("u1")]);
+    await notify({
+      eventType: "task.due_reminder",
+      message: { title: "Task due" },
+      recipients: [{ userId: "u1" }],
+    });
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining("SLACK_BOT_TOKEN"));
+    warn.mockRestore();
+  });
+
   it("uses task.due_reminder's Slack-on default without any preference row", async () => {
     mockPrisma.user.findMany.mockResolvedValue([user("u1", { slackUserId: "U123" })]);
     const res = await notify({
