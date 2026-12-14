@@ -1,15 +1,19 @@
-// Post-project survey send (specs/partner-crm.md §11): once a ProjectPartner's
-// endedAt is set, email the org's contact a link to the bound survey form —
-// once. Idempotent via surveySentAt: the query below excludes rows that
-// already have it set, so a crash-and-retry (or a slow run overlapping the
-// next tick) can't double-send.
-
 import { prisma } from "~/lib/db.server";
-import { sendPartnerSurvey } from "~/partners/lib/partner-survey.server";
+import { getSurveyFormBinding, sendPartnerSurvey } from "~/partners/lib/partner-survey.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 
 const CAP = 200;
 const LOOKBACK_DAYS = 30;
+
+async function assertSurveyFormReady(): Promise<void> {
+  const binding = await getSurveyFormBinding();
+  if (!binding) throw new Error("No survey form is set. Pick one in Partners settings.");
+  if (!binding.published || !binding.publicToken) {
+    throw new Error(`The survey form "${binding.formName}" is not published.`);
+  }
+  if (!binding.hasVersion) throw new Error(`The survey form "${binding.formName}" has no questions yet.`);
+}
 
 export async function runPartnerSurveySend({ now }: JobContext): Promise<JobResult> {
   const since = new Date(now.getTime() - LOOKBACK_DAYS * 24 * 60 * 60 * 1000);
@@ -22,12 +26,20 @@ export async function runPartnerSurveySend({ now }: JobContext): Promise<JobResu
     select: { id: true },
     take: CAP,
   });
+  if (candidates.length === 0) return { items: 0 };
+  await assertSurveyFormReady();
 
+  const failures = jobFailures("partner-survey-send");
   let sent = 0;
   for (const link of candidates) {
-    const result = await sendPartnerSurvey({ projectPartnerId: link.id });
-    if (result.ok) sent += 1;
+    try {
+      const result = await sendPartnerSurvey({ projectPartnerId: link.id });
+      if (result.ok) sent += 1;
+      else failures.record(`partnership ${link.id}`, result.error);
+    } catch (err) {
+      failures.record(`partnership ${link.id}`, err);
+    }
   }
 
-  return { items: sent };
+  return { items: sent, ...failures.result() };
 }

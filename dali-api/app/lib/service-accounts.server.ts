@@ -4,6 +4,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { notify } from "~/lib/notify.server";
 import { adminRecipientIds } from "~/lib/promotion-notify.server";
+import type { JobFailures } from "~/jobs/failures.server";
 import { isAdmin, isCurrentMember } from "~/lib/roles";
 
 export const SERVICE_ACCOUNT_POLICIES = ["member_read", "project", "public_site"] as const satisfies readonly ServiceAccountPolicy[];
@@ -225,7 +226,7 @@ export async function listServiceAccounts(viewerUserId: string, now = new Date()
   }));
 }
 
-export async function disableAccountsOfOffboardedMembers(): Promise<number> {
+export async function disableAccountsOfOffboardedMembers(failures: JobFailures): Promise<number> {
   const accounts = await prisma.serviceAccount.findMany({
     where: { disabledAt: null },
     select: { id: true, name: true, responsibleUserId: true },
@@ -241,13 +242,22 @@ export async function disableAccountsOfOffboardedMembers(): Promise<number> {
   const admins = await adminRecipientIds();
   let disabled = 0;
   for (const account of orphaned) {
-    if (!(await disableServiceAccount({ id: account.id, actorUserId: null, reason: "owner_offboarded" }))) continue;
+    try {
+      if (!(await disableServiceAccount({ id: account.id, actorUserId: null, reason: "owner_offboarded" }))) continue;
+    } catch (err) {
+      failures.record(`turning off service account ${account.id}`, err);
+      continue;
+    }
     disabled += 1;
-    await notify({
-      eventType: "service-account.disabled",
-      message: { vars: { itemTitle: account.name }, link: "/admin/accounts/service-accounts" },
-      recipients: admins.map((userId) => ({ userId })),
-    });
+    try {
+      await notify({
+        eventType: "service-account.disabled",
+        message: { vars: { itemTitle: account.name }, link: "/admin/accounts/service-accounts" },
+        recipients: admins.map((userId) => ({ userId })),
+      });
+    } catch (err) {
+      failures.record(`notice for service account ${account.id}`, err);
+    }
   }
   return disabled;
 }

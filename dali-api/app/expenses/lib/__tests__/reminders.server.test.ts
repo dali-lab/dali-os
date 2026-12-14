@@ -103,7 +103,7 @@ describe("runUnpaidExpenseReminders", () => {
   it("does nothing when the flag is off", async () => {
     m.flag.mockResolvedValue(false);
     const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
-    expect(res.items).toBe(0);
+    expect(res).toEqual({ items: 0, note: "expenses flag is off" });
     expect(m.prisma.expense.findMany).not.toHaveBeenCalled();
     expect(m.notify).not.toHaveBeenCalled();
   });
@@ -150,10 +150,40 @@ describe("runUnpaidExpenseReminders", () => {
     expect(res.items).toBe(1);
   });
 
-  it("skips notifying when there is no staff", async () => {
-    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 15)]);
+  it("throws when expenses are waiting and there is no staff to notify", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 15), exp("e2", 16)]);
     m.prisma.adminMembership.findMany.mockResolvedValue([]);
-    await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    await expect(runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} })).rejects.toThrow(
+      "No staff to notify about 2 unpaid expenses",
+    );
     expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it("does not look up staff when nothing is waiting", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([]);
+    const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(res.items).toBe(0);
+    expect(m.prisma.adminMembership.findMany).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed reminder and keeps going", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 15), exp("e2", 16)]);
+    m.notify.mockRejectedValueOnce(new Error("db down"));
+    const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(m.notify).toHaveBeenCalledTimes(2);
+    expect(res).toMatchObject({ items: 1, failed: 1, errors: ["expense e1: db down"] });
+  });
+
+  it("counts a reminder that only went out by email", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 15)]);
+    m.notify.mockResolvedValueOnce({ inApp: 0, emailed: 2, slackDmed: 0 });
+    const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(res.items).toBe(1);
+  });
+
+  it("says so when the run stopped at the cap", async () => {
+    m.prisma.expense.findMany.mockResolvedValue(Array.from({ length: 200 }, (_, i) => exp(`e${i}`, 15)));
+    const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(res.note).toBe("checked only the oldest 200 expenses");
   });
 });

@@ -8,6 +8,7 @@ import { getEnv } from "~/lib/env.server";
 import { CLAIM_LEASE_MS } from "./lease";
 import { postJson, type PostResult } from "./http.server";
 import { webhookSecretBox } from "./secret.server";
+import type { JobFailures } from "~/jobs/failures.server";
 
 export const DELIVERY_CONCURRENCY = 8;
 export const RUN_WALL_BUDGET_MS = 3 * 60_000;
@@ -104,19 +105,27 @@ async function disableForFailures(sub: ClaimedDelivery["subscription"]): Promise
   });
 }
 
-export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): Promise<"delivered" | "failed" | "gave_up"> {
+export type DeliveryOutcome = "delivered" | "failed" | "gave_up" | "secret_unreadable";
+
+export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): Promise<DeliveryOutcome> {
+  const attempts = delivery.attempts + 1;
   let secret: string;
   try {
     secret = webhookSecretBox.decrypt(delivery.subscription.secretEnc);
   } catch {
+    const delay = nextAttemptDelay(attempts);
     await prisma.webhookDelivery.update({
       where: { id: delivery.id },
-      data: { status: "failed", lastError: SECRET_UNREADABLE_ERROR },
+      data: {
+        status: delay === null ? "gave_up" : "failed",
+        attempts,
+        lastError: SECRET_UNREADABLE_ERROR,
+        nextAttemptAt: new Date(now.getTime() + (delay ?? 0)),
+      },
     });
-    return "failed";
+    return "secret_unreadable";
   }
   const result = await attempt(delivery, secret, now);
-  const attempts = delivery.attempts + 1;
   const ok = result.status !== null && result.status >= 200 && result.status < 300;
 
   if (ok) {
@@ -159,24 +168,36 @@ export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): P
   return delay === null ? "gave_up" : "failed";
 }
 
-export async function runDeliveryPass(args: { maxPerRun: number; now?: () => number }): Promise<number> {
-  if (webhookDeliverySkipReason()) return 0;
+export type DeliveryTally = { claimed: number; delivered: number; receiverFailed: number; gaveUp: number };
+
+export async function runDeliveryPass(args: {
+  maxPerRun: number;
+  failures: JobFailures;
+  now?: () => number;
+}): Promise<DeliveryTally> {
+  const tally: DeliveryTally = { claimed: 0, delivered: 0, receiverFailed: 0, gaveUp: 0 };
+  if (webhookDeliverySkipReason()) return tally;
   const clock = args.now ?? Date.now;
   const deadline = clock() + RUN_WALL_BUDGET_MS;
-  let processed = 0;
-  while (processed < args.maxPerRun && clock() < deadline) {
-    const batch = await claimDeliveries(Math.min(DELIVERY_CONCURRENCY, args.maxPerRun - processed), new Date(clock()));
+  while (tally.claimed < args.maxPerRun && clock() < deadline) {
+    const batch = await claimDeliveries(Math.min(DELIVERY_CONCURRENCY, args.maxPerRun - tally.claimed), new Date(clock()));
     if (batch.length === 0) break;
+    tally.claimed += batch.length;
     await Promise.all(
-      batch.map((d) =>
-        deliverOne(d, new Date(clock())).catch((err) => {
-          console.error(`[webhooks] delivery ${d.id} bookkeeping failed:`, err instanceof Error ? err.message : err);
-        }),
-      ),
+      batch.map(async (d) => {
+        try {
+          const outcome = await deliverOne(d, new Date(clock()));
+          if (outcome === "delivered") tally.delivered += 1;
+          else if (outcome === "failed") tally.receiverFailed += 1;
+          else if (outcome === "gave_up") tally.gaveUp += 1;
+          else args.failures.record(`delivery ${d.id}`, SECRET_UNREADABLE_ERROR);
+        } catch (err) {
+          args.failures.record(`delivery ${d.id}`, err);
+        }
+      }),
     );
-    processed += batch.length;
   }
-  return processed;
+  return tally;
 }
 
 export async function pruneDeliveries(now: Date, retentionDays: number): Promise<number> {

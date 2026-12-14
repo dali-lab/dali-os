@@ -1,4 +1,6 @@
 import type { JobContext, JobResult, JobSettingDef } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
+import { getAppEnv } from "~/lib/app-env";
 import { DELIVERY_CONCURRENCY, pruneDeliveries, runDeliveryPass, webhookDeliverySkipReason } from "~/lib/webhooks/deliver.server";
 
 export const WEBHOOK_DELIVER_SETTINGS: JobSettingDef[] = [
@@ -8,8 +10,22 @@ export const WEBHOOK_DELIVER_SETTINGS: JobSettingDef[] = [
 
 export async function runWebhookDeliver({ now, settings }: JobContext): Promise<JobResult> {
   const skipped = webhookDeliverySkipReason();
-  const delivered = skipped ? 0 : await runDeliveryPass({ maxPerRun: settings.maxPerRun });
+  if (skipped && getAppEnv() === "prod") throw new Error(skipped);
+  const failures = jobFailures("webhook-deliver");
+  const tally = skipped
+    ? null
+    : await runDeliveryPass({ maxPerRun: settings.maxPerRun, failures });
   const pruned = await pruneDeliveries(now, settings.retentionDays);
-  const notes = [skipped, pruned > 0 ? `pruned ${pruned}` : null].filter(Boolean);
-  return { items: delivered, note: notes.length > 0 ? notes.join("; ") : undefined };
+  const notes = [
+    skipped,
+    tally && tally.receiverFailed > 0 ? `${tally.receiverFailed} failed at the receiver` : null,
+    tally && tally.gaveUp > 0 ? `${tally.gaveUp} gave up` : null,
+    tally && tally.claimed >= settings.maxPerRun ? `stopped at ${settings.maxPerRun}; the rest run next time` : null,
+    pruned > 0 ? `pruned ${pruned}` : null,
+  ].filter(Boolean);
+  return {
+    items: tally?.delivered ?? 0,
+    ...failures.result(),
+    note: notes.length > 0 ? notes.join("; ") : undefined,
+  };
 }

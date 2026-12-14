@@ -65,7 +65,8 @@ describe("runPartnerRequestExpiry", () => {
   it("emits nothing when an expiry write throws", async () => {
     mockPrisma.partnerMeetingRequest.findMany.mockResolvedValue([{ id: "r1", applicationId: "a1", contactId: "c1" }]);
     mockPrisma.partnerMeetingRequest.update.mockRejectedValue(new Error("boom"));
-    await expect(runPartnerRequestExpiry({ now: NOW, lastSuccessAt: null, settings: {} })).rejects.toThrow("boom");
+    const result = await runPartnerRequestExpiry({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(result).toMatchObject({ items: 0, failed: 1 });
     expect(emit).not.toHaveBeenCalled();
   });
 
@@ -88,5 +89,31 @@ describe("runPartnerRequestExpiry", () => {
     expect(mockPrisma.partnerMeetingRequest.update).not.toHaveBeenCalled();
     expect(mockLogActivity).not.toHaveBeenCalled();
     expect(result.items).toBe(0);
+  });
+
+  it("counts a request that fails to expire and still expires the rest", async () => {
+    mockPrisma.partnerMeetingRequest.findMany.mockResolvedValue([
+      { id: "r1", applicationId: "a1", contactId: "c1" },
+      { id: "r2", applicationId: "a2", contactId: "c2" },
+    ]);
+    mockPrisma.partnerMeetingRequest.update.mockRejectedValueOnce(new Error("row locked"));
+
+    const result = await runPartnerRequestExpiry({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(mockPrisma.partnerMeetingRequest.update).toHaveBeenCalledTimes(2);
+    expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors).toEqual(["request r1: row locked"]);
+  });
+
+  it("says so when the run stopped at the cap", async () => {
+    mockPrisma.partnerMeetingRequest.findMany.mockResolvedValue(
+      Array.from({ length: 200 }, (_, i) => ({ id: `r${i}`, applicationId: "a1", contactId: null })),
+    );
+
+    const result = await runPartnerRequestExpiry({ now: NOW, lastSuccessAt: null, settings: {} });
+
+    expect(result.items).toBe(200);
+    expect(result.note).toBe("stopped at 200 requests; the rest run next time");
   });
 });

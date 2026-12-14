@@ -1,14 +1,11 @@
-// Partner renewal sweep: when a still-active ProjectPartner link's project is
-// in its last planned term and that term ends within 30 days with no decision
-// for the next term, remind Core to decide in Renewals.
-//
-// "Project's current term" = the project's own latest planned term (max
-// Term.sortKey among its ProjectTerm rows), not the lab's wall-clock current
-// term.
-
 import { prisma } from "~/lib/db.server";
-import { notifyPartners } from "~/partners/lib/partner-notify.server";
+import {
+  notifyDelivered,
+  notifyPartners,
+  requirePartnerNotifyRecipients,
+} from "~/partners/lib/partner-notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 
 const CAP = 200;
 const RENEWAL_WINDOW_MS = 30 * 24 * 3_600_000;
@@ -34,44 +31,62 @@ export async function runPartnerRenewalSweep({ now }: JobContext): Promise<JobRe
     take: CAP,
   });
 
-  let reminded = 0;
+  const failures = jobFailures("partner-renewal-sweep");
+  const due: { linkId: string; termId: string; projectName: string; orgName: string; endDate: Date }[] = [];
   for (const link of links) {
     const terms = link.project.projectTerms.map((pt) => pt.term);
     if (terms.length === 0) continue;
     const currentTerm = terms.reduce((latest, t) => (t.sortKey > latest.sortKey ? t : latest));
     if (currentTerm.endDate < now || currentTerm.endDate > horizon) continue;
-
-    const following = await prisma.term.findFirst({
-      where: { sortKey: { gt: currentTerm.sortKey } },
-      orderBy: { sortKey: "asc" },
-      select: { id: true },
-    });
-    if (following) {
-      const decided = await prisma.projectTermStatus.findFirst({
-        where: { projectId: link.project.id, termId: following.id },
+    try {
+      const following = await prisma.term.findFirst({
+        where: { sortKey: { gt: currentTerm.sortKey } },
+        orderBy: { sortKey: "asc" },
         select: { id: true },
       });
-      if (decided) continue;
+      if (following) {
+        const decided = await prisma.projectTermStatus.findFirst({
+          where: { projectId: link.project.id, termId: following.id },
+          select: { id: true },
+        });
+        if (decided) continue;
+      }
+      const planningOrg = await prisma.partnerOrg.findUnique({
+        where: { id: link.partnerOrgId },
+        select: { name: true },
+      });
+      if (!planningOrg) continue;
+      due.push({
+        linkId: link.id,
+        termId: currentTerm.id,
+        projectName: link.project.name,
+        orgName: planningOrg.name,
+        endDate: currentTerm.endDate,
+      });
+    } catch (err) {
+      failures.record(`partner link ${link.id}`, err);
     }
-    const planningOrg = await prisma.partnerOrg.findUnique({
-      where: { id: link.partnerOrgId },
-      select: { name: true },
-    });
-    if (!planningOrg) continue;
-    const ends = currentTerm.endDate.toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-    await notifyPartners({
-      eventType: "partner.renewal_due",
-      title: `Renewal decision due: ${link.project.name}`,
-      body: `${planningOrg.name}'s project ends ${ends}. Decide in Renewals.`,
-      link: "/core/partners/renewals",
-      dedupKey: `partner-renewal:${link.id}:${currentTerm.id}`,
-    });
-    reminded += 1;
+  }
+  if (due.length === 0) return { items: 0, ...failures.result() };
+  const recipientUserIds = await requirePartnerNotifyRecipients();
+
+  let reminded = 0;
+  for (const d of due) {
+    const ends = d.endDate.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+    try {
+      const res = await notifyPartners({
+        eventType: "partner.renewal_due",
+        title: `Renewal decision due: ${d.projectName}`,
+        body: `${d.orgName}'s project ends ${ends}. Decide in Renewals.`,
+        link: "/core/partners/renewals",
+        dedupKey: `partner-renewal:${d.linkId}:${d.termId}`,
+        recipientUserIds,
+      });
+      if (notifyDelivered(res)) reminded += 1;
+    } catch (err) {
+      failures.record(`partner link ${d.linkId}`, err);
+    }
   }
 
-  return { items: reminded };
+  return { items: reminded, ...failures.result() };
 }

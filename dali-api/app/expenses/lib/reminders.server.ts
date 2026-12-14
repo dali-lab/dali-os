@@ -3,6 +3,7 @@ import { resolveGroupMembers } from "~/lib/groups.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { notify } from "~/lib/notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/jobs/failures.server";
 import { canImportStatement, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
 import { formatCents, parseMoneyToCents } from "./money";
@@ -71,26 +72,34 @@ export async function runUnpaidExpenseReminders({ now, settings }: JobContext): 
   if (expenses.length === 0) return { items: 0 };
 
   const staff = await prisma.adminMembership.findMany({ where: { isStaff: true }, select: { userId: true } });
-  if (staff.length === 0) return { items: 0, note: "no staff to notify" };
+  if (staff.length === 0) {
+    throw new Error(`No staff to notify about ${expenses.length} unpaid expense${expenses.length === 1 ? "" : "s"}`);
+  }
   const recipients = staff.map((s) => ({ userId: s.userId }));
 
+  const failures = jobFailures("expense-unpaid-reminders");
   let items = 0;
   for (const e of expenses) {
     const waited = Math.floor((now.getTime() - (e.decidedAt as Date).getTime()) / DAY_MS);
     const interval = Math.floor(waited / days);
     const cents = e.total === null ? null : parseMoneyToCents(e.total.toString());
     const who = `${e.submitter.firstName} ${e.submitter.lastName}`.trim();
-    const res = await notify({
-      eventType: "expense.unpaid_reminder",
-      message: {
-        title: `Not paid back yet: ${[e.merchant ?? "Expense", cents === null ? null : formatCents(cents)].filter(Boolean).join(" ")}`,
-        body: `${who}'s approved expense has been waiting ${waited} days for payment.`,
-        link: `/expenses?expense=${e.id}`,
-        dedupKey: `expense-unpaid:${e.id}:${interval}`,
-      },
-      recipients,
-    });
-    if (res.inApp > 0) items += 1;
+    try {
+      const res = await notify({
+        eventType: "expense.unpaid_reminder",
+        message: {
+          title: `Not paid back yet: ${[e.merchant ?? "Expense", cents === null ? null : formatCents(cents)].filter(Boolean).join(" ")}`,
+          body: `${who}'s approved expense has been waiting ${waited} days for payment.`,
+          link: `/expenses?expense=${e.id}`,
+          dedupKey: `expense-unpaid:${e.id}:${interval}`,
+        },
+        recipients,
+      });
+      if (res.inApp + res.emailed + res.slackDmed > 0) items += 1;
+    } catch (err) {
+      failures.record(`expense ${e.id}`, err);
+    }
   }
-  return { items };
+  const note = expenses.length === UNPAID_CAP ? `checked only the oldest ${UNPAID_CAP} expenses` : undefined;
+  return { items, ...failures.result(), note };
 }

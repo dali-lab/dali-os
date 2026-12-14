@@ -1,24 +1,3 @@
-// Indexes a Shared inbox (headers only) into MailMessageIndex, auto-linking
-// each message to the User (or, for the partners@ inbox, the PartnerContact)
-// it was exchanged with by address. Mail content never leaves Gmail.
-//
-// Generalized from the applications@-only applicant-email-index job: the
-// address and the EmailSendPurpose used to read it are now parameters, so one
-// handler backs both `applicant-email-index` (Hiring/applications@) and
-// `partner-email-index` (Partners/partners@).
-//
-// Backfill vs. incremental: while MailAccount.indexBackfilledAt is unset, the
-// search window is the full `backfillDays` lookback every run; once the
-// backlog has been fully walked (missing <= maxMessagesPerRun in one run)
-// indexBackfilledAt is stamped and later runs only look back
-// `overlapHours` past the newest indexed message, to absorb any
-// just-barely-missed mail without re-scanning everything.
-//
-// Per-run work is capped at `maxMessagesPerRun`: Gmail lists newest-first, so
-// the OLDEST of this run's missing ids are processed first (slice(-cap)) —
-// backfill fills in the earliest gaps before the most recent ones, making
-// steady forward progress across runs instead of thrashing on new mail.
-
 import { prisma } from "~/lib/db.server";
 import type { EmailSendPurpose } from "~/generated/prisma/client";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -65,7 +44,7 @@ export async function runSharedInboxIndex(
 
   const found = await getSharedInboxAccount(address);
   if (!found) {
-    return { items: 0, note: `No Shared inbox for ${address}. Add it in Admin → Email.` };
+    return { items: 0, note: `No Shared inbox for ${address}. Add it in Admin → Email, or turn this job off.` };
   }
   const { account } = found;
 
@@ -76,7 +55,7 @@ export async function runSharedInboxIndex(
     token = got.token;
     source = got.source;
   } catch (err) {
-    if (err instanceof MailboxError) return { items: 0, note: err.message };
+    if (err instanceof MailboxError) throw new Error(`${address}: ${err.message}`, { cause: err });
     throw err;
   }
 
@@ -157,8 +136,6 @@ export async function runSharedInboxIndex(
   return { items: created, note };
 }
 
-// Rows indexed before autoReply existed, or linked by hand from the inbox
-// (which reads full threads, not these headers), start out null.
 async function classifyUncheckedInbound(token: string, accountId: string, budget: number): Promise<number> {
   if (budget <= 0) return 0;
   const rows = await prisma.mailMessageIndex.findMany({
@@ -173,7 +150,6 @@ async function classifyUncheckedInbound(token: string, accountId: string, budget
     try {
       return isAutoReply(await getMessageMetadata(token, row.gmailMessageId));
     } catch (err) {
-      // Deleted from Gmail since it was indexed. Settle it so it isn't retried every run.
       if (err instanceof MailboxError && err.status === 404) return false;
       throw err;
     }

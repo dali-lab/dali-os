@@ -29,6 +29,7 @@ import {
   listServiceAccounts,
   updateServiceAccount,
 } from "~/lib/service-accounts.server";
+import { jobFailures } from "~/jobs/failures.server";
 
 const db = h.db;
 
@@ -241,7 +242,7 @@ describe("off-boarding", () => {
     ]);
     db.dALIMember.findMany.mockResolvedValue([{ userId: "u1" }]);
     db.serviceAccount.updateMany.mockResolvedValue({ count: 1 });
-    expect(await disableAccountsOfOffboardedMembers()).toBe(1);
+    expect(await disableAccountsOfOffboardedMembers(jobFailures("developer-access-sweep"))).toBe(1);
     expect(db.serviceAccount.updateMany).toHaveBeenCalledTimes(1);
     expect(db.serviceAccount.updateMany.mock.calls[0][0].where).toEqual({ id: "sa1", disabledAt: null });
     expect(h.logAuditEvent).toHaveBeenCalledWith(
@@ -260,7 +261,7 @@ describe("off-boarding", () => {
   it("does nothing when every responsible member is still a member", async () => {
     db.serviceAccount.findMany.mockResolvedValue([{ id: "sa2", name: "Bot", responsibleUserId: "u1" }]);
     db.dALIMember.findMany.mockResolvedValue([{ userId: "u1" }]);
-    expect(await disableAccountsOfOffboardedMembers()).toBe(0);
+    expect(await disableAccountsOfOffboardedMembers(jobFailures("developer-access-sweep"))).toBe(0);
     expect(h.notify).not.toHaveBeenCalled();
   });
 
@@ -268,7 +269,36 @@ describe("off-boarding", () => {
     db.serviceAccount.findMany.mockResolvedValue([{ id: "sa1", name: "Kiosk", responsibleUserId: "gone" }]);
     db.dALIMember.findMany.mockResolvedValue([]);
     db.serviceAccount.updateMany.mockResolvedValue({ count: 0 });
-    expect(await disableAccountsOfOffboardedMembers()).toBe(0);
+    expect(await disableAccountsOfOffboardedMembers(jobFailures("developer-access-sweep"))).toBe(0);
     expect(h.notify).not.toHaveBeenCalled();
+  });
+
+  it("still counts a turned-off account when its notice fails, and records the notice failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.serviceAccount.findMany.mockResolvedValue([
+      { id: "sa1", name: "Kiosk", responsibleUserId: "gone" },
+      { id: "sa2", name: "Bot", responsibleUserId: "gone" },
+    ]);
+    db.dALIMember.findMany.mockResolvedValue([]);
+    db.serviceAccount.updateMany.mockResolvedValue({ count: 1 });
+    h.notify.mockRejectedValueOnce(new Error("notify down"));
+    const failures = jobFailures("developer-access-sweep");
+    expect(await disableAccountsOfOffboardedMembers(failures)).toBe(2);
+    expect(h.notify).toHaveBeenCalledTimes(2);
+    expect(failures.result()).toEqual({ failed: 1, errors: ["notice for service account sa1: notify down"] });
+  });
+
+  it("records an account that could not be turned off and keeps going", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.serviceAccount.findMany.mockResolvedValue([
+      { id: "sa1", name: "Kiosk", responsibleUserId: "gone" },
+      { id: "sa2", name: "Bot", responsibleUserId: "gone" },
+    ]);
+    db.dALIMember.findMany.mockResolvedValue([]);
+    db.serviceAccount.updateMany.mockRejectedValueOnce(new Error("db down")).mockResolvedValueOnce({ count: 1 });
+    const failures = jobFailures("developer-access-sweep");
+    expect(await disableAccountsOfOffboardedMembers(failures)).toBe(1);
+    expect(h.notify).toHaveBeenCalledTimes(1);
+    expect(failures.result()).toEqual({ failed: 1, errors: ["turning off service account sa1: db down"] });
   });
 });
