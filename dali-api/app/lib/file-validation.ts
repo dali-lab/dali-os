@@ -35,12 +35,6 @@ export function isFormUploadKeyFor(key: string, questionKey: string): boolean {
 // Gallery originals are kept untouched for printing; camera files run large.
 const GALLERY_ORIGINAL_PREFIX = "gallery-originals/";
 
-// Key prefixes (under uploads/) that land in the ProjectFile store: the project
-// Files tab and task attachments, a non-project file's new version, and the
-// Drive hub (Lab and My Drive share one prefix). Keyed by prefix rather than by
-// caller permission on purpose — any signed-in member can already create a My
-// Drive file, so a permission check at presign time would narrow nothing;
-// access is decided where the file is registered.
 const FILE_STORE_PREFIXES = ["project-files/", "lab-files/", "drive-files/"];
 
 export type UploadCap = { maxBytes: number; label: string; expiresIn: number };

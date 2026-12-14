@@ -85,4 +85,53 @@ describe("saveProjectShowcase", () => {
     expect(db.$transaction).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "project.showcase.updated" }));
   });
+
+  describe("stored image keys", () => {
+    const hero = "uploads/project-images/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1.webp";
+    const clip = "uploads/project-images/p1/media/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1.mp4";
+    const foreign = [
+      "uploads/project-images/p2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp",
+      "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf",
+      "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_notes.pdf",
+      "uploads/expense-receipts/u2/r1",
+    ];
+
+    it("saves images uploaded for this project and plain links", async () => {
+      await saveProjectShowcase({
+        projectId: "p1",
+        actorId: "u1",
+        data: { heroImageUrl: hero, media: [{ type: "video", src: clip }, { type: "image", src: "https://example.com/a.png" }] },
+      });
+      expect(db.projectShowcase.upsert).toHaveBeenCalledOnce();
+    });
+
+    it.each(foreign)("refuses %s as the hero image", async (heroImageUrl) => {
+      await expect(saveProjectShowcase({ projectId: "p1", actorId: "u1", data: { heroImageUrl } })).rejects.toThrow(
+        "That image wasn't uploaded for this project",
+      );
+      expect(db.projectShowcase.upsert).not.toHaveBeenCalled();
+    });
+
+    it.each(foreign)("refuses %s in the gallery", async (src) => {
+      await expect(
+        saveProjectShowcase({ projectId: "p1", actorId: "u1", data: { media: [{ type: "image", src: clip }, { type: "image", src }] } }),
+      ).rejects.toThrow("That image wasn't uploaded for this project");
+      expect(db.projectShowcase.upsert).not.toHaveBeenCalled();
+    });
+
+    it("keeps what the showcase or the project cover already points at", async () => {
+      db.projectShowcase.findUnique.mockResolvedValue({
+        status: "Draft",
+        heroImageUrl: "uploads/legacy/hero.png",
+        media: [{ type: "image", src: "uploads/legacy/shot.png" }],
+        project: { imageUrl: "uploads/legacy/cover.png" },
+      });
+      await saveProjectShowcase({
+        projectId: "p1",
+        actorId: "u1",
+        data: { heroImageUrl: "uploads/legacy/cover.png", media: [{ type: "image", src: "uploads/legacy/shot.png" }] },
+      });
+      expect(db.projectShowcase.upsert).toHaveBeenCalledOnce();
+    });
+  });
 });

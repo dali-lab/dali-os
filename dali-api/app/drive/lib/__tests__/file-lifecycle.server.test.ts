@@ -255,30 +255,48 @@ describe("purgeFile", () => {
 
     it("deletes the object of every version once the row is gone", async () => {
       db.projectFileVersion.findMany
-        .mockResolvedValueOnce(versions("uploads/a", "uploads/b"))
+        .mockResolvedValueOnce(versions("uploads/drive-files/a", "uploads/drive-files/b"))
         .mockResolvedValueOnce([]);
       await purgeFile({ fileId: "f1", actorId: "u1" });
-      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/a", "uploads/b"]);
+      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/drive-files/a", "uploads/drive-files/b"]);
       expect(db.projectFile.delete.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(deleteObjects).mock.invocationCallOrder[0]);
+    });
+
+    it("leaves objects that belong to other features, whatever the file row points at", async () => {
+      db.projectFileVersion.findMany
+        .mockResolvedValueOnce(
+          versions(
+            "uploads/drive-files/a",
+            "uploads/avatars/u2/photo.webp",
+            "uploads/doc-images/figure.png",
+            "uploads/resumes/u2/cv.pdf",
+            "uploads/expense-receipts/u2/r1",
+            "recordings/r1/mic/0/0000.pcm",
+          ),
+        )
+        .mockResolvedValueOnce([]);
+      const result = await purgeFile({ fileId: "f1", actorId: "u1" });
+      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/drive-files/a"]);
+      expect(result.objectKeys).toEqual(["uploads/drive-files/a"]);
     });
 
     it("keeps an object another version row still points at", async () => {
       db.projectFileVersion.findMany
-        .mockResolvedValueOnce(versions("uploads/a", "uploads/b"))
-        .mockResolvedValueOnce(versions("uploads/b"));
+        .mockResolvedValueOnce(versions("uploads/drive-files/a", "uploads/drive-files/b"))
+        .mockResolvedValueOnce(versions("uploads/drive-files/b"));
       await purgeFile({ fileId: "f1", actorId: "u1" });
-      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/a"]);
+      expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["uploads/drive-files/a"]);
     });
 
     it("deletes nothing when the file has no versions or every key is still used", async () => {
       await purgeFile({ fileId: "f1", actorId: "u1" });
-      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce(versions("uploads/a"));
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/drive-files/a")).mockResolvedValueOnce(versions("uploads/drive-files/a"));
       await purgeFile({ fileId: "f1", actorId: "u1" });
       expect(deleteObjects).not.toHaveBeenCalled();
     });
 
     it("does not touch storage when the row delete fails", async () => {
-      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a"));
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/drive-files/a"));
       db.projectFile.delete.mockRejectedValueOnce(new Error("boom"));
       await expect(purgeFile({ fileId: "f1", actorId: "u1" })).rejects.toThrow("boom");
       expect(deleteObjects).not.toHaveBeenCalled();
@@ -286,18 +304,18 @@ describe("purgeFile", () => {
 
     it("logs a storage failure without undoing the purge", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
-      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce([]);
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/drive-files/a")).mockResolvedValueOnce([]);
       vi.mocked(deleteObjects).mockRejectedValueOnce(new Error("s3 down"));
       const out = await purgeFile({ fileId: "f1", actorId: "u1" });
       await expect(out.storageDeleted).resolves.toBe(false);
-      expect(out.objectKeys).toEqual(["uploads/a"]);
+      expect(out.objectKeys).toEqual(["uploads/drive-files/a"]);
       expect(emit).toHaveBeenCalled();
-      expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", ["uploads/a"], "s3 down");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", ["uploads/drive-files/a"], "s3 down");
       log.mockRestore();
     });
 
     it("reports the stored objects as deleted once storage confirms it", async () => {
-      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce([]);
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/drive-files/a")).mockResolvedValueOnce([]);
       vi.mocked(deleteObjects).mockResolvedValueOnce(undefined);
       const out = await purgeFile({ fileId: "f1", actorId: "u1" });
       await expect(out.storageDeleted).resolves.toBe(true);

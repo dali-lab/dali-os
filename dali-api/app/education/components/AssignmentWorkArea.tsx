@@ -8,6 +8,7 @@ import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { newUploadKey } from "~/lib/upload-client";
 
 // Student-side assignment view: instructions (blocks read server-side, shown
 // read-only), submission UI per submissionType, and returned grade/feedback.
@@ -82,7 +83,7 @@ export function AssignmentWorkArea({
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          key: `education/submissions/${assignment.id}/${crypto.randomUUID()}-${file.name}`,
+          key: newUploadKey(`education/submissions/${assignment.id}`, file.name),
           contentType: file.type || "application/octet-stream",
           contentLength: file.size,
         }),

@@ -15,6 +15,9 @@ import { isCore, isLabMember } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
+
+const DRIVE_UPLOAD_DIRS = ["drive-files", "lab-files"];
 
 export const UPLOAD_DRIVE_FILE_TOOL = {
   name: "upload_drive_file",
@@ -26,7 +29,7 @@ export const UPLOAD_DRIVE_FILE_TOOL = {
       s3Key: {
         type: "string",
         minLength: 1,
-        description: "S3 object key (must start with 'uploads/').",
+        description: "S3 object key the upload endpoint issued to the caller for a Drive file (under 'uploads/drive-files/').",
       },
       title: { type: "string", minLength: 1, maxLength: 200, description: "Human-facing file name." },
       fileName: {
@@ -71,8 +74,11 @@ type Input = {
 };
 
 export async function runUploadDriveFile(callerId: string, input: Input) {
-  if (!input.s3Key.startsWith("uploads/")) {
-    throw new UploadDriveFileError("Invalid file key — must start with 'uploads/'", 400);
+  if (!isUploadKeyIssuedTo(input.s3Key, callerId, DRIVE_UPLOAD_DIRS)) {
+    throw new UploadDriveFileError(
+      "Invalid file key. Pass a key the upload endpoint issued to you for a Drive file.",
+      400,
+    );
   }
   if (!Number.isInteger(input.sizeBytes) || input.sizeBytes < 0) {
     throw new UploadDriveFileError("sizeBytes must be a non-negative integer", 400);

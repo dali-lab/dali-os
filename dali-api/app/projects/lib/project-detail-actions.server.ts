@@ -158,7 +158,12 @@ const description: ProjectActionHandler = async ({ request, projectId, userId, c
 const updateImage: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   const imageUrl = (form.get("imageUrl") as string | null) ?? "";
   if (imageUrl.startsWith("pattern:") && !isPatternCover(imageUrl)) return { error: "That cover style doesn't exist." };
-  await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { imageUrl } });
+  try {
+    await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { imageUrl } });
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
+  }
   return back(projectId);
 };
 

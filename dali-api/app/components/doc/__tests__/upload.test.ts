@@ -86,19 +86,25 @@ describe("uploadEditorImage", () => {
     expect(uploaded()).toBe(tiny);
   });
 
-  it("saves a 640px copy next to a wide image, at a key cards can work out", async () => {
+  it("saves a 640px copy next to a wide image, named after the key the server issued", async () => {
     decode.mockResolvedValue({ width: 1600, height: 900, close });
     const photo = fileOfSize(900 * 1024, "head.jpeg", "image/jpeg");
+    vi.mocked(uploadFileToS3AtKey).mockImplementation(async (f, key) => ({
+      s3Key: key.includes("/thumbs/") ? key : "uploads/doc-images/server-u_me_head.jpeg",
+      fileName: f.name,
+      contentType: f.type,
+      sizeBytes: f.size,
+    }));
 
     const src = await uploadEditorImage(photo, notify);
 
     expect(scaledGalleryCopy).toHaveBeenCalledWith(expect.anything(), 640, 360, "thumb");
     expect(uploads()).toEqual([
       { file: photo, key: "doc-images/u1-head.jpeg" },
-      { file: thumb, key: "doc-images/thumbs/u1-head.jpeg" },
+      { file: thumb, key: "uploads/doc-images/thumbs/server-u_me_head.jpeg" },
     ]);
     expect(editorThumbSrc(src)).toBe(
-      "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fu1-head.jpeg",
+      "/api/upload/raw?key=uploads%2Fdoc-images%2Fthumbs%2Fserver-u_me_head.jpeg",
     );
   });
 

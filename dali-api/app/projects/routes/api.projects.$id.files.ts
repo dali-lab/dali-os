@@ -4,6 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 
 // POST /api/projects/:id/files
@@ -36,9 +37,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = await parseJson(request, CreateFileSchema);
   if (body instanceof Response) return withCors(request, body);
 
-  // The presign route scopes every key under uploads/; reject anything that
-  // didn't come through it.
-  if (!body.s3Key.startsWith("uploads/")) {
+  if (!isUploadKeyIssuedTo(body.s3Key, auth.user.sub, `project-files/${params.id}`)) {
     return withCors(request, Response.json({ error: "Invalid file key" }, { status: 400 }));
   }
 

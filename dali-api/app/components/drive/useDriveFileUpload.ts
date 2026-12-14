@@ -1,6 +1,7 @@
 import { createElement, useRef, useState, type ReactNode } from "react";
 import { useToast } from "~/components/ui/toast";
 import { ACTION_TOAST_MS } from "~/components/drive/action-toast";
+import { newUploadKey } from "~/lib/upload-client";
 import {
   listNames,
   uploadAll,
@@ -87,7 +88,7 @@ async function reserveName(file: File, target: UploadTarget): Promise<string> {
 
 async function uploadOne(file: File, target: UploadTarget): Promise<void> {
   const title = await reserveName(file, target);
-  const key = `drive-files/${crypto.randomUUID()}-${file.name}`;
+  const key = newUploadKey("drive-files", file.name);
   const presignRes = await fetch("/api/upload/presign", {
     method: "POST",
     credentials: "include",

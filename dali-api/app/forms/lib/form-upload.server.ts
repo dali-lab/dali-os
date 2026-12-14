@@ -6,6 +6,7 @@ import {
   isBlockedUpload,
   isFormUploadKeyFor,
 } from "~/lib/file-validation";
+import { mintUploadKey, requestedFileName, splitRequestedKey } from "~/lib/upload-keys";
 import type { Question } from "~/types";
 import { formFillAccess } from "./public-form";
 import { isFormOpen } from "./form-publish.server";
@@ -35,16 +36,19 @@ export async function presignFormUpload(args: {
   });
   if (!form || !isFormOpen(form)) return { error: "Form not found for this link.", status: 404 };
 
-  if (!args.userId && (await formFillAccess(form, null, args.request)) !== "ok") {
-    return { error: "Sign in to upload files to this form.", status: 401 };
-  }
+  const access = await formFillAccess(form, args.userId, args.request);
+  if (access === "login") return { error: "Sign in to upload files to this form.", status: 401 };
+  if (access !== "ok") return { error: "You don't have access to this form.", status: 403 };
 
-  const question = form.versions
-    .flatMap((v) => (v.questions as unknown as Question[]) ?? [])
-    .find((q) => q.type === "file" && isFormUploadKeyFor(args.key, q.key));
-  if (!question) return { error: "This question doesn't take files.", status: 400 };
+  const requested = splitRequestedKey(args.key);
+  const question = requested
+    ? form.versions
+        .flatMap((v) => (v.questions as unknown as Question[]) ?? [])
+        .find((q) => q.type === "file" && isFormUploadKeyFor(args.key, q.key))
+    : undefined;
+  if (!requested || !question) return { error: "This question doesn't take files.", status: 400 };
 
-  const fileName = args.key.split("/").pop() ?? "";
+  const fileName = requestedFileName(requested.name);
   if (isBlockedUpload(fileName, args.contentType)) {
     return { error: "File type not allowed", status: 400 };
   }
@@ -59,7 +63,7 @@ export async function presignFormUpload(args: {
     return { error: "File storage is not configured on this server.", status: 503 };
   }
 
-  const key = args.key.startsWith("uploads/") ? args.key : `uploads/${args.key}`;
+  const key = mintUploadKey(requested.dir, requested.name, args.userId);
   const { url, fields } = await getUploadPost(key, args.contentType, {
     maxBytes: FORM_UPLOAD_CAP.maxBytes,
     expiresIn: FORM_UPLOAD_CAP.expiresIn,

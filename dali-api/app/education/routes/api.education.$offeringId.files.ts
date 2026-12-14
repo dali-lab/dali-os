@@ -5,6 +5,7 @@ import { requireAuth } from "~/lib/auth";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { parseJson } from "~/lib/validate";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 
 // POST /api/education/:offeringId/files
 //
@@ -42,9 +43,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = await parseJson(request, CreateFileSchema);
   if (body instanceof Response) return body;
 
-  // The presign route scopes every key under uploads/; reject anything that
-  // didn't come through it.
-  if (!body.s3Key.startsWith("uploads/")) {
+  if (!isUploadKeyIssuedTo(body.s3Key, auth.user.sub, `offering/${offeringId}/materials`)) {
     return Response.json({ error: "Invalid file key" }, { status: 400 });
   }
 

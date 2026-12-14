@@ -44,7 +44,7 @@ import {
 } from "~/mcp/tools/docs/upload-drive-file";
 
 const BASE_INPUT = {
-  s3Key: "uploads/test.pdf",
+  s3Key: "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_test.pdf",
   title: "Test File",
   fileName: "test.pdf",
   contentType: "application/pdf",
@@ -61,10 +61,19 @@ describe("upload_drive_file", () => {
     expect(UPLOAD_DRIVE_FILE_TOOL.requiredScope).toBe("mcp:write");
   });
 
-  it("rejects s3Key not starting with uploads/", async () => {
-    await expect(
-      runUploadDriveFile("u1", { ...BASE_INPUT, s3Key: "bad/path.pdf", scope: "Lab" }),
-    ).rejects.toMatchObject({ name: "UploadDriveFileError", status: 400 });
+  it.each([
+    ["a key outside uploads", "bad/path.pdf"],
+    ["a key that was never issued", "uploads/test.pdf"],
+    ["a key issued to someone else", "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u2_test.pdf"],
+    ["a reserved key", "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf"],
+    ["a payroll import", "uploads/payroll-imports/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-timesheet.csv"],
+    ["another feature's object", "uploads/avatars/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp"],
+    ["a project upload", "uploads/project-files/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-deck.pdf"],
+  ])("rejects %s for every scope, writing nothing", async (_label, s3Key) => {
+    for (const scope of ["Lab", "Member"] as const) {
+      await expect(runUploadDriveFile("u1", { ...BASE_INPUT, s3Key, scope })).rejects.toMatchObject({ status: 400 });
+    }
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("rejects non-integer sizeBytes", async () => {
@@ -90,7 +99,7 @@ describe("upload_drive_file", () => {
       via: "mcp",
       file: { title: "Test File", workspaceType: "Lab", workspaceId: null, folderPageId: null },
       version: {
-        s3Key: "uploads/test.pdf",
+        s3Key: "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_test.pdf",
         fileName: "test.pdf",
         contentType: "application/pdf",
         sizeBytes: 1024,

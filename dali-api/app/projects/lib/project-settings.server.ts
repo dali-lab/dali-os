@@ -9,6 +9,7 @@ import {
   parseGithubRepoUrl,
   repoUrlRule,
 } from "~/lib/github-repo-policy.server";
+import { isProjectImageValueAllowed } from "./project-image-keys";
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
 
 export type ProjectSettingsPatch = {
@@ -172,6 +173,12 @@ export async function updateProjectSettings(
     select: Object.fromEntries(keys.map((k) => [k, true])),
   });
   const before = (existing ?? {}) as Record<string, unknown>;
+  if (
+    typeof data.imageUrl === "string" &&
+    !isProjectImageValueAllowed(data.imageUrl, projectId, [before.imageUrl as string | null | undefined])
+  ) {
+    throw new BadRequestError("That image wasn't uploaded for this project. Upload it again.");
+  }
   const changed = existing ? keys.filter((k) => JSON.stringify(before[k]) !== JSON.stringify(data[k])) : keys;
   const actor = memberActor(opts.actorId);
 

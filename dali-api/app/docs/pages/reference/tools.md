@@ -4694,7 +4694,7 @@ Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope
 | `contentType` | string | Yes | MIME type. Minimum length 1. Maximum length 200. |
 | `fileName` | string | Yes | Original client filename shown on download. Minimum length 1. Maximum length 255. |
 | `folderPageId` | string | No | Optional Drive folder page id to place the file in. |
-| `s3Key` | string | Yes | S3 object key (must start with 'uploads/'). Minimum length 1. |
+| `s3Key` | string | Yes | S3 object key the upload endpoint issued to the caller for a Drive file (under 'uploads/drive-files/'). Minimum length 1. |
 | `scope` | enum | Yes | 'Lab' for lab-wide files; 'Core' for the Core drive (Core members); 'Member' for personal My Drive files. One of `"Lab"`, `"Core"`, `"Member"`. |
 | `sizeBytes` | number | Yes | File size in bytes (non-negative integer). |
 | `title` | string | Yes | Human-facing file name. Minimum length 1. Maximum length 200. |

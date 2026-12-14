@@ -1,6 +1,7 @@
 import type { Question } from "~/types";
 import { isSkillsRatingComplete } from "~/lib/skills-rating";
 import { isFormUploadKeyFor } from "~/lib/file-validation";
+import { isUploadKeyIssuedToSomeoneElse, uploadedFileName } from "~/lib/upload-keys";
 
 // Layout-only blocks carry no answer and never gate submission: `info` prose
 // blocks and `pageBreak` dividers. Every "is this a real question?" check
@@ -81,10 +82,17 @@ export function serializeFileAnswer(keys: string[], maxFiles: number): string {
 
 // A posted file key is trusted when it was uploaded to this question, or was
 // already on the stored answer (kept across an edit).
-function trustedFileKeys(q: Question, raw: unknown, stored: Record<string, unknown>) {
+function trustedFileKeys(
+  q: Question,
+  raw: unknown,
+  stored: Record<string, unknown>,
+  uploaderId?: string | null,
+) {
   const kept = new Set(parseFileAnswer(stored[q.key]));
   const keys = parseFileAnswer(raw);
-  return { keys, trusted: keys.filter((k) => kept.has(k) || isFormUploadKeyFor(k, q.key)) };
+  const uploadedHere = (k: string) =>
+    isFormUploadKeyFor(k, q.key) && (uploaderId === undefined || !isUploadKeyIssuedToSomeoneElse(k, uploaderId));
+  return { keys, trusted: keys.filter((k) => kept.has(k) || uploadedHere(k)) };
 }
 
 /** The first file question whose answer names a file that wasn't uploaded to it, or null. */
@@ -92,10 +100,11 @@ export function untrustedFileQuestion(
   questions: Question[],
   answers: Record<string, unknown>,
   stored: Record<string, unknown> = {},
+  uploaderId?: string | null,
 ): Question | null {
   for (const q of questions) {
     if (q.type !== "file") continue;
-    const { keys, trusted } = trustedFileKeys(q, answers[q.key], stored);
+    const { keys, trusted } = trustedFileKeys(q, answers[q.key], stored, uploaderId);
     if (trusted.length !== keys.length) return q;
   }
   return null;
@@ -106,17 +115,18 @@ export function dropUntrustedFiles(
   questions: Question[],
   answers: Record<string, unknown>,
   stored: Record<string, unknown> = {},
+  uploaderId?: string | null,
 ): void {
   for (const q of questions) {
     if (q.type !== "file" || answers[q.key] == null) continue;
-    const { keys, trusted } = trustedFileKeys(q, answers[q.key], stored);
+    const { keys, trusted } = trustedFileKeys(q, answers[q.key], stored, uploaderId);
     if (trusted.length !== keys.length) answers[q.key] = serializeFileAnswer(trusted, maxFilesFor(q));
   }
 }
 
 export function fileAnswerName(key: string): string {
   const last = key.split("/").pop() ?? key;
-  return last.replace(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i, "") || last;
+  return uploadedFileName(last) || last;
 }
 
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;

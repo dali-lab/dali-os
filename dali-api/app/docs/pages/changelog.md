@@ -29,6 +29,10 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - Limited folders now apply to every Drive and sharing tool. `manage_page` (move, pin), `move_drive_item`, `manage_drive_trash`, `purge_drive_item`, `create_page`, `share_page`, `share_file` and `get_sharing` refuse a caller the limited folder does not let in, whatever their role on the project or course. Moving an item into or out of a limited folder needs the right to manage its sharing. `list_document_sharing` leaves out pages and files the caller cannot open.
 - `get_application` and `list_applications` on a Lab members cycle show a Core member or domain lead only the domains they review. Admins still see every domain.
 - Tools open to domain leads (`list_domains`, `list_applications`, `get_application`, `get_hiring_cycle`, `list_hiring_cycles`, `get_delibs_session`) count a lead assignment only for the current term, or for the term before it while that domain has no lead for the current term.
+- `upload_drive_file` only takes a storage key that was issued to the caller for a Drive file. Any other key is refused.
+- `submit_assignment` only takes files the caller uploaded for that assignment, or files already on their submission.
+- `update_project` only takes an `imageUrl` storage key that was uploaded for that project. Links and cover patterns work as before.
+- `GET /api/v1/public/media` only serves member photos, project images and images in story bodies.
 - `list_resources_pages`, `get_resources_page`, `list_my_booking_links`, `list_alumni_roster`, `list_outreach_alumni`, `manage_alumni_initiative` and `manage_outreach_alum` no longer depend on a feature flag.
 
 ## November 2026

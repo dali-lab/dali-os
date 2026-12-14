@@ -145,7 +145,7 @@ describe("getCertificateTemplate", () => {
 describe("createCertificateTemplate", () => {
   const valid = {
     name: "  Main  ",
-    s3Key: "uploads/bg.png",
+    s3Key: "uploads/certificate-templates/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_U-002dAda_bg.png",
     fileName: "bg.png",
     contentType: "image/png",
     sizeBytes: 1234,
@@ -157,6 +157,9 @@ describe("createCertificateTemplate", () => {
   it.each([
     [{ name: "   " }, "Name is required"],
     [{ s3Key: "other/bg.png" }, "Invalid background image"],
+    [{ s3Key: "uploads/bg.png" }, "Invalid background image"],
+    [{ s3Key: "uploads/certificate-templates/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_someone_bg.png" }, "Invalid background image"],
+    [{ s3Key: "uploads/avatars/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp" }, "Invalid background image"],
     [{ bgWidth: 0 }, "Background dimensions are required"],
     [{ bgHeight: -5 }, "Background dimensions are required"],
     [{ bgWidth: NaN }, "Background dimensions are required"],
@@ -197,7 +200,7 @@ describe("createCertificateTemplate", () => {
     });
     expect(mockPrisma.projectFileVersion.create.mock.calls[0][0].data).toEqual({
       fileId: "file-1",
-      s3Key: "uploads/bg.png",
+      s3Key: "uploads/certificate-templates/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_U-002dAda_bg.png",
       fileName: "bg.png",
       contentType: "image/png",
       sizeBytes: 1234,

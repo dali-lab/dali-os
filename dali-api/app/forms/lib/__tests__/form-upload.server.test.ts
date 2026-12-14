@@ -18,7 +18,11 @@ const access = fillAccessByPage as ReturnType<typeof vi.fn>;
 const uploadPost = getUploadPost as ReturnType<typeof vi.fn>;
 const s3Configured = isS3Configured as ReturnType<typeof vi.fn>;
 
-const KEY = "applications/shots/0b6f8a52-1c1e-4d38-9a51-2f3c6d7e8f90-a.png";
+const CLIENT_UUID = "0b6f8a52-1c1e-4d38-9a51-2f3c6d7e8f90";
+const KEY = `applications/shots/${CLIENT_UUID}-a.png`;
+const MINTED = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const minted = (question: string, rest: string) =>
+  expect.stringMatching(new RegExp(`^uploads/applications/${question}/${MINTED}${rest.replace(/\./g, "\\.")}$`));
 
 function form(over: Record<string, unknown> = {}) {
   return {
@@ -57,31 +61,48 @@ beforeEach(() => {
 
 describe("presignFormUpload", () => {
   it("presigns an anonymous upload on a form open to anyone with the link", async () => {
-    expect(await presign()).toEqual({
-      url: "https://bucket/",
-      fields: { a: "b" },
-      key: `uploads/${KEY}`,
-    });
+    const result = await presign();
+    expect(result).toEqual({ url: "https://bucket/", fields: { a: "b" }, key: minted("shots", "-a.png") });
     expect(db.form.findUnique.mock.calls[0][0].where).toEqual({ publicToken: "tok" });
     expect(access).toHaveBeenCalledWith("f1", null, undefined);
-    expect(uploadPost).toHaveBeenCalledWith(`uploads/${KEY}`, "image/png", {
+    expect(uploadPost).toHaveBeenCalledWith((result as { key: string }).key, "image/png", {
       maxBytes: FORM_UPLOAD_CAP.maxBytes,
       expiresIn: FORM_UPLOAD_CAP.expiresIn,
     });
   });
 
-  it("presigns for a signed-in filler without re-checking link access", async () => {
-    expect(await presign({ userId: "u1" })).toMatchObject({ key: `uploads/${KEY}` });
-    expect(access).not.toHaveBeenCalled();
+  it("builds the key itself, so the client's key can't name an existing file", async () => {
+    const first = (await presign()) as { key: string };
+    const second = (await presign()) as { key: string };
+    expect(first.key).not.toContain(CLIENT_UUID);
+    expect(first.key).not.toBe(second.key);
+  });
+
+  it("tags a signed-in filler's key with their id", async () => {
+    expect(await presign({ userId: "u1" })).toMatchObject({ key: minted("shots", "-u_u1_a.png") });
+  });
+
+  it("checks fill access for a signed-in filler too", async () => {
+    await presign({ userId: "u1" });
+    expect(access).toHaveBeenCalledWith("f1", "u1", undefined);
+    access.mockResolvedValue("denied");
+    expect(await presign({ userId: "u1" })).toEqual({ error: "You don't have access to this form.", status: 403 });
+    expect(uploadPost).toHaveBeenCalledTimes(1);
   });
 
   it("asks an anonymous visitor to sign in when the form needs it", async () => {
     access.mockResolvedValue("login");
     expect(await presign()).toEqual({ error: "Sign in to upload files to this form.", status: 401 });
-    access.mockResolvedValue("denied");
-    expect(await presign()).toMatchObject({ status: 401 });
     expect(uploadPost).not.toHaveBeenCalled();
   });
+
+  it.each(["applications/shots/${filename}", "uploads/applications/shots/${filename}", "applications/shots/a{1}.png"])(
+    "refuses the template key %j",
+    async (key) => {
+      expect(await presign({ key })).toMatchObject({ status: 400 });
+      expect(uploadPost).not.toHaveBeenCalled();
+    },
+  );
 
   it("404s for an unknown or unpublished form", async () => {
     db.form.findUnique.mockResolvedValue(null);
@@ -110,7 +131,7 @@ describe("presignFormUpload", () => {
 
   it("takes a file question from an older version", async () => {
     const key = "applications/old/abc-notes.pdf";
-    expect(await presign({ key, contentType: "application/pdf" })).toMatchObject({ key: `uploads/${key}` });
+    expect(await presign({ key, contentType: "application/pdf" })).toMatchObject({ key: minted("old", "-abc-notes.pdf") });
   });
 
   it("enforces the question's accepted types, not the client's", async () => {

@@ -290,4 +290,36 @@ describe("updateProjectSettings events", () => {
     expect(tx.project.update).toHaveBeenCalled();
     expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "project.updated" }));
   });
+
+  describe("cover image", () => {
+    const mine = "uploads/project-images/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1.webp";
+
+    it.each([mine, "uploads/project-images/p1/thumbs/x.webp", "pattern:poster?c=plum", "https://example.com/a.png", ""])(
+      "saves %j",
+      async (imageUrl) => {
+        await save({ imageUrl });
+        expect(prisma.project.update).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each([
+      "uploads/project-images/p2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp",
+      "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf",
+      "uploads/payroll-imports/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-timesheet.csv",
+      "uploads/avatars/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp",
+      "uploads/project-files/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-deck.pdf",
+      "uploads/project-images/p1/../../resumes/u2/cv.pdf",
+      "uploads/project-images/p1/a/b/c.png",
+    ])("refuses the stored key %s, which isn't this project's image", async (imageUrl) => {
+      await expect(save({ imageUrl })).rejects.toThrow("That image wasn't uploaded for this project");
+      expect(prisma.project.update).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("keeps a cover the project already has, wherever it lives", async () => {
+      findUnique.mockResolvedValue({ imageUrl: "uploads/legacy/cover.png" });
+      await save({ imageUrl: "uploads/legacy/cover.png" });
+      expect(prisma.project.update).toHaveBeenCalledOnce();
+    });
+  });
 });

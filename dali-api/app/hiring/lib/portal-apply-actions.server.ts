@@ -71,8 +71,9 @@ async function saveAnswers(args: {
   // A selected domain has closed: the shared general answers are under
   // review and stop accepting writes, same as a reused waitlisted answer.
   generalFrozen?: boolean;
+  uploaderId: string;
 }) {
-  const { applicationId, answers, domainAnswers, startTermId, continued, generalFrozen = false } = args;
+  const { applicationId, answers, domainAnswers, startTermId, continued, generalFrozen = false, uploaderId } = args;
   const stored = await prisma.application.findUnique({
     where: { id: applicationId },
     select: {
@@ -89,16 +90,17 @@ async function saveAnswers(args: {
       ((stored?.applicationFormVersion?.questions ?? []) as unknown) as Question[],
       answers as Record<string, unknown>,
       asRecord(stored?.answers),
+      uploaderId,
     );
   }
   for (const da of domainAnswers) {
     const row = stored?.domainApplications?.find(d => d.id === da.domainApplicationId);
     if (continued.has(da.domainApplicationId)) {
       if (da.continuedInterestAnswers) {
-        dropUntrustedFiles(continued.get(da.domainApplicationId)!, da.continuedInterestAnswers, asRecord(row?.continuedInterestAnswers));
+        dropUntrustedFiles(continued.get(da.domainApplicationId)!, da.continuedInterestAnswers, asRecord(row?.continuedInterestAnswers), uploaderId);
       }
     } else if (da.answers) {
-      dropUntrustedFiles(((row?.challengeFormVersion?.questions ?? []) as unknown) as Question[], da.answers, asRecord(row?.answers));
+      dropUntrustedFiles(((row?.challengeFormVersion?.questions ?? []) as unknown) as Question[], da.answers, asRecord(row?.answers), uploaderId);
     }
   }
   await prisma.application.update({
@@ -336,7 +338,7 @@ const updateDomains: OwnedApplicationHandler = async ({ userId, request, formDat
       };
 };
 
-const saveDraft: OwnedApplicationHandler = async ({ formData, cycle, applicationId, readStartTerm }) => {
+const saveDraft: OwnedApplicationHandler = async ({ userId, formData, cycle, applicationId, readStartTerm }) => {
   const answers = JSON.parse(formData.get("answers") as string);
   const domainAnswers = JSON.parse(formData.get("domainAnswers") as string) as PostedDomainAnswers[];
   const selectedDas = await prisma.domainApplication.findMany({
@@ -351,6 +353,7 @@ const saveDraft: OwnedApplicationHandler = async ({ formData, cycle, application
     startTermId: readStartTerm(formData.get("startTermId")),
     continued: await loadContinued(applicationId),
     generalFrozen,
+    uploaderId: userId,
   });
 
   return { saved: true };
@@ -501,7 +504,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     });
   }
   for (const set of answerSets) {
-    const badFile = untrustedFileQuestion(set.questions, set.answers, set.stored);
+    const badFile = untrustedFileQuestion(set.questions, set.answers, set.stored, userId);
     if (badFile) return { error: `"${badFile.data.label}": a file didn't upload. Add it again.` };
     const formatErrors = validateAnswerFormats(set.questions, set.answers);
     if (formatErrors.length > 0) return { error: formatErrors[0].message };
@@ -532,7 +535,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   }
 
   // Save final answers
-  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen });
+  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
 
   // Persist final domain selection state
   const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);

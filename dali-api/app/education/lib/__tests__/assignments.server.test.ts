@@ -362,7 +362,7 @@ describe("submitAssignment", () => {
   });
 
   it("File: stores the files with no text", async () => {
-    const files = [{ key: "k1", name: "a.pdf" }];
+    const files = [{ key: "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_a.pdf", name: "a.pdf" }];
     setup({ submissionType: "File" });
     await submitAssignment({ ...base, files });
     expect(lastUpsert().create).toMatchObject({ textContent: null, files, link: null });
@@ -372,10 +372,36 @@ describe("submitAssignment", () => {
     setup({ submissionType: "Mixed" });
     await submitAssignment({ ...base, textContent: "note" });
     expect(lastUpsert().update).toMatchObject({ textContent: "note", files: [] });
-    const files = [{ key: "k", name: "n" }];
+    const files = [{ key: "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_n.pdf", name: "n" }];
     setup({ submissionType: "Mixed" });
     await submitAssignment({ ...base, files });
     expect(lastUpsert().update).toMatchObject({ textContent: null, files });
+  });
+
+  it("takes only files uploaded by the student for this assignment, or already on the submission", async () => {
+    const mine = "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_essay.pdf";
+    const kept = "uploads/education/submissions/a1/old-essay.pdf";
+    for (const key of [
+      "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d2_essay.pdf",
+      "uploads/education/submissions/a2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_essay.pdf",
+      "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-essay.pdf",
+      "uploads/resumes/st-2/cv.pdf",
+      "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_notes.pdf",
+    ]) {
+      setup({ submissionType: "File" });
+      db.educationSubmission.findUnique.mockResolvedValueOnce({ files: [{ key: kept, name: "old" }] });
+      expect(await submitAssignment({ ...base, files: [{ key, name: "n" }] })).toEqual({
+        error: "A file didn't upload. Add it again.",
+        status: 400,
+      });
+    }
+    expect(db.educationSubmission.upsert).not.toHaveBeenCalled();
+
+    setup({ submissionType: "File" });
+    db.educationSubmission.findUnique.mockResolvedValueOnce({ files: [{ key: kept, name: "old" }] });
+    const files = [{ key: mine, name: "essay.pdf" }, { key: kept, name: "old" }];
+    expect(await submitAssignment({ ...base, files })).toEqual({ ok: true });
+    expect(lastUpsert().create).toMatchObject({ files });
   });
 
   it("Link: stores the trimmed link", async () => {

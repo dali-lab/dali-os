@@ -11,6 +11,8 @@
 // Values that are already absolute URLs (legacy pasted links) pass through
 // untouched — there is nothing to proxy.
 
+import { hasUnsafeKeyChars } from "~/lib/upload-keys";
+
 const MEDIA_PATH = "/api/media";
 
 export function publicMediaUrl(value: string | null | undefined): string | null {
@@ -19,10 +21,13 @@ export function publicMediaUrl(value: string | null | undefined): string | null 
   return `${MEDIA_PATH}?key=${encodeURIComponent(value)}`;
 }
 
-// Guards the media route. Only objects the app itself uploaded are readable —
-// without this, the secret would be a key to arbitrary bucket paths.
+// What public responses link to: member photos, project covers and showcase
+// media, and images in published story bodies.
+const PUBLIC_MEDIA_PREFIXES = ["uploads/avatars/", "uploads/project-images/", "uploads/doc-images/"];
+
 export function isServableMediaKey(key: string): boolean {
-  return key.startsWith("uploads/") && !key.includes("..");
+  if (hasUnsafeKeyChars(key) || key.split("/").some((s) => s === "" || s === "." || s === "..")) return false;
+  return PUBLIC_MEDIA_PREFIXES.some((p) => key.startsWith(p));
 }
 
 // Document bodies store uploads as the session-authed `/api/upload/raw?key=…`

@@ -254,11 +254,19 @@ describe("single-field intents", () => {
   });
 
   it("update-image still takes an uploaded key and clears back to none", async () => {
-    await run({ intent: "update-image", imageUrl: "uploads/a.webp" }, false);
-    expect(updateData()).toEqual({ imageUrl: "uploads/a.webp" });
+    const cover = "uploads/project-images/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1.webp";
+    await run({ intent: "update-image", imageUrl: cover }, false);
+    expect(updateData()).toEqual({ imageUrl: cover });
     prisma.project.update.mockClear();
     await run({ intent: "update-image", imageUrl: "" }, true);
     expect(updateData()).toEqual({ imageUrl: null });
+  });
+
+  it("update-image reports a key that isn't this project's image instead of saving it", async () => {
+    expect(await run({ intent: "update-image", imageUrl: "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf" }, true)).toEqual({
+      error: "That image wasn't uploaded for this project. Upload it again.",
+    });
+    expect(prisma.project.update).not.toHaveBeenCalled();
   });
 
   it("status rejects values outside the list and saves valid ones for Core", async () => {
