@@ -5,7 +5,6 @@ const m = vi.hoisted(() => ({
   isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
   deckAccess: vi.fn(),
-  liveEnabled: vi.fn(),
   readDeckModel: vi.fn(),
   token: vi.fn(),
 }));
@@ -13,7 +12,6 @@ const m = vi.hoisted(() => ({
 vi.mock("~/lib/auth", () => ({ requireAuth: m.requireAuth, isLabMemberSession: m.isLabMemberSession, redirectPartnerToPortal: m.redirectPartnerToPortal }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: m.deckAccess, readDeckModel: m.readDeckModel }));
-vi.mock("~/lib/slide-live.server", () => ({ slidesLiveEnabled: m.liveEnabled }));
 vi.mock("~/collab/read-deck.server", () => ({
   toRenderDeck: (read: { slides: unknown[] }) => ({ themeId: "dali-dark", slides: read.slides }),
   notesBySlide: () => ({ a: "speaker notes" }),
@@ -31,7 +29,6 @@ beforeEach(() => {
   m.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   m.isLabMemberSession.mockResolvedValue(true);
   m.redirectPartnerToPortal.mockResolvedValue(null);
-  m.liveEnabled.mockResolvedValue(true);
   m.deckAccess.mockResolvedValue({ ok: true, canEdit: true, page: { id: "p1", title: "Deck" } });
   m.readDeckModel.mockResolvedValue({ slides: [{ id: "a" }] });
   m.token.mockResolvedValue("tok");
@@ -44,12 +41,6 @@ const loaders: Array<[string, Loader]> = [
 ];
 
 describe.each(loaders)("%s route access", (_name, loader) => {
-  it("is a 404 when slides-live is off for the person", async () => {
-    m.liveEnabled.mockResolvedValue(false);
-    await expect(run(loader)).rejects.toMatchObject({ status: 404 });
-    expect(m.deckAccess).not.toHaveBeenCalled();
-  });
-
   it("is a 404 for a deck the person can't see", async () => {
     m.deckAccess.mockResolvedValue({ ok: false, status: 404, error: "no" });
     await expect(run(loader)).rejects.toMatchObject({ status: 404 });

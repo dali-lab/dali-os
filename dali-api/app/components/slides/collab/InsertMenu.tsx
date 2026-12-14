@@ -2,7 +2,6 @@ import { ArrowRight, BarChart3, Circle, Braces, Code2, Image as ImageIcon, LineC
 import { Fragment, type ReactNode } from "react";
 import { Button } from "~/components/ui/Button";
 import { Menu } from "~/components/ui/floating";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import type { ChartType } from "~/components/slides/deck/content";
 import { SHAPE_KINDS, SHAPE_LABELS, type ShapeKind } from "~/components/slides/deck/model";
 
@@ -59,8 +58,7 @@ export const INSERT_GROUPS: Entry[][] = [
 const POLL_ENTRY: Entry = { label: "Poll", icon: <Vote className={ICON} aria-hidden />, item: { type: "poll" } };
 
 export function InsertMenu({ armed, onInsert }: { armed: boolean; onInsert: (item: InsertItem) => void }) {
-  const live = useFeatureFlag("slides-live");
-  const groups = live ? INSERT_GROUPS.map((g, i) => (i === 2 ? [...g, POLL_ENTRY] : g)) : INSERT_GROUPS;
+  const groups = INSERT_GROUPS.map((g, i) => (i === 2 ? [...g, POLL_ENTRY] : g));
   return (
     <Menu
       ariaLabel="Insert"

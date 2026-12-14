@@ -105,18 +105,4 @@ describe("slides-collab", () => {
     expect(FEATURE_FLAGS.some((f) => (f.key as string) === "slides-collab")).toBe(false);
     expect(isFeatureFlagKey("slides-collab")).toBe(false);
   });
-
-  it("leaves drive-slides and slides-live in place", () => {
-    expect(FEATURE_FLAGS.some((f) => f.key === "drive-slides")).toBe(true);
-    expect(FEATURE_FLAGS.some((f) => f.key === "slides-live")).toBe(true);
-  });
-});
-
-describe("slides-live", () => {
-  it("is registered and ships off", () => {
-    const flag = FEATURE_FLAGS.find((f) => f.key === "slides-live") as FeatureFlagDef | undefined;
-    expect(flag).toBeDefined();
-    expect(flag!.defaultEnabled).toBeUndefined();
-    expect(flag!.defaultEveryone).toBeUndefined();
-  });
 });

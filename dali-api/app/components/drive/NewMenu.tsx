@@ -3,7 +3,6 @@ import { useState, useRef } from "react";
 import type { ReactNode } from "react";
 import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
 import { useDialog } from "~/components/ui/dialog";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { useToast } from "~/components/ui/toast";
 import { uploadEditorImage, uploadErrorMessage } from "~/components/doc/upload";
 import { stashImport } from "~/components/slides/pptx/pending-import";
@@ -90,7 +89,6 @@ export function NewMenu({
   const docBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "FreeForm") : rootBlock;
   const folderBlock = isEducation ? educationCreateBlock(scope.items, currentFolderId, "Folder") : rootBlock;
   const notebook = notebookPlacement(scope, currentFolderId);
-  const slidesEnabled = useFeatureFlag("drive-slides");
   const pptxInput = useRef<HTMLInputElement>(null);
   const [deckTemplatesOpen, setDeckTemplatesOpen] = useState(false);
   const templateProjectId = notebook.kind === "ready" && notebook.workspaceType === "Project" ? notebook.workspaceId : null;
@@ -280,25 +278,23 @@ export function NewMenu({
           New whiteboard
         </CreateLabel>
       </Menu.Item>
-      {slidesEnabled && (
-        <Menu.Sub label="New slide deck" icon={<Presentation className="w-3.5 h-3.5" />} disabled={docBlock !== null}>
-          <Menu.Item onSelect={() => void actions.createSlides()}>
-            <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
-              Blank deck
-            </CreateLabel>
-          </Menu.Item>
-          <Menu.Item onSelect={() => setDeckTemplatesOpen(true)}>
-            <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
-              From template
-            </CreateLabel>
-          </Menu.Item>
-          <Menu.Item onSelect={() => pptxInput.current?.click()}>
-            <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
-              From PowerPoint
-            </CreateLabel>
-          </Menu.Item>
-        </Menu.Sub>
-      )}
+      <Menu.Sub label="New slide deck" icon={<Presentation className="w-3.5 h-3.5" />} disabled={docBlock !== null}>
+        <Menu.Item onSelect={() => void actions.createSlides()}>
+          <CreateLabel testId={`drive-new-slides-${scope.id}`} blockedReason={docBlock}>
+            Blank deck
+          </CreateLabel>
+        </Menu.Item>
+        <Menu.Item onSelect={() => setDeckTemplatesOpen(true)}>
+          <CreateLabel testId={`drive-new-slides-template-${scope.id}`} blockedReason={docBlock}>
+            From template
+          </CreateLabel>
+        </Menu.Item>
+        <Menu.Item onSelect={() => pptxInput.current?.click()}>
+          <CreateLabel testId={`drive-new-slides-pptx-${scope.id}`} blockedReason={docBlock}>
+            From PowerPoint
+          </CreateLabel>
+        </Menu.Item>
+      </Menu.Sub>
       {notebook.kind !== "unavailable" && (
         <Menu.Item
           icon={<NotebookPen className="w-3.5 h-3.5" />}
