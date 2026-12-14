@@ -1,18 +1,10 @@
-// Retention sweep for the ledgers the notification layer grows without
-// bound: read Notification rows, TaskReminder rows, and MeetingReminderLog
-// rows past the retention window. Unread notifications are never touched —
-// only rows the recipient has seen (or reminder bookkeeping) age out.
-//
-// Deleting old ledger rows can't resurrect reminders: both reminder jobs
-// only look at a window around `now`, far inside any whole-month cutoff.
-
 import { prisma, Prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
+import { PURGE_MAX_PER_RUN, purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 
-// Strip the heavy rendered payload off Sent outbound rows this soon after
-// delivery — the lightweight metadata row lives on for the audit trail.
 const OUTBOUND_PAYLOAD_STRIP_HOURS = 24;
+
+// Reminder jobs only look at a window around `now`, so pruning old ledger rows can't resurrect a reminder.
 
 export async function runRetentionJanitor({
   now,
@@ -36,15 +28,10 @@ export async function runRetentionJanitor({
     where: { sentAt: { lt: cutoff } },
   });
 
-  // Finalized meeting transcripts age out on their own, longer-lived window
-  // (default 365 days) — unrelated to the notification/reminder cutoff above.
   const transcriptCutoff = new Date(now);
   transcriptCutoff.setDate(transcriptCutoff.getDate() - settings.meetingTranscriptDays);
   const meetingRecordings = { count: await purgeExpiredRecordings(transcriptCutoff) };
 
-  // Outbound queue: strip rendered bodies/attachments off delivered rows (keep
-  // the metadata for the Admin → Communications history), then delete terminal
-  // rows past the retention window. Dead rows are LEFT for operator attention.
   const payloadCutoff = new Date(now.getTime() - OUTBOUND_PAYLOAD_STRIP_HOURS * 3_600_000);
   const outboundStripped = await prisma.outboundMessage.updateMany({
     where: {
@@ -64,16 +51,23 @@ export async function runRetentionJanitor({
     where: { status: { in: ["Sent", "Canceled"] }, createdAt: { lt: cutoff } },
   });
 
+  const jobRunCutoff = new Date(now.getTime() - settings.jobRunDays * 86_400_000);
+  const jobRuns = await prisma.jobRun.deleteMany({ where: { startedAt: { lt: jobRunCutoff } } });
+
+  const recordingsCapped = meetingRecordings.count >= PURGE_MAX_PER_RUN;
   return {
     items:
       notifications.count +
       taskReminders.count +
       meetingLogs.count +
       meetingRecordings.count +
-      outboundDeleted.count,
+      outboundDeleted.count +
+      jobRuns.count,
     note:
       `notifications=${notifications.count} taskReminders=${taskReminders.count} ` +
       `meetingLogs=${meetingLogs.count} meetingRecordings=${meetingRecordings.count} ` +
-      `outboundStripped=${outboundStripped.count} outboundDeleted=${outboundDeleted.count}`,
+      `outboundStripped=${outboundStripped.count} outboundDeleted=${outboundDeleted.count} ` +
+      `jobRuns=${jobRuns.count}` +
+      (recordingsCapped ? "; recording purge hit its per-run limit, the rest goes next run" : ""),
   };
 }

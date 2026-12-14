@@ -1,11 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/calendar/lib/meeting-recording.server", () => ({ purgeExpiredRecordings: vi.fn().mockResolvedValue(0) }));
+vi.mock("~/calendar/lib/meeting-recording.server", () => ({
+  purgeExpiredRecordings: vi.fn().mockResolvedValue(0),
+  PURGE_MAX_PER_RUN: 2000,
+}));
 
 import { prisma } from "~/lib/db.server";
 import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
+import { jobByName } from "~/jobs/registry";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -17,6 +21,7 @@ beforeEach(() => {
   mockPrisma.notification.deleteMany.mockResolvedValue({ count: 3 });
   mockPrisma.taskReminder.deleteMany.mockResolvedValue({ count: 2 });
   mockPrisma.meetingReminderLog.deleteMany.mockResolvedValue({ count: 1 });
+  mockPrisma.jobRun.deleteMany.mockResolvedValue({ count: 0 });
   vi.mocked(purgeExpiredRecordings).mockResolvedValue(0);
 });
 
@@ -27,7 +32,7 @@ describe("retention-janitor", () => {
     const result = await runRetentionJanitor({
       now,
       lastSuccessAt: null,
-      settings: { retentionMonths: 6, meetingTranscriptDays: 365 },
+      settings: { retentionMonths: 6, meetingTranscriptDays: 365, jobRunDays: 30 },
     });
 
     // setMonth works in local wall time, so the UTC hour can shift across a
@@ -39,7 +44,7 @@ describe("retention-janitor", () => {
     });
     expect(result.items).toBe(6);
     expect(result.note).toBe(
-      "notifications=3 taskReminders=2 meetingLogs=1 meetingRecordings=0 outboundStripped=0 outboundDeleted=0",
+      "notifications=3 taskReminders=2 meetingLogs=1 meetingRecordings=0 outboundStripped=0 outboundDeleted=0 jobRuns=0",
     );
   });
 
@@ -49,7 +54,7 @@ describe("retention-janitor", () => {
     await runRetentionJanitor({
       now,
       lastSuccessAt: null,
-      settings: { retentionMonths: 3, meetingTranscriptDays: 365 },
+      settings: { retentionMonths: 3, meetingTranscriptDays: 365, jobRunDays: 30 },
     });
 
     const cutoff = new Date(now);
@@ -74,12 +79,54 @@ describe("retention-janitor", () => {
     const result = await runRetentionJanitor({
       now,
       lastSuccessAt: null,
-      settings: { retentionMonths: 6, meetingTranscriptDays: 30 },
+      settings: { retentionMonths: 6, meetingTranscriptDays: 30, jobRunDays: 30 },
     });
 
     const cutoff = new Date(now);
     cutoff.setDate(cutoff.getDate() - 30);
     expect(purgeExpiredRecordings).toHaveBeenCalledWith(cutoff);
     expect(result.note).toContain("meetingRecordings=4");
+  });
+
+  it("says so when the recording purge hit its per-run limit", async () => {
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue(2000);
+    const result = await runRetentionJanitor({
+      now: new Date("2026-07-15T12:00:00Z"),
+      lastSuccessAt: null,
+      settings: { retentionMonths: 6, meetingTranscriptDays: 30, jobRunDays: 30 },
+    });
+    expect(result.note).toMatch(/meetingRecordings=2000 .*; recording purge hit its per-run limit, the rest goes next run$/);
+  });
+
+  it("does not mention a limit when the recording purge finished", async () => {
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue(1999);
+    const result = await runRetentionJanitor({
+      now: new Date("2026-07-15T12:00:00Z"),
+      lastSuccessAt: null,
+      settings: { retentionMonths: 6, meetingTranscriptDays: 30, jobRunDays: 30 },
+    });
+    expect(result.note).not.toContain("limit");
+  });
+
+  it("prunes job run history older than its own window and counts it", async () => {
+    const now = new Date("2026-07-15T12:00:00Z");
+    mockPrisma.jobRun.deleteMany.mockResolvedValue({ count: 5 });
+
+    const result = await runRetentionJanitor({
+      now,
+      lastSuccessAt: null,
+      settings: { retentionMonths: 6, meetingTranscriptDays: 365, jobRunDays: 14 },
+    });
+
+    expect(mockPrisma.jobRun.deleteMany).toHaveBeenCalledWith({
+      where: { startedAt: { lt: new Date("2026-07-01T12:00:00Z") } },
+    });
+    expect(result.items).toBe(11);
+    expect(result.note).toContain("jobRuns=5");
+  });
+
+  it("registers a job run history setting defaulting to 30 days", () => {
+    const setting = jobByName("retention-janitor")!.settings!.find((s) => s.key === "jobRunDays");
+    expect(setting).toEqual({ key: "jobRunDays", label: "Keep job run history for", unit: "days", min: 1, max: 365, default: 30 });
   });
 });

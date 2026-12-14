@@ -5,6 +5,7 @@ import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { isRoot } from "~/drive/lib/drive-roots";
 import { purgePage } from "~/drive/lib/page-trash.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
+import { jobFailures } from "~/jobs/failures.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DRIVE_TRASH_PURGE_JOB = "drive-trash-purge";
@@ -51,26 +52,17 @@ async function writeFailures(failures: Failures) {
   });
 }
 
-/**
- * Deletes Drive items that have sat in the trash past the retention period:
- * files first, then pages from the leaves up, so a folder goes once everything
- * inside it has. Forms and Drive roots are never touched, and a folder that
- * still holds a form or a live item stays. Each tick handles at most
- * `batchSize` items; the next tick carries on, and a repeat run finds nothing
- * new to do. An item that fails is skipped for a week, so one stuck item at the
- * front of the queue cannot starve the rest.
- */
 export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
   const cutoff = new Date(ctx.now.getTime() - ctx.settings.days * DAY_MS);
   let budget = ctx.settings.batchSize;
   let purged = 0;
-  let failed = 0;
+  const errors = jobFailures(DRIVE_TRASH_PURGE_JOB);
   const failures = await readFailures(ctx.now);
   const before = JSON.stringify(failures);
   const skip = Object.keys(failures);
-  const markFailed = (id: string) => {
+  const markFailed = (id: string, label: string, err: unknown) => {
     failures[id] = ctx.now.toISOString();
-    failed += 1;
+    errors.record(label, err);
   };
 
   const files = await prisma.projectFile.findMany({
@@ -80,13 +72,15 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
     select: { id: true },
   });
   for (const file of files) {
+    let storageDeleted: Promise<boolean>;
     try {
-      await purgeFile({ fileId: file.id, actorId: null });
-      purged += 1;
+      ({ storageDeleted } = await purgeFile({ fileId: file.id, actorId: null }));
     } catch (err) {
-      markFailed(file.id);
-      console.error("drive-trash-purge: file", file.id, err);
+      markFailed(file.id, `file ${file.id}`, err);
+      continue;
     }
+    if (await storageDeleted) purged += 1;
+    else errors.record(`file ${file.id} stored objects`, new Error("could not delete from storage"));
   }
   budget -= files.length;
 
@@ -120,8 +114,7 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
         await purgePage({ pageId: page.id, actorId: null });
         purged += 1;
       } catch (err) {
-        markFailed(page.id);
-        console.error("drive-trash-purge: page", page.id, err);
+        markFailed(page.id, `page ${page.id}`, err);
       }
     }
     budget -= leaves.length;
@@ -129,5 +122,9 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
 
   if (JSON.stringify(failures) !== before) await writeFailures(failures);
 
-  return { items: purged, ...(failed > 0 ? { note: `${failed} could not be deleted` } : {}) };
+  return {
+    items: purged,
+    ...errors.result(),
+    ...(errors.count > 0 ? { note: `${errors.count} could not be deleted` } : {}),
+  };
 }

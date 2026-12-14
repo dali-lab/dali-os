@@ -5,6 +5,7 @@ export const ARCHIVABLE_STATUSES = ["Done", "Cancelled"] as const;
 
 const ARCHIVE_BATCH = 200;
 const ARCHIVE_MAX_BATCHES = 50;
+export const ARCHIVE_TASKS_MAX = ARCHIVE_BATCH * ARCHIVE_MAX_BATCHES;
 
 export async function archiveTasks(opts: {
   where: Prisma.TaskWhereInput;

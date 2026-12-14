@@ -1,32 +1,21 @@
-// Auto-archive job: sweeps tasks that have sat in a terminal status
-// (Done / Cancelled) past the configured threshold and stamps
-// Task.archivedAt so they drop off the project board (the loader filters
-// archivedAt: null). Rows are preserved, not deleted.
-//
-// Idempotent by construction: the `archivedAt: null` guard means a re-run
-// (e.g. after a crashed lease) never re-archives an already-archived task,
-// and a single bounded updateMany keeps per-tick work well under the lease.
-//
-// The project board's Archive button uses `archiveTerminalTasks` (no idle
-// threshold) so managers clear Done/Cancelled off the board immediately;
-// the weekly job keeps the age-gated sweep via `archiveIdleTasks`.
-
 import { prisma } from "~/lib/db.server";
 import { jobByName, resolveJobSettings } from "~/jobs/registry";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { SYSTEM } from "~/lib/events/emit.server";
-import { ARCHIVABLE_STATUSES, archiveTasks } from "~/projects/lib/task-archive.server";
+import { ARCHIVABLE_STATUSES, ARCHIVE_TASKS_MAX, archiveTasks } from "~/projects/lib/task-archive.server";
 
 const DEFAULT_ARCHIVE_AFTER_DAYS = 7;
 
-const FALLBACK_PAGE = 500;
-const FALLBACK_MAX_PAGES = 20;
+const SCAN_PAGE = 500;
+const SCAN_MAX_PAGES = 20;
+
+export type ArchiveSweep = { archived: number; capped: boolean };
 
 export async function archiveIdleTasks(opts: {
   now: Date;
   archiveAfterDays: number;
   projectId?: string;
-}): Promise<number> {
+}): Promise<ArchiveSweep> {
   const cutoff = new Date(opts.now.getTime() - opts.archiveAfterDays * 24 * 60 * 60 * 1000);
   const scope = {
     ...(opts.projectId ? { projectId: opts.projectId } : {}),
@@ -39,11 +28,10 @@ export async function archiveIdleTasks(opts: {
     actor: SYSTEM,
   });
 
-  // Cancelled tasks and Done rows without completedAt: age from the latest
-  // terminal status change, else updatedAt.
+  const doneCapped = count >= ARCHIVE_TASKS_MAX;
   let archived = count;
   let cursor: string | undefined;
-  for (let page = 0; page < FALLBACK_MAX_PAGES; page++) {
+  for (let page = 0; page < SCAN_MAX_PAGES; page++) {
     const candidates = await prisma.task.findMany({
       where: {
         archivedAt: null,
@@ -52,10 +40,10 @@ export async function archiveIdleTasks(opts: {
       },
       select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
-      take: FALLBACK_PAGE,
+      take: SCAN_PAGE,
       ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
-    if (candidates.length === 0) break;
+    if (candidates.length === 0) return { archived, capped: doneCapped };
     cursor = candidates[candidates.length - 1]!.id;
 
     const changes = await prisma.taskStatusChange.groupBy({
@@ -70,14 +58,12 @@ export async function archiveIdleTasks(opts: {
     if (ids.length > 0) {
       archived += await archiveTasks({ where: { id: { in: ids } }, now: opts.now, actor: SYSTEM });
     }
-    if (candidates.length < FALLBACK_PAGE) break;
+    if (candidates.length < SCAN_PAGE) return { archived, capped: doneCapped };
   }
-
-  return archived;
+  return { archived, capped: true };
 }
 
 export const OUTREACH_ARCHIVE_GRACE_DAYS = 14;
-const OUTREACH_ARCHIVE_PAGE = 500;
 
 export function initiativeEndsAt(epic: {
   endsAt: Date | null;
@@ -87,39 +73,46 @@ export function initiativeEndsAt(epic: {
   return epic?.endsAt ?? epic?.communityEvent?.endsAt ?? epic?.scheduledMeeting?.selectedAt ?? null;
 }
 
-export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<number> {
+export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<ArchiveSweep> {
   const cutoff = now.getTime() - OUTREACH_ARCHIVE_GRACE_DAYS * 24 * 60 * 60 * 1000;
-  const candidates = await prisma.task.findMany({
-    where: {
-      archivedAt: null,
-      status: { in: [...ARCHIVABLE_STATUSES] },
-      project: { kind: "AlumniOutreach" },
-      epicId: { not: null },
-    },
-    select: {
-      id: true,
-      epic: {
-        select: {
-          endsAt: true,
-          communityEvent: { select: { endsAt: true } },
-          scheduledMeeting: { select: { selectedAt: true } },
+  let archived = 0;
+  let cursor: string | undefined;
+  for (let page = 0; page < SCAN_MAX_PAGES; page++) {
+    const candidates = await prisma.task.findMany({
+      where: {
+        archivedAt: null,
+        status: { in: [...ARCHIVABLE_STATUSES] },
+        project: { kind: "AlumniOutreach" },
+        epicId: { not: null },
+      },
+      select: {
+        id: true,
+        epic: {
+          select: {
+            endsAt: true,
+            communityEvent: { select: { endsAt: true } },
+            scheduledMeeting: { select: { selectedAt: true } },
+          },
         },
       },
-    },
-    orderBy: { id: "asc" },
-    take: OUTREACH_ARCHIVE_PAGE,
-  });
-  const ids = candidates
-    .filter((c) => {
-      const end = initiativeEndsAt(c.epic);
-      return end !== null && end.getTime() < cutoff;
-    })
-    .map((c) => c.id);
-  if (ids.length === 0) return 0;
-  return archiveTasks({ where: { id: { in: ids } }, now, actor: SYSTEM });
+      orderBy: { id: "asc" },
+      take: SCAN_PAGE,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    if (candidates.length === 0) return { archived, capped: false };
+    cursor = candidates[candidates.length - 1]!.id;
+    const ids = candidates
+      .filter((c) => {
+        const end = initiativeEndsAt(c.epic);
+        return end !== null && end.getTime() < cutoff;
+      })
+      .map((c) => c.id);
+    if (ids.length > 0) archived += await archiveTasks({ where: { id: { in: ids } }, now, actor: SYSTEM });
+    if (candidates.length < SCAN_PAGE) return { archived, capped: false };
+  }
+  return { archived, capped: true };
 }
 
-/** Resolve the operator-editable threshold (Admin → Jobs), falling back to default. */
 export async function resolveArchiveAfterDays(): Promise<number> {
   const def = jobByName("task-auto-archive");
   if (!def) return DEFAULT_ARCHIVE_AFTER_DAYS;
@@ -136,14 +129,12 @@ export async function runTaskAutoArchive({
   settings,
 }: JobContext): Promise<JobResult> {
   const days = settings.archiveAfterDays ?? DEFAULT_ARCHIVE_AFTER_DAYS;
-  const count =
-    (await archiveIdleTasks({ now, archiveAfterDays: days })) + (await archiveOutreachAfterInitiativeEnd(now));
+  const idle = await archiveIdleTasks({ now, archiveAfterDays: days });
+  const outreach = await archiveOutreachAfterInitiativeEnd(now);
+  const count = idle.archived + outreach.archived;
 
-  return {
-    items: count,
-    note:
-      count > 0
-        ? `Archived ${count} Done/Cancelled task(s) idle >${days}d`
-        : undefined,
-  };
+  const parts: string[] = [];
+  if (count > 0) parts.push(`Archived ${count} Done/Cancelled task(s) idle >${days}d`);
+  if (idle.capped || outreach.capped) parts.push("hit the per-run limit, the rest goes next run");
+  return { items: count, note: parts.length > 0 ? parts.join("; ") : undefined };
 }

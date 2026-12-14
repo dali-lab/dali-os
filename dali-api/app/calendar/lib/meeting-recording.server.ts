@@ -567,6 +567,7 @@ export async function deleteRecordings(
 }
 
 const PURGE_BATCHES_PER_RUN = 20;
+export const PURGE_MAX_PER_RUN = PURGE_BATCHES_PER_RUN * MAX_EMIT_MANY;
 
 export async function purgeExpiredRecordings(finalizedBefore: Date): Promise<number> {
   let purged = 0;

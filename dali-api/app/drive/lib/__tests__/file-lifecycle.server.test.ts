@@ -288,11 +288,23 @@ describe("purgeFile", () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce([]);
       vi.mocked(deleteObjects).mockRejectedValueOnce(new Error("s3 down"));
-      await expect(purgeFile({ fileId: "f1", actorId: "u1" })).resolves.toBeUndefined();
-      await new Promise((r) => setTimeout(r, 0));
+      const out = await purgeFile({ fileId: "f1", actorId: "u1" });
+      await expect(out.storageDeleted).resolves.toBe(false);
       expect(emit).toHaveBeenCalled();
-      expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", "s3 down");
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", ["uploads/a"], "s3 down");
       log.mockRestore();
+    });
+
+    it("reports the stored objects as deleted once storage confirms it", async () => {
+      db.projectFileVersion.findMany.mockResolvedValueOnce(versions("uploads/a")).mockResolvedValueOnce([]);
+      vi.mocked(deleteObjects).mockResolvedValueOnce(undefined);
+      const out = await purgeFile({ fileId: "f1", actorId: "u1" });
+      await expect(out.storageDeleted).resolves.toBe(true);
+    });
+
+    it("reports storage as done when there was nothing to delete", async () => {
+      const out = await purgeFile({ fileId: "f1", actorId: "u1" });
+      await expect(out.storageDeleted).resolves.toBe(true);
     });
   });
 });

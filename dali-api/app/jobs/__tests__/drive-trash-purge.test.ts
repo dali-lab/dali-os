@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   db.page.findMany.mockResolvedValue([]);
   db.projectFile.findMany.mockResolvedValue([]);
+  vi.mocked(purgeFile).mockResolvedValue({ storageDeleted: Promise.resolve(true) });
 });
 
 describe("drive-trash-purge", () => {
@@ -103,7 +104,7 @@ describe("drive-trash-purge", () => {
   it("does nothing the second time when nothing is left", async () => {
     db.projectFile.findMany.mockResolvedValueOnce([{ id: "f1" }]);
     expect((await runDriveTrashPurge(ctx())).items).toBe(1);
-    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 0 });
+    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 0, failed: 0, errors: [] });
     expect(purgeFile).toHaveBeenCalledTimes(1);
   });
 
@@ -111,7 +112,34 @@ describe("drive-trash-purge", () => {
     db.projectFile.findMany.mockResolvedValueOnce([{ id: "bad" }, { id: "good" }]);
     vi.mocked(purgeFile).mockRejectedValueOnce(new Error("constraint"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 1, note: "1 could not be deleted" });
+    expect(await runDriveTrashPurge(ctx())).toEqual({
+      items: 1,
+      failed: 1,
+      errors: ["file bad: constraint"],
+      note: "1 could not be deleted",
+    });
+  });
+
+  it("counts a page that cannot be deleted as failed", async () => {
+    db.page.findMany.mockResolvedValueOnce([{ id: "p1", folderType: null }]);
+    vi.mocked(purgePage).mockRejectedValueOnce(new Error("locked"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await runDriveTrashPurge(ctx());
+    expect(out).toMatchObject({ items: 0, failed: 1, errors: ["page p1: locked"] });
+  });
+
+  it("counts a file whose stored objects could not be deleted as failed, without tracking it for retry", async () => {
+    db.projectFile.findMany.mockResolvedValueOnce([{ id: "f1" }, { id: "f2" }]);
+    vi.mocked(purgeFile).mockResolvedValueOnce({ storageDeleted: Promise.resolve(false) });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await runDriveTrashPurge(ctx());
+    expect(out).toMatchObject({
+      items: 1,
+      failed: 1,
+      errors: ["file f1 stored objects: could not delete from storage"],
+      note: "1 could not be deleted",
+    });
+    expect(prisma.scheduledJob.updateMany).not.toHaveBeenCalled();
   });
 });
 
