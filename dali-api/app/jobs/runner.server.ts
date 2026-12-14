@@ -12,19 +12,22 @@
 // those DBs are wiped/restored on every deploy anyway.
 
 import { prisma } from "~/lib/db.server";
+import type { JobRunStatus, JobRunTrigger } from "~/generated/prisma/client";
+import { describeError } from "~/lib/job-failures.server";
 import { onEventDispatchKick, onWebhookDeliveryKick } from "~/lib/events/bus.server";
 import {
   JOBS,
   jobByName,
   resolveJobSettings,
   type JobDefinition,
+  type JobResult,
 } from "~/jobs/registry";
 
 const TICK_MS = 60_000;
 // Handler budget: a claim older than this is considered crashed and up for
 // grabs. Generous vs. the per-tick work caps (~200 items).
 const LEASE_MS = 5 * 60_000;
-const MAX_ERROR_LEN = 1_000;
+const MAX_TEXT_LEN = 1_000;
 
 const EVENTS_DISPATCH_JOB = "events-dispatch";
 const WEBHOOK_DELIVER_JOB = "webhook-deliver";
@@ -136,11 +139,11 @@ export async function tick(now: Date = new Date()): Promise<string[]> {
         nextRunAt: { lte: now },
         OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
       },
-      data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
+      data: { lockedUntil: new Date(now.getTime() + LEASE_MS), lastStartedAt: now },
     });
     if (claimed.count === 0) continue; // another machine won the race
 
-    await executeTracked(def, row, now, false);
+    await executeTracked(def, row, now, "Schedule");
     ran.push(row.name);
   }
   return ran;
@@ -175,14 +178,15 @@ export async function runJob(
       ...(opts.force ? {} : opts.kick ? { enabled: true } : { enabled: true, nextRunAt: { lte: now } }),
       OR: [{ lockedUntil: null }, { lockedUntil: { lt: now } }],
     },
-    data: { lockedUntil: new Date(now.getTime() + LEASE_MS) },
+    data: { lockedUntil: new Date(now.getTime() + LEASE_MS), lastStartedAt: now },
   });
   if (claimed.count === 0) {
     if (opts.kick && runningLocally.has(name)) dirty.add(name);
     return { ran: false, error: "Job is currently running or not due" };
   }
 
-  const error = await executeTracked(def, row, now, Boolean(opts.kick));
+  const trigger: JobRunTrigger = opts.force ? "Manual" : opts.kick ? "Kick" : "Schedule";
+  const error = await executeTracked(def, row, now, trigger);
   return error ? { ran: true, error } : { ran: true };
 }
 
@@ -190,11 +194,11 @@ async function executeTracked(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
-  kick: boolean,
+  trigger: JobRunTrigger,
 ): Promise<string | null> {
   runningLocally.add(def.name);
   try {
-    return await executeClaimed(def, row, now, kick);
+    return await executeClaimed(def, row, now, trigger);
   } finally {
     runningLocally.delete(def.name);
     if (dirty.delete(def.name)) {
@@ -209,71 +213,124 @@ type ClaimedRow = {
   intervalMinutes: number;
   settings: unknown;
   lastSuccessAt: Date | null;
+  lastRunAt?: Date | null;
+  lastStatus?: JobRunStatus | null;
+  lastError?: string | null;
 };
 
-// Runs a claimed job and writes back its bookkeeping. Cadence and settings
-// come from the ROW (operator-editable), not the registry defaults.
-// nextRunAt advances on error too — a persistently failing job retries at
-// its normal cadence, not in a hot loop. Returns the error message, if any.
+type Outcome = {
+  status: JobRunStatus;
+  items: number;
+  failed: number;
+  note: string | null;
+  error: string | null;
+};
+
+function outcomeOf(result: JobResult | undefined | null): Outcome {
+  const items = result?.items ?? 0;
+  const failed = result?.failed ?? 0;
+  const note = result?.note ? clip(result.note) : null;
+  if (failed <= 0) return { status: "Success", items, failed: 0, note, error: null };
+  const samples = (result?.errors ?? []).filter(Boolean);
+  const error = clip(`${failed} failed${samples.length > 0 ? `: ${samples.join("; ")}` : ""}`);
+  return { status: items > 0 ? "Warning" : "Error", items, failed, note, error };
+}
+
+// Clean kicks, kicks that repeat the last failure, and quiet scheduled runs leave
+// no history row, so busy event jobs and the 1-minute jobs don't flood JobRun.
+function shouldRecordRun(outcome: Outcome, trigger: JobRunTrigger, row: ClaimedRow): boolean {
+  if (trigger === "Manual") return true;
+  if (trigger === "Kick") {
+    if (outcome.status === "Success") return false;
+    return outcome.status !== row.lastStatus || outcome.error !== (row.lastError ?? null);
+  }
+  return outcome.status !== "Success" || outcome.items > 0;
+}
+
+// Cadence and settings come from the ROW, not the registry defaults. nextRunAt
+// advances on error too, so a failing job retries at its normal cadence. Only
+// a clean Success advances lastSuccessAt. A kick never moves nextRunAt (or a
+// steady stream of kicks would starve tick-only work) and a clean kick never
+// overwrites a tick's Warning or Error.
 async function executeClaimed(
   def: JobDefinition,
   row: ClaimedRow,
   now: Date,
-  kick: boolean,
+  trigger: JobRunTrigger,
 ): Promise<string | null> {
   const started = Date.now();
-  const nextRunAt = new Date(now.getTime() + row.intervalMinutes * 60_000);
+  const kick = trigger === "Kick";
+  const nextRunAt = kick ? undefined : new Date(now.getTime() + row.intervalMinutes * 60_000);
+  let outcome: Outcome;
   try {
     const result = await def.handler({
       now,
       lastSuccessAt: row.lastSuccessAt,
+      lastRunAt: row.lastRunAt ?? null,
       settings: resolveJobSettings(def, row.settings),
       ...(kick ? { kick: true } : {}),
     });
-    const lastDurationMs = Date.now() - started;
-    console.log(
-      `[jobs] ${def.name} ok items=${result.items ?? 0} dur=${lastDurationMs}ms` +
-        (result.note ? ` note=${result.note}` : ""),
+    outcome = outcomeOf(result);
+  } catch (err) {
+    console.error(`[jobs] ${def.name} failed after ${Date.now() - started}ms:`, err);
+    outcome = { status: "Error", items: 0, failed: 0, note: null, error: clip(describeError(err)) };
+  }
+
+  const durationMs = Date.now() - started;
+  const finishedAt = new Date(now.getTime() + durationMs);
+  if (outcome.status !== "Error" || outcome.failed > 0) {
+    const log = outcome.status === "Success" ? console.log : console.warn;
+    log(
+      `[jobs] ${def.name} ${outcome.status.toLowerCase()} items=${outcome.items} failed=${outcome.failed} dur=${durationMs}ms` +
+        (outcome.note ? ` note=${outcome.note}` : "") +
+        (outcome.error ? ` error=${outcome.error}` : ""),
     );
-    await prisma.scheduledJob.update({
+  }
+
+  const keepPriorStatus =
+    kick && outcome.status === "Success" && (row.lastStatus === "Error" || row.lastStatus === "Warning");
+  await prisma.scheduledJob
+    .update({
       where: { name: def.name },
       data: {
         lastRunAt: now,
-        lastSuccessAt: now,
-        lastStatus: "Success",
-        lastError: null,
-        lastDurationMs,
-        nextRunAt,
+        lastDurationMs: durationMs,
         lockedUntil: null,
+        ...(nextRunAt ? { nextRunAt } : {}),
+        ...(outcome.status === "Success" && !keepPriorStatus ? { lastSuccessAt: now } : {}),
+        ...(keepPriorStatus
+          ? {}
+          : {
+              lastStatus: outcome.status,
+              lastError: outcome.error,
+              lastItems: outcome.items,
+              lastFailed: outcome.failed,
+              lastNote: outcome.note,
+            }),
+        ...(shouldRecordRun(outcome, trigger, row)
+          ? {
+              runs: {
+                create: {
+                  trigger,
+                  status: outcome.status,
+                  startedAt: now,
+                  finishedAt,
+                  durationMs,
+                  items: outcome.items,
+                  failed: outcome.failed,
+                  note: outcome.note,
+                  error: outcome.error,
+                },
+              },
+            }
+          : {}),
       },
-    });
-    return null;
-  } catch (err) {
-    const lastDurationMs = Date.now() - started;
-    const message = errorMessage(err);
-    console.error(`[jobs] ${def.name} failed after ${lastDurationMs}ms:`, err);
-    await prisma.scheduledJob
-      .update({
-        where: { name: def.name },
-        data: {
-          lastRunAt: now,
-          lastStatus: "Error",
-          lastError: message.slice(0, MAX_ERROR_LEN),
-          lastDurationMs,
-          nextRunAt,
-          lockedUntil: null,
-        },
-      })
-      .catch((writeErr) =>
-        console.error(`[jobs] ${def.name} bookkeeping write failed:`, writeErr),
-      );
-    return message;
-  }
+    })
+    .catch((writeErr) => console.error(`[jobs] ${def.name} bookkeeping write failed:`, writeErr));
+
+  return outcome.status === "Success" ? null : outcome.error;
 }
 
-function errorMessage(err: unknown): string {
-  if (!(err instanceof Error)) return String(err);
-  if (err.message) return err.message;
-  const { status, request } = err as { status?: number; request?: { method?: string; url?: string } };
-  return [err.name, status, request?.method, request?.url].filter(Boolean).join(" ");
+function clip(text: string): string {
+  return text.slice(0, MAX_TEXT_LEN);
 }

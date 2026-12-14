@@ -31,7 +31,15 @@ let unansweredCount: number;
 let chatCount: number;
 
 function post(overrides: Record<string, unknown> = {}) {
-  return { id: "p1", authorId: "u1", role: "Engineer", companyName: "Acme", ...overrides };
+  return {
+    id: "p1",
+    authorId: "u1",
+    role: "Engineer",
+    companyName: "Acme",
+    createdAt: new Date("2026-09-01T00:00:00Z"),
+    confirmedOpenAt: null,
+    ...overrides,
+  };
 }
 
 beforeEach(() => {
@@ -88,7 +96,7 @@ describe("runOpportunitiesFreshness", () => {
     expect(arg.message.vars.itemDetail).toBe(
       "Engineer at Acme. Let people know if it's still open, or it closes in 7 days.",
     );
-    expect(arg.message.dedupKey).toBe(`opportunities-still-open:p1:${NOW.toISOString()}`);
+    expect(arg.message.dedupKey).toBe("opportunities-still-open:p1:2026-09-01T00:00:00.000Z");
     expect(res.items).toBe(1);
     expect(res.note).toContain("asked 1");
   });
@@ -145,7 +153,7 @@ describe("runOpportunitiesFreshness", () => {
         data: { linkCheckedAt: NOW },
       });
     }
-    expect(res.note).toContain("dead links 1");
+    expect(res.note).toContain("dead links 1, unknown 1");
   });
 
   it("checks at most 20 links per tick, least recently checked first", async () => {
@@ -169,7 +177,7 @@ describe("runOpportunitiesFreshness", () => {
       reason: "expired",
     });
     expect(res.items).toBe(2);
-    expect(res.note).toBe("asked 0, closed 0, dead links 0, chat asks 2");
+    expect(res.note).toBe("asked 0, closed 0, dead links 0, unknown 0, chat asks 2");
   });
 
   it("makes no changes on a second run once everything is handled", async () => {
@@ -181,5 +189,41 @@ describe("runOpportunitiesFreshness", () => {
     const res = await runOpportunitiesFreshness(ctx);
     expect(mockNotify).not.toHaveBeenCalled();
     expect(res.items).toBe(0);
+  });
+
+  it("keys the ask on when the post was last confirmed open, so a retry in the same cycle does not ask twice", async () => {
+    askCandidates = [post({ confirmedOpenAt: new Date("2026-10-01T00:00:00Z") })];
+    await runOpportunitiesFreshness(ctx);
+    expect(mockNotify.mock.calls[0][0].message.dedupKey).toBe("opportunities-still-open:p1:2026-10-01T00:00:00.000Z");
+  });
+
+  it("undoes the ask and counts a failure when the notification fails, so the post is not closed unasked", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    askCandidates = [post({ id: "p1" }), post({ id: "p2" })];
+    mockNotify.mockRejectedValueOnce(new Error("notify down"));
+    const res = await runOpportunitiesFreshness(ctx);
+    expect(db.opportunityPost.updateMany).toHaveBeenCalledWith({
+      where: { id: "p1", stillOpenAskedAt: NOW },
+      data: { stillOpenAskedAt: null },
+    });
+    expect(db.opportunityPost.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "p2", stillOpenAskedAt: NOW } }),
+    );
+    expect(res.failed).toBe(1);
+    expect(res.errors).toEqual(["post p1: notify down"]);
+    expect(res.note).toContain("asked 1");
+  });
+
+  it("counts a failed undo as a second failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    askCandidates = [post()];
+    mockNotify.mockRejectedValueOnce(new Error("notify down"));
+    db.opportunityPost.updateMany.mockImplementation(async (args: { where: Record<string, unknown>; data: Record<string, unknown> }) => {
+      if (args.data.stillOpenAskedAt === null) throw new Error("db down");
+      return { count: 1 };
+    });
+    const res = await runOpportunitiesFreshness(ctx);
+    expect(res.failed).toBe(2);
+    expect(res.errors).toEqual(["post p1: notify down", "post p1 undo ask: db down"]);
   });
 });

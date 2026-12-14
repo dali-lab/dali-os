@@ -109,8 +109,7 @@ describe("runTimetableSync", () => {
     const result = await runTimetableSync(ctx());
 
     expect(mockTx).not.toHaveBeenCalled();
-    expect(result.items).toBe(0);
-    expect(result.note).toContain("1 failed");
+    expect(result).toMatchObject({ items: 0, failed: 1, errors: ["term 26F: 202609 returned no rows"] });
   });
 
   it("keeps going when one term's fetch throws", async () => {
@@ -124,8 +123,45 @@ describe("runTimetableSync", () => {
 
     const result = await runTimetableSync(ctx());
 
-    expect(result.items).toBe(1);
-    expect(result.note).toContain("1 failed");
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["term 26F: oracle down"] });
+    expect(result.note).toContain("1/2 terms synced");
+  });
+
+  it("reports every term failing as failed with nothing synced", async () => {
+    mockFetch.mockRejectedValue(new Error("oracle down"));
+    expect(await runTimetableSync(ctx())).toMatchObject({ items: 0, failed: 1 });
+  });
+
+  it("keeps a completed sync and counts the alert lookup failing on its own", async () => {
+    mockFetch.mockResolvedValue([course({ crn: "91932", periodCode: "2A" })]);
+    mockPrisma.courseOffering.findMany.mockResolvedValue([
+      { crn: "91932", periodCode: "2", building: "Engineering & CS Center", room: "008" },
+    ]);
+    mockPrisma.memberClass.findMany.mockRejectedValue(new Error("db blip"));
+
+    const result = await runTimetableSync(ctx());
+
+    expect(mockTx).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["term 26F change alerts: db blip"] });
+    expect(result.note).toContain("1/1 term synced");
+  });
+
+  it("counts one failed alert and still sends the others", async () => {
+    mockFetch.mockResolvedValue([course({ crn: "91932", periodCode: "2A" })]);
+    mockPrisma.courseOffering.findMany.mockResolvedValue([
+      { crn: "91932", periodCode: "2", building: "Engineering & CS Center", room: "008" },
+    ]);
+    mockPrisma.memberClass.findMany.mockResolvedValue([
+      { id: "mc1", userId: "u1", title: "COSC 52", offeringCrn: "91932" },
+      { id: "mc2", userId: "u2", title: "COSC 52", offeringCrn: "91932" },
+    ]);
+    mockNotify.mockRejectedValueOnce(new Error("notify down")).mockResolvedValueOnce({ inApp: 1, emailed: 0, slackDmed: 0 });
+
+    const result = await runTimetableSync(ctx());
+
+    expect(mockNotify).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["class mc1 change alert: notify down"] });
+    expect(result.note).toContain("1 change alert");
   });
 
   it("no-ops without a current term", async () => {

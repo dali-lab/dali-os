@@ -8,11 +8,11 @@ import {
   patchAllGoogleWalletObjects,
 } from "~/wallet/lib/wallet-google.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
-import { pushAllWalletPassUpdates } from "~/wallet/lib/wallet-apns.server";
+import { pushAllWalletPassUpdates, type WalletPushResult } from "~/wallet/lib/wallet-apns.server";
 
 export type WalletBroadcastResult = {
-  google: { configured: boolean; total: number; patched: number; skipped: number; failed: number };
-  apple: { configured: boolean; users: number };
+  google: { configured: boolean; total: number; patched: number; skipped: number; failed: number; errors: string[] };
+  apple: { configured: boolean; users: number } & WalletPushResult;
 };
 
 /**
@@ -28,11 +28,11 @@ export async function runWalletRestyleBroadcast(
 ): Promise<WalletBroadcastResult> {
   const google = walletGoogleConfigured()
     ? { configured: true, ...(await patchAllGoogleWalletObjects(origin, commit)) }
-    : { configured: false, total: 0, patched: 0, skipped: 0, failed: 0 };
+    : { configured: false, total: 0, patched: 0, skipped: 0, failed: 0, errors: [] };
 
   const apple = walletAppleConfigured()
     ? { configured: true, ...(await pushAllWalletPassUpdates(commit)) }
-    : { configured: false, users: 0 };
+    : { configured: false, users: 0, sent: 0, gone: 0, failures: [] };
 
   return { google, apple };
 }

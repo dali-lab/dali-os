@@ -59,8 +59,14 @@ describe("list_jobs", () => {
       enabled: false,
       nextRunAt: new Date("2026-01-01T00:00:00Z"),
       lastRunAt: new Date("2025-12-31T00:00:00Z"),
-      lastStatus: "ok",
-      lastError: null,
+      lastStatus: "Warning",
+      lastError: "1 failed: user u1: smtp down",
+      lastStartedAt: new Date("2025-12-31T00:00:00Z"),
+      lastDurationMs: 1200,
+      lastItems: 4,
+      lastFailed: 1,
+      lastNote: "4 sent",
+      lockedUntil: null,
       settings: {},
     };
     mockPrisma.scheduledJob.findMany.mockResolvedValue([dbRow]);
@@ -77,8 +83,14 @@ describe("list_jobs", () => {
           enabled: false,
           nextRunAt: "2026-01-01T00:00:00.000Z",
           lastRunAt: "2025-12-31T00:00:00.000Z",
-          lastStatus: "ok",
-          lastError: null,
+          health: "paused",
+          lastStatus: "Warning",
+          lastError: "1 failed: user u1: smtp down",
+          lastStartedAt: "2025-12-31T00:00:00.000Z",
+          lastDurationMs: 1200,
+          lastItems: 4,
+          lastFailed: 1,
+          lastNote: "4 sent",
           settings: { maxRecipients: 100 },
         },
       ],
@@ -108,12 +120,35 @@ describe("list_jobs", () => {
           enabled: true,
           nextRunAt: null,
           lastRunAt: null,
+          health: "never",
           lastStatus: null,
           lastError: null,
+          lastItems: null,
+          lastFailed: null,
+          lastNote: null,
         },
       ],
     });
 
+    (JOBS as unknown[]).splice(0);
+  });
+
+  it("reports an enabled job with partial failures as warning", async () => {
+    (JOBS as unknown[]).push({ name: "drain", description: "d", intervalMinutes: 1, settings: [], handler: vi.fn() });
+    mockPrisma.scheduledJob.findMany.mockResolvedValue([
+      {
+        name: "drain",
+        intervalMinutes: 1,
+        enabled: true,
+        nextRunAt: new Date(Date.now() + 60_000),
+        lockedUntil: null,
+        lastStatus: "Warning",
+        settings: {},
+      },
+    ]);
+    vi.mocked(resolveJobSettings).mockReturnValue({});
+    const out = await runListJobs(makeCtx());
+    expect(out.jobs[0]).toMatchObject({ health: "warning" });
     (JOBS as unknown[]).splice(0);
   });
 

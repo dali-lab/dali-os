@@ -50,7 +50,9 @@ beforeEach(() => {
   mockPrisma.meetingReminderLog = {
     create: vi.fn().mockResolvedValue({}),
     count: vi.fn().mockResolvedValue(1),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   } as never;
+  vi.spyOn(console, "error").mockImplementation(() => {});
   mockReconcile.mockResolvedValue(false);
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
   mockIsGoogleEventCancelled.mockResolvedValue(false);
@@ -86,6 +88,7 @@ describe("runMeetingRecordPrompts", () => {
           vars: { itemTitle: "Standup" },
           scheduledMeetingId: "m1",
           occurrenceStart: IN_30_SEC,
+          dedupKey: `meeting.RecordPrompt:m1:${IN_30_SEC.toISOString()}`,
         }),
       }),
     );
@@ -321,5 +324,31 @@ describe("runMeetingRecordPrompts", () => {
     mockPrisma.meetingRecording.findFirst.mockResolvedValue({ id: "rec1" });
     await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
     expect(mockIsGoogleEventCancelled).not.toHaveBeenCalled();
+  });
+
+  describe("failures", () => {
+    const run = () => runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
+
+    it("releases the claim and counts a failed send so the next run retries it", async () => {
+      mockNotify.mockRejectedValue(new Error("outbox down"));
+      const result = await run();
+      expect(result).toMatchObject({ items: 0, failed: 1 });
+      expect(result.errors).toEqual([`record prompt m1/${IN_30_SEC.toISOString()}/org: outbox down`]);
+      expect(mockPrisma.meetingReminderLog.deleteMany).toHaveBeenCalledExactlyOnceWith({
+        where: { scheduledMeetingId: "m1", occurrenceStart: IN_30_SEC, userId: "org", kind: "RecordPrompt" },
+      });
+    });
+
+    it("keeps going after a failed prompt", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting(), meeting({ id: "m2" })]);
+      mockNotify.mockRejectedValueOnce(new Error("outbox down"));
+      expect(await run()).toMatchObject({ items: 1, failed: 1 });
+    });
+
+    it("does not count a prompt that reached no channel", async () => {
+      mockNotify.mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 });
+      expect(await run()).toMatchObject({ items: 0, failed: 0 });
+      expect(mockPrisma.meetingReminderLog.deleteMany).not.toHaveBeenCalled();
+    });
   });
 });

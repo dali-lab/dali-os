@@ -90,24 +90,37 @@ describe("runApplicantEmailIndex", () => {
     expect(listMessageIds).not.toHaveBeenCalled();
   });
 
-  it("notes and skips when nobody has connected the inbox", async () => {
+  it("throws when nobody has connected the inbox, so the run shows as failed", async () => {
     db.mailAccount.findFirst.mockResolvedValue({ ...account(), connections: [] });
-    const result = await runApplicantEmailIndex({ now: NOW, lastSuccessAt: null, settings: SETTINGS });
-    expect(result.items).toBe(0);
-    expect(result.note).toContain("Nobody has connected");
+    await expect(
+      runApplicantEmailIndex({ now: NOW, lastSuccessAt: null, settings: SETTINGS }),
+    ).rejects.toThrow("Nobody has connected");
     expect(listMessageIds).not.toHaveBeenCalled();
   });
 
-  it("notes a MailboxError from the token fetch instead of throwing", async () => {
+  it("throws a MailboxError from the token fetch with the inbox address", async () => {
     db.mailAccount.findFirst.mockResolvedValue({
       ...account(),
       connections: [{ id: "conn1", userId: "u1", oauthTokens: "sealed", syncError: null }],
     });
-    vi.mocked(getMailboxToken).mockRejectedValue(new MockMailboxError("Sign-in expired. Reconnect this account."));
+    vi.mocked(getMailboxToken).mockRejectedValue(new MockMailboxError("Token refresh failed"));
 
-    const result = await runApplicantEmailIndex({ now: NOW, lastSuccessAt: null, settings: SETTINGS });
-    expect(result.items).toBe(0);
-    expect(result.note).toBe("Sign-in expired. Reconnect this account.");
+    await expect(
+      runApplicantEmailIndex({ now: NOW, lastSuccessAt: null, settings: SETTINGS }),
+    ).rejects.toThrow("applications@dali.dartmouth.edu: Token refresh failed");
+    expect(listMessageIds).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a non-mailbox error from the token fetch unchanged", async () => {
+    db.mailAccount.findFirst.mockResolvedValue({
+      ...account(),
+      connections: [{ id: "conn1", userId: "u1", oauthTokens: "sealed", syncError: null }],
+    });
+    vi.mocked(getMailboxToken).mockRejectedValue(new Error("db down"));
+
+    await expect(
+      runApplicantEmailIndex({ now: NOW, lastSuccessAt: null, settings: SETTINGS }),
+    ).rejects.toThrow(/^db down$/);
   });
 
   function connectedAccount(overrides: Partial<{ indexBackfilledAt: Date | null }> = {}) {

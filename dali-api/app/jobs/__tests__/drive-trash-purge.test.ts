@@ -1,8 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { page: { findMany: vi.fn() }, projectFile: { findMany: vi.fn() }, scheduledJob: { findUnique: vi.fn(), updateMany: vi.fn() } },
+  prisma: {
+    page: { findMany: vi.fn() },
+    projectFile: { findMany: vi.fn() },
+    projectFileVersion: { findMany: vi.fn() },
+    scheduledJob: { findUnique: vi.fn(), updateMany: vi.fn() },
+  },
 }));
+vi.mock("~/lib/s3.server", () => ({ deleteObjects: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({
   DRIVE_PAGE_KINDS: ["Folder", "FreeForm", "Structured", "Whiteboard", "Notebook", "Form", "Slides"],
 }));
@@ -12,12 +18,14 @@ vi.mock("~/drive/lib/file-lifecycle.server", () => ({ purgeFile: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { purgePage } from "~/drive/lib/page-trash.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
+import { deleteObjects } from "~/lib/s3.server";
 import { FAILURE_RETRY_DAYS, MAX_TRACKED_FAILURES, runDriveTrashPurge, trashRetentionDays } from "~/jobs/drive-trash-purge.server";
 import { jobByName } from "~/jobs/registry";
 
 const db = prisma as unknown as {
   page: { findMany: ReturnType<typeof vi.fn> };
   projectFile: { findMany: ReturnType<typeof vi.fn> };
+  projectFileVersion: { findMany: ReturnType<typeof vi.fn> };
 };
 
 const NOW = new Date("2026-12-07T12:00:00Z");
@@ -28,6 +36,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   db.page.findMany.mockResolvedValue([]);
   db.projectFile.findMany.mockResolvedValue([]);
+  db.projectFileVersion.findMany.mockResolvedValue([]);
+  vi.mocked(purgeFile).mockResolvedValue({ storageDeleted: Promise.resolve(true), objectKeys: [] });
 });
 
 describe("drive-trash-purge", () => {
@@ -103,7 +113,7 @@ describe("drive-trash-purge", () => {
   it("does nothing the second time when nothing is left", async () => {
     db.projectFile.findMany.mockResolvedValueOnce([{ id: "f1" }]);
     expect((await runDriveTrashPurge(ctx())).items).toBe(1);
-    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 0 });
+    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 0, failed: 0, errors: [] });
     expect(purgeFile).toHaveBeenCalledTimes(1);
   });
 
@@ -111,7 +121,36 @@ describe("drive-trash-purge", () => {
     db.projectFile.findMany.mockResolvedValueOnce([{ id: "bad" }, { id: "good" }]);
     vi.mocked(purgeFile).mockRejectedValueOnce(new Error("constraint"));
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runDriveTrashPurge(ctx())).toEqual({ items: 1, note: "1 could not be deleted" });
+    expect(await runDriveTrashPurge(ctx())).toEqual({
+      items: 1,
+      failed: 1,
+      errors: ["file bad: constraint"],
+      note: "1 could not be deleted",
+    });
+  });
+
+  it("counts a page that cannot be deleted as failed", async () => {
+    db.page.findMany.mockResolvedValueOnce([{ id: "p1", folderType: null }]);
+    vi.mocked(purgePage).mockRejectedValueOnce(new Error("locked"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await runDriveTrashPurge(ctx());
+    expect(out).toMatchObject({ items: 0, failed: 1, errors: ["page p1: locked"] });
+  });
+
+  it("counts a file whose stored objects could not be deleted as failed and keeps its keys for a retry", async () => {
+    db.projectFile.findMany.mockResolvedValueOnce([{ id: "f1" }, { id: "f2" }]);
+    vi.mocked(purgeFile).mockResolvedValueOnce({ storageDeleted: Promise.resolve(false), objectKeys: ["k1", "k2"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const out = await runDriveTrashPurge(ctx());
+    expect(out).toMatchObject({
+      items: 1,
+      failed: 1,
+      errors: ["file f1 stored objects: could not delete from storage, retrying next run"],
+      note: "1 could not be deleted",
+    });
+    const state = vi.mocked(prisma.scheduledJob.updateMany).mock.calls[0][0].data.state as { failed: Record<string, string> };
+    expect(state.failed).toEqual({ "object:k1": NOW.toISOString(), "object:k2": NOW.toISOString() });
+    expect(db.projectFile.findMany.mock.calls[0][0].where).not.toHaveProperty("id");
   });
 });
 
@@ -159,6 +198,31 @@ describe("drive-trash-purge failure tracking", () => {
     const failed = written().failed;
     expect(Object.keys(failed)).toHaveLength(MAX_TRACKED_FAILURES);
     expect(failed.new).toBe(NOW.toISOString());
+  });
+
+  it("deletes stored objects left by an earlier run and forgets them", async () => {
+    setState({ "object:k1": daysAgo(1), "object:k2": daysAgo(1), stuck: daysAgo(1) });
+    const out = await runDriveTrashPurge(ctx());
+    expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["k1", "k2"]);
+    expect(db.projectFile.findMany.mock.calls[0][0].where.id).toEqual({ notIn: ["stuck"] });
+    expect(written()).toEqual({ failed: { stuck: daysAgo(1) } });
+    expect(out).toMatchObject({ failed: 0 });
+  });
+
+  it("leaves a key that a file version uses again in storage", async () => {
+    setState({ "object:k1": daysAgo(1), "object:k2": daysAgo(1) });
+    db.projectFileVersion.findMany.mockResolvedValueOnce([{ s3Key: "k1" }]);
+    await runDriveTrashPurge(ctx());
+    expect(deleteObjects).toHaveBeenCalledExactlyOnceWith(["k2"]);
+    expect(written()).toEqual({ failed: {} });
+  });
+
+  it("keeps leftover keys and reports a failure when storage is still down", async () => {
+    setState({ "object:k1": daysAgo(3) });
+    vi.mocked(deleteObjects).mockRejectedValueOnce(new Error("s3 down"));
+    const out = await runDriveTrashPurge(ctx());
+    expect(written()).toEqual({ failed: { "object:k1": NOW.toISOString() } });
+    expect(out).toMatchObject({ failed: 1, errors: ["1 stored objects left from earlier purges: s3 down"] });
   });
 
   it("ignores malformed stored state", async () => {

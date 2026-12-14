@@ -374,7 +374,9 @@ export async function removeCreated(runId: string, actor: Actor): Promise<Remove
   return results;
 }
 
-export async function resumeStaleRuns(now = new Date()): Promise<number> {
+export type ResumeOutcome = { resumed: number; failures: { runId: string; error: unknown }[] };
+
+export async function resumeStaleRuns(now = new Date()): Promise<ResumeOutcome> {
   const runs = await prisma.infraSetupRun.findMany({
     where: {
       status: "running",
@@ -386,14 +388,16 @@ export async function resumeStaleRuns(now = new Date()): Promise<number> {
     orderBy: { updatedAt: "asc" },
     take: MAX_RUNS_PER_TICK,
   });
+  const outcome: ResumeOutcome = { resumed: 0, failures: [] };
   for (const r of runs) {
     try {
       await executeRun(r.id);
+      outcome.resumed++;
     } catch (err) {
-      logError("infra.setup.resume-job", err, { runId: r.id });
+      outcome.failures.push({ runId: r.id, error: err });
     }
   }
-  return runs.length;
+  return outcome;
 }
 
 export async function refreshRun(runId: string): Promise<void> {

@@ -11,7 +11,10 @@
 // Rows self-heal from this list, so a wiped dev DB or a staging restore just
 // re-seeds defaults.
 
-export type JobResult = { items?: number; note?: string };
+// items: work done. failed: work attempted that did not go through, with up to
+// a few `errors` for the admin console. failed > 0 records Warning (Error when
+// items is 0) and does not advance lastSuccessAt, so cursor jobs retry.
+export type JobResult = { items?: number; failed?: number; errors?: string[]; note?: string };
 
 // A numeric, operator-editable knob. Declaring one here is all it takes for
 // the admin panel to render an input and for the handler to receive the
@@ -31,6 +34,9 @@ export type JobContext = {
   // run or after a DB rebuild. Handlers that batch work over time (digests)
   // gate on this.
   lastSuccessAt: Date | null;
+  // The job's last run of any outcome. Gate "once a day" work on this, not on
+  // lastSuccessAt, which a partial failure holds back.
+  lastRunAt?: Date | null;
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
@@ -330,7 +336,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "retention-janitor",
     description:
-      "Deletes read notifications and stale reminder-ledger rows older than the retention window, plus finalized meeting transcripts older than their own window.",
+      "Deletes read notifications and stale reminder-ledger rows older than the retention window, finalized meeting transcripts older than their own window, and old job run history.",
     intervalMinutes: 1440,
     settings: [
       {
@@ -348,6 +354,14 @@ export const JOBS: JobDefinition[] = [
         min: 30,
         max: 1095,
         default: 365,
+      },
+      {
+        key: "jobRunDays",
+        label: "Keep job run history for",
+        unit: "days",
+        min: 1,
+        max: 365,
+        default: 30,
       },
     ],
     handler: runRetentionJanitor,
@@ -407,7 +421,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "membership-status-sync",
     description:
-      "Keeps member status (Active/Alumni) current: term-rollover Dartmouth sweep, daily re-sync of the ambiguous graduating cohort, and a DB-only recompute for time crossings.",
+      "Keeps member status (Active/Alumni) current: term-rollover Dartmouth sweep, daily re-sync of the ambiguous graduating cohort, and a DB-only recompute for time crossings. Fails in prod when DARTMOUTH_API_KEY is missing.",
     intervalMinutes: 1440,
     settings: [
       {
@@ -424,7 +438,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "slack-identity-sync",
     description:
-      "Resolves Slack user ids for members who joined the workspace after their provisioning step ran, so Hiring \u2192 Onboarding reports Slack status from live data instead of a one-shot snapshot. Only fills blanks \u2014 never clears a stored id.",
+      "Resolves Slack user ids for members who joined the workspace after their provisioning step ran, so Hiring \u2192 Onboarding reports Slack status from live data instead of a one-shot snapshot. Only fills blanks and never clears a stored id. Fails in prod when SLACK_BOT_TOKEN is missing.",
     intervalMinutes: 720,
     settings: [
       {
@@ -458,7 +472,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "gallery-embed",
     description:
-      "Embeds gallery photos in the background so search finds what is in them and each photo shows similar ones. Picks photos with no embedding, or one from an older model, oldest first. Skips when the embedding service is not configured.",
+      "Embeds gallery photos in the background so search finds what is in them and each photo shows similar ones. Picks photos with no embedding, or one from an older model, oldest first. Fails in prod when the embedding service is not configured, and skips elsewhere.",
     intervalMinutes: 2,
     settings: [
       {
@@ -560,7 +574,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "applicant-email-index",
     description:
-      "Indexes the applications@ shared inbox (headers only) and links each message to the applicant it was exchanged with, for the hiring review pages.",
+      "Indexes the applications@ shared inbox (headers only) and links each message to the applicant it was exchanged with, for the hiring review pages. Fails when the inbox's Gmail sign-in is missing or expired.",
     intervalMinutes: 10,
     enabledByDefault: false,
     settings: [
@@ -638,7 +652,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "partner-email-index",
     description:
-      "Indexes the partners@ shared inbox (headers only) and links each message to the partner contact it was exchanged with, for Partners.",
+      "Indexes the partners@ shared inbox (headers only) and links each message to the partner contact it was exchanged with, for Partners. Fails when the inbox's Gmail sign-in is missing or expired.",
     intervalMinutes: 10,
     enabledByDefault: false,
     settings: [
@@ -672,14 +686,14 @@ export const JOBS: JobDefinition[] = [
   {
     name: "partner-survey-send",
     description:
-      "Emails a partner org the post-project survey once their ProjectPartner link ends, within a 30-day lookback window, sending at most once per partnership (PartnerSurveyFormBinding must be set).",
+      "Emails a partner org the post-project survey once their ProjectPartner link ends, within a 30-day lookback window, sending at most once per partnership. Fails when no published survey form is set.",
     intervalMinutes: 1440,
     handler: runPartnerSurveySend,
   },
   {
     name: "wallet-restyle-broadcast",
     description:
-      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). Disabled on a schedule — trigger it with “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent — safe to re-run. Counts are in the run logs.",
+      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). It does not run on a schedule. Use “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent, so safe to re-run. Fails when neither wallet is configured.",
     intervalMinutes: 1440,
     enabledByDefault: false,
     handler: runWalletRestyleBroadcastJob,
@@ -756,7 +770,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "webhook-deliver",
     description:
-      "Sends queued webhook deliveries, retries failed ones on a backoff schedule, turns off webhooks that keep failing, and deletes old delivery records.",
+      "Sends queued webhook deliveries, retries failed ones on a backoff schedule, turns off webhooks that keep failing, and deletes old delivery records. Fails in prod when WEBHOOK_SECRET_KEY is missing.",
     intervalMinutes: 1,
     settings: WEBHOOK_DELIVER_SETTINGS,
     handler: runWebhookDeliver,

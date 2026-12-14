@@ -16,7 +16,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { runJob } from "~/jobs/runner.server";
-import { action } from "~/admin/routes/api.jobs.$name";
+import { action, loader } from "~/admin/routes/api.jobs.$name";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -82,5 +82,38 @@ describe("PATCH /api/jobs/:name", () => {
     mockIsCore.mockResolvedValue(false);
     res = await patch("meeting-reminders", { enabled: true });
     expect(res.status).toBe(403);
+  });
+});
+
+describe("GET /api/jobs/:name", () => {
+  function get(name: string) {
+    const request = new Request(`http://localhost/api/jobs/${name}`);
+    return loader({ request, params: { name }, context: {} } as never) as Promise<Response>;
+  }
+
+  it("returns the job's latest runs, newest first", async () => {
+    const run = { id: "r1", trigger: "Manual", status: "Warning", items: 2, failed: 1 };
+    mockPrisma.jobRun.findMany.mockResolvedValue([run]);
+    const res = await get("meeting-reminders");
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ runs: [run] });
+    expect(mockPrisma.jobRun.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { jobName: "meeting-reminders" },
+        orderBy: { startedAt: "desc" },
+        take: 20,
+      }),
+    );
+  });
+
+  it("is Core only", async () => {
+    mockIsCore.mockResolvedValue(false);
+    const res = await get("meeting-reminders");
+    expect(res.status).toBe(403);
+    expect(mockPrisma.jobRun.findMany).not.toHaveBeenCalled();
+  });
+
+  it("404s an unknown job", async () => {
+    expect((await get("nope")).status).toBe(404);
   });
 });

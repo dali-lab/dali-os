@@ -262,9 +262,26 @@ describe("runDigest", () => {
       .mockRejectedValueOnce(new Error("db blip"))
       .mockResolvedValueOnce({ id: "om-2", deduped: false });
 
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await runDigest("Daily", WED_0901_ET, AT_9);
-    expect(result.items).toBe(1);
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["user u1: db blip"] });
     expect(mockEnqueue).toHaveBeenCalledTimes(2);
+    err.mockRestore();
+  });
+
+  it("reports every failed user when no digest could be queued", async () => {
+    mockEnqueue.mockRejectedValue(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runDigest("Daily", WED_0901_ET, AT_9);
+    expect(result).toMatchObject({ items: 0, failed: 1 });
+    err.mockRestore();
+  });
+
+  it("notes members skipped for having no email address", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([{ ...ada, daliEmail: null }]);
+    const result = await runDigest("Daily", WED_0901_ET, AT_9);
+    expect(result).toEqual({ items: 0, failed: 0, errors: [], note: "1 skipped: no email address" });
+    expect(mockEnqueue).not.toHaveBeenCalled();
   });
 });
 

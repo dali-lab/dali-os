@@ -21,6 +21,7 @@ const ctx = { now: NOW, lastSuccessAt: null, settings: {} };
 const card = (over = {}) => ({
   id: "t1",
   projectId: "p1",
+  lastContactedAt: new Date("2026-11-20T09:00:00Z"),
   story: { title: "Panelist" },
   alum: { firstName: "Ada", lastName: "Lovelace" },
   assignees: [{ userId: "u1" }, { userId: "u2" }],
@@ -72,11 +73,15 @@ describe("runAlumniOutreachNudge", () => {
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith({
       eventType: "alumni.outreach_no_reply",
-      message: { vars: { itemTitle: "Ada Lovelace", contextName: "Panelist" }, link: "/core/alumni?side=task:t1" },
+      message: {
+        vars: { itemTitle: "Ada Lovelace", contextName: "Panelist" },
+        link: "/core/alumni?side=task:t1",
+        dedupKey: "alumni-outreach-nudge:t1:2026-11-20T09:00:00.000Z",
+      },
       recipients: [{ userId: "u1" }, { userId: "u2" }],
     });
     expect(mockTask.update).toHaveBeenCalledWith({ where: { id: "t1" }, data: { nudgedAt: NOW } });
-    expect(out).toEqual({ items: 1 });
+    expect(out).toEqual({ items: 1, failed: 0, errors: [] });
   });
 
   it("does nothing on a second run once the selection returns no cards", async () => {
@@ -94,7 +99,38 @@ describe("runAlumniOutreachNudge", () => {
     const out = await runAlumniOutreachNudge(ctx);
     expect(mockTask.update).toHaveBeenCalledTimes(1);
     expect(mockTask.update).toHaveBeenCalledWith({ where: { id: "b" }, data: { nudgedAt: NOW } });
-    expect(out).toEqual({ items: 1 });
+    expect(out).toEqual({ items: 1, failed: 1, errors: ["card a: boom"] });
+  });
+
+  it("reports every card failing as failed with nothing sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockTask.findMany.mockResolvedValue([card({ id: "a" }), card({ id: "b" })]);
+    vi.mocked(notify).mockRejectedValue(new Error("boom"));
+    const out = await runAlumniOutreachNudge(ctx);
+    expect(out).toMatchObject({ items: 0, failed: 2 });
+  });
+
+  it("retries with the same key when stamping nudgedAt failed, so owners are not reminded twice", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockTask.findMany.mockResolvedValue([card()]);
+    mockTask.update.mockRejectedValueOnce(new Error("write failed"));
+    const first = await runAlumniOutreachNudge(ctx);
+    expect(first).toMatchObject({ items: 0, failed: 1 });
+
+    await runAlumniOutreachNudge(ctx);
+    const keys = vi.mocked(notify).mock.calls.map((c) => c[0].message.dedupKey);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+  });
+
+  it("uses a new key once the alum is emailed again", async () => {
+    mockTask.findMany
+      .mockResolvedValueOnce([card()])
+      .mockResolvedValueOnce([card({ lastContactedAt: new Date("2026-11-25T09:00:00Z") })]);
+    await runAlumniOutreachNudge(ctx);
+    await runAlumniOutreachNudge(ctx);
+    const keys = vi.mocked(notify).mock.calls.map((c) => c[0].message.dedupKey);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 });
 

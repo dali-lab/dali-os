@@ -199,6 +199,22 @@ describe("getFlyInventory members", () => {
     expect((await getFlyInventory("tok", "trails")).memberEmails).toEqual(["ada@example.edu"]);
   });
 
+  it("logs an app whose machines or volumes can't be read and keeps it with empty lists", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("graphql")) return new Response(JSON.stringify({ data: { organization: { members: { edges: [] } } } }));
+      if (url.includes("/apps?")) return new Response(JSON.stringify({ apps: [{ name: "web", id: "web" }] }));
+      return new Response("nope", { status: 500 });
+    });
+    const inv = await getFlyInventory("tok", "trails");
+    expect(inv.apps[0]).toMatchObject({ name: "web", machines: [], volumes: [] });
+    expect(error.mock.calls.map((c) => [c[0], c[1]])).toEqual([
+      ["infra fly machines read failed", "web"],
+      ["infra fly volumes read failed", "web"],
+    ]);
+    error.mockRestore();
+  });
+
   it("keeps the inventory and marks members unknown when the read fails", async () => {
     route(() => new Response("nope", { status: 500 }));
     const inv = await getFlyInventory("tok", "trails");

@@ -292,7 +292,20 @@ describe("sendCloseReminder", () => {
   const run = () =>
     sendCloseReminder({ formId: "f1", message: (f) => `closes ${f.closesAt!.toISOString()}` });
 
+  it("counts the people notify() reached, not the people targeted", async () => {
+    vi.mocked(notify).mockResolvedValueOnce({ inApp: 2, emailed: 1, slackDmed: 0 });
+    expect(await run()).toBe(2);
+    vi.mocked(notify).mockResolvedValueOnce({ inApp: 0, emailed: 0, slackDmed: 0 });
+    expect(await run()).toBe(0);
+  });
+
+  it("counts email-only recipients as notified", async () => {
+    vi.mocked(notify).mockResolvedValueOnce({ inApp: 0, emailed: 3, slackDmed: 0 });
+    expect(await run()).toBe(3);
+  });
+
   it("keys the notification to the close time, with no actor", async () => {
+    vi.mocked(notify).mockResolvedValueOnce({ inApp: 3, emailed: 0, slackDmed: 0 });
     expect(await run()).toBe(3);
     const { message, createdByUserId } = vi.mocked(notify).mock.calls[0][0];
     expect(createdByUserId).toBeNull();
@@ -400,6 +413,7 @@ describe("staffing slot forms (Term forms)", () => {
   });
 
   it("sends the close reminder from only a form id, deduped on the close time", async () => {
+    vi.mocked(notify).mockResolvedValueOnce({ inApp: 2, emailed: 2, slackDmed: 0 });
     const sent = await sendCloseReminder({ formId: "f1", message: (f) => `Closing: ${f.name}` });
     expect(sent).toBe(2);
     expect(notify).toHaveBeenCalledWith(

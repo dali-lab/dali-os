@@ -134,19 +134,25 @@ export async function listEndpoints(projectId: string): Promise<NeonEndpoint[]> 
   }));
 }
 
-// Full read sweep for one org: plan + projects + their branches + endpoints.
+function fallbackOnFailure<T>(what: string, id: string, fallback: T): (err: unknown) => T {
+  return (err) => {
+    console.error(`infra neon ${what} read failed`, id, err instanceof Error ? err.message : err);
+    return fallback;
+  };
+}
+
 export async function getNeonInventory(orgId: string): Promise<NeonInventory> {
   const [projects, plan] = await Promise.all([
     listProjects(orgId),
-    getOrganizationPlan(orgId).catch(() => null),
+    getOrganizationPlan(orgId).catch(fallbackOnFailure("plan", orgId, null)),
   ]);
   const detailed: NeonProject[] = [];
   for (const p of projects) {
     const id = p.id ?? "";
     if (!id) continue;
     const [branches, endpoints] = await Promise.all([
-      listBranches(id).catch(() => [] as NeonBranch[]),
-      listEndpoints(id).catch(() => [] as NeonEndpoint[]),
+      listBranches(id).catch(fallbackOnFailure<NeonBranch[]>("branches", id, [])),
+      listEndpoints(id).catch(fallbackOnFailure<NeonEndpoint[]>("endpoints", id, [])),
     ]);
     detailed.push({
       id,

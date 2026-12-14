@@ -9,6 +9,7 @@ import {
 } from "~/jobs/board-sprint-grid.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { moveTasksToSprint, snapToSprints } from "~/projects/lib/task-sprint.server";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const BACKFILL_BATCH = 500;
@@ -94,10 +95,9 @@ async function rolloverBoard(board: BoardGridRow, today: number, now: Date): Pro
   });
 }
 
-async function rollover(today: number, now: Date, deadline: number) {
+async function rollover(today: number, now: Date, deadline: number, failures: JobFailures) {
   let boards = 0;
   let moved = 0;
-  let failed = 0;
   let truncated = false;
   let cursor: string | undefined;
   for (;;) {
@@ -120,23 +120,27 @@ async function rollover(today: number, now: Date, deadline: number) {
         moved += count;
         if (count > 0) boards++;
       } catch (err) {
-        failed++;
-        console.error(`[jobs] project ${board.id}: sprint rollover failed`, err);
+        failures.record(`board ${board.id} rollover`, err);
       }
     }
     if (truncated || page.length < BOARD_PAGE) break;
   }
-  return { boards, moved, failed, truncated };
+  return { boards, moved, truncated };
 }
 
 export async function runTaskSprints({ now }: JobContext): Promise<JobResult> {
   const deadline = Date.now() + TIME_BUDGET_MS;
   const filled = await backfill();
-  const result = await rollover(easternToday(now), now, deadline);
+  const failures = jobFailures("task-sprints");
+  const result = await rollover(easternToday(now), now, deadline, failures);
   const parts: string[] = [];
   if (filled > 0) parts.push(`placed ${filled} task(s) in sprints`);
   if (result.moved > 0) parts.push(`rolled ${result.moved} task(s) over on ${result.boards} board(s)`);
-  if (result.failed > 0) parts.push(`${result.failed} board(s) failed, see logs`);
+  if (failures.count > 0) parts.push(`${failures.count} board(s) failed`);
   if (result.truncated) parts.push("stopped at the time budget, resumes next run");
-  return { items: filled + result.moved, note: parts.length > 0 ? parts.join("; ") : undefined };
+  return {
+    items: filled + result.moved,
+    ...failures.result(),
+    note: parts.length > 0 ? parts.join("; ") : undefined,
+  };
 }

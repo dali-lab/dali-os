@@ -10,7 +10,13 @@ vi.mock("~/lib/roles", () => ({
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { getAdminUserIdsFromEnv, getCoreAccessTermIds } from "~/lib/roles";
-import { partnerNotifyRecipients, notifyPartners, notifyPartnerContact } from "~/partners/lib/partner-notify.server";
+import {
+  partnerNotifyRecipients,
+  notifyPartners,
+  notifyPartnerContact,
+  requirePartnerNotifyRecipients,
+  notifyDelivered,
+} from "~/partners/lib/partner-notify.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -146,5 +152,34 @@ describe("notifyPartnerContact", () => {
     mockPrisma.partnerContact.findUnique.mockResolvedValue(null);
     await notifyPartnerContact({ ...base, contact: { email: "x@y.com" } });
     expect(mockNotify).not.toHaveBeenCalled();
+  });
+});
+
+describe("requirePartnerNotifyRecipients", () => {
+  it("throws when nobody would receive partner notifications", async () => {
+    await expect(requirePartnerNotifyRecipients()).rejects.toThrow("No Core members or partner leads to notify");
+  });
+
+  it("returns the roster when someone would", async () => {
+    mockEnvIds.mockReturnValue(["env1"]);
+    await expect(requirePartnerNotifyRecipients()).resolves.toEqual(["env1"]);
+  });
+});
+
+describe("notifyPartners with a precomputed roster", () => {
+  it("notifies the given users without querying the roster", async () => {
+    await notifyPartners({ eventType: "partner.stale", title: "T", recipientUserIds: ["u1", "u2"] });
+
+    expect(mockPrisma.adminMembership.findMany).not.toHaveBeenCalled();
+    expect(mockNotify).toHaveBeenCalledWith(
+      expect.objectContaining({ recipients: [{ userId: "u1" }, { userId: "u2" }] }),
+    );
+  });
+});
+
+describe("notifyDelivered", () => {
+  it("is true when any channel delivered and false when everything was deduped", () => {
+    expect(notifyDelivered({ inApp: 0, emailed: 0, slackDmed: 0 })).toBe(false);
+    expect(notifyDelivered({ inApp: 0, emailed: 0, slackDmed: 1 })).toBe(true);
   });
 });

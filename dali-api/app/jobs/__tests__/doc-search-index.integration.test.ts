@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/collab/read", () => ({ stateToBlocks: vi.fn(() => ({ blocks: [], source: "blocknote" })) }));
+vi.mock("~/collab/read", () => ({
+  stateToBlocks: vi.fn(() => ({ blocks: [], source: "blocknote", losses: [] })),
+  isDecodeFailure: (r: { source: string; losses: string[] }) => r.source === "empty" && r.losses.length > 0,
+}));
 vi.mock("~/components/doc/schema/configs", () => ({ blocksToPlainText: vi.fn(() => "body text") }));
-vi.mock("~/lib/doc-search.server", () => ({ indexPageBody: vi.fn() }));
+vi.mock("~/lib/doc-search.server", () => ({ indexPageBody: vi.fn(), markPageIndexed: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { indexPageBody } from "~/lib/doc-search.server";

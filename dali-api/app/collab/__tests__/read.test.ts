@@ -9,7 +9,7 @@ vi.mock("~/lib/db.server", () => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { readDocAsBlocks, stateToBlocks, ydocToBlocks } from "../read";
+import { isDecodeFailure, readDocAsBlocks, stateToBlocks, ydocToBlocks } from "../read";
 import { BLOCKNOTE_FRAGMENT, blocksToFragment, plainTextToBlocks } from "../blocknote-server";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
 
@@ -115,9 +115,14 @@ describe("ydocToBlocks", () => {
 
 describe("stateToBlocks", () => {
   it("swallows undecodable state", () => {
-    const { blocks, source } = stateToBlocks(new Uint8Array([1, 2, 3, 4]));
-    expect(source).toBe("empty");
-    expect(blocks).toEqual([]);
+    const result = stateToBlocks(new Uint8Array([1, 2, 3, 4]));
+    expect(result.source).toBe("empty");
+    expect(result.blocks).toEqual([]);
+    expect(isDecodeFailure(result)).toBe(true);
+  });
+
+  it("does not report an empty document as a decode failure", () => {
+    expect(isDecodeFailure(stateToBlocks(Y.encodeStateAsUpdate(new Y.Doc())))).toBe(false);
   });
 });
 

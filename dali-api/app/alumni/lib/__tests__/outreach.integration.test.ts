@@ -150,19 +150,19 @@ describe("outreach auto-archive", () => {
 
   it("archives terminal cards only after the initiative ended and 14 days passed", async () => {
     const old = await ended(20);
-    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(1);
+    expect((await archiveOutreachAfterInitiativeEnd(NOW)).archived).toBe(1);
     expect(await archived(old)).not.toBeNull();
   });
 
   it("keeps cards for an initiative that ended less than 14 days ago", async () => {
     const recent = await ended(10);
-    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(0);
+    expect((await archiveOutreachAfterInitiativeEnd(NOW)).archived).toBe(0);
     expect(await archived(recent)).toBeNull();
   });
 
   it("never archives cards of an initiative with no end date and no link", async () => {
     const open = await ended(null, "Cancelled");
-    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(0);
+    expect((await archiveOutreachAfterInitiativeEnd(NOW)).archived).toBe(0);
     expect(await archived(open)).toBeNull();
   });
 });

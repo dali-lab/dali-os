@@ -8,7 +8,7 @@ vi.mock("~/projects/lib/task-archive.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { SYSTEM } from "~/lib/events/emit.server";
-import { archiveTasks } from "~/projects/lib/task-archive.server";
+import { ARCHIVE_TASKS_MAX, archiveTasks } from "~/projects/lib/task-archive.server";
 import {
   runTaskAutoArchive,
   archiveIdleTasks,
@@ -54,13 +54,20 @@ describe("runTaskAutoArchive", () => {
     expect(result.items).toBe(0);
     expect(result.note).toBeUndefined();
   });
+
+  it("says so when a sweep hit its per-run limit", async () => {
+    vi.mocked(archiveTasks).mockResolvedValueOnce(ARCHIVE_TASKS_MAX);
+    const result = await runTaskAutoArchive({ now: NOW, lastSuccessAt: null, settings: { archiveAfterDays: 7 } });
+    expect(result.items).toBe(ARCHIVE_TASKS_MAX);
+    expect(result.note).toBe(`Archived ${ARCHIVE_TASKS_MAX} Done/Cancelled task(s) idle >7d; hit the per-run limit, the rest goes next run`);
+  });
 });
 
 describe("archiveIdleTasks", () => {
   it("scopes to a project when projectId is set", async () => {
     vi.mocked(archiveTasks).mockResolvedValueOnce(1);
-    const count = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7, projectId: "proj-1" });
-    expect(count).toBe(1);
+    const out = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7, projectId: "proj-1" });
+    expect(out).toEqual({ archived: 1, capped: false });
     expect(vi.mocked(archiveTasks).mock.calls[0]![0].where.projectId).toBe("proj-1");
     expect(mockPrisma.task.findMany.mock.calls[0][0].where.projectId).toBe("proj-1");
   });
@@ -78,9 +85,9 @@ describe("archiveIdleTasks", () => {
     ]);
     vi.mocked(archiveTasks).mockResolvedValueOnce(0).mockResolvedValueOnce(2);
 
-    const count = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
+    const out = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
 
-    expect(count).toBe(2);
+    expect(out.archived).toBe(2);
     const fallback = vi.mocked(archiveTasks).mock.calls[1]![0];
     expect(fallback.where).toEqual({ id: { in: ["old", "noChange"] } });
     expect(fallback.actor).toBe(SYSTEM);
@@ -92,12 +99,26 @@ describe("archiveIdleTasks", () => {
     expect(archiveTasks).toHaveBeenCalledTimes(1);
   });
 
-  it("pages the fallback scan with a cursor and stops when a page is short", async () => {
+  it("pages the fallback scan past the last id seen, even if it was archived, and stops when a page is short", async () => {
     const page = Array.from({ length: 500 }, (_, i) => ({ id: `t${i}`, updatedAt: NOW }));
     mockPrisma.task.findMany.mockResolvedValueOnce(page).mockResolvedValueOnce([]);
     await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
     expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(2);
-    expect(mockPrisma.task.findMany.mock.calls[1][0].cursor).toEqual({ id: "t499" });
+    expect(mockPrisma.task.findMany.mock.calls[1][0].where.id).toEqual({ gt: "t499" });
+    expect(mockPrisma.task.findMany.mock.calls[1][0]).not.toHaveProperty("cursor");
+  });
+
+  it("reports a cap when the fallback scan runs out of pages", async () => {
+    const page = Array.from({ length: 500 }, (_, i) => ({ id: `t${i}`, updatedAt: NOW }));
+    mockPrisma.task.findMany.mockResolvedValue(page);
+    const out = await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 });
+    expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(20);
+    expect(out.capped).toBe(true);
+  });
+
+  it("reports a cap when the Done sweep archived its per-run maximum", async () => {
+    vi.mocked(archiveTasks).mockResolvedValueOnce(ARCHIVE_TASKS_MAX);
+    expect(await archiveIdleTasks({ now: NOW, archiveAfterDays: 7 })).toEqual({ archived: ARCHIVE_TASKS_MAX, capped: true });
   });
 });
 
@@ -141,7 +162,7 @@ describe("archiveOutreachAfterInitiativeEnd", () => {
       { id: "open-ended", epic: { endsAt: null, communityEvent: null, scheduledMeeting: null } },
     ]);
     vi.mocked(archiveTasks).mockResolvedValue(1);
-    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(1);
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toEqual({ archived: 1, capped: false });
     expect(archiveTasks).toHaveBeenCalledWith({ where: { id: { in: ["old"] } }, now: NOW, actor: SYSTEM });
   });
 
@@ -155,8 +176,25 @@ describe("archiveOutreachAfterInitiativeEnd", () => {
   });
 
   it("writes nothing when no card qualifies", async () => {
-    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toBe(0);
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toEqual({ archived: 0, capped: false });
     expect(archiveTasks).not.toHaveBeenCalled();
+  });
+
+  it("pages past the first 500 cards so later ones are not starved", async () => {
+    const fresh = Array.from({ length: 500 }, (_, i) => ({ id: `c${String(i).padStart(3, "0")}`, epic: ended(1) }));
+    mockPrisma.task.findMany.mockResolvedValueOnce(fresh).mockResolvedValueOnce([{ id: "late", epic: ended(30) }]);
+    vi.mocked(archiveTasks).mockResolvedValue(1);
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toEqual({ archived: 1, capped: false });
+    expect(mockPrisma.task.findMany.mock.calls[1][0].where.id).toEqual({ gt: "c499" });
+    expect(mockPrisma.task.findMany.mock.calls[1][0]).not.toHaveProperty("cursor");
+    expect(archiveTasks).toHaveBeenCalledExactlyOnceWith({ where: { id: { in: ["late"] } }, now: NOW, actor: SYSTEM });
+  });
+
+  it("reports a cap when the scan runs out of pages", async () => {
+    const full = Array.from({ length: 500 }, (_, i) => ({ id: `c${i}`, epic: ended(1) }));
+    mockPrisma.task.findMany.mockResolvedValue(full);
+    expect(await archiveOutreachAfterInitiativeEnd(NOW)).toEqual({ archived: 0, capped: true });
+    expect(mockPrisma.task.findMany).toHaveBeenCalledTimes(20);
   });
 
   it("runs as part of the job and counts toward its total", async () => {

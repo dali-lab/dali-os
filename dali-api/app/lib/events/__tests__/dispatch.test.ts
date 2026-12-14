@@ -11,21 +11,27 @@ const h = vi.hoisted(() => {
     findMany: vi.fn(),
     transaction: vi.fn(),
     kick: vi.fn(),
+    readMemory: vi.fn(),
+    writeMemory: vi.fn(),
   };
 });
 
 vi.mock("~/lib/db.server", () => ({ prisma: { event: { findMany: h.findMany }, $transaction: h.transaction } }));
 vi.mock("../bus.server", () => ({ kickEventDispatch: h.kick }));
+vi.mock("~/lib/job-failure-memory.server", () => ({ readRecentFailures: h.readMemory, writeRecentFailures: h.writeMemory }));
 
 import {
   commitBatch,
   DISPATCH_BATCH,
+  EVENTS_DISPATCH_JOB,
   EVENTS_DISPATCH_SETTINGS,
+  GIVE_UP_AFTER_MS,
   prepareBatch,
   PRUNE_BATCH,
   pruneEvents,
   resetPruneClock,
   registerFanOut,
+  resetDispatchFailureMemory,
   runEventsDispatch,
 } from "../dispatch.server";
 
@@ -36,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   registerFanOut(null);
   resetPruneClock();
+  resetDispatchFailureMemory();
   h.transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(h.tx));
   h.tx.$executeRaw.mockResolvedValue(1);
   h.tx.event.findMany.mockResolvedValue([]);
@@ -43,6 +50,8 @@ beforeEach(() => {
     count: where.id.in.length,
   }));
   h.findMany.mockResolvedValue([]);
+  h.readMemory.mockResolvedValue({});
+  h.writeMemory.mockResolvedValue(undefined);
 });
 
 describe("prepareBatch", () => {
@@ -62,9 +71,23 @@ describe("prepareBatch", () => {
     registerFanOut({ prepare, commit: vi.fn() });
     h.findMany.mockResolvedValue([ev("a")]);
     const out = await prepareBatch();
-    expect(prepare).toHaveBeenCalledWith([ev("a")]);
+    expect(prepare).toHaveBeenCalledWith([ev("a")], expect.any(Function));
     expect(out.prepared).toEqual({ subs: 1 });
+    expect(out.failures).toEqual([]);
     expect(h.transaction).not.toHaveBeenCalled();
+  });
+
+  it("collects the failures the fan-out reports", async () => {
+    const err = new Error("check");
+    registerFanOut({
+      prepare: async (_events, report) => {
+        report("a", "subscription s1", err);
+        return null;
+      },
+      commit: vi.fn(),
+    });
+    h.findMany.mockResolvedValue([ev("a")]);
+    expect((await prepareBatch()).failures).toEqual([{ eventId: "a", label: "subscription s1", error: err }]);
   });
 
   it("skips the fan-out when there is nothing to prepare", async () => {
@@ -218,5 +241,120 @@ describe("runEventsDispatch", () => {
     h.findMany.mockResolvedValue(Array.from({ length: DISPATCH_BATCH }, (_, i) => ev(`e${i}`)));
     await runEventsDispatch(ctx({ settings: { retentionDays: 30 } }));
     expect(h.kick).toHaveBeenCalledOnce();
+  });
+
+  describe("when a fan-out check fails", () => {
+    const failOn = (...eventIds: string[]) =>
+      registerFanOut({
+        prepare: async (_events, report) => {
+          for (const id of eventIds) report(id, "subscription s1", new Error("visibility down"));
+          return null;
+        },
+        commit: vi.fn(),
+      });
+    const SRC = "source:subscription s1";
+    const HOUR_AGO = new Date(NOW.getTime() - GIVE_UP_AFTER_MS).toISOString();
+    const committedIds = () => h.tx.event.findMany.mock.calls[0][0].where.id.in;
+    const kickCtx = (over: Record<string, unknown> = {}) => ctx({ kick: true, ...over });
+
+    beforeEach(() => {
+      h.findMany.mockResolvedValue([ev("a"), ev("b"), ev("c")]);
+      h.tx.event.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+        where.id.in.map((id) => ({ id })),
+      );
+    });
+
+    it("dispatches the events before it, holds the rest, and counts the failure", async () => {
+      failOn("b");
+      const out = await runEventsDispatch(kickCtx());
+      expect(committedIds()).toEqual(["a"]);
+      expect(out).toMatchObject({ items: 1, failed: 1, note: "waiting on event b" });
+      expect(out.errors).toEqual(["event b subscription s1: visibility down"]);
+      expect(h.readMemory).toHaveBeenCalledWith(EVENTS_DISPATCH_JOB, NOW, 7);
+      expect(h.writeMemory).toHaveBeenCalledWith(EVENTS_DISPATCH_JOB, { b: NOW.toISOString(), [SRC]: NOW.toISOString() }, 500);
+    });
+
+    it("stamps every failing event in the batch, not just the first", async () => {
+      failOn("b", "c");
+      await runEventsDispatch(kickCtx());
+      expect(h.writeMemory.mock.calls[0][1]).toEqual({ b: NOW.toISOString(), c: NOW.toISOString(), [SRC]: NOW.toISOString() });
+    });
+
+    it("keeps the first failure time across runs", async () => {
+      failOn("b");
+      const first = new Date(NOW.getTime() - 10 * 60_000).toISOString();
+      h.readMemory.mockResolvedValue({ b: first, [SRC]: first });
+      await runEventsDispatch(kickCtx());
+      expect(h.writeMemory).not.toHaveBeenCalled();
+    });
+
+    it("commits nothing when the first event fails", async () => {
+      failOn("a");
+      const out = await runEventsDispatch(kickCtx());
+      expect(h.transaction).not.toHaveBeenCalled();
+      expect(out).toMatchObject({ items: 0, failed: 1 });
+    });
+
+    it("does not ask for another run while held, even with a full batch", async () => {
+      h.findMany.mockResolvedValue(Array.from({ length: DISPATCH_BATCH }, (_, i) => ev(`e${i}`)));
+      failOn("e5");
+      await runEventsDispatch(kickCtx());
+      expect(h.kick).not.toHaveBeenCalled();
+    });
+
+    it("dispatches the event without the failed deliveries after an hour, and forgets it", async () => {
+      failOn("b");
+      h.readMemory.mockResolvedValue({ b: HOUR_AGO, z: NOW.toISOString() });
+      const out = await runEventsDispatch(kickCtx());
+      expect(committedIds()).toEqual(["a", "b", "c"]);
+      expect(out).toMatchObject({ items: 3, failed: 1, note: undefined });
+      expect(out.errors).toEqual(["event b subscription s1, delivery dropped after an hour: visibility down"]);
+      expect(h.writeMemory).toHaveBeenCalledWith(EVENTS_DISPATCH_JOB, { z: NOW.toISOString(), [SRC]: NOW.toISOString() }, 500);
+    });
+
+    it("stops at a later failing event after giving up on an earlier one", async () => {
+      failOn("a", "c");
+      h.readMemory.mockResolvedValue({ a: HOUR_AGO });
+      const out = await runEventsDispatch(kickCtx());
+      expect(committedIds()).toEqual(["a", "b"]);
+      expect(out).toMatchObject({ items: 2, failed: 2, note: "waiting on event c" });
+      expect(h.writeMemory).toHaveBeenCalledWith(EVENTS_DISPATCH_JOB, { c: NOW.toISOString(), [SRC]: NOW.toISOString() }, 500);
+    });
+
+    it("releases every event a subscription holds once that subscription has failed for an hour", async () => {
+      failOn("a", "b", "c");
+      h.readMemory.mockResolvedValue({ [SRC]: HOUR_AGO });
+      const out = await runEventsDispatch(kickCtx());
+      expect(committedIds()).toEqual(["a", "b", "c"]);
+      expect(out).toMatchObject({ items: 3, failed: 3, note: undefined });
+      expect(h.writeMemory).not.toHaveBeenCalled();
+    });
+
+    it("still holds an event when another of its subscriptions only just started failing", async () => {
+      registerFanOut({
+        prepare: async (_events, report) => {
+          report("b", "subscription s1", new Error("down"));
+          report("b", "subscription s2", new Error("down"));
+          return null;
+        },
+        commit: vi.fn(),
+      });
+      h.readMemory.mockResolvedValue({ [SRC]: HOUR_AGO });
+      const out = await runEventsDispatch(kickCtx());
+      expect(committedIds()).toEqual(["a"]);
+      expect(out.note).toBe("waiting on event b");
+    });
+
+    it("forgets a subscription once it stops failing, then stops reading the memory", async () => {
+      registerFanOut({ prepare: vi.fn().mockResolvedValue(null), commit: vi.fn() });
+      h.readMemory.mockResolvedValue({ [SRC]: HOUR_AGO });
+      const out = await runEventsDispatch(kickCtx());
+      expect(out).toMatchObject({ items: 3, failed: 0, errors: [] });
+      expect(h.writeMemory).toHaveBeenCalledExactlyOnceWith(EVENTS_DISPATCH_JOB, {}, 500);
+
+      h.readMemory.mockClear();
+      await runEventsDispatch(kickCtx());
+      expect(h.readMemory).not.toHaveBeenCalled();
+    });
   });
 });

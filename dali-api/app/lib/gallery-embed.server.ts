@@ -25,7 +25,9 @@ export const vectorLiteral = (vector: number[]) => `[${vector.join(",")}]`;
 export const isEmbedding = (v: unknown): v is number[] =>
   Array.isArray(v) && v.length === GALLERY_EMBED_DIMS && v.every((x) => typeof x === "number" && Number.isFinite(x));
 
-async function post(url: string, body: unknown, timeoutMs: number): Promise<unknown | null> {
+type PostResult = { ok: true; json: unknown } | { ok: false; error: string };
+
+async function post(url: string, body: unknown, timeoutMs: number): Promise<PostResult> {
   try {
     const res = await fetch(url, {
       method: "POST",
@@ -33,20 +35,25 @@ async function post(url: string, body: unknown, timeoutMs: number): Promise<unkn
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch {
-    return null;
+    if (!res.ok) return { ok: false, error: `embedding service answered HTTP ${res.status}` };
+    return { ok: true, json: await res.json() };
+  } catch (err) {
+    return { ok: false, error: `embedding service unreachable: ${err instanceof Error ? err.message : String(err)}` };
   }
 }
 
-/** One vector per url, null where the service couldn't read that image; null overall when unconfigured or failing. */
-export async function embedImages(urls: string[]): Promise<{ model: string; vectors: (number[] | null)[] } | null> {
+/** One vector per url, null where the service couldn't read that image. Throws when unconfigured or the call fails. */
+export async function embedImages(urls: string[]): Promise<{ model: string; vectors: (number[] | null)[] }> {
   const url = env("GALLERY_EMBED_IMAGE_URL");
-  if (!url || !env("GALLERY_EMBED_SECRET") || urls.length === 0) return null;
-  const json = (await post(url, { urls }, IMAGE_TIMEOUT_MS)) as { model?: unknown; vectors?: unknown } | null;
-  if (!json || typeof json.model !== "string" || !Array.isArray(json.vectors) || json.vectors.length !== urls.length) {
-    return null;
+  if (!url || !env("GALLERY_EMBED_SECRET")) throw new Error("GALLERY_EMBED_IMAGE_URL or GALLERY_EMBED_SECRET is not set");
+  const res = await post(url, { urls }, IMAGE_TIMEOUT_MS);
+  if (!res.ok) throw new Error(res.error);
+  const json = res.json as { model?: unknown; vectors?: unknown } | null;
+  if (!json || typeof json.model !== "string" || !Array.isArray(json.vectors)) {
+    throw new Error("embedding service sent no model or vectors");
+  }
+  if (json.vectors.length !== urls.length) {
+    throw new Error(`embedding service sent ${json.vectors.length} vectors for ${urls.length} photos`);
   }
   return { model: json.model, vectors: json.vectors.map((v) => (isEmbedding(v) ? v : null)) };
 }
@@ -72,7 +79,8 @@ export async function embedText(
     return hit.value;
   }
   textCache.delete(key);
-  const json = (await post(url, { text: text.trim() }, timeoutMs)) as { model?: unknown; vector?: unknown } | null;
+  const res = await post(url, { text: text.trim() }, timeoutMs);
+  const json = (res.ok ? res.json : null) as { model?: unknown; vector?: unknown } | null;
   if (!json || typeof json.model !== "string" || !isEmbedding(json.vector)) return null;
   const value = { model: json.model, vector: json.vector };
   textCache.set(key, { at: now(), value });

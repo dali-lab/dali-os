@@ -344,7 +344,7 @@ describe("notifySessionReminder", () => {
 
   it("does nothing when nobody is enrolled", async () => {
     mockPrisma.educationApplication.findMany.mockResolvedValue([]);
-    await notifySessionReminder(args);
+    await expect(notifySessionReminder(args)).resolves.toEqual({ recipients: 0 });
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -362,7 +362,7 @@ describe("notifySessionReminder", () => {
       { applicant: member },
       { applicant: portal },
     ]);
-    await notifySessionReminder(args);
+    await expect(notifySessionReminder(args)).resolves.toEqual({ recipients: 2 });
 
     expect(notify).toHaveBeenCalledTimes(1);
     const n = vi.mocked(notify).mock.calls[0][0] as any;
@@ -388,10 +388,10 @@ describe("notifySessionReminder", () => {
     expect(n.message.vars.itemDetail).toBe(" · Room 101");
   });
 
-  it("does not throw when notify() fails", async () => {
+  it("rethrows when notify() fails so the sweep can retry", async () => {
     mockPrisma.educationApplication.findMany.mockResolvedValue([{ applicant: member }]);
     vi.mocked(notify).mockRejectedValue(new Error("x"));
-    await expect(notifySessionReminder(args)).resolves.toBeUndefined();
+    await expect(notifySessionReminder(args)).rejects.toThrow("x");
   });
 });
 
