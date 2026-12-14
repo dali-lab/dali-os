@@ -67,6 +67,20 @@ describe("standup-prompts", () => {
     expect(result.items).toBe(2);
   });
 
+  it("keys each post on the ET day, so an evening retry after a partial failure reuses the morning's keys", async () => {
+    const lastSuccessAt = new Date("2026-07-14T14:30:00Z");
+    await runStandupPrompts({ now: WEEKDAY_1030_ET, lastSuccessAt, settings: { sendHourEt: 10 } });
+    // Wednesday 20:30 ET is Thursday in UTC.
+    await runStandupPrompts({ now: new Date("2026-07-16T00:30:00Z"), lastSuccessAt, settings: { sendHourEt: 10 } });
+    const keys = mockEnqueue.mock.calls.map((c: any[]) => c[0].dedupKey);
+    expect(keys).toEqual([
+      "slack.standup:p1:2026-07-15",
+      "slack.standup:p2:2026-07-15",
+      "slack.standup:p1:2026-07-15",
+      "slack.standup:p2:2026-07-15",
+    ]);
+  });
+
   it("does not post before the send hour", async () => {
     const result = await runStandupPrompts({
       now: new Date("2026-07-15T13:30:00Z"), // 9:30 ET
