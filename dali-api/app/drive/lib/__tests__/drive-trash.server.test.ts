@@ -9,6 +9,8 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccessBulk: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
 vi.mock("~/lib/project-access.server", () => ({ canEditProject: vi.fn() }));
+vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
+vi.mock("~/lib/space-access.server", () => ({ isReadOnlySpace: vi.fn(), projectSpaceState: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/drive/lib/drive.server", () => ({
@@ -25,6 +27,7 @@ import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
 import { canEditProject } from "~/lib/project-access.server";
+import { projectSpaceState } from "~/lib/space-access.server";
 import { getUserRoles } from "~/lib/roles";
 import { restoreItem } from "~/drive/lib/drive-items.server";
 import { purgePageSubtree } from "~/drive/lib/page-trash.server";
@@ -48,8 +51,9 @@ const db = prisma as unknown as {
 };
 
 const AT = new Date("2026-09-30T07:20:00.000Z");
-const FULL = { canView: true, canEdit: true, canComment: true };
-const VIEW_ONLY = { canView: true, canEdit: false, canComment: false };
+const FULL = { canView: true, canEdit: true, canComment: true, limited: false };
+const VIEW_ONLY = { canView: true, canEdit: false, canComment: false, limited: false };
+const OPEN_SPACE = { archived: false, earlierOnly: false, pastReader: true };
 
 const page = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -88,6 +92,7 @@ beforeEach(() => {
   vi.mocked(canEditFile).mockResolvedValue(true);
   vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
   vi.mocked(canEditProject).mockResolvedValue(false);
+  vi.mocked(projectSpaceState).mockResolvedValue(OPEN_SPACE);
   vi.mocked(canManageFormPlacement).mockResolvedValue(true);
 });
 
@@ -118,6 +123,31 @@ describe("listTrash: what is listed", () => {
     vi.mocked(canEditProject).mockResolvedValue(true);
     expect((await list()).items.map((i) => i.id).sort()).toEqual(["a", "b"]);
     expect(canEditProject).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not list a project page in a limited folder for a project editor the folder does not name", async () => {
+    db.page.findMany.mockResolvedValueOnce([
+      page("hidden", { workspaceType: "Project", workspaceId: "pr1" }),
+      page("viewed", { workspaceType: "Project", workspaceId: "pr1" }),
+    ]);
+    accessFor({
+      hidden: { canView: false, canEdit: false, canComment: false, limited: true },
+      viewed: { ...VIEW_ONLY, limited: true },
+    });
+    vi.mocked(canEditProject).mockResolvedValue(true);
+    expect((await list()).items).toEqual([]);
+    expect(canEditProject).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["an ended project", { archived: true }],
+    ["an earlier-term member", { earlierOnly: true }],
+  ])("does not list a project page as a project editor for %s", async (_label, space) => {
+    db.page.findMany.mockResolvedValueOnce([page("p", { workspaceType: "Project", workspaceId: "pr1" })]);
+    accessFor({ p: VIEW_ONLY });
+    vi.mocked(canEditProject).mockResolvedValue(true);
+    vi.mocked(projectSpaceState).mockResolvedValue({ ...OPEN_SPACE, ...space });
+    expect((await list()).items).toEqual([]);
   });
 
   it("keeps alumni from restoring Lab pages, but not their own personal ones", async () => {

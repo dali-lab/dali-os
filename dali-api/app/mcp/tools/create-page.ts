@@ -7,6 +7,7 @@ import { replaceCollabDocContent } from "~/collab/write";
 import { pageDocName } from "~/collab/roomName";
 import { pageDepth, MAX_PAGE_DEPTH } from "~/lib/pages.server";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { runCreateLabDocument } from "./docs/lab-documents";
 
 const MAX_MARKDOWN_LENGTH = 300_000;
@@ -124,6 +125,7 @@ export async function runCreatePage(callerId: string, input: Input) {
     if (parent.kind !== "Folder") {
       throw new CreatePageError("Documents can only nest inside a folder", 400);
     }
+    if (await lockedOutByLimitedFolder(callerId, parent.id)) throw new CreatePageError("Forbidden", 403);
     const depth = await pageDepth(parent.id);
     if (depth < 0 || depth >= MAX_PAGE_DEPTH) {
       throw new CreatePageError("Folder is too deeply nested", 400);

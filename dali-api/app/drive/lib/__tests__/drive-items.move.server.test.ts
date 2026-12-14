@@ -444,6 +444,67 @@ describe("moveItem: refusals keep their precedence", () => {
   });
 });
 
+describe("moveItem: crossing a limited folder", () => {
+  const limitedHome = [ancestor("home", null, { scopeKind: "Private" })];
+  const chains = (by: Record<string, ChainRow[]>) =>
+    vi.mocked(loadAncestorChain).mockImplementation(async (id) => by[id] ?? []);
+  const NO_SHARE = { ...ALL_CAPABILITIES, share: false };
+  const refused = { ok: false, status: 403, error: "You can't move this document" };
+
+  beforeEach(() => m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "home" })));
+
+  it("needs share as well as organize to move a page out to the top of the same drive", async () => {
+    chains({ home: limitedHome });
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    expect(await move({ parentPageId: null })).toEqual(refused);
+    expect(m.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("needs share to move a page out into an ordinary folder", async () => {
+    chains({ home: limitedHome, dest: destChain() });
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    expect(await move({ parentPageId: "dest" })).toEqual(refused);
+  });
+
+  it("needs share to move a page from an ordinary folder into a limited one", async () => {
+    chains({ home: [ancestor("home", null)], dest: destChain({ scopeKind: "Private" }) });
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    expect(await move({ parentPageId: "dest" })).toEqual(refused);
+  });
+
+  it("needs share to move between two different limited folders, and from an inner one to the outer", async () => {
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    chains({ home: limitedHome, dest: destChain({ scopeKind: "Private" }) });
+    expect(await move({ parentPageId: "dest" })).toEqual(refused);
+    chains({ home: [ancestor("home", "dest", { scopeKind: "Private" }), ...destChain({ scopeKind: "Private" })], dest: destChain({ scopeKind: "Private" }) });
+    expect(await move({ parentPageId: "dest" })).toEqual(refused);
+  });
+
+  it("needs only organize to move within the same limited folder", async () => {
+    chains({ home: [ancestor("home", "dest"), ...destChain({ scopeKind: "Private" })], dest: destChain({ scopeKind: "Private" }) });
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true });
+  });
+
+  it("lets someone with share move a page out, when they may also edit the drive it lands in", async () => {
+    chains({ home: limitedHome });
+    expect(await move({ parentPageId: null })).toMatchObject({ ok: true });
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    expect(await move({ parentPageId: null })).toEqual({
+      ok: false,
+      status: 403,
+      error: "You can't move documents into that destination",
+    });
+  });
+
+  it("leaves a form to the form's own manage check", async () => {
+    chains({ home: limitedHome });
+    m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "home", kind: "Form" }));
+    expect(await move({ parentPageId: null })).toMatchObject({ ok: true });
+    expect(pageCapabilities).not.toHaveBeenCalled();
+  });
+});
+
 describe("moveItem: notebooks", () => {
   it("adds a document to a notebook parent without moving it", async () => {
     vi.mocked(loadAncestorChain).mockResolvedValue([ancestor("dest", null, { kind: "Notebook" })]);

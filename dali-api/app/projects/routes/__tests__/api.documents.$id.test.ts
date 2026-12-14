@@ -43,6 +43,10 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
   };
 });
 vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", async (orig) => ({
+  ...(await orig<typeof import("~/drive/lib/item-access.server")>()),
+  lockedOutByLimitedFolder: vi.fn(),
+}));
 vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
@@ -55,6 +59,7 @@ import { getPageAccess } from "~/lib/pageAccess.server";
 import { NotebookError } from "~/calendar/lib/notebooks.server";
 import { loadManageableNotebook } from "~/drive/lib/notebook-access.server";
 import { trashItem } from "~/drive/lib/drive-items.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
 import { action } from "../api.documents.$id";
 
@@ -94,6 +99,7 @@ beforeEach(() => {
     auth: { user: { sub: "u1" } },
   } as any);
   vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as any);
+  vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(false);
   m.page.update.mockResolvedValue({});
   m.page.count.mockResolvedValue(0);
   m.projectFile.count.mockResolvedValue(0);
@@ -147,6 +153,26 @@ describe("DELETE /api/documents/:id", () => {
     await del();
     expect(requireProjectEditAccess).toHaveBeenCalled();
     expect(trashItem).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("a project page in a limited folder that shuts the project editor out", () => {
+  beforeEach(() => {
+    m.page.findUnique.mockResolvedValue(notePage({ workspaceType: "Project", workspaceId: "proj1" }));
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(true);
+  });
+
+  it("refuses a rename and a delete, and writes nothing", async () => {
+    expect((await post({ title: "Mine now" })).status).toBe(403);
+    expect((await del()).status).toBe(403);
+    expect(lockedOutByLimitedFolder).toHaveBeenCalledWith("u1", "p1", expect.any(Request));
+    expect(m.page.update).not.toHaveBeenCalled();
+    expect(trashItem).not.toHaveBeenCalled();
+  });
+
+  it("renames as before once the folder lets them in", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(false);
+    expect((await post({ title: "Plan" })).status).toBe(200);
   });
 });
 

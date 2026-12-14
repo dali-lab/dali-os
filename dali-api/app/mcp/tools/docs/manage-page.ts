@@ -8,6 +8,7 @@ import { requireForAction } from "~/mcp/registry";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 import { setFavorite } from "~/lib/user-pages.server";
 import { moveItem } from "~/drive/lib/drive-items.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { targetFromBody } from "~/drive/lib/drive-move-target";
 import { runUpdatePage } from "~/mcp/tools/update-page";
 import type { McpCtx, McpTool } from "~/mcp/registry";
@@ -192,6 +193,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
     }
+    if (await lockedOutByLimitedFolder(callerId, page.id)) throw new ManagePageError("Forbidden", 403);
     await setPagePinned({
       pageId: input.pageId,
       pinned: !!input.pinned,

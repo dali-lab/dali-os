@@ -26,6 +26,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `read_help` lists for alumni only the help articles written for them, and returns no `docs/` pages to alumni who aren't Core or Admin.
 - `list_jobs` returns each job's `health` (including `warning` and `overdue`) and what its last run did: `lastItems`, `lastFailed`, `lastNote`, `lastStartedAt` and `lastDurationMs`. `lastStatus` can be `Warning`.
 - `update_profile` refuses a `classYear` from an alum that would make them a current member again. Core changes it for them.
+- Limited folders now apply to every Drive and sharing tool. `manage_page` (move, pin), `move_drive_item`, `manage_drive_trash`, `purge_drive_item`, `create_page`, `share_page`, `share_file` and `get_sharing` refuse a caller the limited folder does not let in, whatever their role on the project or course. Moving an item into or out of a limited folder needs the right to manage its sharing. `list_document_sharing` leaves out pages and files the caller cannot open.
 - `list_resources_pages`, `get_resources_page`, `list_my_booking_links`, `list_alumni_roster`, `list_outreach_alumni`, `manage_alumni_initiative` and `manage_outreach_alum` no longer depend on a feature flag.
 
 ## November 2026

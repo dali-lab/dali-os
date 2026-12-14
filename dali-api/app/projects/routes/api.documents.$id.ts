@@ -7,6 +7,7 @@ import { withCors, handlePreflight } from "~/lib/cors";
 import { errorResponse } from "~/lib/http-error.server";
 import { notebookErrorResponse } from "~/calendar/lib/notebooks.server";
 import { trashItem, failureResponse } from "~/drive/lib/drive-items.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import {
   PageRenameError,
   canEditPageMetadata,
@@ -59,6 +60,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     const gate = await requireProjectEditAccess(request, page.workspaceId!);
     if (!gate.ok) return gate.response;
     auth = gate.auth;
+    if (await lockedOutByLimitedFolder(auth.user.sub, pageId, request)) {
+      return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
+    }
   }
 
   if (request.method === "DELETE") {

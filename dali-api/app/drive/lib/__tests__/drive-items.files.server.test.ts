@@ -18,7 +18,7 @@ vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }))
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: vi.fn(), renameForm: vi.fn(), setFormArchived: vi.fn() }));
-vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
+vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn(), canManageFileSharing: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({
   moveFile: vi.fn(),
   restoreFile: vi.fn(),
@@ -54,7 +54,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMember } from "~/lib/roles";
-import { canEditFile } from "~/lib/fileAccess.server";
+import { canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { moveFile } from "~/drive/lib/file-lifecycle.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { uniqueTitle } from "~/drive/lib/page-names.server";
@@ -202,6 +202,45 @@ describe("moveItem: files change scope with their folder", () => {
     expect(uniqueTitle).toHaveBeenCalledWith(
       expect.objectContaining({ kind: "File", title: "report.pdf", parentPageId: "other", excludeId: "file" }),
     );
+  });
+});
+
+describe("moveItem: a file crossing a limited folder", () => {
+  const limited = [folder("home", { scopeKind: "Private" })];
+  const refused = { ok: false, status: 403, error: "You can't move this file" };
+
+  beforeEach(() => {
+    m.projectFile.findUnique.mockResolvedValue(labFile({ folderPageId: "home" }));
+    vi.mocked(canManageFileSharing).mockResolvedValue(false);
+  });
+
+  it("needs sharing rights on the file to move it out to the top of the drive or into another folder", async () => {
+    vi.mocked(loadAncestorChain).mockImplementation(async (id) => (id === "home" ? limited : [folder("other")]));
+    expect(await moveFileTo(null)).toEqual(refused);
+    expect(await moveFileTo("other")).toEqual(refused);
+    expect(moveFile).not.toHaveBeenCalled();
+  });
+
+  it("needs sharing rights on the file to move it into a limited folder", async () => {
+    m.projectFile.findUnique.mockResolvedValue(labFile());
+    vi.mocked(loadAncestorChain).mockResolvedValue(limited);
+    expect(await moveFileTo("home")).toEqual(refused);
+  });
+
+  it("does not ask for sharing rights inside the same limited folder", async () => {
+    vi.mocked(loadAncestorChain).mockImplementation(async (id) =>
+      id === "home" ? limited : [folder("inner", { parentPageId: "home" }), ...limited],
+    );
+    expect(await moveFileTo("inner")).toMatchObject({ ok: true });
+    expect(canManageFileSharing).not.toHaveBeenCalled();
+  });
+
+  it("lets someone with sharing rights move it out, when they may also edit the drive it lands in", async () => {
+    vi.mocked(canManageFileSharing).mockResolvedValue(true);
+    vi.mocked(loadAncestorChain).mockImplementation(async (id) => (id === "home" ? limited : []));
+    expect(await moveFileTo(null)).toMatchObject({ ok: true });
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    expect(await moveFileTo(null)).toEqual({ ok: false, status: 403, error: "You can't move files into that destination" });
   });
 });
 

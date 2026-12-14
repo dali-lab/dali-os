@@ -13,13 +13,16 @@
 //   - Education → Core or an assigned instructor
 // Plus one cross-workspace addition from the FullAccess tier: anyone granted
 // FullAccess on the page may re-share it (that's what FullAccess means).
+// In or on a limited folder the workspace role only counts for someone the
+// limit lets through (Core or the creator); otherwise a FullAccess share on the
+// item or a folder up to the limited one is required.
 
 import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
-import { PAGE_ACCESS_SELECT, resolvePageGeneralAccess } from "~/lib/pageAccess.server";
+import { PAGE_ACCESS_SELECT, getPageAccess, resolvePageGeneralAccess, type PageAccessResult } from "~/lib/pageAccess.server";
 import type { GeneralAccess } from "~/lib/general-access";
 import { isRoot, ROOT_PUBLIC_ERROR, ROOT_SCOPE_ERROR } from "~/drive/lib/drive-roots";
 import type {
@@ -65,7 +68,19 @@ export type ManagePageShape = {
 export async function canManageSharing(
   page: ManagePageShape,
   userId: string,
+  knownAccess?: PageAccessResult,
 ): Promise<boolean> {
+  const access =
+    knownAccess?.limited !== undefined
+      ? knownAccess
+      : await getPageAccess(userId, page.id, undefined, { withSources: true, includeArchived: true });
+  if (access.limited) {
+    const sources = access.sources ?? [];
+    if (sources.some((s) => s.principal.type !== "space" && s.principal.type !== "link" && s.permission === "FullAccess")) {
+      return true;
+    }
+    if (!sources.some((s) => s.principal.type === "space" && s.permission === "Edit")) return false;
+  }
   switch (page.workspaceType) {
     case "Lab": {
       const { labDocAccess } = await import("~/lib/lab-documents.server");

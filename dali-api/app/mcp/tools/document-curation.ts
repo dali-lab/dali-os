@@ -1,6 +1,9 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { setPageVisibility } from "~/drive/lib/page-update.server";
+import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { updateFile } from "~/drive/lib/file-lifecycle.server";
 import {
   keysetPage,
@@ -139,22 +142,21 @@ export async function runListDocumentSharing(
         skip: window.skip,
         take: window.take,
         select: {
-          id: true,
+          ...PAGE_ACCESS_SELECT,
           title: true,
           kind: true,
-          partnerVisible: true,
           publicVisible: true,
           pinnedAt: true,
-          archivedAt: true,
         },
       }),
       prisma.page.count({ where }),
     ]);
     const { rows, page } = offsetPage(fetched, window, total);
+    const access = await getPageAccessBulk(callerId, rows, undefined, { includeArchived: true });
     return {
       kind: "pages",
       page,
-      pages: rows.map((p) => ({
+      pages: rows.filter((p) => access.get(p.id)?.canView).map((p) => ({
         id: p.id,
         title: p.title,
         kind: p.kind,
@@ -184,16 +186,23 @@ export async function runListDocumentSharing(
         title: true,
         partnerVisible: true,
         archivedAt: true,
+        projectId: true,
+        workspaceType: true,
+        workspaceId: true,
+        folderPageId: true,
+        linkAccess: true,
+        linkPermission: true,
         currentVersion: { select: { fileName: true, sizeBytes: true } },
       },
     }),
     prisma.projectFile.count({ where }),
   ]);
   const { rows, page } = keysetPage(fetched, window, total);
+  const viewable = await filterViewableFiles(callerId, rows);
   return {
     kind: "files",
     page,
-    files: rows.map((f) => ({
+    files: viewable.map((f) => ({
       id: f.id,
       title: f.title,
       partnerVisible: f.partnerVisible,
@@ -219,6 +228,7 @@ export async function runSetDocumentSharing(
     throw new CurationInvalidError("Archived documents can't be shared. Restore it first");
   }
   await requireProjectEdit(callerId, page.workspaceId!);
+  if (await lockedOutByLimitedFolder(callerId, page.id)) throw new CurationForbiddenError();
 
   if (input.partnerVisible === undefined && input.publicVisible === undefined) {
     throw new CurationInvalidError("Nothing to change");

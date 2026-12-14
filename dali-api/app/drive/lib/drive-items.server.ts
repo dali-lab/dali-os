@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { pageCapabilities } from "~/drive/lib/item-access.server";
-import { canEditFile } from "~/lib/fileAccess.server";
+import { canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
@@ -150,6 +150,8 @@ async function canEditDrive(userId: string, dest: Drive, request?: Request): Pro
   if (space.archived) return false;
   return !space.earlierOnly && (await isProjectMember(userId, dest.workspaceId!));
 }
+
+const limitedScopeId = (chain: ReadonlyArray<ChainRow>) => chain.find((row) => row.scopeKind !== null)?.id ?? null;
 
 type Resolved = { ok: true; dest: Drive; chain: ChainRow[] };
 
@@ -345,6 +347,12 @@ async function movePageItem({
 
   if (!canDest) {
     return fail(403, "You can't move documents into that destination");
+  }
+  if (!isForm && limitedScopeId(sourceChain) !== limitedScopeId(parentChain)) {
+    if (!caps!.share) return fail(403, "You can't move this document");
+    if (sameWorkspace && !body.folderId && !(await canEditDrive(userId, dest, request))) {
+      return fail(403, "You can't move documents into that destination");
+    }
   }
 
   const rootRefusal = rootBoundMoveError(nearestRoot(sourceChain), nearestRoot(parentChain));
@@ -573,6 +581,12 @@ async function moveFileItem({
   }
 
   const sourceChain = file.folderPageId ? await loadAncestorChain(file.folderPageId) : [];
+  if (limitedScopeId(sourceChain) !== limitedScopeId(chain)) {
+    if (!(await canManageFileSharing(userId, file, request))) return fail(403, "You can't move this file");
+    if (sameWorkspace && !folder && !(await canEditDrive(userId, dest, request))) {
+      return fail(403, "You can't move files into that destination");
+    }
+  }
   const rootRefusal = rootBoundMoveError(nearestRoot(sourceChain), nearestRoot(chain));
   if (rootRefusal) return fail(400, rootRefusal);
 
@@ -846,6 +860,7 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
   let folderId: string | null;
   let archivedAt: Date | null;
   let isForm = false;
+  let canLeaveLimit: () => Promise<boolean> = async () => true;
   if (item.type === "file") {
     const file = await prisma.projectFile.findUnique({
       where: { id: item.id },
@@ -862,6 +877,7 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     });
     if (!file) return fail(404, "File not found");
     if (!(await canEditFile(userId, file, request))) return fail(403, "You can't restore this file");
+    canLeaveLimit = () => canManageFileSharing(userId, file, request);
     drive = fileDrive(file);
     folderId = file.folderPageId;
     archivedAt = file.archivedAt;
@@ -872,10 +888,10 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     });
     if (!page) return fail(404, "Document not found");
     isForm = page.kind === "Form";
-    const allowed = isForm
-      ? await canManageForm(userId, item.id, request)
-      : (await pageCapabilities(userId, page, request, { includeArchived: true })).edit;
+    const caps = isForm ? null : await pageCapabilities(userId, page, request, { includeArchived: true, withShare: true });
+    const allowed = caps ? caps.edit : await canManageForm(userId, item.id, request);
     if (!allowed) return fail(403, "You can't restore this document");
+    if (caps) canLeaveLimit = async () => caps.share;
     drive = driveOf(page);
     folderId = page.parentPageId;
     archivedAt = page.archivedAt;
@@ -893,6 +909,9 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     }
   }
   const rehome = folderId !== null && (chain.length === 0 || strayed || !ancestorsRestorable);
+  if (rehome && limitedScopeId(chain) !== null && !(await canLeaveLimit())) {
+    return fail(403, item.type === "file" ? "You can't restore this file" : "You can't restore this document");
+  }
   const bringBack = rehome ? [] : [...trashedAbove].reverse();
 
   for (const row of bringBack) {
