@@ -80,9 +80,11 @@ export function MembersBulkBar({
         <span className="whitespace-nowrap rounded-full bg-os-container px-2.5 py-1 text-xs font-medium text-foreground shadow-[inset_0_1px_2px_var(--color-os-shadow)]">
           {selected.length} selected
         </span>
-        <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("group")}>
-          <UsersRound className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
-        </Button>
+        {canEdit && (
+          <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("group")}>
+            <UsersRound className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Add to group</span>
+          </Button>
+        )}
         <Button variant="secondary" size="sm" className={RAISED} onClick={() => setModal("message")}>
           <Mail className="h-3.5 w-3.5" aria-hidden /> <span className="max-md:sr-only">Email</span>
         </Button>

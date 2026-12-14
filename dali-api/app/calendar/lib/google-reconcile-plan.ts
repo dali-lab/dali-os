@@ -26,6 +26,8 @@ export type PlanMeeting = {
   participantUserIds: string[];
   googleAddedUserIds: string[];
   googleOrganizerEmail: string | null;
+  organizerCalendarLinkId: string | null;
+  organizerCalendarId: string | null;
   googleSnapshot: Snapshot | null;
   googlePushPending: boolean;
   exceptions: OccurrenceException[];
@@ -50,6 +52,8 @@ export type PlanContext = {
   ownKeys?: Set<number>;
 };
 
+export type DiscoveredSplit = GoogleEventView & { source: { linkId: string; calendarId: string } };
+
 export type CopyRead = { linkId: string; master: GoogleEventView; instances: GoogleEventView[] };
 
 export type GoogleReadResult =
@@ -58,7 +62,7 @@ export type GoogleReadResult =
       organizerCopy: CopyRead | null;
       otherCopies: CopyRead[];
       organizerState: "read" | "not_found" | "unreadable";
-      splits: GoogleEventView[];
+      splits: DiscoveredSplit[];
       windowStart: Date;
       windowEnd: Date;
     }
@@ -362,7 +366,10 @@ export function planGoogleReconcile(
     seriesChanged = planSeriesChange(meeting, master, gNorm!, gDuration!, ctx, now, plan);
   }
 
-  const adopted = planSplits(meeting, read, ctx, plan);
+  const splitOrganizer =
+    meeting.googleOrganizerEmail?.toLowerCase() ??
+    (organizer && copy.linkId === meeting.organizerCalendarLinkId ? master.organizerEmail : null);
+  const adopted = planSplits(meeting, read, ctx, plan, splitOrganizer);
   if (!adopted && gNorm && gDuration !== null && master.start) planFolds(meeting, master.start, gNorm, gDuration, ctx, plan);
 
   if (!seriesChanged && !adopted) {
@@ -530,6 +537,7 @@ function planSplits(
   read: Extract<GoogleReadResult, { ok: true }>,
   ctx: PlanContext,
   plan: ReconcilePlan,
+  organizerEmail: string | null,
 ): boolean {
   if (!meeting.externalEventId || !meeting.selectedAt || !meeting.recurrenceRule) return false;
   const lineage = new Map<string, { rule: string; start: Date; durationMinutes: number }>([
@@ -542,6 +550,18 @@ function planSplits(
     const parent = parentId ? lineage.get(parentId) : undefined;
     if (!parentId || !parent) continue;
     if (split.status === "cancelled" || ctx.knownExternalIds.has(split.id)) continue;
+    if (
+      meeting.organizerCalendarLinkId === null ||
+      split.source.linkId !== meeting.organizerCalendarLinkId ||
+      split.source.calendarId !== (meeting.organizerCalendarId ?? "primary")
+    ) {
+      plan.skipped.push("split_wrong_calendar");
+      continue;
+    }
+    if (!organizerEmail || split.organizerEmail !== organizerEmail) {
+      plan.skipped.push("split_wrong_organizer");
+      continue;
+    }
     const write = adoptionFor(parentId, parent, split, meeting.title);
     if (!write) continue;
     plan.writes.push(write);

@@ -35,7 +35,13 @@ describe("members loader", () => {
     expect(args.select.domainEligibilities.where).toEqual({ domainId: { not: "domain_legacy" } });
   });
 
+  it("keeps the group list from people who cannot manage groups", async () => {
+    const data = (await loader({ request: new Request("http://x/members") } as never)) as { groups: unknown };
+    expect(data.groups).toEqual([]);
+  });
+
   it("offers only hand-made, unarchived static groups to the bulk bar", async () => {
+    vi.mocked(isCore).mockResolvedValueOnce(true);
     const data = (await loader({ request: new Request("http://x/members") } as never)) as {
       groups: unknown;
     };

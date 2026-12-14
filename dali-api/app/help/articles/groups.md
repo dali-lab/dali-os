@@ -9,7 +9,7 @@ questions: ["How do I create a group?","What is the difference between the two k
 
 Groups are named sets of members. You pick a group instead of adding people one by one, for example when inviting people to an event, sharing a document or sending an announcement.
 
-Only Core, Admin and Instructors can open the Groups page. Anyone else who goes to it lands on [People](/members).
+Only Core, Admin and Instructors can open the Groups page. Anyone else who goes to it lands on [People](/members). Core and Admin can create and change custom groups. Instructors can see groups and their rosters.
 
 ## Open the page
 
@@ -23,11 +23,13 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 
 ## Two kinds of group
 
-**Custom groups** are the ones you make. You choose who is in them and you can change them.
+**Custom groups** are the ones Core and Admin make. They choose who is in them and can change them.
 
 **Auto groups** carry an **Auto** badge. They fill in by themselves from assignments: Core, the hiring team, mentors, alumni, and one group per project, domain, term and offering. You can't edit or delete them. Project and domain groups have an **Open in People directory** button that opens the directory filtered to the same people.
 
 ## Create a group
+
+Only Core and Admin can create a group.
 
 1. Click **New group**.
 2. Enter a **Name**.
@@ -36,6 +38,8 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 5. Click **Create group**.
 
 ## Change a custom group
+
+Only Core and Admin can change a custom group.
 
 - **Add member**: open the group, click **Add member**, search, and click a name.
 - Remove someone with the remove button on their card, then confirm **Remove**.

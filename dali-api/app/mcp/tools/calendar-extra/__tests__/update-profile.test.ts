@@ -21,6 +21,7 @@ vi.mock("~/mcp/registry", () => {
   return { McpError, McpNotFoundError, McpForbiddenError, McpInvalidError };
 });
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -171,6 +172,16 @@ describe("update_profile", () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ githubUsername: null }) }),
     );
+  });
+
+  it("refuses a class year that would turn an alum back into a current member", async () => {
+    (prisma.user.findUnique as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      classYear: 2020,
+      netId: null,
+      membershipStatus: "Alumni",
+    });
+    await expect(runUpdateProfile("u1", { classYear: 2099 })).rejects.toThrow(/Ask Core/);
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("updates classYear as integer", async () => {

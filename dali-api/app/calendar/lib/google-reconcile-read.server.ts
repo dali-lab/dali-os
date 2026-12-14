@@ -9,7 +9,7 @@ import {
   type GoogleEventView,
 } from "~/calendar/lib/google-event-reads.server";
 import { tagRevokedLinks } from "~/calendar/lib/google-read-error";
-import { rruleLine, type CopyRead, type GoogleReadResult } from "~/calendar/lib/google-reconcile-plan";
+import { rruleLine, type CopyRead, type DiscoveredSplit, type GoogleReadResult } from "~/calendar/lib/google-reconcile-plan";
 
 export const WINDOW_BEFORE_MS = 24 * 3_600_000;
 export const WINDOW_AFTER_MS = 21 * 24 * 3_600_000;
@@ -106,7 +106,7 @@ async function loadGeneralLinks(general: string): Promise<LinkRow[]> {
 
 export async function readGoogleForMeeting(
   meeting: ReaderMeeting,
-  opts: { now: Date; splits: GoogleEventView[]; revoked: Set<string> },
+  opts: { now: Date; splits: DiscoveredSplit[]; revoked: Set<string> },
 ): Promise<ReadOutcome> {
   const windowStart = new Date(opts.now.getTime() - WINDOW_BEFORE_MS);
   const windowEnd = new Date(opts.now.getTime() + WINDOW_AFTER_MS);
@@ -176,7 +176,7 @@ export type DiscoveryReadError = { linkId: string; calendarId: string; error: Go
 
 export type Discovery = {
   dirtyKeys: Set<string>;
-  splits: GoogleEventView[];
+  splits: DiscoveredSplit[];
   errors: DiscoveryReadError[];
   commit: () => Promise<void>;
 };
@@ -189,7 +189,7 @@ export async function discoverCalendarChanges(now: Date, revoked: Set<string>): 
     take: 100,
   });
   const dirtyKeys = new Set<string>();
-  const splits: GoogleEventView[] = [];
+  const splits: DiscoveredSplit[] = [];
   const done: { linkId: string; calendarId: string }[] = [];
   const errors: DiscoveryReadError[] = [];
   if (fakeGcalEnabled()) return { dirtyKeys, splits, errors, commit: async () => {} };
@@ -204,7 +204,9 @@ export async function discoverCalendarChanges(now: Date, revoked: Set<string>): 
       const events = await readCalendarChanges({ linkId, calendarId, updatedMin });
       for (const e of events) {
         for (const id of [e.id, e.recurringEventId, e.iCalUID]) if (id) dirtyKeys.add(id);
-        if ((/_R\d{8}(?:T\d{6}Z?)?$/.test(e.id) || e.continuation) && e.status !== "cancelled") splits.push(e);
+        if ((/_R\d{8}(?:T\d{6}Z?)?$/.test(e.id) || e.continuation) && e.status !== "cancelled") {
+          splits.push({ ...e, source: { linkId, calendarId } });
+        }
       }
       done.push({ linkId, calendarId });
     } catch (err) {

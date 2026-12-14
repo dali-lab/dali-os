@@ -13,7 +13,7 @@ import {
 import { listAllGroups } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { canViewForms, currentTermMemberWhere } from "~/lib/roles";
+import { canViewForms, currentTermMemberWhere, isCore } from "~/lib/roles";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
@@ -78,6 +78,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (!(await canViewForms(auth.user.sub))) return redirect("/members");
+  const canManage = await isCore(auth.user.sub, request);
 
   // Picker pool is current-term lab members only (no applicants, no alumni).
   // We still need to render alumni who already exist in a group's memberIds,
@@ -145,7 +146,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     directoryHref: directoryHrefForSystemKey(g.systemKey),
   }));
 
-  return { groups, members, terms };
+  return { groups, members, terms, canManage };
 }
 
 // project:<id> / domain:<id> / term:<id> system groups mirror a People
@@ -165,8 +166,7 @@ export function directoryHrefForSystemKey(systemKey: string | null): string | nu
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  if (!(await canViewForms(auth.user.sub)))
-    return forbidden(request);
+  if (!(await isCore(auth.user.sub, request))) return forbidden(request);
 
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
@@ -284,7 +284,7 @@ function memberLabel(m: MemberCardData) {
 type StatusFilter = "active" | "archived" | "all";
 
 export default function AdminConsoleGroups() {
-  const { groups, members, terms } = useLoaderData<typeof loader>();
+  const { groups, members, terms, canManage } = useLoaderData<typeof loader>();
   const membersById = useMemo(
     () => new Map(members.map((m) => [m.id, m])),
     [members],
@@ -332,14 +332,16 @@ export default function AdminConsoleGroups() {
             </span>
           </>
         )}
-        <button
-          type="button"
-          onClick={() => setCreating(true)}
-          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
-        >
-          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-          New group
-        </button>
+        {canManage && (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
+          >
+            <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
+            New group
+          </button>
+        )}
       </div>
 
       <div className="space-y-5">
@@ -347,7 +349,7 @@ export default function AdminConsoleGroups() {
           <EmptyState
             art="huddle"
             title="No groups yet"
-            actions={<Button onClick={() => setCreating(true)}>New group</Button>}
+            actions={canManage ? <Button onClick={() => setCreating(true)}>New group</Button> : undefined}
           >
             Groups of members and their rosters show up here.
           </EmptyState>
@@ -376,6 +378,7 @@ export default function AdminConsoleGroups() {
                     group={g}
                     members={members}
                     membersById={membersById}
+                    canManage={canManage}
                     selected={selectedGroupIds.has(g.id)}
                     onToggleSelected={() => toggleGroup(g.id)}
                   />
@@ -597,12 +600,14 @@ function GroupCard({
   group,
   members,
   membersById,
+  canManage,
   selected,
   onToggleSelected,
 }: {
   group: GroupRow;
   members: MemberCardData[];
   membersById: Map<string, MemberCardData>;
+  canManage: boolean;
   selected: boolean;
   onToggleSelected: () => void;
 }) {
@@ -613,6 +618,7 @@ function GroupCard({
   const [query, setQuery] = useState("");
 
   const isSystem = group.systemKey !== null;
+  const editable = !isSystem && canManage;
   const available = members.filter(
     (m) => m.isCurrentMember && !group.memberIds.includes(m.id),
   );
@@ -721,7 +727,7 @@ function GroupCard({
                 </Link>
               </Tooltip>
             )}
-            {!isSystem && (
+            {editable && (
               <>
                 {/* Term-archived groups can be reactivated by clearing the manual
                     flag too; the Archive/Restore toggle keys off the effective
@@ -780,11 +786,11 @@ function GroupCard({
           <GroupRoster
             memberIds={group.memberIds}
             membersById={membersById}
-            removable={!isSystem}
+            removable={editable}
             groupId={group.id}
           />
 
-          {!isSystem && !addingMember && available.length > 0 && (
+          {editable && !addingMember && available.length > 0 && (
             <button
               type="button"
               onClick={() => setAddingMember(true)}
@@ -797,7 +803,7 @@ function GroupCard({
             </button>
           )}
 
-          {!isSystem && addingMember && (
+          {editable && addingMember && (
             <div
               className={cn(
                 "bg-os-bg dark:bg-os-card p-2 space-y-2",

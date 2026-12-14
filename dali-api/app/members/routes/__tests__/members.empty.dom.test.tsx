@@ -50,10 +50,16 @@ describe("members directory empty states", () => {
 
 describe("groups empty states", () => {
   it("pictures no groups with a New group action", async () => {
-    const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [] }, "/g");
+    const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [], canManage: true }, "/g");
     expect(art(el)).toBe("huddle");
     expect(el.textContent).toContain("No groups yet");
     const buttons = [...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group");
     expect(buttons).toHaveLength(2);
+  });
+
+  it("offers no New group action to someone who cannot manage groups", async () => {
+    const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [], canManage: false }, "/g");
+    expect(el.textContent).toContain("No groups yet");
+    expect([...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group")).toHaveLength(0);
   });
 });

@@ -4600,7 +4600,7 @@ Submit a response to a published form addressed by its public token. Access is a
 
 ### `update_profile`
 
-Edit your own profile fields. All fields are optional; provide only those you want to change. firstName and lastName must both be non-empty if either is provided. birthday must be YYYY-MM-DD. classYear must be 1900–2100. personalEmail must contain @. Empty string clears a nullable field. hideActivity true hides your online presence from other members. bio is a collaborative document and cannot be changed here.
+Edit your own profile fields. All fields are optional; provide only those you want to change. firstName and lastName must both be non-empty if either is provided. birthday must be YYYY-MM-DD. classYear must be 1900–2100. An alum cannot set a classYear that would make them a current member again; Core changes that. personalEmail must contain @. Empty string clears a nullable field. hideActivity true hides your online presence from other members. bio is a collaborative document and cannot be changed here.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow

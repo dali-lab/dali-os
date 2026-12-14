@@ -54,10 +54,25 @@ describe("members bulk action", () => {
     expect(bulk.addMembersToGroup).not.toHaveBeenCalled();
   });
 
-  it.each(["add-to-group", "message"])("lets any member use %s", async (intent) => {
-    const out = await asJson(await post({ intent, memberIds: '["a"]', subject: "s", body: "b" }));
+  it("lets any member send a message", async () => {
+    const out = await asJson(await post({ intent: "message", memberIds: '["a"]', subject: "s", body: "b" }));
     expect(out.status).toBe(200);
     expect(out.body.ok).toBe(true);
+  });
+
+  it.each([
+    ["an existing group", { groupId: "g" }],
+    ["a new group", { newGroupName: "Mine" }],
+  ])("keeps adding to %s to Core", async (_label, fields) => {
+    expect((await post({ intent: "add-to-group", memberIds: '["me"]', ...fields })).status).toBe(403);
+    expect(bulk.addMembersToGroup).not.toHaveBeenCalled();
+  });
+
+  it("lets Core add people to a group", async () => {
+    (isCore as any).mockResolvedValue(true);
+    const out = await asJson(await post({ intent: "add-to-group", memberIds: '["a"]', groupId: "g" }));
+    expect(out).toEqual({ status: 200, body: { ok: true, groupId: "g", groupName: "G", added: 1 } });
+    expect(bulk.addMembersToGroup).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["a"], groupId: "g" }));
   });
 
   it.each(["core-title", "domain-lead", "set-status"])("keeps %s to Core", async (intent) => {

@@ -7,6 +7,7 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(),
+  isCore: vi.fn(),
   currentTermMemberWhere: vi.fn(),
 }));
 vi.mock("~/members/lib/group-definitions.server", () => ({
@@ -19,7 +20,7 @@ vi.mock("~/members/lib/group-definitions.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { canViewForms } from "~/lib/roles";
+import { canViewForms, isCore } from "~/lib/roles";
 import {
   addGroupMember,
   createGroup,
@@ -46,6 +47,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: ACTOR } } as any);
   vi.mocked(canViewForms).mockResolvedValue(true);
+  vi.mocked(isCore).mockResolvedValue(true);
   mockPrisma.term = { findMany: vi.fn().mockResolvedValue([]) };
   mockPrisma.groupDefinition = {
     create: vi.fn().mockResolvedValue({ id: "g1" }),
@@ -58,6 +60,28 @@ beforeEach(() => {
 const ctx = { actorId: ACTOR, request: expect.any(Request) };
 
 describe("members.groups action", () => {
+  it.each([
+    ["create-group", { name: "Crew", memberIds: "a" }],
+    ["delete-group", { groupId: "g1" }],
+    ["archive-group", { groupId: "g1" }],
+    ["unarchive-group", { groupId: "g1" }],
+    ["add-member", { groupId: "g1", userId: ACTOR }],
+    ["remove-member", { groupId: "g1", userId: "a" }],
+  ])("refuses %s from an instructor who is not Core", async (intent, fields) => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    mockPrisma.groupDefinition.findUnique.mockResolvedValue({
+      type: "Static",
+      systemKey: null,
+      name: "Crew",
+      staticMemberIds: ["a", "b"],
+    });
+    const res = (await run({ intent, ...fields })) as Response;
+    expect(res.status).toBe(403);
+    for (const write of [createGroup, deleteGroup, setGroupArchived, addGroupMember, removeGroupMember]) {
+      expect(write).not.toHaveBeenCalled();
+    }
+  });
+
   it("create-group goes through createGroup", async () => {
     await run({ intent: "create-group", name: "Crew", memberIds: "a,b" });
     expect(createGroup).toHaveBeenCalledWith({ name: "Crew", staticMemberIds: ["a", "b"], boundTermIds: [], ...ctx });

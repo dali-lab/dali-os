@@ -11,7 +11,7 @@ import {
   setMembersStatus,
 } from "~/members/lib/bulk-actions.server";
 
-const CORE_INTENTS = new Set(["core-title", "domain-lead", "set-status"]);
+const CORE_INTENTS = new Set(["add-to-group", "core-title", "domain-lead", "set-status"]);
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);

@@ -21,6 +21,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - Core is its own drive. `manage_page` (move, with `workspaceType`), `manage_notebook` (create) and `upload_drive_file` (`scope`) accept `Core` for Core members, and Core items are hidden from callers who are not Core unless shared by name.
 - `read_help` lists for alumni only the help articles written for them, and returns no `docs/` pages to alumni who aren't Core or Admin.
 - `list_jobs` returns each job's `health` (including `warning` and `overdue`) and what its last run did: `lastItems`, `lastFailed`, `lastNote`, `lastStartedAt` and `lastDurationMs`. `lastStatus` can be `Warning`.
+- `update_profile` refuses a `classYear` from an alum that would make them a current member again. Core changes it for them.
 - `list_resources_pages`, `get_resources_page`, `list_my_booking_links`, `list_alumni_roster`, `list_outreach_alumni`, `manage_alumni_initiative` and `manage_outreach_alum` no longer depend on a feature flag.
 
 ## November 2026

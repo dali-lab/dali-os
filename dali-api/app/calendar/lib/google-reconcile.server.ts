@@ -17,9 +17,15 @@ import {
   WINDOW_BEFORE_MS,
   type ReaderMeeting,
 } from "~/calendar/lib/google-reconcile-read.server";
-import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 import { occurrenceKeysOf } from "~/calendar/lib/occurrence-keys.server";
-import type { FoldChild, GoogleReadResult, PlanContext, ReconcileNotice, Snapshot } from "~/calendar/lib/google-reconcile-plan";
+import type {
+  DiscoveredSplit,
+  FoldChild,
+  GoogleReadResult,
+  PlanContext,
+  ReconcileNotice,
+  Snapshot,
+} from "~/calendar/lib/google-reconcile-plan";
 import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -52,7 +58,7 @@ export function isGoogleGone(r: GoogleReadResult): boolean {
   return r.organizerCopy ? r.organizerCopy.master.status === "cancelled" : r.organizerState === "not_found" && r.otherCopies.length === 0;
 }
 
-async function buildContext(meetingId: string, read: GoogleReadResult, splits: GoogleEventView[], now: Date): Promise<PlanContext> {
+async function buildContext(meetingId: string, read: GoogleReadResult, splits: DiscoveredSplit[], now: Date): Promise<PlanContext> {
   const emails = new Set<string>();
   if (read.ok) {
     for (const c of [read.organizerCopy, ...read.otherCopies]) {
@@ -196,7 +202,7 @@ export type ReconcileResult = { status: "applied" | "unreadable" | "skipped"; ch
 
 export async function reconcileMeeting(
   meetingId: string,
-  opts: { now?: Date; splits?: GoogleEventView[]; revoked?: Set<string>; fromChild?: boolean } = {},
+  opts: { now?: Date; splits?: DiscoveredSplit[]; revoked?: Set<string>; fromChild?: boolean } = {},
 ): Promise<ReconcileResult> {
   const now = opts.now ?? new Date();
   const meeting = await prisma.scheduledMeeting.findUnique({ where: { id: meetingId }, select: readerSelect });
@@ -230,6 +236,9 @@ export async function reconcileMeeting(
 
   const foldFlags = applied.skipped.filter((reason) => reason.startsWith("fold_"));
   for (const reason of foldFlags) console.warn(`[google-reconcile] ${meetingId} not folded: ${reason}`);
+  for (const reason of applied.skipped.filter((r) => r.startsWith("split_"))) {
+    console.warn(`[google-reconcile] ${meetingId} split not adopted: ${reason}`);
+  }
   await afterCommit(applied, now);
   await sendNotices(meetingId, meeting.title, meeting.organizerId, applied.notices, runId, now);
   const foldFlagged = foldFlags.length > 0;
@@ -368,6 +377,15 @@ function ancestorsOf(id: string): string[] {
   }
 }
 
+const liveSelect = {
+  id: true,
+  externalEventId: true,
+  iCalUID: true,
+  googleReadAt: true,
+  organizerCalendarLinkId: true,
+  organizerCalendarId: true,
+} as const;
+
 export async function runGoogleMeetingSync({ now, settings }: JobContext): Promise<JobResult> {
   if (!(await googleReconcileEnabled())) return { items: 0, note: "flag off" };
   const revoked = new Set<string>();
@@ -389,7 +407,7 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
     windowStart: new Date(now.getTime() - WINDOW_BEFORE_MS),
     windowEnd: new Date(now.getTime() + WINDOW_AFTER_MS),
     where: { externalEventId: { not: null } },
-    select: { id: true, externalEventId: true, iCalUID: true, googleReadAt: true },
+    select: liveSelect,
   });
   const healing = await prisma.googleReconcileLog.findMany({
     where: { kind: "cancel", createdAt: { gte: new Date(now.getTime() - CANCELLED_POLL_MS) } },
@@ -399,17 +417,28 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
   const healingRows = healing.length
     ? await prisma.scheduledMeeting.findMany({
         where: { id: { in: healing.map((h) => h.scheduledMeetingId) }, status: "Cancelled", cancelReason: "DeletedInGoogle" },
-        select: { id: true, externalEventId: true, iCalUID: true, googleReadAt: true },
+        select: liveSelect,
       })
     : [];
   const live = [...windowed, ...healingRows];
 
-  const byExternal = new Map(live.filter((m) => m.externalEventId).map((m) => [m.externalEventId!, m.id]));
-  const splitsFor = new Map<string, GoogleEventView[]>();
+  const byExternal = new Map(live.filter((m) => m.externalEventId).map((m) => [m.externalEventId!, m]));
+  const splitsFor = new Map<string, DiscoveredSplit[]>();
+  let ignoredSplits = 0;
   for (const split of discovery.splits) {
-    const target = [...(split.continuation ? [split.continuation.parentEventId] : []), ...ancestorsOf(split.id)].map((a) => byExternal.get(a)).find((id) => id !== undefined);
+    const target = [...(split.continuation ? [split.continuation.parentEventId] : []), ...ancestorsOf(split.id)].map((a) => byExternal.get(a)).find((m) => m !== undefined);
     if (!target) continue;
-    splitsFor.set(target, [...(splitsFor.get(target) ?? []), split]);
+    if (
+      target.organizerCalendarLinkId !== split.source.linkId ||
+      (target.organizerCalendarId ?? "primary") !== split.source.calendarId
+    ) {
+      ignoredSplits += 1;
+      console.warn(
+        `[google-reconcile] split ${split.id} for ${target.id} ignored: read from calendar ${split.source.linkId}/${split.source.calendarId}, not the one the meeting is linked through`,
+      );
+      continue;
+    }
+    splitsFor.set(target.id, [...(splitsFor.get(target.id) ?? []), split]);
   }
 
   const isDirty = (m: { id: string; externalEventId: string | null; iCalUID: string | null }) =>
@@ -445,5 +474,6 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
   const pushed = await retryPendingPushes(10, failures);
   const notes = [`${read} read, ${changes} changes, ${pushed} pushed`];
   if (needsReconnect > 0) notes.push(`${needsReconnect} calendar link(s) need reconnecting`);
+  if (ignoredSplits > 0) notes.push(`${ignoredSplits} split(s) ignored from another calendar`);
   return { items: read + pushed, ...failures.result(), note: notes.join("; ") };
 }

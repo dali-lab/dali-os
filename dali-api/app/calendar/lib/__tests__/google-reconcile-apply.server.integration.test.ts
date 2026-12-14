@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { prisma } from "~/lib/db.server";
 import { maybeDeletedVisible } from "~/calendar/lib/google-sync-ux";
 import { applyGoogleReconcile } from "~/calendar/lib/google-reconcile-apply.server";
-import type { CopyRead, GoogleReadResult, PlanContext } from "~/calendar/lib/google-reconcile-plan";
+import type { CopyRead, DiscoveredSplit, GoogleReadResult, PlanContext } from "~/calendar/lib/google-reconcile-plan";
 import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 import { rekeyOccurrences } from "~/calendar/lib/occurrence-keys.server";
 import { withEvents } from "~/lib/events/emit.server";
@@ -42,15 +42,23 @@ function view(over: Partial<GoogleEventView> = {}): GoogleEventView {
 const instance = (iso: string, over: Partial<GoogleEventView> = {}) =>
   view({ id: `evt1_${iso}`, recurrence: [], recurringEventId: "evt1", originalStart: new Date(iso), start: new Date(iso), end: new Date(new Date(iso).getTime() + 3_600_000), ...over });
 
-function read(master: GoogleEventView, instances: GoogleEventView[] = [], splits: GoogleEventView[] = []): GoogleReadResult {
+function read(master: GoogleEventView, instances: GoogleEventView[] = [], found: GoogleEventView[] = []): GoogleReadResult {
+  const splits: DiscoveredSplit[] = found.map((e) => ({ ...e, source: { linkId: LINK_ID, calendarId: "primary" } }));
   const organizerCopy: CopyRead = { linkId: "l1", master, instances };
   return { ok: true, organizerCopy, otherCopies: [], organizerState: "read", splits, windowStart: new Date(NOW.getTime() - 86_400_000), windowEnd: new Date(NOW.getTime() + 21 * 86_400_000) };
 }
 
 const ctx = (over: Partial<PlanContext> = {}): PlanContext => ({ usersByEmail: new Map(), dataKeys: new Set(), knownExternalIds: new Set(), ...over });
 
+const LINK_ID = "l1";
+
 async function makeMeeting(over: Record<string, unknown> = {}) {
   const organizer = await makeUser();
+  await prisma.userCalendarLink.upsert({
+    where: { id: LINK_ID },
+    create: { id: LINK_ID, userId: organizer.id, provider: "Google", externalEmail: "lead@example.edu", oauthTokens: "enc" },
+    update: {},
+  });
   const meeting = await prisma.scheduledMeeting.create({
     data: {
       organizerId: organizer.id,
@@ -66,6 +74,7 @@ async function makeMeeting(over: Record<string, unknown> = {}) {
       googleEventOrigin: "Tracked",
       ownerCalendarEmail: "lead@example.edu",
       googleOrganizerEmail: "lead@example.edu",
+      organizerCalendarLinkId: LINK_ID,
       ...over,
     },
   });
@@ -176,6 +185,39 @@ describe("applyGoogleReconcile", () => {
     await Promise.all([apply(meeting.id, r), apply(meeting.id, r)]);
 
     expect(await prisma.scheduledMeeting.count({ where: { externalEventId: "evt1_R20261020T140000" } })).toBe(1);
+  });
+
+  it("leaves the series alone when the split was read from a calendar the meeting is not linked through", async () => {
+    const { organizer, meeting } = await makeMeeting({ googleEventOrigin: "Created" });
+    await prisma.meetingAttendance.create({
+      data: { scheduledMeetingId: meeting.id, userId: organizer.id, occurrenceStart: new Date("2026-10-20T14:00:00Z") },
+    });
+    const planted: DiscoveredSplit = {
+      ...view({
+        id: "planted",
+        iCalUID: "planted@google.com",
+        summary: "Not your meeting",
+        organizerEmail: "mallory@example.com",
+        start: new Date("2026-10-20T16:00:00Z"),
+        end: new Date("2026-10-20T17:00:00Z"),
+        continuation: { parentEventId: "evt1", cut: new Date("2026-09-01T00:00:00Z") },
+      }),
+      source: { linkId: "l-mallory", calendarId: "primary" },
+    };
+    const r = read(view());
+    if (r.ok) r.splits = [planted];
+
+    const out = await apply(meeting.id, r);
+
+    expect(out?.changes.map((c) => c.kind)).not.toContain("adopt");
+    expect(out?.skipped).toContain("split_wrong_calendar");
+    expect(await prisma.scheduledMeeting.findUniqueOrThrow({ where: { id: meeting.id } })).toMatchObject({
+      status: "Confirmed",
+      recurrenceRule: WEEKLY,
+      googlePushPending: false,
+    });
+    expect(await prisma.scheduledMeeting.count({ where: { continuesFromId: meeting.id } })).toBe(0);
+    expect(await prisma.meetingAttendance.count({ where: { scheduledMeetingId: meeting.id } })).toBe(1);
   });
 
   it("skips adoption when a live row already holds the split id", async () => {

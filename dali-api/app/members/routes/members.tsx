@@ -228,7 +228,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     initialFilters,
     canEdit,
     status,
-    groups: groupRows.map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length })),
+    groups: canEdit
+      ? groupRows.map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length }))
+      : [],
     domains: domainRows.map((d) => ({ id: d.id, name: d.displayName })),
   };
 }

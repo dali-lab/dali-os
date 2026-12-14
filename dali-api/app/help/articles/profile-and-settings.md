@@ -22,7 +22,7 @@ On the **Profile** tab:
 - **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
 - **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
 
-To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself.
+To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
 
 The **Activity** tab shows your project history, reviews waiting on you, education history, and compliance items. When you view someone else's profile, you only see what your role allows.
 
