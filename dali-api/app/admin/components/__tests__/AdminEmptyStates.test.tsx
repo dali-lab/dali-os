@@ -32,6 +32,12 @@ describe("admin empty states", () => {
     expect(html).toContain("No jobs registered");
   });
 
+  it("shows a search state when no job matches the search or filter", () => {
+    const html = renderToStaticMarkup(<JobsEmpty filtered />);
+    expect(html).toContain(art("search"));
+    expect(html).toContain("No jobs match");
+  });
+
   it("separates empty and filtered outbound messages", () => {
     const empty = renderToStaticMarkup(<OutboundEmpty filtered={false} filterLabel="failed" />);
     expect(empty).toContain(art("paper-plane"));

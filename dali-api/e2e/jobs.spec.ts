@@ -29,6 +29,24 @@ test.describe("admin jobs panel", () => {
     }
   });
 
+  test("search and filter narrow the list, and a job opens its details", async ({ page }) => {
+    await page.goto("/admin/platform/jobs");
+
+    await page.getByRole("searchbox", { name: "Search jobs" }).fill("digest");
+    await expect(page.getByText("notification-digest-daily", { exact: true })).toBeVisible();
+    await expect(page.getByText("outbound-drain", { exact: true })).toBeHidden();
+
+    await page.getByRole("searchbox", { name: "Search jobs" }).fill("no such job");
+    await expect(page.getByText("No jobs match")).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
+
+    await page.getByRole("button", { name: "outbound-drain", exact: true }).click();
+    const drawer = page.getByRole("dialog");
+    await expect(drawer.getByRole("heading", { name: "Settings" })).toBeVisible();
+    await expect(drawer.getByRole("heading", { name: "History" })).toBeVisible();
+    await expect(drawer.getByLabel("outbound-drain interval in minutes")).toBeVisible();
+  });
+
   test("toggle persists across reload", async ({ page }) => {
     await page.goto("/admin/platform/jobs");
 
@@ -36,7 +54,7 @@ test.describe("admin jobs panel", () => {
     // centre can land beside the drawn track and toggle nothing. Click the track
     // (the input's parent), the way a person does.
     const track = (sw: import("@playwright/test").Locator) => sw.locator("..");
-    const row = page.locator("li", { hasText: "session-feedback-sweep" });
+    const row = page.locator("tr", { hasText: "session-feedback-sweep" });
     const saved = () =>
       page.waitForResponse(
         (r) => r.request().method() === "PATCH" && r.url().includes("/api/jobs/session-feedback-sweep"),
@@ -48,7 +66,7 @@ test.describe("admin jobs panel", () => {
     await expect(row.getByText("Paused", { exact: true }).first()).toBeVisible();
 
     await page.reload();
-    const rowAfter = page.locator("li", { hasText: "session-feedback-sweep" });
+    const rowAfter = page.locator("tr", { hasText: "session-feedback-sweep" });
     const resume = rowAfter.getByRole("switch", { name: "Resume session-feedback-sweep" });
     await expect(resume).not.toBeChecked();
 
@@ -64,7 +82,7 @@ test.describe("admin jobs panel", () => {
   test("Run now executes a job and records the run", async ({ page }) => {
     await page.goto("/admin/platform/jobs");
 
-    const row = page.locator("li", { hasText: "scheduled-announcements" });
+    const row = page.locator("tr", { hasText: "scheduled-announcements" });
     await row.getByRole("button", { name: "Run now" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Run now" }).click();
     await expect(row.getByText(/Healthy|Failing/)).toBeVisible({ timeout: 15_000 });

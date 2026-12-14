@@ -4,10 +4,11 @@ import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-route
 import { useEffect, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { History, Loader2, Play } from "lucide-react";
+import { Loader2, Play, RotateCw } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
 import type { Route } from "./+types/admin.jobs";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { Pill, type Tone } from "~/admin/components/console-ui";
+import { Pill, adminTable, type Tone } from "~/admin/components/console-ui";
 import { JobsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { Toggle } from "~/components/ui/Toggle";
@@ -19,6 +20,10 @@ import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { JOBS, resolveJobSettings } from "~/jobs/registry";
 import { jobHealth, lastRunSummary, type JobHealth } from "~/jobs/health";
+import { filterCounts, formatInterval, matchesJobFilter, matchesJobQuery, sortJobs, type JobFilter } from "~/admin/lib/jobs-list";
+import { Drawer } from "~/components/ui/Drawer";
+import { SearchInput } from "~/components/ui/SearchInput";
+import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 
 export const handle = adminHandle("jobs");
@@ -144,52 +149,34 @@ function JobHistory({ name }: { name: string }) {
     return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
   return (
-    <ul className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 text-xs">
+    <ul className="flex flex-col divide-y divide-os-container/70 text-xs">
       {runs.map((run) => (
-        <li key={run.id} className="contents">
-          <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
-          <span className="whitespace-nowrap text-os-grey">
-            {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} ·{" "}
-            {formatDuration(run.durationMs)}
-          </span>
-          <span className="min-w-0 break-words text-foreground">
+        <li key={run.id} className="flex flex-col gap-1 py-2.5 first:pt-0 last:pb-0">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
+            <span className="text-os-grey">
+              {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} · {formatDuration(run.durationMs)}
+            </span>
+          </div>
+          <p className="text-foreground">
             {run.items} done{run.failed > 0 ? ` · ${run.failed} failed` : ""}
             {run.note ? ` · ${run.note}` : ""}
-            {run.error && <span className="block font-mono text-destructive">{run.error}</span>}
-          </span>
+          </p>
+          {run.error && <p className="break-words font-mono text-destructive">{run.error}</p>}
         </li>
       ))}
     </ul>
   );
 }
 
-function JobRow({ job }: { job: JobView }) {
-  const timeZone = useUserTimeZone();
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+function useJobControls(job: JobView) {
   const toggleFetcher = useFetcher();
   const runFetcher = useFetcher<{ ok?: boolean; error?: string | null }>();
-  const toast = useToast();
-  const [showHistory, setShowHistory] = useState(false);
   const saveFetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  const toast = useToast();
   const revalidator = useRevalidator();
   const dialog = useDialog();
-  const busy =
-    toggleFetcher.state !== "idle" ||
-    runFetcher.state !== "idle" ||
-    saveFetcher.state !== "idle";
 
-  const [interval, setInterval] = useState(String(job.intervalMinutes));
-  const [settings, setSettings] = useState<Record<string, string>>(
-    Object.fromEntries(
-      job.settingDefs.map((s) => [s.key, String(job.settings[s.key] ?? s.default)]),
-    ),
-  );
-  const dirty =
-    Number(interval) !== job.intervalMinutes ||
-    job.settingDefs.some((s) => Number(settings[s.key]) !== job.settings[s.key]);
-
-  // Refresh once a Run-now or Save round-trip finishes so lastRunAt/status and
-  // stored values reflect the change without a reload.
   useEffect(() => {
     if (runFetcher.state !== "idle" || !runFetcher.data) return;
     const { ok, error } = runFetcher.data;
@@ -208,22 +195,6 @@ function JobRow({ job }: { job: JobView }) {
   const enabled = optimistic?.enabled ?? job.enabled;
   const running = runFetcher.state !== "idle";
   const health: JobHealth = running ? "running" : enabled ? (job.health === "paused" ? "never" : job.health) : "paused";
-  const state = STATE[health];
-  const failing = enabled && (job.lastStatus === "Error" || job.lastStatus === "Warning");
-  const duration = formatDuration(job.lastDurationMs);
-  const summary = lastRunSummary(job);
-
-  function save() {
-    saveFetcher.submit(
-      {
-        intervalMinutes: Number(interval),
-        settings: Object.fromEntries(
-          job.settingDefs.map((s) => [s.key, Number(settings[s.key])]),
-        ),
-      },
-      { method: "PATCH", action: `/api/jobs/${job.name}`, encType: "application/json" },
-    );
-  }
 
   async function runNow() {
     const ok = await dialog.confirm({
@@ -233,173 +204,312 @@ function JobRow({ job }: { job: JobView }) {
       confirmLabel: "Run now",
     });
     if (!ok) return;
-    runFetcher.submit(
-      { action: "run" },
-      { method: "POST", action: `/api/jobs/${job.name}`, encType: "application/json" },
+    runFetcher.submit({ action: "run" }, { method: "POST", action: `/api/jobs/${job.name}`, encType: "application/json" });
+  }
+
+  function toggle() {
+    toggleFetcher.submit({ enabled: !enabled }, { method: "PATCH", action: `/api/jobs/${job.name}`, encType: "application/json" });
+  }
+
+  return {
+    enabled,
+    running,
+    health,
+    failing: enabled && (job.lastStatus === "Error" || job.lastStatus === "Warning"),
+    busy: toggleFetcher.state !== "idle" || running || saveFetcher.state !== "idle",
+    saveFetcher,
+    runNow,
+    toggle,
+  };
+}
+
+type JobControls = ReturnType<typeof useJobControls>;
+
+function nextRunLabel(job: JobView, controls: JobControls, timeZone: string): string {
+  if (job.lockedUntil) return `Running since ${formatMonthDayTime(job.lastStartedAt, timeZone)}`;
+  if (!controls.enabled) return "Paused";
+  return formatMonthDayTime(job.nextRunAt, timeZone);
+}
+
+function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
+  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  return (
+    <button
+      type="button"
+      disabled={controls.busy || Boolean(job.lockedUntil)}
+      onClick={controls.runNow}
+      className={cn(controls.failing ? actionBtnPrimary : actionBtn(), "disabled:opacity-50")}
+    >
+      {controls.running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+      {controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
+    </button>
+  );
+}
+
+function JobDetail({ job, controls, onClose }: { job: JobView; controls: JobControls; onClose: () => void }) {
+  const timeZone = useUserTimeZone();
+  const { actionBtnPrimary } = useOsChrome();
+  const { saveFetcher } = controls;
+  const [interval, setInterval] = useState(String(job.intervalMinutes));
+  const [settings, setSettings] = useState<Record<string, string>>(
+    Object.fromEntries(job.settingDefs.map((s) => [s.key, String(job.settings[s.key] ?? s.default)])),
+  );
+  const dirty =
+    Number(interval) !== job.intervalMinutes ||
+    job.settingDefs.some((s) => Number(settings[s.key]) !== job.settings[s.key]);
+  const state = STATE[controls.health];
+  const duration = formatDuration(job.lastDurationMs);
+  const summary = lastRunSummary(job);
+
+  function save() {
+    saveFetcher.submit(
+      {
+        intervalMinutes: Number(interval),
+        settings: Object.fromEntries(job.settingDefs.map((s) => [s.key, Number(settings[s.key])])),
+      },
+      { method: "PATCH", action: `/api/jobs/${job.name}`, encType: "application/json" },
     );
   }
 
   return (
-    <li className="grid gap-4 px-6 py-5 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_minmax(0,1fr)_auto] md:items-start">
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="font-mono text-sm font-semibold text-foreground">{job.name}</p>
-          <Pill tone={state.tone}>{state.label}</Pill>
+    <Drawer
+      open
+      onClose={onClose}
+      title={<span className="font-mono">{job.name}</span>}
+      footer={
+        <div className="flex items-center justify-end gap-3">
+          {dirty && (
+            <button type="button" disabled={controls.busy} onClick={save} className={actionBtnPrimary}>
+              {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
+            </button>
+          )}
+          <RunButton job={job} controls={controls} />
         </div>
-        <p className="mt-0.5 text-sm text-os-grey">{job.description}</p>
-        {job.lastError && (
-          <Tooltip content={job.lastError} variant="rich" placement="bottom">
-            <p
-              className={cn(
-                "mt-2 break-all rounded-lg px-3 py-2 font-mono text-xs",
-                job.lastStatus === "Warning" ? "bg-os-amber/15 text-os-amber" : "bg-destructive/10 text-destructive",
-              )}
-            >
-              {job.lastError.length > 200 ? `${job.lastError.slice(0, 200)}…` : job.lastError}
-            </p>
-          </Tooltip>
-        )}
-        {saveFetcher.data?.error && (
-          <p className="mt-2 text-xs text-destructive">{saveFetcher.data.error}</p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-2 text-sm">
-        <p className="text-xs text-os-muted">Schedule</p>
-        <label className="flex items-center gap-1.5 text-os-grey">
-          Every
-          <Tooltip content={`Minutes between runs · 1–10080 · default ${job.defaultIntervalMinutes}`}>
-            <TextInput
-              size="sm"
-              align="right"
-              type="number"
-              min={1}
-              max={10080}
-              value={interval}
-              onChange={(e) => setInterval(e.target.value)}
-              aria-label={`${job.name} interval in minutes`}
-              className="w-16"
+      }
+    >
+      <div className="os-scroll flex flex-col gap-6 overflow-y-auto px-6 pb-6">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <Pill tone={state.tone}>{state.label}</Pill>
+            <Toggle
+              tone="os"
+              checked={controls.enabled}
+              disabled={controls.busy}
+              aria-label={`${controls.enabled ? "Pause" : "Resume"} ${job.name}`}
+              onChange={controls.toggle}
             />
-          </Tooltip>
-          min
-        </label>
-        {job.settingDefs.map((s) => (
-          <label key={s.key} className="flex flex-col gap-1 text-xs text-os-grey">
-            {s.label}
-            <span className="flex items-center gap-1.5">
-              <Tooltip content={`${s.min}–${s.max}${s.unit ? ` ${s.unit}` : ""} · default ${s.default}`}>
+          </div>
+          <p className="text-sm text-os-grey">{job.description}</p>
+        </div>
+
+        {job.lastError && (
+          <p
+            className={cn(
+              "break-words rounded-lg px-3 py-2 font-mono text-xs",
+              job.lastStatus === "Warning" ? "bg-os-amber/15 text-os-amber" : "bg-destructive/10 text-destructive",
+            )}
+          >
+            {job.lastError}
+          </p>
+        )}
+
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-sm">
+          <dt className="text-os-muted">Last run</dt>
+          <dd className="text-foreground">
+            {formatMonthDayTime(job.lastRunAt, timeZone)}
+            {duration && <span className="text-os-muted"> ({duration})</span>}
+          </dd>
+          {summary && (
+            <>
+              <dt className="text-os-muted">Result</dt>
+              <dd className="break-words text-foreground">{summary}</dd>
+            </>
+          )}
+          <dt className="text-os-muted">Next run</dt>
+          <dd className="text-foreground">{nextRunLabel(job, controls, timeZone)}</dd>
+        </dl>
+
+        <section className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold text-foreground">Settings</h3>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="flex flex-col gap-1 text-xs text-os-grey">
+              Minutes between runs
+              <Tooltip content={`1–10080 · default ${job.defaultIntervalMinutes}`}>
                 <TextInput
                   size="sm"
                   align="right"
                   type="number"
-                  min={s.min}
-                  max={s.max}
-                  value={settings[s.key] ?? ""}
-                  onChange={(e) => setSettings((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                  className="w-16"
+                  min={1}
+                  max={10080}
+                  value={interval}
+                  onChange={(e) => setInterval(e.target.value)}
+                  aria-label={`${job.name} interval in minutes`}
                 />
               </Tooltip>
-              {s.unit}
-            </span>
-          </label>
-        ))}
-      </div>
+            </label>
+            {job.settingDefs.map((s) => (
+              <label key={s.key} className="flex flex-col gap-1 text-xs text-os-grey">
+                {s.unit ? `${s.label} (${s.unit})` : s.label}
+                <Tooltip content={`${s.min}–${s.max}${s.unit ? ` ${s.unit}` : ""} · default ${s.default}`}>
+                  <TextInput
+                    size="sm"
+                    align="right"
+                    type="number"
+                    min={s.min}
+                    max={s.max}
+                    value={settings[s.key] ?? ""}
+                    onChange={(e) => setSettings((prev) => ({ ...prev, [s.key]: e.target.value }))}
+                  />
+                </Tooltip>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-os-muted">Changes apply from the next run.</p>
+          {saveFetcher.data?.error && <p className="text-xs text-destructive">{saveFetcher.data.error}</p>}
+        </section>
 
-      <div className="text-sm">
-        <p className="text-xs text-os-muted">Last run · next</p>
-        <p className="text-foreground">
-          {formatMonthDayTime(job.lastRunAt, timeZone)}
-          {duration && <span className="text-os-muted"> ({duration})</span>}
-        </p>
-        {summary && <p className="mt-0.5 break-words text-xs text-os-grey">{summary}</p>}
-        <p className="text-os-grey">
-          {job.lockedUntil
-            ? `Running since ${formatMonthDayTime(job.lastStartedAt, timeZone)}`
-            : enabled
-              ? formatMonthDayTime(job.nextRunAt, timeZone)
-              : "Paused"}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 md:justify-end">
-        {dirty && (
-          <button type="button" disabled={busy} onClick={save} className={actionBtnPrimary}>
-            {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-          </button>
-        )}
-        <button
-          type="button"
-          onClick={() => setShowHistory((v) => !v)}
-          aria-expanded={showHistory}
-          className={actionBtn()}
-        >
-          <History className="h-4 w-4" />
-          History
-        </button>
-        <button
-          type="button"
-          disabled={busy || Boolean(job.lockedUntil)}
-          onClick={runNow}
-          className={cn(failing && !dirty ? actionBtnPrimary : actionBtn(), "disabled:opacity-50")}
-        >
-          {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-          {running ? "Running…" : failing ? "Retry now" : "Run now"}
-        </button>
-        <Toggle
-          tone="os"
-          checked={enabled}
-          disabled={busy}
-          aria-label={`${enabled ? "Pause" : "Resume"} ${job.name}`}
-          onChange={() =>
-            toggleFetcher.submit(
-              { enabled: !enabled },
-              { method: "PATCH", action: `/api/jobs/${job.name}`, encType: "application/json" },
-            )
-          }
-        />
-      </div>
-
-      {showHistory && (
-        <div className="rounded-lg bg-os-container/40 px-3 py-2 md:col-span-full">
+        <section className="flex flex-col gap-3">
+          <h3 className="text-sm font-semibold text-foreground">History</h3>
           <JobHistory name={job.name} />
-        </div>
-      )}
-    </li>
+        </section>
+      </div>
+    </Drawer>
   );
 }
 
-const ATTENTION_RANK: Record<JobHealth, number> = {
-  failing: 0,
-  overdue: 1,
-  warning: 2,
-  running: 3,
-  ok: 3,
-  never: 3,
-  paused: 3,
-};
+function JobRow({ job, open, onOpen, onClose }: { job: JobView; open: boolean; onOpen: () => void; onClose: () => void }) {
+  const timeZone = useUserTimeZone();
+  const controls = useJobControls(job);
+  const state = STATE[controls.health];
+  const summary = lastRunSummary(job);
+  const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+  return (
+    <tr className={cn(adminTable.row, "cursor-pointer hover:bg-os-container/30")} onClick={onOpen}>
+      <td className={adminTable.td}>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="whitespace-nowrap text-left font-mono text-sm font-semibold text-foreground hover:underline"
+        >
+          {job.name}
+        </button>
+        {open && <JobDetail job={job} controls={controls} onClose={onClose} />}
+      </td>
+      <td className={cn(adminTable.td, "whitespace-nowrap")}>
+        <Pill tone={state.tone}>{state.label}</Pill>
+      </td>
+      <td className={adminTable.td}>
+        <p className="whitespace-nowrap text-foreground">{formatInterval(job.intervalMinutes)}</p>
+        <p className="whitespace-nowrap text-xs text-os-grey">
+          {job.lockedUntil || !controls.enabled ? "" : "Next: "}
+          {nextRunLabel(job, controls, timeZone)}
+        </p>
+      </td>
+      <td className={adminTable.td}>
+        <p className="whitespace-nowrap text-foreground">{formatMonthDayTime(job.lastRunAt, timeZone)}</p>
+        {summary && <p className="max-w-[16rem] truncate text-xs text-os-grey">{summary}</p>}
+      </td>
+      <td className={adminTable.td} onClick={stop}>
+        <div className="flex items-center justify-end gap-2">
+          <IconButton
+            label={controls.running ? "Running…" : controls.failing ? "Retry now" : "Run now"}
+            icon={controls.running ? Loader2 : controls.failing ? RotateCw : Play}
+            iconClassName={controls.running ? "animate-spin" : undefined}
+            disabled={controls.busy || Boolean(job.lockedUntil)}
+            onClick={controls.runNow}
+            className="disabled:opacity-50"
+          />
+          <Toggle
+            tone="os"
+            checked={controls.enabled}
+            disabled={controls.busy}
+            aria-label={`${controls.enabled ? "Pause" : "Resume"} ${job.name}`}
+            onChange={controls.toggle}
+          />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+const COLUMNS = ["Job", "Status", "Schedule", "Last run", ""];
 
 export default function AdminJobs() {
   const { jobs } = useLoaderData<typeof loader>();
-  const { panel } = useOsChrome();
-  const ordered = [...jobs].sort((a, b) => ATTENTION_RANK[a.health] - ATTENTION_RANK[b.health]);
+  const { panel, bodyText } = useOsChrome();
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<JobFilter>("all");
+  const [openJob, setOpenJob] = useState<string | null>(null);
+  const counts = filterCounts(jobs);
+  const visible = sortJobs(jobs).filter((j) => matchesJobFilter(j.health, filter) && matchesJobQuery(j, query));
+
   return (
     <div className="flex flex-col gap-8">
       <AdminSectionHeader section="platform" />
-      <p className="-mt-2 flex items-center gap-1.5 text-sm text-os-grey">
-        Jobs run on a one-minute tick. Pause a job to stop it; Run now never overlaps a run in progress.
-        Interval and setting changes apply from the next run.
-        <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. History keeps runs that did work, failed, or were run by hand." />
-      </p>
+      <div className="-mt-2 flex flex-col gap-4">
+        <p className={cn(bodyText, "flex max-w-3xl items-center gap-1.5")}>
+          Jobs run on a one-minute tick. Open a job to change its settings or see its history.
+          <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. Run now never overlaps a run in progress. History keeps runs that did work, failed, or were run by hand." />
+        </p>
+        {jobs.length > 0 && (
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
+            <SearchInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search jobs"
+              aria-label="Search jobs"
+              containerClassName="md:w-80"
+            />
+            <Segmented<JobFilter>
+              ariaLabel="Filter jobs"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "All", count: counts.all },
+                { value: "attention", label: "Needs attention", count: counts.attention },
+                { value: "paused", label: "Paused", count: counts.paused },
+              ]}
+            />
+          </div>
+        )}
+      </div>
       {jobs.length === 0 ? (
         <div className={panel}>
           <JobsEmpty />
         </div>
+      ) : visible.length === 0 ? (
+        <div className={panel}>
+          <JobsEmpty filtered />
+        </div>
       ) : (
-        <ul className={cn(panel, "divide-y divide-os-container/70")}>
-          {ordered.map((job) => (
-            <JobRow key={job.name} job={job} />
-          ))}
-        </ul>
+        <div className={cn(adminTable.wrap, "os-scroll")}>
+          <table className="w-full min-w-[720px]">
+            <thead>
+              <tr>
+                {COLUMNS.map((label) => (
+                  <th key={label || "actions"} className={adminTable.th}>
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((job) => (
+                <JobRow
+                  key={job.name}
+                  job={job}
+                  open={openJob === job.name}
+                  onOpen={() => setOpenJob(job.name)}
+                  onClose={() => setOpenJob(null)}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

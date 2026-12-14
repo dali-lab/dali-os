@@ -25,7 +25,14 @@ export function PayrollEmpty({
   );
 }
 
-export function JobsEmpty() {
+export function JobsEmpty({ filtered = false }: { filtered?: boolean } = {}) {
+  if (filtered) {
+    return (
+      <EmptyState art="search" title="No jobs match">
+        Jobs whose name or description matches, under the picked filter, show up here.
+      </EmptyState>
+    );
+  }
   return (
     <EmptyState art="repeat-loop" title="No jobs registered">
       Jobs from the registry show up here with their last run.
