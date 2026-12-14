@@ -106,12 +106,13 @@ Built to take more sources than education (calendar events next). Each source pl
 
 `BookingRequest` as built also carries `emsSummaryLink`, `emsRoomId` and `roomName`, so the map can show which room a booked session is in.
 
-### Phase 2: Extension skeleton
+### Phase 2: Extension skeleton (built Dec 13)
 
-- [ ] `manifest.json` (MV3): content script on the EMS origin, host permission for DALI OS (and localhost in dev)
-- [ ] `dali.js`: the three DALI calls in the background worker, with a configurable `BASE`
-- [ ] Messaging between the content script and the background worker
-- [ ] Floating button on the EMS Create A Reservation page that opens an empty modal (Shadow DOM so EMS styles can't leak in)
+- [x] `manifest.json` (MV3): content script on the EMS origin, host permissions for production, staging and localhost DALI OS
+- [x] `lib/dali.js`: the three DALI calls in the background worker. The server (Production, Staging or Local) is picked in the toolbar popup.
+- [x] Messaging between the content script and the background worker (`ems:dali` with `list`, `get`, `save`)
+- [x] Floating button on the Create A Reservation page that opens the panel (closed Shadow DOM). The panel already loads courses and sessions with their booking status, and handles signed out, errors and nothing to book.
+- [x] `daliDev` in the worker console for testing the save call before Phase 5
 
 ### Phase 3: EMS adapter (read only)
 
