@@ -62,5 +62,4 @@ export async function runListAlumniRoster(ctx: McpCtx, args: Args) {
 export const LIST_ALUMNI_ROSTER_MCP_TOOL: McpTool = {
   def: LIST_ALUMNI_ROSTER_TOOL,
   run: (ctx, args) => runListAlumniRoster(ctx, args as Args),
-  featureFlag: "alumni-outreach",
 };

@@ -1485,7 +1485,6 @@ List alumni and how far each has got onto DALI OS. Core only. Each row has name,
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Read only
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2128,7 +2127,6 @@ List the booking links the signed-in member owns: title, URL, kind, lengths, whe
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys only
 - **Effect:** Read only
-- **Feature flag:** `booking-links`
 
 This tool takes no input.
 
@@ -2252,7 +2250,6 @@ List alumni outreach cards (one alum on one role of an initiative). Core only. E
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Read only
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2564,7 +2561,6 @@ Read and edit alumni outreach initiatives and their roles. Core only. Pass `acti
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -3342,7 +3338,6 @@ Add alumni to outreach roles and track them. Core only. No email is sent. Pass `
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |

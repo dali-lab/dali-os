@@ -41,9 +41,9 @@ beforeEach(() => {
 });
 
 describe("list_alumni_roster", () => {
-  it("is a read tool behind the alumni-outreach flag and Core-only in the audience policy", () => {
+  it("is a read tool with no flag and Core-only in the audience policy", () => {
     expect(LIST_ALUMNI_ROSTER_TOOL.requiredScope).toBe("mcp:read");
-    expect(ALUMNI_TOOLS[0]!.featureFlag).toBe("alumni-outreach");
+    expect(ALUMNI_TOOLS[0]!.featureFlag).toBeUndefined();
     expect(audienceAllows("list_alumni_roster", { isCore: false } as never)).toBe(false);
     expect(audienceAllows("list_alumni_roster", { isCore: true } as never)).toBe(true);
   });

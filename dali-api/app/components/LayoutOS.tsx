@@ -231,7 +231,6 @@ export function LayoutOS({
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
-    'alumni-outreach': useFeatureFlag('alumni-outreach'),
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }

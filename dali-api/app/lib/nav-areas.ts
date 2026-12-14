@@ -602,7 +602,6 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
-  if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
   if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
   return REGROUPED_AREAS.map((a) =>
     a.key === "projects" ||

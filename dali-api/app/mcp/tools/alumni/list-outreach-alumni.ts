@@ -91,5 +91,4 @@ export async function runListOutreachAlumni(ctx: McpCtx, args: Args) {
 export const LIST_OUTREACH_ALUMNI_MCP_TOOL: McpTool = {
   def: LIST_OUTREACH_ALUMNI_TOOL,
   run: (ctx, args) => runListOutreachAlumni(ctx, args as Args),
-  featureFlag: "alumni-outreach",
 };
