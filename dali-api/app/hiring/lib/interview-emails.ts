@@ -160,7 +160,7 @@ export async function sendInterviewReminderEmails(interviewId: string): Promise<
         bodyHtml: rendered.html,
         bodyText: rendered.text,
         eventType: "hiring.interview.reminder",
-        dedupKey: interviewReminderKey(interviewId, recipient.email),
+        dedupKey: interviewReminderKey(interviewId, type, recipient.email),
       });
       ids.push(id);
     }

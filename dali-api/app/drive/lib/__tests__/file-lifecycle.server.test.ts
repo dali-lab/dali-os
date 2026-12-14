@@ -290,6 +290,7 @@ describe("purgeFile", () => {
       vi.mocked(deleteObjects).mockRejectedValueOnce(new Error("s3 down"));
       const out = await purgeFile({ fileId: "f1", actorId: "u1" });
       await expect(out.storageDeleted).resolves.toBe(false);
+      expect(out.objectKeys).toEqual(["uploads/a"]);
       expect(emit).toHaveBeenCalled();
       expect(log).toHaveBeenCalledWith(expect.stringContaining("could not delete"), "f1", ["uploads/a"], "s3 down");
       log.mockRestore();

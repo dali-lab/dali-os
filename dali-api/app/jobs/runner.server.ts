@@ -215,6 +215,7 @@ type ClaimedRow = {
   lastSuccessAt: Date | null;
   lastRunAt?: Date | null;
   lastStatus?: JobRunStatus | null;
+  lastError?: string | null;
 };
 
 type Outcome = {
@@ -235,11 +236,15 @@ function outcomeOf(result: JobResult | undefined | null): Outcome {
   return { status: items > 0 ? "Warning" : "Error", items, failed, note, error };
 }
 
-// Clean kicks and quiet scheduled runs leave no history row, so busy event
-// jobs and the 1-minute jobs don't flood JobRun.
-function shouldRecordRun(outcome: Outcome, trigger: JobRunTrigger): boolean {
-  if (trigger === "Manual" || outcome.status !== "Success") return true;
-  return trigger === "Schedule" && outcome.items > 0;
+// Clean kicks, kicks that repeat the last failure, and quiet scheduled runs leave
+// no history row, so busy event jobs and the 1-minute jobs don't flood JobRun.
+function shouldRecordRun(outcome: Outcome, trigger: JobRunTrigger, row: ClaimedRow): boolean {
+  if (trigger === "Manual") return true;
+  if (trigger === "Kick") {
+    if (outcome.status === "Success") return false;
+    return outcome.status !== row.lastStatus || outcome.error !== (row.lastError ?? null);
+  }
+  return outcome.status !== "Success" || outcome.items > 0;
 }
 
 // Cadence and settings come from the ROW, not the registry defaults. nextRunAt
@@ -292,7 +297,7 @@ async function executeClaimed(
         lastDurationMs: durationMs,
         lockedUntil: null,
         ...(nextRunAt ? { nextRunAt } : {}),
-        ...(outcome.status === "Success" ? { lastSuccessAt: now } : {}),
+        ...(outcome.status === "Success" && !keepPriorStatus ? { lastSuccessAt: now } : {}),
         ...(keepPriorStatus
           ? {}
           : {
@@ -302,7 +307,7 @@ async function executeClaimed(
               lastFailed: outcome.failed,
               lastNote: outcome.note,
             }),
-        ...(shouldRecordRun(outcome, trigger)
+        ...(shouldRecordRun(outcome, trigger, row)
           ? {
               runs: {
                 create: {

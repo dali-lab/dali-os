@@ -397,7 +397,11 @@ function JobRow({ job, open, onOpen, onClose }: { job: JobView; open: boolean; o
         >
           {job.name}
         </button>
-        {open && <JobDetail job={job} controls={controls} onClose={onClose} />}
+        {open && (
+          <span onClick={stop} className="contents">
+            <JobDetail job={job} controls={controls} onClose={onClose} />
+          </span>
+        )}
       </td>
       <td className={cn(adminTable.td, "whitespace-nowrap")}>
         <Pill tone={state.tone}>{state.label}</Pill>

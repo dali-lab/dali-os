@@ -2,7 +2,6 @@
 // into its note, tell the recorder once. See specs/meeting-notes-model.md
 // "5. Post-meeting nudge".
 
-import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { jobFailures } from "~/lib/job-failures.server";
@@ -20,41 +19,39 @@ function pageIdFromDocumentName(documentName: string): string | null {
   return entity === "doc" && id ? id : null;
 }
 
-const RECORDING_SELECT = {
-  id: true,
-  updatedAt: true,
-  userId: true,
-  documentName: true,
-  scheduledMeetingId: true,
-  occurrenceStart: true,
-  scheduledMeeting: { select: { title: true, durationMinutes: true } },
-} as const;
-
-type EligibleRecording = Prisma.MeetingRecordingGetPayload<{ select: typeof RECORDING_SELECT }>;
+type EligibleRecording = {
+  id: string;
+  updatedAt: Date;
+  userId: string;
+  documentName: string;
+  scheduledMeetingId: string;
+  occurrenceStart: Date;
+  title: string;
+  durationMinutes: number;
+};
 
 async function* eligibleRecordings(now: Date): AsyncGenerator<EligibleRecording | null> {
-  let after: { id: string; updatedAt: Date } | null = null;
+  let after = { updatedAt: new Date(now.getTime() - SEVEN_DAYS_MS), id: "" };
   for (let page = 0; page < MAX_SCAN_PAGES; page++) {
-    // Scoped to rows touched in the last week so a very old Done recording
-    // (e.g. restored from a DB snapshot) never fires a stale nudge.
-    const rows: EligibleRecording[] = await prisma.meetingRecording.findMany({
-      where: {
-        status: "Done",
-        insertedAt: null,
-        scheduledMeetingId: { not: null },
-        occurrenceStart: { not: null },
-        updatedAt: { gte: new Date(now.getTime() - SEVEN_DAYS_MS) },
-        ...(after
-          ? { OR: [{ updatedAt: { gt: after.updatedAt } }, { updatedAt: after.updatedAt, id: { gt: after.id } }] }
-          : {}),
-      },
-      select: RECORDING_SELECT,
-      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
-      take: SCAN_PAGE,
-    });
-    yield* rows;
-    if (rows.length < SCAN_PAGE) return;
-    after = rows[rows.length - 1];
+    const rows = await prisma.$queryRaw<EligibleRecording[]>`
+      SELECT r."id", r."updatedAt", r."userId", r."documentName", r."scheduledMeetingId", r."occurrenceStart",
+        m."title", m."durationMinutes"
+      FROM "MeetingRecording" r
+      JOIN "ScheduledMeeting" m ON m."id" = r."scheduledMeetingId"
+      WHERE r."status" = 'Done' AND r."insertedAt" IS NULL AND r."occurrenceStart" IS NOT NULL
+        AND (r."updatedAt", r."id") > (${after.updatedAt}::timestamp, ${after.id}::text)
+        AND NOT EXISTS (
+          SELECT 1 FROM "MeetingReminderLog" l
+          WHERE l."scheduledMeetingId" = r."scheduledMeetingId" AND l."occurrenceStart" = r."occurrenceStart"
+            AND l."userId" = r."userId" AND l."kind" = 'TranscriptReady'
+        )
+      ORDER BY r."updatedAt", r."id"
+      LIMIT ${SCAN_PAGE + 1}`;
+    const more = rows.length > SCAN_PAGE;
+    const pageRows = more ? rows.slice(0, SCAN_PAGE) : rows;
+    yield* pageRows;
+    if (!more) return;
+    after = pageRows[pageRows.length - 1];
   }
   yield null;
 }
@@ -75,10 +72,7 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
       capped = true;
       break;
     }
-    // No meeting link (ad-hoc recording) — nothing to nudge about yet.
-    if (!rec.scheduledMeetingId || !rec.occurrenceStart || !rec.scheduledMeeting) continue;
-
-    const occurrenceEnd = rec.occurrenceStart.getTime() + rec.scheduledMeeting.durationMinutes * MINUTE_MS;
+    const occurrenceEnd = rec.occurrenceStart.getTime() + rec.durationMinutes * MINUTE_MS;
     if (now.getTime() - occurrenceEnd < delayMs) continue;
 
     const pageId = pageIdFromDocumentName(rec.documentName);
@@ -90,7 +84,7 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
       userId: rec.userId,
       kind: "TranscriptReady",
     };
-    const title = rec.scheduledMeeting.title;
+    const title = rec.title;
     try {
       const outcome = await sendClaimed(claim, (dedupKey) =>
         notify({
@@ -116,6 +110,6 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
 
   const notes: string[] = [];
   if (capped) notes.push(`stopped at ${CAP} nudges, the rest go next run`);
-  if (scanLimited) notes.push(`scanned the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} recordings only`);
+  if (scanLimited) notes.push(`checked the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} waiting recordings only`);
   return { items: sent, ...failures.result(), ...(notes.length ? { note: notes.join("; ") } : {}) };
 }

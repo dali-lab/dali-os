@@ -188,18 +188,28 @@ describe("sendInterviewReminderEmails", () => {
     expect(drainNow).toHaveBeenCalledWith(["out-Lin@example.edu", "out-ada@example.edu", "out-grace@example.edu"]);
   });
 
-  it("keys each reminder per interview and recipient so a retried run never sends twice", async () => {
+  it("keys each reminder per interview, audience and recipient so a retried run never sends twice", async () => {
     await sendInterviewReminderEmails("iv1");
 
     expect(msgs().map((m) => m.dedupKey)).toEqual([
-      "hiring.interview.reminder:iv1:lin@example.edu",
-      "hiring.interview.reminder:iv1:ada@example.edu",
-      "hiring.interview.reminder:iv1:grace@example.edu",
+      "hiring.interview.reminder:iv1:InterviewReminderApplicant:lin@example.edu",
+      "hiring.interview.reminder:iv1:InterviewReminderInterviewer:ada@example.edu",
+      "hiring.interview.reminder:iv1:InterviewReminderInterviewer:grace@example.edu",
     ]);
     for (const m of msgs()) {
       expect(m.ics).toBeUndefined();
       expect(m.eventType).toBe("hiring.interview.reminder");
     }
+  });
+
+  it("sends both reminders to someone who is the applicant and an interviewer", async () => {
+    mockApplicant({ firstName: "Ada", dartmouthEmail: "ada@example.edu", netId: null });
+
+    await sendInterviewReminderEmails("iv1");
+
+    const keys = msgs().filter((m) => m.target === "ada@example.edu").map((m) => m.dedupKey);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
   });
 
   it("does not count a recipient whose keyed send was already claimed", async () => {

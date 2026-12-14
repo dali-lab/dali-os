@@ -60,8 +60,8 @@ export function meetingReminderKey(kind: string, scheduledMeetingId: string, occ
   return `meeting.${kind}:${scheduledMeetingId}:${occurrenceStart.toISOString()}`;
 }
 
-export function interviewReminderKey(interviewId: string, email: string): string {
-  return `hiring.interview.reminder:${interviewId}:${email.toLowerCase()}`;
+export function interviewReminderKey(interviewId: string, kind: string, email: string): string {
+  return `hiring.interview.reminder:${interviewId}:${kind}:${email.toLowerCase()}`;
 }
 
 export function alumniInviteLaunchKey(batch: string, userId: string): string {

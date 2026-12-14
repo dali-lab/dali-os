@@ -135,7 +135,7 @@ export async function restoreFile(
   });
 }
 
-export type PurgeFileResult = { storageDeleted: Promise<boolean> };
+export type PurgeFileResult = { storageDeleted: Promise<boolean>; objectKeys: string[] };
 
 export async function purgeFile(
   args: Omit<Common, "actorId"> & { actorId: string | null; fileId: string },
@@ -143,6 +143,7 @@ export async function purgeFile(
 ): Promise<PurgeFileResult> {
   const file = await prisma.projectFile.findUnique({ where: { id: args.fileId }, select: PLACE });
   let storageDeleted: Promise<boolean> = Promise.resolve(true);
+  let objectKeys: string[] = [];
   await withEventsTx(tx, async (db) => {
     const versions = await db.projectFileVersion.findMany({ where: { fileId: args.fileId }, select: { s3Key: true } });
     const keys = [...new Set(versions.map((v) => v.s3Key))];
@@ -152,6 +153,7 @@ export async function purgeFile(
       : [];
     const stillUsed = new Set(shared.map((v) => v.s3Key));
     const orphaned = keys.filter((k) => !stillUsed.has(k));
+    objectKeys = orphaned;
     if (orphaned.length) {
       let settle: (ok: boolean) => void = () => {};
       storageDeleted = new Promise<boolean>((resolve) => (settle = resolve));
@@ -183,7 +185,7 @@ export async function purgeFile(
       auditMetadata: { type: "file", ...(file ? { title: file.title } : {}), ...viaMeta(args.via), ...args.auditMetadata },
     });
   });
-  return { storageDeleted };
+  return { storageDeleted, objectKeys };
 }
 
 export async function moveFile(

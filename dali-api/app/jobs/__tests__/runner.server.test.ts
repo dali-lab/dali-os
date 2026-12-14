@@ -332,6 +332,29 @@ describe("kicked runs", () => {
     expect(data.lastStatus).toBeUndefined();
     expect(data.lastError).toBeUndefined();
     expect(data.lastRunAt).toBeInstanceOf(Date);
+    expect(data.lastSuccessAt).toBeUndefined();
+  });
+
+  it("advance lastSuccessAt when the last run was clean", async () => {
+    mockPrisma.scheduledJob.findUnique.mockResolvedValue(jobRow({ lastStatus: "Success" }));
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.lastSuccessAt).toBeInstanceOf(Date);
+  });
+
+  it("do not add a history row for a failure the last run already recorded", async () => {
+    mockPrisma.scheduledJob.findUnique.mockResolvedValue(jobRow({ lastStatus: "Error", lastError: "boom" }));
+    handler.mockRejectedValue(new Error("boom"));
+    await runJob("test-job", { kick: true });
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.runs).toBeUndefined();
+    expect(data.lastStatus).toBe("Error");
+  });
+
+  it("add a history row when a kick fails differently", async () => {
+    mockPrisma.scheduledJob.findUnique.mockResolvedValue(jobRow({ lastStatus: "Error", lastError: "other" }));
+    handler.mockRejectedValue(new Error("boom"));
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.runs.create).toMatchObject({ trigger: "Kick", error: "boom" });
   });
 
   it("leave no history row when clean, even with work done", async () => {

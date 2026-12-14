@@ -45,6 +45,9 @@ test.describe("admin jobs panel", () => {
     await expect(drawer.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(drawer.getByRole("heading", { name: "History" })).toBeVisible();
     await expect(drawer.getByLabel("outbound-drain interval in minutes")).toBeVisible();
+
+    await drawer.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
   });
 
   test("toggle persists across reload", async ({ page }) => {

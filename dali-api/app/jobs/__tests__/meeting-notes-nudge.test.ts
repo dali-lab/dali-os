@@ -12,6 +12,9 @@ const mockPrisma = prisma as unknown as Record<
   Record<string, ReturnType<typeof vi.fn>>
 >;
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
+const mockQuery = vi.fn();
+const sqlOf = (call: unknown[]) => (call[0] as string[]).join("?");
+const paramsOf = (call: unknown[]) => call.slice(1);
 
 const NOW = new Date("2026-07-15T15:00:00Z");
 // Occurrence 13:00-13:30, ended 90 minutes before NOW — well past the default
@@ -25,14 +28,17 @@ function recording(overrides: Record<string, unknown> = {}) {
     documentName: "doc:page1:body",
     scheduledMeetingId: "m1",
     occurrenceStart: OCCURRENCE_START,
-    scheduledMeeting: { title: "Standup", durationMinutes: 30 },
+    title: "Standup",
+    durationMinutes: 30,
+    updatedAt: NOW,
     ...overrides,
   };
 }
 
 beforeEach(() => {
   vi.resetAllMocks();
-  mockPrisma.meetingRecording = { findMany: vi.fn().mockResolvedValue([recording()]) } as never;
+  (prisma as unknown as { $queryRaw: ReturnType<typeof vi.fn> }).$queryRaw = mockQuery;
+  mockQuery.mockResolvedValue([recording()]);
   mockPrisma.meetingReminderLog = {
     create: vi.fn().mockResolvedValue({}),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
@@ -42,42 +48,33 @@ beforeEach(() => {
 });
 
 describe("runMeetingNotesNudge", () => {
-  it("queries only Done, not-yet-inserted recordings with a meeting link, touched in the last week", async () => {
+  it("queries Done, not-yet-inserted recordings with a meeting, skipping ones already nudged", async () => {
     await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
-    expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          status: "Done",
-          insertedAt: null,
-          scheduledMeetingId: { not: null },
-          occurrenceStart: { not: null },
-          updatedAt: expect.objectContaining({ gte: expect.any(Date) }),
-        }),
-      }),
-    );
+    const sql = sqlOf(mockQuery.mock.calls[0]);
+    expect(sql).toContain(`r."status" = 'Done'`);
+    expect(sql).toContain(`r."insertedAt" IS NULL`);
+    expect(sql).toContain(`JOIN "ScheduledMeeting"`);
+    expect(sql).toMatch(/NOT EXISTS \([\s\S]*"MeetingReminderLog"[\s\S]*'TranscriptReady'/);
+    expect(sql).toMatch(/ORDER BY r."updatedAt", r."id"/);
   });
 
-  it("scans in a stable oldest-first order", async () => {
+  it("starts the scan a week back and reads one row past the page", async () => {
     await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
-    expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: SCAN_PAGE }),
-    );
-    expect(mockPrisma.meetingRecording.findMany.mock.calls[0][0].where).not.toHaveProperty("OR");
-  });
-
-  it("reads the next page past already-nudged rows", async () => {
-    const taken = Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `old${i}`, userId: `old${i}`, updatedAt: NOW }));
-    mockPrisma.meetingRecording.findMany.mockResolvedValueOnce(taken).mockResolvedValueOnce([recording({ id: "new1" })]);
-    mockPrisma.meetingReminderLog.create.mockImplementation(async ({ data }: { data: { userId: string } }) => {
-      if (data.userId.startsWith("old")) throw Object.assign(new Error("dup"), { code: "P2002" });
-      return {};
-    });
-    const result = await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
-    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0].where.OR).toEqual([
-      { updatedAt: { gt: NOW } },
-      { updatedAt: NOW, id: { gt: `old${SCAN_PAGE - 1}` } },
+    expect(paramsOf(mockQuery.mock.calls[0])).toEqual([
+      new Date(NOW.getTime() - 7 * 24 * 60 * 60 * 1000),
+      "",
+      SCAN_PAGE + 1,
     ]);
-    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0]).not.toHaveProperty("cursor");
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the next page after the last row it handled", async () => {
+    const first = Array.from({ length: SCAN_PAGE + 1 }, (_, i) =>
+      recording({ id: `r${String(i).padStart(4, "0")}`, userId: `u${i}`, documentName: "not-a-page" }),
+    );
+    mockQuery.mockResolvedValueOnce(first).mockResolvedValueOnce([recording({ id: "new1" })]);
+    const result = await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
+    expect(paramsOf(mockQuery.mock.calls[1]).slice(0, 2)).toEqual([NOW, first[SCAN_PAGE - 1].id]);
     expect(result).toMatchObject({ items: 1, failed: 0 });
     expect(result.note).toBeUndefined();
   });
@@ -128,7 +125,7 @@ describe("runMeetingNotesNudge", () => {
   });
 
   it("skips an occurrence that hasn't ended delayMinutes ago yet", async () => {
-    mockPrisma.meetingRecording.findMany.mockResolvedValue([
+    mockQuery.mockResolvedValue([
       // Occurrence ends at 14:50 — only 10 minutes before NOW, short of the
       // default 15-minute delay.
       recording({ occurrenceStart: new Date("2026-07-15T14:20:00Z") }),
@@ -142,21 +139,8 @@ describe("runMeetingNotesNudge", () => {
     expect(mockNotify).not.toHaveBeenCalled();
   });
 
-  it("skips a recording with no meeting link", async () => {
-    mockPrisma.meetingRecording.findMany.mockResolvedValue([
-      recording({ scheduledMeetingId: null, occurrenceStart: null, scheduledMeeting: null }),
-    ]);
-    const result = await runMeetingNotesNudge({
-      now: NOW,
-      lastSuccessAt: null,
-      settings: { delayMinutes: 15 },
-    });
-    expect(result.items).toBe(0);
-    expect(mockNotify).not.toHaveBeenCalled();
-  });
-
   it("skips a recording whose documentName isn't a page body", async () => {
-    mockPrisma.meetingRecording.findMany.mockResolvedValue([
+    mockQuery.mockResolvedValue([
       recording({ documentName: "presence:room1" }),
     ]);
     const result = await runMeetingNotesNudge({
@@ -192,7 +176,7 @@ describe("runMeetingNotesNudge", () => {
     });
 
     it("keeps going after a failed nudge", async () => {
-      mockPrisma.meetingRecording.findMany.mockResolvedValue([recording(), recording({ id: "rec2", userId: "u2" })]);
+      mockQuery.mockResolvedValue([recording(), recording({ id: "rec2", userId: "u2" })]);
       mockNotify.mockRejectedValueOnce(new Error("outbox down"));
       expect(await run()).toMatchObject({ items: 1, failed: 1 });
     });
@@ -202,12 +186,19 @@ describe("runMeetingNotesNudge", () => {
       expect(await run()).toMatchObject({ items: 0, failed: 0 });
     });
 
-    it("notes when every scan page was full", async () => {
-      mockPrisma.meetingRecording.findMany.mockResolvedValue(
-        Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" })),
+    it("notes when rows remain after the last scan page", async () => {
+      mockQuery.mockResolvedValue(
+        Array.from({ length: SCAN_PAGE + 1 }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" })),
       );
-      expect((await run()).note).toBe(`scanned the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} recordings only`);
-      expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledTimes(MAX_SCAN_PAGES);
+      expect((await run()).note).toBe(`checked the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} waiting recordings only`);
+      expect(mockQuery).toHaveBeenCalledTimes(MAX_SCAN_PAGES);
+    });
+
+    it("does not note a scan limit when the last page is exactly full", async () => {
+      const full = Array.from({ length: SCAN_PAGE + 1 }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" }));
+      for (let i = 0; i < MAX_SCAN_PAGES - 1; i++) mockQuery.mockResolvedValueOnce(full);
+      mockQuery.mockResolvedValueOnce(full.slice(0, SCAN_PAGE));
+      expect((await run()).note).toBeUndefined();
     });
   });
 });

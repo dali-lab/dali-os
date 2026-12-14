@@ -111,8 +111,10 @@ export const GIVE_UP_AFTER_MS = 60 * 60_000;
 const FAILURE_MEMORY_DAYS = 7;
 const MAX_REMEMBERED_EVENTS = 500;
 
-// Events must be numbered in order, so an event whose fan-out fails holds back
-// the ones after it until it has failed for GIVE_UP_AFTER_MS.
+const SOURCE_KEY = (label: string) => `source:${label}`;
+
+// Events must be numbered in order, so a failing event holds back the ones after
+// it until the event, or the subscription failing it, has failed for GIVE_UP_AFTER_MS.
 function dispatchablePrefix(
   ids: string[],
   failures: PrepareFailure[],
@@ -120,13 +122,18 @@ function dispatchablePrefix(
   now: Date,
   record: (label: string, error: unknown) => void,
 ): { ids: string[]; heldAt: string | null } {
+  const stamp = now.toISOString();
   const byEvent = new Map<string, PrepareFailure[]>();
-  for (const f of failures) byEvent.set(f.eventId, [...(byEvent.get(f.eventId) ?? []), f]);
+  for (const f of failures) {
+    byEvent.set(f.eventId, [...(byEvent.get(f.eventId) ?? []), f]);
+    firstFailedAt[f.eventId] ??= stamp;
+    firstFailedAt[SOURCE_KEY(f.label)] ??= stamp;
+  }
+  const expired = (key: string) => now.getTime() - new Date(firstFailedAt[key]).getTime() >= GIVE_UP_AFTER_MS;
   for (const [index, id] of ids.entries()) {
     const failed = byEvent.get(id);
     if (!failed) continue;
-    firstFailedAt[id] ??= now.toISOString();
-    const givingUp = now.getTime() - new Date(firstFailedAt[id]).getTime() >= GIVE_UP_AFTER_MS;
+    const givingUp = expired(id) || failed.every((f) => expired(SOURCE_KEY(f.label)));
     for (const f of failed) {
       record(givingUp ? `event ${id} ${f.label}, delivery dropped after an hour` : `event ${id} ${f.label}`, f.error);
     }
@@ -135,20 +142,31 @@ function dispatchablePrefix(
   return { ids, heldAt: null };
 }
 
+let memoryMayHaveEntries = true;
+
+export function resetDispatchFailureMemory(): void {
+  memoryMayHaveEntries = true;
+}
+
 export async function runEventsDispatch({ now, settings, kick }: JobContext): Promise<JobResult> {
   const failures = jobFailures(EVENTS_DISPATCH_JOB);
   const batch = await prepareBatch();
-  const remembered =
-    batch.failures.length > 0 ? await readRecentFailures(EVENTS_DISPATCH_JOB, now, FAILURE_MEMORY_DAYS) : {};
+  const useMemory = batch.failures.length > 0 || memoryMayHaveEntries;
+  const remembered = useMemory ? await readRecentFailures(EVENTS_DISPATCH_JOB, now, FAILURE_MEMORY_DAYS) : {};
   const before = JSON.stringify(remembered);
   const { ids, heldAt } = dispatchablePrefix(batch.ids, batch.failures, remembered, now, (label, err) =>
     failures.record(label, err),
   );
   const dispatched = await commitBatch(ids, batch.prepared);
+  const failingSources = new Set(batch.failures.map((f) => SOURCE_KEY(f.label)));
   for (const id of ids) delete remembered[id];
-  if (JSON.stringify(remembered) !== before) {
+  for (const key of Object.keys(remembered)) {
+    if (key.startsWith("source:") && !failingSources.has(key)) delete remembered[key];
+  }
+  if (useMemory && JSON.stringify(remembered) !== before) {
     await writeRecentFailures(EVENTS_DISPATCH_JOB, remembered, MAX_REMEMBERED_EVENTS);
   }
+  memoryMayHaveEntries = Object.keys(remembered).length > 0;
 
   let pruned = 0;
   if (!kick && now.getTime() - lastPruneAt >= PRUNE_INTERVAL_MS) {
