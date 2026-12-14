@@ -235,7 +235,6 @@ export function LayoutOS({
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
-  const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
   const areas = visibleAreas(roleFlags, navFlags)
@@ -563,7 +562,7 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
-        onAsk={askEnabled ? openAsk : undefined}
+        onAsk={openAsk}
       />
       <OpenInDesktopRedirect />
       <NewTaskAnywhere />

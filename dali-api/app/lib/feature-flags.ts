@@ -62,12 +62,6 @@ export const FEATURE_FLAGS = [
       "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (with estimated dollar cost and links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Also each project's Infrastructure page and Overview card, which any member can read, and the sync that gives staffed people access to the project's Neon databases. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
   },
   {
-    key: "infra-setup",
-    label: "Infrastructure setup",
-    description:
-      "Lets Core and Admin set up a project's database, Fly app, GitHub repo and team access in one guided run from the project's infrastructure page, with retry, skip, cancel and removal of what the run created. Needs the infrastructure dashboard. Ships off.",
-  },
-  {
     key: "email-personal",
     label: "Email: personal DALI inbox",
     description:
@@ -100,12 +94,6 @@ export const FEATURE_FLAGS = [
       "Every request from the website's support plan finder (dali.dartmouth.edu/support-plans): dali.website calls api/v1/public/partner-meeting-requests and DALI OS emails partners@dali.dartmouth.edu with the details, with requests to meet marked in the subject. Turning this off makes that endpoint return 404; the website still files the request to its form. Only the whole-lab setting counts. Ships on.",
     defaultEnabled: true,
     defaultEveryone: true,
-  },
-  {
-    key: "ask-dali",
-    label: "Ask DALI",
-    description:
-      "Ask a question in plain language and get a short answer that cites the docs, meetings and tasks it came from, drawn only from what the member can already open. Read-only. Ships off.",
   },
   {
     key: "project-band-header",
@@ -154,12 +142,6 @@ export const FEATURE_FLAGS = [
     label: "Alumni roster and outreach",
     description:
       "Core and Admin get an Alumni tab under Core: a roster of every alum with how far they have got onto DALI OS, invites sent from there, and outreach to alumni for roles on initiatives. Ships off.",
-  },
-  {
-    key: "accept-after-cycle",
-    label: "Accept after the cycle",
-    description:
-      "Core can add an applicant to a Students cycle that is under review or completed and accept them: their answers to the cycle's own application form are saved and they get the Accepted email with their DALI account. Ships off.",
   },
   {
     key: "meeting-notes-simple-filing",
