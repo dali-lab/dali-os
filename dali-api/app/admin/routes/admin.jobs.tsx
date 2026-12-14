@@ -144,9 +144,9 @@ function JobHistory({ name }: { name: string }) {
     return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
   }
   return (
-    <ul className="flex flex-col gap-1.5 text-xs">
+    <ul className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1.5 text-xs">
       {runs.map((run) => (
-        <li key={run.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-3">
+        <li key={run.id} className="contents">
           <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
           <span className="whitespace-nowrap text-os-grey">
             {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} ·{" "}
@@ -259,11 +259,6 @@ function JobRow({ job }: { job: JobView }) {
             </p>
           </Tooltip>
         )}
-        {showHistory && (
-          <div className="mt-3 rounded-lg bg-os-container/40 px-3 py-2">
-            <JobHistory name={job.name} />
-          </div>
-        )}
         {saveFetcher.data?.error && (
           <p className="mt-2 text-xs text-destructive">{saveFetcher.data.error}</p>
         )}
@@ -363,6 +358,12 @@ function JobRow({ job }: { job: JobView }) {
           }
         />
       </div>
+
+      {showHistory && (
+        <div className="rounded-lg bg-os-container/40 px-3 py-2 md:col-span-full">
+          <JobHistory name={job.name} />
+        </div>
+      )}
     </li>
   );
 }
