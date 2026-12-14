@@ -592,7 +592,7 @@ describe("alumni nav", () => {
 
   it("pins nothing for alumni, so they have no Drive", () => {
     expect(pinnedNavItems(ALUM)).toEqual([]);
-    expect(pinnedNavItems(NOBODY).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NOBODY).map((i) => i.href)).toEqual(["/drive", "/resources"]);
   });
 
   it("keeps Home at / for everyone", () => {
@@ -602,14 +602,14 @@ describe("alumni nav", () => {
 
 describe("pinnedNavItems", () => {
   it("pins Drive, which no area carries", () => {
-    expect(pinnedNavItems().map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems().map((i) => i.href)).toContain("/drive");
     for (const flags of [REGROUP, COMMUNITY]) {
       expect(areasFor(flags).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/drive");
     }
   });
 
-  it("pins Resources at /resources behind its flag, apart from Stories in Community", () => {
-    const pinned = pinnedNavItems(NOBODY, { resources: true });
+  it("pins Resources at /resources after Drive with no flag, apart from Stories in Community", () => {
+    const pinned = pinnedNavItems(NOBODY);
     expect(pinned.map((i) => [i.label, i.href])).toEqual([
       ["Drive", "/drive"],
       ["Resources", "/resources"],
@@ -640,13 +640,13 @@ describe("onboarding placement", () => {
   const eduHrefs = (r: RoleFlags, flags: object) => areaHrefs("education", r, flags);
 
   it("is hidden everywhere while the flag is off", () => {
-    expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive", "/resources"]);
     expect(eduHrefs(NOBODY, {})).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack", {}, NOBODY)).toBeUndefined();
   });
 
   it("pins Journeys under Drive for a first-term member", () => {
-    expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Journeys"]);
+    expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Resources", "Journeys"]);
     expect(eduHrefs(NEW, ON)).not.toContain("/journeys");
   });
 
@@ -656,7 +656,7 @@ describe("onboarding placement", () => {
   });
 
   it("puts Journeys in the Education area for everyone else", () => {
-    expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive", "/resources"]);
     expect(eduHrefs(NOBODY, ON)).toContain("/journeys");
     expect(areaHrefs("projects", NOBODY, ON)).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("education");

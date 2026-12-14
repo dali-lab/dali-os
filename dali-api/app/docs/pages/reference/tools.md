@@ -1226,7 +1226,6 @@ One Resources page: title, domain, published state and its page as Markdown. Pas
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys and service accounts (`member_read`, `project`)
 - **Effect:** Read only
-- **Feature flag:** `resources`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2439,7 +2438,6 @@ List the Resources pages you can open, one per domain: id, domain, title, whethe
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys and service accounts (`member_read`, `project`)
 - **Effect:** Read only
-- **Feature flag:** `resources`
 
 This tool takes no input.
 

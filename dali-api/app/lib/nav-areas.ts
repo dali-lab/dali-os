@@ -651,10 +651,9 @@ export function pinnedNavItems(
 ): SubTab[] {
   if (r.hasAlumniView) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  const hub: SubTab[] = flags["resources"] ? [RESOURCES_NAV_ITEM] : [];
   return r.isNewMember && flags["onboarding-journeys"]
-    ? [drive, ...hub, ONBOARDING_NAV_ITEM]
-    : [drive, ...hub];
+    ? [drive, RESOURCES_NAV_ITEM, ONBOARDING_NAV_ITEM]
+    : [drive, RESOURCES_NAV_ITEM];
 }
 
 /** Where the wordmark and the workspace's first tab land. */

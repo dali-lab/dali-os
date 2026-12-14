@@ -9,10 +9,9 @@ import {
 } from "./hubs";
 
 export const RESOURCES_TOOLS: McpTool[] = [
-  { def: LIST_RESOURCES_PAGES_TOOL, featureFlag: "resources", run: (ctx) => runListResourcesPages(ctx) },
+  { def: LIST_RESOURCES_PAGES_TOOL, run: (ctx) => runListResourcesPages(ctx) },
   {
     def: GET_RESOURCES_PAGE_TOOL,
-    featureFlag: "resources",
     run: (ctx, args) => runGetResourcesPage(ctx, args as Parameters<typeof runGetResourcesPage>[1]),
   },
 ];

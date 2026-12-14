@@ -68,12 +68,6 @@ export const FEATURE_FLAGS = [
       "Lets Core and Admin set up a project's database, Fly app, GitHub repo and team access in one guided run from the project's infrastructure page, with retry, skip, cancel and removal of what the run created. Needs the infrastructure dashboard. Ships off.",
   },
   {
-    key: "resources",
-    label: "Resources",
-    description:
-      "A Resources entry beside Calendar, Email and Drive: freely created hub pages, each a blank canvas its owners lay out with the editor's / blocks. Every lab member can read published hubs. Ships off.",
-  },
-  {
     key: "email-personal",
     label: "Email: personal DALI inbox",
     description:
@@ -172,12 +166,6 @@ export const FEATURE_FLAGS = [
     label: "Alumni roster and outreach",
     description:
       "Core and Admin get an Alumni tab under Core: a roster of every alum with how far they have got onto DALI OS, invites sent from there, and outreach to alumni for roles on initiatives. Ships off.",
-  },
-  {
-    key: "alumni-onboarding-v5",
-    label: "Alumni onboarding on sign-in",
-    description:
-      "Alumni who have not finished onboarding land on the onboarding start screen, or the step they saved, right after signing in, with their requested page kept for Finish later. Ships off.",
   },
   {
     key: "accept-after-cycle",
