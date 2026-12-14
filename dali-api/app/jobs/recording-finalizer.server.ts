@@ -8,6 +8,7 @@ import {
   applyResult,
   deleteRecordings,
   finalizeEmpty,
+  retryStuckProcessing,
   startProcessing,
 } from "~/calendar/lib/meeting-recording.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
@@ -36,8 +37,8 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
     }
   };
 
-  const dispatch = async (rec: { id: string }): Promise<boolean> => {
-    const outcome = await startProcessing(rec);
+  const dispatched = async (started: ReturnType<typeof startProcessing>): Promise<boolean> => {
+    const outcome = await started;
     if (outcome.status === "failed") throw new Error(outcome.error);
     return outcome.status === "dispatched";
   };
@@ -53,7 +54,7 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
     },
     take: TAKE,
   });
-  await each(abandoned, "abandoned", (rec) => (rec.channels.length > 0 ? dispatch(rec) : finalizeEmpty(rec)));
+  await each(abandoned, "abandoned", (rec) => (rec.channels.length > 0 ? dispatched(startProcessing(rec)) : finalizeEmpty(rec)));
 
   // (b) A dispatched job that never called back: retry once, fail on the second timeout.
   const stuck = await prisma.meetingRecording.findMany({
@@ -65,12 +66,7 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
       await applyResult(rec, { channels: {}, error: "Transcription timed out." });
       return;
     }
-    const released = await prisma.meetingRecording.updateMany({
-      where: { id: rec.id, status: "Processing" },
-      data: { status: "Stopped", error: RETRY_PENDING_MARKER },
-    });
-    if (released.count === 0) return false;
-    return dispatch(rec);
+    return dispatched(retryStuckProcessing(rec));
   });
 
   // (c) updatedAt, because Continue puts an old row back in Pending.
@@ -79,7 +75,7 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
     take: TAKE,
   });
   await each(unclaimed, "unclaimed", async (rec) => {
-    if (rec.channels.length > 0) return dispatch(rec);
+    if (rec.channels.length > 0) return dispatched(startProcessing(rec));
     await deletePrefix(rec.id);
     await deleteRecordings([rec], SYSTEM, { reason: "unclaimed" });
   });
@@ -89,7 +85,7 @@ export async function runRecordingFinalizer({ now }: JobContext): Promise<JobRes
     where: { status: "Stopped", finalizedAt: null, updatedAt: { lt: new Date(now.getTime() - STOPPED_UNFINISHED_MS) } },
     take: TAKE,
   });
-  await each(stoppedUnfinished, "stopped", (rec) => (rec.channels.length > 0 ? dispatch(rec) : finalizeEmpty(rec)));
+  await each(stoppedUnfinished, "stopped", (rec) => (rec.channels.length > 0 ? dispatched(startProcessing(rec)) : finalizeEmpty(rec)));
 
   // (e) Finished recordings keep their audio for a day.
   const expiredAudio = await prisma.meetingRecording.findMany({

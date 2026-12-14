@@ -373,17 +373,23 @@ export async function notify(args: {
     publishNotificationChange(rows.map((row) => row.recipientUserId));
   }
 
-  // A deduped in-app row still gets its email and Slack: their own outbox keys stop a
-  // repeat, and a retry after a failed enqueue must not skip them.
+  // A deduped in-app row still gets the email or Slack it never got, so a retry after a
+  // failed enqueue sends them; the row's own sent marks outlive pruned outbox keys.
+  const alreadyEmailed = new Set<string>();
+  const alreadyDmed = new Set<string>();
   const dedupedInApp = keyed.filter((r) => !rowIdByUser.has(r.user.id));
   if (dedupedInApp.length > 0) {
     const existing = await prisma.notification.findMany({
       where: {
         OR: dedupedInApp.map((r) => ({ recipientUserId: r.user.id, dedupKey: dedupKeyFor(r.recipient) })),
       },
-      select: { id: true, recipientUserId: true },
+      select: { id: true, recipientUserId: true, emailedAt: true, slackDmAt: true },
     });
-    for (const row of existing) rowIdByUser.set(row.recipientUserId, row.id);
+    for (const row of existing) {
+      rowIdByUser.set(row.recipientUserId, row.id);
+      if (row.emailedAt) alreadyEmailed.add(row.recipientUserId);
+      if (row.slackDmAt) alreadyDmed.add(row.recipientUserId);
+    }
   }
 
   // Outbound (email + Slack DM) → the outbox. Enqueue is the claim; drainNow at
@@ -391,7 +397,7 @@ export async function notify(args: {
   const enqueuedIds: Array<string | null> = [];
 
   let emailed = 0;
-  for (const r of resolved.filter((x) => x.instantEmail)) {
+  for (const r of resolved.filter((x) => x.instantEmail && !alreadyEmailed.has(x.user.id))) {
     // User.email is the address the member chose to be reached at; the rest is
     // education's recipientEmail() chain, whose netId fallback only fires for portal students. ccDartmouth delivers
     // to both work addresses in one comma-joined To:.
@@ -442,7 +448,7 @@ export async function notify(args: {
   }
 
   let slackDmed = 0;
-  const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId);
+  const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId && !alreadyDmed.has(r.user.id));
   if (slackConfigured() && slackSendAllowed()) {
     for (const r of dmTargets) {
       const m = merged(r.recipient);

@@ -37,11 +37,11 @@ export async function archiveIdleTasks(opts: {
         archivedAt: null,
         OR: [{ status: "Cancelled" }, { status: "Done", completedAt: null }],
         ...scope,
+        ...(cursor ? { id: { gt: cursor } } : {}),
       },
       select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
       take: SCAN_PAGE,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     if (candidates.length === 0) return { archived, capped: doneCapped };
     cursor = candidates[candidates.length - 1]!.id;
@@ -84,6 +84,7 @@ export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<Arch
         status: { in: [...ARCHIVABLE_STATUSES] },
         project: { kind: "AlumniOutreach" },
         epicId: { not: null },
+        ...(cursor ? { id: { gt: cursor } } : {}),
       },
       select: {
         id: true,
@@ -97,7 +98,6 @@ export async function archiveOutreachAfterInitiativeEnd(now: Date): Promise<Arch
       },
       orderBy: { id: "asc" },
       take: SCAN_PAGE,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
     if (candidates.length === 0) return { archived, capped: false };
     cursor = candidates[candidates.length - 1]!.id;

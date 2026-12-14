@@ -72,7 +72,7 @@ describe("tick", () => {
     });
   });
 
-  it("claims via CAS and runs the handler with the row's lastSuccessAt", async () => {
+  it("claims via CAS and runs the handler with the row's lastSuccessAt and lastRunAt", async () => {
     const ran = await tick(NOW);
     expect(ran).toEqual(["test-job"]);
 
@@ -88,6 +88,7 @@ describe("tick", () => {
     expect(handler).toHaveBeenCalledWith({
       now: NOW,
       lastSuccessAt: new Date("2026-07-14T12:00:00Z"),
+      lastRunAt: null,
       settings: {},
     });
   });
@@ -331,6 +332,18 @@ describe("kicked runs", () => {
     expect(data.lastStatus).toBeUndefined();
     expect(data.lastError).toBeUndefined();
     expect(data.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it("leave no history row when clean, even with work done", async () => {
+    handler.mockResolvedValue({ items: 5 });
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.runs).toBeUndefined();
+  });
+
+  it("record a Warning in the history", async () => {
+    handler.mockResolvedValue({ items: 1, failed: 1, errors: ["x: nope"] });
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.runs.create).toMatchObject({ trigger: "Kick", status: "Warning" });
   });
 
   it("still record their own failures", async () => {

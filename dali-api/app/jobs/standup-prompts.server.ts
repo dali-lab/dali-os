@@ -5,7 +5,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
-import { shouldRunDigest, weekdayInZone } from "~/lib/notification-digest.server";
+import { etDay, shouldRunDigest, weekdayInZone } from "~/lib/notification-digest.server";
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
@@ -40,7 +40,7 @@ export async function runStandupPrompts({
     select: { id: true, slackChannelId: true },
   });
 
-  const utcDay = new Date(now).toISOString().slice(0, 10);
+  const sendDay = etDay(now);
   const failures = jobFailures("standup-prompts");
   const ids: Array<string | null> = [];
   for (const project of projects) {
@@ -49,7 +49,7 @@ export async function runStandupPrompts({
         channel: "slack_channel",
         target: project.slackChannelId!,
         slackText: PROMPT,
-        dedupKey: `slack.standup:${project.id}:${utcDay}`,
+        dedupKey: `slack.standup:${project.id}:${sendDay}`,
         eventType: "standup",
       });
       ids.push(id);

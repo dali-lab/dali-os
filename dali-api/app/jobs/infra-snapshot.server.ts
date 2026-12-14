@@ -52,7 +52,8 @@ function startOfUtcDay(d: Date): Date {
 }
 
 function isFirstRunOfDay(ctx: JobContext): boolean {
-  return !ctx.lastSuccessAt || startOfUtcDay(ctx.lastSuccessAt).getTime() !== startOfUtcDay(ctx.now).getTime();
+  const last = ctx.lastRunAt ?? ctx.lastSuccessAt;
+  return !last || startOfUtcDay(last).getTime() !== startOfUtcDay(ctx.now).getTime();
 }
 
 // Every day Fly still has on the first run of a UTC day, then just yesterday

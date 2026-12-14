@@ -62,18 +62,22 @@ describe("runMeetingNotesNudge", () => {
     expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: SCAN_PAGE }),
     );
-    expect(mockPrisma.meetingRecording.findMany.mock.calls[0][0]).not.toHaveProperty("cursor");
+    expect(mockPrisma.meetingRecording.findMany.mock.calls[0][0].where).not.toHaveProperty("OR");
   });
 
   it("reads the next page past already-nudged rows", async () => {
-    const taken = Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `old${i}`, userId: `old${i}` }));
+    const taken = Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `old${i}`, userId: `old${i}`, updatedAt: NOW }));
     mockPrisma.meetingRecording.findMany.mockResolvedValueOnce(taken).mockResolvedValueOnce([recording({ id: "new1" })]);
     mockPrisma.meetingReminderLog.create.mockImplementation(async ({ data }: { data: { userId: string } }) => {
       if (data.userId.startsWith("old")) throw Object.assign(new Error("dup"), { code: "P2002" });
       return {};
     });
     const result = await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
-    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0]).toMatchObject({ cursor: { id: `old${SCAN_PAGE - 1}` }, skip: 1 });
+    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0].where.OR).toEqual([
+      { updatedAt: { gt: NOW } },
+      { updatedAt: NOW, id: { gt: `old${SCAN_PAGE - 1}` } },
+    ]);
+    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0]).not.toHaveProperty("cursor");
     expect(result).toMatchObject({ items: 1, failed: 0 });
     expect(result.note).toBeUndefined();
   });

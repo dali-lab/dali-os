@@ -392,6 +392,23 @@ export async function startProcessing(rec: Pick<MeetingRecording, "id">): Promis
     data: { status: "Processing" },
   });
   if (claimed.count === 0) return { status: "not-claimed" };
+  return dispatchClaimed(rec);
+}
+
+// Retries a Processing row whose job never called back, without leaving
+// Processing, so a late callback still applies.
+export async function retryStuckProcessing(
+  rec: Pick<MeetingRecording, "id" | "updatedAt">,
+): Promise<StartProcessingOutcome> {
+  const claimed = await prisma.meetingRecording.updateMany({
+    where: { id: rec.id, status: "Processing", updatedAt: rec.updatedAt },
+    data: { error: RETRY_PENDING_MARKER },
+  });
+  if (claimed.count === 0) return { status: "not-claimed" };
+  return dispatchClaimed(rec);
+}
+
+async function dispatchClaimed(rec: Pick<MeetingRecording, "id">): Promise<StartProcessingOutcome> {
   const fresh = await prisma.meetingRecording.findUnique({ where: { id: rec.id } });
   if (!fresh) return { status: "not-claimed" };
 

@@ -213,6 +213,7 @@ type ClaimedRow = {
   intervalMinutes: number;
   settings: unknown;
   lastSuccessAt: Date | null;
+  lastRunAt?: Date | null;
   lastStatus?: JobRunStatus | null;
 };
 
@@ -234,10 +235,11 @@ function outcomeOf(result: JobResult | undefined | null): Outcome {
   return { status: items > 0 ? "Warning" : "Error", items, failed, note, error };
 }
 
-// A quiet run (Success, nothing done) leaves no history row, so the 1-minute
-// jobs don't flood JobRun.
+// Clean kicks and quiet scheduled runs leave no history row, so busy event
+// jobs and the 1-minute jobs don't flood JobRun.
 function shouldRecordRun(outcome: Outcome, trigger: JobRunTrigger): boolean {
-  return trigger === "Manual" || outcome.status !== "Success" || outcome.items > 0;
+  if (trigger === "Manual" || outcome.status !== "Success") return true;
+  return trigger === "Schedule" && outcome.items > 0;
 }
 
 // Cadence and settings come from the ROW, not the registry defaults. nextRunAt
@@ -259,6 +261,7 @@ async function executeClaimed(
     const result = await def.handler({
       now,
       lastSuccessAt: row.lastSuccessAt,
+      lastRunAt: row.lastRunAt ?? null,
       settings: resolveJobSettings(def, row.settings),
       ...(kick ? { kick: true } : {}),
     });

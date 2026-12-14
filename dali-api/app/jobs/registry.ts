@@ -34,6 +34,9 @@ export type JobContext = {
   // run or after a DB rebuild. Handlers that batch work over time (digests)
   // gate on this.
   lastSuccessAt: Date | null;
+  // The job's last run of any outcome. Gate "once a day" work on this, not on
+  // lastSuccessAt, which a partial failure holds back.
+  lastRunAt?: Date | null;
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
@@ -690,7 +693,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "wallet-restyle-broadcast",
     description:
-      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). Disabled on a schedule — trigger it with “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent, so safe to re-run. Fails when neither wallet is configured.",
+      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). It does not run on a schedule. Use “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent, so safe to re-run. Fails when neither wallet is configured.",
     intervalMinutes: 1440,
     enabledByDefault: false,
     handler: runWalletRestyleBroadcastJob,

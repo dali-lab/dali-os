@@ -6,12 +6,19 @@ vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   applyResult: vi.fn(),
   deleteRecordings: vi.fn(),
   finalizeEmpty: vi.fn(),
+  retryStuckProcessing: vi.fn(),
   startProcessing: vi.fn(),
 }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { applyResult, deleteRecordings, finalizeEmpty, startProcessing } from "~/calendar/lib/meeting-recording.server";
+import {
+  applyResult,
+  deleteRecordings,
+  finalizeEmpty,
+  retryStuckProcessing,
+  startProcessing,
+} from "~/calendar/lib/meeting-recording.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 
@@ -28,6 +35,7 @@ beforeEach(() => {
   mockPrisma.meetingRecording.delete.mockResolvedValue({});
   mockPrisma.meetingRecording.updateMany.mockResolvedValue({ count: 1 });
   vi.mocked(startProcessing).mockResolvedValue({ status: "dispatched" });
+  vi.mocked(retryStuckProcessing).mockResolvedValue({ status: "dispatched" });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -96,11 +104,8 @@ describe("recording-finalizer", () => {
 
     await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
 
-    expect(mockPrisma.meetingRecording.updateMany).toHaveBeenCalledWith({
-      where: { id: "r2", status: "Processing" },
-      data: { status: "Stopped", error: "__retry_pending__" },
-    });
-    expect(startProcessing).toHaveBeenCalledWith(rec);
+    expect(retryStuckProcessing).toHaveBeenCalledWith(rec);
+    expect(startProcessing).not.toHaveBeenCalled();
     expect(applyResult).not.toHaveBeenCalled();
   });
 
@@ -225,12 +230,12 @@ describe("recording-finalizer", () => {
 
   it("(b) does not retry a row whose callback landed after the scan", async () => {
     mockPrisma.meetingRecording.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "r2", status: "Processing", error: null }]);
-    mockPrisma.meetingRecording.updateMany.mockResolvedValue({ count: 0 });
+    vi.mocked(retryStuckProcessing).mockResolvedValue({ status: "not-claimed" });
 
     const result = await runRecordingFinalizer({ now: NOW, lastSuccessAt: null, settings: {} });
 
     expect(startProcessing).not.toHaveBeenCalled();
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 0 });
   });
 
   it("counts a failed dispatch and keeps going", async () => {

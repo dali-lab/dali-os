@@ -491,7 +491,7 @@ describe("Vaultwarden sweep", () => {
 });
 
 describe("flyDailyDays", () => {
-  const days = (c: { now: Date; lastSuccessAt: Date | null }) =>
+  const days = (c: { now: Date; lastSuccessAt: Date | null; lastRunAt?: Date | null }) =>
     flyDailyDays({ ...c, settings: {} }).map((d) => d.toISOString().slice(0, 10));
 
   it("reads the 12 days Fly keeps on the first run of a UTC day", () => {
@@ -503,6 +503,15 @@ describe("flyDailyDays", () => {
 
   it("reads them all on the very first run", () => {
     expect(days({ now, lastSuccessAt: null })).toHaveLength(12);
+  });
+
+  it("does not re-read the window on every run while a partial failure holds back lastSuccessAt", () => {
+    const out = days({ now, lastSuccessAt: new Date("2026-10-20T11:00:00Z"), lastRunAt: new Date("2026-10-25T10:00:00Z") });
+    expect(out).toEqual(["2026-10-24", "2026-10-25"]);
+  });
+
+  it("re-reads on the first run of a day by lastRunAt", () => {
+    expect(days({ now, lastSuccessAt: new Date("2026-10-20T09:00:00Z"), lastRunAt: new Date("2026-10-24T23:00:00Z") })).toHaveLength(12);
   });
 
   it("reads yesterday and today on later runs that day", () => {

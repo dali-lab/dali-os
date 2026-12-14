@@ -907,6 +907,31 @@ describe("community.event_nearby opt-in", () => {
     expect(emailCalls().map((a) => a.recipientUserId)).toEqual(["u1", "u2", "u3"]);
   });
 
+  it.each([
+    { sent: { emailedAt: new Date(), slackDmAt: null }, email: false, slack: true },
+    { sent: { emailedAt: null, slackDmAt: new Date() }, email: true, slack: false },
+  ])("skips only the channels a deduped row already went out on ($sent)", async ({ sent, email, slack }) => {
+    threeSubscribers();
+    mockPrisma.user.findMany.mockResolvedValue(["u1", "u2", "u3"].map((id) => user(id, { slackUserId: `S-${id}` })));
+    mockPrisma.notificationPreference.findMany.mockResolvedValue(
+      ["u1", "u2", "u3"].map((userId) => ({
+        userId,
+        eventType: "community.event_nearby",
+        inApp: true,
+        slackDm: true,
+        digestFrequency: "Instant",
+      })),
+    );
+    mockPrisma.notification.findMany.mockImplementation(async (args: { where?: { OR?: unknown } }) =>
+      args.where?.OR ? [{ id: "n2-old", recipientUserId: "u2", ...sent }] : [],
+    );
+    await send(["u1", "u2", "u3"]);
+    expect(emailCalls().some((a) => a.recipientUserId === "u2")).toBe(email);
+    expect(slackCalls().some((a) => a.recipientUserId === "u2")).toBe(slack);
+    expect(emailCalls().map((a) => a.recipientUserId)).toEqual(expect.arrayContaining(["u1", "u3"]));
+    expect(slackCalls().map((a) => a.recipientUserId)).toEqual(expect.arrayContaining(["u1", "u3"]));
+  });
+
   it("does not count an email the outbox already had", async () => {
     threeSubscribers();
     mockEnqueue.mockImplementation(async (a: { recipientUserId?: string }) =>

@@ -22,6 +22,7 @@ function pageIdFromDocumentName(documentName: string): string | null {
 
 const RECORDING_SELECT = {
   id: true,
+  updatedAt: true,
   userId: true,
   documentName: true,
   scheduledMeetingId: true,
@@ -32,7 +33,7 @@ const RECORDING_SELECT = {
 type EligibleRecording = Prisma.MeetingRecordingGetPayload<{ select: typeof RECORDING_SELECT }>;
 
 async function* eligibleRecordings(now: Date): AsyncGenerator<EligibleRecording | null> {
-  let after: string | null = null;
+  let after: { id: string; updatedAt: Date } | null = null;
   for (let page = 0; page < MAX_SCAN_PAGES; page++) {
     // Scoped to rows touched in the last week so a very old Done recording
     // (e.g. restored from a DB snapshot) never fires a stale nudge.
@@ -43,15 +44,17 @@ async function* eligibleRecordings(now: Date): AsyncGenerator<EligibleRecording 
         scheduledMeetingId: { not: null },
         occurrenceStart: { not: null },
         updatedAt: { gte: new Date(now.getTime() - SEVEN_DAYS_MS) },
+        ...(after
+          ? { OR: [{ updatedAt: { gt: after.updatedAt } }, { updatedAt: after.updatedAt, id: { gt: after.id } }] }
+          : {}),
       },
       select: RECORDING_SELECT,
       orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
       take: SCAN_PAGE,
-      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
     });
     yield* rows;
     if (rows.length < SCAN_PAGE) return;
-    after = rows[rows.length - 1].id;
+    after = rows[rows.length - 1];
   }
   yield null;
 }

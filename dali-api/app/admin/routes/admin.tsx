@@ -46,7 +46,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     activeNow,
     activeHour,
     jobsEnabled,
-    jobsFailing,
     outboundPending,
     outboundDead,
     aiAgg,
@@ -59,7 +58,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     prisma.user.count({ where: { lastActiveAt: { gte: activeSince } } }),
     prisma.user.count({ where: { lastActiveAt: { gte: hourSince } } }),
     prisma.scheduledJob.count({ where: { enabled: true } }),
-    prisma.scheduledJob.count({ where: { enabled: true, lastStatus: "Error" } }),
     prisma.outboundMessage.count({ where: { status: "Pending" } }),
     prisma.outboundMessage.count({ where: { status: "Dead" } }),
     prisma.aiUsage.aggregate({
@@ -127,7 +125,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       activeNow,
       activeHour,
       jobsEnabled,
-      jobsFailing,
+      jobsNeedingAttention: attention.counts.platform,
       outboundPending,
       outboundDead,
       aiRequests: aiAgg._sum.count ?? 0,
@@ -201,9 +199,11 @@ export default function AdminOverview() {
         <HealthTile
           to="/admin/platform/jobs"
           label="Jobs"
-          tone={health.jobsFailing > 0 ? "bad" : health.jobsEnabled > 0 ? "ok" : "idle"}
+          tone={health.jobsNeedingAttention > 0 ? "bad" : health.jobsEnabled > 0 ? "ok" : "idle"}
           primary={`${health.jobsEnabled} on`}
-          secondary={health.jobsFailing > 0 ? `${health.jobsFailing} failing` : "None failing"}
+          secondary={
+            health.jobsNeedingAttention > 0 ? `${health.jobsNeedingAttention} need attention` : "None need attention"
+          }
         />
         <HealthTile
           to="/admin/messaging/outbox"

@@ -182,7 +182,7 @@ describe("tick bookkeeping", () => {
     expect(await row()).toMatchObject({ lastStatus: "Success", lastError: null });
   });
 
-  it("hands the handler the row's settings (resolved) and last success", async () => {
+  it("hands the handler the row's settings (resolved), last success and last run", async () => {
     const lastSuccessAt = new Date("2026-07-14T00:00:00Z");
     JOBS.splice(
       0,
@@ -194,13 +194,15 @@ describe("tick bookkeeping", () => {
         ],
       }),
     );
-    await seedRow({ lastSuccessAt, settings: { leadMinutes: 45, batch: 9999, bogus: 1 } });
+    const lastRunAt = new Date("2026-07-14T06:00:00Z");
+    await seedRow({ lastSuccessAt, lastRunAt, settings: { leadMinutes: 45, batch: 9999, bogus: 1 } });
 
     await tick(NOW);
 
     expect(handler).toHaveBeenCalledWith({
       now: NOW,
       lastSuccessAt,
+      lastRunAt,
       settings: { leadMinutes: 45, batch: 10 },
     });
   });
