@@ -4,9 +4,6 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import type { RenderElement } from "~/components/slides/deck/snapshot";
 
-const flags = vi.hoisted(() => ({ live: true }));
-vi.mock("~/components/FeatureFlags", () => ({ useFeatureFlag: (key: string) => (key === "slides-live" ? flags.live : false) }));
-
 import { PollSection } from "../ContentInspector";
 import { InsertMenu } from "../InsertMenu";
 import { thumbnailActions } from "../actions";
@@ -19,7 +16,6 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  flags.live = true;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -98,13 +94,8 @@ describe("Insert menu", () => {
     return [...document.querySelectorAll("[role=menuitem]")].map((i) => i.textContent);
   };
 
-  it("offers Poll when slides-live is on", () => {
+  it("offers Poll", () => {
     expect(open()).toContain("Poll");
-  });
-
-  it("leaves Poll out when slides-live is off", () => {
-    flags.live = false;
-    expect(open()).not.toContain("Poll");
   });
 });
 

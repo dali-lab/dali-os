@@ -10,7 +10,6 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { confirmQuestFields, loadQuestState, markAlumniOnboarded, unconfirmQuestFields } from "~/alumni/lib/alumni-game.server";
 import { QUEST_FIELDS, filledCount } from "~/alumni/lib/quest";
 import { impersonationAllowsWrites, isImpersonating, requireAuth } from "~/lib/auth";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { isSafeLoginNext } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { updateProfileFields } from "~/members/lib/profile-update.server";
@@ -78,7 +77,6 @@ export async function alumniLandingFor(userId: string, requestedPath: string, re
   if (path.startsWith("/alumni/onboarding")) return path;
   const roles = await getUserRoles(userId, request);
   if (!roles.hasAlumniView) return path;
-  if (!(await isFeatureEnabled("alumni-onboarding-v5", userId, roles, request))) return path;
   const auth = await requireAuth(request);
   if (auth.ok && isImpersonating(auth) && !impersonationAllowsWrites()) return path;
   const row = await prisma.user.findUnique({

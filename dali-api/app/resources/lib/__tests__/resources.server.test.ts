@@ -3,14 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: { domain: { findMany: vi.fn() }, domainLeadAssignment: { findMany: vi.fn(), findFirst: vi.fn() }, resourcesPage: { findFirst: vi.fn() } },
 }));
-vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), getUserRoles: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn(), isCurrentMember: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), redirectPartnerToPortal: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getUserRoles, isCore, isCurrentMember } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
 import { hubDomainOptions, loadHubAccess, resourcesViewer } from "../resources.server";
 
 const db = vi.mocked(prisma, true);
@@ -48,27 +46,23 @@ describe("hubDomainOptions", () => {
 });
 
 describe("resourcesViewer", () => {
-  const set = (flag: boolean, member: boolean, core: boolean) => {
-    vi.mocked(getUserRoles).mockResolvedValue({} as any);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(flag);
+  const set = (member: boolean, core: boolean) => {
     vi.mocked(isCurrentMember).mockResolvedValue(member);
     vi.mocked(isCore).mockResolvedValue(core);
   };
 
-  it("admits a lab member with the flag on", async () => {
-    set(true, true, false);
+  it("admits a current member", async () => {
+    set(true, false);
     expect(await resourcesViewer("u1")).toEqual({ core: false });
   });
 
   it("admits Core who is not a lab member", async () => {
-    set(true, false, true);
+    set(false, true);
     expect(await resourcesViewer("u1")).toEqual({ core: true });
   });
 
-  it("turns away everyone when the flag is off, and non-members when it is on", async () => {
-    set(false, true, true);
-    expect(await resourcesViewer("u1")).toBeNull();
-    set(true, false, false);
+  it("turns away someone who is neither a current member nor Core", async () => {
+    set(false, false);
     expect(await resourcesViewer("u1")).toBeNull();
   });
 });
@@ -76,8 +70,6 @@ describe("resourcesViewer", () => {
 describe("loadHubAccess", () => {
   const hub = (over = {}) => ({ id: "h1", title: "Design", coverUrl: null, publishedAt: new Date(0), domainId: "d1", createdById: "x", domain: { displayName: "Design" }, ...over });
   const viewer = (core = false, member = true) => {
-    vi.mocked(getUserRoles).mockResolvedValue({} as any);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     vi.mocked(isCurrentMember).mockResolvedValue(member);
     vi.mocked(isCore).mockResolvedValue(core);
   };

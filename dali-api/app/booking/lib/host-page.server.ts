@@ -7,13 +7,11 @@ import { calendarCoverage, loadHostBusy, loadHostTimezone, loadWorkingHours } fr
 import { nextWeekStartIso, summarizeWindows } from "~/booking/lib/host-ui";
 import type { LinkEditorProps } from "~/booking/components/LinkEditor";
 import { redirectToLogin } from "~/lib/login-next";
-import { bookingFlagOn } from "~/booking/lib/route-helpers.server";
 
 export async function requireHostPage(request: Request): Promise<string> {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
   const userId = auth.user.sub;
-  if (!(await bookingFlagOn(userId, request))) throw new Response("Not found", { status: 404 });
   return userId;
 }
 

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   getUserRoles: vi.fn(),
   user: { findUniqueOrThrow: vi.fn() },
   userCalendarLink: { findMany: vi.fn() },
@@ -17,7 +16,6 @@ const h = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: { user: h.user, userCalendarLink: h.userCalendarLink }, Prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth, unauthorized: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.isFeatureEnabled }));
 vi.mock("~/lib/app-env", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/app-env")>()),
   getFrontendUrl: () => "https://os.example.edu",
@@ -69,7 +67,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   h.getUserRoles.mockResolvedValue({});
-  h.isFeatureEnabled.mockResolvedValue(true);
   h.user.findUniqueOrThrow.mockResolvedValue({
     id: "u1",
     handle: "ada",
@@ -90,14 +87,6 @@ describe.each([
   ["new", newLoader],
   ["edit", editLoader],
 ])("%s page access", (_name, loader) => {
-  it("returns 404 when the flag is off for the viewer", async () => {
-    h.isFeatureEnabled.mockResolvedValue(false);
-    const res = await caught(call(loader as never, undefined, { id: "l1" }));
-    expect(res).toBeInstanceOf(Response);
-    expect(res.status).toBe(404);
-    expect(h.isFeatureEnabled).toHaveBeenCalledWith("booking-links", "u1", {}, expect.any(Request));
-  });
-
   it("redirects an unauthenticated visitor to login", async () => {
     h.requireAuth.mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
     const res = await caught(call(loader as never, "http://localhost/calendar/booking-links", { id: "l1" }));

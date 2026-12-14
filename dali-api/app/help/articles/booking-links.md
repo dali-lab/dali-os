@@ -2,7 +2,6 @@
 title: Booking links
 summary: Share a link so anyone can book time with you, then manage the link, its bookings and its seats.
 audience: [member]
-flag: booking-links
 paths: [/calendar/booking-links, /calendar/booking-links/new, /calendar/booking-links/:id]
 keywords: [booking, schedule, office hours, appointment, calendly, availability, link]
 questions: ["How do I create a booking link?","Who can book time through my link?","How do I pause or delete a booking link?"]

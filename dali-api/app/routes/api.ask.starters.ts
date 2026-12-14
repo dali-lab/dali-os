@@ -2,7 +2,6 @@ import type { Route } from "./+types/api.ask.starters";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { buildStarterIndex } from "~/ask/starters.server";
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -10,7 +9,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   if (!auth.ok) return auth.response;
   const userId = auth.user.sub;
   const roles = await getUserRoles(userId, request);
-  if (!roles.isLabMember || !(await isFeatureEnabled("ask-dali", userId, roles, request))) {
+  if (!roles.isLabMember) {
     return Response.json({ error: "Not available" }, { status: 403 });
   }
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true } });

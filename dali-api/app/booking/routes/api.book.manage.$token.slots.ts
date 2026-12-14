@@ -4,7 +4,7 @@ import { checkRateLimit } from "~/lib/rate-limit";
 import { findBookingByToken } from "~/booking/lib/booking.server";
 import { loadSlots, type SlotLinkRow } from "~/booking/lib/slots.server";
 import { slotsQuerySchema } from "~/booking/lib/schemas";
-import { bookingFlagOn, clientIp, replyError, reply } from "~/booking/lib/route-helpers.server";
+import { clientIp, replyError, reply } from "~/booking/lib/route-helpers.server";
 import { MAX_RANGE_DAYS, type SlotsResponse } from "~/booking/lib/types";
 
 export async function loader({ request, params }: Route.LoaderArgs) {
@@ -13,7 +13,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const limited = checkRateLimit(request, { max: 120, windowMs: 60_000 }, `booking-slots:${clientIp(request)}`);
   if (limited) return withCors(request, limited);
   const booking = await findBookingByToken(params.token!);
-  if (!booking || !(await bookingFlagOn(booking.link.ownerId, request))) return replyError(request, "not_found");
+  if (!booking) return replyError(request, "not_found");
   if (booking.link.deletedAt || booking.link.pausedAt || booking.status !== "Confirmed") {
     return replyError(request, booking.link.deletedAt ? "not_found" : booking.status === "Cancelled" ? "already_cancelled" : "paused");
   }

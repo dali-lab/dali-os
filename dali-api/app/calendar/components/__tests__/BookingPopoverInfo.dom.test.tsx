@@ -33,10 +33,8 @@ describe("BookingPopoverInfo", () => {
     expect(bodyText()).not.toContain("Note");
   });
 
-  it("renders nothing without bookings or with the flag off", async () => {
+  it("renders nothing without bookings", async () => {
     await mountPage(<BookingPopoverInfo bookings={undefined} />);
-    expect(bodyText()).not.toContain("Booked through");
-    await mountPage(<BookingPopoverInfo bookings={[booking]} />, { flags: { "booking-links": false } });
     expect(bodyText()).not.toContain("Booked through");
   });
 

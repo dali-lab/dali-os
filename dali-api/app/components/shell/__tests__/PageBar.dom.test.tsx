@@ -101,10 +101,11 @@ describe("PageBar overflow", () => {
     expect(tile.style.getPropertyValue("--tile-tint")).toBe(DEFAULT_AREA_TINT);
   });
 
-  it("shows Help, favorite and one more-actions button, and nothing else by default", async () => {
+  it("shows Help, Ask, favorite and one more-actions button, and nothing else by default", async () => {
     await mount();
     expect(barButtons()).toEqual([
       "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -137,6 +138,7 @@ describe("PageBar overflow", () => {
       "Record",
       "Share",
       "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);
@@ -209,6 +211,7 @@ describe("PageBar status slot", () => {
       "Share",
       "Presence",
       "Help",
+      "Ask",
       "Add this page to favorites",
       "More actions",
     ]);

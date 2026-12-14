@@ -20,7 +20,7 @@ export async function mountPage(ui: ReactNode, opts: { flags?: Record<string, bo
     { path: "/calendar/booking-links", Component: () => <div>links list</div> },
   ]);
   const view = renderDom(
-    <FeatureFlagsProvider flags={opts.flags ?? { "booking-links": true }}>
+    <FeatureFlagsProvider flags={opts.flags ?? {}}>
       <ToastProvider>
         <DialogProvider>
           <Stub initialEntries={[path]} />
