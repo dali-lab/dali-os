@@ -1950,7 +1950,7 @@ This tool takes no input.
 
 ### `list_jobs`
 
-List all background jobs with their interval, settings, enabled state and last run. Core leads only.
+List all background jobs with their interval, settings, enabled state, health and last run (items done, failed count, note, error). Core leads only.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Core members
