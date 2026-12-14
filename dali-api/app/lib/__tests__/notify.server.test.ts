@@ -858,7 +858,7 @@ describe("community.event_nearby opt-in", () => {
     });
   });
 
-  it("sends one keyed batch for every recipient and skips outbound for deduped ones", async () => {
+  function threeSubscribers() {
     mockPrisma.user.findMany.mockResolvedValue([user("u1"), user("u2"), user("u3")]);
     mockPrisma.notificationPreference.findMany.mockResolvedValue(
       ["u1", "u2", "u3"].map((userId) => ({
@@ -866,17 +866,52 @@ describe("community.event_nearby opt-in", () => {
         eventType: "community.event_nearby",
         inApp: true,
         slackDm: false,
-        digestFrequency: null,
+        digestFrequency: "Instant",
       })),
     );
     mockPrisma.notification.createManyAndReturn.mockResolvedValue([
       { id: "n1", recipientUserId: "u1" },
       { id: "n3", recipientUserId: "u3" },
     ]);
+  }
+
+  it("sends one keyed batch and counts only the in-app rows it created", async () => {
+    threeSubscribers();
     const result = await send(["u1", "u2", "u3"]);
     expect(mockPrisma.notification.createManyAndReturn).toHaveBeenCalledTimes(1);
     expect(result.inApp).toBe(2);
-    const enqueuedFor = mockEnqueue.mock.calls.map((c: unknown[]) => (c[0] as { recipientUserId?: string }).recipientUserId);
-    expect(enqueuedFor).not.toContain("u2");
+  });
+
+  it("still enqueues a deduped recipient's email under its own key, linked to the existing row", async () => {
+    threeSubscribers();
+    mockPrisma.notification.findMany.mockImplementation(async (args: { where?: { OR?: unknown } }) =>
+      args.where?.OR ? [{ id: "n2-old", recipientUserId: "u2" }] : [],
+    );
+    await send(["u1", "u2", "u3"]);
+    const u2 = emailCalls().find((a) => a.recipientUserId === "u2");
+    expect(u2).toMatchObject({
+      dedupKey: "notif:community.event_nearby:ev1:u2:email",
+      notificationId: "n2-old",
+    });
+  });
+
+  it("retries an email whose enqueue failed after the in-app row was written", async () => {
+    threeSubscribers();
+    mockEnqueue.mockRejectedValueOnce(new Error("db blip"));
+    await expect(send(["u1", "u2", "u3"])).rejects.toThrow("db blip");
+
+    mockEnqueue.mockClear();
+    mockPrisma.notification.createManyAndReturn.mockResolvedValue([]);
+    const result = await send(["u1", "u2", "u3"]);
+    expect(result.inApp).toBe(0);
+    expect(emailCalls().map((a) => a.recipientUserId)).toEqual(["u1", "u2", "u3"]);
+  });
+
+  it("does not count an email the outbox already had", async () => {
+    threeSubscribers();
+    mockEnqueue.mockImplementation(async (a: { recipientUserId?: string }) =>
+      a.recipientUserId === "u2" ? { id: null, deduped: true } : { id: "om", deduped: false },
+    );
+    expect((await send(["u1", "u2", "u3"])).emailed).toBe(2);
   });
 });

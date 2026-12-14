@@ -1,11 +1,11 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
-import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { isRoot } from "~/drive/lib/drive-roots";
 import { purgePage } from "~/drive/lib/page-trash.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
 import { jobFailures } from "~/lib/job-failures.server";
+import { readRecentFailures, writeRecentFailures } from "~/lib/job-failure-memory.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DRIVE_TRASH_PURGE_JOB = "drive-trash-purge";
@@ -28,36 +28,12 @@ export const MAX_TRACKED_FAILURES = 500;
 const PAGE_PASSES = 8;
 const PURGEABLE_KINDS = DRIVE_PAGE_KINDS.filter((k) => k !== "Form");
 
-type Failures = Record<string, string>;
-
-async function readFailures(now: Date): Promise<Failures> {
-  const row = await prisma.scheduledJob.findUnique({ where: { name: DRIVE_TRASH_PURGE_JOB }, select: { state: true } });
-  const raw = (row?.state as { failed?: unknown } | null)?.failed;
-  if (!raw || typeof raw !== "object") return {};
-  const since = now.getTime() - FAILURE_RETRY_DAYS * DAY_MS;
-  const kept: Failures = {};
-  for (const [id, at] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof at === "string" && new Date(at).getTime() > since) kept[id] = at;
-  }
-  return kept;
-}
-
-async function writeFailures(failures: Failures) {
-  const newest = Object.entries(failures)
-    .sort((a, b) => b[1].localeCompare(a[1]))
-    .slice(0, MAX_TRACKED_FAILURES);
-  await prisma.scheduledJob.updateMany({
-    where: { name: DRIVE_TRASH_PURGE_JOB },
-    data: { state: { failed: Object.fromEntries(newest) } satisfies Prisma.InputJsonObject },
-  });
-}
-
 export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
   const cutoff = new Date(ctx.now.getTime() - ctx.settings.days * DAY_MS);
   let budget = ctx.settings.batchSize;
   let purged = 0;
   const errors = jobFailures(DRIVE_TRASH_PURGE_JOB);
-  const failures = await readFailures(ctx.now);
+  const failures = await readRecentFailures(DRIVE_TRASH_PURGE_JOB, ctx.now, FAILURE_RETRY_DAYS);
   const before = JSON.stringify(failures);
   const skip = Object.keys(failures);
   const markFailed = (id: string, label: string, err: unknown) => {
@@ -120,7 +96,7 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
     budget -= leaves.length;
   }
 
-  if (JSON.stringify(failures) !== before) await writeFailures(failures);
+  if (JSON.stringify(failures) !== before) await writeRecentFailures(DRIVE_TRASH_PURGE_JOB, failures, MAX_TRACKED_FAILURES);
 
   return {
     items: purged,

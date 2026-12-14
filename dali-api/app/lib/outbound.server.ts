@@ -15,6 +15,7 @@
 
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { prisma, Prisma } from "~/lib/db.server";
+import { retry } from "~/lib/retry";
 import { sendEmail, type EmailAttachment } from "~/lib/gmail";
 import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
 import {
@@ -276,15 +277,19 @@ async function processOne(id: string, cfg: DrainConfig): Promise<ProcessOutcome>
 
   // Past this point the message is out: nothing below may route to handleFailure, or it is sent again.
   try {
-    await prisma.outboundMessage.update({
-      where: { id },
-      data: {
-        status: "Sent",
-        sentAt: new Date(),
-        senderId: outcome.senderId ?? row.senderId,
-        lastError: null,
-      },
-    });
+    await retry(
+      () =>
+        prisma.outboundMessage.update({
+          where: { id },
+          data: {
+            status: "Sent",
+            sentAt: new Date(),
+            senderId: outcome.senderId ?? row.senderId,
+            lastError: null,
+          },
+        }),
+      { backoffsMs: SENT_WRITE_RETRY_MS },
+    );
   } catch (err) {
     return { kind: "failed", label: `${label} sent but not marked Sent`, err };
   }
@@ -297,6 +302,10 @@ async function processOne(id: string, cfg: DrainConfig): Promise<ProcessOutcome>
   await bestEffort(label, () => markNotificationDelivered(row.notificationId, row.channel));
   return { kind: "sent" };
 }
+
+// A row left in Sending is re-sent once its lock expires, so a brief database
+// blip on this write must not give up on the first try.
+export const SENT_WRITE_RETRY_MS = [250, 1_000, 4_000];
 
 async function bestEffort(label: string, fn: () => Promise<unknown>): Promise<void> {
   try {

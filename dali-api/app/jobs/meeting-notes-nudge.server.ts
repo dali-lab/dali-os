@@ -2,6 +2,7 @@
 // into its note, tell the recorder once. See specs/meeting-notes-model.md
 // "5. Post-meeting nudge".
 
+import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { jobFailures } from "~/lib/job-failures.server";
@@ -10,7 +11,8 @@ import type { JobContext, JobResult } from "~/jobs/registry";
 
 const MINUTE_MS = 60_000;
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const SCAN_TAKE = 500;
+export const SCAN_PAGE = 500;
+export const MAX_SCAN_PAGES = 4;
 const CAP = 200;
 
 function pageIdFromDocumentName(documentName: string): string | null {
@@ -18,35 +20,54 @@ function pageIdFromDocumentName(documentName: string): string | null {
   return entity === "doc" && id ? id : null;
 }
 
+const RECORDING_SELECT = {
+  id: true,
+  userId: true,
+  documentName: true,
+  scheduledMeetingId: true,
+  occurrenceStart: true,
+  scheduledMeeting: { select: { title: true, durationMinutes: true } },
+} as const;
+
+type EligibleRecording = Prisma.MeetingRecordingGetPayload<{ select: typeof RECORDING_SELECT }>;
+
+async function* eligibleRecordings(now: Date): AsyncGenerator<EligibleRecording | null> {
+  let after: string | null = null;
+  for (let page = 0; page < MAX_SCAN_PAGES; page++) {
+    // Scoped to rows touched in the last week so a very old Done recording
+    // (e.g. restored from a DB snapshot) never fires a stale nudge.
+    const rows: EligibleRecording[] = await prisma.meetingRecording.findMany({
+      where: {
+        status: "Done",
+        insertedAt: null,
+        scheduledMeetingId: { not: null },
+        occurrenceStart: { not: null },
+        updatedAt: { gte: new Date(now.getTime() - SEVEN_DAYS_MS) },
+      },
+      select: RECORDING_SELECT,
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
+      take: SCAN_PAGE,
+      ...(after ? { cursor: { id: after }, skip: 1 } : {}),
+    });
+    yield* rows;
+    if (rows.length < SCAN_PAGE) return;
+    after = rows[rows.length - 1].id;
+  }
+  yield null;
+}
+
 export async function runMeetingNotesNudge({ now, settings }: JobContext): Promise<JobResult> {
   const delayMs = settings.delayMinutes * MINUTE_MS;
-
-  // Scoped to rows touched in the last week so a very old Done recording
-  // (e.g. restored from a DB snapshot) never fires a stale nudge.
-  const recordings = await prisma.meetingRecording.findMany({
-    where: {
-      status: "Done",
-      insertedAt: null,
-      scheduledMeetingId: { not: null },
-      occurrenceStart: { not: null },
-      updatedAt: { gte: new Date(now.getTime() - SEVEN_DAYS_MS) },
-    },
-    select: {
-      id: true,
-      userId: true,
-      documentName: true,
-      scheduledMeetingId: true,
-      occurrenceStart: true,
-      scheduledMeeting: { select: { title: true, durationMinutes: true } },
-    },
-    take: SCAN_TAKE,
-  });
-
   const failures = jobFailures("meeting-notes-nudge");
   let sent = 0;
   let attempted = 0;
   let capped = false;
-  for (const rec of recordings) {
+  let scanLimited = false;
+  for await (const rec of eligibleRecordings(now)) {
+    if (!rec) {
+      scanLimited = true;
+      break;
+    }
     if (attempted >= CAP) {
       capped = true;
       break;
@@ -92,6 +113,6 @@ export async function runMeetingNotesNudge({ now, settings }: JobContext): Promi
 
   const notes: string[] = [];
   if (capped) notes.push(`stopped at ${CAP} nudges, the rest go next run`);
-  if (recordings.length === SCAN_TAKE) notes.push(`scanned the first ${SCAN_TAKE} recordings only`);
+  if (scanLimited) notes.push(`scanned the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} recordings only`);
   return { items: sent, ...failures.result(), ...(notes.length ? { note: notes.join("; ") } : {}) };
 }

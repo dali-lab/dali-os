@@ -5,7 +5,7 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
-import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
+import { MAX_SCAN_PAGES, runMeetingNotesNudge, SCAN_PAGE } from "~/jobs/meeting-notes-nudge.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -55,6 +55,27 @@ describe("runMeetingNotesNudge", () => {
         }),
       }),
     );
+  });
+
+  it("scans in a stable oldest-first order", async () => {
+    await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
+    expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ orderBy: [{ updatedAt: "asc" }, { id: "asc" }], take: SCAN_PAGE }),
+    );
+    expect(mockPrisma.meetingRecording.findMany.mock.calls[0][0]).not.toHaveProperty("cursor");
+  });
+
+  it("reads the next page past already-nudged rows", async () => {
+    const taken = Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `old${i}`, userId: `old${i}` }));
+    mockPrisma.meetingRecording.findMany.mockResolvedValueOnce(taken).mockResolvedValueOnce([recording({ id: "new1" })]);
+    mockPrisma.meetingReminderLog.create.mockImplementation(async ({ data }: { data: { userId: string } }) => {
+      if (data.userId.startsWith("old")) throw Object.assign(new Error("dup"), { code: "P2002" });
+      return {};
+    });
+    const result = await runMeetingNotesNudge({ now: NOW, lastSuccessAt: null, settings: { delayMinutes: 15 } });
+    expect(mockPrisma.meetingRecording.findMany.mock.calls[1][0]).toMatchObject({ cursor: { id: `old${SCAN_PAGE - 1}` }, skip: 1 });
+    expect(result).toMatchObject({ items: 1, failed: 0 });
+    expect(result.note).toBeUndefined();
   });
 
   it("nudges the recording's owner once, with the meeting title and a transcript link", async () => {
@@ -177,11 +198,12 @@ describe("runMeetingNotesNudge", () => {
       expect(await run()).toMatchObject({ items: 0, failed: 0 });
     });
 
-    it("notes when the scan limit was reached", async () => {
+    it("notes when every scan page was full", async () => {
       mockPrisma.meetingRecording.findMany.mockResolvedValue(
-        Array.from({ length: 500 }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" })),
+        Array.from({ length: SCAN_PAGE }, (_, i) => recording({ id: `r${i}`, documentName: "not-a-page" })),
       );
-      expect((await run()).note).toBe("scanned the first 500 recordings only");
+      expect((await run()).note).toBe(`scanned the oldest ${SCAN_PAGE * MAX_SCAN_PAGES} recordings only`);
+      expect(mockPrisma.meetingRecording.findMany).toHaveBeenCalledTimes(MAX_SCAN_PAGES);
     });
   });
 });

@@ -119,6 +119,32 @@ describe("matchDeliveries", () => {
     expect(await matchDeliveries([event({ id: "e2", type: "webhook.test", entityType: "Webhook", entityId: "s1" })])).toEqual([]);
   });
 
+  it("reports a check that throws and keeps matching the rest", async () => {
+    h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
+    h.task.mockImplementation(async (e: EventRow) => {
+      if (e.id === "e1") throw new Error("visibility down");
+      return true;
+    });
+    const onError = vi.fn();
+    const pairs = await matchDeliveries([event(), event({ id: "e2", entityId: "t2" })], undefined, onError);
+    expect(pairs).toEqual([{ subscriptionId: "s1", eventId: "e2" }]);
+    expect(onError).toHaveBeenCalledWith("e1", "subscription s1", expect.objectContaining({ message: "visibility down" }));
+  });
+
+  it("reports an owner check that throws for every event it covers", async () => {
+    h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
+    h.isLabMember.mockRejectedValue(new Error("roles down"));
+    const onError = vi.fn();
+    expect(await matchDeliveries([event()], undefined, onError)).toEqual([]);
+    expect(onError).toHaveBeenCalledWith("e1", "subscription s1", expect.objectContaining({ message: "roles down" }));
+  });
+
+  it("throws a failed check when no one is listening for errors", async () => {
+    h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["task.status.changed"])]);
+    h.task.mockRejectedValue(new Error("visibility down"));
+    await expect(matchDeliveries([event()])).rejects.toThrow("visibility down");
+  });
+
   it("skips an event type it has no rule for", async () => {
     h.db.webhookSubscription.findMany.mockResolvedValue([memberSub("s1", "u1", ["made.up"])]);
     expect(await matchDeliveries([event({ type: "made.up" })])).toEqual([]);

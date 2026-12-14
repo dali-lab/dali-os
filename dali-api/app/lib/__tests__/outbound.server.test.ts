@@ -19,7 +19,7 @@ import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
 import { sendDm, postMessage, postBlocks, uploadFileToThread } from "~/slack/lib/slack-client";
 import { getObjectBytes } from "~/lib/s3.server";
 import { getAppEnv } from "~/lib/app-env";
-import { enqueueOutbound, runOutboundDrain } from "~/lib/outbound.server";
+import { SENT_WRITE_RETRY_MS, enqueueOutbound, runOutboundDrain } from "~/lib/outbound.server";
 
 const p = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
 const anyFn = (f: unknown) => f as unknown as ReturnType<typeof vi.fn>;
@@ -221,17 +221,37 @@ describe("runOutboundDrain — email", () => {
     err.mockRestore();
   });
 
-  it("reports a send it could not mark Sent as failed without re-queueing it", async () => {
+  it("retries marking a sent row Sent, so a brief database blip doesn't send it again", async () => {
+    vi.useFakeTimers();
+    p.outboundMessage.findUnique.mockResolvedValue(emailRow());
+    p.outboundMessage.update.mockRejectedValueOnce(new Error("db blip")).mockResolvedValue({});
+
+    const run = runOutboundDrain(ctx());
+    await vi.runAllTimersAsync();
+    const res = await run;
+    vi.useRealTimers();
+
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({ items: 1, failed: 0 });
+    expect(p.outboundMessage.update.mock.calls.map((c) => c[0].data.status)).toEqual(["Sent", "Sent"]);
+  });
+
+  it("reports a send it could not mark Sent after every retry as failed, without re-queueing it", async () => {
+    vi.useFakeTimers();
     p.outboundMessage.findUnique.mockResolvedValue(emailRow());
     p.outboundMessage.update.mockRejectedValue(new Error("db down"));
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const res = await runOutboundDrain(ctx());
+    const run = runOutboundDrain(ctx());
+    await vi.runAllTimersAsync();
+    const res = await run;
+    vi.useRealTimers();
 
     expect(sendEmail).toHaveBeenCalledTimes(1);
     expect(res).toMatchObject({ items: 0, failed: 1 });
     expect(res.errors?.[0]).toContain("sent but not marked Sent");
-    expect(p.outboundMessage.update).toHaveBeenCalledTimes(1);
+    expect(p.outboundMessage.update).toHaveBeenCalledTimes(SENT_WRITE_RETRY_MS.length + 1);
+    expect(p.outboundMessage.update.mock.calls.every((c) => c[0].data.status === "Sent")).toBe(true);
     expect(p.senderDailyUsage.upsert).not.toHaveBeenCalled();
     err.mockRestore();
   });

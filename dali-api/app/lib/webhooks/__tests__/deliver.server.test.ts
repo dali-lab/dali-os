@@ -28,6 +28,7 @@ import {
   runDeliveryPass,
   webhookDeliverySkipReason,
   type ClaimedDelivery,
+  DELIVERED_WRITE_RETRY_MS,
 } from "../deliver.server";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
@@ -325,12 +326,41 @@ describe("runDeliveryPass", () => {
     expect(done.claimed).toBe(2);
   });
 
-  it("keeps going when one delivery's bookkeeping fails, and records it as a failure", async () => {
+  it("keeps going when one delivery's bookkeeping keeps failing, and records it as a failure", async () => {
+    vi.useFakeTimers();
     feed([claimed(3)]);
-    h.db.webhookDelivery.update.mockRejectedValueOnce(new Error("db blip")).mockResolvedValue({});
+    h.db.webhookDelivery.update.mockImplementation(async ({ where }: { where: { id: string } }) => {
+      if (where.id === "d0") throw new Error("db down");
+      return {};
+    });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runDeliveryPass({ maxPerRun: 10, failures })).toEqual({ claimed: 3, delivered: 2, receiverFailed: 0, gaveUp: 0 });
-    expect(failures.result()).toEqual({ failed: 1, errors: ["delivery d0: db blip"] });
+    const pass = runDeliveryPass({ maxPerRun: 10, failures, now: () => 0 });
+    await vi.runAllTimersAsync();
+    expect(await pass).toEqual({ claimed: 3, delivered: 2, receiverFailed: 0, gaveUp: 0 });
+    expect(failures.result()).toEqual({ failed: 1, errors: ["delivery d0: db down"] });
+    expect(h.db.webhookDelivery.update.mock.calls.filter((call) => (call[0] as { where: { id: string } }).where.id === "d0")).toHaveLength(
+      DELIVERED_WRITE_RETRY_MS.length + 1,
+    );
+    spy.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("retries marking a sent delivery delivered, so a brief database blip doesn't send it again", async () => {
+    vi.useFakeTimers();
+    feed([claimed(1)]);
+    h.db.webhookDelivery.update.mockRejectedValueOnce(new Error("db blip")).mockResolvedValue({});
+    const pass = runDeliveryPass({ maxPerRun: 10, failures, now: () => 0 });
+    await vi.runAllTimersAsync();
+    expect(await pass).toEqual({ claimed: 1, delivered: 1, receiverFailed: 0, gaveUp: 0 });
+    expect(failures.result()).toEqual({ failed: 0, errors: [] });
+    expect(h.postJson).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("still counts a delivery as delivered when resetting the subscription's failure count fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.db.webhookSubscription.updateMany.mockRejectedValueOnce(new Error("db blip"));
+    expect(await deliverOne(delivery({ attempts: 2 }), NOW)).toBe("delivered");
     spy.mockRestore();
   });
 

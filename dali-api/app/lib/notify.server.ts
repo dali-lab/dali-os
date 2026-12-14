@@ -373,12 +373,18 @@ export async function notify(args: {
     publishNotificationChange(rows.map((row) => row.recipientUserId));
   }
 
-  // A keyed in-app recipient whose row was deduped away is a full duplicate —
-  // skip its email/Slack too. (Keyed email-only recipients aren't in `keyed`;
-  // their outbox dedupKey enforces idempotency instead.)
-  const dedupedInApp = new Set(
-    keyed.filter((r) => !rowIdByUser.has(r.user.id)).map((r) => r.user.id),
-  );
+  // A deduped in-app row still gets its email and Slack: their own outbox keys stop a
+  // repeat, and a retry after a failed enqueue must not skip them.
+  const dedupedInApp = keyed.filter((r) => !rowIdByUser.has(r.user.id));
+  if (dedupedInApp.length > 0) {
+    const existing = await prisma.notification.findMany({
+      where: {
+        OR: dedupedInApp.map((r) => ({ recipientUserId: r.user.id, dedupKey: dedupKeyFor(r.recipient) })),
+      },
+      select: { id: true, recipientUserId: true },
+    });
+    for (const row of existing) rowIdByUser.set(row.recipientUserId, row.id);
+  }
 
   // Outbound (email + Slack DM) → the outbox. Enqueue is the claim; drainNow at
   // the end attempts them inline so interactive sends still land in the request.
@@ -386,7 +392,6 @@ export async function notify(args: {
 
   let emailed = 0;
   for (const r of resolved.filter((x) => x.instantEmail)) {
-    if (dedupedInApp.has(r.user.id)) continue;
     // User.email is the address the member chose to be reached at; the rest is
     // education's recipientEmail() chain, whose netId fallback only fires for portal students. ccDartmouth delivers
     // to both work addresses in one comma-joined To:.
@@ -440,7 +445,6 @@ export async function notify(args: {
   const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId);
   if (slackConfigured() && slackSendAllowed()) {
     for (const r of dmTargets) {
-      if (dedupedInApp.has(r.user.id)) continue;
       const m = merged(r.recipient);
       const key = dedupKeyFor(r.recipient);
       const enq = await enqueueOutbound({

@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { retry } from "~/lib/retry";
 import { serializeEvent } from "~/lib/events/serialize";
 import type { EventRow } from "~/lib/events/types";
 import { signHmac } from "~/lib/hmac.server";
@@ -107,6 +108,10 @@ async function disableForFailures(sub: ClaimedDelivery["subscription"]): Promise
 
 export type DeliveryOutcome = "delivered" | "failed" | "gave_up" | "secret_unreadable";
 
+// A delivery left unmarked is sent again once its lease expires, so a brief
+// database blip on this write must not give up on the first try.
+export const DELIVERED_WRITE_RETRY_MS = [250, 1_000, 4_000];
+
 export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): Promise<DeliveryOutcome> {
   const attempts = delivery.attempts + 1;
   let secret: string;
@@ -129,21 +134,27 @@ export async function deliverOne(delivery: ClaimedDelivery, now = new Date()): P
   const ok = result.status !== null && result.status >= 200 && result.status < 300;
 
   if (ok) {
-    await prisma.webhookDelivery.update({
-      where: { id: delivery.id },
-      data: {
-        status: "delivered",
-        attempts,
-        lastStatusCode: result.status,
-        lastError: null,
-        durationMs: result.durationMs,
-        deliveredAt: new Date(),
-      },
-    });
-    await prisma.webhookSubscription.updateMany({
-      where: { id: delivery.subscription.id, consecutiveFailures: { gt: 0 } },
-      data: { consecutiveFailures: 0 },
-    });
+    await retry(
+      () =>
+        prisma.webhookDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            status: "delivered",
+            attempts,
+            lastStatusCode: result.status,
+            lastError: null,
+            durationMs: result.durationMs,
+            deliveredAt: new Date(),
+          },
+        }),
+      { backoffsMs: DELIVERED_WRITE_RETRY_MS },
+    );
+    await prisma.webhookSubscription
+      .updateMany({
+        where: { id: delivery.subscription.id, consecutiveFailures: { gt: 0 } },
+        data: { consecutiveFailures: 0 },
+      })
+      .catch((err) => console.error(`[webhooks] could not reset failures for ${delivery.subscription.id}:`, err));
     return "delivered";
   }
 

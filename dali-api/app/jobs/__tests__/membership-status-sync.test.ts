@@ -129,6 +129,32 @@ describe("membership-status-sync candidates", () => {
     expect(result).toEqual({ items: 1, failed: 1, errors: ["user a: People API 503"], note: "1 refreshed" });
   });
 
+  it("remembers a member whose refresh failed, so the next runs reach the members behind them", async () => {
+    db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }, { id: "b" }] as never).mockResolvedValueOnce([] as never);
+    syncAndRecomputeMembershipStatus.mockRejectedValueOnce(new Error("People API 503"));
+    await runMembershipStatusSync(ctx());
+    expect(db.scheduledJob.updateMany).toHaveBeenCalledWith({
+      where: { name: "membership-status-sync" },
+      data: { state: { failed: { a: NOW.toISOString() } } },
+    });
+  });
+
+  it("leaves out members that failed in the last three days and says how many", async () => {
+    const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
+    db.scheduledJob.findUnique.mockResolvedValue({ state: { failed: { a: daysAgo(1), old: daysAgo(4) } } } as never);
+    db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "b" }] as never).mockResolvedValueOnce([] as never);
+    const result = await runMembershipStatusSync(ctx());
+    expect(candidateArgs().where).toMatchObject({ id: { notIn: ["a"] } });
+    expect(result.note).toBe("1 refreshed; 1 skipped after a recent failure");
+    expect(db.scheduledJob.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("does not write state when every refresh worked", async () => {
+    db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }] as never).mockResolvedValueOnce([] as never);
+    await runMembershipStatusSync(ctx());
+    expect(db.scheduledJob.updateMany).not.toHaveBeenCalled();
+  });
+
   it("does not count a candidate that was skipped as refreshed", async () => {
     db.user.findMany.mockReset().mockResolvedValueOnce([{ id: "a" }] as never).mockResolvedValueOnce([] as never);
     syncAndRecomputeMembershipStatus.mockResolvedValue(false);

@@ -26,6 +26,7 @@
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
+import { readRecentFailures, writeRecentFailures } from "~/lib/job-failure-memory.server";
 import { getAppEnv } from "~/lib/app-env";
 import { currentTermPhase } from "~/lib/roles";
 import {
@@ -44,7 +45,12 @@ function graduatedCohortCutoff(now: Date): number {
   return postCommencement ? y : y - 1;
 }
 
-async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<number> {
+export const MEMBERSHIP_STATUS_SYNC_JOB = "membership-status-sync";
+export const REFRESH_RETRY_DAYS = 3;
+
+async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<{ refreshed: number; held: number }> {
+  const recent = await readRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, now, REFRESH_RETRY_DAYS);
+  const held = Object.keys(recent);
   const phase = await currentTermPhase();
   const termStart =
     phase.state === "in-term"
@@ -58,6 +64,7 @@ async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobF
     where: {
       daliMember: { isNot: null },
       netId: { not: null },
+      ...(held.length > 0 ? { id: { notIn: held } } : {}),
       OR: [
         // A: never synced, or not synced since this term started.
         { dartmouthPeopleSyncedAt: null },
@@ -85,24 +92,31 @@ async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobF
   });
 
   let refreshed = 0;
+  const stamp = now.toISOString();
+  let failedNow = 0;
   for (const u of candidates) {
     try {
       if (await syncAndRecomputeMembershipStatus(u.id, { force: true, swallow: false })) refreshed++;
     } catch (err) {
       failures.record(`user ${u.id}`, err);
+      recent[u.id] = stamp;
+      failedNow++;
     }
   }
-  return refreshed;
+  if (failedNow > 0) await writeRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, recent, maxApiPerRun * 5);
+  return { refreshed, held: held.length };
 }
 
 export async function runMembershipStatusSync({
   now,
   settings,
 }: JobContext): Promise<JobResult> {
-  const failures = jobFailures("membership-status-sync");
+  const failures = jobFailures(MEMBERSHIP_STATUS_SYNC_JOB);
   const apiConfigured = Boolean(process.env.DARTMOUTH_API_KEY);
   if (!apiConfigured && getAppEnv() === "prod") throw new Error("DARTMOUTH_API_KEY is not set");
-  const refreshed = apiConfigured ? await refreshCandidates(now, settings.maxApiPerRun ?? 200, failures) : 0;
+  const { refreshed, held } = apiConfigured
+    ? await refreshCandidates(now, settings.maxApiPerRun ?? 200, failures)
+    : { refreshed: 0, held: 0 };
 
   // ── Phase C: DB-only recompute of every member (catches time crossings,
   // reconciles, and backfills on first run) ───────────────────────────────
@@ -138,6 +152,7 @@ export async function runMembershipStatusSync({
   const parts: string[] = [];
   if (!apiConfigured) parts.push("Dartmouth API key not set, recompute only");
   if (refreshed > 0) parts.push(`${refreshed} refreshed`);
+  if (held > 0) parts.push(`${held} skipped after a recent failure`);
   if (recomputed > 0) parts.push(`${recomputed} status change(s)`);
 
   return {
