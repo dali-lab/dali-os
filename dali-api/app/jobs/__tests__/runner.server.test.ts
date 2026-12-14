@@ -83,7 +83,7 @@ describe("tick", () => {
         nextRunAt: { lte: NOW },
         OR: [{ lockedUntil: null }, { lockedUntil: { lt: NOW } }],
       },
-      data: { lockedUntil: new Date(NOW.getTime() + 5 * 60_000) },
+      data: { lockedUntil: new Date(NOW.getTime() + 5 * 60_000), lastStartedAt: NOW },
     });
     expect(handler).toHaveBeenCalledWith({
       now: NOW,
@@ -135,6 +135,7 @@ describe("tick", () => {
   });
 
   it("writes success bookkeeping, advances nextRunAt, releases the lease", async () => {
+    handler.mockResolvedValue({ items: 3, note: "3 sent" });
     await tick(NOW);
     expect(mockPrisma.scheduledJob.update).toHaveBeenCalledWith({
       where: { name: "test-job" },
@@ -143,10 +144,72 @@ describe("tick", () => {
         lastSuccessAt: NOW,
         lastStatus: "Success",
         lastError: null,
+        lastItems: 3,
+        lastFailed: 0,
+        lastNote: "3 sent",
         nextRunAt: new Date(NOW.getTime() + 5 * 60_000),
         lockedUntil: null,
       }),
     });
+  });
+
+  it("records a run with work done in the history", async () => {
+    handler.mockResolvedValue({ items: 3, note: "3 sent" });
+    await tick(NOW);
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.runs.create).toEqual(
+      expect.objectContaining({
+        trigger: "Schedule",
+        status: "Success",
+        startedAt: NOW,
+        items: 3,
+        failed: 0,
+        note: "3 sent",
+        error: null,
+      }),
+    );
+  });
+
+  it("keeps quiet scheduled runs out of the history", async () => {
+    handler.mockResolvedValue({ items: 0, note: "nothing due" });
+    await tick(NOW);
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.runs).toBeUndefined();
+    expect(data.lastNote).toBe("nothing due");
+  });
+
+  it("records Warning when some work failed, without advancing lastSuccessAt", async () => {
+    handler.mockResolvedValue({ items: 2, failed: 1, errors: ["user u1: smtp down"] });
+    await tick(NOW);
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.lastStatus).toBe("Warning");
+    expect(data.lastError).toBe("1 failed: user u1: smtp down");
+    expect(data.lastFailed).toBe(1);
+    expect(data.lastSuccessAt).toBeUndefined();
+    expect(data.runs.create).toMatchObject({ status: "Warning", items: 2, failed: 1 });
+  });
+
+  it("records Error when everything attempted failed", async () => {
+    handler.mockResolvedValue({ items: 0, failed: 4 });
+    await tick(NOW);
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.lastStatus).toBe("Error");
+    expect(data.lastError).toBe("4 failed");
+    expect(data.lastSuccessAt).toBeUndefined();
+  });
+
+  it("tolerates a handler that resolves without a result", async () => {
+    handler.mockResolvedValue(undefined);
+    await tick(NOW);
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data).toMatchObject({
+      lastStatus: "Success",
+      lastItems: 0,
+    });
+  });
+
+  it("does not fail the tick when the bookkeeping write fails", async () => {
+    mockPrisma.scheduledJob.update.mockRejectedValue(new Error("db down"));
+    await expect(tick(NOW)).resolves.toEqual(["test-job"]);
   });
 
   it("records a truncated error, still advances nextRunAt, keeps lastSuccessAt", async () => {
@@ -158,6 +221,7 @@ describe("tick", () => {
     expect(data.nextRunAt).toEqual(new Date(NOW.getTime() + 5 * 60_000));
     expect(data.lockedUntil).toBeNull();
     expect(data.lastSuccessAt).toBeUndefined();
+    expect(data.runs.create).toMatchObject({ status: "Error", error: "x".repeat(1000) });
   });
 
   it("names the failure when the error has no message", async () => {
@@ -237,6 +301,45 @@ describe("runJob", () => {
     handler.mockRejectedValue(new Error("boom"));
     const result = await runJob("test-job", { force: true });
     expect(result).toEqual({ ran: true, error: "boom" });
+  });
+
+  it("surfaces partial failures from a manual run", async () => {
+    handler.mockResolvedValue({ items: 1, failed: 1, errors: ["x: nope"] });
+    expect(await runJob("test-job", { force: true })).toEqual({ ran: true, error: "1 failed: x: nope" });
+  });
+
+  it("records every manual run in the history, even a quiet one", async () => {
+    handler.mockResolvedValue({ items: 0 });
+    await runJob("test-job", { force: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.runs.create).toMatchObject({
+      trigger: "Manual",
+      status: "Success",
+    });
+  });
+});
+
+describe("kicked runs", () => {
+  it("do not move nextRunAt, so tick-only work still runs on schedule", async () => {
+    await runJob("test-job", { kick: true });
+    expect(mockPrisma.scheduledJob.update.mock.calls[0][0].data.nextRunAt).toBeUndefined();
+  });
+
+  it("do not overwrite a scheduled run's error with a clean result", async () => {
+    mockPrisma.scheduledJob.findUnique.mockResolvedValue(jobRow({ lastStatus: "Error", lastError: "prune failed" }));
+    await runJob("test-job", { kick: true });
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.lastStatus).toBeUndefined();
+    expect(data.lastError).toBeUndefined();
+    expect(data.lastRunAt).toBeInstanceOf(Date);
+  });
+
+  it("still record their own failures", async () => {
+    mockPrisma.scheduledJob.findUnique.mockResolvedValue(jobRow({ lastStatus: "Error" }));
+    handler.mockRejectedValue(new Error("boom"));
+    await runJob("test-job", { kick: true });
+    const { data } = mockPrisma.scheduledJob.update.mock.calls[0][0];
+    expect(data.lastStatus).toBe("Error");
+    expect(data.runs.create).toMatchObject({ trigger: "Kick", status: "Error", error: "boom" });
   });
 });
 

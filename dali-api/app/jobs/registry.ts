@@ -11,7 +11,10 @@
 // Rows self-heal from this list, so a wiped dev DB or a staging restore just
 // re-seeds defaults.
 
-export type JobResult = { items?: number; note?: string };
+// items: work done. failed: work attempted that did not go through, with up to
+// a few `errors` for the admin console. failed > 0 records Warning (Error when
+// items is 0) and does not advance lastSuccessAt, so cursor jobs retry.
+export type JobResult = { items?: number; failed?: number; errors?: string[]; note?: string };
 
 // A numeric, operator-editable knob. Declaring one here is all it takes for
 // the admin panel to render an input and for the handler to receive the

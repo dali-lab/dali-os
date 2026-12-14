@@ -1,15 +1,10 @@
-// Admin → Platform → Jobs. Status + controls for the background job runner
-// (app/jobs/runner.server.ts): per-job enable toggle, "Run now" (force, but
-// never overlapping an in-flight run), and the operator-editable knobs —
-// interval and any settings the job's registry entry declares. The row is
-// authoritative at runtime; the registry values shown are just the defaults.
-
 import { formatMonthDayTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { useEffect, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
-import { Loader2, Play } from "lucide-react";
+import { useToast } from "~/components/ui/toast";
+import { History, Loader2, Play } from "lucide-react";
 import type { Route } from "./+types/admin.jobs";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
@@ -23,6 +18,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
 import { JOBS, resolveJobSettings } from "~/jobs/registry";
+import { jobHealth, lastRunSummary, type JobHealth } from "~/jobs/health";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 
 export const handle = adminHandle("jobs");
@@ -36,11 +32,8 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const rows = await prisma.scheduledJob.findMany();
   const rowByName = new Map(rows.map((r) => [r.name, r]));
+  const now = new Date();
 
-  // The registry is the source of truth for which jobs exist, what they do,
-  // and which settings they declare; the row carries runtime state and the
-  // operator-edited values. A job with no row yet (fresh DB, runner hasn't
-  // ticked) still renders with defaults.
   const jobs = JOBS.map((def) => {
     const row = rowByName.get(def.name);
     return {
@@ -58,12 +51,18 @@ export async function loader({ request }: Route.LoaderArgs) {
       })),
       settings: resolveJobSettings(def, row?.settings),
       enabled: row?.enabled ?? true,
+      health: row ? jobHealth(row, now) : "never",
       nextRunAt: row?.nextRunAt?.toISOString() ?? null,
       lastRunAt: row?.lastRunAt?.toISOString() ?? null,
+      lastStartedAt: row?.lastStartedAt?.toISOString() ?? null,
+      lockedUntil: row?.lockedUntil && row.lockedUntil > now ? row.lockedUntil.toISOString() : null,
       lastStatus: row?.lastStatus ?? null,
       lastError: row?.lastError ?? null,
       lastDurationMs: row?.lastDurationMs ?? null,
-    };
+      lastItems: row?.lastItems ?? null,
+      lastFailed: row?.lastFailed ?? null,
+      lastNote: row?.lastNote ?? null,
+    } satisfies JobView;
   });
 
   const admin = await isAdmin(auth.user.sub);
@@ -85,11 +84,29 @@ type JobView = {
   }[];
   settings: Record<string, number>;
   enabled: boolean;
+  health: JobHealth;
   nextRunAt: string | null;
   lastRunAt: string | null;
-  lastStatus: "Success" | "Error" | null;
+  lastStartedAt: string | null;
+  lockedUntil: string | null;
+  lastStatus: "Success" | "Warning" | "Error" | null;
   lastError: string | null;
   lastDurationMs: number | null;
+  lastItems: number | null;
+  lastFailed: number | null;
+  lastNote: string | null;
+};
+
+type JobRunView = {
+  id: string;
+  trigger: "Schedule" | "Kick" | "Manual";
+  status: "Success" | "Warning" | "Error";
+  startedAt: string;
+  durationMs: number;
+  items: number;
+  failed: number;
+  note: string | null;
+  error: string | null;
 };
 
 function formatDuration(ms: number | null): string | null {
@@ -97,28 +114,62 @@ function formatDuration(ms: number | null): string | null {
   return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`;
 }
 
-type JobState = "ok" | "failing" | "running" | "paused" | "never";
-
-const STATE: Record<JobState, { tone: Tone; label: string }> = {
+const STATE: Record<JobHealth, { tone: Tone; label: string }> = {
   ok: { tone: "ok", label: "Healthy" },
   failing: { tone: "bad", label: "Failing" },
+  warning: { tone: "warn", label: "Partial failures" },
+  overdue: { tone: "warn", label: "Overdue" },
   running: { tone: "warn", label: "Running" },
   paused: { tone: "idle", label: "Paused" },
   never: { tone: "idle", label: "Not run yet" },
 };
 
-function jobState(job: Pick<JobView, "lastStatus">, enabled: boolean, running: boolean): JobState {
-  if (running) return "running";
-  if (!enabled) return "paused";
-  if (job.lastStatus === "Error") return "failing";
-  return job.lastStatus === "Success" ? "ok" : "never";
+const RUN_TONE: Record<JobRunView["status"], Tone> = { Success: "ok", Warning: "warn", Error: "bad" };
+const TRIGGER_LABEL: Record<JobRunView["trigger"], string> = {
+  Schedule: "Scheduled",
+  Kick: "Triggered",
+  Manual: "Run now",
+};
+
+function JobHistory({ name }: { name: string }) {
+  const timeZone = useUserTimeZone();
+  const fetcher = useFetcher<{ runs: JobRunView[] }>();
+  useEffect(() => {
+    fetcher.load(`/api/jobs/${name}`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name]);
+  const runs = fetcher.data?.runs;
+  if (!runs) return <p className="text-xs text-os-muted">Loading history…</p>;
+  if (runs.length === 0) {
+    return <p className="text-xs text-os-muted">No runs recorded yet. Runs that do nothing are not kept.</p>;
+  }
+  return (
+    <ul className="flex flex-col gap-1.5 text-xs">
+      {runs.map((run) => (
+        <li key={run.id} className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-start gap-x-3">
+          <Pill tone={RUN_TONE[run.status]}>{run.status}</Pill>
+          <span className="whitespace-nowrap text-os-grey">
+            {formatMonthDayTime(run.startedAt, timeZone)} · {TRIGGER_LABEL[run.trigger]} ·{" "}
+            {formatDuration(run.durationMs)}
+          </span>
+          <span className="min-w-0 break-words text-foreground">
+            {run.items} done{run.failed > 0 ? ` · ${run.failed} failed` : ""}
+            {run.note ? ` · ${run.note}` : ""}
+            {run.error && <span className="block font-mono text-destructive">{run.error}</span>}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function JobRow({ job }: { job: JobView }) {
   const timeZone = useUserTimeZone();
   const { actionBtn, actionBtnPrimary } = useOsChrome();
   const toggleFetcher = useFetcher();
-  const runFetcher = useFetcher();
+  const runFetcher = useFetcher<{ ok?: boolean; error?: string | null }>();
+  const toast = useToast();
+  const [showHistory, setShowHistory] = useState(false);
   const saveFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const revalidator = useRevalidator();
   const dialog = useDialog();
@@ -140,7 +191,12 @@ function JobRow({ job }: { job: JobView }) {
   // Refresh once a Run-now or Save round-trip finishes so lastRunAt/status and
   // stored values reflect the change without a reload.
   useEffect(() => {
-    if (runFetcher.state === "idle" && runFetcher.data) revalidator.revalidate();
+    if (runFetcher.state !== "idle" || !runFetcher.data) return;
+    const { ok, error } = runFetcher.data;
+    if (!ok) toast.error(error ?? `${job.name} did not run`);
+    else if (error) toast.error(`${job.name} ran with problems: ${error.slice(0, 200)}`);
+    else toast.success(`${job.name} ran`);
+    revalidator.revalidate();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runFetcher.state]);
   useEffect(() => {
@@ -151,9 +207,11 @@ function JobRow({ job }: { job: JobView }) {
   const optimistic = toggleFetcher.json as { enabled?: boolean } | undefined;
   const enabled = optimistic?.enabled ?? job.enabled;
   const running = runFetcher.state !== "idle";
-  const state = STATE[jobState(job, enabled, running)];
-  const failing = job.lastStatus === "Error" && enabled;
+  const health: JobHealth = running ? "running" : enabled ? (job.health === "paused" ? "never" : job.health) : "paused";
+  const state = STATE[health];
+  const failing = enabled && (job.lastStatus === "Error" || job.lastStatus === "Warning");
   const duration = formatDuration(job.lastDurationMs);
+  const summary = lastRunSummary(job);
 
   function save() {
     saveFetcher.submit(
@@ -191,10 +249,20 @@ function JobRow({ job }: { job: JobView }) {
         <p className="mt-0.5 text-sm text-os-grey">{job.description}</p>
         {job.lastError && (
           <Tooltip content={job.lastError} variant="rich" placement="bottom">
-            <p className="mt-2 break-all rounded-lg bg-destructive/10 px-3 py-2 font-mono text-xs text-destructive">
+            <p
+              className={cn(
+                "mt-2 break-all rounded-lg px-3 py-2 font-mono text-xs",
+                job.lastStatus === "Warning" ? "bg-os-amber/15 text-os-amber" : "bg-destructive/10 text-destructive",
+              )}
+            >
               {job.lastError.length > 200 ? `${job.lastError.slice(0, 200)}…` : job.lastError}
             </p>
           </Tooltip>
+        )}
+        {showHistory && (
+          <div className="mt-3 rounded-lg bg-os-container/40 px-3 py-2">
+            <JobHistory name={job.name} />
+          </div>
         )}
         {saveFetcher.data?.error && (
           <p className="mt-2 text-xs text-destructive">{saveFetcher.data.error}</p>
@@ -248,7 +316,14 @@ function JobRow({ job }: { job: JobView }) {
           {formatMonthDayTime(job.lastRunAt, timeZone)}
           {duration && <span className="text-os-muted"> ({duration})</span>}
         </p>
-        <p className="text-os-grey">{enabled ? formatMonthDayTime(job.nextRunAt, timeZone) : "Paused"}</p>
+        {summary && <p className="mt-0.5 break-words text-xs text-os-grey">{summary}</p>}
+        <p className="text-os-grey">
+          {job.lockedUntil
+            ? `Running since ${formatMonthDayTime(job.lastStartedAt, timeZone)}`
+            : enabled
+              ? formatMonthDayTime(job.nextRunAt, timeZone)
+              : "Paused"}
+        </p>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 md:justify-end">
@@ -259,7 +334,16 @@ function JobRow({ job }: { job: JobView }) {
         )}
         <button
           type="button"
-          disabled={busy}
+          onClick={() => setShowHistory((v) => !v)}
+          aria-expanded={showHistory}
+          className={actionBtn()}
+        >
+          <History className="h-4 w-4" />
+          History
+        </button>
+        <button
+          type="button"
+          disabled={busy || Boolean(job.lockedUntil)}
           onClick={runNow}
           className={cn(failing && !dirty ? actionBtnPrimary : actionBtn(), "disabled:opacity-50")}
         >
@@ -283,21 +367,27 @@ function JobRow({ job }: { job: JobView }) {
   );
 }
 
+const ATTENTION_RANK: Record<JobHealth, number> = {
+  failing: 0,
+  overdue: 1,
+  warning: 2,
+  running: 3,
+  ok: 3,
+  never: 3,
+  paused: 3,
+};
+
 export default function AdminJobs() {
   const { jobs } = useLoaderData<typeof loader>();
   const { panel } = useOsChrome();
-  // Failing jobs first; otherwise the registry's order.
-  const ordered = [...jobs].sort(
-    (a, b) =>
-      Number(b.enabled && b.lastStatus === "Error") - Number(a.enabled && a.lastStatus === "Error"),
-  );
+  const ordered = [...jobs].sort((a, b) => ATTENTION_RANK[a.health] - ATTENTION_RANK[b.health]);
   return (
     <div className="flex flex-col gap-8">
       <AdminSectionHeader section="platform" />
       <p className="-mt-2 flex items-center gap-1.5 text-sm text-os-grey">
         Jobs run on a one-minute tick. Pause a job to stop it; Run now never overlaps a run in progress.
         Interval and setting changes apply from the next run.
-        <InfoTip content="The database row is authoritative; the values in code are only defaults. A lease prevents concurrent runs across machines." />
+        <InfoTip content="Partial failures means some of a run's work did not go through. Overdue means the job has not run on schedule. History keeps runs that did work, failed, or were run by hand." />
       </p>
       {jobs.length === 0 ? (
         <div className={panel}>

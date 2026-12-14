@@ -206,6 +206,54 @@ describe("tick bookkeeping", () => {
   });
 });
 
+describe("run reporting", () => {
+  it("persists items, failed and note, and keeps a history row for runs that did work", async () => {
+    await seedRow();
+    handler.mockResolvedValue({ items: 2, failed: 1, errors: ["user u1: smtp down"], note: "2 sent" });
+    await tick(NOW);
+    const r = await row();
+    expect(r).toMatchObject({
+      lastStatus: "Warning",
+      lastItems: 2,
+      lastFailed: 1,
+      lastNote: "2 sent",
+      lastError: "1 failed: user u1: smtp down",
+      lastStartedAt: NOW,
+      lastSuccessAt: null,
+    });
+    const runs = await prisma.jobRun.findMany({ where: { jobName: "test-job" } });
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ trigger: "Schedule", status: "Warning", items: 2, failed: 1 });
+  });
+
+  it("skips the history row for a quiet scheduled run", async () => {
+    await seedRow();
+    handler.mockResolvedValue({ items: 0 });
+    await tick(NOW);
+    expect(await prisma.jobRun.count()).toBe(0);
+    expect((await row()).lastStatus).toBe("Success");
+  });
+
+  it("a clean kick keeps a scheduled run's error and leaves nextRunAt alone", async () => {
+    const nextRunAt = new Date(Date.now() + minutes(3));
+    await seedRow({ lastStatus: "Error", lastError: "prune failed", nextRunAt });
+    await runJob("test-job", { kick: true });
+    const r = await row();
+    expect(r.lastStatus).toBe("Error");
+    expect(r.lastError).toBe("prune failed");
+    expect(r.nextRunAt).toEqual(nextRunAt);
+    expect(r.lockedUntil).toBeNull();
+  });
+
+  it("deletes a job's history with its row", async () => {
+    await seedRow();
+    await runJob("test-job", { force: true });
+    expect(await prisma.jobRun.count()).toBe(1);
+    await prisma.scheduledJob.delete({ where: { name: "test-job" } });
+    expect(await prisma.jobRun.count()).toBe(0);
+  });
+});
+
 describe("registry seeding", () => {
   it("tick creates missing rows with the registry defaults, honouring enabledByDefault=false", async () => {
     JOBS.splice(

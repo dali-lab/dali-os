@@ -370,6 +370,11 @@ export const prisma = {
     upsert: vi.fn(),
     deleteMany: vi.fn(),
   },
+  jobRun: {
+    findMany: vi.fn().mockResolvedValue([]),
+    create: vi.fn(),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+  },
   // Default to no rows → every flag resolves to its registry default (off),
   // including `betterauth`. requireAuth's BetterAuth-coexistence fallback and
   // the login/partner door loaders call prisma.featureFlag via
