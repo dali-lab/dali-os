@@ -1,6 +1,4 @@
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { linkUrl } from "~/lib/booking-urls.server";
 
 export type SidebarBookingLink = {
@@ -15,8 +13,6 @@ export async function loadSidebarBookingLinks(
   userId: string,
   request: Request,
 ): Promise<SidebarBookingLink[] | undefined> {
-  const roles = await getUserRoles(userId, request);
-  if (!(await isFeatureEnabled("booking-links", userId, roles, request))) return undefined;
   const [rows, owner] = await Promise.all([
     prisma.bookingLink.findMany({
       where: { ownerId: userId, deletedAt: null },

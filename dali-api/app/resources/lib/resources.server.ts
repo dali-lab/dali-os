@@ -2,8 +2,7 @@ import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { currentTerm, getUserRoles, isCore, isCurrentMember } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
 
 // Core, the page's creator, or a lead of its domain this term lays it out.
 export async function canEditResourcesPage(
@@ -50,15 +49,10 @@ export async function hubDomainOptions(userId: string, core: boolean): Promise<H
   return rows.map((d) => ({ id: d.id, name: d.displayName, taken: d.resourcesPage !== null }));
 }
 
-/** Flag on and a lab member (or Core): who may open Resources at all. Null otherwise. */
+/** A current member (or Core): who may open Resources at all. Null otherwise. */
 export async function resourcesViewer(userId: string, request?: Request): Promise<{ core: boolean } | null> {
-  const roles = await getUserRoles(userId);
-  const [enabled, labMember, core] = await Promise.all([
-    isFeatureEnabled("resources", userId, roles, request),
-    isCurrentMember(userId, request),
-    isCore(userId, request),
-  ]);
-  return enabled && (labMember || core) ? { core } : null;
+  const [labMember, core] = await Promise.all([isCurrentMember(userId, request), isCore(userId, request)]);
+  return labMember || core ? { core } : null;
 }
 
 export interface HubAccess {
@@ -104,8 +98,6 @@ export async function loadHubAccess(
   return { hub, viewerId: userId, core: viewer.core, canEdit };
 }
 
-// Behind the `resources` flag, open to every lab member. 404 (not a
-// redirect) when off so the feature's existence isn't leaked.
 export async function requireResourcesViewer(request: Request) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);

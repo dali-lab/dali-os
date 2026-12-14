@@ -32,7 +32,6 @@ import { SetupTab } from "~/hiring/components/lead-cycle/SetupTab";
 import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/ReviewTab";
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
 
 export const meta: Route.MetaFunction = ({ data }) => {
@@ -120,7 +119,6 @@ export default function HiringLeadCycleDetails() {
   const { cycleStatus, setCycleStatus, statusUpdating, statusError, setStatusError, advanceStatus, loadInterviews } = live
 
   const decisions = usePendingDecisions(loaderData.pendingDecisions)
-  const acceptAfterCycleOn = useFeatureFlag('accept-after-cycle')
   const decisionCtx: DecisionListContext = {
     cycleId: cycleId ?? '',
     tab,
@@ -327,7 +325,7 @@ export default function HiringLeadCycleDetails() {
           decisions={decisions}
           ctx={decisionCtx}
           onComplete={() => setShowCompleteConfirm(true)}
-          acceptAfterCycle={acceptAfterCycleOn && canAcceptAfterCycle({ applicants: cycle.applicants, status: cycleStatus }) ? loaderData.addedAfterCycle : null}
+          acceptAfterCycle={canAcceptAfterCycle({ applicants: cycle.applicants, status: cycleStatus }) ? loaderData.addedAfterCycle : null}
         />
       )}
       </SectionNavLayout>

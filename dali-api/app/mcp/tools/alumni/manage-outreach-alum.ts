@@ -139,5 +139,4 @@ export async function runManageOutreachAlum(ctx: McpCtx, args: Args) {
 export const MANAGE_OUTREACH_ALUM_MCP_TOOL: McpTool = {
   def: MANAGE_OUTREACH_ALUM_TOOL,
   run: (ctx, args) => runManageOutreachAlum(ctx, args as Args),
-  featureFlag: "alumni-outreach",
 };

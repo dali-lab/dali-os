@@ -4,7 +4,6 @@ const h = vi.hoisted(() => ({
   resolveGuestLink: vi.fn(),
   resolveGuestOwner: vi.fn(),
   viewerFrom: vi.fn(),
-  bookingFlagOn: vi.fn(),
   findBookingByToken: vi.fn(),
   listPublicLinks: vi.fn(),
 }));
@@ -14,7 +13,6 @@ vi.mock("~/booking/lib/route-helpers.server", () => ({
   resolveGuestLink: h.resolveGuestLink,
   resolveGuestOwner: h.resolveGuestOwner,
   viewerFrom: h.viewerFrom,
-  bookingFlagOn: h.bookingFlagOn,
   hostContact: () => ({ name: "Ada Lovelace", email: "ada@example.edu", bookingPageUrl: "https://x.test/book/ada" }),
 }));
 vi.mock("~/booking/lib/booking.server", () => ({
@@ -38,7 +36,7 @@ beforeEach(() => {
 });
 
 describe("loadLinkPage", () => {
-  it("returns null (a 404) when the flag is off or the link is missing", async () => {
+  it("returns null (a 404) when the link is missing", async () => {
     h.resolveGuestLink.mockResolvedValue({ ok: false, response: new Response(null, { status: 404 }) });
     expect(await loadLinkPage(req, "ada", "general")).toBeNull();
     expect(h.resolveGuestLink).toHaveBeenCalledWith(req, "ada", "general", { allowPaused: true });
@@ -74,7 +72,7 @@ describe("loadLinkPage", () => {
 });
 
 describe("loadHostPage", () => {
-  it("is null when the flag is off for the host", async () => {
+  it("is null for an unknown host", async () => {
     h.resolveGuestOwner.mockResolvedValue(null);
     expect(await loadHostPage(req, "ada")).toBeNull();
   });
@@ -87,17 +85,13 @@ describe("loadHostPage", () => {
 });
 
 describe("loadManagePage", () => {
-  it("is null for an unknown token or when the owner's flag is off", async () => {
+  it("is null for an unknown token", async () => {
     h.findBookingByToken.mockResolvedValue(null);
-    expect(await loadManagePage(req, "t")).toBeNull();
-    h.findBookingByToken.mockResolvedValue({ id: "b1", link: { ownerId: "u" } });
-    h.bookingFlagOn.mockResolvedValue(false);
     expect(await loadManagePage(req, "t")).toBeNull();
   });
 
   it("returns the manage view", async () => {
     h.findBookingByToken.mockResolvedValue({ id: "b1", link: { ownerId: "u" } });
-    h.bookingFlagOn.mockResolvedValue(true);
     expect(await loadManagePage(req, "t")).toEqual({ bookingId: "b1" });
   });
 });

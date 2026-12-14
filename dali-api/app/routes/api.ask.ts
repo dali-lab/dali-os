@@ -4,7 +4,6 @@ import type { Route } from "./+types/api.ask";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { resolveAiProvider } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { aiQuotaResponse, ASK_DAILY_MAX, claimAskQuota, releaseAskQuota } from "~/lib/ai-quota.server";
@@ -28,7 +27,7 @@ export async function action({ request }: Route.ActionArgs) {
   const userId = auth.user.sub;
 
   const roles = await getUserRoles(userId, request);
-  if (!roles.isLabMember || !(await isFeatureEnabled("ask-dali", userId, roles, request))) {
+  if (!roles.isLabMember) {
     return Response.json({ error: "Not available" }, { status: 403 });
   }
 

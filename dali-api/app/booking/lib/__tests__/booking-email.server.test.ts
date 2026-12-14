@@ -21,7 +21,6 @@ import { renderEmail } from "~/lib/email";
 import { extractPlaceholders } from "~/lib/template-variables";
 import { NOTIFICATION_COPY } from "~/email/lib/notification-copy";
 import { EVENT_TYPES } from "~/lib/notification-events";
-import { FEATURE_FLAGS } from "~/lib/feature-flags";
 import { notifyHost, sendBookingCode, sendGuestEmail, type BookingMailContext } from "~/booking/lib/booking-email.server";
 
 const ctx: BookingMailContext & { slug: string } = {
@@ -197,12 +196,6 @@ describe("copy and registration", () => {
     for (const key of ["booking.created", "booking.rescheduled", "booking.cancelled"] as const) {
       expect(JSON.stringify(NOTIFICATION_COPY[key])).not.toContain("—");
     }
-  });
-
-  it("gates the feature behind a flag that ships off", () => {
-    const flag = FEATURE_FLAGS.find((f) => f.key === "booking-links");
-    expect(flag).toBeDefined();
-    expect((flag as { defaultEnabled?: boolean }).defaultEnabled).toBeUndefined();
   });
 
   it.each(["booking.guest.confirmed", "booking.guest.rescheduled", "booking.guest.cancelled", "booking.guest.cancelled-by-host"] as const)(

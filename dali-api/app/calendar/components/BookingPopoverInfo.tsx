@@ -1,7 +1,6 @@
 import { Link, useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { LinkArtIcon } from "~/components/LinkArt";
 import type { EventBookingDTO } from "~/calendar/lib/types";
 
@@ -36,11 +35,10 @@ function GuestBlock({ booking, onCancel }: { booking: EventBookingDTO; onCancel:
 }
 
 export function BookingPopoverInfo({ bookings }: { bookings: EventBookingDTO[] | undefined }) {
-  const flagOn = useFeatureFlag("booking-links");
   const dialog = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
-  if (!flagOn || !bookings || bookings.length === 0) return null;
+  if (!bookings || bookings.length === 0) return null;
   const first = bookings[0];
 
   async function cancel(booking: EventBookingDTO) {
