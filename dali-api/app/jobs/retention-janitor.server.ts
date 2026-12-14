@@ -1,6 +1,6 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { PURGE_MAX_PER_RUN, purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
+import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 
 const OUTBOUND_PAYLOAD_STRIP_HOURS = 24;
 
@@ -30,7 +30,7 @@ export async function runRetentionJanitor({
 
   const transcriptCutoff = new Date(now);
   transcriptCutoff.setDate(transcriptCutoff.getDate() - settings.meetingTranscriptDays);
-  const meetingRecordings = { count: await purgeExpiredRecordings(transcriptCutoff) };
+  const meetingRecordings = await purgeExpiredRecordings(transcriptCutoff);
 
   const payloadCutoff = new Date(now.getTime() - OUTBOUND_PAYLOAD_STRIP_HOURS * 3_600_000);
   const outboundStripped = await prisma.outboundMessage.updateMany({
@@ -54,7 +54,7 @@ export async function runRetentionJanitor({
   const jobRunCutoff = new Date(now.getTime() - settings.jobRunDays * 86_400_000);
   const jobRuns = await prisma.jobRun.deleteMany({ where: { startedAt: { lt: jobRunCutoff } } });
 
-  const recordingsCapped = meetingRecordings.count >= PURGE_MAX_PER_RUN;
+  const recordingsCapped = meetingRecordings.capped;
   return {
     items:
       notifications.count +

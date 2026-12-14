@@ -2,8 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
-  purgeExpiredRecordings: vi.fn().mockResolvedValue(0),
-  PURGE_MAX_PER_RUN: 2000,
+  purgeExpiredRecordings: vi.fn().mockResolvedValue({ count: 0, capped: false }),
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -22,7 +21,7 @@ beforeEach(() => {
   mockPrisma.taskReminder.deleteMany.mockResolvedValue({ count: 2 });
   mockPrisma.meetingReminderLog.deleteMany.mockResolvedValue({ count: 1 });
   mockPrisma.jobRun.deleteMany.mockResolvedValue({ count: 0 });
-  vi.mocked(purgeExpiredRecordings).mockResolvedValue(0);
+  vi.mocked(purgeExpiredRecordings).mockResolvedValue({ count: 0, capped: false });
 });
 
 describe("retention-janitor", () => {
@@ -74,7 +73,7 @@ describe("retention-janitor", () => {
 
   it("deletes finalized meeting recordings past their own retention window", async () => {
     const now = new Date("2026-07-15T12:00:00Z");
-    vi.mocked(purgeExpiredRecordings).mockResolvedValue(4);
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue({ count: 4, capped: false });
 
     const result = await runRetentionJanitor({
       now,
@@ -89,7 +88,7 @@ describe("retention-janitor", () => {
   });
 
   it("says so when the recording purge hit its per-run limit", async () => {
-    vi.mocked(purgeExpiredRecordings).mockResolvedValue(2000);
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue({ count: 2000, capped: true });
     const result = await runRetentionJanitor({
       now: new Date("2026-07-15T12:00:00Z"),
       lastSuccessAt: null,
@@ -99,7 +98,7 @@ describe("retention-janitor", () => {
   });
 
   it("does not mention a limit when the recording purge finished", async () => {
-    vi.mocked(purgeExpiredRecordings).mockResolvedValue(1999);
+    vi.mocked(purgeExpiredRecordings).mockResolvedValue({ count: 2000, capped: false });
     const result = await runRetentionJanitor({
       now: new Date("2026-07-15T12:00:00Z"),
       lastSuccessAt: null,

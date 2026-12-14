@@ -581,22 +581,27 @@ export async function deleteRecordings(
 }
 
 const PURGE_BATCHES_PER_RUN = 20;
-export const PURGE_MAX_PER_RUN = PURGE_BATCHES_PER_RUN * MAX_EMIT_MANY;
 
-export async function purgeExpiredRecordings(finalizedBefore: Date): Promise<number> {
+export async function purgeExpiredRecordings(finalizedBefore: Date): Promise<{ count: number; capped: boolean }> {
   let purged = 0;
+  let capped = true;
   for (let batch = 0; batch < PURGE_BATCHES_PER_RUN; batch++) {
     const rows = await prisma.meetingRecording.findMany({
       where: { finalizedAt: { not: null, lt: finalizedBefore } },
       select: { id: true, userId: true, scheduledMeetingId: true },
       take: MAX_EMIT_MANY,
     });
-    if (rows.length === 0) break;
-    await discardRecordings(rows, SYSTEM, { reason: "retention" });
-    purged += rows.length;
+    if (rows.length > 0) {
+      await discardRecordings(rows, SYSTEM, { reason: "retention" });
+      purged += rows.length;
+    }
+    if (rows.length < MAX_EMIT_MANY) {
+      capped = false;
+      break;
+    }
   }
   await auditSystemRemoval("retention", purged);
-  return purged;
+  return { count: purged, capped };
 }
 
 const DEFAULT_SPEAKER_LABEL: Record<Channel, string> = { mic: "You", call: "Others" };
