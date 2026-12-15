@@ -3,6 +3,7 @@ import { Modal } from "~/components/Modal";
 import { useFetcher } from "react-router";
 import { Shapes, X } from "lucide-react";
 import { Z } from "~/components/ui/z";
+import { Button } from "~/components/ui/Button";
 
 // Post-hoc counterpart to the create modal's whiteboard toggle: adds a whiteboard
 // to a meeting that doesn't have one, posting the `add-meeting-whiteboard`
@@ -127,14 +128,13 @@ function AddMeetingWhiteboardModal({
           >
             Cancel
           </button>
-          <button
+          <Button variant="primary" size="md"
             type="button"
             onClick={submit}
             disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-os-accent px-4 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {submitting ? "Creating…" : "Create whiteboard"}
-          </button>
+          </Button>
         </div>
     </Modal>
   );

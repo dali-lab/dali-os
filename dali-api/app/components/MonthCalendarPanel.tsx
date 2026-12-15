@@ -161,7 +161,7 @@ export function MonthCalendarPanel({
                 className={cn(
                   "inline-flex h-5 min-w-5 items-center justify-center self-start rounded-full px-1 text-xs font-semibold tabular-nums",
                   day.isToday
-                    ? "bg-os-accent text-os-bg"
+                    ? "bg-os-accent text-os-on-accent"
                     : day.inMonth
                       ? "text-foreground"
                       : "text-muted-foreground",

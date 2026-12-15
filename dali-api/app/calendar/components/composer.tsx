@@ -37,6 +37,7 @@ import { TextArea } from "~/components/ui/TextArea";
 import { confirmGuestChange, NotesConfirmBody } from "~/calendar/components/NotesConfirmBody";
 import { guestChanges, notesStayLine, RESCHEDULE_NOTES_LINE } from "~/calendar/lib/notes-audience";
 import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 export type ComposerState =
   // anchor is the on-screen rect of the clicked event / dragged slot / New
@@ -695,13 +696,12 @@ export function EventComposer({
             {editing && tracked && !trackedLocked && <p className="text-xs text-muted-foreground">{TRACKED_SAVES_TO_GOOGLE}</p>}
 
             <div className="mt-1 flex items-center gap-2 border-t border-os-container pt-3">
-              <button
+              <Button variant="primary" size="sm"
                 type="submit"
                 disabled={!canSubmit || submitting || (editing && !canEdit)}
-                className="inline-flex items-center gap-1.5 rounded-os-item bg-os-accent px-3 py-1.5 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-50"
               >
                 {editing ? "Save changes" : "Create event"}
-              </button>
+              </Button>
               {editing && (ev?.writable || canManageMeeting) && ev?.eventId && (
                 <div className="ml-auto">
                   <button

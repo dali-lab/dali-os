@@ -22,6 +22,7 @@ import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/ty
 // ── Helpers ───────────────────────────────────────────────────────────────
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export function ManagedClassRow({
   c,
@@ -534,7 +535,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                           }
                           className={cn(
                             "rounded-full border px-2.5 py-1 text-xs",
-                            on ? "border-transparent bg-os-accent text-os-bg" : "border-border text-muted-foreground",
+                            on ? "border-transparent bg-os-accent text-os-on-accent" : "border-border text-muted-foreground",
                           )}
                         >
                           {d.label}
@@ -586,13 +587,12 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
               {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
 
               <div className="flex items-center gap-2">
-                <button
+                <Button variant="primary" size="md"
                   type="submit"
                   disabled={!canSubmit || submitting}
-                  className="os-btn-primary disabled:opacity-50"
                 >
                   {editingId ? "Save class" : "Add class"}
-                </button>
+                </Button>
                 {editingId && (
                   <button type="button" onClick={resetForm} className="os-btn-ghost">
                     Cancel

@@ -321,7 +321,7 @@ export function ParticipantPicker({
           inputRef.current?.focus();
         }}
         className={cn(
-          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-background px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-accent/30",
+          "flex min-h-11 cursor-text flex-wrap items-center gap-1.5 border border-border bg-background px-2.5 py-1.5 text-sm transition-shadow focus-within:ring-2 focus-within:ring-os-focus",
           fieldRadius,
         )}
       >
@@ -588,7 +588,7 @@ export function OptimalTimePills({
               className={cn(
                 "inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium text-foreground transition-colors",
                 active
-                  ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent"
+                  ? "border-os-accent bg-os-accent/10 ring-1 ring-os-accent-ink"
                   : "border-border bg-background hover:bg-muted/50",
               )}
             >
@@ -1206,7 +1206,7 @@ export function ScheduleWeekGrid({
                     "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
                     aggregateSelected.free
                       ? "bg-os-green text-os-bg"
-                      : "bg-os-accent text-os-bg",
+                      : "bg-os-accent text-os-on-accent",
                   )}
                 >
                   {aggregateSelected.free
@@ -1376,7 +1376,7 @@ export function ParticipantAvailabilityList({
         className={cn(
           "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium transition-colors",
           active
-            ? "bg-os-accent text-os-bg"
+            ? "bg-os-accent text-os-on-accent"
             : "bg-muted text-muted-foreground hover:bg-muted/70",
         )}
       >
@@ -1498,7 +1498,7 @@ export function SelectedSlotBlock({
       <div
         className={cn(
           "m-1 inline-flex items-center gap-1 rounded-sm px-1.5 py-0.5 text-[11px] font-semibold shadow-sm",
-          everyoneFree ? "bg-os-green text-os-bg" : "bg-os-accent text-os-bg",
+          everyoneFree ? "bg-os-green text-os-bg" : "bg-os-accent text-os-on-accent",
         )}
       >
         {everyoneFree ? (

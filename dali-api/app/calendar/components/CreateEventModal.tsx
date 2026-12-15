@@ -47,6 +47,7 @@ import { TimesheetFields } from "~/calendar/components/TimesheetFields";
 import type { LoaderData, SchedulingData } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
 
 // ── Props ──────────────────────────────────────────────────────────────────
 
@@ -520,7 +521,7 @@ export function CreateEventModal({
   }
 
   const fieldClass =
-    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/40";
+    "w-full px-3.5 py-2.5 text-sm border border-border rounded-[10px] bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
   const labelClass = "block text-[11px] font-bold text-muted-foreground uppercase tracking-[0.08em] mb-2";
   const titleClass = "border-b border-border pb-2 text-2xl font-medium focus:border-os-accent";
   const quietFieldClass =
@@ -844,13 +845,12 @@ export function CreateEventModal({
                 >
                   Cancel
                 </button>
-                <button
+                <Button variant="primary" size="md"
                   type="submit"
                   disabled={!canSubmitEvent || eventFetcher.state !== "idle"}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-accent px-6 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {eventFetcher.state !== "idle" ? "Creating…" : "Create event"}
-                </button>
+                </Button>
               </div>
             </eventFetcher.Form>
           ) : (
@@ -1077,13 +1077,12 @@ export function CreateEventModal({
                 >
                   Cancel
                 </button>
-                <button
+                <Button variant="primary" size="md"
                   type="submit"
                   disabled={!canSubmitMeeting}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-accent px-6 py-2 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {submitting ? "Creating…" : "Create meeting"}
-                </button>
+                </Button>
               </div>
             </form>
           )}

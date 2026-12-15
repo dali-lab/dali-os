@@ -14,6 +14,7 @@ import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
 // entry must attribute to one, so there's nothing valid to submit.
@@ -166,13 +167,12 @@ function TimesheetEntryForm({
         >
           Cancel
         </button>
-        <button
+        <Button variant="primary" size="md"
           type="submit"
           disabled={!canSubmit}
-          className="rounded-full bg-os-accent px-5 py-2 text-sm font-medium text-os-bg transition-colors hover:bg-os-accent-hover disabled:opacity-50"
         >
           Add entry
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -476,13 +476,12 @@ export function TimesheetEditPopover({
               >
                 Cancel
               </button>
-              <button
+              <Button variant="primary" size="md"
                 type="submit"
                 disabled={!canSubmit}
-                className="px-4 py-2 rounded-md bg-os-accent text-os-bg text-sm font-medium hover:bg-os-accent/90 transition-colors disabled:opacity-50"
               >
                 Save
-              </button>
+              </Button>
             </div>
           </div>
         </form>

@@ -25,6 +25,7 @@ import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
+import { Button } from "~/components/ui/Button";
 import {
   atTime,
   bookingAccess,
@@ -255,9 +256,9 @@ export default function RoomsPage() {
               Today
             </button>
           )}
-          <button type="button" className="os-btn-primary ml-auto" onClick={openDraftNext}>
+          <Button variant="primary" size="md" type="button" className="ml-auto" onClick={openDraftNext}>
             Book
-          </button>
+          </Button>
         </div>
 
         <section className={cn(chrome.panel, chrome.panelPad)}>
@@ -492,12 +493,12 @@ function RoomColumn({
               aria-label={`${item.title}, ${when}, ${organizerName(item)}`}
               onClick={(e) => onOpen(item, e.currentTarget.getBoundingClientRect())}
               className={cn(
-                "absolute flex cursor-pointer flex-col overflow-hidden rounded-[10px] border px-3 text-left text-sm text-foreground transition-colors hover:z-[5] focus:outline-none focus-visible:z-[5] focus-visible:ring-2 focus-visible:ring-os-accent",
+                "absolute flex cursor-pointer flex-col overflow-hidden rounded-[10px] border px-3 text-left text-sm text-foreground transition-colors hover:z-[5] focus:outline-none focus-visible:z-[5] focus-visible:ring-2 focus-visible:ring-os-focus",
                 short ? "justify-center py-0.5" : "justify-start py-1.5",
                 item.kind === "meeting"
                   ? "bg-os-accent/15 hover:bg-os-accent/25"
                   : "bg-os-well hover:bg-os-container",
-                selected && "z-[5] ring-2 ring-os-accent",
+                selected && "z-[5] ring-2 ring-os-accent-ink",
                 item.kind === "meeting"
                   ? "border-os-accent/40 hover:border-os-accent"
                   : "border-os-container hover:border-os-container-hi",

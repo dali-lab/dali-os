@@ -55,7 +55,7 @@ import type {
   TimesheetHoursScope,
 } from "~/calendar/lib/types";
 import {
-  ADD_EVENT_BTN, EVENT_TEXT, AVAIL_DEEP_GREEN, availabilityTint,
+  EVENT_TEXT, AVAIL_DEEP_GREEN, availabilityTint,
   HOURS, HOUR_PX, SUBDIVISIONS_PER_HOUR, SNAP_HOURS,
   DAY_KEYS,
   toDatetimeLocal, dayHourToLocal,
@@ -890,7 +890,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 </button>
               </Tooltip>
 
-              <button type="button" onClick={() => startCreate()} className={ADD_EVENT_BTN}>
+              <button type="button" onClick={() => startCreate()} className={buttonClasses("primary", "md")}>
                 <Plus className="h-4 w-4 stroke-[3]" />
                 {timesheetCreateMode ? "Log hours" : "Add event"}
               </button>

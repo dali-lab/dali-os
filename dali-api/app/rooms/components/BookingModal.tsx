@@ -10,6 +10,7 @@ import { NO_REPEAT, RepeatField, repeatSpecToRRule, type RepeatSpec } from "~/ca
 import { atTime, type ScheduleItem } from "~/rooms/lib/timeline";
 import type { RepeatTermDTO } from "~/calendar/lib/types";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export type BookingRoom = { id: string; name: string };
 
@@ -195,9 +196,9 @@ export function BookingModal({
           />
         </label>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={!valid || repeatNeedsEnd || saving}>
+          <Button variant="primary" size="md" type="submit" disabled={!valid || repeatNeedsEnd || saving}>
             {edit ? "Save" : "Book"}
-          </button>
+          </Button>
         </ModalFooter>
       </form>
     </Modal>

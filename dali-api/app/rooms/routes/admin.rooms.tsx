@@ -529,9 +529,9 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
           <TextInput type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
         </label>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={busy}>
+          <Button variant="primary" size="md" type="submit" disabled={busy}>
             {existing ? "Save" : "Add room"}
-          </button>
+          </Button>
         </ModalFooter>
       </fetcher.Form>
     </Modal>
@@ -610,9 +610,9 @@ function DisplayModal({
           )}
         </div>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary" disabled={busy || others.length === 0}>
+          <Button variant="primary" size="md" type="submit" disabled={busy || others.length === 0}>
             {display ? "Save" : "Get setup code"}
-          </button>
+          </Button>
         </ModalFooter>
       </fetcher.Form>
     </Modal>
@@ -633,9 +633,9 @@ function SetupCodeModal({ setup, onClose }: { setup: SetupResult | null; onClose
         {setup ? new Date(setup.expiresAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}.
       </p>
       <div className="os-modal-footer mt-6">
-        <button type="button" className="os-btn-primary" onClick={onClose}>
+        <Button variant="primary" size="md" type="button" onClick={onClose}>
           Done
-        </button>
+        </Button>
       </div>
     </Modal>
   );

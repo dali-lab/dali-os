@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
-import { buttonClasses } from "~/components/ui/Button";
+import { buttonClasses, Button } from "~/components/ui/Button";
 
 // Rendered above AttendanceChecklist on a meeting-note page whose
 // ScheduledMeeting.attendanceMode is "SelfCheckIn" — an alternative to
@@ -74,14 +74,14 @@ export function CheckInPanel({
             </p>
             {error && <p className="text-xs text-destructive mt-1">{error}</p>}
           </div>
-          <button
+          <Button variant="primary" size="md"
             type="button"
             onClick={checkIn}
             disabled={present || submitting}
-            className="os-btn-primary flex-shrink-0 disabled:opacity-50"
+            className="shrink-0"
           >
             {present ? "Checked in" : submitting ? "Checking in…" : "Check in"}
-          </button>
+          </Button>
         </section>
       )}
       {checkInUrl && checkInQrSvg && (
@@ -89,7 +89,7 @@ export function CheckInPanel({
           <button
             type="button"
             onClick={() => setQrOpen(true)}
-            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="w-36 h-36 flex-shrink-0 overflow-hidden [&_svg]:w-full [&_svg]:h-full rounded-os-item bg-white p-2 hover:ring-2 hover:ring-os-accent/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             aria-label="Open QR code fullscreen"
             title="Open fullscreen"
             dangerouslySetInnerHTML={{ __html: checkInQrSvg }}

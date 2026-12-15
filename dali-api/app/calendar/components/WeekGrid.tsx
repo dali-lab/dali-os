@@ -39,6 +39,7 @@ import {
 } from "~/calendar/lib/event-block";
 import type { EventLane } from "~/calendar/lib/event-block";
 import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHour } from "~/calendar/lib/week-grid-math";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export function useRefreshOnFocus(refresh: () => void) {
   useEffect(() => {
@@ -367,14 +368,13 @@ export function EventRsvpControl({
             </div>
           </div>
           <ModalFooter onCancel={() => setProposeOpen(false)}>
-            <button
+            <Button variant="primary" size="md"
               type="button"
               disabled={proposing || !proposeDate || !proposeTime}
               onClick={submitProposal}
-              className="os-btn-primary disabled:opacity-60"
             >
               {proposing ? "Proposing…" : "Propose time"}
-            </button>
+            </Button>
           </ModalFooter>
         </Modal>
       )}
@@ -474,7 +474,7 @@ export function EventDetailBody({
         target="_blank"
         rel="noreferrer noopener"
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="mt-3.5 flex h-9 w-full items-center justify-center gap-2 rounded-os-item bg-os-accent px-4 text-[13px] font-semibold text-os-bg transition-[background-color,transform] duration-100 ease-out hover:bg-os-accent-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+        className={buttonClasses("primary", "md", "mt-3.5 w-full")}
       >
         <Video className="h-4 w-4" />
         {videoLink.label}
@@ -1772,7 +1772,7 @@ export function WeekGrid({
             }`}
           >
             <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
-            <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-bg" : "text-sm font-bold text-foreground"}>{d.num}</div>
+            <div className={isToday ? "flex items-center justify-center w-6 h-6 rounded-full bg-os-accent text-sm font-bold text-os-on-accent" : "text-sm font-bold text-foreground"}>{d.num}</div>
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
