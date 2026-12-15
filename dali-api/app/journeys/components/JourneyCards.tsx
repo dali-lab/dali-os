@@ -54,7 +54,7 @@ export function JourneyFeatureCard({ journey, href, creator }: { journey: Journe
   const preview = journey.modules.slice(0, PREVIEW_COUNT);
   const first = startModule(journey);
   return (
-    <article className="rounded-os-card bg-os-card p-5 lg:p-8">
+    <article className="os-glass rounded-os-card p-5 lg:p-8">
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px] lg:gap-12">
         <div className="flex flex-col">
           <p className="text-sm font-medium text-os-accent">Recommended for new members</p>
@@ -103,7 +103,7 @@ export function JourneyInProgressCard({
   const { done, total } = getJourneyProgress(journey, completed);
   const next = nextAvailableModule(journey, completed);
   return (
-    <article className="flex flex-col rounded-os-card bg-os-card p-5">
+    <article className="os-glass flex flex-col rounded-os-card p-5">
       <p className="flex items-center gap-2 text-sm font-medium text-os-amber">
         <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
         In progress
@@ -157,7 +157,7 @@ export function JourneyRow({
   actions?: ReactNode;
 }) {
   return (
-    <li className="group relative -mx-3 flex flex-col gap-4 rounded-os-item px-3 py-5 transition-colors hover:bg-os-hover md:flex-row md:items-center md:gap-8">
+    <li className="os-glass group relative flex flex-col gap-4 rounded-os-card px-5 py-5 transition-[transform,box-shadow] duration-150 motion-safe:hover:-translate-y-px md:flex-row md:items-center md:gap-8">
       <div className="min-w-0 flex-1">
         <h3 className="font-semibold">
           <Link to={href} className="transition-colors after:absolute after:inset-0 after:content-['']">

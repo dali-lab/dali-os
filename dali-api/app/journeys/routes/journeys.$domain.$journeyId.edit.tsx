@@ -166,7 +166,7 @@ function PublishedLockScreen({
         <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
         <h1 className="mt-2 font-heading text-2xl font-semibold">{journeyTitle(journey)}</h1>
       </header>
-      <div className="max-w-xl rounded-os-card bg-os-card p-6">
+      <div className="os-glass max-w-xl rounded-os-card p-6">
         <p className="flex items-center gap-2 text-sm font-medium text-os-green">
           <span className="h-2 w-2 rounded-full bg-os-green" aria-hidden />
           Published
@@ -184,7 +184,7 @@ function PublishedLockScreen({
             <Eye className="h-4 w-4" aria-hidden />
             View live
           </Link>
-          <AccessButton journeyId={journey.id} variant="button" />
+          <AccessButton journeyId={journey.id} variant="button" size="md" />
         </div>
       </div>
     </div>
@@ -334,7 +334,7 @@ function JourneyEditor({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <AccessButton journeyId={draft.id} variant="button" />
+          <AccessButton journeyId={draft.id} variant="button" size="md" />
           {state === "conflict" && !pending && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload
@@ -400,7 +400,7 @@ function JourneyEditor({
         </div>
       ) : (
       <div className="flex flex-col gap-4">
-        <div className="relative h-[60vh] min-h-[360px] shrink-0 overflow-hidden rounded-os-card bg-os-well">
+        <div className="relative h-[60vh] min-h-[360px] os-glass-well shrink-0 overflow-hidden rounded-os-card">
               <EditorGraph
                 journey={draft}
                 selectedId={selectedId}
@@ -431,7 +431,7 @@ function JourneyEditor({
 
         <aside
           aria-label={selected ? "Module editor" : "Journey settings"}
-          className="flex flex-col rounded-os-card bg-os-card"
+          className="os-glass flex flex-col rounded-os-card"
         >
           {selected ? (
             <ModuleEditorPanel

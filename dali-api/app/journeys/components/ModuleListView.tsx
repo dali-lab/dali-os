@@ -153,7 +153,7 @@ export function ModuleListView({
         const open = !collapsed.has(mod.id);
         const count = moduleItemCount(mod);
         return (
-          <li key={mod.id} className="overflow-hidden rounded-os-card border border-os-container bg-os-card">
+          <li key={mod.id} className="overflow-hidden os-glass rounded-os-card">
             <button
               type="button"
               onClick={() => toggle(mod.id)}

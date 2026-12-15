@@ -123,7 +123,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
     <div className="flex flex-col gap-6">
       {preview && <PreviewBanner editHref={editPath(domain.slug, journey.id)} />}
       {updateAvailable && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-os-card bg-os-card px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 os-glass rounded-os-card px-5 py-3">
           <p className="text-sm text-os-grey">
             <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
             you started.
@@ -211,7 +211,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
       <div className={cn("flex flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} overflow-y-auto bg-os-bg p-4 sm:p-6`)}>
         <div
           className={cn(
-            "relative overflow-hidden rounded-os-card bg-os-well",
+            "os-glass-well relative overflow-hidden rounded-os-card",
             fullscreen ? "min-h-[60vh] flex-1" : "h-[60vh] min-h-[360px]",
           )}
         >

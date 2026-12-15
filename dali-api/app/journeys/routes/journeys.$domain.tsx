@@ -162,7 +162,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             <h2 id="not-started-heading" className="text-sm font-medium text-os-grey">
               {featured ? `More ${domain.name} journeys` : "Not started yet"}
             </h2>
-            <ul className="mt-1 divide-y divide-os-container">
+            <ul className="mt-3 space-y-3">
               {otherNew.map((j) => (
                 <JourneyRow key={j.id} journey={j} href={href(j)} variant="new" actions={actionsFor(j)} {...creators.get(j.id)} />
               ))}
@@ -175,7 +175,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             <h2 id="completed-heading" className="text-sm font-medium text-os-grey">
               Completed
             </h2>
-            <ul className="mt-1 divide-y divide-os-container">
+            <ul className="mt-3 space-y-3">
               {finished.map((j) => (
                 <JourneyRow key={j.id} journey={j} href={href(j)} variant="completed" actions={actionsFor(j)} {...creators.get(j.id)} />
               ))}
@@ -190,7 +190,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
               Unpublished drafts
               <span className="text-sm font-normal text-os-muted">{drafts.length}</span>
             </h2>
-            <ul className="mt-1 divide-y divide-os-container">
+            <ul className="mt-3 space-y-3">
               {drafts.map(({ journey, creator }) => (
                 <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} actions={actionsFor(journey)} />
               ))}

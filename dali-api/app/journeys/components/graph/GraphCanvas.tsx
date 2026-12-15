@@ -284,7 +284,7 @@ export function GraphCanvas({
 
       <div
         data-graph-controls
-        className="absolute bottom-4 left-4 flex flex-col overflow-hidden rounded-os-item border border-os-container bg-os-card"
+        className="absolute bottom-4 left-4 flex flex-col overflow-hidden os-glass rounded-os-item"
       >
         <IconButton label="Zoom in" icon={Plus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(BUTTON_ZOOM)} />
         <IconButton label="Zoom out" icon={Minus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />

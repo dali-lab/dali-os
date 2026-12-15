@@ -47,7 +47,8 @@ utility patches at the end of the file (§2.3, §3); a test
   (§2.2, §2.6). A page never mixes two section tones, and status colors come
   from the status palettes, not from another section's tone.
 - **Quiet chrome.** Cards carry no shadow; the ground does the work. Only
-  floating things (popovers, dialogs, the mobile drawer) cast one.
+  floating things (popovers, dialogs, the mobile drawer) cast one. Journey
+  pages are the exception: their cards are glass (§4.0).
 - **Reuse, don't restyle.** Draw from `useOsChrome()`, the `.os-*` classes and
   the shared primitives instead of hand-rolling Tailwind. One-offs drift.
 
@@ -256,6 +257,16 @@ apart, with 8px between a caption and its field.
 Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
 (`shadow-[0_16px_40px_var(--color-os-shadow)]`); dialogs wear
 `0 24px 64px var(--color-os-shadow)`.
+
+### 4.0 Glass (journey pages)
+
+The one place cards are not flat. `.os-glass` (cards, panels, rows) and
+`.os-glass-well` (nested wells) are translucent surfaces that blur the soft
+neutral ground the journeys layout draws (`.os-glass-backdrop`, built from
+`os-container` tokens, never an area tone). Both live in `@layer components`, so
+a utility class still overrides them, and they turn solid under
+`prefers-reduced-transparency` or where `backdrop-filter` is unsupported. Code
+editors, lab panes and dialogs stay solid so text stays easy to read.
 
 ### 4.1 Layers
 

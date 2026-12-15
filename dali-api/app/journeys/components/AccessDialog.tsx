@@ -11,15 +11,15 @@ import { accessPath } from "~/journeys/lib/paths";
 import { JourneyAccessDetail } from "./JourneyAccess";
 
 /** Who can edit one journey, opened from that journey's Access button. */
-export function AccessButton({ journeyId, variant = "icon" }: { journeyId: string; variant?: "icon" | "button" }) {
+export function AccessButton({ journeyId, variant = "icon", size = "sm" }: { journeyId: string; variant?: "icon" | "button"; size?: "sm" | "md" }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {variant === "icon" ? (
         <IconButton label="Access" icon={ShieldCheck} onClick={() => setOpen(true)} />
       ) : (
-        <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", "sm")}>
-          <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
+        <button type="button" onClick={() => setOpen(true)} className={buttonClasses("secondary", size)}>
+          <ShieldCheck className={size === "md" ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />
           Access
         </button>
       )}

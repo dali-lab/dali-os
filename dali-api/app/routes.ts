@@ -241,17 +241,19 @@ export default [
     route("community/gallery/:postId/download", "community/routes/community.gallery.$postId.download.ts"),
     // Onboarding journeys (`onboarding-journeys` flag). /onboarding is the
     // first-login profile form, so the journeys live under their own prefix.
-    route("journeys", "journeys/routes/journeys.tsx"),
-    route("journeys/access", "journeys/routes/journeys.access.tsx"),
-    route("journeys/reviews", "journeys/routes/journeys.reviews.tsx"),
-    route("journeys/reviews/more", "journeys/routes/journeys.reviews.more.ts"),
-    route("journeys/:domain", "journeys/routes/journeys.$domain.tsx"),
-    route("journeys/:domain/:journeyId", "journeys/routes/journeys.$domain.$journeyId.tsx"),
-    route("journeys/:domain/:journeyId/edit", "journeys/routes/journeys.$domain.$journeyId.edit.tsx"),
-    route("journeys/:domain/:journeyId/history", "journeys/routes/journeys.$domain.$journeyId.history.ts"),
-    route("journeys/:domain/:journeyId/preview", "journeys/routes/journeys.$domain.$journeyId.preview.tsx"),
-    route("journeys/:domain/:journeyId/preview/:moduleId", "journeys/routes/journeys.$domain.$journeyId.preview.$moduleId.tsx"),
-    route("journeys/:domain/:journeyId/:moduleId", "journeys/routes/journeys.$domain.$journeyId.$moduleId.tsx"),
+    layout("journeys/routes/journeys.layout.tsx", [
+      route("journeys", "journeys/routes/journeys.tsx"),
+      route("journeys/access", "journeys/routes/journeys.access.tsx"),
+      route("journeys/reviews", "journeys/routes/journeys.reviews.tsx"),
+      route("journeys/reviews/more", "journeys/routes/journeys.reviews.more.ts"),
+      route("journeys/:domain", "journeys/routes/journeys.$domain.tsx"),
+      route("journeys/:domain/:journeyId", "journeys/routes/journeys.$domain.$journeyId.tsx"),
+      route("journeys/:domain/:journeyId/edit", "journeys/routes/journeys.$domain.$journeyId.edit.tsx"),
+      route("journeys/:domain/:journeyId/history", "journeys/routes/journeys.$domain.$journeyId.history.ts"),
+      route("journeys/:domain/:journeyId/preview", "journeys/routes/journeys.$domain.$journeyId.preview.tsx"),
+      route("journeys/:domain/:journeyId/preview/:moduleId", "journeys/routes/journeys.$domain.$journeyId.preview.$moduleId.tsx"),
+      route("journeys/:domain/:journeyId/:moduleId", "journeys/routes/journeys.$domain.$journeyId.$moduleId.tsx"),
+    ]),
     // Coffee chat request: accept / decline (recipient) or status (sender).
     route("coffee-chats/:id", "members/routes/coffee-chats.$id.tsx"),
 

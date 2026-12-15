@@ -113,7 +113,7 @@ function ModuleCard({
   };
 
   const panelBody = (p: Panel) => (
-    <div className="mt-2 rounded-os-item bg-os-well p-4">
+    <div className="os-glass-well mt-2 rounded-os-item p-4">
       {p === "slides" && <SlidesTab module={mod} onChange={update} />}
       {p === "lab" && <LabTab module={mod} onChange={update} />}
       {p === "quiz" && <QuizTab module={mod} onChange={update} />}
@@ -121,7 +121,7 @@ function ModuleCard({
   );
 
   return (
-    <li className="overflow-hidden rounded-os-card border border-os-container bg-os-card">
+    <li className="overflow-hidden os-glass rounded-os-card">
       <div className="flex items-center gap-4 px-2 py-2 pr-5">
         <button
           type="button"
