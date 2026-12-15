@@ -77,8 +77,8 @@ describe("partner.apply with rules", () => {
     applyAction({ request: post(answers), params: {}, context: {} } as any);
 
   it("accepts a submission that skips a hidden required question and stores no hidden answer", async () => {
-    const res = (await run({ kind: "Product", grant: "stale" })) as Response;
-    expect(res.status).toBe(302);
+    const res = await run({ kind: "Product", grant: "stale" });
+    expect(res).toMatchObject({ submitted: expect.anything() });
     expect(storedAnswers()).toEqual({ kind: "Product" });
   });
 

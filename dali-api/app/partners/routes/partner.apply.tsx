@@ -1,5 +1,4 @@
-import { useMemo, useState } from "react";
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Link, useLoaderData, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { withEvents } from "~/lib/events/emit.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
@@ -10,33 +9,30 @@ import { validateAnswers } from "~/forms/lib/public-form";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
-import { FormFieldList } from "~/forms/components/FormField";
-import {
-  useFormPager,
-  FormPagerNav,
-  FormPageHeading,
-} from "~/forms/components/FormPager";
-import { visiblePages, visibleQuestions } from "~/forms/lib/form-logic";
-import { FormQuestionField } from "~/components/form-builder/QuestionField";
+import { FormFillBody } from "~/forms/components/FormFillBody";
+import { FormDoneMessage } from "~/forms/components/FormDone";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
-import { findMissingRequired } from "~/forms/lib/form-answers";
 import type { Question } from "~/types";
 import { sendApplicationReceivedEmail } from "~/partners/lib/partner-emails.server";
 import { buttonClasses } from "~/components/ui/Button";
+import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Apply · DALI OS" },
 ];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  await requirePartnerAccount(request);
-  const applicationForm = await loadApplicationForm();
+  const { auth } = await requirePartnerAccount(request);
+  const applicationForm = await loadApplicationForm(auth.user.sub);
   return {
     applicationForm: applicationForm
       ? {
+          name: applicationForm.name,
           questions: applicationForm.questions,
           description: applicationForm.description,
+          confirmationMessage: applicationForm.confirmationMessage,
+          prefill: applicationForm.prefill,
           versionUpdatedAt: applicationForm.versionUpdatedAt,
         }
       : null,
@@ -78,7 +74,7 @@ export async function action({ request }: Route.ActionArgs) {
     loadedFingerprint &&
     loadedFingerprint !== applicationForm.versionUpdatedAt
   ) {
-    return { error: "This form was just updated. Reload and re-submit." };
+    return { error: STALE_FORM_ERROR };
   }
 
   let formAnswers: Record<string, unknown> = {};
@@ -166,71 +162,71 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  return redirect(`/partner/applications/${application.id}`);
+  return { submitted: { applicationId: application.id } };
 }
 
 export default function PartnerApply({ actionData }: Route.ComponentProps) {
   const { applicationForm } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
-  const submitting = navigation.state === "submitting";
-  const [formAnswers, setFormAnswers] = useState<Record<string, string>>({});
-  const [clientError, setClientError] = useState<string | null>(null);
+  const submit = useSubmit();
 
-  const pages = useMemo(
-    () => visiblePages(applicationForm?.questions ?? [], formAnswers),
-    [applicationForm, formAnswers],
+  const heading = (
+    <h1 className="font-heading text-3xl font-bold text-foreground mb-2">
+      Apply to partner with DALI
+    </h1>
   );
-  const pager = useFormPager(pages);
-
-  const error =
-    clientError ??
-    (actionData && "error" in actionData ? actionData.error : null);
-
-  function checkRequired(e: React.FormEvent<HTMLFormElement>) {
-    const missing = applicationForm
-      ? findMissingRequired(visibleQuestions(applicationForm.questions, formAnswers), (q) => formAnswers[q.key])
-      : [];
-    if (missing.length > 0) {
-      e.preventDefault();
-      setClientError(`"${missing[0].data.label}" is required.`);
-    } else {
-      setClientError(null);
-    }
-  }
 
   if (!applicationForm) {
     return (
       <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-4xl font-medium text-foreground mb-2">
-          Apply to partner with DALI
-        </h1>
-        <p className="text-os-grey">
-          Applications aren't open right now.
-        </p>
+        {heading}
+        <p className="text-muted-foreground">Applications aren't open right now.</p>
+      </div>
+    );
+  }
+
+  if (actionData && "submitted" in actionData) {
+    return (
+      <div className="max-w-2xl mx-auto">
+        <FormDoneMessage
+          name={applicationForm.name}
+          confirmationMessage={applicationForm.confirmationMessage}
+        />
+        <Link
+          to={`/partner/applications/${actionData.submitted.applicationId}`}
+          className={buttonClasses("primary", "sm", "mt-6")}
+        >
+          View application
+        </Link>
       </div>
     );
   }
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="font-heading text-4xl font-medium text-foreground mb-2">
-        Apply to partner with DALI
-      </h1>
-      <p className="text-os-grey mb-8">
+      {heading}
+      <p className="text-muted-foreground mb-8">
         Submit this application first. Once the lab accepts it, you can draft a
         statement of work together with the DALI team.
       </p>
-
-      {error && (
-        <p className="mb-4 text-sm text-destructive bg-destructive/10 rounded-lg px-4 py-3">
-          {error}
-        </p>
-      )}
-
-      <Form method="post" onSubmit={checkRequired} className="flex flex-col gap-6">
-        <section className="flex flex-col gap-5">
-          {pager.index === 0 && !isEmptyBlocks(applicationForm.description) && (
-            <div className="text-sm text-os-grey">
+      <FormFillBody
+        questions={applicationForm.questions}
+        initialAnswers={applicationForm.prefill}
+        submitting={navigation.state === "submitting"}
+        submitLabel="Submit application"
+        serverError={actionData && "error" in actionData ? actionData.error : null}
+        onSubmit={(answers) =>
+          submit(
+            {
+              formAnswers: JSON.stringify(answers),
+              formVersionUpdatedAt: applicationForm.versionUpdatedAt,
+            },
+            { method: "post" },
+          )
+        }
+        header={
+          isEmptyBlocks(applicationForm.description) ? null : (
+            <div className="text-sm text-muted-foreground">
               <DocEditor
                 features="notes"
                 density="compact"
@@ -238,50 +234,9 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
                 initialContent={applicationForm.description}
               />
             </div>
-          )}
-          <FormPageHeading page={pager.page} />
-          <FormFieldList
-            questions={pager.page.questions}
-            values={formAnswers}
-            onChange={(k, v) => setFormAnswers((a) => ({ ...a, [k]: v }))}
-            renderField={(q) => (
-              <FormQuestionField
-                question={q}
-                value={formAnswers[q.key] ?? ""}
-                onChange={(v) =>
-                  setFormAnswers((a) => ({ ...a, [q.key]: v }))
-                }
-              />
-            )}
-          />
-          <input
-            type="hidden"
-            name="formAnswers"
-            value={JSON.stringify(formAnswers)}
-          />
-          <input
-            type="hidden"
-            name="formVersionUpdatedAt"
-            value={applicationForm.versionUpdatedAt}
-          />
-        </section>
-
-        <FormPagerNav
-          pager={pager}
-          getValue={(q) => formAnswers[q.key]}
-          onInvalid={(q) => setClientError(`"${q.data.label}" is required.`)}
-          onAdvance={() => setClientError(null)}
-          submitSlot={
-            <button
-              type="submit"
-              disabled={submitting}
-              className={buttonClasses("primary")}
-            >
-              {submitting ? "Submitting…" : "Submit application"}
-            </button>
-          }
-        />
-      </Form>
+          )
+        }
+      />
     </div>
   );
 }
