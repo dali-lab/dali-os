@@ -16,7 +16,7 @@ import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPane
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
 import { journeyContentSchema, parseJourneyContent } from "~/journeys/lib/content-schema";
 import {
-  canDuplicateIn,
+  canCreateIn,
   deleteJourney,
   discardDraft,
   duplicateJourney,
@@ -47,7 +47,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!domain) throw redirect(JOURNEYS_HOME);
   const editor = await loadEditorJourney(viewer, domain.id, params.journeyId);
   if (!editor) throw redirect(domainPath(toDomain(domain).slug));
-  return { domain: toDomain(domain), editor, canDuplicate: await canDuplicateIn(viewer, domain.id) };
+  return { domain: toDomain(domain), editor, canDuplicate: canCreateIn(viewer, domain.id) };
 }
 
 // Journey JSON carries whole lesson documents, so it outgrows the 1 MB default.
