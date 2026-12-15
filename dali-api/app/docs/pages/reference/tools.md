@@ -1372,7 +1372,7 @@ Manually grant a CE credit to a lab member for a specific term. Use for the asyn
 
 ### `import_card_statement`
 
-Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. Only the card's owner or Core.
+Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, skippedPending, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. A charge counts as already imported when its date, merchant and amount match one from an earlier upload. Only the card's owner or Core.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1389,6 +1389,7 @@ Import a statement CSV uploaded with create_card_statement_upload into a card. T
 | `mapping.date` | string | Yes | Header of the date column. Minimum length 1. |
 | `mapping.invertSign` | boolean | No |  |
 | `mapping.merchant` | string | Yes | Header of the merchant or description column. Minimum length 1. |
+| `mapping.status` | string | No | Optional header of a status column. Rows whose status says Pending are left out and come in with a later upload once they post. Minimum length 1. |
 
 ### `import_payroll_csvs`
 
@@ -1614,7 +1615,7 @@ List the tasks on the Core or Education taskboard. Core: Core members only. Educ
 
 ### `list_card_charges`
 
-List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has one, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.
+List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has a reviewed one, 'waiting' has one that is filed but not reviewed yet, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1626,7 +1627,7 @@ List imported statement charges on a card, newest first. state 'needs_receipt' i
 | --- | --- | --- | --- |
 | `cardId` | string | Yes | Minimum length 1. |
 | `limit` | integer | No | Minimum 1. Maximum 1000. |
-| `state` | enum | No | One of `"matched"`, `"needs_receipt"`, `"refund"`. |
+| `state` | enum | No | One of `"matched"`, `"waiting"`, `"needs_receipt"`, `"refund"`. |
 
 ### `list_ce_compliance`
 

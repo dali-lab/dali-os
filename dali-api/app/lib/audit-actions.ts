@@ -450,6 +450,7 @@ export const AUDIT_ACTIONS = [
   "expense.category.update",
   "expense.category.archive",
   "expense.statement.import",
+  "expense.statement.undo",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

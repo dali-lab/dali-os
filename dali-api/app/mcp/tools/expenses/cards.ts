@@ -8,6 +8,7 @@ import {
   listCharges,
   updateCard,
   updateCategory,
+  type ChargeState,
 } from "~/expenses/lib/expenses.server";
 import {
   assertOwnStatementKey,
@@ -97,7 +98,7 @@ export const CREATE_CARD_STATEMENT_UPLOAD_DEF = {
 export const IMPORT_CARD_STATEMENT_DEF = {
   name: "import_card_statement",
   description:
-    "Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. Only the card's owner or Core.",
+    "Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, skippedPending, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. A charge counts as already imported when its date, merchant and amount match one from an earlier upload. Only the card's owner or Core.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -109,6 +110,7 @@ export const IMPORT_CARD_STATEMENT_DEF = {
           date: { type: "string", minLength: 1, description: "Header of the date column." },
           merchant: { type: "string", minLength: 1, description: "Header of the merchant or description column." },
           amount: { type: "string", minLength: 1, description: "Header of the amount column." },
+          status: { type: "string", minLength: 1, description: "Optional header of a status column. Rows whose status says Pending are left out and come in with a later upload once they post." },
           invertSign: { type: "boolean" },
         },
         required: ["date", "merchant", "amount"],
@@ -124,12 +126,12 @@ export const IMPORT_CARD_STATEMENT_DEF = {
 export const LIST_CARD_CHARGES_DEF = {
   name: "list_card_charges",
   description:
-    "List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has one, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.",
+    "List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has a reviewed one, 'waiting' has one that is filed but not reviewed yet, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.",
   inputSchema: {
     type: "object" as const,
     properties: {
       cardId: { type: "string", minLength: 1 },
-      state: { type: "string", enum: ["matched", "needs_receipt", "refund"] },
+      state: { type: "string", enum: ["matched", "waiting", "needs_receipt", "refund"] },
       limit: { type: "integer", minimum: 1, maximum: 1000 },
     },
     required: ["cardId"],
@@ -199,7 +201,7 @@ export async function runCreateCardStatementUpload(ctx: McpCtx, args: Args) {
 
 export async function runImportCardStatement(ctx: McpCtx, args: Args) {
   const key = (args.key as string).trim();
-  const mapping = args.mapping as { date: string; merchant: string; amount: string; invertSign?: boolean };
+  const mapping = args.mapping as { date: string; merchant: string; amount: string; status?: string; invertSign?: boolean };
   return withViewer(ctx, async (v) => {
     assertOwnStatementKey(v.userId, key);
     try {
@@ -214,7 +216,7 @@ export async function runImportCardStatement(ctx: McpCtx, args: Args) {
 export async function runListCardCharges(ctx: McpCtx, args: Args) {
   const rows = await withViewer(ctx, (v) =>
     listCharges(v, args.cardId as string, {
-      state: args.state as "matched" | "needs_receipt" | "refund" | undefined,
+      state: args.state as ChargeState | undefined,
       limit: args.limit as number | undefined,
     }),
   );

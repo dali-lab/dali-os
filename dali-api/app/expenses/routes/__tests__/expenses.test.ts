@@ -19,11 +19,13 @@ const m = vi.hoisted(() => {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
       createNoReceipt: fn(), decideExpense: fn(), deleteExpense: fn(), applyCardDefaultCategory: fn(), getExpense: fn(), importStatement: fn(),
       countExpenses: fn(), listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
-      submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
+      submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), undoStatementImport: fn(), latestImportBatch: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
     },
     getChargeForFiling: fn(),
     requestReceipt: fn(),
     listAllGroups: fn(),
+    resolveGroupMembers: fn(),
+    listFilingOptions: fn(),
   };
 });
 
@@ -41,7 +43,8 @@ vi.mock("../../lib/viewer.server", () => ({ loadExpenseViewer: m.loadExpenseView
 vi.mock("../../lib/expenses.server", () => m.lib);
 vi.mock("../../lib/charge-filing.server", () => ({ getChargeForFiling: m.getChargeForFiling }));
 vi.mock("../../lib/reminders.server", () => ({ requestReceipt: m.requestReceipt }));
-vi.mock("~/lib/groups.server", () => ({ listAllGroups: m.listAllGroups }));
+vi.mock("~/lib/groups.server", () => ({ listAllGroups: m.listAllGroups, resolveGroupMembers: m.resolveGroupMembers }));
+vi.mock("../../lib/filing-options.server", () => ({ listFilingOptions: m.listFilingOptions }));
 vi.mock("../../components/ExpensesPage", () => ({ ExpensesPage: () => null }));
 vi.mock("~/core/coreNav", () => ({ coreHandle: () => ({}) }));
 
@@ -60,7 +63,8 @@ const thrown = async (p: Promise<unknown>) => p.then(() => null, (e) => e as Res
 
 const detail = (over: Record<string, unknown> = {}) => ({
   id: "e1", status: "SUBMITTED", submitterId: "filer", receipts: [], checks: [], totalCents: 1, matched: false,
-  submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null, ...over,
+  submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null,
+  attendeeIds: [] as string[], projectId: null, project: null, ...over,
 });
 
 const listRow = (over = {}) => ({
@@ -192,7 +196,7 @@ describe("loader data", () => {
   it("opens the first approval when none is chosen", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, isStaff: true }));
     m.lib.listExpenses.mockResolvedValue([listRow({ id: "first", status: "SUBMITTED" })]);
-    m.lib.getExpense.mockResolvedValue({ id: "first", status: "SUBMITTED", receipts: [], checks: [], totalCents: 1, matched: false, submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null });
+    m.lib.getExpense.mockResolvedValue({ id: "first", status: "SUBMITTED", receipts: [], checks: [], totalCents: 1, matched: false, submitter: { firstName: "A", lastName: "B" }, approver: null, statementCharge: null, card: null, extraction: null, attendeeIds: [], projectId: null, project: null });
     const data = await review("/core/expenses");
     expect(m.lib.listExpenses).toHaveBeenCalledWith(expect.anything(), "approvals", {});
     expect(m.lib.getExpense).toHaveBeenCalledWith(expect.anything(), "first");
@@ -255,6 +259,49 @@ describe("loader data", () => {
     expect(data.cardsTab?.selectedCardId).toBe("k1");
     expect(m.lib.listCharges).toHaveBeenCalledWith(expect.anything(), "k1", { state: "needs_receipt" });
     expect(data.cardsTab?.charges[0]).toMatchObject({ id: "ch1", postedAt: "2026-11-17" });
+  });
+
+  it("gives the cards tab the holders, the waiting state, the open charges and the last upload", async () => {
+    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true, ownedCardIds: [] }));
+    m.prisma.user.findMany.mockImplementation(async (args: { where: { id?: unknown } }) =>
+      args.where.id ? [{ id: "h1", firstName: "Grace", lastName: "Hopper" }, { id: "u1", firstName: "Me", lastName: "Self" }, { id: "f1", firstName: "Ada", lastName: "Lovelace" }] : [],
+    );
+    m.listAllGroups.mockResolvedValue([]);
+    m.resolveGroupMembers.mockResolvedValue([]);
+    const card = { id: "k1", nickname: "k1", last4: "1", ownerId: "u1", holderIds: ["h1"], holderGroupIds: [] as string[], defaultCategoryId: null, archivedAt: null, owner: { firstName: "G", lastName: "H" } };
+    m.lib.listCards.mockResolvedValue([card]);
+    m.lib.listExpenses.mockResolvedValue([listRow({ id: "e9", status: "APPROVED", paidWith: "STAFF_CARD", cardId: "k1" })]);
+    const charge = (id: string, state: string, expense: unknown) => ({ id, postedAt: new Date("2026-11-17T00:00:00Z"), merchant: id, amountCents: 100, state, canReview: state === "waiting", expense });
+    m.lib.listCharges.mockImplementation(async (_v: unknown, _c: string, opts: { state?: string }) =>
+      [charge("w", "waiting", { id: "e1", merchant: "W", submitterId: "f1" }), charge("n", "needs_receipt", null)].filter((c) => !opts.state || c.state === opts.state),
+    );
+    m.lib.latestImportBatch.mockResolvedValue({ id: "b1", count: 3, importedAt: new Date("2026-12-01T00:00:00Z") });
+    const data = await review("/core/expenses?tab=cards&charges=matched");
+    const tab = data.cardsTab!;
+    expect(tab.holders).toEqual([{ id: "h1", name: "Grace Hopper" }]);
+    expect(tab.candidates.map((e) => e.id)).toEqual(["e9"]);
+    expect(tab.openCharges.map((c) => c.id)).toEqual(["n"]);
+    expect(tab.lastBatch).toEqual({ id: "b1", count: 3, importedAt: "2026-12-01T00:00:00.000Z" });
+    const all = await review("/core/expenses?tab=cards");
+    expect(all.cardsTab!.charges.map((c) => [c.id, c.state, c.canReview, c.filedBy])).toEqual([["w", "waiting", true, "Ada Lovelace"], ["n", "needs_receipt", false, null]]);
+    expect(all.cardsTab!.openCharges.map((c) => c.id)).toEqual(["n"]);
+  });
+
+  it("offers a filer's own draft the people and projects to pick from", async () => {
+    m.lib.getExpense.mockResolvedValue(detail({ status: "DRAFT", submitterId: "u1", attendeeIds: ["f1"], project: { id: "p1", name: "Atlas" }, projectId: "p1" }));
+    m.prisma.user.findMany.mockResolvedValue([{ id: "f1", firstName: "Ada", lastName: "Lovelace" }]);
+    m.listFilingOptions.mockResolvedValue({ people: [{ id: "f1", name: "Ada Lovelace" }], projects: [{ id: "p1", name: "Atlas" }] });
+    const data = await run("/expenses?expense=e1");
+    expect(data.filing).toEqual({ people: [{ id: "f1", name: "Ada Lovelace" }], projects: [{ id: "p1", name: "Atlas" }] });
+    expect(data.expense).toMatchObject({ attendeeNames: ["Ada Lovelace"], projectName: "Atlas", projectId: "p1" });
+  });
+
+  it("doesn't load the pickers for someone who can't edit the expense", async () => {
+    m.lib.getExpense.mockResolvedValue(detail({ status: "SUBMITTED", submitterId: "u1" }));
+    expect((await run("/expenses?expense=e1")).filing).toEqual({ people: [], projects: [] });
+    m.lib.getExpense.mockResolvedValue(detail({ status: "DRAFT", submitterId: "someone-else" }));
+    expect((await run("/expenses?expense=e1")).filing).toEqual({ people: [], projects: [] });
+    expect(m.listFilingOptions).not.toHaveBeenCalled();
   });
 
   it("offers Core only current lab members and active lab groups as card holders", async () => {
@@ -528,6 +575,21 @@ describe("cards, categories and statements", () => {
     expect(m.lib.importStatement).toHaveBeenCalledWith(expect.anything(), "k1", "D,M,A\n1,2,3", { date: "D", merchant: "M", amount: "A", invertSign: true });
     expect(await body(r)).toEqual({ ok: true, summary });
   });
+  it("passes the status column through when one is chosen", async () => {
+    m.lib.importStatement.mockResolvedValue({});
+    await post({ intent: "import-statement", cardId: "k1", csv: "x", date: "D", merchant: "M", amount: "A", status: "S" });
+    expect(m.lib.importStatement).toHaveBeenCalledWith(expect.anything(), "k1", "x", { date: "D", merchant: "M", amount: "A", status: "S", invertSign: false });
+  });
+  it("undoes a statement upload", async () => {
+    m.lib.undoStatementImport.mockResolvedValue({ removed: 3 });
+    const r = await post({ intent: "undo-statement", cardId: "k1", batchId: "b1" });
+    expect(m.lib.undoStatementImport).toHaveBeenCalledWith(expect.anything(), "k1", "b1");
+    expect((await body(r)).message).toBe("Removed 3 charges.");
+  });
+  it("refuses an undo it isn't allowed to do", async () => {
+    m.lib.undoStatementImport.mockRejectedValue(new ExpenseError("forbidden", "no"));
+    expect((await post({ intent: "undo-statement", cardId: "k1", batchId: "b1" })).status).toBe(403);
+  });
   it("reports an import the library refuses", async () => {
     m.lib.importStatement.mockRejectedValue(new ExpenseError("forbidden", "Only the card owner or Core can import a statement."));
     expect((await post({ intent: "import-statement", cardId: "k1", csv: "x" })).status).toBe(403);
@@ -543,6 +605,12 @@ describe("cards, categories and statements", () => {
     expect((await body(await post({ intent: "request-receipt", chargeId: "ch1" }))).message).toBe("Card holders were asked for a receipt.");
     expect((await body(await post({ intent: "request-receipt", chargeId: "ch1" }))).message).toBe("Card holders were asked recently.");
   });
+  it("asks one person for a receipt when a holder is chosen", async () => {
+    m.requestReceipt.mockResolvedValueOnce({ notified: 1 });
+    const r = await post({ intent: "request-receipt", chargeId: "ch1", userId: "h1" });
+    expect(m.requestReceipt).toHaveBeenLastCalledWith(expect.anything(), "ch1", expect.any(Date), { userId: "h1" });
+    expect((await body(r)).message).toBe("They were asked for a receipt.");
+  });
 });
 
 describe("toUpdateInput", () => {
@@ -550,6 +618,10 @@ describe("toUpdateInput", () => {
     expect(toUpdateInput({ amount: "", purchasedAt: null, categoryId: "", cardId: null })).toEqual({
       totalCents: null, purchasedAt: null, categoryId: null, cardId: null,
     });
+  });
+  it("passes a project and clears it when empty", () => {
+    expect(toUpdateInput({ projectId: "p1" })).toEqual({ projectId: "p1" });
+    expect(toUpdateInput({ projectId: "" })).toEqual({ projectId: null });
   });
   it("ignores keys it doesn't know", () => {
     expect(toUpdateInput({ status: "APPROVED", submitterId: "x" })).toEqual({});

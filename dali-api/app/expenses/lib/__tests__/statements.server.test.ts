@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   prisma: {
     expenseCard: { findUnique: vi.fn() },
-    cardStatementCharge: { findMany: vi.fn(), createManyAndReturn: vi.fn(), update: vi.fn() },
+    cardStatementCharge: { findMany: vi.fn(), findFirst: vi.fn(), count: vi.fn(), deleteMany: vi.fn(), createManyAndReturn: vi.fn(), update: vi.fn() },
     expense: { findMany: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
@@ -17,7 +17,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 import type { ExpenseViewer } from "../access";
 import { emit } from "~/lib/events/emit.server";
 import { ExpenseError } from "../errors";
-import { importStatement, listCharges } from "../statements.server";
+import { importStatement, latestImportBatch, listCharges, undoStatementImport } from "../statements.server";
 
 const viewer = (over: Partial<ExpenseViewer> = {}): ExpenseViewer => ({ userId: "u", isCore: false, isStaff: false, ownedCardIds: [], ...over });
 const owner = viewer({ ownedCardIds: ["c1"] });
@@ -89,6 +89,32 @@ describe("importStatement", () => {
     expect(data).toHaveLength(2);
     expect(data[0].fingerprint).not.toBe(data[1].fingerprint);
   });
+  it("tags every new charge with one batch id and returns it", async () => {
+    const r = await importStatement(owner, "c1", csv("11/17/2026,A,1.00", "11/18/2026,B,2.00"), map);
+    const data = m.prisma.cardStatementCharge.createManyAndReturn.mock.calls[0][0].data;
+    expect(data[0].importBatchId).toEqual(expect.any(String));
+    expect(data[1].importBatchId).toBe(data[0].importBatchId);
+    expect(r.batchId).toBe(data[0].importBatchId);
+  });
+  it("returns no batch when nothing was new", async () => {
+    m.prisma.cardStatementCharge.createManyAndReturn.mockResolvedValueOnce([]);
+    expect((await importStatement(owner, "c1", csv("11/17/2026,A,1.00"), map)).batchId).toBeNull();
+  });
+  it("leaves out pending rows and counts them", async () => {
+    const file = "Date,Description,Amount,Status\n11/17/2026,A,1.00,Posted\n11/18/2026,B,2.00,Pending";
+    const r = await importStatement(owner, "c1", file, { ...map, status: "Status" });
+    const data = m.prisma.cardStatementCharge.createManyAndReturn.mock.calls[0][0].data;
+    expect(data.map((d: { merchant: string }) => d.merchant)).toEqual(["A"]);
+    expect(r).toMatchObject({ imported: 1, skippedPending: 1 });
+  });
+  it("accepts a file that is all pending rows", async () => {
+    m.prisma.cardStatementCharge.createManyAndReturn.mockResolvedValueOnce([]);
+    const r = await importStatement(owner, "c1", "Date,Description,Amount,Status\n11/18/2026,B,2.00,PENDING", { ...map, status: "Status" });
+    expect(r).toMatchObject({ imported: 0, skippedPending: 1 });
+  });
+  it("rejects a status column that isn't in the file", async () => {
+    expect(await code(importStatement(owner, "c1", csv("11/17/2026,A,1.00"), { ...map, status: "State" }))).toBe("invalid");
+  });
   it("converts amounts to exact decimal strings", async () => {
     await importStatement(owner, "c1", csv('11/17/2026,A,"$1,234.50"', "11/18/2026,B,(12.05)"), map);
     const data = m.prisma.cardStatementCharge.createManyAndReturn.mock.calls[0][0].data;
@@ -125,9 +151,10 @@ describe("importStatement", () => {
     ]);
     const r = await importStatement(owner, "c1", csv("11/18/2026,GNOMON COPY HANOVER,36.87"), map);
     expect(m.prisma.expense.updateMany).toHaveBeenCalledWith({
-      where: { id: "e1", status: "APPROVED", statementChargeId: null },
+      where: { id: "e1", status: { in: ["SUBMITTED", "APPROVED"] }, statementChargeId: null },
       data: { statementChargeId: "ch1" },
     });
+    expect(m.prisma.expense.findMany.mock.calls[0][0].where).toMatchObject({ cardId: "c1", paidWith: "STAFF_CARD", status: { in: ["SUBMITTED", "APPROVED"] }, statementChargeId: null });
     expect(r).toMatchObject({ matched: 1, needsReceipt: 1, notOnStatement: 1, ambiguous: 0 });
   });
   it("counts ambiguity instead of matching", async () => {
@@ -165,8 +192,91 @@ describe("listCharges", () => {
     ]);
     const all = await listCharges(owner, "c1");
     expect(all.map((c) => c.state)).toEqual(["matched", "needs_receipt", "refund"]);
+    expect(all.map((c) => c.canReview)).toEqual([false, false, false]);
     expect(all.every((c) => !("rawRow" in c))).toBe(true);
     expect((await listCharges(owner, "c1", { state: "needs_receipt" })).map((c) => c.id)).toEqual(["b"]);
+  });
+});
+
+describe("waiting charges", () => {
+  const withExpense = (status: string, extra = {}) => ({
+    ...stored("w", "W", "5.00"),
+    rawRow: {},
+    expense: { id: "e1", merchant: "W", submitterId: "filer", status, paidWith: "STAFF_CARD", cardId: "c1", ...extra },
+  });
+
+  it("calls a charge waiting while its expense is filed but not reviewed", async () => {
+    m.prisma.cardStatementCharge.findMany.mockResolvedValue([withExpense("SUBMITTED"), withExpense("APPROVED")]);
+    const all = await listCharges(owner, "c1");
+    expect(all.map((c) => c.state)).toEqual(["waiting", "matched"]);
+    expect((await listCharges(owner, "c1", { state: "waiting" })).map((c) => c.state)).toEqual(["waiting"]);
+  });
+  it("marks a waiting charge for the person who can review it", async () => {
+    m.prisma.cardStatementCharge.findMany.mockResolvedValue([withExpense("SUBMITTED")]);
+    expect((await listCharges(owner, "c1"))[0].canReview).toBe(true);
+    expect((await listCharges(viewer({ userId: "filer", ownedCardIds: ["c1"] }), "c1"))[0].canReview).toBe(false);
+    expect((await listCharges(viewer({ isCore: true }), "c1"))[0].canReview).toBe(false);
+    expect((await listCharges(viewer({ isStaff: true, isCore: true }), "c1"))[0].canReview).toBe(true);
+  });
+  it("links a filed expense to its charge on import", async () => {
+    m.prisma.cardStatementCharge.findMany.mockImplementation(async (args: { where: { expense?: unknown } }) =>
+      args.where.expense ? [stored("ch1", "GNOMON COPY", "36.87")] : [],
+    );
+    m.prisma.expense.findMany.mockResolvedValue([
+      { id: "e1", cardId: "c1", merchant: "Gnomon Copy", purchasedAt: new Date("2026-11-17T00:00:00Z"), total: dec("36.87"), extraction: null },
+    ]);
+    const r = await importStatement(owner, "c1", csv("11/18/2026,GNOMON COPY,36.87"), map);
+    expect(m.prisma.expense.updateMany.mock.calls[0][0].where.status).toEqual({ in: ["SUBMITTED", "APPROVED"] });
+    expect(r.matched).toBe(1);
+  });
+});
+
+describe("undoStatementImport", () => {
+  beforeEach(() => m.prisma.cardStatementCharge.deleteMany.mockResolvedValue({ count: 3 }));
+
+  it("is limited to the card owner and Core", async () => {
+    expect(await code(undoStatementImport(viewer(), "c1", "b1"))).toBe("forbidden");
+    expect(await code(undoStatementImport(viewer({ ownedCardIds: ["c2"] }), "c1", "b1"))).toBe("forbidden");
+    expect(m.prisma.cardStatementCharge.deleteMany).not.toHaveBeenCalled();
+    expect(await code(undoStatementImport(viewer({ isCore: true }), "c1", "b1"))).toBe("ok");
+  });
+  it("deletes only that batch on that card and reports the count", async () => {
+    expect(await undoStatementImport(owner, "c1", "b1")).toEqual({ removed: 3 });
+    expect(m.prisma.cardStatementCharge.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { cardId: "c1", importBatchId: "b1" } });
+    expect(m.prisma.expense.updateMany).not.toHaveBeenCalled();
+  });
+  it("says so when the batch isn't there", async () => {
+    m.prisma.cardStatementCharge.deleteMany.mockResolvedValue({ count: 0 });
+    expect(await code(undoStatementImport(owner, "c1", "gone"))).toBe("not_found");
+    expect(emit).not.toHaveBeenCalled();
+  });
+  it("rejects a missing card", async () => {
+    m.prisma.expenseCard.findUnique.mockResolvedValue(null);
+    expect(await code(undoStatementImport(owner, "c1", "b1"))).toBe("not_found");
+  });
+  it("emits an undone event against the card", async () => {
+    await undoStatementImport(owner, "c1", "b1");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m.prisma, {
+      type: "expense.statement.undone",
+      entityId: "c1",
+      actor: { kind: "member", userId: "u" },
+      data: { removed: 3 },
+    });
+  });
+});
+
+describe("latestImportBatch", () => {
+  it("returns the newest batch with its size", async () => {
+    const importedAt = new Date("2026-12-01T00:00:00Z");
+    m.prisma.cardStatementCharge.findFirst.mockResolvedValue({ importBatchId: "b2", importedAt });
+    m.prisma.cardStatementCharge.count.mockResolvedValue(4);
+    expect(await latestImportBatch("c1")).toEqual({ id: "b2", count: 4, importedAt });
+    expect(m.prisma.cardStatementCharge.findFirst.mock.calls[0][0]).toMatchObject({ where: { cardId: "c1", importBatchId: { not: null } }, orderBy: { importedAt: "desc" } });
+    expect(m.prisma.cardStatementCharge.count).toHaveBeenCalledWith({ where: { cardId: "c1", importBatchId: "b2" } });
+  });
+  it("is null when nothing was imported with a batch", async () => {
+    m.prisma.cardStatementCharge.findFirst.mockResolvedValue(null);
+    expect(await latestImportBatch("c1")).toBeNull();
   });
 });
 

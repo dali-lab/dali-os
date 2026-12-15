@@ -7,6 +7,7 @@ import { Field } from "~/components/ui/modal-fields";
 import { Pill } from "~/components/ui/Pill";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { Select } from "~/components/ui/floating";
 import { formatCents } from "../lib/money";
 import {
@@ -16,12 +17,13 @@ import {
   formBlockers,
   initialForm,
   permissionsFor,
+  showsAttendees,
   type CardForm,
 } from "./card-form";
 import { cardLabel, formatDay, statusPill } from "./format";
 import { AddReceiptTile } from "./AddReceiptTile";
 import { ReceiptPreview } from "./ReceiptPreview";
-import type { CardOption, CategoryOption, ExpenseView, ViewerSummary } from "./types";
+import type { CardOption, CategoryOption, ExpenseView, FilingOptions, ViewerSummary } from "./types";
 import type { ExpenseActions } from "./useExpenseActions";
 
 export function ExpenseCard({
@@ -30,6 +32,7 @@ export function ExpenseCard({
   cards,
   categories,
   actions,
+  filing = { people: [], projects: [] },
   onClose,
   onNext,
 }: {
@@ -38,6 +41,7 @@ export function ExpenseCard({
   cards: CardOption[];
   categories: CategoryOption[];
   actions: ExpenseActions;
+  filing?: FilingOptions;
   onClose: () => void;
   onNext?: () => void;
 }) {
@@ -61,6 +65,13 @@ export function ExpenseCard({
     { value: OWN, label: "Personal card" },
   ];
   const chosenCard = cards.find((c) => cardChoice(c.id) === form.paidWith);
+  const projectOptions = [
+    { value: "", label: "No project" },
+    ...filing.projects.map((p) => ({ value: p.id, label: p.name })),
+    ...(form.projectId && !filing.projects.some((p) => p.id === form.projectId)
+      ? [{ value: form.projectId, label: expense.projectName ?? "Current project" }]
+      : []),
+  ];
   const category = categories.find((c) => c.id === form.categoryId);
 
   const send = (intent: string, extra: Record<string, string> = {}) =>
@@ -101,7 +112,9 @@ export function ExpenseCard({
     ? `Goes back to ${expense.approverName}.`
     : expense.paidWith === "STAFF_CARD"
     ? chosenCard
-      ? `Goes to ${chosenCard.ownerName}, who owns this card.`
+      ? chosenCard.ownerId === viewer.userId
+        ? "Goes to staff for review, since this is your card."
+        : `Goes to ${chosenCard.ownerName}, who owns this card.`
       : "Goes to the card owner or staff."
     : "Goes to staff for approval.";
 
@@ -206,6 +219,46 @@ export function ExpenseCard({
         </Field>
         {category && expense.suggestion?.categoryId === category.id && (
           <p className="-mt-2 text-xs text-os-grey">{expense.suggestion.reason}</p>
+        )}
+
+        {showsAttendees(expense, form) &&
+          (perms.canEdit ? (
+            <Field label="Who was there">
+              <PersonPicker
+                mode="multi"
+                ariaLabel="Who was there"
+                people={filing.people}
+                values={form.attendeeIds}
+                onChange={(ids) => set("attendeeIds", ids)}
+                placeholder="Add the people who were there"
+              />
+            </Field>
+          ) : (
+            expense.attendeeNames.length > 0 && (
+              <p className="text-sm text-foreground">
+                <span className="text-os-grey">Who was there: </span>
+                {expense.attendeeNames.join(", ")}
+              </p>
+            )
+          ))}
+
+        {perms.canEdit ? (
+          <Field label="Project" hint="Optional. Counts toward the project in the budget.">
+            <Select
+              ariaLabel="Project"
+              value={form.projectId}
+              onChange={(v) => set("projectId", v)}
+              placeholder="No project"
+              options={projectOptions}
+            />
+          </Field>
+        ) : (
+          expense.projectName && (
+            <p className="text-sm text-foreground">
+              <span className="text-os-grey">Project: </span>
+              {expense.projectName}
+            </p>
+          )
         )}
 
         <div className="flex flex-col gap-1.5">
