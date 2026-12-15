@@ -17,6 +17,7 @@ import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
 import { StaffingBoard } from "~/projects/components/StaffingBoard";
+import { loadStaffingPlans } from "~/projects/lib/staffing-plan.server";
 import { dedupeLiveAssignments, matchesDomainFilter } from "~/projects/lib/staffing-board";
 import type {
   Assignment,
@@ -154,12 +155,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     cachedDomains().then((rows) =>
       rows.filter((d) => !d.isSystem).map(({ id, displayName }) => ({ id, displayName })),
     ),
-    // Read only to union in projects being staffed this term that have no
-    // ProjectTerm row (see stagedProjectIds) — the board shows what is assigned,
-    // not what was asked for.
+    // Unions in projects with no ProjectTerm row (see stagedProjectIds) and
+    // feeds each column's Planning card.
     prisma.projectRoleRequest.findMany({
       where: { termId: selectedTerm.id },
-      select: { projectId: true },
+      select: { projectId: true, domainId: true, slots: true },
     }),
     // Manual within-column card order. columnKey is carried so a stale order
     // from a card's previous column is ignored once it moves (see below).
@@ -262,6 +262,12 @@ export async function loader({ request }: Route.LoaderArgs) {
       (a, b) => a.status.localeCompare(b.status) || a.name.localeCompare(b.name),
     );
   }
+  const plans = await loadStaffingPlans({
+    termId: selectedTerm.id,
+    projectIds: projects.map((p) => p.id),
+    roleRequests,
+    domainNames: new Map(domains.map((d) => [d.id, d.displayName])),
+  });
 
   const prefsByUser = new Map<string, Preference[]>();
   for (const p of preferences) {
@@ -382,6 +388,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     selectedDomainId: domainFilterActive ? selectedDomainId : "",
     canManage,
     projects,
+    plans,
     members,
     initialAssignments,
     // Manual card order rows (userId, columnKey, sortKey). buildBoard applies a
@@ -432,6 +439,7 @@ export default function StaffingPage() {
         domains={data.domains}
         selectedDomainId={data.selectedDomainId}
         projects={data.projects}
+        plans={data.plans}
         members={data.members}
         initialAssignments={data.initialAssignments}
         cardOrder={data.cardOrder}
