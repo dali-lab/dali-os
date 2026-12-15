@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server");
 
 import { prisma } from "~/lib/db.server";
-import { resolveReferenceLabelsById } from "~/forms/lib/reference-sources";
+import { referenceIdsByLabel, resolveReferenceLabelsById } from "~/forms/lib/reference-sources";
 
 const projects = prisma.project.findMany as ReturnType<typeof vi.fn>;
 const domains = prisma.domain.findMany as ReturnType<typeof vi.fn>;
@@ -32,5 +32,21 @@ describe("resolveReferenceLabelsById", () => {
     expect((await resolveReferenceLabelsById("nope", ["x"])).size).toBe(0);
     expect(projects).not.toHaveBeenCalled();
     expect(domains).not.toHaveBeenCalled();
+  });
+});
+
+describe("referenceIdsByLabel", () => {
+  it("finds project and domain ids whose label contains each word, archived and private included", async () => {
+    projects.mockResolvedValue([{ id: "p1" }]);
+    domains.mockResolvedValue([{ id: "d1" }]);
+    const ids = await referenceIdsByLabel(["projects:active", "domains:active"], ["rip"]);
+    expect(ids).toEqual([["p1", "d1"]]);
+    expect(projects.mock.calls[0][0].where).toEqual({ name: { contains: "rip", mode: "insensitive" } });
+  });
+
+  it("queries only the tables the sources point at", async () => {
+    await referenceIdsByLabel(["domains:my-eligibility"], ["x"]);
+    expect(projects).not.toHaveBeenCalled();
+    expect(domains).toHaveBeenCalled();
   });
 });

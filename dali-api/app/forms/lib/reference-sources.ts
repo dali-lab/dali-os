@@ -289,3 +289,35 @@ export async function resolveReferenceLabelsById(
   }
   return labels;
 }
+
+// Ids whose label contains each word, for the reference sources a form uses, so
+// a search for a project or domain name finds the answers that store its id.
+export async function referenceIdsByLabel(
+  sources: ReadonlyArray<string>,
+  words: ReadonlyArray<string>,
+): Promise<string[][]> {
+  const keys = sources.filter(isReferenceSourceKey);
+  const projects = keys.some((k) => k.startsWith("projects:"));
+  const domains = keys.some((k) => k.startsWith("domains:"));
+  return Promise.all(
+    words.map(async (word) => {
+      const [projectRows, domainRows] = await Promise.all([
+        projects
+          ? prisma.project.findMany({
+              where: { name: { contains: word, mode: "insensitive" } },
+              select: { id: true },
+              take: 200,
+            })
+          : [],
+        domains
+          ? prisma.domain.findMany({
+              where: { displayName: { contains: word, mode: "insensitive" } },
+              select: { id: true },
+              take: 200,
+            })
+          : [],
+      ]);
+      return [...projectRows, ...domainRows].map((r) => r.id);
+    }),
+  );
+}
