@@ -91,6 +91,17 @@ describe("ModuleListView", () => {
     expect(second.textContent).toContain("Locked");
   });
 
+  it("shows a locked module as locked: a lock in place of its number, folded away, rows unlinked", () => {
+    mount();
+    const second = container.querySelectorAll("ol > li")[1];
+    expect(second.querySelector("svg.lucide-lock")).not.toBeNull();
+    expect(second.querySelector("button")!.getAttribute("aria-expanded")).toBe("false");
+    expect(second.querySelector("section")).toBeNull();
+    act(() => (second.querySelector("button") as HTMLButtonElement).click());
+    expect(second.querySelector('[aria-disabled="true"]')).not.toBeNull();
+    expect(second.querySelector("a")).toBeNull();
+  });
+
   it("unlocks everything when all modules are open", () => {
     mount([], true);
     expect(container.querySelectorAll("ol > li")[1].querySelector("a")).not.toBeNull();

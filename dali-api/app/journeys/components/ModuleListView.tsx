@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronDown, FileText, Folder, ListChecks, PlayCircle, Presentation } from "lucide-react";
+import { ChevronDown, FileText, Folder, ListChecks, Lock, PlayCircle, Presentation } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { cn } from "~/lib/cn";
 import { activityKey, getLabInfo, getModuleStatus, moduleItemCount, moduleTitle, richDocHas } from "~/journeys/lib/journey";
@@ -19,6 +19,7 @@ export function ItemRow({
   title,
   meta,
   done,
+  locked = false,
 }: {
   href?: string | null;
   onSelect?: () => void;
@@ -27,13 +28,14 @@ export function ItemRow({
   title: string;
   meta?: string;
   done?: boolean;
+  locked?: boolean;
 }) {
   const body = (
     <>
-      <span className="shrink-0 text-os-muted">{icon}</span>
+      <span className="shrink-0 text-os-muted">{locked ? <Lock className="h-[18px] w-[18px]" aria-hidden /> : icon}</span>
       <span className="min-w-0 flex-1 truncate">
-        <span className="font-semibold text-foreground">{kind}:</span>{" "}
-        <span className={href ? "text-foreground" : "text-os-grey"}>{title}</span>
+        <span className={cn("font-semibold", locked ? "text-os-muted" : "text-foreground")}>{kind}:</span>{" "}
+        <span className={locked ? "text-os-muted" : href ? "text-foreground" : "text-os-grey"}>{title}</span>
         {meta && <span className="ml-2 text-xs text-os-muted">{meta}</span>}
       </span>
       {done && <Pill dot="success">Completed</Pill>}
@@ -52,7 +54,9 @@ export function ItemRow({
       {body}
     </Link>
   ) : (
-    <span className={cls}>{body}</span>
+    <span className={cn(cls, locked && "cursor-not-allowed select-none")} aria-disabled={locked || undefined}>
+      {body}
+    </span>
   );
 }
 
@@ -84,6 +88,7 @@ function ModuleSections({
               icon={richDocHas(page.content, "video") ? <PlayCircle className={icon} aria-hidden /> : <FileText className={icon} aria-hidden />}
               kind="Page"
               title={page.title}
+              locked={locked}
             />
           ))}
           {mod.slides && mod.slides.length > 0 && (
@@ -92,6 +97,7 @@ function ModuleSections({
               icon={<Presentation className={icon} aria-hidden />}
               kind="Slides"
               title={`${mod.slides.length} ${mod.slides.length === 1 ? "slide" : "slides"}`}
+              locked={locked}
             />
           )}
         </section>
@@ -107,6 +113,7 @@ function ModuleSections({
               title={lab.title}
               meta={lab.meta}
               done={completed.has(activityKey(mod.id, "lab"))}
+              locked={locked}
             />
           )}
           {mod.quiz && (
@@ -117,6 +124,7 @@ function ModuleSections({
               title={mod.quiz.title}
               meta={`${mod.quiz.questions.length} questions`}
               done={completed.has(activityKey(mod.id, "quiz"))}
+              locked={locked}
             />
           )}
         </section>
@@ -137,7 +145,9 @@ export function ModuleListView({
   completed: ReadonlySet<string>;
   openAll?: boolean;
 }) {
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
+    () => new Set(journey.modules.filter((m) => getModuleStatus(m, completed, openAll) === "locked").map((m) => m.id)),
+  );
   const toggle = (id: string) =>
     setCollapsed((prev) => {
       const next = new Set(prev);
@@ -153,7 +163,7 @@ export function ModuleListView({
         const open = !collapsed.has(mod.id);
         const count = moduleItemCount(mod);
         return (
-          <li key={mod.id} className="overflow-hidden os-glass rounded-os-card">
+          <li key={mod.id} className={cn("overflow-hidden os-glass rounded-os-card", status === "locked" && "border-dashed bg-transparent opacity-70 saturate-50")}>
             <button
               type="button"
               onClick={() => toggle(mod.id)}
@@ -161,9 +171,9 @@ export function ModuleListView({
               className="flex w-full items-center gap-4 px-5 py-4 text-left transition-colors hover:bg-os-hover"
             >
               <ChevronDown className={cn("h-4 w-4 shrink-0 text-os-grey transition-transform", !open && "-rotate-90")} aria-hidden />
-              <span className="w-6 shrink-0 text-center text-base font-semibold tabular-nums text-os-grey">{i + 1}</span>
+              <span className="grid w-6 shrink-0 place-items-center text-center text-base font-semibold tabular-nums text-os-grey">{status === "locked" ? <Lock className="h-4 w-4" aria-hidden /> : i + 1}</span>
               <span className="h-6 w-px shrink-0 bg-os-container" aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-base font-semibold">{moduleTitle(mod)}</span>
+              <span className={cn("min-w-0 flex-1 truncate text-base font-semibold", status === "locked" && "text-os-grey")}>{moduleTitle(mod)}</span>
               <span className="shrink-0 text-sm text-os-grey">
                 {count} {count === 1 ? "item" : "items"}
               </span>
