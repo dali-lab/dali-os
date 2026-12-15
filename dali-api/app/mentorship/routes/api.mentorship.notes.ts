@@ -4,7 +4,7 @@ import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { canViewMentorship, mentorNoteWhere } from "../lib/visibility";
 import { startOfWeekUTC } from "../lib/week";
-import { ensureMentorNotePage } from "../lib/pair-notebook.server";
+import { openMentorNote } from "../lib/mentor-notes.server";
 
 // GET  /api/mentorship/notes — filterable note list. Every lab mentor (and
 //      Core/Admin) sees all mentor notes lab-wide.
@@ -147,51 +147,14 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid weekOf" }, { status: 400 }));
   }
 
-  // Idempotent open-or-create. Schema enforces uniqueness on
-  // (mentor, mentee, project, term, domain, weekOf) so a second call returns
-  // the same row.
-  const existing = await prisma.mentorNote.findUnique({
-    where: {
-      mentorId_menteeId_projectId_termId_domainId_weekOf: {
-        mentorId: auth.user.sub,
-        menteeId: body.menteeId,
-        projectId: body.projectId,
-        termId: body.termId,
-        domainId: body.domainId,
-        weekOf,
-      },
-    },
-    select: { id: true },
+  const result = await openMentorNote({
+    actorId: auth.user.sub,
+    menteeId: body.menteeId,
+    projectId: body.projectId,
+    termId: body.termId,
+    domainId: body.domainId,
+    weekOf,
+    request,
   });
-  if (existing) {
-    return withCors(request, Response.json({ id: existing.id, created: false }));
-  }
-
-  const template = await prisma.mentorNoteTemplate.findFirst({
-    where: { isDefault: true },
-    select: { contentJson: true },
-  });
-
-  const created = await prisma.mentorNote.create({
-    data: {
-      mentorId: auth.user.sub,
-      menteeId: body.menteeId,
-      projectId: body.projectId,
-      termId: body.termId,
-      domainId: body.domainId,
-      weekOf,
-    },
-    select: {
-      id: true,
-      mentorId: true,
-      menteeId: true,
-      projectId: true,
-      termId: true,
-      domainId: true,
-      weekOf: true,
-      pageId: true,
-    },
-  });
-  await ensureMentorNotePage(created, auth.user.sub, { seed: template?.contentJson });
-  return withCors(request, Response.json({ id: created.id, created: true }));
+  return withCors(request, Response.json(result));
 }

@@ -1,10 +1,14 @@
 import type { Route } from "./+types/api.webhooks.github";
 import { prisma } from "~/lib/db.server";
 import { verifyGithubSignature } from "~/lib/github-webhook.server";
+import { SYSTEM } from "~/lib/events/emit.server";
 import { wasRecentOutbound } from "../lib/github-task-sync";
+import { isProjectMirrorRepo } from "~/lib/github-repo-policy.server";
+import { changeTaskAssignees } from "../lib/task-assignees.server";
+import { addTaskComment } from "../lib/task-comments.server";
+import { moveTask, TaskMoveError } from "../lib/task-status.server";
 import {
   notifyTaskAssigned,
-  notifyTaskComment,
   notifyTaskGithubUpdate,
 } from "../lib/task-notifications.server";
 import type { TaskStatus } from "../lib/task-board";
@@ -88,19 +92,16 @@ async function handleIssues(payload: Record<string, unknown>): Promise<void> {
     where: {
       task_github_issue_unique: { githubRepo: repo, githubIssueNumber: number },
     },
-    select: { id: true, status: true, projectId: true },
+    select: { id: true, status: true, projectId: true, project: { select: { repoUrls: true } } },
   });
-  if (!task) return;
+  if (!task || !isProjectMirrorRepo(repo, task.project.repoUrls)) return;
 
   switch (action) {
     case "closed": {
       const stateReason = stringField(issue, "state_reason");
       const newStatus: TaskStatus = stateReason === "not_planned" ? "Cancelled" : "Done";
       if (task.status !== "Done" && task.status !== "Cancelled") {
-        await prisma.task.update({
-          where: { id: task.id },
-          data: { status: newStatus, activityAt: new Date() },
-        });
+        if (!(await moveFromGithub(task.id, newStatus))) break;
         await notifyTaskGithubUpdate({
           taskId: task.id,
           action: "closed",
@@ -111,10 +112,7 @@ async function handleIssues(payload: Record<string, unknown>): Promise<void> {
     }
     case "reopened": {
       if (task.status === "Done" || task.status === "Cancelled") {
-        await prisma.task.update({
-          where: { id: task.id },
-          data: { status: "InProgress", activityAt: new Date() },
-        });
+        if (!(await moveFromGithub(task.id, "InProgress"))) break;
         await notifyTaskGithubUpdate({
           taskId: task.id,
           action: "reopened",
@@ -133,23 +131,29 @@ async function handleIssues(payload: Record<string, unknown>): Promise<void> {
         select: { id: true },
       });
       if (!user) return;
-      if (action === "assigned") {
-        const created = await prisma.taskAssignee
-          .create({ data: { taskId: task.id, userId: user.id } })
-          .then(() => true)
-          .catch(() => false); // already assigned = unique violation, fine
-        if (created) {
-          await notifyTaskAssigned({ taskId: task.id, addedUserIds: [user.id] });
-        }
-      } else {
-        await prisma.taskAssignee.deleteMany({
-          where: { taskId: task.id, userId: user.id },
-        });
+      const { added } = await changeTaskAssignees({
+        taskId: task.id,
+        projectId: task.projectId,
+        actor: SYSTEM,
+        ...(action === "assigned" ? { add: [user.id] } : { remove: [user.id] }),
+      });
+      if (added.length > 0) {
+        await notifyTaskAssigned({ taskId: task.id, addedUserIds: added });
       }
       break;
     }
     default:
       break;
+  }
+}
+
+async function moveFromGithub(taskId: string, status: TaskStatus): Promise<boolean> {
+  try {
+    await moveTask({ taskId, actorId: null, status, quiet: true });
+    return true;
+  } catch (err) {
+    if (err instanceof TaskMoveError) return false;
+    throw err;
   }
 }
 
@@ -174,9 +178,9 @@ async function handleIssueComment(payload: Record<string, unknown>): Promise<voi
     where: {
       task_github_issue_unique: { githubRepo: repo, githubIssueNumber: number },
     },
-    select: { id: true, createdById: true },
+    select: { id: true, createdById: true, project: { select: { repoUrls: true } } },
   });
-  if (!task) return;
+  if (!task || !isProjectMirrorRepo(repo, task.project.repoUrls)) return;
 
   const author = recordField(comment, "user");
   const login = author ? stringField(author, "login") : null;
@@ -194,10 +198,7 @@ async function handleIssueComment(payload: Record<string, unknown>): Promise<voi
     }
   }
 
-  await prisma.taskComment.create({
-    data: { taskId: task.id, authorId, body: prefixed },
-  });
-  await notifyTaskComment({ taskId: task.id, authorId, body: prefixed });
+  await addTaskComment({ taskId: task.id, authorId, body: prefixed });
 }
 
 // ─── helpers ────────────────────────────────────────────────────────────────

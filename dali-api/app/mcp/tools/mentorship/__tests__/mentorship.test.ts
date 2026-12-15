@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isLabMentor: vi.fn() };
@@ -50,7 +53,7 @@ vi.mock("~/mcp/registry", () => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isLabMentor } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 
 import {
   runListMentorNotes,
@@ -121,6 +124,7 @@ const BASE_NOTE = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockPrisma.$transaction.mockImplementation(async (fn: (tx: unknown) => Promise<unknown>) => fn(prisma));
   // Default: caller is a lab mentor (not Core)
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMentor).mockResolvedValue(true);
@@ -566,7 +570,7 @@ describe("manage_mentorship_pair", () => {
     expect(out).toMatchObject({ ok: true });
   });
 
-  it("create writes a mentorship.pair.create audit event with the request", async () => {
+  it("create emits mentorship.pair.created with the request", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.mentorshipPair.findMany.mockResolvedValue([]);
     mockPrisma.mentorshipPair.create.mockResolvedValue({ id: PAIR_ID });
@@ -576,26 +580,27 @@ describe("manage_mentorship_pair", () => {
       { action: "create", menteeUserId: MENTEE, mentorUserId: ME, projectId: "p", termId: "t", domainId: "d" },
       { request },
     );
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "mentorship.pair.create",
-      userId: ME,
-      targetId: PAIR_ID,
-      metadata: { menteeUserId: MENTEE, mentorUserId: ME, projectId: "p", termId: "t", domainId: "d" },
+    expect(emit).toHaveBeenCalledWith(prisma, {
+      type: "mentorship.pair.created",
+      entityId: PAIR_ID,
+      actor: { kind: "member", userId: ME },
+      data: { menteeUserId: MENTEE, mentorUserId: ME, projectId: "p", termId: "t", domainId: "d" },
       request,
     });
   });
 
-  it("delete writes a mentorship.pair.delete audit event", async () => {
+  it("delete emits mentorship.pair.deleted", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.mentorshipPair.findUnique.mockResolvedValue({ id: PAIR_ID });
     mockPrisma.mentorshipPair.deleteMany.mockResolvedValue({ count: 1 });
     await runManageMentorshipPair(ME, { action: "delete", id: PAIR_ID });
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledWith(
+      prisma,
       expect.objectContaining({
-        action: "mentorship.pair.delete",
-        userId: ME,
-        targetId: PAIR_ID,
-        metadata: { ids: [PAIR_ID], deleted: 1 },
+        type: "mentorship.pair.deleted",
+        actor: { kind: "member", userId: ME },
+        entityId: PAIR_ID,
+        data: { ids: [PAIR_ID], deleted: 1 },
       }),
     );
   });
@@ -755,5 +760,59 @@ describe("manage_mentor_note_template", () => {
     await expect(
       runManageMentorNoteTemplate(ME, { action: "delete", id: "nope" }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("mentorship events from MCP writes", () => {
+  const request = new Request("http://localhost/mcp");
+  const actor = { kind: "member", userId: ME };
+
+  it("manage_mentor_note delete emits mentorship.note.deleted, which also covers MCP audit", async () => {
+    mockPrisma.mentorNote.findUnique.mockResolvedValue({
+      id: NOTE_ID, mentorId: ME, menteeId: MENTEE, projectId: "proj-1", termId: "term-1", pageId: null,
+    });
+    mockPrisma.mentorNote.delete.mockResolvedValue({});
+    await runManageMentorNote(ME, { action: "delete", id: NOTE_ID }, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "mentorship.note.deleted", entityId: NOTE_ID, actor,
+      data: { mentorId: ME, menteeId: MENTEE, projectId: "proj-1", termId: "term-1" }, request,
+    });
+  });
+
+  it("manage_mentor_note set_vibe emits mentorship.note.updated", async () => {
+    mockPrisma.mentorNote.findUnique.mockResolvedValue({ id: NOTE_ID, mentorId: ME, vibe: null });
+    mockPrisma.mentorNote.update.mockResolvedValue({});
+    await runManageMentorNote(ME, { action: "set_vibe", id: NOTE_ID, vibe: "Good" }, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "mentorship.note.updated", entityId: NOTE_ID, actor, data: { fields: ["vibe"] }, request,
+    });
+  });
+
+  it("manage_mentor_note upsert emits mentorship.note.created only for a new note", async () => {
+    const args = { action: "upsert", menteeId: MENTEE, projectId: "proj-1", termId: "term-1", domainId: "dom-1", weekOf: "2026-08-05" };
+    mockPrisma.mentorNote.findUnique.mockResolvedValue({ id: NOTE_ID });
+    await runManageMentorNote(ME, args, request);
+    expect(emit).not.toHaveBeenCalled();
+    mockPrisma.mentorNote.findUnique.mockResolvedValue(null);
+    mockPrisma.mentorNoteTemplate.findFirst.mockResolvedValue(null);
+    mockPrisma.mentorNote.create.mockResolvedValue({ id: "n2", pageId: null });
+    await runManageMentorNote(ME, args, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "mentorship.note.created", entityId: "n2", actor,
+    }));
+  });
+
+  it("manage_mentor_note_template create, update and delete emit template events", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    mockPrisma.mentorNoteTemplate.create.mockResolvedValue({ id: TEMPLATE_ID });
+    mockPrisma.mentorNoteTemplate.findUnique.mockResolvedValue({ id: TEMPLATE_ID });
+    await runManageMentorNoteTemplate(ME, { action: "create", name: "T" }, request);
+    await runManageMentorNoteTemplate(ME, { action: "update", id: TEMPLATE_ID, name: "U" }, request);
+    await runManageMentorNoteTemplate(ME, { action: "delete", id: TEMPLATE_ID }, request);
+    expect(vi.mocked(emit).mock.calls.map((c) => [c[1].type, c[1].entityId])).toEqual([
+      ["mentorship.template.created", TEMPLATE_ID],
+      ["mentorship.template.updated", TEMPLATE_ID],
+      ["mentorship.template.deleted", TEMPLATE_ID],
+    ]);
   });
 });

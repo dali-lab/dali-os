@@ -88,6 +88,7 @@ export function makeRec(overrides: Partial<UseMeetingRecording> = {}): UseMeetin
     startBrowser: vi.fn(),
     stop: vi.fn(),
     finishAndTranscribe: vi.fn(),
+    stopAndTranscribe: vi.fn(),
     retryProcessing: vi.fn(),
     resume: vi.fn(),
     discard: vi.fn(),

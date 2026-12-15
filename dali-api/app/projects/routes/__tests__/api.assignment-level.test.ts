@@ -3,7 +3,9 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/projects/lib/project-assignments.server", () => ({
+  changeProjectAssignmentLevels: vi.fn().mockResolvedValue(1),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
@@ -12,7 +14,7 @@ vi.mock("~/lib/cors", () => ({
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { changeProjectAssignmentLevels } from "~/projects/lib/project-assignments.server";
 import { action } from "~/projects/routes/api.assignment-level";
 
 const CORE_USER = "user-core";
@@ -78,7 +80,7 @@ describe("POST /api/projects/assignments/:id/level", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     const res = await call("P2");
     expect(res.status).toBe(403);
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
   });
 
   it("rejects invalid level values with 400", async () => {
@@ -97,7 +99,7 @@ describe("POST /api/projects/assignments/:id/level", () => {
     const res = await call("P2");
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, unchanged: true });
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
     expect(mockPrisma.domainEligibility.findUnique).not.toHaveBeenCalled();
   });
 
@@ -107,7 +109,7 @@ describe("POST /api/projects/assignments/:id/level", () => {
     const res = await call("P3");
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: expect.stringContaining("Promote") });
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
   });
 
   it("blocks any change when no eligibility row exists", async () => {
@@ -115,7 +117,7 @@ describe("POST /api/projects/assignments/:id/level", () => {
     mockPrisma.domainEligibility.findUnique.mockResolvedValue(null);
     const res = await call("P2");
     expect(res.status).toBe(400);
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
   });
 
   it("blocks demotion while mentor still has mentees on the scope", async () => {
@@ -125,7 +127,7 @@ describe("POST /api/projects/assignments/:id/level", () => {
     const res = await call("P1");
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: expect.stringContaining("2 mentees") });
-    expect(mockPrisma.projectAssignment.update).not.toHaveBeenCalled();
+    expect(changeProjectAssignmentLevels).not.toHaveBeenCalled();
     expect(mockPrisma.mentorshipPair.count).toHaveBeenCalledWith({
       where: {
         mentorUserId: MEMBER_ID,
@@ -141,19 +143,12 @@ describe("POST /api/projects/assignments/:id/level", () => {
     mockPrisma.domainEligibility.findUnique.mockResolvedValue({ level: "P3" });
     const res = await call("P3");
     expect(res.status).toBe(200);
-    expect(mockPrisma.projectAssignment.update).toHaveBeenCalledWith({
-      where: { id: ASSIGNMENT_ID },
-      data: { level: "P3" },
-    });
-    expect(mockPrisma.mentorshipPair.count).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "project.assignment.level",
-        userId: CORE_USER,
-        targetId: MEMBER_ID,
-        metadata: expect.objectContaining({ from: "P1", to: "P3" }),
-      }),
+    expect(changeProjectAssignmentLevels).toHaveBeenCalledWith(
+      { id: ASSIGNMENT_ID },
+      "P3",
+      { actorId: CORE_USER, request: expect.any(Request) },
     );
+    expect(mockPrisma.mentorshipPair.count).not.toHaveBeenCalled();
   });
 
   it("allows demotion when no active mentees on the scope", async () => {
@@ -162,9 +157,10 @@ describe("POST /api/projects/assignments/:id/level", () => {
     mockPrisma.mentorshipPair.count.mockResolvedValue(0);
     const res = await call("P2");
     expect(res.status).toBe(200);
-    expect(mockPrisma.projectAssignment.update).toHaveBeenCalledWith({
-      where: { id: ASSIGNMENT_ID },
-      data: { level: "P2" },
-    });
+    expect(changeProjectAssignmentLevels).toHaveBeenCalledWith(
+      { id: ASSIGNMENT_ID },
+      "P2",
+      { actorId: CORE_USER, request: expect.any(Request) },
+    );
   });
 });

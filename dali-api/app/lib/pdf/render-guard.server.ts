@@ -1,5 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { isPrivateAddress } from "~/lib/net-guard.server";
 
 export const SCRIPT_HOSTS = ["cdnjs.cloudflare.com", "cdn.jsdelivr.net", "unpkg.com"];
 export const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
@@ -7,34 +8,6 @@ const ALLOWED_HOSTS = new Set([...SCRIPT_HOSTS, ...FONT_HOSTS]);
 const OPEN_PROTOCOLS = new Set(["data:", "blob:", "about:"]);
 const MEDIA_TYPES = new Set(["image", "media"]);
 const BLOCKED_SUFFIXES = [".internal", ".flycast", ".local", ".localhost", ".localdomain", ".lan", ".home.arpa"];
-
-function privateV4(parts: number[]): boolean {
-  const [a, b, c] = parts;
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    a >= 224 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 192 && b === 0 && c === 0) ||
-    (a === 198 && (b === 18 || b === 19))
-  );
-}
-
-/** Whether an IP literal is loopback, private, link-local, carrier-grade NAT, multicast or otherwise not a public address. */
-export function isPrivateAddress(ip: string): boolean {
-  const kind = isIP(ip);
-  if (kind === 4) return privateV4(ip.split(".").map(Number));
-  if (kind !== 6) return true;
-  const lower = ip.toLowerCase();
-  const mapped = /^(?:::ffff:|::)(\d+\.\d+\.\d+\.\d+)$/.exec(lower);
-  if (mapped) return privateV4(mapped[1].split(".").map(Number));
-  const first = parseInt(lower.split(":")[0] || "0", 16);
-  return lower === "::" || lower === "::1" || (first & 0xfe00) === 0xfc00 || (first & 0xffc0) === 0xfe80 || (first & 0xff00) === 0xff00;
-}
 
 export type Resolver = (host: string) => Promise<string[]>;
 

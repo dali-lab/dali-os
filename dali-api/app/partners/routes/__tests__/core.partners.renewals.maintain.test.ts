@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn().mockResolvedValue(true) }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
@@ -45,9 +45,8 @@ describe("renewals maintain intent", () => {
       expect.anything(),
       expect.objectContaining({ projectId: "p1", decisionTermId: "t27w", plan: "Mild", feeCents: 150000, userId: "core-1" }),
     );
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ targetId: "p1", metadata: { renewalIntent: "maintain", decisionTermId: "t27w" } }),
-    );
+    expect(vi.mocked(applyMaintain).mock.calls[0]![1].request).toBeInstanceOf(Request);
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("allows no fee", async () => {

@@ -6,7 +6,8 @@
 import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc, hydrateAuthors } from "~/lib/collabAuth.server";
 import { getCollabServer } from "~/collab/server";
-import { restoreVersion } from "~/collab/persistence";
+import { nameCollabVersion, restoreCollabVersion } from "~/collab/versions.server";
+import { memberActor } from "~/lib/events/emit.server";
 import {
   TEXT_PAGE_LIMITS,
   keysetPage,
@@ -168,7 +169,7 @@ export async function runRestoreCollabVersion(callerId: string, input: RestoreVe
   const server = getCollabServer();
   if (!server) throw new CollabVersionError("Collab server not running", 503);
 
-  await restoreVersion(server, version.name, version.id);
+  await restoreCollabVersion({ server, documentName: version.name, versionId: version.id, actorId: callerId });
   return { ok: true };
 }
 
@@ -209,9 +210,11 @@ export async function runNameCollabVersion(callerId: string, input: NameVersionI
 
   // Empty string clears the label; non-empty sets it.
   const label = input.label.trim() || null;
-  await prisma.collabDocumentVersion.update({
-    where: { id: version.id },
-    data: { label },
+  await nameCollabVersion({
+    versionId: version.id,
+    documentName: version.name,
+    label,
+    actor: memberActor(callerId),
   });
   return { ok: true, label };
 }

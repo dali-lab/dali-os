@@ -8,6 +8,8 @@ import { IconButton } from "~/components/ui/IconButton";
 import { DateField } from "~/components/ui/DateField";
 import { Button } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
+import { InfoTip } from "~/components/ui/floating";
+import { AlbumCombobox, type AlbumSelection } from "./AlbumCombobox";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { runPool } from "~/lib/run-pool";
 import { MAX_CONCURRENT_UPLOADS } from "~/lib/upload-batch";
@@ -26,6 +28,7 @@ import {
   type NewGalleryPost,
 } from "~/community/lib/gallery";
 import { readTakenAt } from "~/community/lib/exif";
+import { TextArea } from "~/components/ui/TextArea";
 
 type Row = {
   id: string;
@@ -89,11 +92,14 @@ async function uploadCopy(copy: File | null, prefix: string): Promise<string | n
 /** Bulk upload: one row per photo, each with its own caption, and "Post N" makes N posts. */
 export function NewGalleryPostsDialog({
   userId,
+  album: presetAlbum = null,
   onClose,
 }: {
   userId: string;
+  album?: AlbumSelection | null;
   onClose: () => void;
 }) {
+  const [album, setAlbum] = useState<AlbumSelection | null>(presetAlbum);
   const titleId = useId();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const fetcher = useFetcher<{ ok: boolean; error?: string; created?: number }>();
@@ -192,7 +198,11 @@ export function NewGalleryPostsDialog({
       takenAt: r.takenAt,
     }));
     fetcher.submit(
-      { intent: "create", posts: JSON.stringify(posts) },
+      {
+        intent: "create",
+        posts: JSON.stringify(posts),
+        ...(album?.id ? { albumId: album.id } : album ? { albumTitle: album.title } : {}),
+      },
       { method: "post", action: "/community/gallery" },
     );
   }
@@ -237,6 +247,14 @@ export function NewGalleryPostsDialog({
         />
         {picker}
 
+        <div className="os-form mb-4 flex flex-col gap-1.5">
+          <span className="flex items-center gap-1.5 text-sm text-foreground">
+            Album
+            <InfoTip content="Anyone can add their own photos to an album." />
+          </span>
+          <AlbumCombobox value={album} onChange={setAlbum} />
+        </div>
+
         {rows.length === 0 ? (
           <button
             type="button"
@@ -265,13 +283,13 @@ export function NewGalleryPostsDialog({
                 <div className="flex min-w-0 flex-1 flex-col gap-3">
                   <label className="flex flex-col gap-1.5">
                     <span>Caption</span>
-                    <textarea
+                    <TextArea
                       rows={2}
+                      resize="none"
                       value={r.caption}
                       maxLength={GALLERY_CAPTION_MAX}
                       placeholder="Optional"
                       onChange={(e) => patch(r.id, { caption: e.target.value })}
-                      className="resize-none"
                     />
                   </label>
                   <label className="flex flex-col gap-1.5">

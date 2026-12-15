@@ -30,6 +30,7 @@ import type { UpcomingMeeting } from '~/calendar/lib/upcoming-meetings.server'
 import type { FeatureFlagMap } from '~/lib/feature-flags'
 import type { FavoritePage } from '~/lib/user-pages.server'
 import type { OpenTabRequest } from '~/lib/desktop-tabs'
+import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
@@ -41,7 +42,7 @@ export type RailProps = {
   photoUrl?: string | null
   path: string
   navFlags: Partial<FeatureFlagMap>
-  isAlumni: boolean
+  hasAlumniView: boolean
   isNewMember?: boolean
   home: SubTab
   pinned: SubTab[]
@@ -64,9 +65,9 @@ export type RailProps = {
   activeArea: NavArea | undefined
   activeSubtabs: SubTab[]
   activeHref: string | undefined
+  subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
   userMenuItems: RailUserMenuItem[]
-  showWhatsNewDot: boolean
   topInset?: boolean
 }
 
@@ -145,7 +146,7 @@ export function Rail({
   photoUrl,
   path,
   navFlags,
-  isAlumni,
+  hasAlumniView,
   isNewMember = false,
   home,
   pinned,
@@ -166,9 +167,9 @@ export function Rail({
   activeArea,
   activeSubtabs,
   activeHref,
+  subtabCounts = {},
   onSelectArea,
   userMenuItems,
-  showWhatsNewDot,
   topInset = false,
 }: RailProps) {
   const compact = size === 'compact'
@@ -176,7 +177,7 @@ export function Rail({
     home: home.href,
     pinned,
     flags: navFlags,
-    roles: { isAlumni, isNewMember },
+    roles: { hasAlumniView, isNewMember },
   })
   const singleArea = areas.length === 1
   const orderedAreas = orderRailAreas(areas)
@@ -360,7 +361,7 @@ export function Rail({
             {!compact && (
               <>
                 <span className="whitespace-nowrap">Search</span>
-                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey">
+                <kbd className="ml-auto rounded-[5px] bg-os-hover-strong px-1.5 py-0.5 font-sans text-xs font-bold text-os-grey touch:hidden">
                   ⌘K
                 </kbd>
               </>
@@ -370,14 +371,16 @@ export function Rail({
 
         {/* No Home quick item: the wordmark is the home button. */}
         <div className={cn('flex shrink-0 gap-1', compact && 'flex-col items-center')}>
-          <QuickItem
-            label="Calendar"
-            icon={Calendar}
-            active={activeQuick === 'calendar'}
-            compact={compact}
-            tabProps={tabClickProps({ url: '/calendar', label: 'Calendar' })}
-          />
-          {!isAlumni && (
+          {!hasAlumniView && (
+            <QuickItem
+              label="Calendar"
+              icon={Calendar}
+              active={activeQuick === 'calendar'}
+              compact={compact}
+              tabProps={tabClickProps({ url: '/calendar', label: 'Calendar' })}
+            />
+          )}
+          {!hasAlumniView && (
             <QuickItem
               label="Email"
               icon={Mail}
@@ -417,9 +420,10 @@ export function Rail({
 
         {activeArea && (
           <>
-            <RailDivider />
+            {!hasAlumniView && <RailDivider />}
             <div className="flex min-h-0 flex-col gap-2">
-              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center')}>
+              {/* Alumni get one flat list, no section header. */}
+              <div ref={areaMenuRef} className={cn('shrink-0', compact && 'flex justify-center', hasAlumniView && 'hidden')}>
                 {singleArea ? (
                   compact ? (
                     <Tooltip content={activeArea.label} placement="right">
@@ -428,8 +432,7 @@ export function Rail({
                       </span>
                     </Tooltip>
                   ) : (
-                    <p className="flex h-9 items-center gap-2.5 pl-2 text-sm font-semibold text-foreground">
-                      <AreaTile areaKey={activeArea.key} size={22} icon={activeArea.icon} />
+                    <p className="flex h-9 items-center pl-[13px] text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
                       {activeArea.label}
                     </p>
                   )
@@ -475,7 +478,7 @@ export function Rail({
                       top: areaMenuRect.top,
                       left: areaMenuRect.left,
                       width: areaMenuRect.width,
-                      maxHeight: `calc(100vh - ${Math.round(areaMenuRect.top) + 16}px)`,
+                      maxHeight: `calc(100dvh - ${Math.round(areaMenuRect.top) + 16}px)`,
                     }}
                     className={cn('fixed z-40 overflow-y-auto motion-safe:animate-area-menu', osMenuClass)}
                   >
@@ -542,7 +545,7 @@ export function Rail({
                       <button
                         key={t.href}
                         type="button"
-                        {...tabClickProps({ url: t.href, label: t.label })}
+                        {...pixelEnterProps(tabClickProps({ url: t.href, label: t.label }), t.href)}
                         aria-current={active ? 'page' : undefined}
                         aria-label={compact ? t.label : undefined}
                         style={staggered ? { animationDelay: `${i * 30}ms` } : undefined}
@@ -571,6 +574,11 @@ export function Rail({
                         {!compact && (
                           <span className={cn('relative truncate whitespace-nowrap', animated && 'motion-safe:animate-rail-label')}>
                             {t.label}
+                          </span>
+                        )}
+                        {!compact && (subtabCounts[t.href] ?? 0) > 0 && (
+                          <span className="relative ml-auto rounded-full bg-[var(--area,var(--color-os-accent))] px-1.5 text-[11px] font-bold leading-[18px] text-os-bg">
+                            {badgeLabel(subtabCounts[t.href]!)}
                           </span>
                         )}
                       </button>
@@ -614,15 +622,14 @@ export function Rail({
                 >
                   <item.icon className="h-4 w-4 flex-shrink-0 text-os-grey" />
                   {item.label}
-                  {item.url === '/release-notes' && showWhatsNewDot && (
-                    <span className="h-2 w-2 rounded-full bg-os-accent" role="img" aria-label="New entries" />
-                  )}
                 </button>
               ))}
-              <a href="/logout" role="menuitem" className={osMenuItemClass}>
-                <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
-                Log out
-              </a>
+              <form method="post" action="/logout" className="contents">
+                <button type="submit" role="menuitem" className={osMenuItemClass}>
+                  <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                  Log out
+                </button>
+              </form>
             </div>
           )}
           <Tooltip content={userName} disabled={!compact || userMenuOpen} placement="right">
@@ -645,9 +652,6 @@ export function Rail({
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent text-[10px] font-extrabold text-os-bg">
                     {initials}
                   </span>
-                )}
-                {showWhatsNewDot && (
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-os-accent ring-2 ring-os-nav" aria-hidden />
                 )}
               </span>
               {!compact && (

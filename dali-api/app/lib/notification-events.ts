@@ -30,12 +30,14 @@ export type EventDef = {
     | "Education"
     | "Mentorship"
     | "Announcements"
-    | "Release notes"
     | "Forms"
     | "Onboarding"
     | "Partners"
     | "People"
-    | "Community";
+    | "Community"
+    | "Expenses"
+    | "Developer"
+    | "Infrastructure";
   label: string;
   description: string;
   // The in-app row IS the workflow surface (RSVP buttons, form todo,
@@ -129,6 +131,27 @@ export const EVENT_TYPES = {
     staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
+  "booking.created": {
+    kind: "General",
+    area: "Meetings",
+    label: "New bookings",
+    description: "When someone books time with you through a booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.rescheduled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Rescheduled bookings",
+    description: "When someone moves a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "booking.cancelled": {
+    kind: "General",
+    area: "Meetings",
+    label: "Cancelled bookings",
+    description: "When someone cancels a booking they made through your booking link.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "meeting.record_prompt": {
     kind: "General",
     area: "Meetings",
@@ -138,12 +161,34 @@ export const EVENT_TYPES = {
     staleAfterMs: 3 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
+  "meeting.cancelled_in_google": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meetings deleted in Google Calendar",
+    description: "When a meeting you organize was deleted in Google Calendar, so DALI OS cancelled it too.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "meeting.google_conflict": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meeting changed in DALI OS and Google Calendar",
+    description: "When a meeting you organize was edited in both places and DALI OS kept the Google Calendar version.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "meeting.google_delete_unconfirmed": {
+    kind: "General",
+    area: "Meetings",
+    label: "Meeting may be deleted in Google Calendar",
+    description: "When a meeting you organize may have been deleted in Google Calendar and needs your check.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
   "meeting.transcript_ready": {
     kind: "General",
     area: "Meetings",
     label: "Transcript ready",
     description:
       "After a meeting you recorded, when its transcript is ready and hasn't been added to the note.",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "room.booking_bumped": {
@@ -177,6 +222,35 @@ export const EVENT_TYPES = {
     description: "A day before and at the moment a task you're assigned is due.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
+  "api-key.expiring": {
+    kind: "General",
+    area: "Developer",
+    label: "API key expiring",
+    description: "A week before one of your API keys, or a key on a service account you answer for, expires.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "webhook.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Webhook turned off",
+    description: "When a webhook you own, or one on a service account you answer for, is turned off after repeated failures.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "service-account.disabled": {
+    kind: "General",
+    area: "Developer",
+    label: "Service account turned off",
+    description: "When the member responsible for a service account leaves the lab and its account is turned off.",
+    adminOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "alumni.outreach_no_reply": {
+    kind: "General",
+    area: "Tasks",
+    label: "Alumni outreach with no reply",
+    description: "When an alum you emailed hasn't replied after 10 days.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
   "task.assigned": {
     kind: "General",
     area: "Tasks",
@@ -198,21 +272,14 @@ export const EVENT_TYPES = {
     area: "Tasks",
     label: "Task status changes",
     description: "When someone moves a task you're assigned to a new status.",
-    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+    staleAfterMs: 7 * 24 * 3_600_000,
+    defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
   },
   "task.github_update": {
     kind: "General",
     area: "Tasks",
     label: "GitHub task updates",
     description: "When a linked GitHub issue closes or reopens one of your tasks.",
-    defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
-  },
-  "project.sprint_closed": {
-    kind: "General",
-    area: "Tasks",
-    label: "Sprint wrap-ups",
-    description:
-      "When a sprint on one of your projects ends — a summary of what got done and where unfinished tasks rolled to.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "collab.comment_reply": {
@@ -240,20 +307,15 @@ export const EVENT_TYPES = {
     area: "Documents",
     label: "New file versions",
     description: "When a new version of a file you commented on or are working on is uploaded.",
+    coalesceWindowMs: 60 * 60_000,
+    coalesceNoun: "version",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "pagedoc.mention": {
     kind: "General",
     area: "Documents",
     label: "Mentions",
-    description: "When someone @mentions you in a document, guide, or comment.",
-    defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
-  },
-  "pagedoc.maintainer_assigned": {
-    kind: "General",
-    area: "Documents",
-    label: "Guide maintainer role",
-    description: "When you're made the maintainer of a page's guide.",
+    description: "When someone @mentions you in a document or comment.",
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Off" },
   },
   "document.shared_with_you": {
@@ -357,6 +419,15 @@ export const EVENT_TYPES = {
     timeSensitive: true,
     defaults: { inApp: true, desktop: true, slackDm: true, email: "Instant" },
   },
+  "infra.quota_threshold": {
+    kind: "General",
+    area: "Infrastructure",
+    label: "Database near its limit",
+    description: "When a project database reaches 75% and again at 90% of a monthly compute or transfer limit.",
+    coreOnly: true,
+    timeSensitive: true,
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "partner.stale": {
     kind: "General",
     area: "Partners",
@@ -390,6 +461,77 @@ export const EVENT_TYPES = {
     coreOnly: true,
     defaults: { inApp: true, desktop: false, slackDm: true, email: "Instant" },
   },
+  "partner.sow_approved": {
+    kind: "General",
+    area: "Partners",
+    label: "Partner approved the statement of work",
+    description: "When a partner approves the statement of work for their project.",
+    coreOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "partner.sow_shared": {
+    kind: "General",
+    area: "Partners",
+    label: "Statement of work shared",
+    description: "When the DALI team shares a statement of work for you to review.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.contract_sent": {
+    kind: "General",
+    area: "Partners",
+    label: "Contract ready to sign",
+    description: "When your contract is ready to sign.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.decision": {
+    kind: "General",
+    area: "Partners",
+    label: "Decision on your project",
+    description: "When the DALI team decides on your project inquiry.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.more_info_requested": {
+    kind: "General",
+    area: "Partners",
+    label: "More information requested",
+    description: "When the DALI team asks for more information about your project.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.meeting_request_accepted": {
+    kind: "General",
+    area: "Partners",
+    label: "Meeting request accepted",
+    description: "When the DALI team accepts your meeting request.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.meeting_request_declined": {
+    kind: "General",
+    area: "Partners",
+    label: "Meeting request declined",
+    description: "When the DALI team can't make the time you requested.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "partner.survey_invite": {
+    kind: "General",
+    area: "Partners",
+    label: "Feedback survey",
+    description: "When your project wraps up and the feedback survey is ready.",
+    externalEmail: true,
+    audiences: ["partner"],
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
   "partner.survey_received": {
     kind: "General",
     area: "Partners",
@@ -421,13 +563,6 @@ export const EVENT_TYPES = {
     description: "New listserv submissions to review, and updates on the ones you submitted.",
     coreOnly: true,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
-  },
-  "release.published": {
-    kind: "General",
-    area: "Release notes",
-    label: "Highlighted release notes",
-    description: "New features that Core marks as highlights.",
-    defaults: { inApp: true, desktop: true, slackDm: false, email: "Off" },
   },
   "member.onboarding": {
     kind: "SystemAnnouncement",
@@ -595,13 +730,22 @@ export const EVENT_TYPES = {
     description: "When someone reacts to a story you wrote.",
     coalesceWindowMs: 60 * 60_000,
     coalesceNoun: "reaction",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "alumni.history_correction": {
+    kind: "General",
+    area: "People",
+    label: "Alumni history corrections",
+    description: "When an alum reports that their DALI projects or roles are wrong or missing.",
+    coreOnly: true,
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   "coffee_chat.invite": {
     kind: "General",
     area: "People",
     label: "Coffee chat invites",
-    description: "When someone anonymously invites you to a coffee chat.",
+    description: "When someone invites you to a coffee chat.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -612,11 +756,18 @@ export const EVENT_TYPES = {
     description: "When a coffee chat invite is accepted, whether you sent it or accepted it.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
+  "coffee_chat.declined": {
+    kind: "General",
+    area: "People",
+    label: "Coffee chat declined",
+    description: "When someone declines a coffee chat invite you sent.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
   "resume_review.invite": {
     kind: "General",
     area: "People",
     label: "Resume review requests",
-    description: "When someone anonymously asks you to review their resume.",
+    description: "When someone asks you to review their resume.",
     lockedInApp: true,
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
@@ -625,6 +776,13 @@ export const EVENT_TYPES = {
     area: "People",
     label: "Resume review accepted",
     description: "When a resume review request is accepted, whether you sent it or accepted it.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "resume_review.declined": {
+    kind: "General",
+    area: "People",
+    label: "Resume review declined",
+    description: "When someone declines a resume review request you sent.",
     defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
   },
   "gallery.comment": {
@@ -643,6 +801,7 @@ export const EVENT_TYPES = {
     description: "When someone reacts to a photo you posted to the gallery.",
     coalesceWindowMs: 60 * 60_000,
     coalesceNoun: "reaction",
+    staleAfterMs: 7 * 24 * 3_600_000,
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
   },
   "community.event_nearby": {
@@ -651,6 +810,90 @@ export const EVENT_TYPES = {
     label: "Alumni events near you",
     description: "When an alum hosts an event within 50 km of where you're based.",
     defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
+  },
+  "opportunities.interest": {
+    kind: "General",
+    area: "Community",
+    label: "Interest in your jobs",
+    description: "When someone says they're interested in a job you shared.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "opportunities.chat_offered": {
+    kind: "General",
+    area: "Community",
+    label: "Coffee chat offers",
+    description: "When someone offers to chat about something you asked.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "opportunities.chat_ask_match": {
+    kind: "General",
+    area: "Community",
+    label: "Coffee chat asks for you",
+    description: "When someone asks to chat about a topic on your Ask me about list or a review you're open to.",
+    defaults: { inApp: false, desktop: false, slackDm: false, email: "Off" },
+  },
+  "opportunities.still_open": {
+    kind: "General",
+    area: "Community",
+    label: "Is your job still open?",
+    description: "A check-in a month after you share a job. Posts with no answer are closed.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Instant" },
+  },
+  "opportunities.referral_shipped": {
+    kind: "General",
+    area: "Community",
+    label: "Your referral became a project",
+    description: "When a partner you referred becomes a DALI project.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Instant" },
+  },
+  "expense.submitted": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses to review or approve",
+    description: "When someone files an expense you can review or approve.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.returned": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense returned",
+    description: "When an approver returns your expense with a note.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.resubmitted": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses resubmitted to you",
+    description: "When someone resubmits an expense you returned.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.approved": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense approved",
+    description: "When your personal card expense is approved and will be paid back.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
+  "expense.paid": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expense paid",
+    description: "When your out-of-pocket expense is marked as paid back.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
+  "expense.needs_receipt": {
+    kind: "General",
+    area: "Expenses",
+    label: "Receipt needed",
+    description: "When a charge on a card you can use has no receipt yet.",
+    defaults: { inApp: true, desktop: true, slackDm: false, email: "Daily" },
+  },
+  "expense.unpaid_reminder": {
+    kind: "General",
+    area: "Expenses",
+    label: "Unpaid reimbursements",
+    description: "A reminder about approved expenses that have not been paid back.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
   // Fallback stamped on rows that predate the registry (schema column
   // default). Never emitted by code; hidden from the settings page.
@@ -666,6 +909,10 @@ export const EVENT_TYPES = {
 export type EventType = keyof typeof EVENT_TYPES;
 
 export const EVENT_TYPE_KEYS = Object.keys(EVENT_TYPES) as EventType[];
+
+export const CORE_ONLY_EVENT_TYPES = EVENT_TYPE_KEYS.filter(
+  (key) => (EVENT_TYPES[key] as EventDef).coreOnly === true,
+);
 
 export function isEventType(value: unknown): value is EventType {
   return typeof value === "string" && value in EVENT_TYPES;

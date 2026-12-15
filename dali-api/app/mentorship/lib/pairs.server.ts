@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 type Actor = { actorId: string; request?: Request };
 
@@ -11,55 +11,59 @@ export async function upsertMentorshipPair(
     termId: string;
     domainId: string;
   } & Actor,
+  tx?: EventTx,
 ): Promise<{ id: string; created: boolean }> {
   const { menteeUserId, mentorUserId, projectId, termId, domainId, actorId, request } = a;
   const existing = await prisma.mentorshipPair.findMany({
     where: { menteeUserId, projectId, termId, domainId },
     select: { id: true, mentorUserId: true },
   });
-  if (existing.length > 0) {
-    const [keep, ...extra] = existing;
-    if (extra.length > 0) {
-      await prisma.mentorshipPair.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+  return withEventsTx(tx, async (db) => {
+    if (existing.length > 0) {
+      const [keep, ...extra] = existing;
+      if (extra.length > 0) {
+        await db.mentorshipPair.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+      }
+      const updated = await db.mentorshipPair.update({
+        where: { id: keep.id },
+        data: { mentorUserId, manual: true },
+        select: { id: true },
+      });
+      await emit(db, {
+        type: "mentorship.pair.updated",
+        entityId: updated.id,
+        actor: memberActor(actorId),
+        data: {
+          menteeUserId,
+          fromMentorUserId: keep.mentorUserId,
+          toMentorUserId: mentorUserId,
+          projectId,
+          termId,
+          domainId,
+          collapsedExtras: extra.length,
+        },
+        request,
+      });
+      return { id: updated.id, created: false };
     }
-    const updated = await prisma.mentorshipPair.update({
-      where: { id: keep.id },
-      data: { mentorUserId, manual: true },
+    const created = await db.mentorshipPair.create({
+      data: { menteeUserId, mentorUserId, projectId, termId, domainId, manual: true },
       select: { id: true },
     });
-    await logAuditEvent({
-      action: "mentorship.pair.update",
-      userId: actorId,
-      targetId: updated.id,
-      metadata: {
-        menteeUserId,
-        fromMentorUserId: keep.mentorUserId,
-        toMentorUserId: mentorUserId,
-        projectId,
-        termId,
-        domainId,
-        collapsedExtras: extra.length,
-      },
+    await emit(db, {
+      type: "mentorship.pair.created",
+      entityId: created.id,
+      actor: memberActor(actorId),
+      data: { menteeUserId, mentorUserId, projectId, termId, domainId },
       request,
     });
-    return { id: updated.id, created: false };
-  }
-  const created = await prisma.mentorshipPair.create({
-    data: { menteeUserId, mentorUserId, projectId, termId, domainId, manual: true },
-    select: { id: true },
+    return { id: created.id, created: true };
   });
-  await logAuditEvent({
-    action: "mentorship.pair.create",
-    userId: actorId,
-    targetId: created.id,
-    metadata: { menteeUserId, mentorUserId, projectId, termId, domainId },
-    request,
-  });
-  return { id: created.id, created: true };
 }
 
 export async function reassignMentorshipPair(
   a: { id: string; mentorUserId: string } & Actor,
+  tx?: EventTx,
 ): Promise<{ id: string; merged: boolean } | null> {
   const { id, mentorUserId, actorId, request } = a;
   const pair = await prisma.mentorshipPair.findUnique({
@@ -78,49 +82,52 @@ export async function reassignMentorshipPair(
     },
     select: { id: true },
   });
-  if (existing && existing.id !== id) {
-    await prisma.mentorshipPair.delete({ where: { id } });
-    await logAuditEvent({
-      action: "mentorship.pair.update",
-      userId: actorId,
-      targetId: existing.id,
-      metadata: {
+  return withEventsTx(tx, async (db) => {
+    const mergeInto = existing && existing.id !== id ? existing.id : null;
+    let targetId: string;
+    if (mergeInto) {
+      await db.mentorshipPair.delete({ where: { id } });
+      targetId = mergeInto;
+    } else {
+      targetId = (
+        await db.mentorshipPair.update({
+          where: { id },
+          data: { mentorUserId, manual: true },
+          select: { id: true },
+        })
+      ).id;
+    }
+    await emit(db, {
+      type: "mentorship.pair.updated",
+      entityId: targetId,
+      actor: memberActor(actorId),
+      data: {
         menteeUserId: pair.menteeUserId,
         fromMentorUserId: pair.mentorUserId,
         toMentorUserId: mentorUserId,
-        mergedFromPairId: id,
+        ...(mergeInto ? { mergedFromPairId: id } : {}),
       },
       request,
     });
-    return { id: existing.id, merged: true };
-  }
-  const updated = await prisma.mentorshipPair.update({
-    where: { id },
-    data: { mentorUserId, manual: true },
-    select: { id: true },
+    return { id: targetId, merged: mergeInto !== null };
   });
-  await logAuditEvent({
-    action: "mentorship.pair.update",
-    userId: actorId,
-    targetId: updated.id,
-    metadata: {
-      menteeUserId: pair.menteeUserId,
-      fromMentorUserId: pair.mentorUserId,
-      toMentorUserId: mentorUserId,
-    },
-    request,
-  });
-  return { id: updated.id, merged: false };
 }
 
-export async function deleteMentorshipPairs(a: { ids: string[] } & Actor): Promise<{ deleted: number }> {
-  const result = await prisma.mentorshipPair.deleteMany({ where: { id: { in: a.ids } } });
-  await logAuditEvent({
-    action: "mentorship.pair.delete",
-    userId: a.actorId,
-    targetId: a.ids[0],
-    metadata: { ids: a.ids, deleted: result.count },
-    request: a.request,
+export async function deleteMentorshipPairs(
+  a: { ids: string[] } & Actor,
+  tx?: EventTx,
+): Promise<{ deleted: number }> {
+  return withEventsTx(tx, async (db) => {
+    const result = await db.mentorshipPair.deleteMany({ where: { id: { in: a.ids } } });
+    if (result.count > 0) {
+      await emit(db, {
+        type: "mentorship.pair.deleted",
+        entityId: a.ids[0],
+        actor: memberActor(a.actorId),
+        data: { ids: a.ids, deleted: result.count },
+        request: a.request,
+      });
+    }
+    return { deleted: result.count };
   });
-  return { deleted: result.count };
 }

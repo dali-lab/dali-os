@@ -40,9 +40,12 @@ const USER_PUBLIC_SELECT = {
   firstName: true,
   lastName: true,
   classYear: true,
-  major: true,
+  majors: true,
   photoUrl: true,
   linkedinUrl: true,
+  membershipStatus: true,
+  adminMembership: { select: { isStaff: true } },
+  daliMember: { select: { id: true } },
   projectAssignments: {
     select: {
       domainId: true,
@@ -66,26 +69,29 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       OR: [
         { projectAssignments: { some: { domainId: { not: LEGACY_DOMAIN_ID } } } },
         { coreAssignments: { some: { backfilled: false } } },
+        { adminMembership: { isStaff: true } },
       ],
     },
     orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
     select: USER_PUBLIC_SELECT,
   });
 
-  return users.map((u) => {
-    // Domains worked, most-recent term first — the site prints the first as
-    // the headline role and the rest as secondary badges.
-    const byRecency = [...u.projectAssignments].sort(
-      (a, b) => b.term.sortKey - a.term.sortKey,
-    );
-    const roles = [
+  const ranked = users.map((u) => {
+    const isStaff = u.adminMembership?.isStaff === true;
+    const assignmentRoles = [
       ...new Set(
-        byRecency
-          .filter((a) => a.domainId !== LEGACY_DOMAIN_ID)
-          .map((a) => a.domain.displayName),
+        [
+          ...u.projectAssignments
+            .filter((a) => a.domainId !== LEGACY_DOMAIN_ID)
+            .map((a) => ({ name: a.domain.displayName, sortKey: a.term.sortKey })),
+          ...u.coreAssignments.map((c) => ({ name: "Core", sortKey: c.term.sortKey })),
+        ]
+          .sort((a, b) => b.sortKey - a.sortKey)
+          .map((r) => r.name),
       ),
     ];
-    const coreRoleNames = [
+    const roles = isStaff ? ["Staff"] : assignmentRoles;
+    const coreRoleNames = isStaff ? [] : [
       ...new Set(
         u.coreAssignments
           .filter((c) => c.leadTitle)
@@ -93,18 +99,20 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
           .map((c) => c.leadTitle as string),
       ),
     ];
+    const allTerms = [...u.projectAssignments, ...u.coreAssignments].map((a) => a.term);
     const termsInDali = [
       ...new Set(
-        [...u.projectAssignments, ...u.coreAssignments]
-          .sort((a, b) => a.term.sortKey - b.term.sortKey)
-          .map((a) => a.term.code),
+        [...allTerms].sort((a, b) => a.sortKey - b.sortKey).map((t) => t.code),
       ),
     ];
     // Core titles outrank a domain when both exist — that's how the lab
     // introduces people, and how the Notion-backed page did it.
     const currentRole = coreRoleNames[0] ?? roles[0] ?? "";
 
-    return {
+    const group = isStaff ? 0 : u.daliMember && u.membershipStatus === "Active" ? 1 : 2;
+    const lastTerm = Math.max(0, ...allTerms.map((t) => t.sortKey));
+
+    const member: PublicTeamMember = {
       id: u.id,
       name: `${u.firstName} ${u.lastName}`.trim(),
       role: roles[0] ?? "",
@@ -113,12 +121,17 @@ export async function listPublicTeam(): Promise<PublicTeamMember[]> {
       // DALI OS has only the assignment record, so the two collapse.
       hiredRoles: roles,
       year: u.classYear ? String(u.classYear) : "",
-      majorMinor: u.major ?? "",
+      majorMinor: u.majors.join(", "),
       currentRole,
       termsInDali,
       coreRoleNames,
       profileImage: publicMediaUrl(u.photoUrl) ?? "",
       linkedinUrl: u.linkedinUrl ?? "",
     };
+    return { member, group, lastTerm };
   });
+
+  return ranked
+    .sort((a, b) => a.group - b.group || (a.group === 2 ? b.lastTerm - a.lastTerm : 0))
+    .map((r) => r.member);
 }

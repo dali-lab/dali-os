@@ -200,7 +200,7 @@ describe("patchAllGoogleWalletObjects", () => {
       return new URL(String(url)).searchParams.get("token") === "next-page" ? page([id2]) : page([id1], "next-page");
     });
     const result = await patchAllGoogleWalletObjects(ORIGIN, true);
-    expect(result).toEqual({ total: 2, patched: 2, failed: 0, skipped: 0 });
+    expect(result).toEqual({ total: 2, patched: 2, failed: 0, skipped: 0, errors: [] });
 
     const listUrl = new URL(String(fetchMock.mock.calls[0][0]));
     expect(listUrl.searchParams.get("classId")).toBe(`${ISSUER}.dali_membership`);
@@ -223,7 +223,7 @@ describe("patchAllGoogleWalletObjects", () => {
   it("dry run counts objects without writing", async () => {
     fetchMock.mockResolvedValue(page([`${ISSUER}.member_ada1_aaaaaaaaaaaa`]));
     const result = await patchAllGoogleWalletObjects(ORIGIN, false);
-    expect(result).toEqual({ total: 1, patched: 1, failed: 0, skipped: 0 });
+    expect(result).toEqual({ total: 1, patched: 1, failed: 0, skipped: 0, errors: [] });
     expect(fetchMock.mock.calls.every((c) => c[1]?.method !== "PATCH")).toBe(true);
   });
 
@@ -239,7 +239,16 @@ describe("patchAllGoogleWalletObjects", () => {
       return String(url).includes("grace1") ? new Response("denied", { status: 403 }) : new Response("{}");
     });
     const result = await patchAllGoogleWalletObjects(ORIGIN, true);
-    expect(result).toEqual({ total: 4, patched: 1, failed: 2, skipped: 1 });
+    expect(result).toEqual({
+      total: 4,
+      patched: 1,
+      failed: 2,
+      skipped: 1,
+      errors: [
+        `google object ${ISSUER}.member_gone_aaaaaaaaaaaa: User not found`,
+        `google object ${ISSUER}.member_grace1_cccccccccccc: 403 denied`,
+      ],
+    });
   });
 
   it("throws when listing fails", async () => {

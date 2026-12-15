@@ -1,157 +1,139 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/mcp/registry", () => {
-  class McpInvalidError extends Error {
-    status: number;
-    constructor(message = "Invalid params") {
-      super(message);
-      this.name = "McpInvalidError";
-      this.status = 400;
-    }
-  }
-  function requireForAction(action: string, args: Record<string, unknown>, spec: Record<string, string[]>) {
-    const required = spec[action];
-    if (!required) throw new McpInvalidError(`Unknown action '${action}'`);
-    const missing = required.filter((k) => args[k] === undefined || args[k] === null);
-    if (missing.length) throw new McpInvalidError(`action '${action}' requires: ${missing.join(", ")}`);
-  }
-  return { requireForAction, REGISTRY_TOOLS: [], findRegistryTool: () => undefined, registryToolDefs: () => [] };
-});
+vi.mock("~/mcp/registry", async () => ({ requireForAction: (await import("~/mcp/errors")).requireForAction }));
+vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: vi.fn(), update: vi.fn() } } }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isLabMember: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn() }));
+vi.mock("~/drive/lib/page-copy.server", () => ({ duplicatePage: vi.fn() }));
+vi.mock("~/lib/user-pages.server", () => ({ setFavorite: vi.fn() }));
+vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("~/mcp/tools/access", () => ({ canEditProject: vi.fn() }));
+vi.mock("~/mcp/tools/update-page", () => ({ runUpdatePage: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ lockedOutByLimitedFolder: vi.fn() }));
+vi.mock("~/drive/lib/page-pin.server", () => ({ setPagePinned: vi.fn() }));
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
-    page: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      findMany: vi.fn(),
-      delete: vi.fn(),
-    },
-    $transaction: vi.fn(),
-  },
-}));
-
-vi.mock("~/drive/lib/drive-receivers.server", () => ({ clearTypeIfLeavingRoot: vi.fn() }));
-
-vi.mock("~/lib/roles", () => ({
-  isCore: vi.fn(),
-  isLabMember: vi.fn(),
-  isProjectMember: vi.fn(),
-}));
-
-vi.mock("~/lib/pageAccess.server", () => ({
-  getPageAccess: vi.fn(),
-}));
-
-vi.mock("~/drive/lib/page-copy.server", () => ({
-  duplicatePage: vi.fn(),
-}));
-
-vi.mock("~/lib/user-pages.server", () => ({
-  setFavorite: vi.fn(),
-}));
-
-vi.mock("~/lib/page-share-access.server", () => ({
-  canManageSharing: vi.fn(),
-}));
-
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("~/lib/pages.server", () => ({
-  pageDepth: vi.fn(),
-  MAX_PAGE_DEPTH: 2,
-  isAncestorOf: vi.fn(),
-}));
-
-vi.mock("~/mcp/tools/access", () => ({
-  canEditProject: vi.fn(),
-}));
-
+import { moveItem } from "~/drive/lib/drive-items.server";
 import { prisma } from "~/lib/db.server";
+import { canEditProject } from "~/mcp/tools/access";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { MANAGE_PAGE_TOOL_DEF, runManagePage } from "~/mcp/tools/docs/manage-page";
-import { canManageSharing } from "~/lib/page-share-access.server";
-import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
 
-const mockPrisma = prisma as unknown as {
-  page: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
-};
+const from = { workspaceType: "Lab" as const, workspaceId: null, parentPageId: null };
+const moved = (clearedReceivers: string[] = []) => ({
+  ok: true as const,
+  from,
+  to: from,
+  workspaceChanged: false,
+  renamedTo: null,
+  descendants: 0,
+  files: 0,
+  clearedReceivers,
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(moveItem).mockResolvedValue(moved());
 });
 
-describe("manage_page move — Drive roots", () => {
-  it("refuses to move a root and writes nothing", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue({
-      id: "root1", workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null,
-      createdById: "u1", folderType: "Root", projectAsOverview: null, projectAsPRD: null,
+describe("manage_page move goes through the Drive's own move", () => {
+  it("moves a folder into a nested folder as the caller", async () => {
+    const result = await runManagePage("u1", { action: "move", pageId: "decks", parentPageId: "core-partners" });
+    expect(moveItem).toHaveBeenCalledWith({
+      item: { type: "page", id: "decks" },
+      userId: "u1",
+      via: "mcp",
+      target: { folderId: "core-partners", beforeId: null },
     });
+    expect(result).toEqual({ ok: true, clearedReceivers: [] });
+  });
 
+  it("moves to the top level and reorders before a sibling", async () => {
+    await runManagePage("u1", { action: "move", pageId: "d1", parentPageId: null, beforeId: "d0" });
+    expect(moveItem).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { folderId: null, beforeId: "d0" } }),
+    );
+  });
+
+  it("treats a missing parentPageId as the top level", async () => {
+    await runManagePage("u1", { action: "move", pageId: "d1" });
+    expect(moveItem).toHaveBeenCalledWith(expect.objectContaining({ target: { folderId: null, beforeId: null } }));
+  });
+
+  it("passes a project destination with its id", async () => {
+    await runManagePage("u1", { action: "move", pageId: "d1", parentPageId: null, workspaceType: "Project", workspaceId: "p1" });
+    expect(moveItem).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { folderId: null, beforeId: null, drive: { workspaceType: "Project", workspaceId: "p1" } } }),
+    );
+  });
+
+  it("refuses a course or project destination with no id", async () => {
     await expect(
-      runManagePage("u1", { action: "move", pageId: "root1", parentPageId: null }),
-    ).rejects.toMatchObject({
+      runManagePage("u1", { action: "move", pageId: "d1", parentPageId: null, workspaceType: "Project" }),
+    ).rejects.toMatchObject({ name: "ManagePageError", status: 400 });
+    expect(moveItem).not.toHaveBeenCalled();
+  });
+
+  it("sends a Lab destination with no workspace id, even if one is passed", async () => {
+    await runManagePage("u1", { action: "move", pageId: "d1", parentPageId: null, workspaceType: "Lab", workspaceId: "p1" });
+    expect(moveItem).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { folderId: null, beforeId: null, drive: { workspaceType: "Lab", workspaceId: null } } }),
+    );
+  });
+
+  it("reports the receivers the move cleared", async () => {
+    vi.mocked(moveItem).mockResolvedValue(moved(["f1", "c1"]));
+    expect(await runManagePage("u1", { action: "move", pageId: "f1", parentPageId: null })).toEqual({
+      ok: true,
+      clearedReceivers: ["f1", "c1"],
+    });
+  });
+
+  it("surfaces a refusal with its status and message", async () => {
+    vi.mocked(moveItem).mockResolvedValue({ ok: false, status: 400, error: "Drive roots can't be moved" });
+    await expect(runManagePage("u1", { action: "move", pageId: "root1", parentPageId: null })).rejects.toMatchObject({
       name: "ManagePageError",
       status: 400,
       message: "Drive roots can't be moved",
     });
-    expect(mockPrisma.page.update).not.toHaveBeenCalled();
-  });
-});
-
-describe("manage_page move: receiver lifecycle", () => {
-  function folder(over: Record<string, unknown> = {}) {
-    return {
-      id: "f1", workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null,
-      createdById: "u1", folderType: "HiringForms", projectAsOverview: null, projectAsPRD: null, ...over,
-    };
-  }
-
-  beforeEach(() => {
-    vi.mocked(canManageSharing).mockResolvedValue(true);
-    (prisma as any).page.findMany.mockResolvedValue([]);
-    (prisma as any).$transaction.mockResolvedValue([]);
-    vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue([]);
   });
 
-  it("checks the moved folder after the move and reports what it cleared", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(folder());
-    vi.mocked(clearTypeIfLeavingRoot).mockResolvedValue(["f1"]);
-
-    const result = await runManagePage("u1", { action: "move", pageId: "f1", parentPageId: null });
-
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["f1"]);
-    expect(result).toEqual({ ok: true, clearedReceivers: ["f1"] });
-    expect(vi.mocked(clearTypeIfLeavingRoot).mock.invocationCallOrder[0]).toBeGreaterThan(
-      (prisma as any).$transaction.mock.invocationCallOrder[0],
-    );
-  });
-
-  it("includes the children a cross-workspace folder move carries", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(folder());
-    (prisma as any).page.findMany.mockImplementation(({ where }: any) =>
-      Promise.resolve(where.parentPageId === "f1" ? [{ id: "c1" }] : []),
-    );
-    const { isLabMember, isCore } = await import("~/lib/roles");
-    vi.mocked(isLabMember).mockResolvedValue(true);
-    vi.mocked(isCore).mockResolvedValue(true);
-
-    await runManagePage("u1", { action: "move", pageId: "f1", parentPageId: null, workspaceType: "Project", workspaceId: "p1" });
-
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith(["f1", "c1"]);
-  });
-
-  it("has nothing to check for a plain document", async () => {
-    mockPrisma.page.findUnique.mockResolvedValue(folder({ kind: "FreeForm", folderType: null }));
-    const result = await runManagePage("u1", { action: "move", pageId: "f1", parentPageId: null });
-    expect(clearTypeIfLeavingRoot).toHaveBeenCalledWith([]);
-    expect(result).toEqual({ ok: true, clearedReceivers: [] });
+  it("surfaces a refusal that came back as a response", async () => {
+    vi.mocked(moveItem).mockResolvedValue({
+      ok: false,
+      response: Response.json({ error: "You can't manage this notebook" }, { status: 403 }),
+    });
+    await expect(runManagePage("u1", { action: "move", pageId: "d1", parentPageId: "nb1" })).rejects.toMatchObject({
+      status: 403,
+      message: "You can't manage this notebook",
+    });
   });
 });
 
 describe("manage_page actions", () => {
   it("does not offer shortcut actions", () => {
     const actions = (MANAGE_PAGE_TOOL_DEF.inputSchema.properties.action as { enum: string[] }).enum;
-    expect(actions).toEqual(["update", "set_visibility", "pin", "move", "duplicate", "favorite", "set_template", "typography"]);
+    expect(actions).toEqual(["update", "pin", "move", "duplicate", "favorite", "set_template", "typography"]);
+  });
+});
+
+describe("manage_page pin inside a limited folder", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.page.findUnique).mockResolvedValue({ id: "p1", workspaceType: "Project", workspaceId: "proj", archivedAt: null } as never);
+    vi.mocked(canEditProject).mockResolvedValue(true);
+  });
+
+  it("refuses a project editor the folder shuts out", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(true);
+    await expect(runManagePage("u1", { action: "pin", pageId: "p1", pinned: true })).rejects.toMatchObject({ status: 403 });
+    expect(lockedOutByLimitedFolder).toHaveBeenCalledWith("u1", "p1");
+    expect(setPagePinned).not.toHaveBeenCalled();
+  });
+
+  it("pins for a project editor who is not shut out", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(false);
+    expect(await runManagePage("u1", { action: "pin", pageId: "p1", pinned: true })).toEqual({ ok: true });
+    expect(setPagePinned).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", pinned: true, actorId: "u1" }));
   });
 });

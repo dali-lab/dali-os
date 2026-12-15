@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/partners/lib/partner-auth.server", () => ({ requirePartnerAccount: vi.fn() }));
 vi.mock("~/partners/lib/application-form.server", () => ({ loadApplicationForm: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({ validateAnswers: vi.fn() }));
@@ -11,7 +14,7 @@ vi.mock("~/partners/lib/partner-notify.server", () => ({ notifyPartners: vi.fn()
 vi.mock("~/partners/lib/partner-emails.server", () => ({ sendApplicationReceivedEmail: vi.fn().mockResolvedValue(undefined) }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
 import { loadApplicationForm } from "~/partners/lib/application-form.server";
 import { validateAnswers } from "~/forms/lib/public-form";
@@ -67,10 +70,16 @@ describe("partner.apply action", () => {
     );
   });
 
-  it("still logs the audit event and confirms to the partner", async () => {
+  it("emits the submission as the applicant and confirms to the partner", async () => {
     await callAction({ pitch: "A pitch" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "partner.application.submitted", targetId: "app-1" }),
+    expect(emit).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({
+        type: "partner.application.submitted",
+        entityId: "app-1",
+        actor: { kind: "member", userId: "user-1" },
+        data: { source: "Form" },
+      }),
     );
     expect(notifyFormSubmission).toHaveBeenCalledWith({ formId: "form-1", submitterUserId: "user-1" });
     expect(sendApplicationReceivedEmail).toHaveBeenCalledWith("jane@example.com", "Jane Smith", "app-1");

@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, SYSTEM } from "~/lib/events/emit.server";
+import { withPartnerTx } from "./partner-tx.server";
 import type { PartnerActivityType, PartnerStage } from "~/generated/prisma/enums";
 
 /**
@@ -91,45 +92,47 @@ export async function setApplicationStage(
     request?: Request;
   },
 ): Promise<PartnerStage | null> {
-  const existing = await db.partnerApplication.findUnique({
-    where: { id: input.applicationId },
-    select: { stage: true },
+  return withPartnerTx(db, async (tx) => {
+    const existing = await tx.partnerApplication.findUnique({
+      where: { id: input.applicationId },
+      select: { stage: true },
+    });
+    if (!existing) return null;
+
+    const moved = existing.stage !== input.to;
+    let position: number | undefined;
+    if (moved) {
+      const top = await tx.partnerApplication.aggregate({
+        where: { stage: input.to },
+        _min: { position: true },
+      });
+      position = (top._min.position ?? 1) - 1;
+    }
+
+    await tx.partnerApplication.update({
+      where: { id: input.applicationId },
+      data: {
+        stage: input.to,
+        ...(position !== undefined ? { position } : {}),
+        ...(input.data ?? {}),
+      },
+    });
+
+    if (moved) {
+      await logPartnerActivity(tx, {
+        applicationId: input.applicationId,
+        actorUserId: input.actorUserId,
+        type: "StatusChanged",
+        metadata: { from: existing.stage, to: input.to, ...(input.meta ?? {}) },
+      });
+      await emit(tx, {
+        type: "partner.application.stage.changed",
+        entityId: input.applicationId,
+        actor: input.actorUserId ? memberActor(input.actorUserId) : SYSTEM,
+        data: { from: existing.stage, to: input.to },
+        request: input.request,
+      });
+    }
+    return existing.stage;
   });
-  if (!existing) return null;
-
-  const moved = existing.stage !== input.to;
-  let position: number | undefined;
-  if (moved) {
-    const top = await db.partnerApplication.aggregate({
-      where: { stage: input.to },
-      _min: { position: true },
-    });
-    position = (top._min.position ?? 1) - 1;
-  }
-
-  await db.partnerApplication.update({
-    where: { id: input.applicationId },
-    data: {
-      stage: input.to,
-      ...(position !== undefined ? { position } : {}),
-      ...(input.data ?? {}),
-    },
-  });
-
-  if (moved) {
-    await logPartnerActivity(db, {
-      applicationId: input.applicationId,
-      actorUserId: input.actorUserId,
-      type: "StatusChanged",
-      metadata: { from: existing.stage, to: input.to, ...(input.meta ?? {}) },
-    });
-    await logAuditEvent({
-      action: "partner.application.stage",
-      userId: input.actorUserId,
-      targetId: input.applicationId,
-      metadata: { from: existing.stage, to: input.to },
-      request: input.request,
-    });
-  }
-  return existing.stage;
 }

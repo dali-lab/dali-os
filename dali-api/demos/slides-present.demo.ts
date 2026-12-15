@@ -1,9 +1,6 @@
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 test('Present a deck and step through builds', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('drive-slides', true);
-  await setFeatureFlag('slides-collab', true);
-  await setFeatureFlag('slides-live', true);
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
 
   const created = await page.request.post('/api/lab-documents', { data: { title: 'Demo day deck', kind: 'Slides' } });

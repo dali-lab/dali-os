@@ -10,12 +10,19 @@ const db = vi.hoisted(() => ({
     deleteMany: vi.fn(),
   },
   user: { findUnique: vi.fn(), findMany: vi.fn() },
+  $transaction: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { notify } from "~/lib/notify.server";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import {
   actOnListserv,
   checkDraft,
@@ -37,9 +44,13 @@ const draft = (over: Partial<ListservDraft> = {}): ListservDraft => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
   db.listservConfig.findUnique.mockResolvedValue({ leadUserId: "lead", fromAddress: "dali@dartmouth.edu" });
   db.user.findUnique.mockResolvedValue({ firstName: "Maya", lastName: "Patel" });
   db.listservSubmission.updateMany.mockResolvedValue({ count: 1 });
+  db.listservSubmission.deleteMany.mockResolvedValue({ count: 1 });
 });
 
 describe("isListservLead", () => {
@@ -106,6 +117,24 @@ describe("submitListserv", () => {
     });
   });
 
+  it("emits listserv.submission.created in the transaction", async () => {
+    db.listservSubmission.create.mockResolvedValue({ id: "ls1" });
+    await submitListserv(draft(), "maya");
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "listserv.submission.created",
+      entityId: "ls1",
+      actor: { kind: "member", userId: "maya" },
+      data: {},
+    });
+  });
+
+  it("emits nothing and notifies no one when the create throws", async () => {
+    db.listservSubmission.create.mockRejectedValue(new Error("boom"));
+    await expect(submitListserv(draft(), "maya")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it("doesn't notify the lead about their own submission", async () => {
     db.listservSubmission.create.mockResolvedValue({ id: "ls1" });
     await submitListserv(draft(), "lead");
@@ -124,6 +153,33 @@ describe("actOnListserv", () => {
       data: { status: "Approved", feedback: null, reviewedById: "lead" },
     });
     expect(vi.mocked(notify).mock.calls[0][0].message.copyKey).toBe("listserv.approved");
+  });
+
+  it("emits a status change with the old and new status", async () => {
+    db.listservSubmission.findUnique.mockResolvedValue(row("Submitted"));
+    await actOnListserv({ id: "ls1", action: "approve", actorId: "lead", isLead: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "listserv.submission.status.changed",
+      entityId: "ls1",
+      actor: { kind: "member", userId: "lead" },
+      data: { from: "Submitted", to: "Approved", action: "approve" },
+    });
+  });
+
+  it("emits a withdrawal only when a row was removed", async () => {
+    db.listservSubmission.findUnique.mockResolvedValue(row("Submitted"));
+    db.listservSubmission.deleteMany.mockResolvedValue({ count: 1 });
+    await actOnListserv({ id: "ls1", action: "withdraw", actorId: "maya", isLead: false });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "listserv.submission.withdrawn",
+      entityId: "ls1",
+      actor: { kind: "member", userId: "maya" },
+      data: {},
+    });
+    vi.mocked(emit).mockClear();
+    db.listservSubmission.deleteMany.mockResolvedValue({ count: 0 });
+    await actOnListserv({ id: "ls1", action: "withdraw", actorId: "maya", isLead: false });
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("refuses review actions from someone who isn't the lead", async () => {
@@ -174,6 +230,7 @@ describe("actOnListserv", () => {
     const out = await actOnListserv({ id: "ls1", action: "approve", actorId: "lead", isLead: true });
     expect(out.ok).toBe(false);
     expect(notify).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("says so when the submission is gone", async () => {
@@ -205,6 +262,18 @@ describe("markListservSent", () => {
     expect(vi.mocked(notify).mock.calls.map((c) => c[0].message.vars)).toEqual([
       { itemTitle: "A", when: "on Thu, Oct 22" },
       { itemTitle: "B", when: "on Thu, Oct 22" },
+    ]);
+  });
+
+  it("emits one sent event per marked submission", async () => {
+    db.listservSubmission.findMany.mockResolvedValue([
+      { id: "ls1", submittedById: "maya", subject: "A" },
+      { id: "ls2", submittedById: "ava", subject: "B" },
+    ]);
+    await markListservSent(["ls1", "ls2"], "2026-10-22", "lead", now);
+    expect(emitMany).toHaveBeenCalledExactlyOnceWith(db, [
+      { type: "listserv.submission.sent", entityId: "ls1", actor: { kind: "member", userId: "lead" }, data: { sentOn: "2026-10-22" } },
+      { type: "listserv.submission.sent", entityId: "ls2", actor: { kind: "member", userId: "lead" }, data: { sentOn: "2026-10-22" } },
     ]);
   });
 

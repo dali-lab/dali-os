@@ -63,7 +63,10 @@ describe("audiences", () => {
     visibleAreas({ isAdmin: false, isCore: false, audience }).flatMap((a) => a.events as string[]);
 
   it("keeps every event a member could see before audiences existed", () => {
-    for (const k of VISIBLE_EVENTS) expect(reachesAudience(def(k), "member")).toBe(true);
+    for (const k of VISIBLE_EVENTS) {
+      if (def(k).audiences?.join() === "partner") continue;
+      expect(reachesAudience(def(k), "member")).toBe(true);
+    }
   });
 
   it("shows portal students only the education events they can receive", () => {
@@ -79,8 +82,27 @@ describe("audiences", () => {
     ]);
   });
 
-  it("shows partners only comment replies", () => {
-    expect(all("partner")).toEqual(["collab.comment_reply"]);
+  it("shows partners comment replies and the partner-audience events", () => {
+    expect(all("partner")).toEqual([
+      "collab.comment_reply",
+      "partner.sow_shared",
+      "partner.contract_sent",
+      "partner.decision",
+      "partner.more_info_requested",
+      "partner.meeting_request_accepted",
+      "partner.meeting_request_declined",
+      "partner.survey_invite",
+    ]);
+  });
+
+  it("never shows partner-audience events to members, and keeps partner emails off the preference layer", () => {
+    const keys = Object.keys(EVENT_TYPES).filter((k) => def(k as keyof typeof EVENT_TYPES).audiences?.join() === "partner");
+    expect(keys).toHaveLength(7);
+    for (const k of keys) {
+      expect(all("member")).not.toContain(k);
+      expect(def(k as keyof typeof EVENT_TYPES).externalEmail).toBe(true);
+      expect(def(k as keyof typeof EVENT_TYPES).defaults.inApp).toBe(true);
+    }
   });
 
   it("emails outside users by default where members only get in-app", () => {

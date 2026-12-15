@@ -14,11 +14,31 @@ describe("eventSkin", () => {
     expect(skin.style).toEqual({});
   });
 
-  it("fills an answered invite with its own colour", () => {
+  it("draws an answered invite pastel with its colour on the left strip", () => {
     const skin = eventSkin(block({ bgColor: "#0B8043", unanswered: false }));
     expect(skin.outlined).toBe(false);
-    expect(skin.style.backgroundColor).toBe("#0B8043");
-    expect(skin.style.borderColor).toBeUndefined();
+    expect(skin.className).toContain("event-pastel");
+    const style = skin.style as Record<string, string>;
+    expect(style["--event-pastel-edge"]).toBe("#0B8043");
+    for (const key of [
+      "--event-pastel-bg",
+      "--event-pastel-ink",
+      "--event-pastel-bg-dark",
+      "--event-pastel-ink-dark",
+    ]) {
+      expect(style[key]).toMatch(/^rgb\(\d+ \d+ \d+\)$/);
+    }
+    // The wash is lighter than the edge and the ink darker, so the strip
+    // stays the strongest colour on the block.
+    expect(style["--event-pastel-bg"]).toBe("rgb(216 235 225)");
+    expect(style["--event-pastel-ink"]).toBe("rgb(23 73 57)");
+  });
+
+  it("keeps a solid fill for a colour it cannot parse", () => {
+    const skin = eventSkin(block({ bgColor: "teal", unanswered: false }));
+    expect(skin.className).not.toContain("event-pastel");
+    expect(skin.style.backgroundColor).toBe("teal");
+    expect(skin.style.color).toBe("#ffffff");
   });
 
   it("moves a hex colour to the border when the invite is unanswered", () => {

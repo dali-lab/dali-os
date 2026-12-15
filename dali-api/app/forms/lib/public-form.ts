@@ -4,15 +4,19 @@
 // name/email capture). Kept separate from forms-data.ts (which is staff-only)
 // so the fill surface stays small and auditable.
 
+import type { EventTx } from "~/lib/events/emit.server";
+import { markMemberOnboarded } from "~/members/lib/member-onboarding.server";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { createFormSubmission } from "./form-submission.server";
 import type { Question } from "~/types";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
-import { resolveReferenceOptions } from "./reference-sources";
+import { resolveQuestionReferenceOptions } from "./question-reference-options";
 import { dropHiddenAnswers } from "~/forms/lib/form-logic";
 import { safeParseJsonString } from "./forms-data";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import { fillAccessByPage } from "./form-access.server";
 import { interpretBidForm } from "~/projects/lib/bid-form-interpreter";
 import { validateBids, replaceBidSet } from "~/projects/lib/bid-validation";
@@ -27,6 +31,7 @@ import { pickStaffingBinding, type Slot } from "~/projects/lib/form-slots";
 import { interpolateVars } from "~/lib/template-variables";
 import { resolveFormVariables } from "./form-variables";
 import { isFormUploadKeyFor } from "~/lib/file-validation";
+import { isUploadKeyIssuedToSomeoneElse } from "~/lib/upload-keys";
 import {
   OTHER_ANSWER_MAX_LENGTH,
   isValidOtherText,
@@ -45,6 +50,7 @@ import { isOnboardingProfileForm } from "~/members/lib/onboarding-form.server";
 import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 import { notifyFormSubmission, sendFormReceipt } from "./submission-notify.server";
 import { resolvePrefill } from "./prefill.server";
+import { isFormOpen } from "./form-publish.server";
 
 export type PublicForm = {
   formId: string;
@@ -93,6 +99,7 @@ export const TERM_BINDING_SELECT = {
   slot: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: { select: { term: { select: { code: true } } } },
 } as const;
 
@@ -100,7 +107,7 @@ export const TERM_BINDING_SELECT = {
 // text: an option written "Off in {{term}}" reaches the server as "Off in 27S".
 // `servedVersionId` is the version being rendered, so {{term}} resolves from
 // the binding that version collects for.
-export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; staffingCycle: { term: { code: string } } }>(
+export function questionsAsServed<B extends { slot: string; updatedAt: Date; formVersionId?: string | null; formVersion: { versionNumber: number } | null; staffingCycle: { term: { code: string } } }>(
   questions: Question[],
   cycleBindings: B[] | undefined,
   servedVersionId?: string | null,
@@ -129,6 +136,7 @@ export async function loadPublicForm(
       id: true,
       name: true,
       published: true,
+      closesAt: true,
       confirmationMessage: true,
       page: { select: { iconEmoji: true } },
       versions: {
@@ -143,7 +151,7 @@ export async function loadPublicForm(
       cycleBindings: { select: TERM_BINDING_SELECT },
     },
   });
-  if (!form || !form.published) return null;
+  if (!form || !isFormOpen(form)) return null;
   const version = form.versions[0];
   if (!version) return null;
 
@@ -173,10 +181,7 @@ export async function buildPublicForm(
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );
@@ -273,7 +278,8 @@ export async function validateAnswers(
     if (countError) return { error: `"${q.data.label}": ${countError}`, status: 400 };
     // Keys already on the response pass as-is, so an older upload survives an edit.
     const kept = new Set(parseFileAnswer(stored?.[q.key]));
-    if (keys.some((k) => !kept.has(k) && !isFormUploadKeyFor(k, q.key))) {
+    const uploadedHere = (k: string) => isFormUploadKeyFor(k, q.key) && !isUploadKeyIssuedToSomeoneElse(k, userId);
+    if (keys.some((k) => !kept.has(k) && !uploadedHere(k))) {
       return { error: `"${q.data.label}": a file didn't upload. Add it again.`, status: 400 };
     }
     answers[q.key] = max > 1 ? keys : keys[0];
@@ -293,10 +299,7 @@ export async function validateAnswers(
       (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
     if (!empty) continue;
     if (q.type === "reference") {
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, userId);
       if (options.length === 0) continue;
     }
     return { error: `"${q.data.label}" is required.`, status: 400 };
@@ -310,10 +313,7 @@ export async function validateAnswers(
     const answer = answers[q.key];
     if (answer == null || answer === "") continue; // required-ness handled above
     if (stored && answer === stored[q.key]) continue;
-    const options = await resolveReferenceOptions(q.data.referenceSource, {
-      userId,
-      termId: q.data.referenceTermId,
-    });
+    const options = await resolveQuestionReferenceOptions(q, userId);
     if (!options.some((o) => o.value === answer)) {
       return {
         error: `"${q.data.label}": that choice is no longer available.`,
@@ -440,6 +440,7 @@ export async function ordinaryFillBlock(
           slot: true,
           updatedAt: true,
           formVersionId: true,
+          formVersion: { select: { versionNumber: true } },
           staffingCycle: { select: { id: true, termId: true } },
         },
       },
@@ -480,10 +481,22 @@ export async function formAccessMeta(
 ): Promise<FormAccessMeta | null> {
   const form = await prisma.form.findUnique({
     where: { publicToken: token },
-    select: { id: true, name: true, published: true },
+    select: { id: true, name: true, published: true, closesAt: true },
   });
-  if (!form || !form.published) return null;
+  if (!form || !isFormOpen(form)) return null;
   return { id: form.id, name: form.name };
+}
+
+export type ClosedFormMeta = FormAccessMeta & { closedAt: Date | null };
+
+export async function closedFormMeta(token: string): Promise<ClosedFormMeta | null> {
+  const form = await prisma.form.findUnique({
+    where: { publicToken: token },
+    select: { id: true, name: true, published: true, closesAt: true },
+  });
+  if (!form || isFormOpen(form)) return null;
+  const closedAt = form.closesAt && form.closesAt <= new Date() ? form.closesAt : null;
+  return { id: form.id, name: form.name, closedAt };
 }
 
 export type FillAccess = "ok" | "login" | "denied";
@@ -509,7 +522,12 @@ export type ListedForm = { id: string; name: string; fillUrl: string };
 
 export async function listedFormsFor(userId: string, request?: Request): Promise<ListedForm[]> {
   const forms = await prisma.form.findMany({
-    where: { listed: true, published: true, publicToken: { not: null } },
+    where: {
+      listed: true,
+      published: true,
+      publicToken: { not: null },
+      OR: [{ closesAt: null }, { closesAt: { gt: new Date() } }],
+    },
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -607,6 +625,7 @@ export async function submitAnonymousForm(args: {
     select: {
       id: true,
       published: true,
+      closesAt: true,
       versions: {
         where: { id: args.versionId },
         select: { id: true, questions: true, updatedAt: true },
@@ -614,7 +633,7 @@ export async function submitAnonymousForm(args: {
       cycleBindings: { select: TERM_BINDING_SELECT },
     },
   });
-  if (!form || !form.published) {
+  if (!form || !isFormOpen(form)) {
     return { error: "Form not found for this link.", status: 404 };
   }
   // Defense-in-depth: this is the only entry point that creates unattributed
@@ -638,7 +657,7 @@ export async function submitAnonymousForm(args: {
   );
   if (bad) return bad;
 
-  const created = await prisma.formSubmission.create({
+  const created = await createFormSubmission(undefined, {
     data: {
       formId: form.id,
       formVersionId: version.id,
@@ -682,6 +701,7 @@ export async function submitMemberForm(args: {
       id: true,
       name: true,
       published: true,
+      closesAt: true,
       oneResponsePerMember: true,
       versions: {
         where: { id: args.versionId },
@@ -701,6 +721,7 @@ export async function submitMemberForm(args: {
       status: 404,
     };
   }
+  if (!isFormOpen(form)) return { error: "This form is closed.", status: 404 };
   const stale = staleVersionError(form.versions[0], args.versionUpdatedAt);
   if (stale) return stale;
   const version = await resolveSubmitVersion(form);
@@ -749,9 +770,9 @@ export async function submitMemberForm(args: {
     const linkQuery = context.sessionId
       ? `?session=${context.sessionId}`
       : `?offering=${context.offeringId}`;
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -799,7 +820,7 @@ export async function submitMemberForm(args: {
     // not write profile fields by submitting a form with the reserved name.
     const isProfileForm =
       (await isOnboardingProfileForm(form.id)) &&
-      Boolean(await requireMember(args.userId));
+      Boolean(await findMemberRecord(args.userId));
     let profileUpdate: ProfileUpdate | null = null;
     if (isProfileForm) {
       const interpreted = interpretProfileForm(args.answers);
@@ -810,9 +831,9 @@ export async function submitMemberForm(args: {
     // Ordinary member submission — record it, attributed to the member, and
     // close any "todo" notification that pointed them at this form so the
     // Home banner / Tasks count clears.
-    await prisma.$transaction(async (tx) => {
+    await withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: form.id,
           formVersionId: version.id,
@@ -827,10 +848,7 @@ export async function submitMemberForm(args: {
       }
       if (isProfileForm) {
         // Submitting the profile form finishes onboarding.
-        await tx.dALIMember.updateMany({
-          where: { userId: args.userId, onboardedAt: null },
-          data: { onboardedAt: new Date() },
-        });
+        await markMemberOnboarded(args.userId, new Date(), tx);
       }
       await closeFormTodos(tx, args.userId, form.id);
     });
@@ -864,6 +882,7 @@ const BOUND_CYCLE_BINDING_SELECT = {
   columnMapping: true,
   updatedAt: true,
   formVersionId: true,
+  formVersion: { select: { versionNumber: true } },
   staffingCycle: {
     select: {
       id: true,
@@ -879,6 +898,7 @@ type BoundCycleBinding = {
   columnMapping: unknown;
   updatedAt: Date;
   formVersionId: string | null;
+  formVersion: { versionNumber: number } | null;
   staffingCycle: {
     id: string;
     termId: string;
@@ -956,9 +976,9 @@ async function recordStaffingSubmission(args: {
     const bidsToWrite = validated.ok ? validated.bids : [];
 
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -983,9 +1003,9 @@ async function recordStaffingSubmission(args: {
 
   if (slot === "level-up") {
     const recorded = await recordBoundSubmission(() =>
-      prisma.$transaction(async (tx) => {
+      withEvents(async (tx) => {
         submissionId = (
-          await tx.formSubmission.create({
+          await createFormSubmission(tx, {
           data: {
             formId: args.form.id,
             formVersionId: args.version.id,
@@ -1020,9 +1040,9 @@ async function recordStaffingSubmission(args: {
   const intentRows = interpreted.ok ? interpreted.rows : [];
 
   const recorded = await recordBoundSubmission(() =>
-    prisma.$transaction(async (tx) => {
+    withEvents(async (tx) => {
       submissionId = (
-        await tx.formSubmission.create({
+        await createFormSubmission(tx, {
         data: {
           formId: args.form.id,
           formVersionId: args.version.id,

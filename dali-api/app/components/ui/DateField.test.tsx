@@ -193,4 +193,21 @@ describe("DateField popover and its host", () => {
     openPopover();
     expect(popover()).not.toBeNull();
   });
+
+  it("labels the trigger with formatValue when a value is set, and the placeholder when not", () => {
+    mount(
+      createElement(DateField, {
+        mode: "date",
+        value: "2026-12-06",
+        onChange: () => {},
+        placeholder: "Add date",
+        formatValue: (v: string) => `Due ${v}`,
+      }),
+    );
+    expect(triggerText()).toBe("Due 2026-12-06");
+    act(() => root.unmount());
+    container.remove();
+    mount(createElement(DateField, { mode: "date", value: "", onChange: () => {}, placeholder: "Add date", formatValue: (v: string) => `Due ${v}` }));
+    expect(triggerText()).toBe("Add date");
+  });
 });

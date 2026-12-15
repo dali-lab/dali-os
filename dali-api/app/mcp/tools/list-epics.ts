@@ -1,17 +1,17 @@
 // MCP `list_epics` — epics on a project with their user stories.
 
 import { prisma } from "~/lib/db.server";
-import { offsetPage, offsetWindow, pageProps, type PageArgs } from "../pagination";
+import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
+import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
+import { pageArray, pageProps, type PageArgs } from "../pagination";
+import { rollupFields } from "./_status-override";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
-
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
 
 export const LIST_EPICS_TOOL = {
   name: "list_epics",
   description:
-    "List a project's epics with their user stories. Ordered by position. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
+    "List a project's epics with their user stories. Ordered by position. Each epic and story carries status (the effective status: the pinned statusOverride if set, else computedStatus rolled up from its tasks), computedStatus and statusOverride. The status filter matches the effective status. Stories also carry their checklist and commentCount. Pass page.nextCursor as cursor to read the next page of epics until page.hasMore is false. Each epic carries all of its stories.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -20,9 +20,9 @@ export const LIST_EPICS_TOOL = {
         type: "array",
         items: {
           type: "string",
-          enum: EPIC_STATUSES as unknown as string[],
+          enum: TASK_STATUSES as unknown as string[],
         },
-        maxItems: EPIC_STATUSES.length,
+        maxItems: TASK_STATUSES.length,
       },
       ...pageProps(PAGE_LIMITS),
     },
@@ -32,47 +32,55 @@ export const LIST_EPICS_TOOL = {
   requiredScope: "mcp:read" as const,
 };
 
-type Input = PageArgs & { projectId: string; status?: EpicStatus[] };
+type Input = PageArgs & { projectId: string; status?: TaskStatus[] };
 
 export async function runListEpics(_callerId: string, input: Input) {
-  const window = offsetWindow(input, PAGE_LIMITS);
-  const where = {
-    projectId: input.projectId,
-    ...(input.status && input.status.length > 0 ? { status: { in: input.status } } : {}),
-  };
-  const [fetched, total] = await Promise.all([
+  const [fetched, rollups] = await Promise.all([
     prisma.epic.findMany({
-    where,
-    orderBy: [{ position: "asc" }, { id: "asc" }],
-    skip: window.skip,
-    take: window.take,
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      status: true,
-      startsAt: true,
-      endsAt: true,
-      stories: {
-        orderBy: { position: "asc" },
-        select: { id: true, title: true, notes: true, status: true },
+      where: { projectId: input.projectId },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        startsAt: true,
+        endsAt: true,
+        stories: {
+          orderBy: { position: "asc" },
+          select: {
+            id: true,
+            title: true,
+            notes: true,
+            checklist: true,
+            _count: { select: { comments: true } },
+          },
+        },
       },
-    },
     }),
-    prisma.epic.count({ where }),
+    loadProjectRollups(input.projectId),
   ]);
-  const { rows: epics, page } = offsetPage(fetched, window, total);
 
-  return {
-    page,
-    epics: epics.map((e) => ({
-      id: e.id,
-      title: e.title,
-      description: e.description,
-      status: e.status,
-      startsAt: e.startsAt?.toISOString() ?? null,
-      endsAt: e.endsAt?.toISOString() ?? null,
-      stories: e.stories,
+  const wanted = input.status && input.status.length > 0 ? new Set<string>(input.status) : null;
+  const shaped = fetched.map((e) => ({
+    id: e.id,
+    title: e.title,
+    description: e.description,
+    ...rollupFields(rollups.epics.get(e.id) ?? { computed: "Backlog", override: null, effective: "Backlog" }),
+    startsAt: e.startsAt?.toISOString() ?? null,
+    endsAt: e.endsAt?.toISOString() ?? null,
+    stories: e.stories.map((s) => ({
+      id: s.id,
+      title: s.title,
+      notes: s.notes,
+      ...rollupFields(rollups.stories.get(s.id) ?? { computed: "Backlog", override: null, effective: "Backlog" }),
+      checklist: s.checklist ?? [],
+      commentCount: s._count?.comments ?? 0,
     })),
-  };
+  }));
+  const { rows, page } = pageArray(
+    wanted ? shaped.filter((e) => wanted.has(e.status)) : shaped,
+    input,
+    PAGE_LIMITS,
+  );
+  return { page, epics: rows };
 }

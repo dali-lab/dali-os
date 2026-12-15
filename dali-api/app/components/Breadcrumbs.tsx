@@ -8,6 +8,7 @@ import { OS_MENU_ITEM_CLASS } from "~/components/ui/floating/styles";
 import { isNavbarRoute } from '~/lib/navbar-routes'
 import { isAreaSubtabPath } from '~/lib/nav-areas'
 import { stripAppTitle } from '~/drive/lib/page-title'
+import { usePublishedDriveScopes } from '~/components/drive/drive-trail'
 import { usePageBarTitle } from '~/components/shell/page-bar-slot'
 import { RenameCrumb, TitleCrumbIcon } from '~/components/shell/PageBarTitleCrumb'
 
@@ -52,32 +53,12 @@ type Handle = {
    *  above it would only repeat where you are. */
   hideBreadcrumbs?: boolean
   headerAction?: (data: unknown) => ReactNode
-  // A page opts into a documentation guide by declaring a stable docKey (and an
-  // optional human title). PageDocButton (rendered globally in the layout)
-  // surfaces the "Docs" button for the deepest match that sets one — see
-  // app/components/page-docs/PageDocButton.tsx.
-  docKey?: string
-  docTitle?: string
-  // Single-route pages whose meaningful context lives in the URL query (e.g. the
-  // unified Drive, keyed on ?scope=) derive the guide key at render time. When a
-  // resolver returns a value it overrides the static docKey/docTitle for the
-  // current location; returning undefined falls back to the static docKey.
-  resolveDocKey?: (params: URLSearchParams) => { key: string; title: string } | undefined
   /** DB-backed detail pages (project, person, partner org) — star sits inline
    *  after the trail, not in the layout header. */
   favoriteRoute?: boolean
   /** The page bar's trail for a page with no trail of its own (a document's
    *  place in the Drive). The in-page breadcrumb row ignores it. */
   shellTrail?: (data: unknown, params: URLSearchParams) => Crumb[] | null | undefined
-}
-
-// Shared shape so PageDocButton can read the same handle contract. Exported
-// separately from the internal Handle type to keep this module's default export
-// focused on breadcrumbs.
-export type DocHandle = {
-  docKey?: string
-  docTitle?: string
-  resolveDocKey?: (params: URLSearchParams) => { key: string; title: string } | undefined
 }
 
 // Static label map for the fixed path segments. Keeps lab vocabulary verbatim
@@ -118,7 +99,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 
   partners: 'Partners',
   education: 'Education',
-  resources: 'Stories',
+  stories: 'Stories',
 
   'internal-processes': 'Lab Processes',
   core: 'Core',
@@ -142,6 +123,8 @@ const SEGMENT_LABELS: Record<string, string> = {
   community: 'Community',
   profile: 'Profile',
   settings: 'Settings',
+  developer: 'API keys & webhooks',
+  'service-accounts': 'Service accounts',
   help: 'Help',
 }
 
@@ -167,7 +150,7 @@ const UNROUTED_SEGMENTS = new Set([
   'page',
   'certificates',
   'coffee-chats',
-  'write', // /resources/write/:postId
+  'write', // /stories/write/:postId
 ])
 
 // Structural URL segments that carry no location of their own — the sibling
@@ -181,7 +164,6 @@ const DROPPED_SEGMENTS = new Set([
   'application', // /hiring/{reviewer,domain-lead}/application/:id — the :id leaf names the applicant
   // /calendar/check-in/:id — no /calendar/check-in index; leaf breadcrumb names the meeting
   'check-in',
-  'blog', // /resources/blog/:postId
 ])
 
 // Opaque database ids that would render as gibberish in a trail: cuids
@@ -438,9 +420,31 @@ export function resolvePageBarTrail(
 }
 
 export function usePageTrail(): ResolvedTrail | null {
+  usePublishedDriveScopes()
   const matches = useMatches()
   const { pathname, search } = useLocation()
   return resolvePageBarTrail(matches as MatchLike[], pathname, search)
+}
+
+/** The trail a route declares through `handle.breadcrumbTrail` alone (deepest match wins), with no URL-derived fallback. */
+export function resolveHandleTrail(matches: MatchLike[]): Crumb[] | null {
+  let trail: Crumb[] | null = null
+  for (const m of matches as { handle?: Handle; data?: unknown }[]) {
+    if (m.handle?.breadcrumbTrail && m.data != null) {
+      const t = m.handle.breadcrumbTrail(m.data)
+      if (t && t.length > 0) trail = t
+    }
+  }
+  if (!trail) return null
+  return trail.map((c, i) => (i === trail.length - 1 ? { ...c, to: undefined } : c))
+}
+
+export function useHandleTrail(): Crumb[] | null {
+  return resolveHandleTrail(useMatches() as MatchLike[])
+}
+
+function CrumbGlyph({ crumb }: { crumb: Crumb }) {
+  return crumb.emoji ? <span aria-hidden>{crumb.emoji}</span> : <>{crumb.icon}</>
 }
 
 export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
@@ -469,7 +473,7 @@ export function PageBarTrail({ crumbs }: { crumbs: Crumb[] }) {
         return (
           <span key={i} className={cn('flex items-center gap-1.5', leaf ? 'min-w-0' : 'shrink-0')}>
             {separator}
-            {leaf && title ? <TitleCrumbIcon title={title} fallback={c.icon} /> : c.icon}
+            {leaf && title ? <TitleCrumbIcon title={title} fallback={<CrumbGlyph crumb={c} />} /> : <CrumbGlyph crumb={c} />}
             {leaf && title?.onRename && !c.to ? (
               <RenameCrumb title={title.title || c.label} onRename={title.onRename} />
             ) : c.siblings ? (

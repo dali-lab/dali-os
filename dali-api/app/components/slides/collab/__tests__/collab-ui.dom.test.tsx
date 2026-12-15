@@ -99,6 +99,19 @@ describe("Filmstrip", () => {
     expect(onDelete).toHaveBeenCalledWith(snap.slides[0].id);
   });
 
+  it("on touch, keeps slide actions off every thumbnail but the current one", () => {
+    const { snap } = deck(3);
+    const el = render(createElement(Filmstrip, props(snap.slides, { currentId: snap.slides[1].id })));
+    const rows = [...el.querySelectorAll("button[aria-label='Delete slide']")].map((b) => b.parentElement!.className);
+    expect(rows[1]).toContain("opacity-100");
+    expect(rows[1]).not.toContain("pointer-events-none");
+    for (const cls of [rows[0], rows[2]]) {
+      expect(cls).toContain("touch:pointer-events-none");
+      expect(cls.split(/\s+/)).not.toContain("touch:opacity-100");
+      expect(cls).toContain("group-hover:opacity-100");
+    }
+  });
+
   it("shows who else is on a slide", () => {
     const { snap } = deck(2);
     const peers = new Map([[snap.slides[1].id, [{ clientId: 7, userId: "u2", name: "Grace", color: "#aa3366", photoUrl: null }]]]);
@@ -314,6 +327,21 @@ describe("ReadOnlyDeck", () => {
       comments: { pageId: "p", viewerId: "u", canComment: false, canModerate: false, pins, focusedPinId: null, onOpenPin: noop, onStart: noop },
     }));
     expect(el.querySelector("[data-comment-pin=t1]")).not.toBeNull();
+  });
+
+  it("keeps the thumbnail rail to md and up and gives phones previous and next", () => {
+    const { snap } = deck(3);
+    const onSelect = vi.fn();
+    const el = render(createElement(ReadOnlyDeck, { slides: snap.slides, themeId: "dali-dark", onSelect }));
+    expect(el.querySelector("nav[aria-label=Slides]")!.className).toContain("hidden");
+    expect(el.querySelector("nav[aria-label=Slides]")!.className).toContain("md:block");
+    const prev = el.querySelector<HTMLButtonElement>("button[aria-label='Previous slide']")!;
+    expect(prev.disabled).toBe(true);
+    expect(prev.parentElement!.className).toContain("md:hidden");
+    expect(el.textContent).toContain("1 of 3");
+    click(el.querySelector("button[aria-label='Next slide']"));
+    expect(onSelect).toHaveBeenLastCalledWith(snap.slides[1].id);
+    expect(el.textContent).toContain("2 of 3");
   });
 
   it("says so when the deck is empty", () => {

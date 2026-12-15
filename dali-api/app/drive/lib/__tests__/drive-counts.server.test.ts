@@ -37,13 +37,10 @@ describe("withChildCounts", () => {
     expect(byId(withChildCounts([folder("f")]), "f")).toMatchObject({ itemCount: 0 });
   });
 
-  it("counts a notebook's tabs", () => {
-    const out = withChildCounts([doc("nb", null, { isNotebook: true }), doc("t1", "nb"), doc("t2", "nb")]);
-    expect(byId(out, "nb")).toMatchObject({ tabCount: 2 });
-  });
-
-  it("gives a notebook with no tabs a count of zero", () => {
-    expect(byId(withChildCounts([doc("nb", null, { isNotebook: true })]), "nb")).toMatchObject({ tabCount: 0 });
+  it("leaves a notebook's tab count to the loader's grouped count", () => {
+    const out = withChildCounts([doc("nb", null, { isNotebook: true, tabCount: 4 })]);
+    expect(byId(out, "nb")).toMatchObject({ tabCount: 4 });
+    expect(withChildCounts([doc("nb", null, { isNotebook: true })])[0]).not.toHaveProperty("itemCount");
   });
 
   it("leaves plain docs, files and forms untouched", () => {

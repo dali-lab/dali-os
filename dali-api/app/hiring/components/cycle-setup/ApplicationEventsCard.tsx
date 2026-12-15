@@ -16,6 +16,7 @@ import { AttendanceChecklist, type AttendanceRow } from "~/components/Attendance
 import { CheckInPanel } from "~/components/CheckInPanel";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "./SetupCard";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Help hours, socials and info sessions Core runs on a hiring cycle — setup,
 // manual announcement send, and attendance (QR self check-in or hand-marked).
@@ -479,7 +480,7 @@ function EventForm({
       <div className="flex flex-wrap gap-3">
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Title
-          <input
+          <TextInput
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
@@ -509,7 +510,7 @@ function EventForm({
         </label>
         <label className={cn(fieldLabel, "min-w-[12rem] flex-1")}>
           Location
-          <input
+          <TextInput
             type="text"
             value={location}
             onChange={(e) => setLocation(e.target.value)}

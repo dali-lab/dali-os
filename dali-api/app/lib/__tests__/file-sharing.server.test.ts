@@ -1,12 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/groups.server", () => ({
   resolveGroupMembers: vi.fn().mockResolvedValue(["a", "b"]),
   listVisibleGroupIdsForUser: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import {
   addFileShare,
@@ -73,6 +78,11 @@ describe("listFileShares", () => {
 });
 
 describe("addFileShare", () => {
+  beforeEach(() => {
+    m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
+    vi.mocked(emit).mockClear();
+  });
+
   it("creates a grant for an existing member", async () => {
     m.user.findUnique.mockResolvedValue({ id: "u2" });
     m.fileShare.findUnique.mockResolvedValue(null);
@@ -84,6 +94,32 @@ describe("addFileShare", () => {
     expect(m.fileShare.create).toHaveBeenCalledWith({
       data: { fileId: "f1", principalType: "User", principalId: "u2", permission: "Edit", createdById: "actor" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "file.shared",
+      entityId: "f1",
+      actor: { kind: "member", userId: "actor" },
+      data: { principalType: "User", principalId: "u2", permission: "Edit" },
+      request: undefined,
+      auditMetadata: undefined,
+    });
+  });
+
+  it("passes the MCP tag as audit metadata and uses a given transaction", async () => {
+    m.user.findUnique.mockResolvedValue({ id: "u2" });
+    m.fileShare.findUnique.mockResolvedValue(null);
+    const tx = { fileShare: { create: vi.fn() } } as any;
+    await addFileShare("f1", "actor", "User", "u2", "View", { tx, via: "mcp" });
+    expect(tx.fileShare.create).toHaveBeenCalled();
+    expect(m.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ auditMetadata: { via: "mcp" } }));
+  });
+
+  it("emits nothing when the write throws", async () => {
+    m.user.findUnique.mockResolvedValue({ id: "u2" });
+    m.fileShare.findUnique.mockResolvedValue(null);
+    m.fileShare.create.mockRejectedValueOnce(new Error("boom"));
+    await expect(addFileShare("f1", "actor", "User", "u2")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("rejects an unknown member without writing", async () => {
@@ -110,6 +146,7 @@ describe("addFileShare", () => {
     });
     expect(m.fileShare.update).not.toHaveBeenCalled();
     expect(m.fileShare.create).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("changes the level of an existing grant", async () => {
@@ -121,6 +158,7 @@ describe("addFileShare", () => {
       changed: true,
     });
     expect(m.fileShare.update).toHaveBeenCalledWith({ where: { id: "s1" }, data: { permission: "Edit" } });
+    expect(emit).toHaveBeenCalledWith(m, expect.objectContaining({ type: "file.shared", data: expect.objectContaining({ permission: "Edit" }) }));
   });
 
   it("defaults to View", async () => {
@@ -133,10 +171,23 @@ describe("addFileShare", () => {
 
 describe("removeFileShare", () => {
   it("scopes the delete to the file and reports whether a row went", async () => {
+    m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
+    vi.mocked(emit).mockClear();
+    m.fileShare.findFirst = vi.fn().mockResolvedValue({ id: "s1" });
     m.fileShare.deleteMany.mockResolvedValue({ count: 1 });
-    expect(await removeFileShare("f1", "s1")).toBe(true);
+    expect(await removeFileShare("f1", "s1", "actor", { via: "mcp" })).toBe(true);
     expect(m.fileShare.deleteMany).toHaveBeenCalledWith({ where: { id: "s1", fileId: "f1" } });
-    m.fileShare.deleteMany.mockResolvedValue({ count: 0 });
-    expect(await removeFileShare("f1", "stale")).toBe(false);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "file.unshared",
+      entityId: "f1",
+      actor: { kind: "member", userId: "actor" },
+      data: { shareId: "s1" },
+      request: undefined,
+      auditMetadata: { via: "mcp" },
+    });
+    vi.mocked(emit).mockClear();
+    m.fileShare.findFirst.mockResolvedValue(null);
+    expect(await removeFileShare("f1", "stale", "actor")).toBe(false);
+    expect(emit).not.toHaveBeenCalled();
   });
 });

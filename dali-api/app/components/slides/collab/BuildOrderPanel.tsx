@@ -1,5 +1,6 @@
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSlideSortSensors } from "./drag-sensors";
 import { BarChart3, Group, GripVertical, Image as ImageIcon, ListChecks, Shapes, Square, Type, Video, X, type LucideIcon } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { Select } from "~/components/ui/floating";
@@ -95,7 +96,7 @@ function Row({ row, stepLabel, first, selected, editable, onMode, onDelay, onEff
 
 export function BuildOrderPanel({ slide, selection, editable, onApply, onEffect, onSelect }: BuildOrderPanelProps) {
   const rows = buildRows(slide);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSlideSortSensors(4);
   if (rows.length === 0) return <p className="text-sm text-os-grey">Nothing builds on this slide. Choose a step under Appears for an item.</p>;
 
   const apply = (next: BuildRow[]) => onApply(planBuilds(next));

@@ -4,8 +4,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { primaryEmail } from "~/lib/display";
 import { canManageStaffing } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../lib/staffing-events.server";
+import { addExternalMentor, removeExternalMentor } from "../lib/staffing-roster.server";
 
 // External mentors on the staffing board: an existing DALI member (typically on
 // another project) who mentors this project's mentees in one domain. Rendered as
@@ -138,19 +137,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (!id) {
       return withCors(request, Response.json({ error: "id required" }, { status: 400 }));
     }
-    const row = await prisma.externalMentor.findUnique({
-      where: { id },
-      select: { staffingCycleId: true },
-    });
-    if (!row) return withCors(request, Response.json({ ok: true }));
-    await prisma.externalMentor.delete({ where: { id } });
-    await logAuditEvent({
-      action: "staffing.externalMentor.remove",
-      userId: auth.user.sub,
-      targetId: id,
-      request,
-    });
-    publishCycleChange(row.staffingCycleId);
+    await removeExternalMentor({ id, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
@@ -178,34 +165,14 @@ export async function action({ request }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Unknown cycle, project, domain, or user" }, { status: 404 }));
   }
 
-  const placement = await prisma.externalMentor.upsert({
-    where: {
-      staffingCycleId_projectId_userId_domainId: {
-        staffingCycleId: body.cycleId,
-        projectId: body.projectId,
-        userId: body.userId,
-        domainId: body.domainId,
-      },
-    },
-    update: {},
-    create: {
-      staffingCycleId: body.cycleId,
-      projectId: body.projectId,
-      domainId: body.domainId,
-      userId: body.userId,
-      createdById: auth.user.sub,
-    },
-    select: { id: true },
-  });
-
-  await logAuditEvent({
-    action: "staffing.externalMentor.add",
-    userId: auth.user.sub,
-    targetId: body.projectId,
-    metadata: { userId: body.userId, domainId: body.domainId },
+  const placement = await addExternalMentor({
+    cycleId: body.cycleId,
+    projectId: body.projectId,
+    userId: body.userId,
+    domainId: body.domainId,
+    actorId: auth.user.sub,
     request,
   });
-  publishCycleChange(body.cycleId);
 
   return withCors(request, Response.json({ id: placement.id }));
 }

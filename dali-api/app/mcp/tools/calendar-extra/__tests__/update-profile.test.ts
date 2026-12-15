@@ -21,6 +21,11 @@ vi.mock("~/mcp/registry", () => {
   return { McpError, McpNotFoundError, McpForbiddenError, McpInvalidError };
 });
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
 import {
@@ -34,6 +39,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 describe("update_profile", () => {
@@ -89,10 +95,10 @@ describe("update_profile", () => {
 
   it("never writes a netId even if one is passed", async () => {
     mockPrisma.user.update.mockResolvedValue({});
-    const out = await runUpdateProfile("u1", { major: "Math", netId: "f00ada" } as never);
-    expect(out.updated).toEqual({ major: "Math" });
+    const out = await runUpdateProfile("u1", { hometown: "Hanover", netId: "f00ada" } as never);
+    expect(out.updated).toEqual({ hometown: "Hanover" });
     expect(prisma.user.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { major: "Math" } }),
+      expect.objectContaining({ data: { hometown: "Hanover" } }),
     );
   });
 
@@ -129,12 +135,12 @@ describe("update_profile", () => {
 
   // ── Happy path: new extended fields ──────────────────────────────────────
 
-  it("updates nullable text fields (linkedin, github, major, hometown, etc.)", async () => {
+  it("updates nullable text fields (linkedin, github, hometown, etc.) and the majors list", async () => {
     mockPrisma.user.update.mockResolvedValue({});
     const out = await runUpdateProfile("u1", {
       linkedinUrl: "https://linkedin.com/in/alice",
       githubUsername: "alice-gh",
-      major: "CS",
+      majors: ["CS"],
       hometown: "Hanover, NH",
       dietaryRestrictions: "Vegan",
       phoneNumber: "+16035550100",
@@ -144,12 +150,13 @@ describe("update_profile", () => {
     expect(out.updated).toMatchObject({
       linkedinUrl: "https://linkedin.com/in/alice",
       githubUsername: "alice-gh",
-      major: "CS",
+      majors: ["CS"],
     });
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           githubUsername: "alice-gh",
+          majors: ["CS"],
           major: "CS",
           hometown: "Hanover, NH",
         }),
@@ -165,6 +172,16 @@ describe("update_profile", () => {
     expect(prisma.user.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ githubUsername: null }) }),
     );
+  });
+
+  it("refuses a class year that would turn an alum back into a current member", async () => {
+    (prisma.user.findUnique as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      classYear: 2020,
+      netId: null,
+      membershipStatus: "Alumni",
+    });
+    await expect(runUpdateProfile("u1", { classYear: 2099 })).rejects.toThrow(/Ask Core/);
+    expect(prisma.user.update).not.toHaveBeenCalled();
   });
 
   it("updates classYear as integer", async () => {
@@ -206,5 +223,42 @@ describe("update_profile", () => {
     const out = await runUpdateProfile("u1", { birthday: "" });
     expect(out.ok).toBe(true);
     expect(out.updated.birthday).toBeNull();
+  });
+
+  // ── hideActivity (formerly set_activity_visibility) ─────────────────────
+
+  it("sets only hideActivity without touching other profile fields", async () => {
+    mockPrisma.user.update.mockResolvedValue({});
+    const out = await runUpdateProfile("u-alice", { hideActivity: true });
+    expect(out).toEqual({ ok: true, updated: { hideActivity: true } });
+    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({
+      where: { id: "u-alice" },
+      data: { hideActivity: true },
+    });
+  });
+
+  it("shows activity again when hideActivity is false", async () => {
+    mockPrisma.user.update.mockResolvedValue({});
+    const out = await runUpdateProfile("u-alice", { hideActivity: false });
+    expect(out.updated).toEqual({ hideActivity: false });
+  });
+
+  it("updates profile fields and hideActivity together", async () => {
+    mockPrisma.user.update.mockResolvedValue({});
+    const out = await runUpdateProfile("u1", { hometown: "Hanover", hideActivity: true });
+    expect(out.updated).toMatchObject({ hometown: "Hanover", hideActivity: true });
+    expect(mockPrisma.user.update).toHaveBeenCalledWith({ where: { id: "u1" }, data: { hideActivity: true } });
+  });
+
+  it("rejects a bad profile field before changing hideActivity", async () => {
+    await expect(
+      runUpdateProfile("u1", { firstName: "Alice", lastName: "", hideActivity: true }),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(mockPrisma.user.update).not.toHaveBeenCalledWith({ where: { id: "u1" }, data: { hideActivity: true } });
+  });
+
+  it("exposes hideActivity as a boolean property", () => {
+    expect(UPDATE_PROFILE_DEF.inputSchema.properties.hideActivity).toMatchObject({ type: "boolean" });
   });
 });

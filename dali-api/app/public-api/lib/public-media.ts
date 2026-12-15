@@ -5,24 +5,29 @@
 // load, useless in a response the website caches and a browser holds onto.
 // So public responses carry a stable, opaque path instead
 // (`/api/media?key=uploads/...`) which the website's own Express server
-// proxies, attaching the shared secret server-side. The browser never sees a
+// proxies, attaching its API key server-side. The browser never sees a
 // dali-api URL or a credential.
 //
 // Values that are already absolute URLs (legacy pasted links) pass through
 // untouched — there is nothing to proxy.
 
+import { hasUnsafeKeyChars } from "~/lib/upload-keys";
+
 const MEDIA_PATH = "/api/media";
 
 export function publicMediaUrl(value: string | null | undefined): string | null {
-  if (!value) return null;
+  if (!value || value.startsWith("pattern:")) return null;
   if (/^https?:\/\//i.test(value)) return value;
   return `${MEDIA_PATH}?key=${encodeURIComponent(value)}`;
 }
 
-// Guards the media route. Only objects the app itself uploaded are readable —
-// without this, the secret would be a key to arbitrary bucket paths.
+// What public responses link to: member photos, project covers and showcase
+// media, and images in published story bodies.
+const PUBLIC_MEDIA_PREFIXES = ["uploads/avatars/", "uploads/project-images/", "uploads/doc-images/"];
+
 export function isServableMediaKey(key: string): boolean {
-  return key.startsWith("uploads/") && !key.includes("..");
+  if (hasUnsafeKeyChars(key) || key.split("/").some((s) => s === "" || s === "." || s === "..")) return false;
+  return PUBLIC_MEDIA_PREFIXES.some((p) => key.startsWith(p));
 }
 
 // Document bodies store uploads as the session-authed `/api/upload/raw?key=…`

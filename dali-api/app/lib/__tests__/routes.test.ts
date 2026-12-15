@@ -54,7 +54,7 @@ describe("routes config", () => {
   });
 
   it("nests every Communications tool under the one layout that draws its tab strip", () => {
-    for (const tool of ["announcements", "listserv", "banners", "banners/:bannerId", "release-notes", "email"]) {
+    for (const tool of ["announcements", "listserv", "banners", "banners/:bannerId", "email"]) {
       expect(findByPath(routes as Entry[], `core/communications/${tool}`), tool).not.toBeNull();
     }
     const layout = findByFile(routes as Entry[], "core/routes/core.communications.tsx");

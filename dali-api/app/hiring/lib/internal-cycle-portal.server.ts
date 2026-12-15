@@ -1,8 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { submitApplication, withdrawApplication } from "~/hiring/lib/application-status.server";
 import { redirectToLogin } from "~/lib/login-next";
-import { requireMember } from "~/lib/roles";
+import { findMemberRecord } from "~/lib/roles";
 import { getActiveCycleById, getActiveCycles, type ActiveCycle } from "~/hiring/lib/cycles";
 import { reconcileDomainApplications } from "~/hiring/lib/domain-application";
 import { currentInternDomains } from "~/hiring/lib/intern-eligibility";
@@ -100,7 +100,7 @@ export async function loadInternalCyclePortal(
   // Not signed in — bounce to login (thrown so the return type stays data-only).
   if (!auth.ok) throw redirectToLogin(request);
 
-  const member = await requireMember(auth.user.sub);
+  const member = await findMemberRecord(auth.user.sub);
   if (!member) return { reason: "not-member" };
 
   if (!(await APPLICANT_GROUP_CONFIG[applicants].eligible!(auth.user.sub))) {
@@ -222,7 +222,7 @@ export async function handleInternalCyclePortalAction(
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
 
-  const member = await requireMember(auth.user.sub);
+  const member = await findMemberRecord(auth.user.sub);
   if (!member) return Response.json({ error: "Not a lab member" }, { status: 403 });
 
   // The form posts to its cycle's own URL, so a write always names its cycle.
@@ -325,24 +325,20 @@ export async function handleInternalCyclePortalAction(
       },
     });
 
-    await reconcileDomainApplications({ applicationId: application.id, domainIds: selectedDomainIds });
+    await reconcileDomainApplications({
+      applicationId: application.id,
+      domainIds: selectedDomainIds,
+      by: { cycleId: active.id, actorId: auth.user.sub, request },
+    });
 
     if (intent === "submit") {
-      const alreadySubmitted = await prisma.applicationStatusUpdate.findFirst({
-        where: { applicationId: application.id, newStatus: "Submitted" },
+      await submitApplication({
+        applicationId: application.id,
+        cycleId: active.id,
+        userId: auth.user.sub,
+        domainIds: selectedDomainIds,
+        request,
       });
-      if (!alreadySubmitted) {
-        await prisma.applicationStatusUpdate.create({
-          data: { applicationId: application.id, newStatus: "Submitted", userId: auth.user.sub },
-        });
-        await logAuditEvent({
-          action: "application.submit",
-          userId: auth.user.sub,
-          targetId: application.id,
-          metadata: { cycleId: active.id, domainIds: selectedDomainIds },
-          request,
-        });
-      }
       return { submitted: true };
     }
 
@@ -354,18 +350,10 @@ export async function handleInternalCyclePortalAction(
       where: { userId: auth.user.sub, applicationCycleId: active.id },
     });
     if (!application) return Response.json({ error: "No application found" }, { status: 404 });
-    const alreadyWithdrawn = await prisma.applicationStatusUpdate.findFirst({
-      where: { applicationId: application.id, newStatus: "Withdrawn" },
-    });
-    if (alreadyWithdrawn) return { withdrawn: true };
-    await prisma.applicationStatusUpdate.create({
-      data: { applicationId: application.id, newStatus: "Withdrawn", userId: auth.user.sub },
-    });
-    await logAuditEvent({
-      action: "application.withdraw",
+    await withdrawApplication({
+      applicationId: application.id,
+      cycleId: active.id,
       userId: auth.user.sub,
-      targetId: application.id,
-      metadata: { cycleId: active.id },
       request,
     });
     return { withdrawn: true };

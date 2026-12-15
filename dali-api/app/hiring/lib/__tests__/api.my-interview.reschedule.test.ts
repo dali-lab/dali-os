@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -20,6 +26,7 @@ vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { assignInterviewers } from "~/hiring/lib/scheduling";
@@ -167,7 +174,10 @@ describe("POST /api/hiring/my-interview/reschedule", () => {
       expect.any(Date),
       mockTx,
       "online",
+      { userId: USER_ID, request: expect.any(Request) },
     );
+    expect(emit).toHaveBeenCalledWith(mockTx, expect.objectContaining({ type: "hiring.interview.cancelled", entityId: "int-design", data: expect.objectContaining({ by: "rescheduled" }) }));
+    expect(emit).toHaveBeenCalledWith(mockTx, expect.objectContaining({ type: "hiring.interview.rescheduled", entityId: "new-int", data: expect.objectContaining({ previousInterviewId: "int-design" }) }));
   });
 
   it("books interviewers from the interview's own domain, not the application's other domain rows", async () => {

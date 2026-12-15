@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>DALI OS → EMS Room Booking</title>
+    <style>
+      body {
+        margin: 0;
+        width: 280px;
+        padding: 14px 16px;
+        font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+        color: #13293a;
+      }
+      .brand { font-weight: 700; font-size: 16px; color: #0f6e7d; }
+      .brand span { color: #13293a; }
+      p { margin: 8px 0 12px; color: #4d5c69; }
+      label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #4d5c69; }
+      select {
+        height: 32px;
+        padding: 0 8px;
+        border: 1px solid #ccd7e2;
+        border-radius: 8px;
+        background: #f3f6f9;
+        font: inherit;
+        font-weight: 600;
+        color: #13293a;
+      }
+      .toggle { flex-direction: row; align-items: flex-start; gap: 8px; margin-top: 12px; font-weight: 500; color: #13293a; }
+      .toggle input { margin: 2px 0 0; accent-color: #0f6e7d; }
+      .toggle small { display: block; color: #78899a; font-size: 11px; }
+      .saved { margin-top: 8px; min-height: 16px; font-size: 12px; color: #0f7a4d; }
+    </style>
+  </head>
+  <body>
+    <div class="brand">dali<span>.</span>os <span style="font-weight: 500; color: #78899a">Room booking</span></div>
+    <p>Open <strong>Create A Reservation</strong> in EMS and click <strong>Book rooms from DALI OS</strong>.</p>
+    <label>
+      DALI OS server
+      <select id="server"></select>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="dryRun" />
+      <span>Dry run<small>Builds the reservation and shows it without sending it to EMS.</small></span>
+    </label>
+    <div class="saved" id="saved" role="status"></div>
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

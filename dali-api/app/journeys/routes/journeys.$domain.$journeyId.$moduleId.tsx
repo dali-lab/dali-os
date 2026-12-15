@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, redirect, useFetcher, useNavigate, useSearchParams } from "react-router";
-import { CheckCircle2, FlaskConical, Lock } from "lucide-react";
+import { CheckCircle2, Lock } from "lucide-react";
 import type { Route } from "./+types/journeys.$domain.$journeyId.$moduleId";
-import { buttonClasses } from "~/components/ui/Button";
 import { useToast } from "~/components/ui/toast";
 import { CompletionDialog } from "~/journeys/components/CompletionDialog";
 import { LessonView } from "~/journeys/components/LessonView";
@@ -207,12 +206,6 @@ export default function ModuleDetail({ loaderData }: Route.ComponentProps) {
             <StatusChip status={status} />
           </div>
         </div>
-        {hasLab(mod) && status !== "locked" && (
-          <button type="button" onClick={() => setView("lab")} className={buttonClasses("secondary", "md")}>
-            <FlaskConical className="h-4 w-4" aria-hidden />
-            Open lab
-          </button>
-        )}
       </header>
 
       {status === "locked" ? (

@@ -108,6 +108,7 @@ export function GraphCanvas({
   children,
   onPaneClick,
   refitOnChange = true,
+  refitOnResize = false,
   className,
   label,
   viewRef,
@@ -119,6 +120,8 @@ export function GraphCanvas({
   onPaneClick?: () => void;
   /** Refit when the set of nodes changes, not only on first layout. */
   refitOnChange?: boolean;
+  /** Refit whenever the container resizes, resetting any pan/zoom. */
+  refitOnResize?: boolean;
   className?: string;
   label: string;
   /** Filled with the live view, for pointer handlers owned by the caller. */
@@ -157,14 +160,17 @@ export function GraphCanvas({
     const el = containerRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      if (fittedKey.current === null && el.clientWidth) {
+      if (!el.clientWidth) return;
+      if (fittedKey.current === null) {
         fittedKey.current = boxesKey(boxesRef.current);
+        fit();
+      } else if (refitOnResize) {
         fit();
       }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit]);
+  }, [fit, refitOnResize]);
 
   const viewportPoint = useCallback((clientX: number, clientY: number): Point => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -278,7 +284,7 @@ export function GraphCanvas({
 
       <div
         data-graph-controls
-        className="absolute bottom-4 left-4 flex flex-col overflow-hidden rounded-os-item border border-os-container bg-os-card"
+        className="absolute bottom-4 left-4 flex flex-col overflow-hidden os-glass rounded-os-item"
       >
         <IconButton label="Zoom in" icon={Plus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(BUTTON_ZOOM)} />
         <IconButton label="Zoom out" icon={Minus} tooltipSide="top" className="rounded-none p-2" onClick={() => zoomBy(1 / BUTTON_ZOOM)} />

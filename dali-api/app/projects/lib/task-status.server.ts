@@ -1,8 +1,20 @@
 import { prisma } from "~/lib/db.server";
+import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { TaskStatus } from "./task-board";
 import { closeIssueForTask, syncIssueForTask } from "./github-task-sync";
+import { boardPolicy, rejectedStatusMessage } from "./board-policy";
+import { applyTaskAssignees } from "./task-assignees.server";
 import { nextColumnPosition } from "./task-position.server";
 import { notifyTaskStatusChanged } from "./task-notifications.server";
+import {
+  loadBoardSprintContext,
+  resolveTaskDeadline,
+  resolveSprintStart,
+} from "./task-sprint.server";
+
+type PlanData = { sprintStartsOn?: Date | null; dueAt?: Date | null; dueAtDefault?: boolean };
+
+const PLANNED_STATUSES: TaskStatus[] = ["Todo", "InProgress", "InReview"];
 
 export class TaskMoveError extends Error {
   constructor(
@@ -16,10 +28,12 @@ export class TaskMoveError extends Error {
 
 export type MoveTaskArgs = {
   taskId: string;
-  actorId: string;
+  actorId: string | null;
   status: TaskStatus;
   orderedIds?: string[];
   position?: number;
+  request?: Request;
+  quiet?: boolean;
 };
 
 export type MoveTaskResult = {
@@ -28,18 +42,31 @@ export type MoveTaskResult = {
   previousStatus: TaskStatus;
   newStatus: TaskStatus;
   position: number;
+  autoAssignedUserId: string | null;
 };
 
-export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
+export async function moveTask(args: MoveTaskArgs, tx?: EventTx): Promise<MoveTaskResult> {
   const { taskId, actorId, status, orderedIds } = args;
   const task = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, githubIssueNumber: true, projectId: true, status: true },
+    select: {
+      id: true,
+      githubIssueNumber: true,
+      projectId: true,
+      status: true,
+      sprintStartsOn: true,
+      dueAt: true,
+      dueAtDefault: true,
+      offeringId: true,
+      project: { select: { kind: true } },
+      assignees: { select: { userId: true }, take: 1 },
+    },
   });
   if (!task) throw new TaskMoveError("Task not found", 404);
+  const rejected = rejectedStatusMessage(task.project.kind, status);
+  if (rejected) throw new TaskMoveError(rejected, 400);
   const changed = status !== task.status;
 
-  let position: number;
   if (orderedIds !== undefined) {
     if (!orderedIds.includes(taskId)) {
       throw new TaskMoveError("orderedIds must include the moved task", 400);
@@ -51,45 +78,124 @@ export async function moveTask(args: MoveTaskArgs): Promise<MoveTaskResult> {
     if (listed.length !== orderedIds.length || listed.some((t) => t.projectId !== task.projectId)) {
       throw new TaskMoveError("orderedIds must be tasks of this project", 400);
     }
-    const draggedData = changed ? { status, activityAt: new Date() } : {};
-    await prisma.$transaction(
-      orderedIds.map((id, index) =>
-        prisma.task.update({
+  }
+  const position =
+    orderedIds !== undefined
+      ? orderedIds.indexOf(taskId)
+      : (args.position ?? (await nextColumnPosition(task.projectId, status)));
+  const planned = changed ? await planPlanningSideEffects(task, task.project.kind, status, actorId !== null) : null;
+
+  await withEventsTx(tx, async (db) => {
+    if (orderedIds !== undefined) {
+      const draggedData = changed ? { status, activityAt: new Date() } : {};
+      for (const [index, id] of orderedIds.entries()) {
+        await db.task.update({
           where: { id },
           data: id === taskId ? { ...draggedData, position: index } : { position: index },
-        }),
-      ),
-    );
-    position = orderedIds.indexOf(taskId);
-  } else {
-    position = args.position ?? (await nextColumnPosition(task.projectId, status));
-    await prisma.task.update({
-      where: { id: taskId },
-      data: { status, position, ...(changed ? { activityAt: new Date() } : {}) },
-    });
-  }
-
-  if (changed) {
-    void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
-      console.error(`task ${taskId}: status notify failed`, err),
-    );
-  }
-
-  if (task.githubIssueNumber !== null) {
-    if (status === "Done") {
-      void closeIssueForTask(taskId, "completed").catch((err) =>
-        console.error(`task ${taskId}: github close failed`, err),
-      );
-    } else if (status === "Cancelled") {
-      void closeIssueForTask(taskId, "not_planned").catch((err) =>
-        console.error(`task ${taskId}: github close failed`, err),
-      );
+        });
+      }
     } else {
-      void syncIssueForTask(taskId).catch((err) =>
-        console.error(`task ${taskId}: github sync failed`, err),
+      await db.task.update({
+        where: { id: taskId },
+        data: { status, position, ...(changed ? { activityAt: new Date() } : {}) },
+      });
+    }
+    if (!planned) return;
+    if (Object.keys(planned.data).length > 0) await db.task.update({ where: { id: taskId }, data: planned.data });
+    const actor = actorId === null ? SYSTEM : memberActor(actorId);
+    const assignActorId = planned.assignActor ? actorId : null;
+    if (assignActorId !== null) {
+      await applyTaskAssignees(db, {
+        taskId,
+        projectId: task.projectId,
+        actor,
+        request: args.request,
+        add: [assignActorId],
+        prior: [],
+      });
+    }
+    await emit(db, {
+      type: "task.status.changed",
+      entityId: taskId,
+      actor,
+      data: { from: task.status, to: status, projectId: task.projectId },
+      request: args.request,
+    });
+  });
+
+  afterCommit(() => {
+    if (args.quiet) return;
+    if (changed) {
+      void notifyTaskStatusChanged(taskId, actorId, status).catch((err) =>
+        console.error(`task ${taskId}: status notify failed`, err),
       );
     }
-  }
+    syncLinkedIssue(taskId, task.githubIssueNumber, status);
+  });
 
-  return { taskId, projectId: task.projectId, previousStatus: task.status as TaskStatus, newStatus: status, position };
+  return {
+    taskId,
+    projectId: task.projectId,
+    previousStatus: task.status as TaskStatus,
+    newStatus: status,
+    position,
+    autoAssignedUserId: planned?.assignActor ? actorId : null,
+  };
+}
+
+function syncLinkedIssue(taskId: string, issueNumber: number | null, status: TaskStatus): void {
+  if (issueNumber === null) return;
+  const closing = status === "Done" || status === "Cancelled";
+  const work = closing
+    ? closeIssueForTask(taskId, status === "Done" ? "completed" : "not_planned")
+    : syncIssueForTask(taskId);
+  void work.catch((err) => console.error(`task ${taskId}: github ${closing ? "close" : "sync"} failed`, err));
+}
+
+async function planPlanningSideEffects(
+  task: {
+    id: string;
+    projectId: string;
+    status: string;
+    sprintStartsOn: Date | null;
+    dueAt: Date | null;
+    dueAtDefault: boolean;
+    offeringId?: string | null;
+    assignees: { userId: string }[];
+  },
+  boardKind: string,
+  status: TaskStatus,
+  canAssign: boolean,
+): Promise<{ data: PlanData; assignActor: boolean }> {
+  const policy = boardPolicy(boardKind);
+  const data: PlanData = {};
+
+  if (status === "Backlog") {
+    if (task.sprintStartsOn) data.sprintStartsOn = null;
+    if (task.dueAtDefault) {
+      data.dueAt = null;
+      data.dueAtDefault = false;
+    }
+  } else if (PLANNED_STATUSES.includes(status) && (task.sprintStartsOn === null || !task.dueAt)) {
+    const ctx = await loadBoardSprintContext(task.projectId);
+    if (ctx) {
+      const start =
+        task.sprintStartsOn?.getTime() ?? resolveSprintStart(ctx, { status, dueAt: task.dueAt });
+      if (task.sprintStartsOn === null && start !== null) data.sprintStartsOn = new Date(start);
+      if (!task.dueAt && policy.deadlineRequired) {
+        const deadline = await resolveTaskDeadline(ctx, {
+          status,
+          dueAt: null,
+          sprintStart: start,
+          fill: true,
+          offeringId: task.offeringId,
+        });
+        if (deadline.dueAt) {
+          data.dueAt = deadline.dueAt;
+          data.dueAtDefault = true;
+        }
+      }
+    }
+  }
+  return { data, assignActor: canAssign && status === "InProgress" && task.assignees.length === 0 };
 }

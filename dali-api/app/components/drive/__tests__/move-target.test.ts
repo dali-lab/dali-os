@@ -46,9 +46,9 @@ describe("resolveMoveTarget", () => {
     });
   });
 
-  it("files a process root's top level under its root folder", () => {
+  it("files Core's top level under its root folder in the Core workspace", () => {
     expect(resolveMoveTarget({ driveId: "core", folderId: null }, rows)).toMatchObject({
-      workspaceType: "Lab",
+      workspaceType: "Core",
       workspaceId: null,
       parentPageId: "core-root",
       label: "Core",

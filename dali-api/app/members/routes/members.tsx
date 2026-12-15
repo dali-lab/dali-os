@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Form,
   redirect,
@@ -10,9 +10,10 @@ import type { ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/members";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
+import { canGrantRoles as viewerCanGrantRoles } from "~/admin/lib/role-grants.server";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { prisma } from "~/lib/db.server";
 import {
@@ -35,6 +36,7 @@ import {
   MapPin,
   Plus,
 } from "lucide-react";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import {
@@ -49,6 +51,9 @@ import {
   type MemberRow,
   type MemberStatus,
 } from "~/members/components/MembersTable";
+import { MembersBulkBar } from "~/members/components/MembersBulkBar";
+import { rangeIds, selectedRows } from "~/members/lib/bulk-export";
+import { TextInput } from "~/components/ui/TextInput";
 export const meta: Route.MetaFunction = () => [{ title: "Directory · People · DALI OS" }];
 
 
@@ -78,7 +83,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
 
   const url = new URL(request.url);
@@ -96,7 +101,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // domain/project lookups only need the parsed url params and canEdit only
   // needs the viewer id — so they run as one wave instead of a chain of
   // sequential round-trips.
-  const [linkedDomain, linkedProject, canEdit] = await Promise.all([
+  const [linkedDomain, linkedProject, canEdit, canGrantRoles, groupRows] = await Promise.all([
     domainParam
       ? prisma.domain.findUnique({ where: { id: domainParam }, select: { displayName: true } })
       : null,
@@ -104,7 +109,20 @@ export async function loader({ request }: Route.LoaderArgs) {
       ? prisma.project.findUnique({ where: { id: projectParam }, select: { name: true } })
       : null,
     isCore(auth.user.sub, request),
+    viewerCanGrantRoles(auth.user.sub),
+    prisma.groupDefinition.findMany({
+      where: { type: "Static", systemKey: null, archivedAt: null },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, staticMemberIds: true },
+    }),
   ]);
+  const domainRows = canEdit
+    ? await prisma.domain.findMany({
+        where: { id: { not: LEGACY_DOMAIN_ID } },
+        orderBy: { displayName: "asc" },
+        select: { id: true, displayName: true },
+      })
+    : [];
 
   const classParam = Number(url.searchParams.get("class"));
   const initialFilters: ColumnFilter[] = [
@@ -150,7 +168,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       daliMember: { select: { onboardedAt: true } },
       adminMembership: { select: { isStaff: true } },
       coreAssignments: { select: { leadTitle: true } },
-      major: true,
+      majors: true,
       hometown: true,
       currentLocation: true,
       // Every term's assignments: the Project filter matches anyone who was
@@ -199,7 +217,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         project: [...new Set(u.projectAssignments.map((a) => a.project.name))],
         classYear: u.classYear?.toString() ?? "",
         role: [...coreTitles, ...(isStaff ? ["Staff"] : [])],
-        major: u.major ?? "",
+        major: u.majors,
         basedIn: u.currentLocation ?? "",
         company: [...new Set(u.workExperiences.map((w) => w.company))],
         hometown: u.hometown ?? "",
@@ -211,14 +229,19 @@ export async function loader({ request }: Route.LoaderArgs) {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
+    groups: groupRows
+      .filter((g) => canEdit || g.staticMemberIds.includes(auth.user.sub))
+      .map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length })),
+    domains: domainRows.map((d) => ({ id: d.id, name: d.displayName })),
   };
 }
 
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await isCore(auth.user.sub))) {
     return { error: "You don't have permission to add members." };
@@ -237,6 +260,7 @@ export async function action({ request }: Route.ActionArgs) {
         ...Object.fromEntries(PROFILE_TEXT_FIELDS.map((f) => [f, text(f)])),
       },
       auth.user.sub,
+      { request },
     );
     return redirect(`/members/${id}`);
   } catch (err) {
@@ -250,11 +274,21 @@ export default function MembersList() {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
+    groups,
+    domains,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useSearchParamState("q", { debounceMs: 300 });
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const lastToggled = useRef<string | null>(null);
+  useEffect(() => {
+    setSelectedIds(new Set());
+    lastToggled.current = null;
+  }, [status]);
 
   const columnFilters = useColumnFilters(FILTER_COLUMNS, initialFilters, { inUrl: true });
 
@@ -270,32 +304,39 @@ export default function MembersList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, query, columnFilters.active]);
 
+  const selection = {
+    ids: selectedIds,
+    onToggle(id: string, shiftKey: boolean) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        const anchor = lastToggled.current;
+        if (shiftKey && anchor && anchor !== id) {
+          const turnOn = !prev.has(id);
+          for (const rid of rangeIds(filtered.map((r) => r.id), anchor, id)) {
+            if (turnOn) next.add(rid);
+            else next.delete(rid);
+          }
+        } else if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+      lastToggled.current = id;
+    },
+    onToggleAll(checked: boolean) {
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const r of filtered) {
+          if (checked) next.add(r.id);
+          else next.delete(r.id);
+        }
+        return next;
+      });
+    },
+  };
+
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1
-            className={cn(
-              "font-heading text-foreground",
-              "text-4xl font-medium",
-            )}
-          >
-            People
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          {canEdit && !creating && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              className="os-add-btn !font-medium"
-            >
-              <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-              New member
-            </button>
-          )}
-        </div>
-      </header>
+      <h1 className="sr-only">People</h1>
 
       {actionData?.error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
@@ -333,7 +374,7 @@ export default function MembersList() {
               placeholder="2026"
             />
             <CreateField name="pronouns" label="Pronouns" />
-            <CreateField name="major" label="Major" />
+            <CreateField name="major" label="Majors" placeholder="Separate with commas" />
             <CreateField name="hometown" label="Hometown" />
             <CreateField name="linkedinUrl" label="LinkedIn URL" />
             <CreateField name="personalSite" label="Personal site" />
@@ -379,23 +420,44 @@ export default function MembersList() {
             noun={status === "alumni" ? ["alum", "alumni"] : ["member", "members"]}
           />
         </div>
+        {canEdit && !creating && (
+          <button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="os-add-btn !font-medium"
+          >
+            <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
+            New member
+          </button>
+        )}
       </div>
 
       {filtered.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {status === "alumni"
-            ? rows.length === 0
-              ? "No alumni yet."
-              : "No alumni match."
-            : "No members match."}
-        </div>
+        status === "alumni" && rows.length === 0 ? (
+          <EmptyState art="grad-cap" title="No alumni yet">
+            Members who finish their time at DALI show up here.
+          </EmptyState>
+        ) : (
+          <EmptyState art="search" title={status === "alumni" ? "No alumni match" : "No members match"}>
+            {status === "alumni" ? "Alumni that match the search show up here." : "Members that match the search show up here."}
+          </EmptyState>
+        )
       ) : (
         <MembersTable
           rows={filtered}
           status={status}
           resetKey={JSON.stringify([status, query, columnFilters.active])}
+          selection={selection}
         />
       )}
+      <MembersBulkBar
+        selected={selectedRows(rows, selectedIds)}
+        canEdit={canEdit}
+        canGrantRoles={canGrantRoles}
+        groups={groups}
+        domains={domains}
+        onClear={() => setSelectedIds(new Set())}
+      />
     </div>
   );
 }
@@ -449,14 +511,7 @@ function CreateField({
         {label}
         {required && <span className="text-destructive"> *</span>}
       </span>
-      <input
-        name={name}
-        type={type}
-        required={required}
-        autoFocus={autoFocus}
-        placeholder={placeholder}
-        className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-      />
+      <TextInput name={name} type={type} required={required} autoFocus={autoFocus} placeholder={placeholder} />
     </label>
   );
 }

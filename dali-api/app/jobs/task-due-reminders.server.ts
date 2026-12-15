@@ -24,6 +24,8 @@ import {
   zonedDayEndUtc,
 } from "~/lib/timezone";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/lib/job-failures.server";
+import { taskHref } from "~/lib/task-href";
 import type { ReminderKind } from "~/generated/prisma/client";
 
 const HOUR_MS = 3_600_000;
@@ -63,11 +65,12 @@ function windowContains(kind: ReminderKind, now: Date, dueAt: Date): boolean {
 
 export function computeDueReminders(
   now: Date,
-  tasks: { id: string; dueAt: Date; assigneeIds: string[] }[],
+  tasks: { id: string; dueAt: Date; assigneeIds: string[]; dueAtDefault?: boolean }[],
 ): DueTuple[] {
   const tuples: DueTuple[] = [];
   for (const task of tasks) {
     for (const kind of ["DayBefore", "AtDeadline"] as const) {
+      if (kind === "AtDeadline" && task.dueAtDefault) continue;
       if (!windowContains(kind, now, task.dueAt)) continue;
       for (const userId of task.assigneeIds) {
         tuples.push({ taskId: task.id, userId, kind, dueAtSnapshot: task.dueAt });
@@ -89,8 +92,9 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
         lte: new Date(now.getTime() + 4 * HOUR_MS),
       },
       status: { in: [...OPEN_STATUSES] },
+      project: { kind: { not: "AlumniOutreach" } },
     },
-    select: { id: true, dueAt: true, assignees: { select: { userId: true } } },
+    select: { id: true, dueAt: true, dueAtDefault: true, assignees: { select: { userId: true } } },
   });
   const tuples = computeDueReminders(
     now,
@@ -98,6 +102,7 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
       id: t.id,
       dueAt: t.dueAt!,
       assigneeIds: t.assignees.map((a) => a.userId),
+      dueAtDefault: t.dueAtDefault,
     })),
   ).slice(0, CAP);
   if (tuples.length > 0) {
@@ -119,8 +124,10 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
         select: {
           title: true,
           dueAt: true,
+          dueAtDefault: true,
           status: true,
           projectId: true,
+          project: { select: { kind: true } },
           assignees: { select: { userId: true } },
         },
       },
@@ -136,11 +143,13 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
   });
   const tzByUser = new Map(tzRows.map((r) => [r.id, resolveUserTimeZone(r)]));
 
+  const failures = jobFailures("task-due-reminders");
   let sent = 0;
   for (const reminder of pending) {
     const task = reminder.task;
     const stillValid =
       task.dueAt !== null &&
+      !(reminder.kind === "AtDeadline" && task.dueAtDefault) &&
       task.dueAt.getTime() === reminder.dueAtSnapshot.getTime() &&
       (OPEN_STATUSES as readonly string[]).includes(task.status) &&
       task.assignees.some((a) => a.userId === reminder.userId) &&
@@ -159,16 +168,16 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
             ? {
                 copyKey: "task.due_tomorrow" as const,
                 vars: { itemTitle: task.title, when },
-                link: `/projects/${task.projectId}?tab=board&task=${reminder.taskId}`,
+                link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
                 dueAt: task.dueAt,
               }
             : {
                 copyKey: "task.due_now" as const,
                 vars: { itemTitle: task.title, when },
-                link: `/projects/${task.projectId}?tab=board&task=${reminder.taskId}`,
+                link: taskHref({ id: reminder.taskId, projectId: task.projectId, projectKind: task.project?.kind }),
                 dueAt: task.dueAt,
               },
-        recipients: [{ userId: reminder.userId }],
+        recipients: [{ userId: reminder.userId, dedupKey: `task-due:${reminder.id}` }],
       });
       await prisma.taskReminder.update({
         where: { id: reminder.id },
@@ -176,10 +185,9 @@ export async function runTaskDueReminders({ now }: JobContext): Promise<JobResul
       });
       sent += 1;
     } catch (err) {
-      // Leave sentAt null — the next tick retries while the window is open.
-      console.error(`[jobs] task reminder ${reminder.id} failed:`, err);
+      failures.record(`reminder ${reminder.id}`, err);
     }
   }
 
-  return { items: sent };
+  return { items: sent, ...failures.result() };
 }

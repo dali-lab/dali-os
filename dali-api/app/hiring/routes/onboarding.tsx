@@ -1,3 +1,5 @@
+import { memberActor } from "~/lib/events/emit.server";
+import { NoAcceptedApplicantsState } from "~/hiring/components/HiringEmptyStates";
 import {
   Link,
   redirect,
@@ -17,8 +19,9 @@ import { useDialog } from "~/components/ui/dialog";
 import { Avatar } from "~/components/ui/Avatar";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setFigmaInvited } from "~/members/lib/member-onboarding.server";
 import { effectiveStartTermId, eligibleStartTerms } from "~/hiring/lib/start-terms";
+import { setApplicationStartTerm } from "~/hiring/lib/start-terms.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import {
   sendOnboardingReminders,
@@ -115,7 +118,7 @@ async function loadOnboardingRows(args: {
   // cycle's own term), so it can no longer be derived from the cycle list.
   const [cycleRows, termRows] = await Promise.all([
     prisma.applicationCycle.findMany({
-      select: { id: true, name: true, termId: true },
+      select: { id: true, name: true, termId: true, startTermIds: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.term.findMany({ select: { id: true, code: true, sortKey: true } }),
@@ -193,10 +196,11 @@ async function loadOnboardingRows(args: {
     const key = `${u.id}:${domainKey}:${cycle.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    // Their own pick, else the term their cycle ran in — the assumption the
-    // board made before start terms existed, so pre-feature rows don't move.
     const cycleTermId = cycleById.get(cycle.id)?.termId ?? null;
-    const startTermId = effectiveStartTermId(app, { termId: cycleTermId });
+    const startTermId = effectiveStartTermId(app, {
+      termId: cycleTermId,
+      startTermIds: cycleById.get(cycle.id)?.startTermIds ?? [],
+    });
     rawRows.push({
       userId: u.id,
       name: [u.firstName, u.lastName].filter(Boolean).join(" ") || u.daliEmail || u.id,
@@ -353,77 +357,25 @@ export async function action({ request }: Route.ActionArgs) {
     const invited = form.get("invited") === "true";
     if (!userId) return Response.json({ error: "Missing userId" }, { status: 400 });
 
-    await prisma.user.update({
-      where: { id: userId },
-      data: { figmaInvitedAt: invited ? new Date() : null },
-    });
+    await setFigmaInvited({ userId, invited, actorId: auth.user.sub, request });
     return Response.json({ ok: true, figmaInvited: invited });
   }
 
-  // Move one hire's start term, or clear it back to the cycle's own. Keyed on
-  // (user, cycle) rather than an application id so the board never has to hand
-  // one to the client.
-  //
-  // Deliberately NOT restricted to the cycle's offered startTermIds: that set is
-  // what applicants were given to choose from, and a deferral is an operator
-  // decision taken afterward, often to a term the cycle never advertised. The
-  // floor still holds — a start can move later, never earlier than the hiring.
   if (intent === "setStartTerm") {
     const userId = String(form.get("userId") ?? "");
     const cycleId = String(form.get("cycleId") ?? "");
-    const termId = String(form.get("termId") ?? "");
     if (!userId || !cycleId) {
       return Response.json({ error: "Missing userId or cycleId" }, { status: 400 });
     }
-
-    const application = await prisma.application.findUnique({
-      where: { userId_applicationCycleId: { userId, applicationCycleId: cycleId } },
-      select: { id: true, applicationCycle: { select: { term: { select: { sortKey: true } } } } },
-    });
-    if (!application) {
-      return Response.json({ error: "No application for that cycle" }, { status: 404 });
-    }
-
-    if (termId === "") {
-      await prisma.application.update({
-        where: { id: application.id },
-        data: { startTermId: null },
-      });
-      await logAuditEvent({
-        action: "application.start-term",
-        userId: auth.user.sub,
-        targetId: application.id,
-        metadata: { cycleId, applicantUserId: userId, startTermId: null },
-        request,
-      });
-      return Response.json({ ok: true, startTermId: null });
-    }
-
-    const term = await prisma.term.findUnique({
-      where: { id: termId },
-      select: { sortKey: true },
-    });
-    if (!term) return Response.json({ error: "Unknown term" }, { status: 400 });
-    const floor = application.applicationCycle.term?.sortKey ?? null;
-    if (floor != null && term.sortKey < floor) {
-      return Response.json(
-        { error: "A start term can't be before the term the cycle ran in." },
-        { status: 400 },
-      );
-    }
-
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { startTermId: termId },
-    });
-    await logAuditEvent({
-      action: "application.start-term",
-      userId: auth.user.sub,
-      targetId: application.id,
-      metadata: { cycleId, applicantUserId: userId, startTermId: termId },
+    const result = await setApplicationStartTerm({
+      userId,
+      cycleId,
+      termId: String(form.get("termId") ?? ""),
+      actorId: auth.user.sub,
       request,
     });
-    return Response.json({ ok: true, startTermId: termId });
+    if (!result.ok) return Response.json({ error: result.error }, { status: result.status });
+    return Response.json({ ok: true, startTermId: result.startTermId });
   }
 
   if (intent === "remind") {
@@ -464,25 +416,13 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-profile-form") {
     const formId = String(form.get("formId") ?? "");
     if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub);
+    const result = await setOnboardingFormBinding(formId, auth.user.sub, request);
     if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    await logAuditEvent({
-      action: "hiring.onboarding-form.set",
-      userId: auth.user.sub,
-      targetId: formId,
-      request,
-    });
     return Response.json({ ok: true });
   }
 
   if (intent === "clear-profile-form") {
-    await clearOnboardingFormBinding();
-    await logAuditEvent({
-      action: "hiring.onboarding-form.clear",
-      userId: auth.user.sub,
-      targetId: "onboarding-profile",
-      request,
-    });
+    await clearOnboardingFormBinding(auth.user.sub, request);
     return Response.json({ ok: true });
   }
 
@@ -491,6 +431,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (!binding) return Response.json({ error: "Choose a form first." }, { status: 400 });
     const result = await setFormPublished(binding.formId, form.get("published") === "1", {
       clearWindow: true,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
     return Response.json({ ok: true });
@@ -564,7 +506,7 @@ function StartTermCell({
           {
             value: "",
             label: row.startTermCode && row.cycleTermSortKey != null
-              ? `Cycle's term (${row.startTermCode})`
+              ? `Cycle default (${row.startTermCode})`
               : "Not set",
           },
           ...options.map((t) => ({ value: t.id, label: t.code })),
@@ -774,15 +716,12 @@ export default function HiringOnboarding() {
   };
 
   const cycleValue = selectedCycleId ?? "";
-  const { pageTitle, bodyText, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const remindCycle = cycleValue === "all" ? "all" : cycleValue;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className={pageTitle}>Onboarding</h1>
-        <p className={bodyText}>Accepted applicants and their onboarding progress.</p>
-      </div>
+      <h1 className="sr-only">Onboarding</h1>
 
       <div className={cn(panel, "p-4")}>
         <FormBindingRow
@@ -852,15 +791,7 @@ export default function HiringOnboarding() {
           No application cycles yet.
         </div>
       ) : rows.length === 0 ? (
-        <div className={cn(panel, "py-16 text-center text-base text-os-grey")}>
-          {selectedDomain
-            ? allCycles
-              ? "No accepted applicants in this domain across cycles."
-              : "No accepted applicants in this domain for the selected cycle."
-            : allCycles
-              ? "No accepted applicants across cycles yet."
-              : "No accepted applicants in this cycle yet."}
-        </div>
+        <NoAcceptedApplicantsState inDomain={Boolean(selectedDomain)} allCycles={Boolean(allCycles)} />
       ) : (
         <div className={cn(panel, "overflow-hidden")}>
           <div className="overflow-x-auto">

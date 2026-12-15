@@ -24,6 +24,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const result = await selfCheckInToSession({
     sessionId: params.sessionId!,
     userId: auth.user.sub,
+    request,
   });
   if ("error" in result) {
     return Response.json({ error: result.error }, { status: result.status });

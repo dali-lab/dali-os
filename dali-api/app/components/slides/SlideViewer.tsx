@@ -109,7 +109,7 @@ export function SlideViewer({
             </button>
           )}
         </div>
-        <p className="mt-2 text-xs text-os-muted">Use the ← and → keys to move between slides.</p>
+        <p className="mt-2 text-xs text-os-muted touch:hidden">Use the ← and → keys to move between slides.</p>
 
         {slide.notes?.trim() && (
           <section className="mt-10 max-w-3xl border-t border-os-container pt-6" aria-labelledby="slide-notes">

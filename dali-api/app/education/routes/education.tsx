@@ -1,5 +1,5 @@
 import { useLoaderData, Link } from "react-router";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { ChevronRight, CircleAlert, CircleCheck } from "lucide-react";
 import type { Route } from "./+types/education";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -7,6 +7,7 @@ import { redirectDartmouthToPortal } from "~/education/lib/access.server";
 import { listMyApplications } from "~/education/lib/offerings.server";
 import { getStudentDashboard } from "~/education/lib/lms.server";
 import { myCreditStanding } from "~/education/lib/ce-credits.server";
+import { ceStandingLine } from "~/education/lib/ce-status";
 import { StudentDashboard } from "~/education/components/StudentDashboard";
 import { buttonClasses } from "~/components/ui/Button";
 import { cn } from "~/lib/cn";
@@ -56,32 +57,28 @@ export default function EducationHub() {
           first section. */}
       <div className="flex flex-col gap-3">
         <header>
-          <h1 className="font-heading text-2xl font-bold text-foreground">
-            Education
-          </h1>
+          <h1 className="sr-only">Education</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Your courses, work, and applications.
           </p>
         </header>
 
         {ceStanding && (
-          // One quiet strip, not a card: the standing is a single fact, and a
-          // tile-and-heading block that size read as a second page header.
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3">
+          <Link
+            to="/education/ce-credit"
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-border bg-card px-4 py-3 hover:bg-os-container/40"
+          >
             {ceStanding.compliant ? (
               <CircleCheck className="h-4 w-4 shrink-0 text-os-green" />
             ) : (
               <CircleAlert className="h-4 w-4 shrink-0 text-os-amber" />
             )}
-            <span className="font-heading text-sm font-semibold text-foreground">
-              CE credit
-            </span>
+            <span className="font-heading text-sm font-semibold text-foreground">CE credit</span>
             <span className="text-sm text-muted-foreground">
-              {ceStanding.compliant
-                ? `${ceStanding.credits} credit${ceStanding.credits === 1 ? "" : "s"} earned for ${ceStanding.termCode}.`
-                : `You have ${ceStanding.credits} of 1 credit for ${ceStanding.termCode}. Attend a session to earn one.`}
+              {ceStandingLine(ceStanding.state, ceStanding.termCode)}
             </span>
-          </div>
+            <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-os-grey" />
+          </Link>
         )}
       </div>
 
@@ -124,7 +121,7 @@ export default function EducationHub() {
                 <div className="min-w-0">
                   <Link
                     to={`/education/${a.offeringId}`}
-                    className="truncate text-sm font-medium text-foreground hover:text-os-accent"
+                    className="truncate text-sm font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
                   >
                     {a.offeringTitle}
                   </Link>

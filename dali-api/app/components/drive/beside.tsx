@@ -16,13 +16,14 @@ import type { DriveItem } from "~/drive/lib/drive.server";
 import { Menu, Tooltip } from "~/components/ui/floating";
 import { sidePanelForUrl } from "~/lib/side-panel";
 import { isGroupScope } from "./item-icons";
+import { SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
 
-/** A drive as a drop target: dropping items on it re-scopes them. Shared by the columns, the list and the grid. */
+/** A drive as a drop target: dropping items on it re-scopes them, and on Favorites stars them. My Drive and Shared take no drops. Shared by the columns, the list and the grid. */
 export function useScopeDrop(scopeId: string, dragging: boolean) {
   return useDroppable({
     id: `scopedrop::${scopeId}`,
     data: { destScopeId: scopeId },
-    disabled: !dragging || isGroupScope(scopeId),
+    disabled: !dragging || isGroupScope(scopeId) || scopeId === "mine" || scopeId === SHARED_SPACE_KEY,
   });
 }
 
@@ -47,6 +48,9 @@ export function BesideMark({ item }: { item: DriveItem }) {
   return <span className="shrink-0 rounded-full bg-os-container px-2 py-0.5 text-xs font-medium text-os-accent">Open beside</span>;
 }
 
+export const ROW_ACTION_BUTTON =
+  "shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center touch:opacity-100";
+
 export function OpenBesideButton({ item }: { item: DriveItem }) {
   const { openBeside } = useBeside(item);
   if (!openBeside) return null;
@@ -61,7 +65,7 @@ export function OpenBesideButton({ item }: { item: DriveItem }) {
           openBeside();
         }}
         onPointerDown={(e) => e.stopPropagation()}
-        className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-muted/60 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+        className={`${ROW_ACTION_BUTTON} max-md:touch:hidden`}
       >
         <PanelRight className="h-4 w-4" />
       </button>

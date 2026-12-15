@@ -4,11 +4,11 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { authorizeCollabDoc, hydrateAuthors } from "~/lib/collabAuth.server";
 import { getCollabServer } from "~/collab/server";
-import { restoreVersion } from "~/collab/persistence";
+import { nameCollabVersion, restoreCollabVersion } from "~/collab/versions.server";
+import { memberActor } from "~/lib/events/emit.server";
 import { parseJson } from "~/lib/validate";
 import { stateToBlocks } from "~/collab/read";
 import { blocksToHtml } from "~/collab/blocknote-server";
-import { logAuditEvent } from "~/lib/audit";
 
 const RestoreSchema = z.object({
   intent: z.literal("restore"),
@@ -93,9 +93,12 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body.intent === "name") {
     // Empty string clears the label (unpin); non-empty string sets it.
     const label = body.label.trim() || null;
-    await prisma.collabDocumentVersion.update({
-      where: { id: params.id },
-      data: { label },
+    await nameCollabVersion({
+      versionId: version.id,
+      documentName: version.name,
+      label,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     return Response.json({ ok: true, label });
   }
@@ -106,12 +109,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Collab server not running" }, { status: 503 });
   }
 
-  await restoreVersion(server, version.name, version.id);
-  await logAuditEvent({
-    action: "collab.version.restore",
-    userId: auth.user.sub,
-    targetId: version.id,
-    metadata: { documentName: version.name },
+  await restoreCollabVersion({
+    server,
+    documentName: version.name,
+    versionId: version.id,
+    actorId: auth.user.sub,
     request,
   });
   return Response.json({ ok: true });

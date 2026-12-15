@@ -1,3 +1,4 @@
+import { InboxEmpty } from "~/email/components/EmailEmptyStates";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLoaderData, useNavigate, useNavigation, useSearchParams } from "react-router";
 import {
@@ -19,7 +20,6 @@ import {
 } from "lucide-react";
 import type { Route } from "./+types/email";
 import { loadEmailPage, submitEmailAction, type FeedCursor, type FeedThread } from "~/email/lib/email.server";
-import { useOsChrome } from "~/components/os-chrome";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { LoadMore } from "~/components/ui/Pager";
@@ -33,6 +33,7 @@ import { PersonalInboxConsent } from "~/email/components/PersonalInboxConsent";
 import { UnreadBadge } from "~/email/components/UnreadBadge";
 import { Composer } from "~/email/components/Composer";
 import { ThreadView } from "~/email/components/ThreadView";
+import { MobileMailboxPicker } from "~/email/components/MobileMailboxPicker";
 import { inboxDot, recipientDirectory, senderName, shortDate } from "~/email/lib/format";
 import { MAIL_FOLDERS, type MailFolderKey } from "~/email/lib/folders";
 import { mergeFeed, pushedOff, threadRef } from "~/email/lib/feed";
@@ -75,14 +76,19 @@ const CONNECT_ERRORS: Record<string, string> = {
 
 export default function EmailPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
-  const [params] = useSearchParams();
+    const [params] = useSearchParams();
   const navigate = useNavigate();
   const navigation = useNavigation();
   const toast = useToast();
   const [accountsOpen, setAccountsOpen] = useState(false);
   const [consentOpen, setConsentOpen] = useState(false);
-  const [composing, setComposing] = useState<string | null>(null);
+  // ?compose=<address> opens a new message to that address; ?from=<address>
+  // picks the sending inbox when the viewer has it. Both are deep-link entry
+  // points (e.g. "Write email" on an applicant page).
+  const [composing, setComposing] = useState<string | null>(
+    params.get("compose") != null ? "new" : null,
+  );
+  const composeTo = params.get("compose");
   const [search, setSearch] = useState(data.ask || data.query);
   const [searching, setSearching] = useState(false);
   const [railCollapsed, setRailCollapsed] = usePersistedState(RAIL_COLLAPSED_KEY, false, isBoolean, flagCodec);
@@ -196,6 +202,16 @@ export default function EmailPage() {
     }
   }, [params, navigate, toast]);
 
+  // One-shot params: once the composer is open they'd otherwise ride along on
+  // every later navigation and reopen it on refresh.
+  useEffect(() => {
+    if (params.get("compose") == null && params.get("from") == null) return;
+    const next = new URLSearchParams(params);
+    next.delete("compose");
+    next.delete("from");
+    navigate(`?${next.toString()}`, { replace: true });
+  }, [params, navigate]);
+
   const withParams = (changes: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
     for (const [k, v] of Object.entries(changes)) {
@@ -255,7 +271,7 @@ export default function EmailPage() {
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-4 md:p-6">
       <div className="flex items-center gap-3">
-        <h1 className={pageTitle}>Email</h1>
+        <h1 className="sr-only">Email</h1>
         <div className="ml-auto flex items-center gap-2">
           <IconButton label="Inboxes" icon={Settings2} onClick={() => setAccountsOpen(true)} />
           <Button size="sm" onClick={() => setComposing("new")} disabled={connected.length === 0}>
@@ -359,6 +375,24 @@ export default function EmailPage() {
             )}
             aria-label="Messages"
           >
+            <MobileMailboxPicker
+              inboxes={inboxes}
+              inbox={data.inbox}
+              folder={data.view === "drafts" ? "drafts" : data.folder}
+              draftCount={data.drafts.length}
+              onInbox={(id) =>
+                navigate(withParams(id ? { inbox: id, view: null, t: null, in: null } : { inbox: null, view: null, t: null }))
+              }
+              onFolder={(key) =>
+                navigate(
+                  withParams(
+                    key === "drafts"
+                      ? { view: "drafts", t: null }
+                      : { folder: key === "inbox" ? null : key, view: null, t: null },
+                  ),
+                )
+              }
+            />
             <form
               className="relative"
               onSubmit={(e) => {
@@ -454,9 +488,7 @@ export default function EmailPage() {
                   )}
                 </div>
               ) : threads.length === 0 ? (
-                <p className="p-6 text-center text-sm text-os-muted">
-                  {connected.length === 0 ? "Connect an inbox to see mail" : "Nothing here"}
-                </p>
+                <InboxEmpty hasInbox={connected.length > 0} />
               ) : (
                 <>
                   {threads.map((t) => {
@@ -520,9 +552,16 @@ export default function EmailPage() {
                 <Composer
                   key={composing}
                   accounts={inboxes}
-                  accountId={openDraft?.accountId ?? data.inbox ?? connected[0]?.id ?? ""}
+                  accountId={
+                    openDraft?.accountId ??
+                    connected.find((a) => a.address.toLowerCase() === params.get("from")?.toLowerCase())?.id ??
+                    data.inbox ??
+                    connected[0]?.id ??
+                    ""
+                  }
                   threadId={null}
                   draft={openDraft}
+                  replyTo={openDraft ? undefined : composeTo ?? undefined}
                   aiEnabled={data.aiEnabled}
                   directory={directory}
                   onDone={() => setComposing(null)}

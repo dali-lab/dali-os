@@ -77,7 +77,6 @@ function fullName(e: WaitlistEntry): string {
 
 export default function WaitlistsPage() {
   const { entries, continuedInterestEmail } = useLoaderData<typeof loader>();
-  const { pageTitle, bodyText } = useOsChrome();
   const [cycleFilter, setCycleFilter] = useState<string>("all");
   const [removingAll, setRemovingAll] = useState(false);
 
@@ -119,8 +118,8 @@ export default function WaitlistsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <div className="flex items-end justify-between gap-4">
-          <h1 className={pageTitle}>Waitlists</h1>
+        <div className="flex items-end justify-end gap-4">
+          <h1 className="sr-only">Waitlists</h1>
           <div className="flex items-center gap-4">
             <span className="text-base text-os-grey tabular-nums">
               {entries.length} waitlisted
@@ -132,10 +131,6 @@ export default function WaitlistsPage() {
             )}
           </div>
         </div>
-        <p className={cn(bodyText, "max-w-2xl")}>
-          Everyone waitlisted, in one order per domain across cycles. Drag to
-          reorder.
-        </p>
       </div>
 
       {cycleOptions.length > 1 && (

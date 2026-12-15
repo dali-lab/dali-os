@@ -24,6 +24,7 @@ import { ChevronUp, ChevronDown, X, ChevronsUpDown } from "lucide-react";
 import type { BlockNoteEditor } from "@blocknote/core";
 import { findReplaceKey, type FindPluginState, type FindPluginUpdate } from "./FindReplacePlugin";
 import { Tooltip } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 
 interface FindReplaceBarProps {
   editor: BlockNoteEditor<any, any, any>;
@@ -231,9 +232,8 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
           </button>
         </Tooltip>
 
-        <input
+        <TextInput
           ref={queryRef}
-          type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={onQueryKeyDown}
@@ -287,8 +287,7 @@ export function FindReplaceBar({ editor, canEdit, onClose, initialQuery = "" }: 
       {/* Row 2: replace — only when expanded AND canEdit */}
       {replaceExpanded && canEdit && (
         <div className="dali-find-bar__row dali-find-bar__row--replace">
-          <input
-            type="text"
+          <TextInput
             value={replacement}
             onChange={(e) => setReplacement(e.target.value)}
             onKeyDown={onReplaceKeyDown}

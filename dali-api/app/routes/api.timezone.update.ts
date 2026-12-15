@@ -1,5 +1,5 @@
 import type { Route } from "./+types/api.timezone.update";
-import { prisma } from "~/lib/db.server";
+import { updateProfileFields } from "~/members/lib/profile-update.server";
 import { requireAuth, unauthorized } from "~/lib/auth";
 import { z } from "zod";
 import { isValidTimezone } from "~/lib/timezone";
@@ -41,9 +41,6 @@ export async function action({ request }: Route.ActionArgs) {
     );
   }
 
-  await prisma.user.update({
-    where: { id: auth.user.sub },
-    data: { timeZone },
-  });
+  await updateProfileFields(auth.user.sub, { timeZone }, { allowNetId: false, request });
   return Response.json({ ok: true });
 }

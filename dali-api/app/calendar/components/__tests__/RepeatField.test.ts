@@ -3,6 +3,7 @@ import rrulePkg from "rrule";
 import {
   MAX_REPEAT_COUNT,
   NO_REPEAT,
+  endAfterFreqChange,
   repeatSpecToRRule,
   weekdayOf,
   type RepeatSpec,
@@ -155,5 +156,64 @@ describe("weekdayOf", () => {
   it("returns null for anything unparseable", () => {
     expect(weekdayOf("")).toBeNull();
     expect(weekdayOf(undefined)).toBeNull();
+  });
+});
+
+describe("End of term", () => {
+  const terms = [
+    { code: "26F", startDate: "2026-09-23", endDate: "2026-11-25" },
+    { code: "27W", startDate: "2027-01-04", endDate: "2027-03-10" },
+  ];
+  const termEnd = { type: "term" as const, code: "26F", date: "2026-11-25" };
+
+  it("builds the same UNTIL as On a date", () => {
+    const viaTerm = repeatSpecToRRule(spec({ freq: "weekly", end: termEnd }));
+    const viaDate = repeatSpecToRRule(spec({ freq: "weekly", end: { type: "on", date: "2026-11-25" } }));
+    expect(viaTerm).toBe(viaDate);
+    expect(viaTerm).toMatch(/^FREQ=WEEKLY;UNTIL=\d{8}T\d{6}Z$/);
+  });
+
+  it("stops the series on the term's last day when read back", () => {
+    const rule = repeatSpecToRRule(spec({ freq: "weekly", byDay: [4], end: termEnd }))!;
+    const all = occurrences(rule, new Date("2026-09-24T15:00:00Z"));
+    expect(all.at(-1)!.toISOString().slice(0, 10)).toBe("2026-11-19");
+  });
+
+  it.each(["daily", "weekly", "monthly"] as const)("is the default when switching from Does not repeat to %s", (freq) => {
+    expect(endAfterFreqChange(NO_REPEAT, freq, terms, "2026-10-01")).toEqual(termEnd);
+  });
+
+  it("does not default for Yearly", () => {
+    expect(endAfterFreqChange(NO_REPEAT, "yearly", terms, "2026-10-01")).toEqual({ type: "never" });
+  });
+
+  it("uses the next term when the start falls in a break", () => {
+    expect(endAfterFreqChange(NO_REPEAT, "weekly", terms, "2026-12-03")).toEqual({
+      type: "term",
+      code: "27W",
+      date: "2027-03-10",
+    });
+  });
+
+  it("falls back to Never when no term covers or follows the start", () => {
+    expect(endAfterFreqChange(NO_REPEAT, "weekly", terms, "2027-06-01")).toEqual({ type: "never" });
+    expect(endAfterFreqChange(NO_REPEAT, "weekly", undefined, "2026-10-01")).toEqual({ type: "never" });
+    expect(endAfterFreqChange(NO_REPEAT, "weekly", terms, undefined)).toEqual({ type: "never" });
+  });
+
+  it("leaves an existing series' end alone when its frequency changes", () => {
+    const on = { type: "on" as const, date: "2026-12-20" };
+    expect(endAfterFreqChange(spec({ freq: "weekly", end: on }), "daily", terms, "2026-10-01")).toEqual(on);
+    expect(endAfterFreqChange(spec({ freq: "weekly", end: { type: "after", count: 5 } }), "monthly", terms, "2026-10-01")).toEqual({
+      type: "after",
+      count: 5,
+    });
+    expect(endAfterFreqChange(spec({ freq: "weekly" }), "daily", terms, "2026-10-01")).toEqual({ type: "never" });
+  });
+
+  it("drops the term end when switching to Yearly", () => {
+    expect(endAfterFreqChange(spec({ freq: "weekly", end: termEnd }), "yearly", terms, "2026-10-01")).toEqual({
+      type: "never",
+    });
   });
 });

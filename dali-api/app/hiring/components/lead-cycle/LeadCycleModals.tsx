@@ -45,21 +45,31 @@ export function PreviewLintWarning({ unknown, unfilled }: { unknown: string[]; u
   );
 }
 
-export function DecisionEmailPreviewModal({ decision, email, slot, dates, onClose }: {
-  decision: PendingDecision;
+export type EmailPreviewRecipient = { firstName: string; lastName: string; to: string | null; domain: string };
+
+export function decisionPreviewRecipient(decision: PendingDecision): EmailPreviewRecipient {
+  const user = decision.domainApplication.application.user
+  return {
+    firstName: user.firstName ?? '',
+    lastName: user.lastName ?? '',
+    to: user.dartmouthEmail ?? (user.netId ? `${user.netId}@dartmouth.edu` : null),
+    domain: decision.domainApplication.domain?.name ?? '',
+  }
+}
+
+export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates, onClose }: {
+  recipient: EmailPreviewRecipient;
+  type: PendingDecision["type"];
   /** The decision's shared email, or null when none is written. */
   email: { subject: string; body: string } | null;
   slot: TemplateSlot;
   dates: DecisionEmailDates;
   onClose: () => void;
 }) {
-  const firstName = decision.domainApplication.application.user.firstName ?? ''
-  const domain =
-    decision.domainApplication.domain?.name ??
-    ''
+  const { firstName, domain } = recipient
   const tmpl = email
   const rendered = tmpl
-    ? renderEmail(tmpl, { firstName, domain, ...decisionEmailVars(decision.type, dates) })
+    ? renderEmail(tmpl, { firstName, domain, ...decisionEmailVars(type, dates) })
     : null
   const lint = tmpl
     ? (() => {
@@ -85,11 +95,11 @@ export function DecisionEmailPreviewModal({ decision, email, slot, dates, onClos
           title="Email preview"
           subtitle={
             <>
-              {decision.domainApplication.application.user.firstName} {decision.domainApplication.application.user.lastName}
+              {recipient.firstName} {recipient.lastName}
               {' · '}
               {domain}
               {' · '}
-              <span className="font-medium">{decision.type}</span>
+              <span className="font-medium">{type}</span>
             </>
           }
           onClose={onClose}
@@ -109,10 +119,7 @@ export function DecisionEmailPreviewModal({ decision, email, slot, dates, onClos
               <div>
                 <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">To</h3>
                 <p className="mt-1 text-sm text-foreground">
-                  {decision.domainApplication.application.user.dartmouthEmail
-                    ?? (decision.domainApplication.application.user.netId
-                      ? `${decision.domainApplication.application.user.netId}@dartmouth.edu`
-                      : '(no address on file)')}
+                  {recipient.to ?? '(no address on file)'}
                 </p>
               </div>
               <div>
@@ -129,7 +136,7 @@ export function DecisionEmailPreviewModal({ decision, email, slot, dates, onClos
             </>
           ) : (
             <div className="rounded-lg bg-[var(--os-role-orange-fill)] border border-[var(--os-role-orange-ink)]/30 p-4 text-sm text-[var(--os-role-orange-ink)]">
-              <p className="font-medium">No email is written for {decision.type}.</p>
+              <p className="font-medium">No email is written for {type}.</p>
               <p className="mt-1">Releasing it sends nothing. Write one on Setup under Decision emails.</p>
             </div>
           )}

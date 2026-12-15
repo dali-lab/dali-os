@@ -4,6 +4,7 @@ summary: Look up partner organizations and the people at them, record finance an
 audience: [core, admin]
 paths: [/core/partners/directory, /core/partners/orgs/:orgId, /core/partners/contacts/:contactId]
 keywords: [partner, organization, org, contact, directory, invoice, invite, merge, individual, chart string, funded projects, relationship status]
+questions: ["How do I find a partner organization?","How do I record an invoice for a partner?","How do I merge two partner organizations?"]
 ---
 
 The directory is the address book for partners. It holds organizations, individual partners and the people who work at them, whether or not they have applied. Only Core can see it. Applications live on the [Partners board](/help/articles/partners).

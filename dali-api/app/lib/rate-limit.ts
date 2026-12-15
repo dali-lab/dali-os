@@ -71,6 +71,13 @@ export function checkRateLimit(
   return null;
 }
 
+/** Whether the key is already at its limit, without counting this call. */
+export function isRateLimited(key: string, { max, windowMs }: { max: number; windowMs: number }): boolean {
+  const now = Date.now();
+  const recent = (hits.get(key)?.timestamps ?? []).filter((t) => t > now - windowMs);
+  return recent.length >= max;
+}
+
 /** Reset all state — for testing only. */
 export function _resetForTests() {
   hits.clear();

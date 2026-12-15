@@ -2,7 +2,8 @@
 // Reuses admin.outbound-messages.tsx loader query. mcp:admin, Core leads only.
 
 import { prisma } from "~/lib/db.server";
-import { isCore } from "~/lib/roles";
+import { isAdmin, isCore } from "~/lib/roles";
+import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
 import { AdminForbiddenError as McpForbiddenError } from "./errors";
 import type { McpCtx } from "../../registry";
 import { keysetPage, keysetWindow, pageProps, type PageArgs } from "../../pagination";
@@ -14,7 +15,7 @@ export const LIST_OUTBOUND_MESSAGES_TOOL = {
   description:
     "List outbound messages from the transactional outbox, newest first. " +
     "Pass page.nextCursor as cursor to read the next page until page.hasMore is false. " +
-    "Optionally filter by status or search recipient/subject/event. Core leads only.",
+    "Optionally filter by status or search recipient/subject/event. Subjects of sign-in and code emails are null unless you are an Admin. Core leads only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -42,6 +43,7 @@ export async function runListOutboundMessages(ctx: McpCtx, args: Args) {
     throw new McpForbiddenError("Only Core leads can view outbound messages.");
   }
 
+  const admin = await isAdmin(ctx.user.id);
   const { status, q } = args;
   const qTrim = q?.trim() ?? "";
 
@@ -53,16 +55,7 @@ export async function runListOutboundMessages(ctx: McpCtx, args: Args) {
       AND: [
         {
           ...(status ? { status } : {}),
-          ...(qTrim
-            ? {
-                OR: [
-                  { target: { contains: qTrim, mode: "insensitive" } },
-                  { recipientUserId: { contains: qTrim, mode: "insensitive" } },
-                  { eventType: { contains: qTrim, mode: "insensitive" } },
-                  { subject: { contains: qTrim, mode: "insensitive" } },
-                ],
-              }
-            : {}),
+          ...outboxSearchWhere(qTrim, admin),
         },
         window.where,
       ],
@@ -93,7 +86,7 @@ export async function runListOutboundMessages(ctx: McpCtx, args: Args) {
       status: r.status,
       target: r.target,
       recipientUserId: r.recipientUserId,
-      subject: r.subject,
+      subject: subjectForViewer(r, admin),
       eventType: r.eventType,
       attempts: r.attempts,
       lastError: r.lastError,

@@ -8,7 +8,7 @@
 // imported into it (migration chart_string_legacy_backfill) and then dropped.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import {
   DALI_PROJECTS_GL,
   parseChartString,
@@ -49,6 +49,7 @@ export type RecordChartStringInput = {
   supersedeReason?: string | null;
   note?: string | null;
   createdById: string;
+  request?: Request;
 };
 
 export type RecordChartStringResult = {
@@ -81,7 +82,7 @@ export async function recordProjectChartString(
   // unique index permits one current row per (project, term), so the old row
   // must stop being current before the new one exists. Pointing the new row
   // back at the old one means no existing row's history is rewritten.
-  const created = await prisma.$transaction(async (tx) => {
+  const created = await withEvents(async (tx) => {
     const previous = await tx.projectChartString.findFirst({
       where: { projectId: input.projectId, termId: input.termId, isCurrent: true },
       select: { id: true },
@@ -120,21 +121,25 @@ export async function recordProjectChartString(
       select: { id: true, supersedesId: true },
     });
 
-    return row;
-  });
+    await emit(tx, {
+      type: "project.chart_string.set",
+      entityId: input.projectId,
+      actor: memberActor(input.createdById),
+      data: {
+        termId: input.termId,
+        type: parsed.type as string,
+        fundingType: input.fundingType ?? null,
+        superseded: previous !== null,
+      },
+      auditMetadata: {
+        chartString: parsed.normalized,
+        supersededId: row.supersedesId,
+        warnings: parsed.warnings.map((w) => w.code),
+      },
+      request: input.request,
+    });
 
-  await logAuditEvent({
-    action: "project.chart-string.set",
-    userId: input.createdById,
-    targetId: input.projectId,
-    metadata: {
-      termId: input.termId,
-      chartString: parsed.normalized,
-      type: parsed.type,
-      fundingType: input.fundingType ?? null,
-      supersededId: created.supersedesId,
-      warnings: parsed.warnings.map((w) => w.code),
-    },
+    return row;
   });
 
   return {

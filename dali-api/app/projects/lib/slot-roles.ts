@@ -618,9 +618,32 @@ export function applyBoardColumnOp(
       }
     }
   }
+  next = withRequiredSubmitter(ctx.slot, next);
   const problem = mappingEntryProblem(ctx.slot, ctx.questions, next);
   if (problem && problem !== mappingEntryProblem(ctx.slot, ctx.questions, mapping)) return fail(problem);
   return { ok: true, mapping: next };
+}
+
+// The board's Member column already shows who submitted, so the table never
+// offers "Submitted by"; a slot that requires it gets it as a hidden entry.
+export function withRequiredSubmitter(slot: Slot, mapping: ColumnMapping): ColumnMapping {
+  if (!REQUIRED_BUILTINS[slot].includes("submitter")) return mapping;
+  if (mapping.entries.some((e) => e.source === "builtin" && e.builtin === "submitter")) return mapping;
+  const lastOrder = Math.max(-1, ...mapping.entries.map((e) => e.order ?? 0));
+  return {
+    ...mapping,
+    entries: [
+      ...mapping.entries,
+      {
+        role: "submitter",
+        label: BUILTIN_SOURCES.submitter.defaultLabel,
+        source: "builtin",
+        builtin: "submitter",
+        order: lastOrder + 1,
+        hidden: true,
+      },
+    ],
+  };
 }
 
 export type BoardColumn = {

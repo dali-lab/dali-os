@@ -10,6 +10,7 @@ import { canEditProject } from "../access";
 import { archiveTerminalTasks } from "~/projects/lib/task-archive.server";
 import { McpNotFoundError, McpForbiddenError } from "./errors";
 import { prisma } from "~/lib/db.server";
+import { memberActor } from "~/lib/events/emit.server";
 
 export const ARCHIVE_DONE_TASKS_TOOL = {
   name: "archive_done_tasks",
@@ -28,7 +29,7 @@ export const ARCHIVE_DONE_TASKS_TOOL = {
 
 type Input = { projectId: string };
 
-export async function runArchiveDoneTasks(callerId: string, input: Input) {
+export async function runArchiveDoneTasks(callerId: string, input: Input, request?: Request) {
   const project = await prisma.project.findUnique({
     where: { id: input.projectId },
     select: { id: true },
@@ -42,6 +43,8 @@ export async function runArchiveDoneTasks(callerId: string, input: Input) {
   const archived = await archiveTerminalTasks({
     now: new Date(),
     projectId: input.projectId,
+    actor: memberActor(callerId),
+    request,
   });
 
   return { archived };

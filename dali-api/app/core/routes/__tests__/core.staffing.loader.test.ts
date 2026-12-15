@@ -15,7 +15,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({
@@ -33,7 +33,7 @@ vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }
 vi.mock("~/projects/lib/form-slots", () => ({ getSlotBinding: vi.fn() }));
 vi.mock("~/projects/lib/submission-view.server", () => ({ buildSubmissionView: vi.fn() }));
 
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canViewStaffing, canManageStaffing } from "~/lib/roles";
 import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
@@ -81,7 +81,7 @@ const run = (url = "http://localhost/core/staffing") =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "ada@example.edu" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canViewStaffing).mockResolvedValue(true);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
   vi.mocked(ensureStaffingCycle).mockResolvedValue({ id: "c1" } as never);
@@ -195,6 +195,23 @@ describe("staffing loader", () => {
     const data = await run();
     expect(data.bidsFormBound).toBe(true);
     expect(data.members[0].bidFields).toEqual([{ label: "Why", value: "Because" }]);
+  });
+
+  it("leaves system domains like Core out of the board's domains and member eligibilities", async () => {
+    prisma.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "Design", isSystem: false },
+      { id: "domain_core_system", displayName: "Core", isSystem: true },
+    ]);
+    prisma.staffingPreference.findMany.mockResolvedValue([pref("u2", "p1")]);
+    prisma.user.findMany.mockResolvedValue([userRow("u2", "Ada")]);
+    prisma.project.findMany.mockResolvedValue([project("p1", "Alpha")]);
+
+    const data = await run();
+
+    expect(data.domains).toEqual([{ id: "d1", name: "Design" }]);
+    expect(prisma.user.findMany.mock.calls[0][0].select.domainEligibilities.where).toEqual({
+      domain: { isSystem: false },
+    });
   });
 
   it("treats an unknown domain filter id as all domains", async () => {

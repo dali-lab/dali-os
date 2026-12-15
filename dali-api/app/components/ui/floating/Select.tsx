@@ -36,6 +36,8 @@ export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** Draws a divider above this option. */
+  separatorBefore?: boolean;
   disabled?: boolean;
   icon?: ReactNode;
 };
@@ -53,6 +55,7 @@ export function Select<T extends string = string>({
   align = "left",
   buttonClassName,
   triggerIcon,
+  trigger,
   insideEditor = false,
 }: {
   /** Controlled value. Omit for uncontrolled/form usage (see `name`). */
@@ -72,6 +75,8 @@ export function Select<T extends string = string>({
   buttonClassName?: string;
   /** Rendered in the trigger, left of the selected label. */
   triggerIcon?: ReactNode;
+  /** Replaces the whole trigger content (icon, label and chevron). */
+  trigger?: ReactNode;
   /** For a Select in or over a ProseMirror document. The focus manager stamps
    *  an attribute on everything outside the panel, and ProseMirror answers that
    *  mutation by rebuilding the blocks, which unmounts a Select living in one. */
@@ -208,17 +213,21 @@ export function Select<T extends string = string>({
         // Flex layout is structural (value left, chevron right) so a caller's
         // buttonClassName — even one written for a native <select> — still lays
         // out on one compact line.
-        className={`inline-flex items-center justify-between gap-1 ${
+        className={`inline-flex items-center ${trigger ? "" : "justify-between gap-1 "}${
           buttonClassName ?? triggerClass
         }`}
         {...getReferenceProps()}
         aria-haspopup="listbox"
       >
-        {triggerIcon}
-        <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
-          {current?.label ?? placeholder ?? ""}
-        </span>
-        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        {trigger ?? (
+          <>
+            {triggerIcon}
+            <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
+              {current?.label ?? placeholder ?? ""}
+            </span>
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
+          </>
+        )}
       </button>
       {open && (
         <FloatingPortal>
@@ -233,7 +242,11 @@ export function Select<T extends string = string>({
                 const isSelected = o.value === selected;
                 const isActive = i === activeIndex;
                 return (
-                  <li key={o.value} role="none">
+                  <li
+                    key={o.value}
+                    role="none"
+                    className={o.separatorBefore ? "mt-1 border-t border-os-container pt-1" : undefined}
+                  >
                     <button
                       type="button"
                       role="option"
@@ -242,7 +255,7 @@ export function Select<T extends string = string>({
                       ref={(node) => {
                         listRef.current[i] = node;
                       }}
-                      className={`flex w-full items-start gap-2 text-left text-sm transition-colors disabled:opacity-50 rounded-lg px-3 py-2 ${
+                      className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
                         // The design's own row fill, not a translucent wash
                         // of it — 50% muted over the card reads as a muddy
                         // tint rather than a selected row.

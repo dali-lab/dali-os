@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { fullName } from "~/lib/display";
 import { isUserInAnyGroup } from "~/lib/groups.server";
 import type { UserRoles } from "~/lib/roles";
@@ -140,21 +141,50 @@ export async function untilFormError(input: BannerInput): Promise<string | null>
   return null;
 }
 
-export async function createBanner(input: BannerInput, actorId: string): Promise<string> {
-  const row = await prisma.banner.create({
-    data: { ...inputData(input), createdById: actorId },
-    select: { id: true },
+export async function createBanner(input: BannerInput, actorId: string, request?: Request): Promise<string> {
+  return withEvents(async (tx) => {
+    const row = await tx.banner.create({
+      data: { ...inputData(input), createdById: actorId },
+      select: { id: true },
+    });
+    await emit(tx, {
+      type: "banner.created",
+      entityId: row.id,
+      actor: memberActor(actorId),
+      data: { published: input.published },
+      request,
+      auditMetadata: bannerAuditMetadata(input),
+    });
+    return row.id;
   });
-  return row.id;
 }
 
-export async function updateBanner(id: string, input: BannerInput): Promise<boolean> {
-  const { count } = await prisma.banner.updateMany({ where: { id }, data: inputData(input) });
-  return count === 1;
+export async function updateBanner(id: string, input: BannerInput, actorId: string, request?: Request): Promise<boolean> {
+  return withEvents(async (tx) => {
+    const { count } = await tx.banner.updateMany({ where: { id }, data: inputData(input) });
+    if (count !== 1) return false;
+    await emit(tx, {
+      type: "banner.updated",
+      entityId: id,
+      actor: memberActor(actorId),
+      data: { published: input.published },
+      request,
+      auditMetadata: bannerAuditMetadata(input),
+    });
+    return true;
+  });
 }
 
-export async function deleteBanner(id: string): Promise<void> {
-  await prisma.banner.deleteMany({ where: { id } });
+export async function deleteBanner(id: string, actorId: string, request?: Request): Promise<void> {
+  await withEvents(async (tx) => {
+    const { count } = await tx.banner.deleteMany({ where: { id } });
+    if (count === 0) return;
+    await emit(tx, { type: "banner.deleted", entityId: id, actor: memberActor(actorId), data: {}, request });
+  });
+}
+
+function bannerAuditMetadata(input: BannerInput) {
+  return { name: input.name, startsAt: input.startsAt, endsAt: input.endsAt };
 }
 
 export async function audienceIncludes(

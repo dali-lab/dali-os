@@ -41,6 +41,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Select, Tooltip } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   SLOT_ROLES,
   BUILTIN_SOURCES,
@@ -446,13 +447,13 @@ export function SlotColumnMapper({
                 {/* Column name — static for role/builtin columns, editable
                     only for the free-form display column. */}
                 {isDisplay && canManage ? (
-                  <input
+                  <TextInput
+                    size="sm"
                     aria-label={`Label for column ${i + 1}`}
                     value={c.label}
                     disabled={saving}
                     onChange={(e) => patch(c.uid, { label: e.target.value })}
                     placeholder="Column name"
-                    className="min-w-0 lg:w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground"
                   />
                 ) : (
                   <Tooltip content={c.label}>

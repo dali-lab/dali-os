@@ -10,6 +10,8 @@ import { useDialog } from "~/components/ui/dialog";
 import { cn } from "~/lib/cn";
 import { EMAIL_RE, MAX_CATEGORY_DESCRIPTION, MAX_CATEGORY_NAME } from "~/email/lib/categories";
 import type { loadInboxCategories } from "~/email/lib/categories.server";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 
 type ActionResult = { ok?: boolean; error?: string };
 export type InboxCategoryData = Awaited<ReturnType<typeof loadInboxCategories>>;
@@ -86,11 +88,11 @@ function CategoryModal({
       >
         <label className={fieldLabel}>
           Name
-          <input type="text" name="name" required maxLength={MAX_CATEGORY_NAME} defaultValue={category?.name ?? ""} placeholder="Partnerships" />
+          <TextInput name="name" required maxLength={MAX_CATEGORY_NAME} defaultValue={category?.name ?? ""} placeholder="Partnerships" />
         </label>
         <label className={fieldLabel}>
           Description
-          <textarea
+          <TextArea
             name="description"
             rows={2}
             maxLength={MAX_CATEGORY_DESCRIPTION}
@@ -121,7 +123,7 @@ function CategoryModal({
             </div>
           )}
           <div className="flex gap-2">
-            <input
+            <TextInput
               type="email"
               aria-label="Add an inbox address"
               placeholder="partners@dali.dartmouth.edu"

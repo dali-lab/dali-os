@@ -8,7 +8,7 @@ import type { TemplateRow } from "./templates-client";
 
 export function templateMeta(row: TemplateRow): string {
   const slides = `${row.slideCount} ${row.slideCount === 1 ? "slide" : "slides"}`;
-  return `${slides} · ${row.scope === "project" ? "Project" : "Lab"}${row.kind === "Deck" ? ` · ${themeById(row.themeId).name}` : ""}`;
+  return `${slides} · ${row.scope === "project" ? "Project" : row.scope === "core" ? "Core" : "Lab"}${row.kind === "Deck" ? ` · ${themeById(row.themeId).name}` : ""}`;
 }
 
 /** Saved slides and decks to start from. A deck template inserts all of its slides. */

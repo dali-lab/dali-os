@@ -98,6 +98,7 @@ export interface Question {
     // options to. Resolved at fill time by the loader; ignored by sources that
     // aren't term-scoped.
     referenceTermId?: string
+    referenceExcludedProjectIds?: string[]
     // A PREFILL_FIELDS key (app/forms/lib/prefill-fields.ts): the answer starts
     // as the filler's own record and stays editable.
     prefill?: string

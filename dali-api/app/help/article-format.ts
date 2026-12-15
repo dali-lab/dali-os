@@ -1,5 +1,8 @@
+import { parseQuestionList } from "~/lib/starter-questions";
+
 export const HELP_AUDIENCES = [
   "member",
+  "alumni",
   "mentor",
   "core",
   "admin",
@@ -7,6 +10,7 @@ export const HELP_AUDIENCES = [
   "domain-lead",
   "instructor",
   "interviewer",
+  "reviewer",
 ] as const;
 
 export type HelpAudience = (typeof HELP_AUDIENCES)[number];
@@ -15,12 +19,12 @@ export type HelpArticleDoc = {
   slug: string;
   title: string;
   summary: string;
-  /** Who can see it; any match is enough. Empty means every lab member. */
   audience: HelpAudience[];
   flag: string | null;
   /** App paths the article describes, like /rooms or /projects/:id. */
   paths: string[];
   keywords: string[];
+  questions: string[];
   url: string;
   body: string;
 };
@@ -28,7 +32,7 @@ export type HelpArticleDoc = {
 export class HelpArticleFormatError extends Error {}
 
 const FRONTMATTER = /^---\n([\s\S]*?)\n---\n?/;
-const KNOWN_KEYS = new Set(["title", "summary", "audience", "flag", "paths", "keywords"]);
+const KNOWN_KEYS = new Set(["title", "summary", "audience", "flag", "paths", "keywords", "questions"]);
 
 function unquote(v: string): string {
   const t = v.trim();
@@ -71,6 +75,8 @@ export function parseHelpArticle(slug: string, raw: string): HelpArticleDoc {
     }
   }
   const flag = unquote(fields.get("flag") ?? "") || null;
+  const questions = parseQuestionList(fields.get("questions"));
+  if (!questions) throw new HelpArticleFormatError(`${slug}: questions must be a JSON list of strings`);
   return {
     slug,
     title,
@@ -79,6 +85,7 @@ export function parseHelpArticle(slug: string, raw: string): HelpArticleDoc {
     flag,
     paths: parseList(fields.get("paths") ?? ""),
     keywords: parseList(fields.get("keywords") ?? ""),
+    questions,
     url: helpArticleUrl(slug),
     body: text.slice(match[0].length).trim(),
   };

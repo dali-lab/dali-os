@@ -4,7 +4,7 @@
 // Requires the `mcp:read` scope.
 
 import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember } from "~/lib/roles";
+import { canManageMeeting } from "~/calendar/lib/meeting-access.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { McpNotFoundError, McpForbiddenError } from "../../registry";
@@ -68,15 +68,7 @@ export async function runGetMeetingAttendance(userId: string, input: Input) {
     throw new McpNotFoundError("Meeting not found");
   }
 
-  const [core, member] = await Promise.all([
-    isCore(userId),
-    meeting.projectId
-      ? isProjectMember(userId, meeting.projectId)
-      : Promise.resolve(false),
-  ]);
-
-  const canView = userId === meeting.organizerId || core || member;
-  if (!canView) {
+  if (!(await canManageMeeting(userId, meeting))) {
     throw new McpForbiddenError("You don't have access to this meeting's attendance");
   }
 

@@ -13,8 +13,7 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { Level } from "~/lib/level";
-
-const LEVEL_RANK: Record<Level, number> = { P1: 1, P2: 2, P3: 3 };
+import { LEVEL_RANK } from "~/projects/lib/level-rules";
 
 // True only for a genuine upward move from a known prior level. A brand-new
 // eligibility row (from === null) is an initial grant, not an advancement, and

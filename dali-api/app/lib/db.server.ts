@@ -4,6 +4,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { deferHooksInTransactions, runOrDeferDbOperationHooks } from "~/lib/db-transaction-hooks.server";
 import { poolConfig, watchPoolWaits } from "~/lib/db-pool";
 import { isProjectListOperation, withStandardProjectsOnly } from "~/lib/project-kind-filter";
+import { isPeopleListOperation, withoutServiceUsers } from "~/lib/service-user-filter";
 
 // Re-export the Prisma namespace through this module so callers can reach
 // runtime values like `Prisma.DbNull` without a direct value-import of the
@@ -26,6 +27,7 @@ function createPrismaClient(): PrismaClient {
         async $allOperations({ model, operation, args, query }) {
           let scoped: unknown = args;
           if (isProjectListOperation(model, operation)) scoped = withStandardProjectsOnly(args as never);
+          else if (isPeopleListOperation(model, operation)) scoped = withoutServiceUsers(model as "User" | "DALIMember", args as never);
           const result = await query(scoped as never);
           runOrDeferDbOperationHooks(model, operation);
           return result;

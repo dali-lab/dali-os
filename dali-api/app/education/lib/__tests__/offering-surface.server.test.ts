@@ -160,6 +160,7 @@ describe("loadHub / hubAction", () => {
       offeringId: "o1",
       userId: "u1",
       isManager: true,
+      request: expect.any(Request),
     });
   });
 });
@@ -217,6 +218,6 @@ describe("withdrawOfferingAction", () => {
     expect(((await withdrawOfferingAction(withIntent("nope"))) as Response).status).toBe(400);
     m.withdrawApplication.mockResolvedValue({ ok: true });
     expect(await withdrawOfferingAction(withIntent("withdraw"))).toEqual({ ok: true });
-    expect(m.withdrawApplication).toHaveBeenCalledWith({ userId: "u1", offeringId: "o1" });
+    expect(m.withdrawApplication).toHaveBeenCalledWith({ userId: "u1", offeringId: "o1", request: expect.any(Request) });
   });
 });

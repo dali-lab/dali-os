@@ -8,7 +8,7 @@ vi.mock("~/lib/db.server", () => ({
     user: { findUnique: vi.fn() },
   },
 }));
-vi.mock("~/lib/roles", () => ({ getRoleLabel: vi.fn(), getUserRoleInstances: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ describeRole: vi.fn(), getUserRoleInstances: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: vi.fn((_req: Request, res: Response) => res),
   handlePreflight: vi.fn(() => null),
@@ -16,7 +16,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { getRoleLabel, getUserRoleInstances } from "~/lib/roles";
+import { currentTerm, describeRole, getUserRoleInstances } from "~/lib/roles";
 import { loader } from "~/routes/api.timesheets.export";
 
 const findEntries = prisma.timeEntry.findMany as unknown as ReturnType<typeof vi.fn>;
@@ -44,6 +44,17 @@ function entry(startIso: string, hours: number, roleRefId: string | null = "pa1"
   };
 }
 
+const T26S = { code: "26S", sortKey: 20262 };
+const T26X = { code: "26X", sortKey: 20263 };
+const T26F = { code: "26F", sortKey: 20264 };
+const ROLES: Record<string, { label: string; term: { code: string; sortKey: number } | null }> = {
+  pa1: { label: "DALI OS Fullstack Dev", term: T26F },
+  core26s: { label: "Infrastructure Lead", term: T26S },
+  core26x: { label: "Infrastructure Lead", term: T26X },
+  core26f: { label: "Infrastructure Lead", term: T26F },
+  gala: { label: "Technigala", term: null },
+};
+
 async function get(query = "") {
   const res = await loader({
     request: new Request(`http://localhost/api/timesheets/export${query}`),
@@ -60,8 +71,9 @@ beforeEach(() => {
     { timezone: "America/New_York" } as never,
   );
   vi.mocked(prisma.user.findUnique).mockResolvedValue({ timeZone: null } as never);
-  vi.mocked(getRoleLabel).mockImplementation(async (_t, id) => (id === "pa1" ? "DALI OS Fullstack Dev" : "Core"));
+  vi.mocked(describeRole).mockImplementation(async (_t, id) => ROLES[id] ?? { label: "Core", term: T26X });
   vi.mocked(getUserRoleInstances).mockResolvedValue([]);
+  vi.mocked(currentTerm).mockResolvedValue({ code: "26F", sortKey: 20264 } as never);
 });
 
 afterEach(() => {
@@ -143,7 +155,7 @@ describe("GET /api/timesheets/export", () => {
 
     const { body } = await get("?hire=ca1");
 
-    expect(body.hireLabel).toBe("Core");
+    expect(body.hireLabel).toBe("Core · 26X");
     expect(body.availableHires.map((h: { key: string }) => h.key)).toEqual(["pa1", "ca1"]);
     expect(body.periods.map((p: { key: string }) => p.key)).toEqual(["2026-08-16"]);
     expect(body.entries).toEqual([expect.objectContaining({ description: "Core sync" })]);
@@ -158,7 +170,7 @@ describe("GET /api/timesheets/export", () => {
     const { status, body } = await get();
 
     expect(status).toBe(200);
-    expect(body.availableHires).toEqual([{ key: "pa9", label: "New Project Fullstack Dev" }]);
+    expect(body.availableHires).toEqual([{ key: "pa9", label: "New Project Fullstack Dev · 26F", recent: true }]);
     expect(body.periods).toEqual([]);
     expect(body.periodKey).toBeNull();
     expect(body.entries).toEqual([]);
@@ -199,5 +211,90 @@ describe("GET /api/timesheets/export", () => {
 
     expect(earlier.body.entries).toEqual([expect.objectContaining({ date: "2026-08-29", start: "23:00", end: "23:59" })]);
     expect(later.body.entries).toEqual([expect.objectContaining({ date: "2026-08-30", start: "00:00", end: "01:00" })]);
+  });
+
+  describe("role picker", () => {
+    it("names each role with its term, current roles first, then newest term, and no role last", async () => {
+      findEntries.mockResolvedValue([
+        entry("2026-05-01T18:00:00Z", 1, null),
+        entry("2026-05-04T18:00:00Z", 1, "core26s"),
+        entry("2026-07-20T18:00:00Z", 1, "core26x"),
+        entry("2026-08-18T18:00:00Z", 1, "gala"),
+        entry("2026-09-01T18:00:00Z", 1, "core26f"),
+      ]);
+      vi.mocked(getUserRoleInstances).mockResolvedValue([
+        { assignmentType: "Core", roleRefId: "core26f", label: "Infrastructure Lead" } as never,
+        { assignmentType: "Custom", roleRefId: "gala", label: "Technigala" } as never,
+      ]);
+
+      const { body } = await get();
+
+      expect(body.availableHires).toEqual([
+        { key: "core26f", label: "Infrastructure Lead · 26F", recent: true },
+        { key: "gala", label: "Technigala", recent: true },
+        { key: "core26x", label: "Infrastructure Lead · 26X", recent: false },
+        { key: "core26s", label: "Infrastructure Lead · 26S", recent: false },
+        { key: "unassigned", label: "No role", recent: false },
+      ]);
+    });
+
+    it("marks a past-term role recent when it has hours in the requested period", async () => {
+      findEntries.mockResolvedValue([
+        entry("2026-07-20T18:00:00Z", 1, "core26x"),
+        entry("2026-05-04T18:00:00Z", 1, "core26s"),
+      ]);
+
+      const { body } = await get("?period=2026-07-20");
+
+      expect(body.availableHires).toEqual([
+        { key: "core26x", label: "Infrastructure Lead · 26X", recent: true },
+        { key: "core26s", label: "Infrastructure Lead · 26S", recent: false },
+      ]);
+    });
+
+    it("keeps the chosen role visible even when it is from a past term", async () => {
+      findEntries.mockResolvedValue([entry("2026-05-04T18:00:00Z", 1, "core26s")]);
+      vi.mocked(getUserRoleInstances).mockResolvedValue([
+        { assignmentType: "Core", roleRefId: "core26f", label: "Infrastructure Lead" } as never,
+      ]);
+
+      const { body } = await get("?hire=core26s");
+
+      expect(body.hireLabel).toBe("Infrastructure Lead · 26S");
+      expect(body.availableHires).toContainEqual({ key: "core26s", label: "Infrastructure Lead · 26S", recent: true });
+    });
+
+    it("defaults to the role with hours in the requested period over unassigned hours logged first", async () => {
+      findEntries.mockResolvedValue([
+        entry("2026-08-18T18:00:00Z", 1, null),
+        entry("2026-09-01T18:00:00Z", 1, "core26x"),
+        entry("2026-09-02T18:00:00Z", 1, null),
+      ]);
+
+      const { body } = await get("?period=2026-09-01");
+
+      expect(body.hireKey).toBe("core26x");
+    });
+
+    it("falls back to unassigned hours when no role has hours in the period", async () => {
+      findEntries.mockResolvedValue([entry("2026-09-01T18:00:00Z", 1, null)]);
+
+      const { body } = await get();
+
+      expect(body.hireKey).toBe("unassigned");
+      expect(body.hireLabel).toBe("No role");
+    });
+
+    it("labels a held role with no hours yet with the current term", async () => {
+      findEntries.mockResolvedValue([]);
+      vi.mocked(getUserRoleInstances).mockResolvedValue([
+        { assignmentType: "Core", roleRefId: "core27w", label: "Infrastructure Lead" } as never,
+      ]);
+      vi.mocked(currentTerm).mockResolvedValue({ code: "27W", sortKey: 20271 } as never);
+
+      const { body } = await get();
+
+      expect(body.availableHires).toEqual([{ key: "core27w", label: "Infrastructure Lead · 27W", recent: true }]);
+    });
   });
 });

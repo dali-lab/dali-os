@@ -2,13 +2,13 @@ import type { Route } from "./+types/api.interviews.$id.cancel";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { parseJson } from "~/lib/validate";
 import { deprovisionInterviewMeet } from "~/hiring/lib/interview-meet";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
 import { notifyInterviewCancelled } from "~/hiring/lib/interview-notifications";
-import { releaseInterviewRoom } from "~/hiring/lib/scheduling";
 
 const CancelSchema = z.object({
   // Off when the lead has already spoken with the applicant.
@@ -25,10 +25,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Only hiring leads can cancel interviews" }, { status: 403 });
-  }
-
   const body = (request.headers.get("content-type") ?? "").includes("application/json")
     ? await parseJson(request, CancelSchema)
     : CancelSchema.parse({});
@@ -45,41 +41,24 @@ export async function action({ request, params }: Route.ActionArgs) {
     },
   });
   if (!interview) return Response.json({ error: "Interview not found" }, { status: 404 });
+  const denied = await requireCycleAccess(request, auth.user.sub, interview.applicationCycleId);
+  if (denied) return denied;
   if (interview.status !== "Scheduled") {
     return Response.json({ error: "Only scheduled interviews can be cancelled" }, { status: 409 });
   }
 
   const interviewerUserIds = interview.assignments.map((a) => a.cycleInterviewer.userId);
 
-  const { updated, interviewers } = await prisma.$transaction(async (tx) => {
+  const { updated, interviewers } = await withEvents(async (tx) => {
     const interviewers = await getInterviewerRecipients(interview.id, tx);
-    const row = await tx.interview.update({
-      where: { id: interview.id },
-      data: { status: "CancelledByAdmin" },
-    });
-    await tx.interviewAssignment.updateMany({
-      where: { interviewId: interview.id, status: "Active" },
-      data: { status: "Declined" },
-    });
-    await releaseInterviewRoom(interview, tx);
+    const row = await cancelInterview(
+      { interview, by: "admin", actorId: auth.user.sub, notifyApplicant: body.notifyApplicant, request },
+      tx,
+    );
     return { updated: row, interviewers };
   });
 
   await deprovisionInterviewMeet({ id: interview.id, calendarEventId: interview.calendarEventId });
-
-  await logAuditEvent({
-    action: "interview.cancel",
-    userId: auth.user.sub,
-    targetId: interview.id,
-    metadata: {
-      by: "admin",
-      cycleId: interview.applicationCycleId,
-      domainApplicationId: interview.domainApplicationId,
-      startTime: interview.startTime.toISOString(),
-      notifyApplicant: body.notifyApplicant,
-    },
-    request,
-  });
 
   // Best-effort after commit: ICS cancellations by email, in-app tile for the
   // interviewers. Interviewers always hear; the applicant email is optional.

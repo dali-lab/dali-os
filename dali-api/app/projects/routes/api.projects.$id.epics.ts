@@ -2,25 +2,19 @@ import type { Route } from "./+types/api.projects.$id.epics";
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { createEpic } from "../lib/epics.server";
 
 // POST /api/projects/:id/epics
 //
 // Create an epic on a project. Body:
-//   { title, status?, startsAt?, endsAt? }
-// status defaults to "Open"; position is appended after the current max.
+//   { title, startsAt?, endsAt? }
+// position is appended after the current max.
 // startsAt/endsAt are optional ISO strings (nullable on the model); if both
 // are given, endsAt must be after startsAt.
 // Same permission model as project edit (isCore === Admin || Core).
 
-const EPIC_STATUSES = ["Backlog", "Open", "InProgress", "Done", "Cancelled"] as const;
-type EpicStatus = (typeof EPIC_STATUSES)[number];
-function isEpicStatus(x: unknown): x is EpicStatus {
-  return typeof x === "string" && (EPIC_STATUSES as readonly string[]).includes(x);
-}
-
 type Body = {
   title: string;
-  status?: string;
   startsAt?: string | null;
   endsAt?: string | null;
 };
@@ -29,7 +23,6 @@ function isBody(x: unknown): x is Body {
   if (!x || typeof x !== "object") return false;
   const o = x as Record<string, unknown>;
   if (typeof o.title !== "string") return false;
-  if (o.status !== undefined && typeof o.status !== "string") return false;
   if (o.startsAt != null && typeof o.startsAt !== "string") return false;
   if (o.endsAt != null && typeof o.endsAt !== "string") return false;
   return true;
@@ -68,11 +61,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Title is required" }, { status: 400 }));
   }
 
-  const status = body.status ?? "Open";
-  if (!isEpicStatus(status)) {
-    return withCors(request, Response.json({ error: "Invalid status" }, { status: 400 }));
-  }
-
   const startsAt = parseOptionalDate(body.startsAt);
   const endsAt = parseOptionalDate(body.endsAt);
   if (startsAt === "invalid" || endsAt === "invalid") {
@@ -93,23 +81,11 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Project not found" }, { status: 404 }));
   }
 
-  const last = await prisma.epic.findFirst({
-    where: { projectId: params.id },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const position = last ? last.position + 1 : 0;
-
-  const epic = await prisma.epic.create({
-    data: {
-      projectId: params.id,
-      title,
-      status,
-      position,
-      startsAt: startsAt ?? null,
-      endsAt: endsAt ?? null,
-    },
-    select: { id: true },
+  const epic = await createEpic({
+    projectId: params.id,
+    fields: { title, startsAt: startsAt ?? null, endsAt: endsAt ?? null },
+    actorId: gate.auth.user.sub,
+    request,
   });
 
   return withCors(request, Response.json({ id: epic.id }));

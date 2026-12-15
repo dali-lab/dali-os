@@ -27,6 +27,6 @@ export async function action({ request }: Route.ActionArgs) {
     metadata: { ran: result.ran, error: result.error ?? null },
     request,
   });
-  if (!result.ran) return Response.json({ ok: false, error: result.error }, { status: 409 });
+  if (!result.ran) return Response.json({ ok: false, error: "A check is already running or switched off. Try again in a minute." }, { status: 409 });
   return Response.json({ ok: true });
 }

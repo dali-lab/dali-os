@@ -6,6 +6,7 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { PixelTransitionHost } from "~/components/pixel-transition/PixelTransition";
 import { useEffect, useState } from "react";
 
 import type { Route } from "./+types/root";
@@ -27,6 +28,11 @@ import { PresenceStatusProvider } from "~/components/presence/PresenceStatusProv
 import { useBackspaceNavigationGuard } from "~/hooks/useBackspaceNavigationGuard";
 import { THEME_BOOT_SRC } from "~/lib/theme";
 import { isBuildStale, isChunkLoadError, reloadForNewBuild } from "~/lib/stale-build";
+import { rejectCrossOriginRequest } from "~/lib/request-origin.server";
+
+export const middleware: Route.MiddlewareFunction[] = [
+  async ({ request }, next) => rejectCrossOriginRequest(request) ?? next(),
+];
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },
@@ -122,7 +128,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export default function App() {
   useBackspaceNavigationGuard();
-  return <Outlet />
+  return (
+    <>
+      <Outlet />
+      <PixelTransitionHost />
+    </>
+  )
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

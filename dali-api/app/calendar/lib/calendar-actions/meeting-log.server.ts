@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { addTimeEntry, deleteTimeEntry, timeEntryResult, updateTimeEntry } from "~/calendar/lib/time-entries.server";
+import { createTimeEntriesSkippingDuplicates, deleteTimeEntriesWhere, upsertTimeEntry } from "~/calendar/lib/time-entry-writes.server";
 import { removeTimeEntryFromGoogle } from "~/calendar/lib/timesheet-mirror.server";
 import { trackExternalEventAsMeeting } from "~/calendar/lib/scheduled-meeting.server";
 import {
@@ -8,7 +9,7 @@ import {
   setMeetingProject,
 } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
-import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
+import { expandOccurrences, parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { meetingNotePath } from "~/lib/note-path.server";
 import type { CalendarActionContext, CalendarIntentInput } from "~/calendar/lib/calendar-actions/shared.server";
 import { canActOnMeeting } from "~/calendar/lib/calendar-external.server";
@@ -71,12 +72,8 @@ export async function handleToggleMeetingTimeEntry(
   const occurrence = await resolveMeetingOccurrence(meeting, parseOccurrenceParam(input.occurrence));
   const key = { scheduledMeetingId: meeting.id, occurrenceStart: occurrence.originalStart, userId };
   if (!input.onTimesheet) {
-    // Clean up the Google mirror event (if any) before removing the row.
-    const existing = await prisma.timeEntry.findUnique({
-      where: { scheduledMeetingId_occurrenceStart_userId: key },
-    });
-    if (existing) await removeTimeEntryFromGoogle(existing).catch(() => {});
-    await prisma.timeEntry.deleteMany({ where: key });
+    const removed = await deleteTimeEntriesWhere(key);
+    for (const row of removed) await removeTimeEntryFromGoogle(row).catch(() => {});
     return null;
   }
   if (!meeting.selectedAt) {
@@ -96,9 +93,9 @@ export async function handleToggleMeetingTimeEntry(
   // that already lives on the organizer's/attendees' calendars, so a second
   // copy on the Timesheet calendar would just duplicate it. Meeting-logged
   // time surfaces in DALI as a role accent on the meeting block instead.
-  await prisma.timeEntry.upsert({
-    where: { scheduledMeetingId_occurrenceStart_userId: key },
-    create: {
+  await upsertTimeEntry(
+    { scheduledMeetingId_occurrenceStart_userId: key },
+    {
       ...key,
       source: "Meeting",
       projectId: meeting.projectId,
@@ -107,9 +104,53 @@ export async function handleToggleMeetingTimeEntry(
       startTime,
       endTime,
     },
-    update: { projectId: meeting.projectId, date: startTime, hours, startTime, endTime },
-  });
+    { projectId: meeting.projectId, date: startTime, hours, startTime, endTime },
+  );
+  await logSeriesSiblings(meeting, occurrence, userId);
   return null;
+}
+
+// Logging one instance of a recurring meeting logs the rest of the series too:
+// every occurrence from the series start through now (or through the clicked
+// instance, when that is later). Future occurrences are not fabricated, and
+// `skipDuplicates` leaves any already-logged occurrence untouched so a row the
+// member has edited keeps its role and hours.
+const MAX_SERIES_AUTOLOG = 200;
+
+async function logSeriesSiblings(
+  meeting: {
+    id: string;
+    projectId: string | null;
+    selectedAt: Date | null;
+    durationMinutes: number;
+    recurrenceRule: string | null;
+  },
+  occurrence: { originalStart: Date; end: Date },
+  userId: string,
+): Promise<void> {
+  if (!meeting.recurrenceRule || !meeting.selectedAt) return;
+  const exceptions = await prisma.meetingException.findMany({
+    where: { scheduledMeetingId: meeting.id },
+    select: { originalStart: true, overrideStart: true, overrideDurationMin: true, cancelled: true },
+  });
+  const windowEnd = new Date(Math.max(Date.now(), occurrence.end.getTime()));
+  const siblings = expandOccurrences(meeting, exceptions, meeting.selectedAt, windowEnd)
+    .filter((o) => o.originalStart.getTime() !== occurrence.originalStart.getTime())
+    .slice(0, MAX_SERIES_AUTOLOG);
+  if (siblings.length === 0) return;
+  await createTimeEntriesSkippingDuplicates(
+    siblings.map((o) => ({
+      scheduledMeetingId: meeting.id,
+      occurrenceStart: o.originalStart,
+      userId,
+      source: "Meeting" as const,
+      projectId: meeting.projectId,
+      date: o.start,
+      hours: (o.end.getTime() - o.start.getTime()) / 3_600_000,
+      startTime: o.start,
+      endTime: o.end,
+    })),
+  );
 }
 
 export async function handleSetMeetingProject(

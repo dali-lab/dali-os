@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: unknown, res: unknown) => res,
   handlePreflight: () => null,
@@ -25,7 +25,7 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
   };
 });
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { NotebookError, createNotebook } from "~/calendar/lib/notebooks.server";
 import { listNotebooks } from "~/calendar/lib/notebook-listing.server";
 import { action, loader } from "~/routes/api.notebooks";
@@ -42,7 +42,7 @@ function post(body: unknown, method = "POST") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(createNotebook).mockResolvedValue({ id: "nb1" });
 });
 
@@ -62,7 +62,7 @@ describe("POST /api/notebooks", () => {
   });
 
   it("returns the session gate's response when not a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);
@@ -94,7 +94,7 @@ function get(query = "") {
 
 describe("GET /api/notebooks", () => {
   const listed = [
-    { id: "nb1", title: "Weekly", path: "Lab ▸ Meetings", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z", suggested: true },
+    { id: "nb1", title: "Weekly", path: "Lab ▸ Meetings", workspaceType: "Lab", workspaceId: null, parentPageId: null, tabCount: 3, lastNoteAt: "2026-09-10T15:00:00.000Z", suggested: true, who: "lab" as const },
   ];
 
   beforeEach(() => {
@@ -119,6 +119,13 @@ describe("GET /api/notebooks", () => {
     );
   });
 
+  it("asks for only notebooks the viewer can share when fileable=1", async () => {
+    await get("?fileable=1");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: true }));
+    await get("");
+    expect(listNotebooks).toHaveBeenLastCalledWith(expect.objectContaining({ fileable: false }));
+  });
+
   it("passes the workspace through", async () => {
     await get("?workspaceType=Project&workspaceId=p1");
 
@@ -137,7 +144,7 @@ describe("GET /api/notebooks", () => {
   });
 
   it("returns the session gate's response when not a member, and lists nothing", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({
+    vi.mocked(requireLabMemberSession).mockResolvedValue({
       ok: false,
       response: new Response("no", { status: 403 }),
     } as never);

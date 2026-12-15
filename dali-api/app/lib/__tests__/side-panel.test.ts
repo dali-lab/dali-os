@@ -18,6 +18,13 @@ describe("side panel param", () => {
     expect(sidePanelHref(panel!)).toBe("/documents/abc_123-x");
   });
 
+  it("round-trips a help article panel, whose full page is the article in Help", () => {
+    const panel = parseSidePanel("help:using-drive");
+    expect(panel).toEqual({ type: "help", id: "using-drive" });
+    expect(formatSidePanel(panel!)).toBe("help:using-drive");
+    expect(sidePanelHref(panel!)).toBe("/help/articles/using-drive");
+  });
+
   it("round-trips the Ask panel, which has no full page", () => {
     const panel = parseSidePanel("ask:dali");
     expect(panel).toEqual({ type: "ask", id: "dali" });
@@ -163,5 +170,15 @@ describe("visibleSidePanel", () => {
   it("hides the panel when the page itself is that document", () => {
     expect(visibleSidePanel(page({ pathname: "/documents/kept" }), kept("doc:kept"))).toBeNull();
     expect(visibleSidePanel(page({ pathname: "/documents/abc", search: "?side=doc:abc" }), null)).toBeNull();
+  });
+
+  it("hides a help panel on that article's own page only", () => {
+    expect(visibleSidePanel(page({ pathname: "/help/articles/drive" }), kept("help:drive"))).toBeNull();
+    expect(visibleSidePanel(page({ pathname: "/help/articles/drive/" }), kept("help:drive"))).toBeNull();
+    expect(visibleSidePanel(page({ pathname: "/help/articles/forms" }), kept("help:drive"))).toEqual({ type: "help", id: "drive" });
+  });
+
+  it("drops a help panel on a move to another tab, like a document", () => {
+    expect(visibleSidePanel(page({ state: { tabSwitch: true } }), kept("help:drive"))).toBeNull();
   });
 });

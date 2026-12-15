@@ -1,6 +1,7 @@
 import { memo } from "react";
-import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, rectSortingStrategy, useSortable } from "@dnd-kit/sortable";
+import { useSlideSortSensors } from "./drag-sensors";
 import { EyeOff } from "lucide-react";
 import { ContextMenu } from "~/components/ui/floating";
 import { ScaledSlide } from "~/components/slides/deck/SlideRender";
@@ -101,7 +102,7 @@ export function GridView({
   onMove: (id: string, overId: string) => void;
   onOpen: (id: string) => void;
 }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const sensors = useSlideSortSensors(6);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (over && active.id !== over.id) onMove(String(active.id), String(over.id));
   };

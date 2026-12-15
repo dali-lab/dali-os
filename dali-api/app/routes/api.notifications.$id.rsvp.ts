@@ -5,7 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { parseJson } from "~/lib/validate";
-import { updateGoogleAttendeeRsvp } from "~/calendar/lib/google-calendar.server";
+import { pushMeetingRsvpToGoogle } from "~/calendar/lib/meeting-rsvp.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
 import { primaryEmail } from "~/lib/display";
 
@@ -44,6 +44,8 @@ export async function action({ request, params }: Route.ActionArgs) {
         select: {
           externalEventId: true,
           organizerCalendarLinkId: true,
+          organizerCalendarId: true,
+          googleEventOrigin: true,
         },
       },
     },
@@ -76,26 +78,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   publishNotificationChange([auth.user.sub]);
 
   // Best-effort and after the answer is saved: a slow or failing Google call
-  // can't hold up the in-app RSVP. A meeting that wasn't pushed to GCal (no
-  // externalEventId or organizer link) keeps just the in-app answer. The error
-  // is returned because the buttons report it.
-  let gcalError: string | null = null;
-  if (
-    notif.scheduledMeeting?.externalEventId &&
-    notif.scheduledMeeting.organizerCalendarLinkId &&
-    attendeeEmail
-  ) {
-    try {
-      await updateGoogleAttendeeRsvp({
-        linkId: notif.scheduledMeeting.organizerCalendarLinkId,
-        eventId: notif.scheduledMeeting.externalEventId,
+  // can't hold up the in-app RSVP. The error is returned because the buttons
+  // report it.
+  const gcalError = notif.scheduledMeeting
+    ? await pushMeetingRsvpToGoogle({
+        meeting: notif.scheduledMeeting,
+        userId: auth.user.sub,
         attendeeEmail,
         response: body.response,
-      });
-    } catch (err) {
-      gcalError = err instanceof Error ? err.message : "Google RSVP push failed";
-    }
-  }
+      })
+    : null;
 
   if (notif.scheduledMeeting?.externalEventId) await markCalendarChanged(auth.user.sub);
 

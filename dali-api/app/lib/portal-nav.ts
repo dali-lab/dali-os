@@ -13,6 +13,8 @@ export interface PortalNavItem {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** Shown in place of the icon when set (a project's emoji). */
+  emoji?: string | null;
   /** Extra path prefixes this row is the active one for. */
   matches?: string[];
 }

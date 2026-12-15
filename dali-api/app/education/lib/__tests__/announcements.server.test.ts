@@ -7,12 +7,15 @@ vi.mock("~/lib/db.server", () => ({
     educationOffering: { findUnique: vi.fn() },
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/education/lib/access.server", () => ({ isOfferingManager: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { notify } from "~/lib/notify.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import {
@@ -30,8 +33,9 @@ const mockPrisma = prisma as unknown as Record<
 beforeEach(() => {
   vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(notify).mockResolvedValue(undefined as never);
-  mockPrisma.educationAnnouncement.create.mockResolvedValue({});
+  mockPrisma.educationAnnouncement.create.mockResolvedValue({ id: "post-1" });
   mockPrisma.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Design Basics" });
   mockPrisma.educationApplication.findMany.mockResolvedValue([]);
 });
@@ -139,6 +143,7 @@ describe("postAnnouncement", () => {
         kind: "Announcement",
         parentId: null,
       },
+      select: { id: true },
     });
     expect(notify).toHaveBeenCalledWith({
       eventType: "education.announcement",
@@ -149,11 +154,13 @@ describe("postAnnouncement", () => {
         { userId: "U-Grace", link: "/portal/education/off-1/hub" },
       ],
     });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.announcement.create",
-      userId: "U-Instructor",
-      targetId: "off-1",
-      metadata: { recipients: 2 },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.announcement.posted",
+      entityId: "post-1",
+      actor: { kind: "member", userId: "U-Instructor" },
+      data: { offeringId: "off-1", kind: "Announcement" },
+      request: undefined,
+      auditMetadata: { recipients: 2 },
     });
   });
 
@@ -165,12 +172,12 @@ describe("postAnnouncement", () => {
     expect(mockPrisma.educationAnnouncement.create).toHaveBeenCalled();
   });
 
-  it("still returns ok and audits when notify() fails", async () => {
+  it("still returns ok and emits when notify() fails", async () => {
     asManager();
     mockPrisma.educationApplication.findMany.mockResolvedValue([enrollee("U-Ada", "a@dali")]);
     vi.mocked(notify).mockRejectedValue(new Error("x"));
     expect(await postAnnouncement(base)).toEqual({ ok: true });
-    expect(logAuditEvent).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalled();
   });
 
   it("a manager can post a quiet Message that never fans out", async () => {
@@ -179,9 +186,27 @@ describe("postAnnouncement", () => {
     await postAnnouncement({ ...base, kind: "Message" });
     expect(mockPrisma.educationAnnouncement.create.mock.calls[0][0].data.kind).toBe("Message");
     expect(notify).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ metadata: { kind: "Message" } }),
+    expect(emit).toHaveBeenCalledWith(
+      prisma,
+      expect.objectContaining({ data: { offeringId: "off-1", kind: "Message" }, auditMetadata: {} }),
     );
+  });
+
+  it("emits nothing and does not notify when the insert throws", async () => {
+    asManager();
+    mockPrisma.educationApplication.findMany.mockResolvedValue([enrollee("U-Ada", "a@dali")]);
+    mockPrisma.educationAnnouncement.create.mockRejectedValueOnce(new Error("db"));
+    await expect(postAnnouncement(base)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    asManager();
+    const tx = { educationAnnouncement: { create: vi.fn().mockResolvedValue({ id: "tx-post" }) } };
+    await postAnnouncement(base, tx as never);
+    expect((prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "tx-post" }));
   });
 
   it("a student cannot broadcast: requested Announcement is downgraded to Message with no notifications", async () => {
@@ -221,8 +246,9 @@ describe("postAnnouncement", () => {
       expect(data.parentId).toBe("p1");
       expect(data.kind).toBe("Message");
       expect(notify).not.toHaveBeenCalled();
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ metadata: { kind: "Reply" } }),
+      expect(emit).toHaveBeenCalledWith(
+        prisma,
+        expect.objectContaining({ data: { offeringId: "off-1", kind: "Reply" } }),
       );
     });
 
@@ -256,12 +282,20 @@ describe("deleteAnnouncement", () => {
     mockPrisma.educationAnnouncement.findUnique.mockResolvedValue({ offeringId: "off-1", authorId: "U-Ada" });
     expect(await deleteAnnouncement(args)).toEqual({ ok: true });
     expect(mockPrisma.educationAnnouncement.delete).toHaveBeenCalledWith({ where: { id: "p1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.announcement.delete",
-      userId: "U-Ada",
-      targetId: "off-1",
-      metadata: { postId: "p1" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.announcement.deleted",
+      entityId: "p1",
+      actor: { kind: "member", userId: "U-Ada" },
+      data: { offeringId: "off-1" },
+      request: undefined,
     });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    mockPrisma.educationAnnouncement.findUnique.mockResolvedValue({ offeringId: "off-1", authorId: "U-Ada" });
+    mockPrisma.educationAnnouncement.delete.mockRejectedValueOnce(new Error("db"));
+    await expect(deleteAnnouncement(args)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("lets a manager delete someone else's post", async () => {

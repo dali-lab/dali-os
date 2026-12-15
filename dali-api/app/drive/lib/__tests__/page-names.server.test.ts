@@ -1,30 +1,48 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({
-  prisma: { page: { findFirst: vi.fn() }, projectFile: { findFirst: vi.fn() } },
+  prisma: { page: { findMany: vi.fn() }, projectFile: { findMany: vi.fn() } },
 }));
 
 import { prisma } from "~/lib/db.server";
-import { assertUniqueName, findNameConflict, nameConflictResponse, PageNameConflictError } from "../page-names.server";
+import { suffixedTitle, uniqueTitle } from "../page-names.server";
 
-const pageFind = prisma.page.findFirst as unknown as ReturnType<typeof vi.fn>;
-const fileFind = prisma.projectFile.findFirst as unknown as ReturnType<typeof vi.fn>;
+const pageFind = prisma.page.findMany as unknown as ReturnType<typeof vi.fn>;
+const fileFind = prisma.projectFile.findMany as unknown as ReturnType<typeof vi.fn>;
 
 const lab = { workspaceType: "Lab" as const, workspaceId: null, parentPageId: null };
+const titles = (...names: string[]) => names.map((title) => ({ title }));
 
 beforeEach(() => {
   vi.resetAllMocks();
-  pageFind.mockResolvedValue(null);
-  fileFind.mockResolvedValue(null);
+  pageFind.mockResolvedValue([]);
+  fileFind.mockResolvedValue([]);
 });
 
-describe("findNameConflict: pages", () => {
-  it("is null when no live page of that kind has the name", async () => {
-    expect(await findNameConflict({ ...lab, kind: "FreeForm", title: "Notes" })).toBeNull();
+describe("suffixedTitle", () => {
+  it("adds the number after a page title", () => {
+    expect(suffixedTitle("Untitled", 2, "FreeForm")).toBe("Untitled 2");
+    expect(suffixedTitle("New folder", 3, "Folder")).toBe("New folder 3");
   });
 
-  it("matches the same kind, place and name, ignoring case, among live non-template pages", async () => {
-    await findNameConflict({ ...lab, parentPageId: "f1", kind: "Folder", title: "  Plans " });
+  it("puts the number before a file's extension", () => {
+    expect(suffixedTitle("report.pdf", 2, "File")).toBe("report (2).pdf");
+    expect(suffixedTitle("archive.tar.gz", 2, "File")).toBe("archive.tar (2).gz");
+  });
+
+  it("appends to a file with no extension, or a dotfile", () => {
+    expect(suffixedTitle("README", 2, "File")).toBe("README (2)");
+    expect(suffixedTitle(".env", 2, "File")).toBe(".env (2)");
+  });
+});
+
+describe("uniqueTitle: pages", () => {
+  it("keeps a free name, trimmed", async () => {
+    expect(await uniqueTitle({ ...lab, kind: "FreeForm", title: "  Notes " })).toBe("Notes");
+  });
+
+  it("looks among live non-template pages of the same kind in the same place, ignoring case", async () => {
+    await uniqueTitle({ ...lab, parentPageId: "f1", kind: "Folder", title: "Plans" });
     expect(pageFind).toHaveBeenCalledWith({
       where: {
         workspaceType: "Lab",
@@ -34,93 +52,67 @@ describe("findNameConflict: pages", () => {
         kind: "Folder",
         archivedAt: null,
         isTemplate: false,
-        title: { equals: "Plans", mode: "insensitive" },
+        title: { startsWith: "Plans", mode: "insensitive" },
       },
-      select: { id: true },
+      select: { title: true },
     });
     expect(fileFind).not.toHaveBeenCalled();
   });
 
   it("checks the top level without a parent filter", async () => {
-    await findNameConflict({ ...lab, kind: "FreeForm", title: "Notes" });
+    await uniqueTitle({ ...lab, kind: "FreeForm", title: "Notes" });
     expect(pageFind.mock.calls[0][0].where).not.toHaveProperty("parent");
     expect(pageFind.mock.calls[0][0].where.parentPageId).toBeNull();
   });
 
   it("leaves the renamed or moved row out of the comparison", async () => {
-    await findNameConflict({ ...lab, kind: "FreeForm", title: "Notes", excludeId: "p9" });
+    await uniqueTitle({ ...lab, kind: "FreeForm", title: "Notes", excludeId: "p9" });
     expect(pageFind.mock.calls[0][0].where.id).toEqual({ not: "p9" });
   });
 
-  it.each([
-    ["Folder", "folder"],
-    ["FreeForm", "document"],
-    ["Notebook", "notebook"],
-    ["Whiteboard", "whiteboard"],
-    ["Form", "form"],
-  ] as const)("names a %s as a %s", async (kind, label) => {
-    pageFind.mockResolvedValue({ id: "other" });
-    expect(await findNameConflict({ ...lab, kind, title: "Roadmap" })).toBe(
-      `A ${label} named “Roadmap” already exists here`,
-    );
+  it("numbers a taken name", async () => {
+    pageFind.mockResolvedValue(titles("Untitled"));
+    expect(await uniqueTitle({ ...lab, kind: "FreeForm", title: "Untitled" })).toBe("Untitled 2");
+  });
+
+  it("matches a taken name regardless of case", async () => {
+    pageFind.mockResolvedValue(titles("UNTITLED"));
+    expect(await uniqueTitle({ ...lab, kind: "FreeForm", title: "untitled" })).toBe("untitled 2");
+  });
+
+  it("takes the first free number", async () => {
+    pageFind.mockResolvedValue(titles("New folder", "New folder 2", "New folder 4"));
+    expect(await uniqueTitle({ ...lab, kind: "Folder", title: "New folder" })).toBe("New folder 3");
+  });
+
+  it("is not blocked by a longer name that merely starts the same way", async () => {
+    pageFind.mockResolvedValue(titles("Untitled whiteboard"));
+    expect(await uniqueTitle({ ...lab, kind: "FreeForm", title: "Untitled" })).toBe("Untitled");
   });
 });
 
-describe("findNameConflict: files", () => {
+describe("uniqueTitle: files", () => {
   it("looks among live files in the folder, scoped by project id for a project", async () => {
-    fileFind.mockResolvedValue({ id: "x" });
-    const msg = await findNameConflict({
-      workspaceType: "Project",
-      workspaceId: "proj1",
-      parentPageId: "f1",
-      kind: "File",
-      title: "report.pdf",
-    });
-    expect(msg).toBe("A file named “report.pdf” already exists here");
+    await uniqueTitle({ workspaceType: "Project", workspaceId: "p1", parentPageId: "f1", kind: "File", title: "logo.png" });
     expect(fileFind).toHaveBeenCalledWith({
       where: {
-        projectId: "proj1",
+        projectId: "p1",
         folderPageId: "f1",
         archivedAt: null,
-        title: { equals: "report.pdf", mode: "insensitive" },
+        title: { startsWith: "logo", mode: "insensitive" },
       },
-      select: { id: true },
+      select: { title: true },
     });
     expect(pageFind).not.toHaveBeenCalled();
   });
 
   it("scopes a lab or personal file by workspace columns", async () => {
-    await findNameConflict({ workspaceType: "Member", workspaceId: "u1", parentPageId: null, kind: "File", title: "a.txt" });
-    expect(fileFind.mock.calls[0][0].where).toMatchObject({
-      workspaceType: "Member",
-      workspaceId: "u1",
-      folderPageId: null,
-    });
-  });
-});
-
-describe("assertUniqueName", () => {
-  it("resolves when the name is free", async () => {
-    await expect(assertUniqueName({ ...lab, kind: "FreeForm", title: "Notes" })).resolves.toBeUndefined();
+    await uniqueTitle({ workspaceType: "Member", workspaceId: "u1", parentPageId: null, kind: "File", title: "a.txt" });
+    expect(fileFind.mock.calls[0][0].where).toMatchObject({ workspaceType: "Member", workspaceId: "u1", folderPageId: null });
   });
 
-  it("throws a 409 PageNameConflictError carrying the message", async () => {
-    pageFind.mockResolvedValue({ id: "other" });
-    const err = await assertUniqueName({ ...lab, kind: "FreeForm", title: "Notes" }).catch((e) => e);
-    expect(err).toBeInstanceOf(PageNameConflictError);
-    expect(err.status).toBe(409);
-    expect(err.message).toBe("A document named “Notes” already exists here");
-  });
-});
-
-describe("nameConflictResponse", () => {
-  it("turns the error into a 409 with the error key", async () => {
-    const res = nameConflictResponse(new PageNameConflictError("A folder named “X” already exists here"))!;
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "A folder named “X” already exists here" });
-  });
-
-  it("ignores other errors", () => {
-    expect(nameConflictResponse(new Error("boom"))).toBeNull();
+  it("numbers a taken file name before its extension", async () => {
+    fileFind.mockResolvedValue(titles("report.pdf", "report (2).pdf"));
+    expect(await uniqueTitle({ ...lab, kind: "File", title: "report.pdf" })).toBe("report (3).pdf");
   });
 });

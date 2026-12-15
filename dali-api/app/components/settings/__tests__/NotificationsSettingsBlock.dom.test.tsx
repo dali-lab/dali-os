@@ -149,12 +149,12 @@ describe("NotificationsSettingsBlock outside the lab", () => {
     expect(fields["education.discussion:email"]).toBe("Off");
   });
 
-  it("shows partners their comment replies", async () => {
+  it("shows partners their comment replies and partner events", async () => {
     await mount({ audience: "partner", action: "/settings/notifications" });
     const areas = Array.from(container.querySelectorAll("section > button[aria-expanded]")).map(
       (b) => b.querySelector("[id]")?.textContent,
     );
-    expect(areas).toEqual(["Documents"]);
+    expect(areas).toEqual(["Documents", "Partners"]);
     expect(box("Comment replies in-app")).not.toBeNull();
   });
 });

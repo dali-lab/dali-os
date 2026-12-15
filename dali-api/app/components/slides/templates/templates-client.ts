@@ -6,7 +6,7 @@ export interface TemplateRow {
   title: string;
   themeId: string;
   slideCount: number;
-  scope: "lab" | "project";
+  scope: "lab" | "project" | "core";
   firstLayoutId: string | null;
   canDelete: boolean;
 }
@@ -14,13 +14,14 @@ export interface TemplateRow {
 export interface TemplateList {
   templates: TemplateRow[];
   canSaveToProject: boolean;
+  canSaveToCore?: boolean;
 }
 
 export interface SaveTemplateInput {
   kind: "Deck" | "Slide";
   title: string;
   pageId: string;
-  scope: "lab" | "project";
+  scope: "lab" | "project" | "core";
   themeId: string;
   slides: unknown[];
 }
@@ -82,9 +83,12 @@ export async function applyTemplateToDeck(pageId: string, templateId: string): P
   }
 }
 
-export async function fetchScopeTemplates(projectId: string | null): Promise<TemplateRow[]> {
+export async function fetchScopeTemplates(projectId: string | null, core = false): Promise<TemplateRow[]> {
   try {
-    const q = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+    const params = new URLSearchParams();
+    if (projectId) params.set("projectId", projectId);
+    if (core) params.set("core", "1");
+    const q = params.size ? `?${params}` : "";
     const res = await fetch(`/api/slide-templates${q}`, { credentials: "same-origin" });
     return res.ok ? ((await res.json()) as { templates: TemplateRow[] }).templates : [];
   } catch {

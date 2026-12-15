@@ -1,9 +1,10 @@
 ---
 title: PowerPoint and slide decks
 summary: Download a deck as a PowerPoint file, add slides from a PowerPoint file, or start a new deck from one.
-flag: slides-collab
+audience: [alumni]
 paths: [/slides/:pageId]
 keywords: [slides, deck, powerpoint, pptx, import, export, download, google slides]
+questions: ["How do I download a deck as PowerPoint?","How do I add slides from a PowerPoint file?","How do I start a new deck from a PowerPoint file?"]
 ---
 
 You can move slides between DALI OS and PowerPoint. Text, images and speaker notes come across. The look is approximate, so expect to tidy a few slides.
@@ -26,7 +27,7 @@ Old .ppt files aren't supported. Save the file as .pptx in PowerPoint first.
 
 ## Start a new deck from a PowerPoint file
 
-In [Drive](/drive), click **New** and choose **New deck from PowerPoint**. The deck is named after the file and opens with the slides added.
+In [Drive](/drive), click **New**, choose **New slide deck**, then **From PowerPoint**. The deck is named after the file and opens with the slides added.
 
 ## Google Slides
 

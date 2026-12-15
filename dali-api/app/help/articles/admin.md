@@ -4,6 +4,7 @@ summary: What each Admin section does, including background jobs, feature flags,
 audience: [core, admin]
 paths: [/admin, /admin/platform/jobs, /admin/platform/flags, /admin/insights/ai-usage, /admin/insights/audit-log, /admin/insights/analytics, /admin/messaging/senders, /admin/accounts/users, /admin/accounts/security]
 keywords: [admin, jobs, background jobs, run now, feature flag, rollout, ai usage, tokens, audit log, analytics, senders, site users, log in as, payroll, security]
+questions: ["What does each Admin section do?","Where do I turn a background job on or off?","Who can use which Admin tools?"]
 ---
 
 Admin holds the system-level tools: the platform, messaging, usage and accounts. It appears in the sidebar for Core and Admin. Some tools are limited to Admin, as noted below. Everyone else who opens an Admin page lands on the home page.
@@ -12,11 +13,20 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 ## Platform
 
-**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status (**Healthy**, **Failing**, **Running**, **Paused** or **Not run yet**), the schedule, and the last and next run.
+**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or filter to **Needs attention** or **Paused**.
 
-- Change the interval (minutes between runs) and any job settings, then select **Save**.
+- **Healthy**: the last run finished with nothing failed.
+- **Partial failures**: some of the last run's work did not go through. The job's details show a sample of the errors, and the job tries that work again on its next run.
+- **Failing**: the last run failed outright, or everything it tried failed.
+- **Overdue**: the job has not run on schedule, which usually means the job runner stopped.
+- **Running**, **Paused** and **Not run yet** mean what they say.
+
+Failing, partial failures and overdue jobs are listed first and show up on the Admin overview.
+
+- Select a job to open its details: the full error, its settings and its recent runs. Runs that found nothing to do are not kept.
+- Change the minutes between runs and any job settings in the details, then select **Save**.
 - Use the switch at the end of the row to pause or resume one job.
-- Select **Run now** to run it immediately. Confirm first, because some jobs email or Slack members right away. A failing job shows **Retry now** and its error message.
+- Select **Run now** (the play button) to run it immediately. Confirm first, because some jobs email or Slack members right away. A job with problems shows **Retry now**. A message tells you how the run went.
 - Digest jobs only send inside their time window, so **Run now** outside it does nothing.
 
 **Feature flags** ([/admin/platform/flags](/admin/platform/flags)) controls who sees features that are still being rolled out. Search for a flag, open it, and choose who it is on for: **Everyone**, one or more roles, or named people. Select **Save**. Turning a flag on for everyone asks you to confirm. Flags are off by default, and a flag only works for someone if it is switched on and they match its targeting.
@@ -25,7 +35,7 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 **Outbox** shows every email and Slack message the app has sent or tried to send, with **Retry** and **Cancel send**. See [Core tools](/help/articles/core-tools) for how to use it.
 
-**Senders & inboxes** ([/admin/messaging/senders](/admin/messaging/senders)) lists the Gmail account behind each kind of email, with a status (**Connected**, **Capped**, **Error** or **Not set up**) and a daily cap you can edit. If a sender is disabled, email of that kind falls back to another sender. Only admins can change shared inbox categories, on the same page.
+**Senders & inboxes** ([/admin/messaging/senders](/admin/messaging/senders)) lists the Gmail account behind each kind of email, with a status (**Connected**, **Capped**, **Error** or **Not set up**) and a daily cap you can edit. If a sender is disabled, email of that kind falls back to another sender. Only admins can connect or reconnect a sender, and only one of the lab's approved sender mailboxes can be connected. Only admins can change shared inbox categories, on the same page.
 
 ## Insights
 
@@ -49,4 +59,4 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 ## Who can do what
 
-Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Payroll and Site users, change Security rules and shared inbox categories, change lab access and create or delete domains in [Roles & domains](/core/access).
+Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Payroll and Site users, connect email senders, change Security rules and shared inbox categories, and change lab access, Core titles and domain leads and create or delete domains in [Roles & domains](/core/access).

@@ -3,16 +3,15 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     term: { findMany: vi.fn() },
+    project: { findMany: vi.fn() },
     form: { findUnique: vi.fn(), update: vi.fn() },
     formVersion: { findMany: vi.fn() },
   },
 }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({
@@ -30,20 +29,23 @@ vi.mock("~/forms/lib/mapped-questions.server", () => ({
 vi.mock("~/forms/lib/prefill.server", () => ({ formFillers: async (id: string) => (id === "f1" ? ["partner"] : []) }));
 vi.mock("~/forms/lib/version-responses.server", () => ({ loadVersionResponses: vi.fn() }));
 vi.mock("~/forms/lib/version-summary.server", () => ({ loadVersionSummary: vi.fn() }));
+vi.mock("~/forms/lib/form-page.server", () => ({ updateFormFields: vi.fn() }));
 vi.mock("~/forms/lib/form-response.server", () => ({ deleteFormResponse: vi.fn() }));
 vi.mock("~/forms/lib/form-tracker.server", () => ({
   loadTrackerCounts: vi.fn(),
   loadTrackerList: vi.fn(),
   sendFormReminder: vi.fn(),
 }));
+vi.mock("~/lib/feature-flags.server", () => ({ isFeatureSwitchedOn: vi.fn(async () => false) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("~/forms/components/FormDetail", () => ({ FormDetail: () => null }));
 vi.mock("~/components/PageIcon", () => ({ PageIcon: () => null }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import { loadFormForEdit, runFormsAction } from "~/forms/lib/forms-data";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
 import { loadFormHiringLinks, unlinkHiringForm } from "~/forms/lib/form-links.server";
@@ -52,7 +54,6 @@ import { loadVersionResponses } from "~/forms/lib/version-responses.server";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import { loadTrackerCounts, loadTrackerList, sendFormReminder } from "~/forms/lib/form-tracker.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loader, action, handle } from "~/forms/routes/forms.edit.$formId";
 
 const request = new Request("http://os.test/forms/edit/f1");
@@ -61,7 +62,7 @@ const run = () => loader({ request, params: { formId: "f1" } } as never) as Prom
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(canBuildForm).mockResolvedValue(true);
   vi.mocked(loadFormForEdit).mockResolvedValue({
     id: "f1",
@@ -71,11 +72,25 @@ beforeEach(() => {
     workspaceType: "Project",
   } as never);
   (prisma as any).term.findMany.mockResolvedValue([]);
+  (prisma as any).project.findMany.mockResolvedValue([]);
   vi.mocked(formUsages).mockResolvedValue([]);
   vi.mocked(managingUsage).mockReturnValue(null as never);
   vi.mocked(loadFormHiringLinks).mockResolvedValue([] as never);
   vi.mocked(driveFolderCrumbs).mockResolvedValue(null as never);
   vi.mocked(getCollabToken).mockResolvedValue("tok" as never);
+});
+
+describe("forms.edit loader projects for leaving out of a Database list", () => {
+  it("offers only non-private, non-archived projects", async () => {
+    (prisma as any).project.findMany.mockResolvedValue([{ id: "p1", name: "Alpha" }]);
+    const data = await run();
+    expect(data.projects).toEqual([{ id: "p1", name: "Alpha" }]);
+    expect((prisma as any).project.findMany).toHaveBeenCalledWith({
+      where: { isPrivate: false, status: { not: "Archived" } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    });
+  });
 });
 
 describe("forms.edit loader results paging", () => {
@@ -85,9 +100,10 @@ describe("forms.edit loader results paging", () => {
       folderPageId: null,
       versions: [{ id: "v2", versionNumber: 2, questions: [] }],
       workspaceType: "Project",
+      responseColumns: [{ id: "member:termsInLab" }],
     } as never);
     vi.mocked(loadVersionResponses).mockResolvedValue({ versionId: "v2" } as never);
-    const req = new Request("http://os.test/forms/edit/f1?view=results&version=2&show=responses&page=3&q=ada&slot=Tue&member=termsInLab");
+    const req = new Request("http://os.test/forms/edit/f1?view=results&version=2&show=responses&page=3&q=ada&slot=Tue");
     await loader({ request: req, params: { formId: "f1" } } as never);
     expect(loadVersionResponses).toHaveBeenCalledWith("f1", "v2", {
       page: 3,
@@ -105,6 +121,7 @@ describe("forms.edit loader results paging", () => {
       folderPageId: null,
       versions: [{ id: "v2", versionNumber: 2, questions: [] }],
       workspaceType: "Project",
+      responseColumns: [],
     } as never);
     const req = new Request("http://os.test/forms/edit/f1?view=results&show=responses&page=-4");
     await loader({ request: req, params: { formId: "f1" } } as never);
@@ -130,21 +147,13 @@ describe("forms.edit saved response columns", () => {
     } as never);
   const resultsReq = new Request("http://os.test/forms/edit/f1?view=results&show=responses&member=projectHistory");
 
-  it("loads the form's saved columns and ignores the URL when the flag is on", async () => {
+  it("loads the form's saved columns and ignores the URL", async () => {
     withVersion([{ id: "member:hiredRoles" }, { id: "q1", label: "Role" }]);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     await loader({ request: resultsReq, params: { formId: "f1" } } as never);
     expect(vi.mocked(loadVersionResponses).mock.calls[0][2]?.columns).toEqual([
       { id: "member:hiredRoles" },
       { id: "q1", label: "Role" },
     ]);
-  });
-
-  it("keeps reading the URL when the flag is off", async () => {
-    withVersion([{ id: "member:hiredRoles" }]);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    await loader({ request: resultsReq, params: { formId: "f1" } } as never);
-    expect(vi.mocked(loadVersionResponses).mock.calls[0][2]?.columns).toEqual([{ id: "member:projectHistory" }]);
   });
 
   const save = (op: unknown) => {
@@ -171,36 +180,28 @@ describe("forms.edit saved response columns", () => {
   };
 
   it("applies the op against every version's questions and saves the full list", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     savedForm(["member:termsInLab"]);
     expect(await save({ op: "move", id: "member:termsInLab", dir: -1 })).toEqual({ ok: true });
-    expect((prisma as any).form.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { responseColumns: [{ id: "q1" }, { id: "member:termsInLab" }, { id: "q2" }] },
-    });
+    expect(updateFormFields).toHaveBeenCalledWith(
+      "f1",
+      { responseColumns: [{ id: "q1" }, { id: "member:termsInLab" }, { id: "q2" }] },
+      "u1",
+      { request: expect.any(Request) },
+    );
   });
 
   it("rejects a malformed op or an unknown column without saving", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     savedForm(null);
     expect((await save({ op: "drop", id: "q1" })).status).toBe(400);
     expect((await save({ op: "hide", id: "q9" })).status).toBe(400);
-    expect((prisma as any).form.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses to save while the flag is off", async () => {
-    vi.mocked(isFeatureEnabled).mockResolvedValue(false);
-    const res = await save({ op: "show", id: "member:hiredRoles" });
-    expect(res.status).toBe(403);
-    expect((prisma as any).form.update).not.toHaveBeenCalled();
+    expect(updateFormFields).not.toHaveBeenCalled();
   });
 
   it("refuses someone who can't build the form", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(false);
-    vi.mocked(isFeatureEnabled).mockResolvedValue(true);
     const res = await save({ op: "show", id: "member:hiredRoles" });
     expect(res.status).toBe(403);
-    expect((prisma as any).form.update).not.toHaveBeenCalled();
+    expect(updateFormFields).not.toHaveBeenCalled();
   });
 });
 
@@ -500,6 +501,7 @@ describe("forms.edit summary", () => {
       folderPageId: null,
       versions: [version],
       workspaceType: "Project",
+      responseColumns: [],
     } as never);
     vi.mocked(loadVersionSummary).mockResolvedValue({ versionId: "v1" } as never);
     vi.mocked(loadVersionResponses).mockResolvedValue({ versionId: "v1" } as never);

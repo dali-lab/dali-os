@@ -1,8 +1,8 @@
 import type { Route } from "./+types/api.domain-applications.$id.reopen-scheduling";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
+import { reopenInterviewScheduling } from "~/hiring/lib/interviews.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { applicantCancelledInterview } from "~/hiring/lib/domain-application-status";
 import { invitedRoundId } from "~/hiring/lib/interview-rounds.server";
@@ -16,10 +16,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
-  }
-
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Only hiring leads can reopen scheduling" }, { status: 403 });
   }
 
   const da = await prisma.domainApplication.findUnique({
@@ -41,6 +37,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!da) {
     return Response.json({ error: "Domain application not found" }, { status: 404 });
   }
+  const denied = await requireCycleAccess(request, auth.user.sub, da.application.applicationCycleId);
+  if (denied) return denied;
 
   const gate = await requireApiSignedOrForbidden(auth.user.sub, da.application.applicationCycleId);
   if (gate) return gate;
@@ -64,21 +62,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     .filter((i) => i.interviewRoundId === roundId && i.status === "CancelledByApplicant")
     .map((i) => i.id);
 
-  await prisma.interview.updateMany({
-    where: { id: { in: interviewIds }, status: "CancelledByApplicant" },
-    data: { status: "CancelledByAdmin" },
-  });
-
-  await logAuditEvent({
-    action: "interview.reopen-scheduling",
-    userId: auth.user.sub,
-    targetId: da.id,
-    metadata: {
-      domainApplicationId: da.id,
-      applicationCycleId: da.application.applicationCycleId,
-      interviewRoundId: roundId,
-      interviewIds,
-    },
+  await reopenInterviewScheduling({
+    domainApplicationId: da.id,
+    cycleId: da.application.applicationCycleId,
+    roundId,
+    interviewIds,
+    actorId: auth.user.sub,
     request,
   });
 

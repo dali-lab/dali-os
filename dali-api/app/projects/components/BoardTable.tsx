@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useFetcher, useSearchParams } from "react-router";
+import { useFetcher, useRevalidator, useSearchParams } from "react-router";
+import { ResponseEditor } from "~/forms/components/ResponseEditor";
 import {
   ResponseTable,
   type ColumnControls,
@@ -24,7 +25,7 @@ import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Slot } from "~/projects/lib/form-slots";
 import { OPEN_PARAM } from "~/projects/lib/board-filters";
 
-type BoardRow = {
+export type BoardRow = {
   submissionId: string;
   enteredBy: string | null;
   userId: string;
@@ -145,6 +146,8 @@ export function BoardTable<R extends BoardRow>({
   const [searchParams, setSearchParams] = useSearchParams();
   const edit = useColumnEdits();
   const [statusColumn, setStatusColumn] = useState<BoardColumn | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const revalidator = useRevalidator();
   const openId = searchParams.get(OPEN_PARAM);
   const open = rows.find((r) => r.userId === openId) ?? null;
   const setOpen = (userId: string | null) =>
@@ -174,10 +177,7 @@ export function BoardTable<R extends BoardRow>({
 
   return (
     <>
-      {rows.length === 0 ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">{emptyMessage}</div>
-      ) : (
-        <ResponseTable
+      <ResponseTable
           lead={[
             {
               key: "member",
@@ -203,8 +203,8 @@ export function BoardTable<R extends BoardRow>({
           value={(r, key) => r.cells[key] ?? ""}
           onOpen={(r) => setOpen(r.userId)}
           controls={editable ? controls : null}
+          empty={emptyMessage}
         />
-      )}
       <ResponseDrawer
         open={open !== null}
         onClose={() => setOpen(null)}
@@ -222,11 +222,26 @@ export function BoardTable<R extends BoardRow>({
           open && (drawerFooter || canDelete) ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               {drawerFooter?.(open)}
+              {canDelete && (
+                <Button variant="primary" size="sm" onClick={() => setEditing(open.submissionId)}>
+                  Edit response
+                </Button>
+              )}
               {canDelete && <DeleteResponse row={open} />}
             </div>
           ) : undefined
         }
       />
+      {editing && (
+        <ResponseEditor
+          submissionId={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            revalidator.revalidate();
+          }}
+        />
+      )}
       {statusColumn && (
         <StatusAnswersDialog
           column={statusColumn}

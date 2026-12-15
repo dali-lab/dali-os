@@ -81,7 +81,7 @@ describe("recordChunk (row lock)", () => {
     const u = await makeUser();
     const rec = (await createRecording(u.id, DOC)) as { id: string; status: "Pending" };
     await recordChunk(rec, "mic", 0, 0, true);
-    await requestStop({ id: rec.id, status: "Recording" });
+    await requestStop({ id: rec.id, status: "Recording" }, { actorId: u.id, final: false, byOwner: true });
     expect(await recordChunk(rec, "mic", 0, 1, true)).toEqual({ stopRequested: true });
     expect(await recordChunk({ id: "gone" }, "mic", 0, 0, true)).toEqual({ stopRequested: true });
   });
@@ -102,7 +102,7 @@ describe("state transitions", () => {
   it("stopping a Pending recording ends it outright", async () => {
     const u = await makeUser();
     const rec = (await createRecording(u.id, DOC)) as { id: string };
-    await requestStop({ id: rec.id, status: "Pending" });
+    await requestStop({ id: rec.id, status: "Pending" }, { actorId: u.id, final: false, byOwner: true });
     expect(await prisma.meetingRecording.findUniqueOrThrow({ where: { id: rec.id } })).toMatchObject({
       status: "Stopped",
       stopRequested: true,

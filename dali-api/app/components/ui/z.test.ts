@@ -20,7 +20,6 @@ const OVERLAY_Z = /z-\[(?:45|46|60|70|100)\]/;
 const ALLOWED = new Set([
   "components/ui/z.ts",
   "calendar/components/WeekGrid.tsx",
-  "projects/components/EpicSprintManager.tsx",
   "projects/routes/projects.$id.tsx",
 ]);
 

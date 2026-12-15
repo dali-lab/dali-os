@@ -3,6 +3,7 @@ import { Select } from "~/components/ui/floating";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Toggle } from "~/components/ui/Toggle";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
 
 // The one timesheet block shared by the Create Event modal and the edit
 // composer. It is purely presentational: the parent owns the role-key ENCODING
@@ -72,12 +73,11 @@ export function TimesheetFields({
             <label className="mb-1 block text-xs font-medium text-muted-foreground">
               What did you work on? <span className="text-destructive">*</span>
             </label>
-            <textarea
+            <TextArea
               value={workNote}
               onChange={(e) => onWorkNoteChange(e.target.value)}
               placeholder="Briefly describe what you worked on…"
               rows={2}
-              className={cn(fieldClass, "w-full resize-y")}
             />
           </div>
         </div>

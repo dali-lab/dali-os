@@ -65,6 +65,14 @@ export function ComplianceBlock({
               {ce.credits} of 1 required ·{" "}
               {ce.compliant ? (
                 "Nothing more needed this term."
+              ) : ce.credits > 0 && !ce.reflected ? (
+                isSelf ? (
+                  <Link to="/education/ce-credit" className="text-os-accent hover:underline">
+                    Write your reflection
+                  </Link>
+                ) : (
+                  "Reflection not submitted"
+                )
               ) : (
                 <a href="/education" className="text-os-accent hover:underline">
                   Find a course or workshop

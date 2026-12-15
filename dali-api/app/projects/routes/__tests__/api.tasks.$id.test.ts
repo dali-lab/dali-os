@@ -3,9 +3,17 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/auth", () => ({ requireProjectEditAccess: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
+}));
+vi.mock("~/projects/lib/task-sprint.server", () => ({
+  loadBoardSprintContext: vi.fn().mockResolvedValue({ kind: "Standard" }),
+  sprintAt: vi.fn(),
 }));
 vi.mock("~/projects/lib/github-task-sync", () => ({ syncIssueForTask: vi.fn() }));
 vi.mock("~/projects/lib/task-notifications.server", () => ({
@@ -14,7 +22,9 @@ vi.mock("~/projects/lib/task-notifications.server", () => ({
 
 import { requireProjectEditAccess } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { prisma, Prisma } from "~/lib/db.server";
+import { loadBoardSprintContext, sprintAt } from "~/projects/lib/task-sprint.server";
 import { action, loader } from "~/projects/routes/api.tasks.$id";
 
 const TASK_ID = "task-1";
@@ -70,7 +80,7 @@ beforeEach(() => {
       projectId: PROJECT_ID,
     }),
     update: vi.fn().mockResolvedValue({}),
-    delete: vi.fn().mockReturnValue("task-delete-op"),
+    delete: vi.fn().mockResolvedValue({}),
     count: vi.fn(),
   };
   mockPrisma.taskDependency = {
@@ -82,9 +92,9 @@ beforeEach(() => {
   mockPrisma.taskAssignee = {
     findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn().mockResolvedValue({ count: 0 }),
-    deleteMany: vi.fn().mockReturnValue("assignee-delete-op"),
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
-  mockPrisma.taskComment = { deleteMany: vi.fn().mockReturnValue("comment-delete-op") };
+  mockPrisma.taskComment = { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) };
   // Array form (DELETE) resolves the batch; callback form (PATCH) runs the
   // callback against the same mock client.
   mockPrisma.$transaction = vi.fn(async (arg: unknown) =>
@@ -110,6 +120,25 @@ describe("PATCH /api/tasks/:id epic", () => {
       where: { id: TASK_ID },
       data: { epicId: "epic-1", activityAt: expect.any(Date) },
     });
+  });
+});
+
+describe("PATCH /api/tasks/:id dueAtDefault", () => {
+  it("writes dueAtDefault true when the date is flagged as the sprint default", async () => {
+    const res = await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z", dueAtDefault: true });
+    expect(res.status).toBe(200);
+    expect(mockPrisma.task.update.mock.calls[0]![0].data).toMatchObject({ dueAtDefault: true });
+  });
+
+  it("writes dueAtDefault false for a dueAt sent without the flag", async () => {
+    await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z" });
+    expect(mockPrisma.task.update.mock.calls[0]![0].data).toMatchObject({ dueAtDefault: false });
+  });
+
+  it("rejects a non-boolean dueAtDefault", async () => {
+    const res = await call("PATCH", { dueAt: "2026-11-06T00:00:00.000Z", dueAtDefault: "yes" });
+    expect(res.status).toBe(400);
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
   });
 });
 
@@ -248,25 +277,22 @@ describe("DELETE /api/tasks/:id", () => {
       where: { taskId: TASK_ID },
     });
     expect(mockPrisma.task.delete).toHaveBeenCalledWith({ where: { id: TASK_ID } });
-    // Order matters: assignee/comment FKs are RESTRICT, so they precede the
-    // task row inside the batch.
-    expect(mockPrisma.$transaction).toHaveBeenCalledWith([
-      "assignee-delete-op",
-      "comment-delete-op",
-      "task-delete-op",
-    ]);
+    expect(mockPrisma.$transaction).toHaveBeenCalledOnce();
   });
 
-  it("logs the delete with the task title and project", async () => {
+  it("emits task.deleted, which carries the audit row with the title and project", async () => {
     await call("DELETE");
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledWith(
+      mockPrisma,
       expect.objectContaining({
-        action: "task.delete",
-        userId: "user-1",
-        targetId: TASK_ID,
-        metadata: { title: "Ship it", projectId: PROJECT_ID },
+        type: "task.deleted",
+        entityId: TASK_ID,
+        actor: { kind: "member", userId: "user-1" },
+        data: { projectId: PROJECT_ID },
+        auditMetadata: { title: "Ship it" },
       }),
     );
+    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
   it("404s when the task does not exist", async () => {
@@ -338,7 +364,7 @@ describe("GET /api/tasks/:id", () => {
       status: "InProgress",
       dueAt: new Date("2026-11-01T00:00:00.000Z"),
       projectId: PROJECT_ID,
-      project: { name: "Campus Compost" },
+      project: { name: "Campus Compost", kind: "Standard" },
       assignees: [{ user: { id: "u1", firstName: "Ada", lastName: "Lovelace" } }],
       ...overrides,
     };
@@ -355,8 +381,33 @@ describe("GET /api/tasks/:id", () => {
       assignee: { name: "Ada Lovelace" },
       assignees: [{ id: "u1", name: "Ada Lovelace" }],
       projectName: "Campus Compost",
+      projectId: PROJECT_ID,
+      projectKind: "Standard",
       dueAt: "2026-11-01T00:00:00.000Z",
+      sprintNumber: null,
+      offeringName: null,
     });
+  });
+
+  it("names the sprint a task is planned in", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue(taskRow({ sprintStartsOn: new Date("2026-11-30T00:00:00.000Z") }));
+    vi.mocked(sprintAt).mockReturnValue({ number: 6 } as never);
+    expect(await (await get()).json()).toMatchObject({ sprintNumber: 6 });
+    expect(loadBoardSprintContext).toHaveBeenCalledWith(PROJECT_ID);
+  });
+
+  it("gives Education tasks an offering name and no sprint", async () => {
+    mockPrisma.task.findUnique.mockResolvedValue(
+      taskRow({
+        project: { name: "Education", kind: "EducationBoard" },
+        sprintStartsOn: new Date("2026-11-30T00:00:00.000Z"),
+        offeringId: "o1",
+      }),
+    );
+    (mockPrisma as any).educationOffering = { findUnique: vi.fn().mockResolvedValue({ title: "Intro to Web" }) };
+    const body = await (await get()).json();
+    expect(body).toMatchObject({ sprintNumber: null, offeringName: "Intro to Web", projectKind: "EducationBoard" });
+    expect(loadBoardSprintContext).not.toHaveBeenCalled();
   });
 
   it("returns every assignee so a block can show co-owners", async () => {

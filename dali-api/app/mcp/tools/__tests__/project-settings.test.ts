@@ -7,7 +7,6 @@ vi.mock("~/lib/photo", () => ({ resolvePhotoUrl }));
 import { prisma } from "~/lib/db.server";
 import {
   runGetProjectSettings,
-  GET_PROJECT_SETTINGS_TOOL,
   ProjectSettingsNotFoundError,
 } from "~/mcp/tools/project-settings";
 
@@ -25,6 +24,7 @@ const PROJECT = {
   repoUrls: ["https://github.com/example/harbor"],
   figmaUrls: [],
   deploymentUrl: null,
+  deploymentUrlPartnerVisible: true,
   slackChannelName: "harbor",
   slackChannelId: "C1",
   githubTeamSlug: "harbor",
@@ -49,11 +49,7 @@ beforeEach(() => {
   resolvePhotoUrl.mockResolvedValue("https://cdn.example/photo.jpg");
 });
 
-describe("get_project_settings", () => {
-  it("scope is read", () => {
-    expect(GET_PROJECT_SETTINGS_TOOL.requiredScope).toBe("mcp:read");
-  });
-
+describe("project settings", () => {
   it("throws a 404 error for a missing project", async () => {
     mockPrisma.project.findUnique.mockResolvedValue(null);
     const err = await runGetProjectSettings("u1", { projectId: "nope" }).catch((e) => e);
@@ -73,6 +69,11 @@ describe("get_project_settings", () => {
     expect(out.imageUrl).toBe("https://cdn.example/photo.jpg");
     expect(resolvePhotoUrl).toHaveBeenCalledWith("s3://key");
     expect(out.showcaseStatus).toBe("Draft");
+  });
+
+  it("returns whether partners can open the deployment link", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue(PROJECT);
+    expect((await runGetProjectSettings("u1", { projectId: "p1" })).deploymentUrlPartnerVisible).toBe(true);
   });
 
   it("returns a null showcase status when there is no showcase", async () => {

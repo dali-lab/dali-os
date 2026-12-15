@@ -1,15 +1,6 @@
-// Sweeps every enabled InfraProject's Fly + Neon accounts and caches the result
-// so the Infrastructure dashboard renders from Postgres (instant, rate-limit
-// safe). Writes one latest-wins InfraSnapshot per (project, provider) plus usage
-// samples (Neon consumption + best-effort Fly egress). Idempotent and bounded;
-// a no-op when no projects are registered. Projects share one Neon org, so each
-// org is fetched once per run; each project's snapshot keeps the whole org (its
-// database picker needs it) and its usage rows cover only its linked databases.
-// Neon daily rows re-read the full 60-day window once per UTC day and only the
-// last two days on other runs, which keeps hourly runs to a few hundred upserts.
-
 import { logError } from "~/lib/log.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import {
@@ -18,6 +9,7 @@ import {
   type InfraProjectCreds,
 } from "~/lib/infra/project-infra.server";
 import {
+  FlyApiError,
   getFlyDayByApp,
   getFlyEgressByApp,
   getFlyInventory,
@@ -31,8 +23,15 @@ import {
   type NeonConsumptionSample,
 } from "~/lib/infra/neon.server";
 import { monthStart } from "~/lib/infra/neon-cost";
-import { branchScopeId, SCOPE } from "~/lib/infra/infra-scope";
-import type { FlyInventory, NeonInventory } from "~/lib/infra/types";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
+import { getAppEnv } from "~/lib/app-env";
+import { refreshNeedsYouCount } from "~/lib/infra/console.server";
+import { notifyQuotaThresholds } from "~/lib/infra/quota-alerts.server";
+import { syncProjectNeonAccess, type NeonOrgCache } from "~/lib/infra/neon-access.server";
+import { branchScopeId, projectFlyApps, SCOPE } from "~/lib/infra/infra-scope";
+import type { FlyErrorPayload, FlyInventory, NeonAccessPayload, NeonInventory } from "~/lib/infra/types";
+import { getVaultInventory, vaultwardenConfigured } from "~/lib/infra/vaultwarden.server";
+import { VAULT_ORG_SNAPSHOT } from "~/lib/infra/vault-scope";
 
 type UsageRow = {
   provider: "fly" | "neon";
@@ -53,7 +52,8 @@ function startOfUtcDay(d: Date): Date {
 }
 
 function isFirstRunOfDay(ctx: JobContext): boolean {
-  return !ctx.lastSuccessAt || startOfUtcDay(ctx.lastSuccessAt).getTime() !== startOfUtcDay(ctx.now).getTime();
+  const last = ctx.lastRunAt ?? ctx.lastSuccessAt;
+  return !last || startOfUtcDay(last).getTime() !== startOfUtcDay(ctx.now).getTime();
 }
 
 // Every day Fly still has on the first run of a UTC day, then just yesterday
@@ -81,8 +81,6 @@ type FlyOrgUsage = {
   daily: FlyDaySample[];
 };
 
-// Logs and degrades to empty so a failed usage read never blanks the
-// inventory, but never fails silently either.
 function usageReadFailed<T>(what: string, org: string): (err: unknown) => T[] {
   return (err) => {
     console.error(`infra-snapshot ${what} read failed`, org, err instanceof Error ? err.message : err);
@@ -193,7 +191,7 @@ function neonUsageRows(usage: NeonOrgUsage, inv: NeonInventory, linked: Set<stri
 // (project, provider) so the render always reads exactly one current row.
 async function writeSnapshot(
   projectId: string,
-  provider: "fly" | "neon",
+  provider: "fly" | "neon" | "vaultwarden" | "fly-error" | "neon-access",
   payload: unknown,
 ): Promise<void> {
   const snap = await prisma.infraSnapshot.create({
@@ -224,20 +222,82 @@ async function upsertUsage(projectId: string, r: UsageRow): Promise<void> {
 }
 
 export async function runInfraSnapshot(ctx: JobContext): Promise<JobResult> {
+  const failures = jobFailures("infra-snapshot");
+  let vault = 0;
+  try {
+    if (await refreshVaultSnapshot()) vault = 1;
+  } catch (err) {
+    failures.record("vault", err);
+  }
   const projects = await listEnabledInfraProjectCreds();
-  if (projects.length === 0) return { items: 0, note: "no registered projects" };
-  return sweepProjects(projects, ctx);
+  if (projects.length === 0) return { items: vault, ...failures.result(), note: "no registered projects" };
+  const swept = await sweepProjects(projects, ctx, failures);
+  const access = await syncNeonAccessBatch(projects, ctx, failures);
+  const alerts = await afterSweep(ctx, failures);
+  return {
+    items: swept.providers + vault,
+    ...failures.result(),
+    note: `${projects.length} projects · ${swept.usageSamples} usage samples · neon access ${access} · ${alerts}`,
+  };
 }
 
-// After a project's infra config is saved: copy another project's latest sweep
-// of the same Neon org (so its databases show at once), then sweep this project
-// in the background for its own usage. Never throws into the save.
+async function afterSweep(ctx: JobContext, failures: JobFailures): Promise<string> {
+  if (!(await isFeatureSwitchedOn("infra-dashboard"))) return "alerts off";
+  const parts: string[] = [];
+  try {
+    parts.push(`${await notifyQuotaThresholds(ctx.now)} limit alerts`);
+  } catch (err) {
+    failures.record("limit alerts", err);
+    parts.push("limit alerts failed");
+  }
+  try {
+    parts.push(`${await refreshNeedsYouCount(ctx.now)} need you`);
+  } catch (err) {
+    failures.record("needs-you count", err);
+  }
+  return parts.join(" · ");
+}
+
+async function syncNeonAccessBatch(projects: InfraProjectCreds[], ctx: JobContext, failures: JobFailures): Promise<string> {
+  const limit = Math.max(0, Math.floor(ctx.settings.neonAccessPerRun ?? 5));
+  if (limit === 0 || getAppEnv() !== "prod" || !neonConfigured() || !(await isFeatureSwitchedOn("infra-dashboard"))) return "off";
+  const eligible = projects.filter((p) => p.neonOrgId && p.neonProjectIds.length > 0);
+  if (eligible.length === 0) return "none";
+  const last = await prisma.infraSnapshot.findMany({
+    where: { provider: "neon-access", projectId: { in: eligible.map((p) => p.projectId) } },
+    select: { projectId: true, fetchedAt: true },
+  });
+  const at = new Map(last.map((s) => [s.projectId, s.fetchedAt.getTime()]));
+  const batch = [...eligible].sort((a, b) => (at.get(a.projectId) ?? 0) - (at.get(b.projectId) ?? 0)).slice(0, limit);
+  const cache: NeonOrgCache = new Map();
+  let changes = 0;
+  let synced = 0;
+  for (const p of batch) {
+    try {
+      const r = await syncProjectNeonAccess({ id: p.projectId, neonOrgId: p.neonOrgId!, neonProjectIds: p.neonProjectIds }, cache);
+      await writeSnapshot(p.projectId, "neon-access", r.payload satisfies NeonAccessPayload);
+      changes += r.invited + r.granted + r.revoked;
+      if (r.failed > 0) failures.record(`neon access ${p.projectId}`, new Error(`${r.failed} access changes failed`));
+      else synced++;
+    } catch (err) {
+      failures.record(`neon access ${p.projectId}`, err);
+    }
+  }
+  return `${synced} of ${batch.length} synced, ${changes} changes`;
+}
+
+export async function refreshVaultSnapshot(): Promise<boolean> {
+  if (!vaultwardenConfigured()) return false;
+  await writeSnapshot(VAULT_ORG_SNAPSHOT, "vaultwarden", await getVaultInventory());
+  return true;
+}
+
 export async function refreshProjectInfra(projectId: string): Promise<void> {
   const creds = await getProjectInfraCreds(projectId);
   if (!creds?.infraEnabled) return;
   if (creds.flyOrgSlug) await adoptOrgSnapshot(projectId, "fly", creds.flyOrgSlug).catch((err) => logError("infra.adopt-snapshot", err, { projectId, provider: "fly" }));
   if (creds.neonOrgId) await adoptOrgSnapshot(projectId, "neon", creds.neonOrgId).catch((err) => logError("infra.adopt-snapshot", err, { projectId, provider: "neon" }));
-  void sweepProjects([creds], { now: new Date(), lastSuccessAt: null, settings: {} }).catch((err) =>
+  void sweepProjects([creds], { now: new Date(), lastSuccessAt: null, settings: {} }, jobFailures("infra-refresh")).catch((err) =>
     console.error("infra refresh failed", projectId, err instanceof Error ? err.message : err),
   );
 }
@@ -265,7 +325,11 @@ export async function adoptOrgSnapshot(
   return true;
 }
 
-async function sweepProjects(projects: InfraProjectCreds[], ctx: JobContext): Promise<JobResult> {
+async function sweepProjects(
+  projects: InfraProjectCreds[],
+  ctx: JobContext,
+  failures: JobFailures,
+): Promise<{ providers: number; usageSamples: number }> {
   let providersSwept = 0;
   let usageCount = 0;
   const flyInventories = new Map<string, Promise<FlyInventory>>();
@@ -278,53 +342,45 @@ async function sweepProjects(projects: InfraProjectCreds[], ctx: JobContext): Pr
   };
 
   for (const p of projects) {
-    // ── Fly ──
     if (p.flyOrgSlug && p.flyReadToken) {
       const token = p.flyReadToken;
       const org = p.flyOrgSlug;
       try {
         const inv = await once(flyInventories, org, () => getFlyInventory(token, org));
         await writeSnapshot(p.projectId, "fly", inv);
-        providersSwept++;
+        await prisma.infraSnapshot.deleteMany({ where: { projectId: p.projectId, provider: "fly-error" } });
         const usage = await once(flyUsage, org, () => loadFlyOrgUsage(token, org, ctx));
-        const linked = new Set(p.flyAppNames);
+        const linked = new Set(projectFlyApps(p, inv));
         for (const r of flyUsageRows(usage, ctx.now).filter((r) => linked.has(r.scopeId))) {
           await upsertUsage(p.projectId, r);
           usageCount++;
         }
+        providersSwept++;
       } catch (err) {
-        console.error(
-          "infra-snapshot fly sweep failed",
-          p.projectId,
-          err instanceof Error ? err.message : err,
-        );
+        failures.record(`fly ${p.projectId}`, err);
+        if (err instanceof FlyApiError && (err.status === 401 || err.status === 403)) {
+          const payload: FlyErrorPayload = { status: err.status, at: ctx.now.toISOString() };
+          await writeSnapshot(p.projectId, "fly-error", payload).catch((e) => logError("infra.fly-error.write", e));
+        }
       }
     }
 
-    // ── Neon ──
     if (p.neonOrgId && neonConfigured()) {
       try {
         const orgId = p.neonOrgId;
         const inv = await once(neonInventories, orgId, () => getNeonInventory(orgId));
         await writeSnapshot(p.projectId, "neon", inv);
-        providersSwept++;
         const usage = await once(neonUsage, orgId, () => loadNeonOrgUsage(orgId, inv, ctx));
         for (const r of neonUsageRows(usage, inv, new Set(p.neonProjectIds))) {
           await upsertUsage(p.projectId, r);
           usageCount++;
         }
+        providersSwept++;
       } catch (err) {
-        console.error(
-          "infra-snapshot neon sweep failed",
-          p.projectId,
-          err instanceof Error ? err.message : err,
-        );
+        failures.record(`neon ${p.projectId}`, err);
       }
     }
   }
 
-  return {
-    items: providersSwept,
-    note: `${projects.length} projects · ${usageCount} usage samples`,
-  };
+  return { providers: providersSwept, usageSamples: usageCount };
 }

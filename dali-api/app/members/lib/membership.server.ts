@@ -1,42 +1,52 @@
 import { prisma } from "~/lib/db.server";
+import { splitList } from "~/members/lib/list-input";
 import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
 import type { Level } from "~/admin/lib/eligibility";
 import { assignHandleIfMissing } from "~/lib/handle.server";
+import { SYSTEM, emit, memberActor, withEvents, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
-// Promote an existing User to a lab member (DALIMember marker row), optionally
-// granting domain eligibility. Used by:
-//   - the /members directory action (manual add/promote)
-//   - the accepted-applicant release flow (auto-promote on Accepted)
-//
-// Idempotent: re-promoting an existing member is a no-op for membership, and
-// the eligibility grant goes through addOrUpdateEligibility's upsert. A
+// Idempotent: re-promoting an existing member is a no-op for membership. A
 // brand-new member's DALIMember starts with a null onboardedAt so the layout
 // gate sends them through /onboarding; an already-onboarded member keeps theirs.
-export async function promoteToMember(args: {
-  userId: string;
-  // When set, grant DomainEligibility at this level in this domain.
-  domainId?: string;
-  level?: Level;
-  // Who triggered the promotion (stamped on the eligibility grant).
-  actorId: string;
-}): Promise<{ created: boolean }> {
+export async function promoteToMember(
+  args: {
+    userId: string;
+    domainId?: string;
+    level?: Level;
+    actorId: string | null;
+    request?: Request;
+  },
+  tx?: EventTx,
+): Promise<{ created: boolean }> {
   const existing = await prisma.dALIMember.findUnique({
     where: { userId: args.userId },
     select: { id: true },
   });
-  if (!existing) {
-    await prisma.dALIMember.create({ data: { userId: args.userId } });
-  }
-
-  if (args.domainId && args.level) {
-    await addOrUpdateEligibility({
-      userId: args.userId,
-      domainId: args.domainId,
-      level: args.level,
-      actorId: args.actorId,
-    });
-  }
-
+  await withEventsTx(tx, async (db) => {
+    if (!existing) {
+      await db.dALIMember.create({ data: { userId: args.userId } });
+      await emit(db, {
+        type: "member.created",
+        entityId: args.userId,
+        actor: args.actorId ? memberActor(args.actorId) : SYSTEM,
+        data: { source: "promoted" },
+        auditMetadata: { created: false },
+        request: args.request,
+      });
+    }
+    if (args.domainId && args.level) {
+      await addOrUpdateEligibility(
+        {
+          userId: args.userId,
+          domainId: args.domainId,
+          level: args.level,
+          actorId: args.actorId,
+          request: args.request,
+        },
+        db,
+      );
+    }
+  });
   return { created: !existing };
 }
 
@@ -89,6 +99,10 @@ function parseBirthday(raw: string): Date {
   return date;
 }
 
+async function isLoginEmailFree(address: string): Promise<boolean> {
+  return !(await prisma.user.findFirst({ where: { email: address }, select: { id: true } }));
+}
+
 // Create a lab member, or promote the User that already owns any of the given
 // identities. `email` is routed to its typed column by suffix so CAS/Google
 // logins match later; explicit identity fields override that routing. An
@@ -96,7 +110,7 @@ function parseBirthday(raw: string): Date {
 export async function createOrPromoteMember(
   input: CreateMemberInput,
   actorId: string,
-  options: { allowMissingEmail?: boolean } = {},
+  options: { allowMissingEmail?: boolean; request?: Request } = {},
 ): Promise<{ id: string; created: boolean }> {
   const firstName = input.firstName?.trim() ?? "";
   const lastName = input.lastName?.trim() ?? "";
@@ -139,6 +153,7 @@ export async function createOrPromoteMember(
     const raw = input[field]?.trim() ?? "";
     if (raw !== "") profile[field] = raw;
   }
+  const majors = profile.major ? splitList(profile.major) : null;
   const identityEntries = IDENTITY_COLUMNS.flatMap((c) =>
     identity[c] ? [[c, identity[c] as string] as const] : [],
   );
@@ -161,15 +176,19 @@ export async function createOrPromoteMember(
   }
 
   const emailValues = EMAIL_COLUMNS.flatMap((c) => (identity[c] ? [identity[c] as string] : []));
+  const loginEmail = emailValues[0];
   const existing = await prisma.user.findFirst({
     where: {
       OR: [
-        ...emailValues.flatMap((value) => EMAIL_COLUMNS.map((c) => ({ [c]: value }))),
+        ...emailValues.flatMap((value) =>
+          [...EMAIL_COLUMNS, "email"].map((c) => ({ [c]: value })),
+        ),
         ...(identity.netId ? [{ netId: identity.netId }] : []),
       ],
     },
     select: {
       id: true,
+      email: true,
       daliEmail: true,
       dartmouthEmail: true,
       personalEmail: true,
@@ -188,9 +207,8 @@ export async function createOrPromoteMember(
     },
   });
   if (existing) {
-    await promoteToMember({ userId: existing.id, actorId });
     const held = new Set(EMAIL_COLUMNS.map((c) => existing[c]).filter(Boolean));
-    const fill: Record<string, string | number | Date> = {};
+    const fill: Record<string, string | string[] | number | Date> = {};
     for (const [column, value] of identityEntries) {
       if (existing[column] != null) continue;
       if (column !== "netId" && held.has(value)) continue;
@@ -200,26 +218,46 @@ export async function createOrPromoteMember(
     for (const [field, value] of Object.entries(profile)) {
       if ((existing as Record<string, unknown>)[field] == null) fill[field] = value;
     }
+    if (majors && existing.major == null) fill.majors = majors;
     if (classYear !== undefined && existing.classYear == null) fill.classYear = classYear;
     if (birthday && existing.birthday == null) fill.birthday = birthday;
-    if (Object.keys(fill).length > 0) {
-      await prisma.user.update({ where: { id: existing.id }, data: fill });
+    if (loginEmail && existing.email == null && (await isLoginEmailFree(loginEmail))) {
+      fill.email = loginEmail;
     }
+    await withEvents(async (db) => {
+      await promoteToMember({ userId: existing.id, actorId, request: options.request }, db);
+      if (Object.keys(fill).length > 0) {
+        await db.user.update({ where: { id: existing.id }, data: fill });
+      }
+    });
     return { id: existing.id, created: false };
   }
 
   for (const [column, value] of identityEntries) await assertFree(column, value);
-  const created = await prisma.user.create({
-    data: {
-      firstName,
-      lastName,
-      ...identity,
-      ...profile,
-      classYear,
-      birthday,
-      daliMember: { create: {} },
-    },
-    select: { id: true },
+  const created = await withEvents(async (db) => {
+    const user = await db.user.create({
+      data: {
+        firstName,
+        lastName,
+        ...(loginEmail ? { email: loginEmail } : {}),
+        ...identity,
+        ...profile,
+        ...(majors ? { majors } : {}),
+        classYear,
+        birthday,
+        daliMember: { create: {} },
+      },
+      select: { id: true },
+    });
+    await emit(db, {
+      type: "member.created",
+      entityId: user.id,
+      actor: memberActor(actorId),
+      data: { source: "created" },
+      auditMetadata: { created: true },
+      request: options.request,
+    });
+    return user;
   });
   await assignHandleIfMissing(created.id);
   return { id: created.id, created: true };

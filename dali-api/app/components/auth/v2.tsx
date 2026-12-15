@@ -1,20 +1,43 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { AnimatedTileCluster } from "~/components/auth/AnimatedTileCluster";
+import { TextInput, type TextInputProps } from "~/components/ui/TextInput";
 
 // The dali.os auth dress: a dark os-shell split screen — brand panel with the
 // animated tile cluster on the left, a step-animated form column on the right.
+
+export type AuthShellBrand = {
+  lines?: [string, string];
+  sub?: string;
+  /** Replaces the heading and sub line, e.g. a photo with its caption. */
+  media?: ReactNode;
+  /** Replaces the tile cluster at the foot of the brand panel. */
+  visual: ReactNode;
+};
 
 export function AuthShellV2({
   title,
   stepKey,
   error,
   notice,
+  brand,
+  header,
+  exit,
+  wide,
+  hideLegal,
   children,
 }: {
   title: string;
+  /** Swaps the headline, sub line and tile cluster on the brand panel. */
+  brand?: AuthShellBrand;
+  /** Replaces the plain title heading above the form. */
+  header?: ReactNode;
+  /** Pinned to the form column's top-right corner, e.g. a way out of a multi-step flow. */
+  exit?: ReactNode;
+  wide?: boolean;
+  hideLegal?: boolean;
   /** Changing this re-runs the form column's entrance, so steps read as advancing. */
   stepKey?: string;
   error?: string | null;
@@ -23,39 +46,50 @@ export function AuthShellV2({
 }) {
   return (
     <div className="os-shell flex min-h-screen w-full bg-os-bg font-os text-foreground antialiased">
-      <aside className="relative hidden min-h-screen w-1/2 flex-col overflow-hidden bg-os-nav md:flex">
-        <div className="relative z-10 flex flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
+      <aside className="sticky top-0 hidden h-screen w-1/2 shrink-0 flex-col self-start overflow-hidden bg-os-nav md:flex">
+        <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
           <span className="font-os-logo text-2xl font-semibold text-os-accent motion-safe:animate-auth-rise">
             dali.os
           </span>
+          {brand?.media ?? (
+            <>
           <h2 className="font-os text-4xl font-extrabold leading-[1.1] tracking-tight text-foreground lg:text-5xl">
             <span className="block motion-safe:animate-auth-rise" style={{ animationDelay: "80ms" }}>
-              Welcome to
+              {brand?.lines?.[0] ?? "Welcome to"}
             </span>
             <span className="block text-os-accent motion-safe:animate-auth-rise" style={{ animationDelay: "160ms" }}>
-              DALI OS
+              {brand?.lines?.[1] ?? "DALI OS"}
             </span>
           </h2>
           <p
             className="max-w-sm text-base leading-relaxed text-os-grey motion-safe:animate-auth-rise"
             style={{ animationDelay: "260ms" }}
           >
-            Dartmouth&apos;s experiential learning lab — where students build real products for real partners.
+            {brand?.sub ?? "Dartmouth's experiential learning lab, where students build real products for real partners."}
           </p>
+            </>
+          )}
         </div>
-        <div className="relative w-full">
-          <AnimatedTileCluster />
-        </div>
+        {brand ? (
+          <div className="relative w-full px-12 pb-12 lg:px-16">{brand.visual}</div>
+        ) : (
+          <div className="relative w-full">
+            <AnimatedTileCluster />
+          </div>
+        )}
       </aside>
 
-      <main className="flex min-h-screen w-full flex-col items-center justify-center px-6 py-12 md:w-1/2 md:px-12 lg:px-16">
-        <div className="w-full max-w-sm">
+      <main className="relative flex min-h-screen w-full min-w-0 flex-col items-center justify-center px-6 py-12 md:w-1/2 md:px-12 lg:px-16">
+        {exit ? <div className="absolute right-4 top-4 md:right-6 md:top-6">{exit}</div> : null}
+        <div className={cn("w-full", wide ? "max-w-[460px]" : "max-w-sm")}>
           <span className="mb-8 block font-os-logo text-2xl font-semibold text-os-accent md:hidden">dali.os</span>
 
           <div key={stepKey ?? title} className="motion-safe:animate-auth-rise">
-            <h1 className="mb-6 font-os text-[28px] font-extrabold leading-tight tracking-tight text-foreground">
-              {title}
-            </h1>
+            {header ?? (
+              <h1 className="mb-6 font-os text-[28px] font-extrabold leading-tight tracking-tight text-foreground">
+                {title}
+              </h1>
+            )}
             <AuthNotice message={error ?? null} />
             <AuthNotice message={notice ?? null} tone="success" />
             {children}
@@ -64,7 +98,7 @@ export function AuthShellV2({
           {/* Public policy links. The login page doubles as the app's public
               home page for Google OAuth verification, which requires the home
               page to link to the privacy policy. */}
-          <footer className="mt-10 flex items-center gap-4 text-xs text-os-muted">
+          <footer className={cn("mt-10 flex items-center gap-4 text-xs text-os-muted", hideLegal && "hidden")}>
             <a href="/privacy" className="underline transition-colors hover:text-foreground">
               Privacy Policy
             </a>
@@ -99,16 +133,13 @@ export function AuthNotice({ message, tone = "error" }: { message: string | null
   );
 }
 
-const FIELD_CLASS =
-  "h-10 w-full rounded-lg border border-os-container bg-os-well px-3 text-sm text-foreground placeholder:text-os-muted transition-colors hover:border-os-container-hi focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/25";
-
 export function AuthInput({
   label,
   hint,
   id,
   className,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
+}: TextInputProps & { label: string; hint?: string }) {
   const inputId = id ?? `auth-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <label htmlFor={inputId} className="flex flex-col gap-1.5">
@@ -116,11 +147,7 @@ export function AuthInput({
         {label}
         {hint && <span className="font-normal text-os-muted">{hint}</span>}
       </span>
-      <input
-        id={inputId}
-        className={cn(FIELD_CLASS, "disabled:cursor-not-allowed disabled:bg-os-card/60 disabled:text-os-grey", className)}
-        {...props}
-      />
+      <TextInput id={inputId} tone="auth" className={className} {...props} />
     </label>
   );
 }

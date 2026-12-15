@@ -32,6 +32,7 @@ import {
 } from "~/hiring/lib/cycle-timeline";
 import { cn } from "~/lib/cn";
 import { AlertIcon, SetupCard } from "./SetupCard";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Setup and Review always open the timeline (validateTimeline); only what
 // follows them, up to Decisions, can move.
@@ -162,7 +163,7 @@ export function TimelineCard({
   };
 
   const weekInput = (i: number, end: 0 | 1, b: TimelineBlock) => (
-    <input
+    <TextInput
       type="number"
       min={1}
       max={MAX_WEEK}
@@ -198,7 +199,7 @@ export function TimelineCard({
           )}
           {issues[i] && <AlertIcon label={`Weeks don't line up: ${blockLabel(b)} ${issues[i]}.`} />}
           {b.kind === "delib" ? (
-            <input
+            <TextInput
               type="text"
               value={b.label}
               onChange={(e) => update(i, { label: e.target.value })}

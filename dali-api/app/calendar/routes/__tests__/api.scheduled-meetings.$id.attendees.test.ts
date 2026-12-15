@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(async () => false),
+  isLabMemberSession: vi.fn(async () => true),
   forbidden: () => new Response("forbidden", { status: 403 }),
 }));
 vi.mock("~/lib/cors", () => ({
@@ -13,7 +13,7 @@ vi.mock("~/lib/cors", () => ({
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { loader } from "../api.scheduled-meetings.$id.attendees";
 
@@ -29,7 +29,7 @@ function get() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "org-1" } } as never);
-  vi.mocked(isNonMember).mockResolvedValue(false);
+  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(isCore).mockResolvedValue(false);
   findMeeting.mockResolvedValue({
     organizerId: "org-1",
@@ -61,7 +61,7 @@ describe("GET /api/scheduled-meetings/:id/attendees", () => {
   });
 
   it("refuses a non-member", async () => {
-    vi.mocked(isNonMember).mockResolvedValue(true);
+    vi.mocked(isLabMemberSession).mockResolvedValue(false);
 
     expect((await get()).status).toBe(403);
     expect(findMeeting).not.toHaveBeenCalled();

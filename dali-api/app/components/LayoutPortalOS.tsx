@@ -17,6 +17,7 @@ import {
 import { PORTAL_NAV, isPortalNavActive, type PortalNavItem } from '~/lib/portal-nav'
 import { ImpersonationBanner } from '~/components/ImpersonationBanner'
 import { cn } from '~/lib/cn'
+import { PageBarTrail, useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
 
 /* ------------------------------------------------------------------ */
@@ -50,6 +51,8 @@ interface LayoutPortalOSProps {
   /** A second identity line under the user's name in the rail foot — the
    *  partner's org name. Applicant portal has none. */
   subtitle?: string | null
+  /** Show the route's `handle.breadcrumbTrail` on the left of the top bar. */
+  crumbs?: boolean
   children: React.ReactNode
 }
 
@@ -63,6 +66,7 @@ export function LayoutPortalOS({
   homeHref = '/portal',
   settingsHref = '/portal/settings',
   subtitle = null,
+  crumbs = false,
   children,
 }: LayoutPortalOSProps) {
   const location = useLocation()
@@ -116,6 +120,7 @@ export function LayoutPortalOS({
 
   const initials = userInitials(user)
   const { tasks: openTasks, items: feedItems, projectTasks, totals: feedTotals } = useAttentionFeed()
+  const handleTrail = useHandleTrail()
   const taskCount = attentionTotal(openTasks, feedItems, projectTasks, feedTotals)
 
   /* ---------------- Tasks drawer (bell, top bar) ---------------- */
@@ -201,7 +206,13 @@ export function LayoutPortalOS({
                   {...tabClickProps({ url: item.href, label: item.label })}
                   className={railRowClass(isPortalNavActive(path, item, homeHref), collapsed)}
                 >
-                  <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  {item.emoji ? (
+                    <span aria-hidden className="flex h-5 w-5 flex-shrink-0 items-center justify-center text-base leading-none">
+                      {item.emoji}
+                    </span>
+                  ) : (
+                    <Icon className="h-5 w-5 flex-shrink-0 opacity-85" />
+                  )}
                   {!collapsed && <span className="truncate">{item.label}</span>}
                 </button>
               </Tooltip>
@@ -228,10 +239,12 @@ export function LayoutPortalOS({
               <Settings className="h-4 w-4 flex-shrink-0 text-os-grey" />
               Settings
             </button>
-            <a href="/logout" role="menuitem" className={osMenuItemClass}>
-              <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
-              Log out
-            </a>
+            <form method="post" action="/logout" className="contents">
+              <button type="submit" role="menuitem" className={osMenuItemClass}>
+                <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                Log out
+              </button>
+            </form>
           </div>
         )}
         <Tooltip content={collapsed ? `${user.firstName ?? user.email} — account menu` : ''} placement="right">
@@ -267,10 +280,11 @@ export function LayoutPortalOS({
 
   /* ---------------- Top bar ---------------- */
 
-  // Nothing on the left: favourites are a member surface, and an empty strip
-  // where the member shell has one would read as something broken.
   const topBar = (
-    <div className="os-nav-edge-b flex items-center justify-end gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+    <div className="os-nav-edge-b flex items-center justify-between gap-4 border-l-2 border-os-bg bg-os-nav px-6 py-4">
+      <div className="min-w-0">
+        {crumbs && handleTrail && <PageBarTrail crumbs={handleTrail} />}
+      </div>
       <Tooltip content={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}>
         <button
           type="button"
@@ -339,7 +353,7 @@ export function LayoutPortalOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 p-1.5 text-os-grey hover:text-foreground"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-portal-mobile-nav"
@@ -355,15 +369,30 @@ export function LayoutPortalOS({
             dali.os
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 touch:gap-1">
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="p-1.5 text-os-grey hover:text-foreground"
-            aria-label="Search (⌘K)"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label="Search"
             title="Search (⌘K)"
           >
             <Search className="h-5 w-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setBellOpen((o) => !o)}
+            aria-haspopup="dialog"
+            aria-expanded={bellOpen}
+            aria-label={`Notifications, ${taskCount} need${taskCount === 1 ? 's' : ''} your attention`}
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+          >
+            <Bell className="h-5 w-5" />
+            {taskCount > 0 && (
+              <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-os-accent px-1 text-[10px] font-black text-os-bg">
+                {taskCount > 9 ? '9+' : taskCount}
+              </span>
+            )}
           </button>
           <Link to={settingsHref} aria-label="Settings" className="flex items-center">
             {avatar('h-8 w-8')}

@@ -1,0 +1,98 @@
+import { redirect, useLoaderData } from "react-router";
+import { FileText, Home, ScrollText } from "lucide-react";
+import type { Route } from "./+types/partner.applications.$id.sow";
+import { prisma } from "~/lib/db.server";
+import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
+import { partnerApplicationScope } from "~/partners/lib/partner-application-view.server";
+import {
+  approveSowAsPartner,
+  loadSowApproval,
+  loadSowEditorSession,
+  loadSowShared,
+} from "~/partners/lib/partner-sow-view.server";
+import { sowMetaLine, sowStatus } from "~/partners/lib/partner-sow";
+import { PartnerSowEditor } from "~/partners/components/PartnerSowEditor";
+import { SowApproveButton } from "~/partners/components/SowApproveButton";
+import { PresenceBar } from "~/components/collab/PresenceBar";
+
+export const meta: Route.MetaFunction = () => [{ title: "Statement of work · DALI OS" }];
+
+export const handle = {
+  breadcrumbTrail: (data: unknown) => {
+    const app = (data as { application?: { id: string; title: string; iconEmoji: string | null } } | undefined)
+      ?.application;
+    return [
+      { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+      {
+        label: app?.title ?? "Application",
+        to: app ? `/partner/applications/${app.id}` : undefined,
+        emoji: app?.iconEmoji ?? null,
+        icon: <ScrollText className="h-3.5 w-3.5" />,
+      },
+      { label: "Statement of work", icon: <FileText className="h-3.5 w-3.5" /> },
+    ];
+  },
+};
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const ctx = await requirePartnerAccount(request);
+  const application = await prisma.partnerApplication.findFirst({
+    where: partnerApplicationScope(ctx, params.id),
+    select: { id: true, title: true, iconEmoji: true, sowState: true },
+  });
+  if (!application) throw new Response("Not found", { status: 404 });
+  if (application.sowState === "Draft") throw redirect(`/partner/applications/${application.id}`);
+
+  const [approval, shared, session] = await Promise.all([
+    loadSowApproval(application.id),
+    loadSowShared(application.id),
+    loadSowEditorSession(request, ctx.auth.user),
+  ]);
+  return {
+    application,
+    approval,
+    metaLine: sowMetaLine(application.sowState, approval, shared),
+    session,
+  };
+}
+
+export async function action({ request, params }: Route.ActionArgs) {
+  const ctx = await requirePartnerAccount(request);
+  const application = await prisma.partnerApplication.findFirst({
+    where: partnerApplicationScope(ctx, params.id),
+    select: { id: true, sowState: true },
+  });
+  if (!application) throw new Response("Not found", { status: 404 });
+  const form = await request.formData();
+  if (form.get("intent") === "sow-accept") return approveSowAsPartner(application, ctx.auth.user.sub);
+  return { error: "Unknown action." };
+}
+
+export default function PartnerSowPage() {
+  const { application, approval, metaLine, session } = useLoaderData<typeof loader>();
+  const status = sowStatus(application.sowState, approval);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PartnerSowEditor
+        applicationId={application.id}
+        collabToken={session.collabToken}
+        userName={session.userName}
+        userId={session.currentUserId}
+        className="rounded-os-card bg-os-card py-2"
+        above={
+          <div className="mb-2 flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h1 className="font-heading text-4xl font-medium text-foreground">Statement of work</h1>
+              {metaLine && <p className="mt-1 text-sm text-os-grey">{metaLine}</p>}
+            </div>
+            <div className="flex items-center gap-3">
+              {status?.approveLabel && <SowApproveButton label={status.approveLabel} />}
+              <PresenceBar />
+            </div>
+          </div>
+        }
+      />
+    </div>
+  );
+}

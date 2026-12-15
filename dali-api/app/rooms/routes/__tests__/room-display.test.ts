@@ -254,7 +254,7 @@ describe("room-display booking end / extend", () => {
   it("extends by 15 minutes", async () => {
     const res = await change("extend");
     expect(res.status).toBe(200);
-    expect(extendRoomBooking).toHaveBeenCalledWith("b1", underway.occurrenceStart, 15);
+    expect(extendRoomBooking).toHaveBeenCalledWith("b1", underway.occurrenceStart, 15, expect.any(String));
     expect(await res.json()).toMatchObject({ booking: { end: "2026-10-23T15:45:00.000Z" } });
   });
 

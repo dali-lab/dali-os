@@ -1,10 +1,11 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/forms.edit.$formId";
-import { requireAuth, forbidden, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, forbidden, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm, canCreateForm, canSeeForm } from "~/forms/lib/form-access.server";
 import type { DriveNoticeKey } from "~/drive/lib/drive-notices";
 import { prisma } from "~/lib/db.server";
+import { updateFormFields } from "~/forms/lib/form-page.server";
 import {
   loadFormForEdit,
   runFormsAction,
@@ -21,22 +22,19 @@ import {
 import { FormDetail } from "~/forms/components/FormDetail";
 import { parsePageParam } from "~/lib/pagination";
 import { loadVersionResponses } from "~/forms/lib/version-responses.server";
-import { parseMemberColumns } from "~/projects/lib/member-history";
 import {
   applyResultColumnOp,
   parseResultColumns,
-  responseColumnId,
 } from "~/forms/lib/response-columns";
 import { parseColumnOp } from "~/forms/lib/column-ops";
 import { unionResponseColumns } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { parseFormDataJson } from "~/lib/safe-json";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadVersionSummary } from "~/forms/lib/version-summary.server";
 import { parseAnswerFilters } from "~/forms/lib/answer-filters";
 import { driveRootCrumbs } from "~/drive/lib/drive-crumbs";
 import { getCollabToken } from "~/lib/collab-token.server";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
 import { deleteFormResponse } from "~/forms/lib/form-response.server";
 import {
   loadTrackerCounts,
@@ -54,8 +52,6 @@ export const meta: Route.MetaFunction = ({ data }) => [
 // The literal "edit" URL segment carries no location and is dropped by
 // Breadcrumbs' DROPPED_SEGMENTS.
 export const handle = {
-  docKey: "form.editor",
-  docTitle: "Forms",
   breadcrumbTrail: (data: unknown) => {
     const d = data as {
       form?: { name: string; iconEmoji: string | null };
@@ -100,7 +96,7 @@ async function viewerRedirect(userId: string, formId: string, request: Request) 
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canBuildForm(auth.user.sub, params.formId, request))) {
     return viewerRedirect(auth.user.sub, params.formId, request);
@@ -115,13 +111,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   if (!form) return redirect("/drive?type=form");
   // Terms for term-scoped reference questions (e.g. projects active in a
   // chosen term). Newest first so the most likely choices are at the top.
-  const [terms, usages, hiringLinks, driveCrumbs] =
+  const [terms, projects, usages, hiringLinks, driveCrumbs] =
     await Promise.all([
       prisma.term.findMany({
         orderBy: { sortKey: "desc" },
         select: { id: true, code: true },
       }),
-      formUsages(params.formId),
+      prisma.project.findMany({
+        where: { isPrivate: false, status: { not: "Archived" } },
+        orderBy: { name: "asc" },
+        select: { id: true, name: true },
+      }),
+      isFeatureSwitchedOn("core-term-forms", request).then((termForms) => formUsages(params.formId, { termForms })),
       loadFormHiringLinks(params.formId),
       driveFolderCrumbs(form.folderPageId, auth.user.sub, request),
     ]);
@@ -150,14 +151,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           answers,
         })
       : null;
-  const savedColumns =
-    resultsVersion != null &&
-    (await isFeatureEnabled(
-      "form-response-views",
-      auth.user.sub,
-      await getUserRoles(auth.user.sub, request),
-      request,
-    ));
   const results = resultsVersion && !summaryActive
     ? await loadVersionResponses(form.id, resultsVersion.id, {
         page: parsePageParam(url.searchParams.get("page")),
@@ -165,9 +158,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         slot: url.searchParams.get("slot") ?? "",
         answers,
         questions: resultsVersion.questions,
-        columns: savedColumns
-          ? form.responseColumns
-          : parseMemberColumns(url.searchParams).map((k) => ({ id: responseColumnId(k) })),
+        columns: form.responseColumns,
       })
     : null;
   const tracker = resultsVersion ? await loadTrackerCounts(params.formId) : null;
@@ -178,6 +169,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tracker,
     form,
     terms,
+    projects,
     mappedQuestions: Object.fromEntries(await mappedQuestionFeatures(params.formId)),
     fillers: await formFillers(params.formId),
     usages,
@@ -248,9 +240,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "response-column") {
-    const roles = await getUserRoles(auth.user.sub, request);
-    if (!(await isFeatureEnabled("form-response-views", auth.user.sub, roles, request)))
-      return forbidden(request);
     const op = parseColumnOp(parseFormDataJson(formData.get("op")));
     if (!op) return Response.json({ error: "Invalid input" }, { status: 400 });
     const [form, versions] = await Promise.all([
@@ -272,10 +261,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       ),
     );
     if (!next) return Response.json({ error: "Unknown column" }, { status: 400 });
-    await prisma.form.update({
-      where: { id: params.formId },
-      data: { responseColumns: next },
-    });
+    await updateFormFields(params.formId, { responseColumns: next }, auth.user.sub, { request });
     return { ok: true };
   }
 
@@ -294,7 +280,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return sent;
   }
 
-  const result = await runFormsAction(formData, auth.user.sub);
+  const result = await runFormsAction(formData, auth.user.sub, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   return result;

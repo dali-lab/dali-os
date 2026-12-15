@@ -3,6 +3,7 @@ title: Education
 summary: Browse workshops and miniseries, apply or RSVP, attend sessions, turn in assignments, join discussions and get your certificate.
 paths: [/education, /education/offerings, /education/:offeringId, /education/:offeringId/apply, /education/:offeringId/hub, /education/:offeringId/assignments/:assignmentId, /education/check-in/:sessionId, /education/certificates/:certificateId]
 keywords: [class, course, workshop, miniseries, fellowship, rsvp, application, attendance, check in, assignment, certificate, offering]
+questions: ["How do I apply to a workshop?","How do I turn in an assignment?","How do I get my certificate?"]
 ---
 
 Education is where the lab runs its workshops, miniseries and fellowships. You find an offering, apply or RSVP, attend its sessions, do any assignments, and get a certificate when you finish.
@@ -25,15 +26,19 @@ If you are not in a course yet, the page offers a **Browse offerings** button.
 
 ## Find an offering
 
-Open [Offerings](/education/offerings) to see every published offering. Open one to see its dates, registration window, seats left, who teaches it, a description and its session schedule. Past sessions fade so the next one stands out.
+Open [Offerings](/education/offerings). It opens on **Current & upcoming**: this term's offerings and any that start later, including ones with no dates yet. Use **Term** to see what ran in an earlier term, or pick **All terms**. Search by course name, use **Filters** to show only workshops, miniseries or fellowships, and switch between cards and a list. **Clear all** resets the search, filters and term.
+
+Each offering shows **Sign-ups open** or **Sign-ups closed**, and open ones come first. The button on each one tells you where you stand: **Sign up**, **Signed up**, or **View** once sign-ups have closed.
+
+Open an offering to see its cover, dates, location, description, posters and photos, its sessions and who teaches it. Past sessions fade so the next one stands out.
 
 ## Apply or RSVP
 
-1. Open the offering and click **Apply** (for reviewed offerings) or **RSVP** (for offerings that approve automatically).
+1. Open the offering and click **Sign up** (for a miniseries it reads **Sign up for all N sessions**, since one sign-up covers every session).
 2. Answer the questions and click **Submit application** or **RSVP**.
 3. You come back to the offering page, where your status shows.
 
-The button only appears while registration is open. If you have already been approved, waitlisted or rejected, you cannot apply again. While your application is still **Submitted**, the button reads **Edit application** and you can change your answers until registration closes.
+While sign-ups are open, a strip at the top shows how many days are left. Once they close, the button reads **Sign-ups closed**. If you have already been approved, waitlisted or rejected, you cannot sign up again. While your sign-up is still **Submitted**, the button reads **Edit sign-up** and you can change your answers until sign-ups close. Once approved it reads **Signed up**, or **On the waitlist** if you are waitlisted.
 
 To back out, click **Withdraw** on the offering page and confirm. If you were approved, your seat goes to the next person on the waitlist. You can re-apply after withdrawing while registration is still open. You get a notification when your application is decided, and an email if one is set up for that decision.
 
@@ -42,7 +47,7 @@ To back out, click **Withdraw** on the offering page and confirm. If you were ap
 Once you are approved, click **Open course hub** on the offering page (or open the course from your Education page). The hub has four tabs:
 
 - **Overview**: the course description, any feedback your instructor left you, and your certificate once you have it.
-- **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. A badge on this tab counts assignments you still need to turn in.
+- **Sessions**: every session with its materials, assignments and your attendance, and how many sessions you have attended so far. Switch between **List**, **Month** and **Week**, and click a session on the calendar to see everything for it. If the course has a journey, a session can list the journey modules that go with it: click **Start module** to open one, or **Review module** for one you have finished. A badge on this tab counts assignments you still need to turn in.
 - **Discussions**: post a question or reply to the class, and read announcements from your instructors. Announcements also notify everyone enrolled, by email depending on their notification settings.
 - **People**: your instructors and classmates.
 
@@ -69,4 +74,4 @@ When an instructor closes out a course, everyone who met the attendance requirem
 
 ## Dartmouth students
 
-Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes you there automatically.
+Students who are not lab members use the same flow at a separate address under `/portal/education`. Signing in takes you there automatically. They browse current and past offerings by term on the **Browse offerings** tab, and each offering page looks the same as it does for lab members.

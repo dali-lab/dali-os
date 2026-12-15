@@ -1,0 +1,37 @@
+name: Deploy inference (Modal)
+
+on:
+  push:
+    branches:
+      - staging
+      - prod
+    paths:
+      - "inference/**"
+
+# Serialize deploys per branch/environment, same reasoning as deploy.yml:
+# a cancelled `modal deploy` mid-flight can leave the app half-updated.
+concurrency:
+  group: deploy-inference-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy-inference:
+    name: Deploy dali-asr to Modal (${{ github.ref_name }})
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    defaults:
+      run:
+        working-directory: inference
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --no-dev
+      - run: uv run modal deploy modal_app.py --env ${{ github.ref_name }}
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+      - run: uv run modal deploy embed_app.py --env ${{ github.ref_name }}
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}

@@ -1,7 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), hasLabMemberRecord: vi.fn(async () => true) }));
 vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
   withCors: (_req: Request, res: Response) => res,
@@ -15,8 +21,9 @@ vi.mock("~/hiring/lib/scheduling", () => ({
   isNoReplacementError: (err: Error) => err.message === "none",
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { reassignInterviewer } from "~/hiring/lib/scheduling";
 import { action } from "~/hiring/routes/api.cycles.$cycleId.my-interviews.$interviewId.decline";
@@ -43,10 +50,7 @@ describe("POST /api/hiring/cycles/:cycleId/my-interviews/:interviewId/decline", 
   it("swaps the interviewer out and records the decline", async () => {
     const res = await call();
     expect(res.status).toBe(200);
-    expect(reassignInterviewer).toHaveBeenCalledWith("iv1", "a1");
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "interview.decline", targetId: "iv1" }),
-    );
+    expect(reassignInterviewer).toHaveBeenCalledWith("iv1", "a1", { userId: "u-ada", request: expect.any(Request) });
   });
 
   it("looks for the Active assignment under all of the member's interviewer rows", async () => {
@@ -67,6 +71,13 @@ describe("POST /api/hiring/cycles/:cycleId/my-interviews/:interviewId/decline", 
     db.interviewAssignment.findFirst.mockResolvedValue(null);
     const res = await call();
     expect(res.status).toBe(404);
+    expect(reassignInterviewer).not.toHaveBeenCalled();
+  });
+
+  it("403s someone who isn't a lab member and records nothing", async () => {
+    vi.mocked(hasLabMemberRecord).mockResolvedValueOnce(false);
+    const res = await call();
+    expect(res.status).toBe(403);
     expect(reassignInterviewer).not.toHaveBeenCalled();
   });
 

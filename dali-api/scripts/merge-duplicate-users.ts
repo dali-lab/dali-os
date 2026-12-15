@@ -197,6 +197,19 @@ async function main() {
     console.log(`  ${p.table}.${p.fkCol}: ${p.total} row(s) → re-parent${policy}`);
   }
 
+  const [{ clash }] = await prisma.$queryRaw<{ clash: bigint }[]>`
+    SELECT COUNT(*)::bigint AS clash FROM "Task" l
+    WHERE l."alumId" = ${dropId} AND l."archivedAt" IS NULL AND l."status" <> 'Cancelled'
+      AND EXISTS (
+        SELECT 1 FROM "Task" s
+        WHERE s."alumId" = ${keepId} AND s."storyId" = l."storyId"
+          AND s."archivedAt" IS NULL AND s."status" <> 'Cancelled'
+      )
+  `;
+  if (Number(clash) > 0) {
+    blocked.push(`Task.alumId: ${Number(clash)} open outreach card(s) for the same role on both rows`);
+  }
+
   const moved = COALESCE_COLUMNS.filter(
     (c) => keep[c] == null && drop[c] != null,
   );

@@ -5,7 +5,6 @@ import { isTranscriptionEnabled } from "~/lib/transcription/provider";
 import { pageDocName } from "~/collab/roomName";
 import { parseJson } from "~/lib/validate";
 import { createNote } from "~/members/lib/personal-notes-actions.server";
-import { PageNameConflictError } from "~/drive/lib/page-names.server";
 import { attachMeetingNote } from "~/calendar/lib/meeting-artifacts.server";
 import { actionItemsOf, notePageId } from "~/lib/mobile-notes";
 import { CURSOR_DONE, decodeCursor, joinPairCursor, keysetAfter, keysetPage, splitPairCursor } from "~/lib/pagination";
@@ -135,11 +134,6 @@ export async function action({ request }: Route.ActionArgs) {
     return mobileJson({ pageId: result.notePageId, documentName: pageDocName(result.notePageId) }, { status: 201 });
   }
 
-  try {
-    const page = await createNote(guard.userId, { title: body.title });
-    return mobileJson({ pageId: page.id, documentName: pageDocName(page.id) }, { status: 201 });
-  } catch (err) {
-    if (err instanceof PageNameConflictError) return mobileError(err.message, 409);
-    throw err;
-  }
+  const page = await createNote(guard.userId, { title: body.title });
+  return mobileJson({ pageId: page.id, documentName: pageDocName(page.id) }, { status: 201 });
 }

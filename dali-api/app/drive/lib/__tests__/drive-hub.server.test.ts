@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     project: { findMany: vi.fn() },
+    projectAssignment: { findMany: vi.fn() },
     term: { findUnique: vi.fn() },
     educationOffering: { findMany: vi.fn() },
     docTag: { findMany: vi.fn() },
@@ -14,6 +15,7 @@ vi.mock("~/lib/db.server", () => ({
 import { prisma } from "~/lib/db.server";
 import {
   loadProjectWorkspaces,
+  loadProjectWorkspaceGroups,
   loadEducationWorkspaces,
   loadAllDocTags,
   loadItemTagIds,
@@ -30,6 +32,37 @@ beforeEach(() => {
   m.educationOffering.findMany.mockResolvedValue([]);
   m.pageTag.findMany.mockResolvedValue([]);
   m.projectFileTag.findMany.mockResolvedValue([]);
+});
+
+describe("loadProjectWorkspaceGroups", () => {
+  beforeEach(() => {
+    m.project.findMany.mockResolvedValue([
+      { id: "p1", name: "Alpha", iconEmoji: null },
+      { id: "p2", name: "Beta", iconEmoji: null },
+      { id: "p3", name: "Gamma", iconEmoji: null },
+    ]);
+    m.projectAssignment.findMany.mockResolvedValue([{ projectId: "p2" }]);
+  });
+
+  it("puts the projects the viewer is on first, and every other project after", async () => {
+    const out = await loadProjectWorkspaceGroups({ userId: "u", isCore: true, termId: "t1" });
+    expect(out.mine.map((w) => w.key)).toEqual(["p2"]);
+    expect(out.others.map((w) => w.key)).toEqual(["p1", "p3"]);
+  });
+
+  it("reads the viewer's assignments for the selected term only, or any term under All terms", async () => {
+    await loadProjectWorkspaceGroups({ userId: "u", isCore: false, termId: "t1" });
+    expect(m.projectAssignment.findMany.mock.calls[0][0].where).toEqual({ userId: "u", termId: "t1" });
+    await loadProjectWorkspaceGroups({ userId: "u", isCore: false, termId: null });
+    expect(m.projectAssignment.findMany.mock.calls[1][0].where).toEqual({ userId: "u" });
+  });
+
+  it("has no projects of its own for a viewer with no assignments", async () => {
+    m.projectAssignment.findMany.mockResolvedValue([]);
+    const out = await loadProjectWorkspaceGroups({ userId: "u", isCore: true, termId: null });
+    expect(out.mine).toEqual([]);
+    expect(out.others).toHaveLength(3);
+  });
 });
 
 describe("loadProjectWorkspaces", () => {

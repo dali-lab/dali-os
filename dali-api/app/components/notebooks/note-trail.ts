@@ -1,7 +1,7 @@
 import type { Crumb } from "~/components/Breadcrumbs";
 import { driveScopeLabel, type ItemLocation } from "~/components/drive/location";
 import { formatDateShort } from "~/lib/display";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber } from "~/lib/lab-weeks.shared";
 import { getZonedYMD } from "~/lib/timezone";
 
 /** An item's place in the Drive for a breadcrumb row: its space, the folders above it, then the item. */
@@ -46,7 +46,7 @@ export function tabWeekLabels(starts: Array<Date | null>, terms: TermSpan[], tim
     const ymd = getZonedYMD(start, timeZone);
     const day = Date.UTC(ymd.year, ymd.month - 1, ymd.day);
     const term = terms.find((t) => utcDay(t.startDate) <= day && day <= utcDay(t.endDate));
-    return term ? { code: term.code, week: termWeekNumber(day, utcDay(term.startDate)) } : { code: null, week: 0 };
+    return term ? { code: term.code, week: labWeekNumber(day, { startMs: utcDay(term.startDate), endMs: utcDay(term.endDate) }) } : { code: null, week: 0 };
   });
   const codes = new Set(placed.flatMap((p) => (p?.code ? [p.code] : [])));
   return placed.map((p) => {

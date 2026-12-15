@@ -1,3 +1,4 @@
+import { groupBidFields } from "../lib/bid-fields";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -179,16 +180,21 @@ export function BidModal({
               <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
                 Bid responses
               </h3>
-              <dl className="space-y-3">
-                {bidFields.map((f, i) => (
-                  <div key={i}>
-                    <dt className="text-xs font-medium text-muted-foreground">{f.label}</dt>
-                    <dd className="text-sm text-foreground whitespace-pre-wrap mt-0.5">
-                      {f.value}
-                    </dd>
+              <div className="flex flex-col gap-3">
+                {groupBidFields(bidFields).map((g, i) => (
+                  <div key={i} className={g.title ? "rounded-os-item bg-os-well p-3" : undefined}>
+                    {g.title && <h4 className="mb-2 text-sm font-semibold text-foreground">{g.title}</h4>}
+                    <dl className="flex flex-col gap-2">
+                      {g.fields.map((f, k) => (
+                        <div key={k} className="grid grid-cols-[6rem_1fr] gap-3 text-sm">
+                          <dt className="text-muted-foreground">{f.label}</dt>
+                          <dd className="whitespace-pre-wrap font-medium text-foreground">{f.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
                   </div>
                 ))}
-              </dl>
+              </div>
             </section>
           )}
       </div>

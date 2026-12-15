@@ -1,5 +1,4 @@
-// `request` only feeds logAuditEvent; the MCP caller passes a synthetic one.
-
+import { updateProjectSettings, type ProjectSettingsPatch } from "./project-settings.server";
 import { prisma } from "~/lib/db.server";
 import {
   ensureChannel,
@@ -10,6 +9,7 @@ import {
 } from "~/slack/lib/slack-client";
 import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
+import { isAllowedTeamSlug, normalizeGithubTeamSlug } from "~/lib/github-repo-policy.server";
 import {
   workspaceConfigured,
   deriveProjectEmails,
@@ -20,7 +20,12 @@ import {
   externalFinalizeAllowed,
   EXTERNAL_FINALIZE_SKIP_MESSAGE,
 } from "~/projects/lib/finalize-external.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import {
+  changeProjectAssignmentLevels,
+  removeProjectAssignments,
+  upsertProjectAssignment,
+} from "./project-assignments.server";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
@@ -104,17 +109,11 @@ export async function finalizeStaffing(
 
   // ── saveFieldsOnly ──────────────────────────────────────────────────────────
   if (body.saveFieldsOnly) {
-    const data: { slackChannelName?: string | null; githubTeamSlug?: string | null } = {};
-    if (body.slackChannel !== undefined) {
-      const v = body.slackChannel.trim();
-      data.slackChannelName = v === "" ? null : v;
-    }
-    if (body.githubTeamSlug !== undefined) {
-      const v = body.githubTeamSlug.trim();
-      data.githubTeamSlug = v === "" ? null : v;
-    }
-    if (Object.keys(data).length > 0) {
-      await prisma.project.update({ where: { id: project.id }, data });
+    const patch: ProjectSettingsPatch = {};
+    if (body.slackChannel !== undefined) patch.slackChannelName = body.slackChannel;
+    if (body.githubTeamSlug !== undefined) patch.githubTeamSlug = body.githubTeamSlug;
+    if (Object.keys(patch).length > 0) {
+      await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
     }
     return { saved: true };
   }
@@ -123,6 +122,7 @@ export async function finalizeStaffing(
 
   // ── assignments ─────────────────────────────────────────────────────────────
   let confirmedCount = 0;
+  let droppedCount = 0;
   if (selected.has("assignments")) {
     try {
       const cycleRows = await prisma.staffingAssignment.findMany({
@@ -141,8 +141,8 @@ export async function finalizeStaffing(
       );
       const targetKeys = new Set(liveTarget.map((r) => `${r.userId}|${r.domainId}`));
 
-      const domains = await prisma.domain.findMany({ select: { id: true, name: true } });
-      const validDomainIds = new Set(domains.map((d) => d.id));
+      const domains = await prisma.domain.findMany({ select: { id: true, name: true, isSystem: true } });
+      const validDomainIds = new Set(domains.filter((d) => !d.isSystem).map((d) => d.id));
       const domainNameById = new Map(domains.map((d) => [d.id, d.name]));
       const target = liveTarget.filter((r) => validDomainIds.has(r.domainId));
       const skippedNames = (
@@ -165,7 +165,6 @@ export async function finalizeStaffing(
           !targetKeys.has(`${r.userId}|${r.domainId}`),
       );
 
-      let droppedCount = 0;
       let pairsCreated = 0;
       let mentorsPromoted = 0;
       let mentorshipGaps: { domainId: string; menteeUserIds: string[] }[] = [];
@@ -175,7 +174,8 @@ export async function finalizeStaffing(
         { userId: string; domainId: string; from: Level | null; to: Level }
       >();
 
-      await prisma.$transaction(async (tx) => {
+      const assignmentCtx = { actorId, request };
+      await withEvents(async (tx) => {
         const recordElig = async (userId: string, domainId: string, to: Level) => {
           const key = `${userId}:${domainId}`;
           const existing = eligBumps.get(key);
@@ -197,23 +197,13 @@ export async function finalizeStaffing(
               data: { status: "Confirmed" },
             });
           }
-          await tx.projectAssignment.upsert({
-            where: {
-              userId_projectId_termId_domainId: {
-                userId: a.userId,
-                projectId: project.id,
-                termId: cycle.termId,
-                domainId: a.domainId,
-              },
-            },
-            update: { level: a.level },
-            create: {
-              userId: a.userId,
-              projectId: project.id,
-              termId: cycle.termId,
-              domainId: a.domainId,
-              level: a.level,
-            },
+          await upsertProjectAssignment(tx, {
+            ...assignmentCtx,
+            userId: a.userId,
+            projectId: project.id,
+            termId: cycle.termId,
+            domainId: a.domainId,
+            level: a.level,
           });
           await recordElig(a.userId, a.domainId, a.level);
           await tx.domainEligibility.upsert({
@@ -234,14 +224,11 @@ export async function finalizeStaffing(
             where: { id: d.id },
             data: { status: "Declined" },
           });
-          await tx.projectAssignment.deleteMany({
-            where: {
-              userId: d.userId,
-              projectId: project.id,
-              termId: cycle.termId,
-              domainId: d.domainId,
-            },
-          });
+          await removeProjectAssignments(
+            { userId: d.userId, projectId: project.id, termId: cycle.termId, domainId: d.domainId },
+            assignmentCtx,
+            tx,
+          );
           droppedCount++;
         }
 
@@ -276,10 +263,12 @@ export async function finalizeStaffing(
                   promotedBy: actorId,
                 },
               });
-              await tx.projectAssignment.updateMany({
-                where: { userId: r.userId, termId: cycle.termId, domainId: r.domainId },
-                data: { level: "P3" },
-              });
+              await changeProjectAssignmentLevels(
+                { userId: r.userId, termId: cycle.termId, domainId: r.domainId },
+                "P3",
+                assignmentCtx,
+                tx,
+              );
               await tx.staffingAssignment.updateMany({
                 where: {
                   userId: r.userId,
@@ -310,7 +299,7 @@ export async function finalizeStaffing(
           select: { userId: true, domainId: true, level: true },
         });
         mentorshipGaps = findDomainsMissingMentors(roster, { roleOverride, externalMentors });
-      });
+      }, { timeout: 15_000 });
 
       const newlyConfirmed = target.filter((a) => a.status !== "Confirmed");
       if (newlyConfirmed.length > 0) {
@@ -431,9 +420,12 @@ export async function finalizeStaffing(
           const ch = await ensureChannel(desiredName);
           channelId = ch.id;
           channelNote = ch.created ? `#${ch.name} (new)` : `#${ch.name}`;
-          await prisma.project.update({
-            where: { id: project.id },
-            data: { slackChannelId: channelId, slackChannelName: desiredName },
+          await updateProjectSettings({
+            projectId: project.id,
+            actorId,
+            isCore: true,
+            patch: { slackChannelId: channelId, slackChannelName: desiredName },
+            request,
           });
         }
 
@@ -551,9 +543,12 @@ export async function finalizeStaffing(
               : `group ${group.message}`,
           );
           if (group.status === "ok" && !project.teamGroupEmail) {
-            await prisma.project.update({
-              where: { id: project.id },
-              data: { teamGroupEmail: group.email },
+            await updateProjectSettings({
+              projectId: project.id,
+              actorId,
+              isCore: true,
+              patch: { teamGroupEmail: group.email },
+              request,
             });
           }
           if (group.status === "ok") {
@@ -606,6 +601,8 @@ export async function finalizeStaffing(
       results.github = { status: "skipped", message: "GITHUB_ORG not set." };
     } else if (!slug) {
       results.github = { status: "skipped", message: "No team slug set." };
+    } else if (!isAllowedTeamSlug(normalizeGithubTeamSlug(slug) ?? "")) {
+      results.github = { status: "skipped", message: `Team "${slug}" can't be managed from DALI OS.` };
     } else if (
       (await prisma.project.count({
         where: { id: { not: project.id }, githubTeamSlug: { equals: slug, mode: "insensitive" } },
@@ -650,10 +647,13 @@ export async function finalizeStaffing(
         const repoResults = await grantTeamRepos(team.slug, project.repoUrls);
         const reposGranted = repoResults.filter((r) => r.status === "granted").length;
         const repoErrors = repoResults.filter((r) => r.status === "error");
-        if (slug !== project.githubTeamSlug) {
-          await prisma.project.update({
-            where: { id: project.id },
-            data: { githubTeamSlug: slug },
+        if (team.slug !== project.githubTeamSlug) {
+          await updateProjectSettings({
+            projectId: project.id,
+            actorId,
+            isCore: true,
+            patch: { githubTeamSlug: team.slug },
+            request,
           });
         }
         results.github = {
@@ -678,18 +678,16 @@ export async function finalizeStaffing(
     }
   }
 
-  await logAuditEvent({
-    action: "staffing.finalize",
-    userId: actorId,
-    targetId: project.id,
-    metadata: {
-      cycleId: cycle.id,
-      automations: Array.from(selected),
-      confirmedCount,
-      results,
-    },
-    request,
-  });
+  await withEvents((tx) =>
+    emit(tx, {
+      type: "project.staffing.finalized",
+      entityId: project.id,
+      actor: memberActor(actorId),
+      data: { cycleId: cycle.id, automations: Array.from(selected), confirmedCount, droppedCount },
+      auditMetadata: { results },
+      request,
+    }),
+  );
 
   publishCycleChange(cycle.id);
 

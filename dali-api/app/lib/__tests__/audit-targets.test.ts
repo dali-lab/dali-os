@@ -14,6 +14,7 @@ describe("auditTargetModel", () => {
     ["document.delete", "page"],
     ["document.export", "page"],
     ["notebook.trash", "page"],
+    ["note.version.restore", "page"],
     ["notebook.merge", "page"],
     ["project.delete", "project"],
     ["project.showcase-status", "project"],
@@ -25,6 +26,7 @@ describe("auditTargetModel", () => {
     ["domain.rubric.set", "domain"],
     ["domain.mentors.add", "domain"],
     ["domain.challenge-form.remove", "domain"],
+    ["cycle.domain.update", "domain"],
     ["email.domain_added_notice", "domain"],
     ["partner.org.update", "partnerOrg"],
     ["partner.invited", "partnerOrg"],
@@ -32,7 +34,6 @@ describe("auditTargetModel", () => {
     ["education.certificate.issue", "educationOffering"],
     ["activities.clone", "activity"],
     ["room.update", "room"],
-    ["release_note.publish", "releaseNote"],
   ])("%s resolves against %s", (action, model) => {
     expect(auditTargetModel(action)).toBe(model);
   });
@@ -49,6 +50,7 @@ describe("auditTargetModel", () => {
     "staffing.assign",
     "mcp.tool_called",
     "education.session.create",
+    "release_note.publish",
   ])("%s has no model (target is a user, mixed, or unlabeled)", (action) => {
     expect(auditTargetModel(action)).toBeNull();
   });

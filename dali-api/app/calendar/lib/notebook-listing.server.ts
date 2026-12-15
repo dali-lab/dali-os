@@ -1,16 +1,17 @@
 import { prisma } from "~/lib/db.server";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { whoCanOpen } from "~/drive/lib/notebook-who.server";
+import type { NotebookWho } from "~/components/notebooks/notebook-picker";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import { meetingNotebookIdentity, type NotebookMeeting } from "~/calendar/lib/meeting-notebook.server";
 import { suggestNotebooks, type NotebookCandidate } from "~/calendar/lib/notebook-suggest";
 import { formatFiledPath, notebookLocationPartsBulk } from "~/lib/note-path.server";
-import { findRoot } from "~/drive/lib/drive-roots.server";
 
 // The notebooks the picker offers: ones the viewer can edit, in any workspace
 // they belong to, with the signals that make some of them suggested.
 
 const MAX_SCANNED = 300;
 export const MAX_LISTED = 50;
-const CORE_FOLDER_LEVELS = 8;
 
 const meetingIdentitySelect = {
   title: true,
@@ -41,34 +42,15 @@ export type ListedNotebook = {
   tabCount: number;
   lastNoteAt: string | null;
   suggested: boolean;
+  who: NotebookWho;
 };
 
-export type NotebookSpace =
-  | { workspaceType: "Lab" | "Project"; workspaceId: string | null }
-  | { workspaceType: "Core"; workspaceId: null };
+export type { NotebookWho };
 
-/** Every live folder under the Core root, the root included: the places a Core notebook can sit. */
-async function coreFolderIds(): Promise<string[]> {
-  const rootId = await findRoot("core");
-  if (!rootId) return [];
-  const all = [rootId];
-  let frontier = [rootId];
-  for (let depth = 0; depth < CORE_FOLDER_LEVELS && frontier.length > 0; depth++) {
-    const children = await prisma.page.findMany({
-      where: { parentPageId: { in: frontier }, kind: "Folder", archivedAt: null },
-      select: { id: true },
-    });
-    frontier = children.map((c) => c.id);
-    all.push(...frontier);
-  }
-  return all;
-}
+export type NotebookSpace = { workspaceType: "Lab" | "Project" | "Core"; workspaceId: string | null };
 
-async function spaceWhere(space: NotebookSpace | undefined) {
+function spaceWhere(space: NotebookSpace | undefined) {
   if (!space) return {};
-  if (space.workspaceType === "Core") {
-    return { workspaceType: "Lab" as const, parentPageId: { in: await coreFolderIds() } };
-  }
   return { workspaceType: space.workspaceType, workspaceId: space.workspaceId };
 }
 
@@ -78,6 +60,8 @@ export async function listNotebooks(input: {
   q?: string | null;
   projectId?: string | null;
   meetingId?: string | null;
+  /** Only notebooks the actor could also share: the ones a meeting may point at. */
+  fileable?: boolean;
   request?: Request;
 }): Promise<ListedNotebook[]> {
   const q = input.q?.trim();
@@ -85,7 +69,7 @@ export async function listNotebooks(input: {
     where: {
       kind: "Notebook",
       archivedAt: null,
-      ...(await spaceWhere(input.space)),
+      ...spaceWhere(input.space),
       ...(q ? { title: { contains: q, mode: "insensitive" } } : {}),
     },
     orderBy: { updatedAt: "desc" },
@@ -93,7 +77,11 @@ export async function listNotebooks(input: {
     select: { ...PAGE_ACCESS_SELECT, title: true, notebookKey: true },
   });
   const access = await getPageAccessBulk(input.actorId, rows, input.request);
-  const editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  let editable = rows.filter((r) => access.get(r.id)?.canEdit);
+  if (input.fileable) {
+    const shareable = await Promise.all(editable.map((r) => canManageSharing(r, input.actorId)));
+    editable = editable.filter((_, i) => shareable[i]);
+  }
   if (editable.length === 0) return [];
   const ids = editable.map((r) => r.id);
 
@@ -168,6 +156,9 @@ export async function listNotebooks(input: {
     input.actorId,
     input.request,
   );
+  const who = new Map(
+    await Promise.all(ranked.map(async (r) => [r.id, await whoCanOpen(pageById.get(r.id)!)] as const)),
+  );
   return ranked.map((r) => ({
     id: r.id,
     title: r.title,
@@ -178,5 +169,6 @@ export async function listNotebooks(input: {
     tabCount: r.tabCount,
     lastNoteAt: r.lastNoteAt?.toISOString() ?? null,
     suggested: r.suggested,
+    who: who.get(r.id) ?? "invited",
   }));
 }

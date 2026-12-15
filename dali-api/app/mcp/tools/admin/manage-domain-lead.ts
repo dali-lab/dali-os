@@ -1,9 +1,9 @@
 // MCP `manage_domain_lead` — add or remove a domain lead assignment for the
 // current term. Requires the `mcp:admin` scope; caller must be an admin.
 
-import { prisma } from "~/lib/db.server";
-import { isAdmin, currentTerm } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
+import { currentTerm } from "~/lib/roles";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import {
   AdminForbiddenError as McpForbiddenError,
   AdminInvalidError as McpInvalidError,
@@ -14,7 +14,7 @@ import type { McpCtx } from "../../registry";
 export const MANAGE_DOMAIN_LEAD_TOOL = {
   name: "manage_domain_lead",
   description:
-    "Add or remove a domain lead assignment. Add always targets the current active term. " +
+    "Add or remove a domain lead assignment. Add always targets the current active term and only takes a lab member. " +
     "Only admins may call this tool.",
   inputSchema: {
     type: "object" as const,
@@ -54,7 +54,7 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
   const callerId = ctx.user.id;
   const { request } = ctx;
 
-  if (!(await isAdmin(callerId))) {
+  if (!(await canGrantRoles(callerId))) {
     throw new McpForbiddenError("Only admins can manage domain lead assignments.");
   }
 
@@ -66,21 +66,12 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
   if (args.action === "add") {
     const { domainId, userId } = args as Required<Pick<Input, "domainId" | "userId">>;
 
+    if (!(await isRoleGrantTarget(userId))) throw new McpInvalidError(ROLE_GRANT_TARGET_ERROR);
+
     const term = await currentTerm();
     if (!term) throw new McpInvalidError("No current Term — cannot add a domain lead without an active term.");
 
-    const assignment = await prisma.domainLeadAssignment.create({
-      data: { userId, domainId, termId: term.id },
-      include: { user: true, domain: true, term: true },
-    });
-
-    await logAuditEvent({
-      action: "domain.lead.add",
-      userId: callerId,
-      targetId: userId,
-      metadata: { domainId, assignmentId: assignment.id, termId: term.id },
-      request,
-    });
+    const assignment = await addDomainLead({ userId, domainId, termId: term.id, actorId: callerId, request });
 
     return assignment;
   }
@@ -88,17 +79,7 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
   // action === "remove"
   const { assignmentId } = args as Required<Pick<Input, "assignmentId">>;
 
-  const removed = await prisma.domainLeadAssignment.delete({
-    where: { id: assignmentId },
-  });
-
-  await logAuditEvent({
-    action: "domain.lead.remove",
-    userId: callerId,
-    targetId: removed.userId,
-    metadata: { domainId: removed.domainId, assignmentId, termId: removed.termId },
-    request,
-  });
+  await removeDomainLead({ assignmentId, actorId: callerId, request });
 
   return { ok: true };
 }

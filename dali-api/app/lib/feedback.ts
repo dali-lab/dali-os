@@ -1,3 +1,5 @@
+import type { Prisma } from "~/generated/prisma/client";
+
 // DALI OS feedback (feature requests). Client-safe: the limits and pure
 // helpers shared by the shell's feedback button, the /feedback feed and its
 // action.
@@ -20,3 +22,23 @@ export function isFeedbackScreenshotKey(key: string): boolean {
 }
 
 export const FEED_IDS_MAX = 50;
+
+export const FEEDBACK_SOURCES = ["all", "members", "alumni"] as const;
+export type FeedbackSource = (typeof FEEDBACK_SOURCES)[number];
+
+export function parseFeedbackSource(raw: string | null): FeedbackSource {
+  return FEEDBACK_SOURCES.find((s) => s === raw) ?? "all";
+}
+
+export interface FeedbackViewer {
+  userId: string;
+  core: boolean;
+  alumni: boolean;
+}
+
+// Alumni only ever see alumni posts; everyone else sees both unless they filter.
+export function feedbackScope(viewer: FeedbackViewer, source: FeedbackSource = "all"): Prisma.FeedbackPostWhereInput {
+  if (viewer.alumni || source === "alumni") return { alumni: true };
+  if (source === "members") return { alumni: false };
+  return {};
+}

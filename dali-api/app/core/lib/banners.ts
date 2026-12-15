@@ -10,19 +10,19 @@ export type BannerTrigger = "AppOpen" | "Page";
 export type BannerFrequency = "EveryOpen" | "Daily" | "Once";
 export type BannerStatus = "draft" | "scheduled" | "live" | "ended";
 
-/** Roles a banner can target: lab members plus the feature-flag role targets. */
-export const BANNER_ROLES = ["isLabMember", ...ROLE_TARGETS] as const;
+/** Roles a banner can target: current members plus the feature-flag role targets. */
+export const BANNER_ROLES = ["isCurrentMember", ...ROLE_TARGETS] as const;
 export type BannerRole = (typeof BANNER_ROLES)[number];
 
 export const BANNER_ROLE_LABELS: Record<BannerRole, string> = {
-  isLabMember: "Lab members",
+  isCurrentMember: "Current members",
   isCore: "Core",
   isAdmin: "Admins",
   isDomainLead: "Domain leads",
   isInstructor: "Instructors",
   isInterviewer: "Interviewers",
   isStaff: "Staff",
-  isAlumni: "Alumni",
+  hasAlumniView: "Alumni",
 };
 
 /** Pages a banner can open over. Each matches its path and everything below it. */

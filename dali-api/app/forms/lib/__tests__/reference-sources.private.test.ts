@@ -198,3 +198,20 @@ describe("projects:my-organization", () => {
     expect(findMany.mock.calls[0][0].where).toEqual({ partners: { some: { partnerOrgId: { in: ["org1"] } } } });
   });
 });
+
+describe("domains:my-eligibility", () => {
+  const eligFindMany = prisma.domainEligibility.findMany as ReturnType<typeof vi.fn>;
+
+  it("offers only staffable domains, so a Core hire can't bid under Core", async () => {
+    eligFindMany.mockResolvedValue([{ domainId: "d-ux", domain: { displayName: "UI/UX" } }]);
+    const options = await resolveReferenceOptions("domains:my-eligibility", { userId: "u1" });
+
+    expect(eligFindMany.mock.calls[0][0].where).toEqual({ userId: "u1", domain: { isSystem: false } });
+    expect(options).toEqual([{ value: "d-ux", label: "UI/UX" }]);
+  });
+
+  it("is empty without a filling member and reads nothing", async () => {
+    expect(await resolveReferenceOptions("domains:my-eligibility")).toEqual([]);
+    expect(eligFindMany).not.toHaveBeenCalled();
+  });
+});

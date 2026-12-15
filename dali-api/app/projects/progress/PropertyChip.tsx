@@ -1,0 +1,38 @@
+import { cn } from "~/lib/cn";
+import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
+
+export const PROPERTY_CHIP =
+  "inline-flex h-7 items-center justify-start gap-1.5 rounded-lg border border-os-container bg-transparent px-2.5 text-[13px] font-semibold leading-4 text-os-fg transition-colors hover:bg-os-well disabled:opacity-60";
+
+const STATUS_DOT: Record<TaskStatus, string> = {
+  Backlog: "bg-[var(--os-status-backlog-edge)]",
+  Todo: "bg-[var(--os-status-todo-edge)]",
+  InProgress: "bg-[var(--os-status-progress-edge)]",
+  InReview: "bg-[var(--os-status-review-edge)]",
+  Done: "bg-[var(--os-status-done-edge)]",
+  Cancelled: "bg-[var(--os-status-cancelled-edge)]",
+};
+
+export function StatusDot({ status }: { status: TaskStatus }) {
+  return <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", STATUS_DOT[status])} />;
+}
+
+export function StatusChipLabel({ status }: { status: TaskStatus }) {
+  return (
+    <>
+      <StatusDot status={status} />
+      {TASK_STATUS_LABELS[status]}
+    </>
+  );
+}
+
+export function ParentChipLabel({ story, epic }: { story: string | null; epic: string | null }) {
+  if (!story) return epic ? <>{epic}</> : <span className="font-normal text-os-muted">Part of</span>;
+  return (
+    <>
+      <span aria-hidden className="h-[13px] w-[3px] shrink-0 rounded-full bg-[var(--os-story-edge)]" />
+      <span className="truncate">{story}</span>
+      {epic && <span className="shrink-0 text-xs font-normal text-os-muted">in {epic}</span>}
+    </>
+  );
+}

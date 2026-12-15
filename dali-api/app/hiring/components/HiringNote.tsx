@@ -6,6 +6,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { HIRING_NOTE_MAX } from "~/hiring/lib/hiring-note";
 import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
 
 export function HiringNote({ note, canEdit }: { note: string | null; canEdit: boolean }) {
   const { panel, panelPad, bodyText } = useOsChrome();
@@ -24,7 +25,7 @@ export function HiringNote({ note, canEdit }: { note: string | null; canEdit: bo
     return (
       <fetcher.Form method="post" className={cn(panel, panelPad, "os-form flex flex-col gap-3")}>
         <input type="hidden" name="intent" value="save-hiring-note" />
-        <textarea
+        <TextArea
           name="note"
           aria-label="Note"
           value={draft}

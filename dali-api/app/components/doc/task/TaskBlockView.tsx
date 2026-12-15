@@ -4,18 +4,16 @@ import { useToast } from "~/components/ui/toast";
 import { TaskDueChip, TaskOwnerChip, TaskStatusChip } from "~/components/tasks/TaskFieldChips";
 import { Avatar } from "~/components/ui/Avatar";
 import { cn } from "~/lib/cn";
+import { taskHref } from "~/lib/task-href";
 import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { dueDateToIso, dueIsoToDate, moveTask, patchTask, useProjectTeam } from "./task-api";
+import { taskPlaceLabel } from "./task-composer-state";
 
 // Chips read as plain text until the row is hovered or a chip has focus.
 const QUIET_CHIP =
-  "h-7 rounded-full border !border-transparent !bg-transparent px-2.5 text-[13px] text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent [&_svg]:hidden";
+  "h-7 rounded-lg border !border-transparent !bg-transparent px-2.5 text-[13px] font-semibold text-muted-foreground group-hover/task:!border-border group-hover/task:!bg-card group-hover/task:text-foreground focus-within:!border-os-accent [&_svg]:hidden";
 
 const SETTLED: TaskStatus[] = ["Done", "Cancelled"];
-
-function taskHref(projectId: string, taskId: string): string {
-  return `/projects/${projectId}?tab=progress&task=${taskId}`;
-}
 
 /** "Nov 7", read in UTC because task dates are stored as UTC midnight. */
 export function formatTaskDate(iso: string): string {
@@ -57,10 +55,14 @@ function StaticFields({ task, href }: { task: CardTask; href: string }) {
   );
 }
 
+function cardHref(task: CardTask, projectId: string): string {
+  return taskHref({ id: task.id, projectId, projectKind: task.projectKind });
+}
+
 function EditableFields({ task, projectId }: { task: CardTask; projectId: string }) {
   const toast = useToast();
   const team = useProjectTeam(projectId);
-  const href = taskHref(projectId, task.id);
+  const href = cardHref(task, projectId);
 
   async function apply(next: Partial<CardTask>, save: () => Promise<void>) {
     const undo = updateTaskCard(task.id, next);
@@ -178,8 +180,8 @@ export function TaskBlockView({
   }
 
   const settled = SETTLED.includes(task.status);
-  const href = taskHref(projectId, taskId);
-  const elsewhere = docProjectId !== undefined && docProjectId !== projectId;
+  const href = cardHref({ ...task, id: taskId }, projectId);
+  const place = taskPlaceLabel(task, docProjectId === projectId);
 
   return (
     <div
@@ -198,7 +200,7 @@ export function TaskBlockView({
       >
         {title}
       </a>
-      {elsewhere && <span className="shrink-0 py-0.5 text-[13px] leading-6 text-muted-foreground">{task.projectName}</span>}
+      {place && <span className="shrink-0 py-0.5 text-[13px] leading-6 text-muted-foreground">{place}</span>}
       <div className="ml-auto flex shrink-0 items-start gap-2.5">
         {editable ? <EditableFields task={task} projectId={projectId} /> : <StaticFields task={task} href={href} />}
       </div>

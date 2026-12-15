@@ -59,6 +59,7 @@ export async function action({ request }: Route.ActionArgs) {
     startTime,
     durationMinutes: body.durationMinutes,
     note: body.note,
+    actorUserId: ctx.auth.user.sub,
   });
 
   return withCors(request, Response.json({ ok: true, id: result.id }, { status: 201 }));

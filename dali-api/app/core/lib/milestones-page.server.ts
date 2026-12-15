@@ -54,13 +54,13 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
 
   const idx = terms.findIndex((t) => t.id === term.id);
   const startMs = utcDay(term.startDate.getTime());
-  const [{ items, lastYear, lastYearItems }, members] = await Promise.all([
+  const [{ items, previousTerm, previousTermItems }, members] = await Promise.all([
     getTermMilestones(term.id),
     listCoreMembersForTerm(term.id),
   ]);
-  const currentWeek = currentTermWeek(todayUtcMs, startMs);
+  const currentWeek = currentTermWeek(todayUtcMs, { startMs, endMs: utcDay(term.endDate.getTime()) });
   const weekParam = parseWeekParam(url.searchParams.get("week"));
-  const lastYearTerm = lastYear ? terms.find((t) => t.id === lastYear.id) : null;
+  const previousTermRow = previousTerm ? terms.find((t) => t.id === previousTerm.id) : null;
   return {
     terms: termList,
     term: termList[idx],
@@ -71,8 +71,8 @@ export async function loadMilestonesPage(request: Request, todayUtcMs: number) {
     members,
     currentWeek,
     selectedWeek: weekParam ?? currentWeek ?? 0,
-    lastYear: lastYearTerm ? { code: lastYearTerm.code, label: termLabel(lastYearTerm) } : null,
-    lastYearItems,
+    previousTerm: previousTermRow ? { code: previousTermRow.code, label: termLabel(previousTermRow) } : null,
+    previousTermItems,
     missingLabel: null,
   };
 }

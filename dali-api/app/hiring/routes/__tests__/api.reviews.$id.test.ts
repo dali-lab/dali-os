@@ -1,16 +1,21 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore, isDomainLead, isDomainLeadForCycle } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { action, validateReviewPatch } from "~/hiring/routes/api.reviews.$id";
 
 const mockPrisma = prisma as unknown as {
@@ -47,6 +52,7 @@ beforeEach(() => {
     update: vi.fn().mockImplementation(({ data }: any) => Promise.resolve({ id: REVIEW_ID, ...data })),
     delete: vi.fn(),
   };
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).dALIMember = { findUnique: vi.fn().mockResolvedValue({ id: MEMBER_ID, userId: USER_ID }),
   };
   vi.mocked(requireAuth).mockResolvedValue({
@@ -275,42 +281,41 @@ describe("review audit trail", () => {
   const patch = (body: unknown) =>
     action({ request: makeRequest(body), params: { id: REVIEW_ID }, context: {} } as any);
 
-  it("logs the score and recommendation change but names free text fields only", async () => {
+  it("emits the score and recommendation change but names free text fields only", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue(BEFORE);
 
     await patch({ scores: { technical: 9 }, overallRecommendation: "Hire", feedback: "brand new secret words" });
 
-    expect(logAuditEvent).toHaveBeenCalledTimes(1);
-    const event = vi.mocked(logAuditEvent).mock.calls[0][0];
+    expect(emit).toHaveBeenCalledTimes(1);
+    const event = vi.mocked(emit).mock.calls[0]![1];
     expect(event).toMatchObject({
-      action: "review.update",
-      userId: USER_ID,
-      targetId: REVIEW_ID,
-      metadata: {
-        cycleId: "cycle-1",
+      type: "hiring.review.updated",
+      entityId: REVIEW_ID,
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "cycle-1", domainApplicationId: "da-1", fields: ["scores", "feedback", "overallRecommendation"] },
+      auditMetadata: {
         reviewerUserId: USER_ID,
-        fields: ["scores", "feedback", "overallRecommendation"],
         scores: { before: { technical: 5 }, after: { technical: 9 } },
         recommendation: { before: "Lean Hire", after: "Hire" },
       },
     });
-    expect(JSON.stringify(event.metadata)).not.toContain("secret words");
-    expect(JSON.stringify(event.metadata)).not.toContain("old words");
+    expect(JSON.stringify(event)).not.toContain("secret words");
+    expect(JSON.stringify(event)).not.toContain("old words");
   });
 
-  it("logs nothing when the patch changes nothing", async () => {
+  it("emits nothing when the patch changes nothing", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue(BEFORE);
     await patch({ scores: { technical: 5 }, feedback: "old words" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs nothing for a refused patch", async () => {
+  it("emits nothing for a refused patch", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue({ ...BEFORE, submittedAt: new Date() });
     await patch({ feedback: "x" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("logs a lead deleting a submitted review", async () => {
+  it("emits a lead deleting a submitted review", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue({ ...BEFORE, submittedAt: new Date() });
     vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
 
@@ -321,22 +326,16 @@ describe("review audit trail", () => {
     } as any);
 
     expect(res.status).toBe(200);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "review.delete",
-        userId: USER_ID,
-        targetId: REVIEW_ID,
-        metadata: {
-          cycleId: "cycle-1",
-          reviewerUserId: USER_ID,
-          domainApplicationId: "da-1",
-          wasSubmitted: true,
-        },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, {
+      type: "hiring.review.deleted",
+      entityId: REVIEW_ID,
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "cycle-1", domainApplicationId: "da-1", reviewerUserId: USER_ID, wasSubmitted: true },
+      request: expect.any(Request),
+    });
   });
 
-  it("logs nothing when a non-lead tries to delete", async () => {
+  it("emits nothing when a non-lead tries to delete", async () => {
     mockPrisma.applicationReview.findUnique.mockResolvedValue(BEFORE);
     vi.mocked(isDomainLeadForCycle).mockResolvedValue(false);
 
@@ -347,6 +346,6 @@ describe("review audit trail", () => {
     } as any);
 
     expect(res.status).toBe(403);
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });

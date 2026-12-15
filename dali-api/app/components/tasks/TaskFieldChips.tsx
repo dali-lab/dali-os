@@ -6,11 +6,13 @@ import { isSearchableQuery, useLabMemberSearch } from "~/components/meeting-reco
 import { DUR, POP_FRAMES, animate } from "~/components/meeting-recorder/motion";
 import { TaskStatusDot } from "~/components/doc/schema/TaskMentionHoverCard";
 import { cn } from "~/lib/cn";
+import { PROPERTY_CHIP } from "~/projects/progress/PropertyChip";
 import { TASK_STATUSES, TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 
 export const TASK_CHIP_BASE = "h-7 rounded-full border px-2.5 text-xs font-medium";
 export const TASK_CHIP_CLASS = cn(TASK_CHIP_BASE, "border-border bg-card text-foreground");
 export const TASK_CHIP_REQUIRED_CLASS = cn(TASK_CHIP_BASE, "border-dashed border-os-amber/60 bg-os-amber/10 text-foreground");
+export const TASK_PROPERTY_CHIP = cn(PROPERTY_CHIP, "[&_svg]:hidden");
 
 type RosterPerson = { userId: string; name: string };
 
@@ -80,16 +82,26 @@ export function TaskDueChip({
   ariaLabel,
   className = "w-36",
   buttonClassName = cn(TASK_CHIP_CLASS, "justify-between"),
+  formatValue,
 }: {
   value: string;
   onChange: (value: string) => void;
   ariaLabel: string;
   className?: string;
   buttonClassName?: string;
+  formatValue?: (value: string) => string;
 }) {
   return (
     <div className={className}>
-      <DateField mode="date" value={value} onChange={onChange} placeholder="Add date" ariaLabel={ariaLabel} buttonClassName={buttonClassName} />
+      <DateField
+        mode="date"
+        value={value}
+        onChange={onChange}
+        placeholder="Add date"
+        ariaLabel={ariaLabel}
+        buttonClassName={buttonClassName}
+        formatValue={formatValue}
+      />
     </div>
   );
 }

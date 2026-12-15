@@ -48,7 +48,7 @@ export async function requireEducationCore(
 /**
  * Member-shell education routes send non-member Dartmouth students to the
  * portal mirror. Keys on the "dartmouth" auth type rather than the lab-wide
- * redirectNonMemberToPortal helper because the destination differs: a
+ * redirectToPortalUnlessLabMember helper because the destination differs: a
  * Dartmouth student belongs on /portal/education, not the generic /portal.
  */
 export function redirectDartmouthToPortal(auth: AuthSuccess): Response | null {
@@ -76,7 +76,7 @@ export async function requireEnrollment(
   if (!auth.ok) throw redirectToLogin(request);
 
   // A Dartmouth-auth user who manages this offering (an external instructor, or
-  // Core signed in via CAS) works from the member shell — including the "view as
+  // Core signed in with a Dartmouth address) works from the member shell — including the "view as
   // student" preview — so resolve manager status before the portal bounce
   // instead of redirecting every Dartmouth user unconditionally.
   const isManager =

@@ -4,6 +4,7 @@ import {
   dedupeLiveAssignments,
   matchesDomainFilter,
   projectFinalizeState,
+  projectsInView,
   resolveAssignmentDomains,
   UNASSIGNED,
   type Assignment,
@@ -497,5 +498,21 @@ describe("projectFinalizeState", () => {
     const result = projectFinalizeState(assignments, "p1");
     expect(result.state).toBe("drifted");
     expect(result.pending).toBe(1);
+  });
+});
+
+describe("projectsInView", () => {
+  const projects = [{ id: "p1" }, { id: "p2" }];
+
+  it("keeps every project with no filter", () => {
+    expect(projectsInView(projects, null)).toEqual(projects);
+  });
+
+  it("keeps only the filtered project", () => {
+    expect(projectsInView(projects, "p2")).toEqual([{ id: "p2" }]);
+  });
+
+  it("falls back to every project when the id is not on the board", () => {
+    expect(projectsInView(projects, "gone")).toEqual(projects);
   });
 });

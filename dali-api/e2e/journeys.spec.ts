@@ -48,7 +48,7 @@ test.describe.serial('journey progress', () => {
 
     await page.goto(`${BASE}/partner-discovery`);
     await expect(page.getByRole('heading', { name: 'This module is locked' })).toHaveCount(0);
-    await expect(page.getByText('Ready to start')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Mark module complete' })).toBeVisible();
   });
 
   test('passing a quiz step is recorded and survives a reload', async ({ page, loginAs }) => {

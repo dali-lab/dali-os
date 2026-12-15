@@ -29,7 +29,7 @@ describe("FilterPill", () => {
 
   it("fills the selected pill solid in the filled variant", () => {
     expect(pill({ selected: true, variant: "filled", size: "md" })).toContain(
-      "border-os-accent bg-os-accent font-medium text-background",
+      "border-os-accent bg-os-accent font-medium text-navy-deep",
     );
   });
 

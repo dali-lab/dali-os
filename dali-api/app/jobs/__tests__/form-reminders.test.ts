@@ -49,7 +49,16 @@ describe("form-reminders", () => {
     db.form.findMany.mockResolvedValue([{ id: "f1" }, { id: "f2" }]);
     const result = await runFormReminders(ctx());
     expect(vi.mocked(sendCloseReminder).mock.calls.map((c) => c[0].formId)).toEqual(["f1", "f2"]);
-    expect(result).toEqual({ items: 8, note: "forms=2 reminded=8" });
+    expect(result).toEqual({ items: 8, failed: 0, errors: [], note: "forms=2 reminded=8" });
+  });
+
+  it("keeps going when one form fails and counts it as failed", async () => {
+    db.form.findMany.mockResolvedValue([{ id: "f1" }, { id: "f2" }]);
+    vi.mocked(sendCloseReminder).mockRejectedValueOnce(new Error("db down"));
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await runFormReminders(ctx());
+    expect(result).toMatchObject({ items: 4, failed: 1, errors: ["form f1: db down"] });
+    err.mockRestore();
   });
 
   it("words the message with the form name and close date in lab time", async () => {
@@ -62,7 +71,7 @@ describe("form-reminders", () => {
   });
 
   it("does nothing when no form is due", async () => {
-    expect(await runFormReminders(ctx())).toEqual({ items: 0, note: "forms=0 reminded=0" });
+    expect(await runFormReminders(ctx())).toEqual({ items: 0, failed: 0, errors: [], note: "forms=0 reminded=0" });
     expect(sendCloseReminder).not.toHaveBeenCalled();
   });
 });

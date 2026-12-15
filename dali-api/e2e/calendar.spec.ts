@@ -144,6 +144,11 @@ test.describe('timesheet', () => {
     await page.getByRole('button', { name: 'Log hours' }).click();
     const dialog = page.getByRole('dialog', { name: 'New timesheet entry' });
     await dialog.getByPlaceholder('What did you work on?').fill(note);
+    const rolePicker = dialog.getByText('Select a role…');
+    if (await rolePicker.isVisible()) {
+      await rolePicker.click();
+      await page.getByRole('option').first().click();
+    }
     const saved = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.startsWith('/calendar'));
     await dialog.getByRole('button', { name: 'Add entry' }).click();
     const added = await saved;

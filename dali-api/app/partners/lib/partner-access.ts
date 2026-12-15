@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { partnerOrgIdsForUser } from "~/lib/partner-orgs.server";
 
@@ -21,15 +21,42 @@ export function activeProjectPartnerWhere(
   };
 }
 
-// Projects a partner org may currently see in the portal.
+// Portal visibility: a partnership counts once it has started and keeps read
+// access after it ends; archiving the project is what ends access.
+export function visibleProjectPartnerWhere(
+  now = new Date(),
+): Prisma.ProjectPartnerWhereInput {
+  return { OR: [{ startedAt: null }, { startedAt: { lte: now } }] };
+}
+
 export function partnerProjectsWhere(
   partnerOrgId: string,
   now = new Date(),
 ): Prisma.ProjectWhereInput {
   return {
     status: { not: "Archived" },
-    partners: { some: { partnerOrgId, ...activeProjectPartnerWhere(now) } },
+    partners: { some: { partnerOrgId, ...visibleProjectPartnerWhere(now) } },
   };
+}
+
+// Applications a partner account may see: its own, those filed under one of its
+// orgs, and those from a contact who currently shares one of its orgs.
+export function partnerApplicationsWhere(
+  contactId: string,
+  orgIds: string[],
+): Prisma.PartnerApplicationWhereInput {
+  const or: Prisma.PartnerApplicationWhereInput[] = [{ applicantContactId: contactId }];
+  if (orgIds.length > 0) {
+    or.push(
+      { partnerOrgId: { in: orgIds } },
+      {
+        applicantContact: {
+          memberships: { some: { orgId: { in: orgIds }, endedAt: null } },
+        },
+      },
+    );
+  }
+  return { OR: or };
 }
 
 // True iff `userSub` is a partner-portal account (has a PartnerContact row).
@@ -43,7 +70,6 @@ export async function isPartnerUser(userSub: string): Promise<boolean> {
   return row !== null;
 }
 
-// Projects any of the account's orgs may currently see in the portal.
 export function partnerProjectsWhereForOrgs(
   orgIds: string[],
   now = new Date(),
@@ -51,14 +77,12 @@ export function partnerProjectsWhereForOrgs(
   return {
     status: { not: "Archived" },
     partners: {
-      some: { partnerOrgId: { in: orgIds }, ...activeProjectPartnerWhere(now) },
+      some: { partnerOrgId: { in: orgIds }, ...visibleProjectPartnerWhere(now) },
     },
   };
 }
 
-// True iff `userSub`'s account holds a membership whose org has an active
-// ProjectPartner link to a non-archived `projectId`. Used by route loaders and
-// by authorizeCollabDoc, so this module must stay prisma-only.
+// Used by route loaders and authorizeCollabDoc, so this module stays prisma-only.
 export async function partnerHasProjectAccess(
   userSub: string,
   projectId: string,
@@ -69,7 +93,7 @@ export async function partnerHasProjectAccess(
     where: {
       projectId,
       partnerOrgId: { in: orgIds },
-      ...activeProjectPartnerWhere(),
+      ...visibleProjectPartnerWhere(),
       project: { status: { not: "Archived" } },
     },
     select: { id: true },
@@ -85,6 +109,7 @@ type ActorContext = { actorUserId: string; request?: Request };
 export async function linkProjectPartner(
   params: { projectId: string; partnerOrgId: string; startedAt?: Date | null },
   ctx: ActorContext,
+  tx?: EventTx,
 ): Promise<{ id: string } | { error: string }> {
   const project = await prisma.project.findUnique({
     where: { id: params.projectId },
@@ -95,22 +120,24 @@ export async function linkProjectPartner(
     return { error: "Archived projects cannot be linked to a partner" };
   }
   try {
-    const link = await prisma.projectPartner.create({
-      data: {
-        projectId: params.projectId,
-        partnerOrgId: params.partnerOrgId,
-        startedAt: params.startedAt ?? new Date(),
-      },
-      select: { id: true },
+    return await withEventsTx(tx, async (db) => {
+      const link = await db.projectPartner.create({
+        data: {
+          projectId: params.projectId,
+          partnerOrgId: params.partnerOrgId,
+          startedAt: params.startedAt ?? new Date(),
+        },
+        select: { id: true },
+      });
+      await emit(db, {
+        type: "partner.project.linked",
+        entityId: link.id,
+        actor: memberActor(ctx.actorUserId),
+        data: { projectId: params.projectId, partnerOrgId: params.partnerOrgId },
+        request: ctx.request,
+      });
+      return link;
     });
-    await logAuditEvent({
-      action: "partner.project.link",
-      userId: ctx.actorUserId,
-      targetId: link.id,
-      metadata: { projectId: params.projectId, partnerOrgId: params.partnerOrgId },
-      request: ctx.request,
-    });
-    return link;
   } catch (e) {
     if ((e as { code?: string })?.code === "P2002") {
       return { error: "This organization is already linked to that project" };
@@ -122,27 +149,30 @@ export async function linkProjectPartner(
 export async function updateProjectPartnerDates(
   params: { projectPartnerId: string; startedAt?: Date | null; endedAt?: Date | null },
   ctx: ActorContext,
+  tx?: EventTx,
 ): Promise<{ id: string } | { error: string }> {
   const existing = await prisma.projectPartner.findUnique({
     where: { id: params.projectPartnerId },
     select: { id: true, projectId: true, partnerOrgId: true },
   });
   if (!existing) return { error: "Partnership not found" };
-  await prisma.projectPartner.update({
-    where: { id: params.projectPartnerId },
-    data: { startedAt: params.startedAt, endedAt: params.endedAt },
-  });
-  await logAuditEvent({
-    action: "partner.project.update",
-    userId: ctx.actorUserId,
-    targetId: existing.id,
-    metadata: {
-      projectId: existing.projectId,
-      partnerOrgId: existing.partnerOrgId,
-      startedAt: params.startedAt?.toISOString() ?? null,
-      endedAt: params.endedAt?.toISOString() ?? null,
-    },
-    request: ctx.request,
+  await withEventsTx(tx, async (db) => {
+    await db.projectPartner.update({
+      where: { id: params.projectPartnerId },
+      data: { startedAt: params.startedAt, endedAt: params.endedAt },
+    });
+    await emit(db, {
+      type: "partner.project.updated",
+      entityId: existing.id,
+      actor: memberActor(ctx.actorUserId),
+      data: {
+        projectId: existing.projectId,
+        partnerOrgId: existing.partnerOrgId,
+        startedAt: params.startedAt?.toISOString() ?? null,
+        endedAt: params.endedAt?.toISOString() ?? null,
+      },
+      request: ctx.request,
+    });
   });
   return { id: existing.id };
 }
@@ -150,22 +180,22 @@ export async function updateProjectPartnerDates(
 export async function unlinkProjectPartner(
   projectPartnerId: string,
   ctx: ActorContext,
+  tx?: EventTx,
 ): Promise<{ id: string } | { error: string }> {
   const existing = await prisma.projectPartner.findUnique({
     where: { id: projectPartnerId },
     select: { id: true, projectId: true, partnerOrgId: true },
   });
   if (!existing) return { error: "Partnership not found" };
-  await prisma.projectPartner.delete({ where: { id: projectPartnerId } });
-  await logAuditEvent({
-    action: "partner.project.unlink",
-    userId: ctx.actorUserId,
-    targetId: existing.id,
-    metadata: {
-      projectId: existing.projectId,
-      partnerOrgId: existing.partnerOrgId,
-    },
-    request: ctx.request,
+  await withEventsTx(tx, async (db) => {
+    await db.projectPartner.delete({ where: { id: projectPartnerId } });
+    await emit(db, {
+      type: "partner.project.unlinked",
+      entityId: existing.id,
+      actor: memberActor(ctx.actorUserId),
+      data: { projectId: existing.projectId, partnerOrgId: existing.partnerOrgId },
+      request: ctx.request,
+    });
   });
   return { id: existing.id };
 }

@@ -16,7 +16,6 @@
 // same as upload_project_file.
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { getUploadPost, headObject, isS3Configured } from "~/lib/s3.server";
 import {
   MAX_FILE_STORE_BYTES,
@@ -29,6 +28,7 @@ import { canEditProject } from "../access";
 import { createProjectFileWithVersion } from "../upload-project-file";
 import { rawUploadSrc } from "~/lib/upload-src";
 import { curlCommand } from "../presigned-upload";
+import { uploadedFileName } from "~/lib/upload-keys";
 
 export const CREATE_PROJECT_FILE_UPLOAD_TOOL = {
   name: "create_project_file_upload",
@@ -209,7 +209,7 @@ export async function runFinalizeProjectFileUpload(callerId: string, input: Fina
     throw new McpInvalidError(`File too large (max ${MAX_FILE_STORE_LABEL})`);
   }
 
-  const keyName = key.slice(prefix.length).replace(/^[0-9a-f-]{36}-/i, "");
+  const keyName = uploadedFileName(key.slice(prefix.length));
   const fileName = (input.fileName ?? keyName).trim();
   const contentType = stored.contentType ?? "application/octet-stream";
   if (!fileName) throw new McpInvalidError("fileName is required");
@@ -227,13 +227,6 @@ export async function runFinalizeProjectFileUpload(callerId: string, input: Fina
     sizeBytes: stored.sizeBytes,
     uploadedById: callerId,
   });
-
-  await logAuditEvent({
-    action: "projectFile.create",
-    userId: callerId,
-    targetId: file.id,
-    metadata: { projectId: input.projectId, title, sizeBytes: stored.sizeBytes, source: "mcp" },
-  }).catch((err) => console.error("finalize_project_file_upload audit failed", err));
 
   return {
     fileId: file.id,

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { NoApplicationCyclesState } from "~/hiring/components/HiringEmptyStates";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
@@ -20,7 +21,7 @@ import { redirect, useLoaderData, useSearchParams, type ShouldRevalidateFunction
 import { SlidersHorizontal } from "lucide-react";
 import { SearchInput } from "~/components/ui/SearchInput";
 import type { Route } from "./+types/applications";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
@@ -71,7 +72,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
 
   // Reviewer assignments across all cycles — used both to decide which cycles
   // a reviewer can see and to scope domains within the selected cycle. Doesn't
@@ -384,7 +385,7 @@ function toggle<T extends string>(list: T[], value: T): T[] {
 
 export default function ApplicationsDatabase() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedCycleId = data.gate === "ok" ? data.selectedCycleId : null;
   // Opening an applicant and coming back (or returning days later from the
@@ -455,17 +456,13 @@ export default function ApplicationsDatabase() {
     ? slices
     : slices.filter((s) => s.status !== "InProgress");
 
-  const title = <h1 className={pageTitle}>Applications</h1>;
+  const title = <h1 className="sr-only">Applications</h1>;
 
   if (data.gate === "empty") {
     return (
       <div className="flex flex-col gap-4">
         {title}
-        <p className="text-sm text-os-grey">
-          {data.isCore
-            ? "No application cycles exist yet."
-            : "You aren't assigned as a reviewer on any cycle yet."}
-        </p>
+        <NoApplicationCyclesState isCore={data.isCore} />
       </div>
     );
   }

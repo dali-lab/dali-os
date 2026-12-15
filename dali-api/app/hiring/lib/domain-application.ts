@@ -1,4 +1,9 @@
 import { prisma } from "~/lib/db.server";
+import {
+  createDomainApplication,
+  updateDomainApplication,
+  updateDomainApplications,
+} from "~/hiring/lib/domain-application-write.server";
 
 /**
  * Reconcile DomainApplication rows for an Application against a desired set of
@@ -21,11 +26,13 @@ export async function reconcileDomainApplications({
   applicationId,
   domainIds,
   challengeFormVersionByDomain,
+  by,
 }: {
   applicationId: string;
   domainIds: string[];
   // Standard cycles: domain → picked challenge FormVersion id.
   challengeFormVersionByDomain?: Map<string, string>;
+  by: { cycleId: string; actorId?: string | null; request?: Request };
 }): Promise<void> {
   const existing = await prisma.domainApplication.findMany({
     where: { applicationId },
@@ -39,13 +46,15 @@ export async function reconcileDomainApplications({
     const desiredForm = challengeFormVersionByDomain?.get(domainId);
     const ex = byDomain.get(domainId);
     if (!ex) {
-      await prisma.domainApplication.create({
+      await createDomainApplication({
         data: {
           applicationId,
           domainId,
           ...(desiredForm ? { challengeFormVersionId: desiredForm } : {}),
           answers: {},
         },
+        change: "created",
+        ...by,
       });
       continue;
     }
@@ -56,9 +65,11 @@ export async function reconcileDomainApplications({
       updates.answers = {};
     }
     if (Object.keys(updates).length > 0) {
-      await prisma.domainApplication.update({
-        where: { id: ex.id },
+      await updateDomainApplication({
+        id: ex.id,
         data: updates,
+        change: updates.challengeFormVersionId ? "challenge_changed" : "selected",
+        ...by,
       });
     }
   }
@@ -67,9 +78,6 @@ export async function reconcileDomainApplications({
     .filter((da) => da.domainId && !domainIds.includes(da.domainId) && da.selected)
     .map((da) => da.id);
   if (toDeselect.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: toDeselect } },
-      data: { selected: false },
-    });
+    await updateDomainApplications({ ids: toDeselect, data: { selected: false }, change: "deselected", ...by });
   }
 }

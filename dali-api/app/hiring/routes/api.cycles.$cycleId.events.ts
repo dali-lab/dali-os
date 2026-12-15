@@ -40,6 +40,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     startsAt: new Date(body.startsAt),
     endsAt: new Date(body.endsAt),
     location: body.location ?? null,
+    request,
   });
   if ("error" in result) {
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));

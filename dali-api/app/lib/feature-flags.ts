@@ -21,7 +21,7 @@ export const ROLE_TARGETS = [
   "isInstructor",
   "isInterviewer",
   "isStaff",
-  "isAlumni",
+  "hasAlumniView",
 ] as const satisfies readonly (keyof UserRoles)[];
 
 export type RoleTarget = (typeof ROLE_TARGETS)[number];
@@ -50,40 +50,16 @@ export type FeatureFlagDef = {
 
 export const FEATURE_FLAGS = [
   {
-    key: "release-notes",
-    label: "Release notes",
+    key: "google-reconcile",
+    label: "Google Calendar sync into meetings",
     description:
-      "A /release-notes page listing what shipped, with demo videos, and a \"What's new\" item in the account menu that shows a dot when there is something unread. Core also gets Communications > Release notes to write, review and publish entries. Ships off.",
-  },
-  {
-    key: "banners",
-    label: "Banners",
-    description:
-      "Communications > Banners: Core schedules full-screen banners shown when members open DALI OS or visit a page, with audience, frequency and a hide-for-today option. Turning this off also stops banners from showing. Ships off.",
+      "Every 15 minutes, and when a meeting opens, DALI reads each Google-backed meeting from Google Calendar and updates its time, cancelled and moved occurrences, title and guests to match. Only the whole-lab setting counts, because background jobs act for everyone. Turning it off stops new changes; the write log keeps the before and after of each one. Ships off.",
   },
   {
     key: "infra-dashboard",
     label: "Infrastructure dashboard",
     description:
-      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (no dollar cost — usage only, with links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
-  },
-  {
-    key: "project-tldr-ai",
-    label: "Project AI TL;DR",
-    description:
-      "Adds an AI-written one-or-two-sentence summary of the project's work status beneath the status bar. Only shows when an AI provider is configured. Ships off.",
-  },
-  {
-    key: "education-redesign-v2",
-    label: "Education redesign",
-    description:
-      "Project-hub-style education catalog — a grid of cover cards with a per-offering emoji, a search field, and a Miniseries/Workshop type filter — on both /education (members) and /portal/education (applicants). Also switches the applicant portal home to conditional action cards (Apply to DALI, Apply to an offering, My applications, My courses) that link to the combined /portal/applications history. The offering emoji picker and the applications page ship regardless; this flag only gates the redesigned surfaces. Ships off.",
-  },
-  {
-    key: "community",
-    label: "Community",
-    description:
-      "The Community sidebar area: Community, Opportunities, Gallery and Stories. Stories opens /resources: a front page of member stories (Internal, or Public to also appear on dali.website) plus bookmark tabs, reference pages that Core/Admin create, edit and delete and every lab member reads. Ships off; without it Community stays under Lab and the other Community pages are not reachable.",
+      "Admin → System → Infrastructure: a cross-project console pulling Fly.io + Neon inventory and usage (with estimated dollar cost and links out to each provider's billing) into one place, with scale / limit / provision / cleanup actions. Also each project's Infrastructure page and Overview card, which any member can read, and the sync that gives staffed people access to the project's Neon databases. Reads and safe reversible actions are Core; provisioning, quotas, and destructive actions are Admin-only. Ships off.",
   },
   {
     key: "email-personal",
@@ -92,28 +68,16 @@ export const FEATURE_FLAGS = [
       "Lets a member connect their own @dali.dartmouth.edu mailbox to the Email tab, next to project and shared inboxes. Only they can read it. Connecting requires agreeing to a risk notice first, and each agreement is recorded in the audit log. Turning this off hides connected personal inboxes without deleting the sign-in. Ships off.",
   },
   {
-    key: "work-history-import",
-    label: "Work history import",
+    key: "drive-spaces",
+    label: "Drive spaces",
     description:
-      "Import jobs from a resume or LinkedIn export, and store a resume on the profile. Ships off.",
-  },
-  {
-    key: "drive-slides",
-    label: "Drive slide decks",
-    description:
-      "Adds Slides to the Drive New menus: a deck of title, text, text and image, and image slides, edited in the app and presented full screen. Decks already made keep opening when this is off. Ships off.",
+      "Reshapes Drive around spaces: a spaces column with Home, My Drive, Lab, Core, your projects and courses, Past and Trash, a Home page with your next meetings, recents and starred items, a Past page for ended projects and courses, a Who can see it column, and Copy to for read-only items. Access rules for ended projects and courses apply whether or not this is on. Ships off.",
   },
   {
     key: "onboarding-journeys",
     label: "Onboarding journeys",
     description:
-      "Self-paced onboarding at /journeys: per-domain journeys of modules on a prerequisite map, each with lesson pages, slides, an in-browser coding lab and a quiz, with progress saved per member. First-term members find Journeys pinned under Drive; everyone else finds it in the Lab area. Core and domain leads create journeys and share edit access per journey. Ships off.",
-  },
-  {
-    key: "core-taskboard",
-    label: "Core taskboard",
-    description:
-      "A kanban of Core's own tasks on the Core landing page at /core, with a Taskboard tab first in the Core area. Core members only. Turning this off sends /core back to Staffing and hides the tab; tasks already created stay. Ships off.",
+      "Self-paced onboarding at /journeys: per-domain journeys of modules on a prerequisite map, each with lesson pages, slides, an in-browser coding lab and a quiz, with progress saved per member. First-term members find Journeys pinned under Drive; everyone else finds it in the Lab area. Core, instructors and domain leads create journeys and share edit access per journey. Ships off.",
   },
   {
     key: "refer-a-partner",
@@ -124,46 +88,54 @@ export const FEATURE_FLAGS = [
     defaultEveryone: true,
   },
   {
-    key: "ask-dali",
-    label: "Ask DALI",
+    key: "website-meeting-requests",
+    label: "Website meeting requests",
     description:
-      "Ask a question in plain language and get a short answer that cites the docs, meetings and tasks it came from, drawn only from what the member can already open. Read-only. Ships off.",
+      "Every request from the website's support plan finder (dali.dartmouth.edu/support-plans): dali.website calls api/v1/public/partner-meeting-requests and DALI OS emails partners@dali.dartmouth.edu with the details, with requests to meet marked in the subject. Turning this off makes that endpoint return 404; the website still files the request to its form. Only the whole-lab setting counts. Ships on.",
+    defaultEnabled: true,
+    defaultEveryone: true,
   },
   {
-    key: "slides-collab",
-    label: "Slides: live editing",
+    key: "project-band-header",
+    label: "Project band header",
     description:
-      "Slide decks open as live shared documents. Turning this on moves a deck to live editing the first time someone opens it, and new decks start live. A deck that has moved stays live if this is turned off. Ships off.",
+      "Project pages show a band header: the emoji, title, partner and terms, roles and team on the left and the cover image on the right. Off keeps the current header. Ships off.",
   },
   {
-    key: "slides-live",
-    label: "Slides: live presenting",
+    key: "project-overview",
+    label: "Project overview",
     description:
-      "Present a deck with a presenter view, and let anyone with the deck open follow along on their own screen, with a way to browse on their own. Also polls and emoji reactions while presenting. Ships off.",
+      "The project Overview tab shows About with link chips, the current term's people, a Partner card and, for Core, the payroll chart string. Off keeps Project details as it is. Ships off.",
   },
   {
-    key: "mcp-block-edits",
-    label: "AI assistant block edits",
+    key: "expenses",
+    label: "Expenses",
     description:
-      "AI assistants connected over MCP can edit part of a page or blog post (a phrase, a block, a table row) instead of rewriting the whole body, and can point at text in a document people have open. Their edits light up the changed blocks for anyone watching. Ships off.",
+      "An Expenses page under Lab where members drop receipts and track what they spent on staff cards or their own, staff and card owners approve, and card statements match to receipts. Ships off.",
   },
   {
-    key: "form-prefill",
-    label: "Forms: fill in from records",
+    key: "mcp-email",
+    label: "Email over MCP",
     description:
-      "Form questions can start filled in from what DALI OS already knows about the person filling them (their name and email, and for partners their organization and project). The answer stays editable. Also adds a \"Partners\" option to a form's sharing. Ships off.",
+      "AI assistants connected to DALI OS can search the project and shared inboxes a member can open in Email, read threads, apply labels, comment, and save drafts for the member to send. Personal inboxes are never included. Ships off.",
   },
   {
-    key: "form-response-views",
-    label: "Forms: add columns to results",
+    key: "paperwork",
+    label: "Paperwork",
     description:
-      "A + button on a form's results table adds columns about each respondent (hired roles, project history, terms in lab, current role). Added columns are saved on the form for everyone who can edit it and are included in the CSV. Replaces the Member columns dropdown. Ships off.",
+      "A Paperwork page under Lab that gathers a member's occasional lab tasks: sent-back expenses and documents to sign, this term's staffing forms, classes and applications, expenses and partner referrals, and one-time setup. Replaces the separate Expenses and Refer a partner items in Lab. Ships off.",
   },
   {
-    key: "alumni-home",
-    label: "Alumni: Baker tower Home",
+    key: "core-term-forms",
+    label: "Core term forms",
     description:
-      "Alumni see Baker tower over the Green on Home, in Hanover's current season, by day or night, with the clock showing Hanover time. Ships off.",
+      "Core gets a Term forms page that replaces Intent to Work, Project Bids and Level Up: each form shows which term it is for, whether it is open, who has responded and who is missing, with Open, Close, Reopen and Remind, plus Needs Core badges for term forms and Agreements. Members see the same open form in Paperwork. Ships off.",
+  },
+  {
+    key: "meeting-notes-simple-filing",
+    label: "Simple meeting note filing",
+    description:
+      "Creating a meeting asks one thing (a Meeting notes checkbox) and shows who can open the notes. Notes for meetings outside a project or Core go in General > Meetings and are private to the people invited unless the organizer picks Everyone in the lab. Moving a note of a repeating meeting offers to keep future notes in that notebook. Ships off.",
   },
 ] as const satisfies readonly FeatureFlagDef[];
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Lock, Maximize, Minus, Plus, Trash2, Unlock } from "lucide-react";
+import { Lock, Maximize, Minus, Pencil, Plus, Trash2, Unlock } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { cn } from "~/lib/cn";
 import { createCanvasItem, createHotspot } from "~/journeys/lib/studio";
@@ -444,6 +444,11 @@ export function CanvasBoard({
         >
           {selectedItem?.type === "sticky" && (
             <ColorSwatches value={selectedItem.color} onChange={(color) => updateItem(selectedItem.id, { color })} />
+          )}
+          {selectedId && selectedItem?.type !== "image" && (
+            <span className="hidden touch:inline-flex">
+              <IconButton label="Edit text" icon={Pencil} onClick={() => setEditingId(selectedId)} />
+            </span>
           )}
           {mode === "editor" && selectedItem && (
             <IconButton

@@ -43,9 +43,17 @@ describe("verifyBetterAuthBearerToken", () => {
       session: { token: "t" },
       user: { id: "u2" },
     });
-    expect(await verifyBetterAuthBearerToken("raw-tok")).toBe("u2");
+    expect(await verifyBetterAuthBearerToken("raw-tok")).toEqual({ userId: "u2", impersonated: false });
     const arg = mockGetSession.mock.calls[0][0] as { headers: Headers };
     expect(arg.headers.get("authorization")).toBe("Bearer raw-tok");
+  });
+
+  it("flags a session an admin started as someone else", async () => {
+    mockGetSession.mockResolvedValue({
+      session: { token: "t", impersonatedBy: "admin-1" },
+      user: { id: "u2" },
+    });
+    expect(await verifyBetterAuthBearerToken("raw-tok")).toEqual({ userId: "u2", impersonated: true });
   });
 
   it("returns null for an empty token without calling getSession", async () => {

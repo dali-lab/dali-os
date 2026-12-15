@@ -3,8 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { logAuditEvent } from "~/lib/audit";
-import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
+import { unsubmitReview } from "~/hiring/lib/reviews.server";
 
 export async function action({ request, params }: Route.ActionArgs) {
   const auth = await requireAuth(request);
@@ -41,25 +40,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const updated = await prisma.applicationReview.update({
-    where: { id: params.id },
-    data: {
-      submittedAt: null,
-      submittedById: null,
-    },
-  });
-
-  await logAuditEvent({
-    action: "review.unsubmit",
-    userId: auth.user.sub,
-    targetId: review.id,
-    metadata: {
-      cycleId: review.cycleReviewer.applicationCycleId,
-      reviewerUserId: review.cycleReviewer.userId,
-    },
+  const updated = await unsubmitReview({
+    review,
+    cycleId: review.cycleReviewer.applicationCycleId,
+    reviewerUserId: review.cycleReviewer.userId,
+    actorId: auth.user.sub,
     request,
   });
 
-  publishDelibsChange(review.cycleReviewer.applicationCycleId);
   return Response.json(updated);
 }

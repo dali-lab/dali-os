@@ -9,11 +9,13 @@
 
 import type { MembershipStatus } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
+import { SYSTEM, emit, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import {
   refreshDartmouthSignals,
   type RefreshOptions,
 } from "~/lib/dartmouth-refresh.server";
 import { isGraduateProgramClass } from "~/lib/dartmouth-people";
+import { CORE_ONLY_EVENT_TYPES } from "~/lib/notification-events";
 
 // Dartmouth Commencement is mid-June. June 15 is the conservative cutoff for
 // treating a classYear as graduated in the no-API fallback path.
@@ -83,6 +85,31 @@ export function resolveMembershipStatus(
   return "Active";
 }
 
+export async function writeMembershipStatus(
+  args: { userId: string; from: MembershipStatus | null; to: MembershipStatus; at: Date },
+  tx?: EventTx,
+): Promise<void> {
+  await withEventsTx(tx, async (db) => {
+    await db.user.update({
+      where: { id: args.userId },
+      data: { membershipStatus: args.to, membershipStatusComputedAt: args.at },
+    });
+    if (args.from === args.to) return;
+    if (args.to === "Alumni") {
+      await db.notification.updateMany({
+        where: { recipientUserId: args.userId, readAt: null, eventType: { in: CORE_ONLY_EVENT_TYPES } },
+        data: { readAt: args.at },
+      });
+    }
+    await emit(db, {
+      type: "member.membership_status.changed",
+      entityId: args.userId,
+      actor: SYSTEM,
+      data: { from: args.from, to: args.to },
+    });
+  });
+}
+
 /**
  * Recompute and persist a member's stored membershipStatus from its current
  * inputs. Member-only: non-members keep the inert Active default. Writes only
@@ -115,28 +142,23 @@ export async function recomputeMembershipStatus(
     status !== user.membershipStatus ||
     user.membershipStatusComputedAt == null
   ) {
-    await prisma.user.update({
-      where: { id: userId },
-      data: { membershipStatus: status, membershipStatusComputedAt: new Date() },
-    });
+    await writeMembershipStatus({ userId, from: user.membershipStatus, to: status, at: new Date() });
   }
   return status;
 }
 
-/**
- * Refresh Dartmouth signals, then recompute — the unit used by login callbacks
- * (throttled) and the term-rollover / ambiguous-set sweeps (force). Swallows
- * its own failures so it is safe to `void` fire-and-forget and so one user's
- * error never aborts a sweep batch.
- */
 export async function syncAndRecomputeMembershipStatus(
   userId: string,
   opts: RefreshOptions = {},
-): Promise<void> {
+): Promise<boolean> {
+  const { swallow = true } = opts;
   try {
-    await refreshDartmouthSignals(userId, opts);
+    const refreshed = await refreshDartmouthSignals(userId, opts);
     await recomputeMembershipStatus(userId);
+    return refreshed;
   } catch (err) {
+    if (!swallow) throw err;
     console.warn(`membership-status: sync failed for userId=${userId}: ${err}`);
+    return false;
   }
 }

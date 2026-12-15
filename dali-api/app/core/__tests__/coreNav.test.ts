@@ -10,7 +10,6 @@ describe("coreTrail", () => {
       "/core/communications/announcements",
       "/core/communications/listserv",
       "/core/communications/banners",
-      "/core/communications/release-notes",
       "/core/communications/email",
     ]);
     expect(trail[2]?.siblings?.find((s) => s.current)?.label).toBe("Email templates");
@@ -24,6 +23,7 @@ describe("coreTrail", () => {
   });
 
   it("gives Roles & domains a flat Core trail", () => {
+    expect(coreTrail("alumni", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Alumni" }]);
     expect(coreTrail("access", false)).toEqual([{ label: "Core", to: "/core" }, { label: "Roles & domains" }]);
   });
 

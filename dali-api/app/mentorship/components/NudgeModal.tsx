@@ -3,7 +3,7 @@ import { Send, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { useToast } from "~/components/ui/toast";
 import { modalCardClass } from "~/components/os-chrome";
-import { cn } from "~/lib/cn";
+import { TextArea } from "~/components/ui/TextArea";
 
 // Core-only bulk nudge: Slack-DM every mentor who hasn't filled in their notes
 // in the current term/filter view. The recipient list is computed by the host
@@ -116,15 +116,7 @@ export function NudgeModal({
       <div className="flex flex-col gap-4 px-5 sm:px-6 py-4">
         <label className="flex flex-col gap-1.5 text-sm">
           <span className="text-foreground font-medium">Message</span>
-          <textarea
-            value={intro}
-            onChange={(e) => setIntro(e.target.value)}
-            rows={3}
-            className={cn(
-              "w-full resize-y rounded-os-item border border-os-container bg-transparent px-3 py-2 text-sm text-foreground",
-              "focus:outline-none focus:border-os-accent",
-            )}
-          />
+          <TextArea value={intro} onChange={(e) => setIntro(e.target.value)} rows={3} />
           <span className="text-xs text-muted-foreground">
             Each mentor&apos;s outstanding notes are appended automatically.
           </span>

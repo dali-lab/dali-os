@@ -4,6 +4,7 @@
 // other caller that wants the "which agreement → who" preview before it fires.
 // Both confirm the recipient list first — issuance is never silent.
 
+import { fullName } from "~/lib/display";
 import { prisma } from "~/lib/db.server";
 import { currentTerm } from "~/lib/roles";
 import { AUDIENCE_RESOLVERS } from "./audiences";
@@ -91,7 +92,7 @@ export async function previewTermIssue(
       documentId: doc.id,
       documentName: doc.name,
       recipientCount: recipients.length,
-      recipientNames: recipients.map((p) => `${p.firstName} ${p.lastName}`.trim()).sort(),
+      recipientNames: recipients.map((p) => fullName(p)).sort(),
       alreadyInForce: !!existing,
     });
   }

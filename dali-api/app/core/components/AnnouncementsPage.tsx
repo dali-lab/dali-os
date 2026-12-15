@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
 import { useSearchParamChoice } from "~/hooks/useSearchParamState";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { Plus, X } from "lucide-react";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { Clock, ExternalLink, Plus, Send, X } from "lucide-react";
+import { PageTabRow } from "~/components/os-page";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
 import { Drawer } from "~/components/ui/Drawer";
@@ -10,7 +10,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { DateField } from "~/components/ui/DateField";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { IconButton } from "~/components/ui/IconButton";
-import { Combobox, Select } from "~/components/ui/floating";
+import { Combobox } from "~/components/ui/floating";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
@@ -18,6 +18,7 @@ import { DocEditor } from "~/components/doc";
 import { Pill } from "~/components/ui/Pill";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Base = {
   id: string;
@@ -74,18 +75,16 @@ export function AnnouncementsPage({ data }: { data: AnnouncementsData }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <SegmentedTabButtons
-          label="Announcement status"
-          items={[
-            { label: "Scheduled", count: data.scheduled.length, active: view === "scheduled", onClick: () => setView("scheduled") },
-            { label: "Sent", count: data.sentTotal, active: view === "sent", onClick: () => setView("sent") },
-          ]}
-        />
-        <button type="button" className="os-add-btn" onClick={() => setComposing(true)}>
-          <Plus className="h-4 w-4" strokeWidth={3} /> New announcement
-        </button>
-      </div>
+      <PageTabRow
+        label="Announcement status"
+        tabs={[
+          { label: "Scheduled", icon: Clock, count: data.scheduled.length, active: view === "scheduled", onClick: () => setView("scheduled") },
+          { label: "Sent", icon: Send, count: data.sentTotal, active: view === "sent", onClick: () => setView("sent") },
+        ]}
+        controls={[
+          { key: "new", label: "New announcement", icon: Plus, primary: true, onClick: () => setComposing(true) },
+        ]}
+      />
 
       <p className={os.bodyText}>
         Announcements reach lab members in the app, by email and Slack DM, and land in their Tasks.
@@ -172,6 +171,52 @@ function Completion({ done, total, due, title }: { done: number; total: number; 
       >
         <div className="h-full rounded-full bg-os-accent" style={{ width: `${pct}%` }} />
       </div>
+    </div>
+  );
+}
+
+export function AttachFormField({
+  forms,
+  formId,
+  onChange,
+  labelClassName,
+}: {
+  forms: { id: string; name: string }[];
+  formId: string;
+  onChange: (formId: string) => void;
+  labelClassName?: string;
+}) {
+  return (
+    <div className={labelClassName}>
+      Attach a form (optional)
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <Combobox
+            value={formId}
+            ariaLabel="Attached form"
+            placeholder={forms.length ? "Search forms" : "No published forms yet"}
+            disabled={forms.length === 0}
+            emptyLabel="No forms match"
+            options={forms.map((f) => ({ value: f.id, label: f.name }))}
+            onChange={onChange}
+          />
+        </div>
+        {formId && <IconButton label="Remove form" icon={X} onClick={() => onChange("")} />}
+      </div>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-os-muted">
+        It shows up in their Tasks until they fill it in.
+        {formId && (
+          <a
+            href={`/forms/edit/${formId}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 font-medium text-os-accent hover:underline"
+          >
+            <ExternalLink className="h-3.5 w-3.5" />
+            Open form
+          </a>
+        )}
+      </span>
     </div>
   );
 }
@@ -336,7 +381,7 @@ function Composer({
       <div className={cn(os.formClass, "flex min-h-0 flex-col gap-6 overflow-y-auto px-6 pb-6")}>
         <label className={os.fieldLabel}>
           Title
-          <input
+          <TextInput
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             maxLength={200}
@@ -401,24 +446,12 @@ function Composer({
           {tried && errors.audience && <span className="text-xs text-destructive">{errors.audience}</span>}
         </fieldset>
 
-        <div className={os.fieldLabel}>
-          Attach a form (optional)
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <Select
-                value={formId}
-                ariaLabel="Attached form"
-                placeholder={data.publishedForms.length ? "No form" : "No published forms yet"}
-                disabled={data.publishedForms.length === 0}
-                buttonClassName={os.formTrigger}
-                options={data.publishedForms.map((f) => ({ value: f.id, label: f.name }))}
-                onChange={setFormId}
-              />
-            </div>
-            {formId && <IconButton label="Remove form" icon={X} onClick={() => setFormId("")} />}
-          </div>
-          <span className="text-xs text-os-muted">It shows up in their Tasks until they fill it in.</span>
-        </div>
+        <AttachFormField
+          forms={data.publishedForms}
+          formId={formId}
+          onChange={setFormId}
+          labelClassName={os.fieldLabel}
+        />
 
         <label className={os.fieldLabel}>
           Due date (optional)

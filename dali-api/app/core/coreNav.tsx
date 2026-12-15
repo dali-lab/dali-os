@@ -1,4 +1,4 @@
-import { ClipboardCheck, GalleryHorizontal, Mail, Mails, Megaphone, Rocket } from "lucide-react";
+import { ClipboardCheck, FolderCog, GalleryHorizontal, Mail, Mails, Megaphone, Shield } from "lucide-react";
 import { ClusterHub } from "~/components/ClusterHub";
 import {
   clusterTrail,
@@ -49,16 +49,6 @@ export const CORE_CLUSTERS: NavCluster[] = [
         to: "/core/communications/banners",
         icon: GalleryHorizontal,
         description: "Full-screen banners shown when members open DALI OS or visit a page.",
-        flag: "banners",
-      },
-      {
-        key: "release-notes",
-        label: "Release notes",
-        to: "/core/communications/release-notes",
-        icon: Rocket,
-        description:
-          "Write, review and publish what shipped, with an optional demo video and audience.",
-        flag: "release-notes",
       },
       {
         key: "email",
@@ -72,6 +62,20 @@ export const CORE_CLUSTERS: NavCluster[] = [
   },
 ];
 
+/** The Core settings hub: doors to the setup pages, shown when `core-term-forms` is on. */
+export const CORE_SETTINGS_CLUSTER: NavCluster = {
+  key: "settings",
+  label: "Core settings",
+  description: "Who holds which role, where Core files things, and the words in every email.",
+  icon: Shield,
+  hubPath: null,
+  sections: [
+    { key: "access", label: "Roles & domains", to: "/core/access", icon: Shield, description: "Who holds which role in each domain." },
+    { key: "drive-folders", label: "Drive folders", to: "/core/drive-folders", icon: FolderCog, description: "Where Core files meeting notes, agreements and templates." },
+    { key: "email", label: "Email templates", to: "/core/communications/email", icon: Mail, description: "The words in every email the app sends." },
+  ],
+};
+
 // Core's flat sub-tabs — every page that is reached straight from the sidebar
 // rather than through a cluster hub, so its trail is just "Core > <page>".
 // Roles & domains sits here rather than in an Access cluster: a cluster only
@@ -84,9 +88,13 @@ const STANDALONE_LABELS: Record<string, string> = {
   "level-up": "Level Up",
   access: "Roles & domains",
   agreements: "Agreements",
+  "term-forms": "Term forms",
+  settings: "Core settings",
   "drive-folders": "Drive folders",
   partners: "Partners",
+  alumni: "Alumni",
   milestones: "Milestones",
+  expenses: "Expense review",
 };
 
 export const CORE_ATTENDANCE_ICON = ClipboardCheck;

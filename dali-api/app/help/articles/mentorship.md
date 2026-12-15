@@ -4,6 +4,7 @@ summary: Write weekly mentor notes, see mentees and the lab-wide notes grid, man
 audience: [mentor, core]
 keywords: [mentor, mentee, notes, weekly notes, vibe check, template, nudge, reminder, pairing, pairs]
 paths: [/mentorship, /mentorship/browse, /mentorship/notes/:id]
+questions: ["How do I write a weekly mentor note?","How do I see my mentees?","What counts as an overdue note?"]
 ---
 
 Mentorship is where mentors keep a short weekly note on each mentee. Mentors and Core can open it. Mentees can't see the Mentorship pages or their own mentor's notes.
@@ -20,6 +21,8 @@ Open [Mentorship](/mentorship). The page shows **My mentees** for the current te
 - A plain ring is a week with no note. Between terms the grid previews the upcoming term, and the page says when notes resume.
 - Click a week to open that week's note, or to create it if it doesn't exist yet. One note exists per mentor, mentee and week.
 - Core also sees a form icon per mentee, the Week 5 check-in. Each half fills in when the mentor or the mentee has submitted it. Core sets which forms are linked.
+
+The number beside **Mentorship** in the sidebar counts your overdue notes: weeks before the current one that have no note, or a note without a vibe check. The current week doesn't count until it ends.
 
 If you have no pairings, the page says you aren't currently paired with any mentees this term. Pairings are created when staffing is finalized. Only Core can reassign or remove a pairing.
 
@@ -58,7 +61,9 @@ Click **Templates** to open **Note templates**. Every new mentor note starts fro
 
 ### Remind mentors who are behind
 
-On [Mentorship](/mentorship), Core sees how many mentors are missing a note this week while a term is running.
+On [Mentorship](/mentorship), Core sees how many mentors are behind on notes while a term is running. The arrow beside it opens the notes page filtered to **Not filled in**.
+
+A week counts as unfilled once it has ended without a note, or with a note that has no vibe check. The current week never counts, so reminders and **Not filled in** don't flag mentors who still have time to write this week's note.
 
 On the notes page, click **Message unfilled** to open **Message mentors who haven't filled in**. It lists each mentor with unfilled notes.
 

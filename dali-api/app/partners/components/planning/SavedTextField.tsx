@@ -1,8 +1,9 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 import { Button } from "~/components/ui/Button";
 import { useOsChrome } from "~/components/os-chrome";
 import type { PlanningNoteView } from "../../lib/planning-notes.server";
+import { TextArea } from "~/components/ui/TextArea";
 
 export const PLANNING_ACTION = "/core/partners/planning";
 
@@ -42,6 +43,13 @@ export function SavedTextField({
   const { formClass } = useOsChrome();
   const fetcher = useFetcher();
   const [draft, setDraft] = useState(value ?? "");
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft]);
   const busy = fetcher.state !== "idle";
   const error = fetcherError(fetcher.data);
   const dirty = draft.trim() !== (value ?? "").trim();
@@ -68,13 +76,14 @@ export function SavedTextField({
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</h3>
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
       <div className={formClass}>
-        <textarea
+        <TextArea
+          ref={textareaRef}
           aria-label={label}
           rows={4}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder={placeholder}
-          className="w-full resize-y"
+          className="max-h-[50vh]"
         />
       </div>
       <div className="flex items-center justify-end gap-2">

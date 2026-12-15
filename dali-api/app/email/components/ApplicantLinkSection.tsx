@@ -21,6 +21,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { USER_SEARCH_MIN_CHARS as MIN_CHARS, useUserSearch } from "~/hooks/useUserSearch";
+import { TextInput } from "~/components/ui/TextInput";
 
 type ApplicantLink = { userId: string; name: string; photoUrl: string | null; source: "Auto" | "Manual" };
 
@@ -122,12 +123,12 @@ export function ApplicantLinkSection({
         <>
           <Link2 className="h-4 w-4 shrink-0 text-os-muted" />
           <div className="relative min-w-0 flex-1">
-            <input
+            <TextInput
               ref={(node) => {
                 inputRef.current = node;
                 refs.setReference(node);
               }}
-              type="text"
+              variant="bare"
               role="combobox"
               aria-expanded={open}
               aria-controls={open ? listId : undefined}
@@ -135,7 +136,7 @@ export function ApplicantLinkSection({
               aria-label="Link an applicant"
               placeholder="No applicant linked. Search to link one…"
               value={query}
-              className="w-full min-w-0 bg-transparent text-sm text-foreground placeholder:text-os-muted focus:outline-none"
+              className="text-sm"
               {...getReferenceProps({
                 onFocus: () => setFocused(true),
                 onBlur: () => setFocused(false),

@@ -12,7 +12,7 @@ import { encodeCursor } from "~/lib/pagination";
 import { FEED_PAGE_SIZE, loadFeedbackPage, loadFeedbackPostsByIds } from "~/lib/feedback-feed.server";
 
 const findMany = vi.mocked(prisma.feedbackPost.findMany);
-const viewer = { userId: "ada", core: false };
+const viewer = { userId: "ada", core: false, alumni: false };
 
 function post(id: string, over: Record<string, unknown> = {}) {
   return {
@@ -20,6 +20,7 @@ function post(id: string, over: Record<string, unknown> = {}) {
     body: `body ${id}`,
     screenshotKey: null,
     pagePath: null,
+    alumni: false,
     createdAt: new Date("2026-03-01T00:00:00Z"),
     author: { id: "ada", firstName: "Ada", lastName: "Lovelace", photoUrl: "ada.png" },
     reactions: [],
@@ -88,7 +89,7 @@ describe("loadFeedbackPage", () => {
 
   it("lets Core delete anything", async () => {
     findMany.mockResolvedValue([post("p1", { author: { id: "x", firstName: "X", lastName: "Y", photoUrl: null } })] as never);
-    const page = await loadFeedbackPage(null, { userId: "ada", core: true });
+    const page = await loadFeedbackPage(null, { userId: "ada", core: true, alumni: false });
     expect(page.items[0].canDelete).toBe(true);
   });
 });
@@ -107,6 +108,29 @@ describe("loadFeedbackPostsByIds", () => {
     expect(where.id.in).toHaveLength(50);
     expect(new Set(where.id.in).size).toBe(50);
     expect(posts[0]).toMatchObject({ id: "p1", canDelete: true });
+  });
+});
+
+describe("alumni separation", () => {
+  const alum = { userId: "grace", core: false, alumni: true };
+
+  it("filters a member's feed by source and returns whether each post is an alum's", async () => {
+    findMany.mockResolvedValue([post("p1", { alumni: true })] as never);
+    const page = await loadFeedbackPage(null, viewer, "alumni");
+    expect(findMany.mock.calls[0][0]!.where).toEqual({ alumni: true });
+    expect(page.items[0].alumni).toBe(true);
+    await loadFeedbackPage(null, viewer, "members");
+    expect(findMany.mock.calls[1][0]!.where).toEqual({ alumni: false });
+  });
+
+  it("keeps an alum's feed to alumni posts on every page, whatever the filter", async () => {
+    await loadFeedbackPage("2026-02-01T00:00:00.000Z|p9", alum, "members");
+    expect(findMany.mock.calls[0][0]!.where).toMatchObject({ alumni: true, OR: expect.any(Array) });
+  });
+
+  it("re-reads only alumni posts for an alum", async () => {
+    await loadFeedbackPostsByIds(["p1"], alum);
+    expect(findMany.mock.calls[0][0]!.where).toEqual({ id: { in: ["p1"] }, alumni: true });
   });
 });
 

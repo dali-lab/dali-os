@@ -2,6 +2,7 @@
 // declares which flags exist; the FeatureFlag row is authoritative for
 // targeting once saved.
 
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, X } from "lucide-react";
@@ -9,7 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import type { Route } from "./+types/admin.feature-flags";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { FeatureFlagsEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -39,7 +40,7 @@ const ROLE_LABELS: Record<RoleTarget, string> = {
   isInstructor: "Instructor",
   isInterviewer: "Interviewer",
   isStaff: "Staff",
-  isAlumni: "Alumni",
+  hasAlumniView: "Alumni",
 };
 
 export async function loader({ request }: Route.LoaderArgs) {
@@ -298,27 +299,16 @@ function FlagRow({
               {ROLE_TARGETS.map((r) => {
                 const on = roles.includes(r);
                 return (
-                  <label
+                  <ToggleChip
                     key={r}
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-3 py-1 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-os-accent/40",
-                      on
-                        ? "border-os-accent/30 bg-os-accent/15 text-os-accent"
-                        : "border-os-container text-os-grey hover:border-os-container-hi hover:text-foreground",
-                      everyone ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                    )}
+                    on={on}
+                    disabled={everyone}
+                    onToggle={() =>
+                      setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]))
+                    }
                   >
-                    <input
-                      type="checkbox"
-                      className="sr-only"
-                      checked={on}
-                      disabled={everyone}
-                      onChange={() =>
-                        setRoles((prev) => (prev.includes(r) ? prev.filter((x) => x !== r) : [...prev, r]))
-                      }
-                    />
                     {ROLE_LABELS[r]}
-                  </label>
+                  </ToggleChip>
                 );
               })}
             </div>
@@ -416,9 +406,7 @@ export default function AdminFeatureFlags() {
         ))}
         {visible.length === 0 && (
           <li>
-            <EmptyState>
-              {flags.length === 0 ? "No flags registered." : `No flags match "${query}".`}
-            </EmptyState>
+            <FeatureFlagsEmpty hasFlags={flags.length > 0} query={query} />
           </li>
         )}
       </ul>

@@ -28,6 +28,7 @@ import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore, type CursorPage } from "~/hooks/useLoadMore";
 import { relativeTime } from "~/lib/relative-time";
 import { PARTNER_STAGE_LABELS } from "../lib/partner-application";
+import { TextArea } from "~/components/ui/TextArea";
 
 export type PartnerActivity = {
   id: string;
@@ -45,6 +46,11 @@ const EMAIL_KIND_LABEL: Record<string, string> = {
   "learn-more": "learn-more",
   accepted: "acceptance",
   rejected: "rejection",
+  "application-received": "application received",
+  "meeting-request-declined": "meeting request declined",
+  "contract-sent": "contract",
+  "sow-shared": "statement of work",
+  "survey-invite": "survey",
 };
 
 function str(v: unknown): string | null {
@@ -108,7 +114,12 @@ function render(a: PartnerActivity): Rendered {
     case "EmailSent": {
       const kind = str(m.kind);
       const label = (kind && EMAIL_KIND_LABEL[kind]) || "an";
-      return { icon: Mail, title: `Sent ${label} email to the partner` };
+      const subject = str(m.subject);
+      return {
+        icon: Mail,
+        title: `Sent ${label} email to the partner`,
+        detail: subject ? <span className="text-muted-foreground">{subject}</span> : undefined,
+      };
     }
     case "MeetingScheduled": {
       const at = str(m.scheduledAt);
@@ -310,14 +321,14 @@ export function PartnerActivityFeed({
           className="flex flex-col gap-2 px-4 py-3 border-b border-border"
         >
           <input type="hidden" name="intent" value="note" />
-          <textarea
+          <TextArea
+            size="sm"
             name="body"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             autoFocus
             rows={3}
             placeholder="Add an internal note…"
-            className="w-full px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
           />
           <div className="flex justify-end gap-2">
             <button

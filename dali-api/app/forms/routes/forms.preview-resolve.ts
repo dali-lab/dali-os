@@ -9,7 +9,7 @@ import type { Route } from "./+types/forms.preview-resolve";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { isQuestionArray } from "~/forms/lib/forms-data";
-import { resolveReferenceOptions } from "~/forms/lib/reference-sources";
+import { resolveQuestionReferenceOptions } from "~/forms/lib/question-reference-options";
 import { normalizeQuestionBodies } from "~/lib/question-blocks.server";
 import { resolvePrefill } from "~/forms/lib/prefill.server";
 import { isPrefillFieldKey, prefillFieldFits, prefillHint } from "~/forms/lib/prefill-fields";
@@ -34,10 +34,7 @@ export async function action({ request }: Route.ActionArgs) {
   const resolved = await Promise.all(
     questions.map(async (q) => {
       if (q.type !== "reference") return q;
-      const options = await resolveReferenceOptions(q.data.referenceSource, {
-        userId: auth.user.sub,
-        termId: q.data.referenceTermId,
-      });
+      const options = await resolveQuestionReferenceOptions(q, auth.user.sub);
       return { ...q, data: { ...q.data, referenceOptions: options } };
     }),
   );

@@ -17,9 +17,6 @@ export type ProjectWorkItem = {
   link: string;
 };
 
-export function projectTaskLink(projectId: string, taskId: string): string {
-  return `/projects/${projectId}?tab=board&task=${taskId}`;
-}
 
 export type ProjectWorkMeta = {
   kind: "overdue" | "stale" | "review" | "due" | "none";

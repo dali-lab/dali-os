@@ -7,7 +7,8 @@ vi.mock("~/lib/db.server", () => ({
     mailAccountConnection: { findMany: vi.fn(), deleteMany: vi.fn() },
     mailSubscription: { upsert: vi.fn(), deleteMany: vi.fn() },
     mailInboxArchive: { upsert: vi.fn(), deleteMany: vi.fn() },
-    mailComment: { findMany: vi.fn(), create: vi.fn(), deleteMany: vi.fn() },
+    mailComment: { findMany: vi.fn(), create: vi.fn(), findFirst: vi.fn(), delete: vi.fn() },
+    $transaction: vi.fn(),
     mailMessageIndex: { count: vi.fn(), findMany: vi.fn() },
     user: { findUnique: vi.fn() },
   },
@@ -15,13 +16,13 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   isImpersonating: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/ai.server", () => ({ isAiEnabled: vi.fn(() => false) }));
 vi.mock("~/lib/s3.server", () => ({ deleteObject: vi.fn(), getObjectBytes: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isLabMember: vi.fn() }));
 vi.mock("~/email/lib/demo-data.server", () => ({
   isEmailDemo: vi.fn(() => false),
   demoEmailPage: vi.fn(),
@@ -35,6 +36,10 @@ vi.mock("~/email/lib/access.server", () => ({
   readableMailAccounts: vi.fn(),
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/email/lib/comment-mentions.server", () => ({ notifyMailCommentMentions: vi.fn(async () => {}) }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => u) }));
 vi.mock("~/lib/user-email.server", () => ({ recordUserEmail: vi.fn() }));
@@ -64,8 +69,9 @@ vi.mock("~/email/lib/gmail-mailbox.server", () => {
 });
 
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isImpersonating, isNonMember } from "~/lib/auth";
-import { getUserRoles } from "~/lib/roles";
+import { requireAuth, isImpersonating, isLabMemberSession } from "~/lib/auth";
+import { setTtlCacheEnabledForTests } from "~/lib/ttl-cache";
+import { getUserRoles, isLabMember } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { deleteObject, getObjectBytes } from "~/lib/s3.server";
 import { logAuditEvent } from "~/lib/audit";
@@ -89,15 +95,24 @@ import {
   modifyThread,
   sendMessage,
 } from "~/email/lib/gmail-mailbox.server";
+import { emit } from "~/lib/events/emit.server";
 import {
+  addMailComment,
+  changeThreadLabels,
+  deleteMailComment,
+  emailAccessDenied,
   loadEmailPage,
+  loadFeed,
+  loadUnreadCounts,
   loadMoreThreads,
+  upsertDraft,
   loadUnreadTotal,
   parseThreadRef,
   submitEmailAction,
 } from "~/email/lib/email.server";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+const $tx = prisma.$transaction as unknown as ReturnType<typeof vi.fn>;
 const m = <T>(f: T) => f as unknown as ReturnType<typeof vi.fn>;
 
 const acct = (o: Record<string, unknown> = {}) => ({
@@ -130,9 +145,10 @@ const thread = (id: string, date: string, unread = true) => ({ id, date, unread,
 
 beforeEach(() => {
   vi.resetAllMocks();
+  $tx.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   m(requireAuth).mockResolvedValue(memberAuth());
   m(isImpersonating).mockReturnValue(false);
-  m(isNonMember).mockResolvedValue(false);
+  m(isLabMemberSession).mockResolvedValue(true);
   m(isEmailDemo).mockReturnValue(false);
   m(getUserRoles).mockResolvedValue({ isAdmin: false });
   m(readableMailAccounts).mockResolvedValue([acct()]);
@@ -169,7 +185,7 @@ describe("requireEmailUser gate", () => {
     expect(readableMailAccounts).not.toHaveBeenCalled();
   });
   it("sends non-members to the portal", async () => {
-    m(isNonMember).mockResolvedValue(true);
+    m(isLabMemberSession).mockResolvedValue(false);
     await expect(submitEmailAction(post({ intent: "archive" }))).rejects.toBeInstanceOf(Response);
     expect(findReadableAccount).not.toHaveBeenCalled();
   });
@@ -460,8 +476,9 @@ describe("submitEmailAction: subscriptions", () => {
 
 describe("submitEmailAction: account gate", () => {
   it("deleteComment only deletes the caller's own comment", async () => {
+    db.mailComment.findFirst.mockResolvedValue({ id: "c1", accountId: "a1", threadId: "t1", account: { kind: "Shared" } });
     await submitEmailAction(post({ intent: "deleteComment", commentId: "c1" }));
-    expect(db.mailComment.deleteMany).toHaveBeenCalledWith({ where: { id: "c1", authorId: "u1" } });
+    expect(db.mailComment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1", authorId: "u1" } }));
     expect(findReadableAccount).not.toHaveBeenCalled();
   });
 
@@ -489,6 +506,9 @@ describe("submitEmailAction: connection and inbox archive", () => {
   it("disconnect removes only the caller's own sign-in", async () => {
     await submitEmailAction(post({ intent: "disconnect", accountId: "a1" }));
     expect(db.mailAccountConnection.deleteMany).toHaveBeenCalledWith({ where: { accountId: "a1", userId: "u1" } });
+    expect(logAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "email.account.disconnect", userId: "u1", targetId: "a1", metadata: { kind: "Shared" } }),
+    );
   });
   it("archiveInbox and restoreInbox are per user", async () => {
     await submitEmailAction(post({ intent: "archiveInbox", accountId: "a1" }));
@@ -503,6 +523,9 @@ describe("submitEmailAction: connection and inbox archive", () => {
 });
 
 describe("submitEmailAction: comment", () => {
+  beforeEach(() => {
+    db.mailComment.create.mockResolvedValue({ id: "c1" });
+  });
   it("requires a thread and a body", async () => {
     for (const f of [{ body: "hi" }, { threadId: "t1" }, { threadId: "t1", body: "   " }]) {
       const res = (await submitEmailAction(post({ intent: "comment", accountId: "a1", ...f } as Record<string, string>))) as Response;
@@ -843,5 +866,126 @@ describe("submitEmailAction: applicant linking", () => {
     expect(setThreadLink).toHaveBeenCalledWith(expect.objectContaining({ target: null, byUserId: "u1" }));
     expect(recordUserEmail).not.toHaveBeenCalled();
     expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "email.applicant_unlink" }));
+  });
+});
+
+describe("extracted helpers", () => {
+  it("emailAccessDenied rejects NetID-only users and non-members", async () => {
+    m(isLabMember).mockResolvedValue(true);
+    const req = new Request("http://localhost/");
+    expect(await emailAccessDenied({ id: "u1", daliEmail: null, netId: "f00" }, req)).toBe(true);
+    expect(await emailAccessDenied({ id: "u1", daliEmail: "a@dali.dartmouth.edu", netId: "f00" }, req)).toBe(false);
+    m(isLabMember).mockResolvedValue(false);
+    expect(await emailAccessDenied({ id: "u1", daliEmail: "a@dali.dartmouth.edu", netId: null }, req)).toBe(true);
+  });
+
+  it("loadUnreadCounts leaves out an unreachable inbox", async () => {
+    m(getMailboxToken).mockImplementation(async (a: { id: string }) => a.id);
+    m(inboxUnreadCount).mockImplementation(async (t: string) => {
+      if (t === "a2") throw new MailboxError("down");
+      return 5;
+    });
+    expect(await loadUnreadCounts([acct({ id: "a1" }), acct({ id: "a2" })] as never)).toEqual({ a1: 5 });
+  });
+
+  it("loadFeed reports a failing inbox in errors and keeps the rest", async () => {
+    m(getMailboxToken).mockImplementation(async (a: { id: string }) => a.id);
+    m(listThreads).mockImplementation(async (t: string) => {
+      if (t === "a2") throw new MailboxError("down");
+      return { threads: [thread("t1", "2026-01-01")], nextPageToken: "n1" };
+    });
+    const feed = await loadFeed([acct({ id: "a1" }), acct({ id: "a2" })] as never, "in:inbox", false);
+    expect(feed.errors).toEqual(["a2"]);
+    expect(feed.next).toEqual({ a1: "n1" });
+    expect(feed.threads.map((t) => t.accountId)).toEqual(["a1"]);
+  });
+
+  it("deleteMailComment only removes the author's own comment and reports whether it did", async () => {
+    db.mailComment.findFirst.mockResolvedValue(null);
+    expect(await deleteMailComment("c1", "u1", "a1")).toBe(0);
+    expect(db.mailComment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "c1", authorId: "u1", accountId: "a1" } }));
+    expect(db.mailComment.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    db.mailComment.findFirst.mockResolvedValue({ id: "c1", accountId: "a1", threadId: "t1", account: { kind: "Shared" } });
+    const request = new Request("http://x/");
+    expect(await deleteMailComment("c1", "u1", undefined, request)).toBe(1);
+    expect(db.mailComment.findFirst).toHaveBeenLastCalledWith(expect.objectContaining({ where: { id: "c1", authorId: "u1" } }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "mail_comment.deleted",
+      entityId: "c1",
+      actor: { kind: "member", userId: "u1" },
+      data: { accountId: "a1", threadId: "t1" },
+      request,
+    });
+  });
+
+  it("emits no event for a comment on a personal inbox", async () => {
+    db.mailComment.findFirst.mockResolvedValue({ id: "c1", accountId: "a1", threadId: "t1", account: { kind: "Personal" } });
+    expect(await deleteMailComment("c1", "u1")).toBe(1);
+    expect(db.mailComment.delete).toHaveBeenCalledWith({ where: { id: "c1" } });
+    expect(emit).not.toHaveBeenCalled();
+    db.mailComment.create.mockResolvedValue({ id: "c2" });
+    await addMailComment({ account: acct({ kind: "Personal" }) as never, threadId: "t1", userId: "u1", body: "x", request: new Request("http://x/") });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits created for a comment on a shared inbox, and none when the insert throws", async () => {
+    db.mailComment.create.mockResolvedValue({ id: "c2" });
+    const request = new Request("http://x/");
+    await addMailComment({ account: acct() as never, threadId: "t1", userId: "u1", body: "x", request });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "mail_comment.created",
+      entityId: "c2",
+      actor: { kind: "member", userId: "u1" },
+      data: { accountId: "a1", threadId: "t1" },
+      request,
+    });
+    vi.mocked(emit).mockClear();
+    db.mailComment.create.mockRejectedValue(new Error("down"));
+    await expect(addMailComment({ account: acct() as never, threadId: "t1", userId: "u1", body: "x", request })).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("addMailComment caps the body and notifies mentions", async () => {
+    db.mailComment.create.mockResolvedValue({ id: "c1" });
+    m(notifyMailCommentMentions).mockResolvedValue(undefined);
+    const body = "y".repeat(6000);
+    const res = await addMailComment({ account: acct() as never, threadId: "t1", userId: "u1", body, request: new Request("http://x/") });
+    expect(res).toEqual({ id: "c1" });
+    expect(db.mailComment.create).toHaveBeenCalledWith({
+      data: { accountId: "a1", threadId: "t1", authorId: "u1", body: "y".repeat(5000) },
+    });
+    expect(notifyMailCommentMentions).toHaveBeenCalledWith(expect.objectContaining({ body }));
+  });
+
+  it("changeThreadLabels modifies the thread and clears the cached unread total", async () => {
+    m(readableMailAccounts).mockResolvedValue([acct()]);
+    m(getMailboxToken).mockResolvedValue("tok");
+    m(inboxUnreadCount).mockResolvedValue(2);
+    const req = new Request("http://localhost/");
+    setTtlCacheEnabledForTests(true);
+    expect(await loadUnreadTotal(req, "u-cache")).toBe(2);
+    m(inboxUnreadCount).mockResolvedValue(1);
+    expect(await loadUnreadTotal(req, "u-cache")).toBe(2);
+    await changeThreadLabels(acct() as never, "t1", { remove: ["UNREAD"] }, "u-cache");
+    expect(modifyThread).toHaveBeenCalledWith("tok", "t1", { remove: ["UNREAD"] });
+    expect(await loadUnreadTotal(req, "u-cache")).toBe(1);
+    setTtlCacheEnabledForTests(null);
+  });
+
+  it("upsertDraft creates for the author, and updates only a draft visible to them", async () => {
+    const input = { to: "a@example.edu", cc: "", bcc: "", subject: "s", body: "b", shared: false, threadId: "" };
+    db.mailDraft.create.mockResolvedValue({ id: "d1" });
+    await upsertDraft(input, "a1", "u1");
+    expect(db.mailDraft.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ accountId: "a1", threadId: null, createdById: "u1", updatedById: "u1" }),
+    });
+    db.mailDraft.findFirst.mockResolvedValue({ id: "d9" });
+    db.mailDraft.update.mockResolvedValue({ id: "d9" });
+    await upsertDraft({ ...input, draftId: "d9" }, "a1", "u1");
+    expect(db.mailDraft.findFirst).toHaveBeenCalledWith({
+      where: { id: "d9", accountId: "a1", sentAt: null, OR: [{ shared: true }, { createdById: "u1" }] },
+    });
+    expect(db.mailDraft.update).toHaveBeenCalledWith({ where: { id: "d9" }, data: expect.any(Object) });
   });
 });

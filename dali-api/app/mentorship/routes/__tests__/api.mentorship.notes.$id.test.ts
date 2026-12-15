@@ -9,7 +9,6 @@ vi.mock("~/lib/db.server", () => ({
   },
 }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
@@ -17,15 +16,14 @@ vi.mock("~/lib/cors", () => ({
 }));
 vi.mock("../../lib/visibility", () => ({ canViewMentorship: vi.fn(), canViewMentorNote: vi.fn() }));
 vi.mock("../../lib/note-body.server", () => ({ readMentorNoteBlocks: vi.fn() }));
-vi.mock("../../lib/pair-notebook.server", () => ({ archiveMentorNotePage: vi.fn() }));
+vi.mock("../../lib/mentor-notes.server", () => ({ deleteMentorNote: vi.fn(), setMentorNoteVibe: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { isCore } from "~/lib/roles";
 import { canViewMentorship, canViewMentorNote } from "../../lib/visibility";
 import { readMentorNoteBlocks } from "../../lib/note-body.server";
-import { archiveMentorNotePage } from "../../lib/pair-notebook.server";
+import { deleteMentorNote, setMentorNoteVibe } from "../../lib/mentor-notes.server";
 import { action, loader } from "../api.mentorship.notes.$id";
 
 const m = prisma as any;
@@ -87,35 +85,21 @@ describe("GET /api/mentorship/notes/:id", () => {
 });
 
 describe("DELETE /api/mentorship/notes/:id", () => {
-  it("deletes the note and trashes its page", async () => {
+  it("deletes through the note owner as the caller", async () => {
     m.mentorNote.findUnique.mockResolvedValue({ id: "n1", mentorId: "mentor", pageId: "page1" });
 
     await del();
 
-    expect(m.mentorNote.delete).toHaveBeenCalledWith({ where: { id: "n1" } });
-    expect(archiveMentorNotePage).toHaveBeenCalledWith("page1");
+    expect(deleteMentorNote).toHaveBeenCalledWith({ id: "n1", actorId: "mentor", request: expect.any(Request) });
   });
 
-  it("logs the delete with the people and project but no note content", async () => {
-    m.mentorNote.findUnique.mockResolvedValue({
-      id: "n1",
-      mentorId: "mentor",
-      menteeId: "mentee",
-      projectId: "p1",
-      termId: "t1",
-      pageId: "page1",
-    });
+  it("lets Core delete another mentor's note", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    m.mentorNote.findUnique.mockResolvedValue({ id: "n1", mentorId: "someone-else", pageId: null });
 
     await del();
 
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "mentorship.note.delete",
-        userId: "mentor",
-        targetId: "n1",
-        metadata: { mentorId: "mentor", menteeId: "mentee", projectId: "p1", termId: "t1" },
-      }),
-    );
+    expect(deleteMentorNote).toHaveBeenCalledWith(expect.objectContaining({ id: "n1", actorId: "mentor" }));
   });
 
   it("leaves another mentor's note and page alone", async () => {
@@ -124,8 +108,32 @@ describe("DELETE /api/mentorship/notes/:id", () => {
     const res = await del();
 
     expect(res.status).toBe(403);
-    expect(m.mentorNote.delete).not.toHaveBeenCalled();
-    expect(archiveMentorNotePage).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(deleteMentorNote).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/mentorship/notes/:id", () => {
+  const patch = (body: unknown) =>
+    action({
+      request: new Request("http://localhost/api/mentorship/notes/n1", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      params: { id: "n1" },
+    } as any);
+
+  it("sets the vibe through the note owner as the caller", async () => {
+    m.mentorNote.findUnique.mockResolvedValue({ id: "n1", mentorId: "mentor", pageId: null });
+    await patch({ vibe: "Good" });
+    expect(setMentorNoteVibe).toHaveBeenCalledWith({ id: "n1", vibe: "Good", actorId: "mentor", request: expect.any(Request) });
+  });
+
+  it("rejects a vibe outside the set and non-authors", async () => {
+    m.mentorNote.findUnique.mockResolvedValue({ id: "n1", mentorId: "mentor", pageId: null });
+    expect((await patch({ vibe: "Great" })).status).toBe(400);
+    m.mentorNote.findUnique.mockResolvedValue({ id: "n1", mentorId: "other", pageId: null });
+    expect((await patch({ vibe: "Good" })).status).toBe(403);
+    expect(setMentorNoteVibe).not.toHaveBeenCalled();
   });
 });

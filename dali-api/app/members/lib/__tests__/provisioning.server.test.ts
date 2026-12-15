@@ -1,11 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
     user: { findUnique: vi.fn(), update: vi.fn() },
     domain: { findUnique: vi.fn() },
-  },
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
+  };
+  return { prisma };
+});
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
+
 vi.mock("~/lib/github", () => ({
   ensureTeam: vi.fn(),
   addTeamMember: vi.fn(),
@@ -18,6 +25,7 @@ vi.mock("~/slack/lib/slack-sync.server", () => ({ syncSlackUserId: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
 import { inviteToWorkspace } from "~/slack/lib/slack-client";
+import { emit } from "~/lib/events/emit.server";
 import { provisionWorkspaceAccount } from "~/lib/google-workspace";
 import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 import { provisionNewMember } from "../provisioning.server";
@@ -75,6 +83,12 @@ describe("provisionNewMember workspace step", () => {
       where: { id: "u1" },
       data: { daliEmail: "ada.lovelace@dali.dartmouth.edu" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.provisioned",
+      entityId: "u1",
+      actor: { kind: "system" },
+      data: { field: "daliEmail" },
+    });
   });
 
   it("is idempotent for an existing account: no temp password and no redundant user update", async () => {
@@ -88,6 +102,7 @@ describe("provisionNewMember workspace step", () => {
     expect(res.workspace.message).toBe("Exists: ada.lovelace@dali.dartmouth.edu");
     expect(res.daliTempPassword).toBeNull();
     expect(db.user.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("corrects a stored DALI email that differs from the provisioned one", async () => {
@@ -104,6 +119,7 @@ describe("provisionNewMember workspace step", () => {
     const res = await provisionNewMember({ userId: "u1", domainId: "d1" });
     expect(res.workspace.status).toBe("ok");
     expect(res.slack.status).toBe("ok");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("passes a skipped Workspace through and falls back to the stored DALI email", async () => {

@@ -240,6 +240,7 @@ export const CALENDAR_ACTION_HANDLERS: Record<string, CalendarActionHandler> = {
   "event-rsvp": eventAction("event-rsvp"),
   "cal-create": calendarAction("cal-create"),
   "cal-rename": calendarAction("cal-rename"),
+  "cal-recolor": calendarAction("cal-recolor"),
   "cal-delete": calendarAction("cal-delete"),
   "set-working-segments": validated(handleSetWorkingSegments),
   "copy-weekdays": validated(handleCopyWeekdays),

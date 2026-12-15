@@ -106,7 +106,7 @@ describe("POST /api/hiring/events/:eventId (intents)", () => {
   it("delete: surfaces the lib's result", async () => {
     const res = await runAction({ intent: "delete" });
     expect(res.status).toBe(200);
-    expect(deleteHiringEvent).toHaveBeenCalledWith({ eventId: EVENT_ID, actorId: "core-1" });
+    expect(deleteHiringEvent).toHaveBeenCalledWith({ request: expect.any(Request), eventId: EVENT_ID, actorId: "core-1" });
   });
 
   it("delete: a non-Core actor gets the lib's 403", async () => {
@@ -118,7 +118,7 @@ describe("POST /api/hiring/events/:eventId (intents)", () => {
   it("set-check-in: toggles open", async () => {
     const res = await runAction({ intent: "set-check-in", open: true });
     expect(res.status).toBe(200);
-    expect(setEventCheckInOpen).toHaveBeenCalledWith({ eventId: EVENT_ID, open: true, actorId: "core-1" });
+    expect(setEventCheckInOpen).toHaveBeenCalledWith({ request: expect.any(Request), eventId: EVENT_ID, open: true, actorId: "core-1" });
   });
 
   it("set-check-in: 400s without 'open'", async () => {
@@ -131,6 +131,7 @@ describe("POST /api/hiring/events/:eventId (intents)", () => {
     const res = await runAction({ intent: "mark-attendance", userId: "u1", present: true });
     expect(res.status).toBe(200);
     expect(markEventAttendance).toHaveBeenCalledWith({
+      request: expect.any(Request),
       eventId: EVENT_ID,
       actorId: "core-1",
       userId: "u1",
@@ -142,6 +143,7 @@ describe("POST /api/hiring/events/:eventId (intents)", () => {
     const res = await runAction({ userId: "u1", present: false, occurrence: "2026-01-01T00:00:00.000Z" });
     expect(res.status).toBe(200);
     expect(markEventAttendance).toHaveBeenCalledWith({
+      request: expect.any(Request),
       eventId: EVENT_ID,
       actorId: "core-1",
       userId: "u1",

@@ -58,6 +58,7 @@ type Args = {
 
 export async function runPostEducationAnnouncement(ctx: McpCtx, args: Args) {
   const result = await postAnnouncement({
+    request: ctx.request,
     offeringId: args.offeringId,
     authorId: ctx.user.id,
     body: args.body,

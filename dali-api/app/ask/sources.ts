@@ -8,7 +8,6 @@ export type AskSourceKind =
   | "group"
   | "education"
   | "form"
-  | "guide"
   | "helpArticle"
   | "page";
 

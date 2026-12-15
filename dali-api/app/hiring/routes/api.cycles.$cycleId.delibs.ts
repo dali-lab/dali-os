@@ -1,14 +1,14 @@
 import type { Route } from "./+types/api.cycles.$cycleId.delibs";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
+import { requireAuth, requireCoreOrDomainLead, forbidden, hasLabMemberRecord } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
 import { idSchema, parseJson } from "~/lib/validate";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { loadCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { logAuditEvent } from "~/lib/audit";
-import { publishDelibsChange } from "~/hiring/lib/delibs-events.server";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
+import { openDelibsSession } from "~/hiring/lib/delibs.server";
 
 const CreateDelibsSchema = z.object({
   domainId: idSchema,
@@ -46,10 +46,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, params.cycleId!);
   if (gate) return gate;
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 
@@ -57,39 +54,20 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body instanceof Response) return body;
   const { domainId, roundId } = body;
 
+  const denied = await requireCycleAccess(request, auth.user.sub, params.cycleId!, domainId);
+  if (denied) return denied;
+
   if (!findRound(await loadCycleTimeline(params.cycleId!), roundId)) {
     return Response.json({ error: "That delib round isn't in this cycle's timeline." }, { status: 400 });
   }
 
-  // Upsert: reopen if previously closed, create if new
-  const session = await prisma.delibsSession.upsert({
-    where: {
-      domainId_applicationCycleId_roundId: {
-        domainId,
-        applicationCycleId: params.cycleId,
-        roundId,
-      },
-    },
-    create: {
-      domainId,
-      applicationCycleId: params.cycleId,
-      roundId,
-      status: "Active",
-      openedById: auth.user.sub,
-    },
-    update: {
-      status: "Active",
-    },
-  });
-
-  await logAuditEvent({
-    action: "delibs.open",
-    userId: auth.user.sub,
-    targetId: session.id,
-    metadata: { cycleId: params.cycleId, domainId, roundId },
+  const session = await openDelibsSession({
+    cycleId: params.cycleId!,
+    domainId,
+    roundId,
+    actorId: auth.user.sub,
     request,
   });
 
-  publishDelibsChange(params.cycleId);
   return Response.json(session, { status: 201 });
 }

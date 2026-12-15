@@ -3,6 +3,7 @@
 // audience gate as submit_form.
 
 import { canBuildForm } from "~/forms/lib/form-access.server";
+import { formUsages } from "~/forms/lib/form-usages.server";
 import { loadFormForEdit } from "~/forms/lib/forms-data";
 import { formAccessMeta, formFillAccess, loadPublicForm } from "~/forms/lib/public-form";
 import {
@@ -16,7 +17,7 @@ import {
 export const GET_FORM_TOOL = {
   name: "get_form",
   description:
-    "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, and every version with its questions, for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
+    "Read a form's definition. Pass exactly one of formId or token. formId needs edit access and returns everything an editor sees: settings, the window, audience, the draft, every version with its questions, and usedBy (the features using the form, such as a staffing round's slot, with termCode and slot for manage_staffing), for example before a save_version, which replaces the whole question list. token is audience-gated like submit_form and returns the latest published version as a respondent sees it: versionId, questions with their keys, and live options for reference questions. Use that to build a submit_form call.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -45,9 +46,9 @@ export async function runGetForm(ctx: McpCtx, args: Args) {
     if (!(await canBuildForm(ctx.user.id, args.formId))) {
       throw new McpForbiddenError("You do not have edit access to this form");
     }
-    const form = await loadFormForEdit(args.formId);
+    const [form, usedBy] = await Promise.all([loadFormForEdit(args.formId), formUsages(args.formId)]);
     if (!form) throw new McpNotFoundError(`Form not found: ${args.formId}`);
-    return form;
+    return { ...form, usedBy };
   }
 
   const meta = await formAccessMeta(args.token!);

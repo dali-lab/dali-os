@@ -35,7 +35,7 @@ export default function SettingsConnections() {
         title="AI & connected apps"
         description="Tools you've let read or act on DALI OS for you, like Claude over MCP."
         action={
-          <Link to="/help/mcp" className="text-sm text-os-accent transition-colors hover:text-os-accent-hover">
+          <Link to="/help/articles/ai-assistants" className="text-sm text-os-accent transition-colors hover:text-os-accent-hover">
             How to connect Claude
           </Link>
         }

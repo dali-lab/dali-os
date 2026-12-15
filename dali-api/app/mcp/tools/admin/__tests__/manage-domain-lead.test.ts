@@ -3,15 +3,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   isAdmin: vi.fn(),
+  isLabMember: vi.fn(),
   currentTerm: vi.fn(),
 }));
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock("~/admin/lib/domain-leads.server", () => ({ addDomainLead: vi.fn(), removeDomainLead: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isAdmin, currentTerm } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { isAdmin, isLabMember, currentTerm } from "~/lib/roles";
+import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
 import {
   runManageDomainLead,
   MANAGE_DOMAIN_LEAD_TOOL,
@@ -42,6 +41,7 @@ const FAKE_TERM = { id: "term-26s", name: "26S" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLabMember).mockResolvedValue(true);
 });
 
 describe("manage_domain_lead", () => {
@@ -57,7 +57,7 @@ describe("manage_domain_lead", () => {
   });
 
   describe("add", () => {
-    it("creates an assignment for the current term and logs an audit event", async () => {
+    it("adds an assignment for the current term through addDomainLead", async () => {
       vi.mocked(isAdmin).mockResolvedValue(true);
       vi.mocked(currentTerm).mockResolvedValue(FAKE_TERM as never);
 
@@ -70,7 +70,7 @@ describe("manage_domain_lead", () => {
         domain: { id: "d1" },
         term: FAKE_TERM,
       };
-      mockPrisma.domainLeadAssignment.create.mockResolvedValue(assignment);
+      vi.mocked(addDomainLead).mockResolvedValue(assignment as never);
 
       const out = await runManageDomainLead(makeCtx(), {
         action: "add",
@@ -78,18 +78,25 @@ describe("manage_domain_lead", () => {
         userId: "u2",
       });
 
-      expect(mockPrisma.domainLeadAssignment.create).toHaveBeenCalledWith({
-        data: { userId: "u2", domainId: "d1", termId: FAKE_TERM.id },
-        include: { user: true, domain: true, term: true },
+      expect(addDomainLead).toHaveBeenCalledWith({
+        userId: "u2",
+        domainId: "d1",
+        termId: FAKE_TERM.id,
+        actorId: "admin-u1",
+        request: expect.any(Request),
       });
       expect(out).toMatchObject({ id: "dla-1", termId: FAKE_TERM.id });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "domain.lead.add",
-          targetId: "u2",
-          metadata: expect.objectContaining({ domainId: "d1", termId: FAKE_TERM.id }),
-        }),
-      );
+    });
+
+    it("refuses a userId that is not a lab member", async () => {
+      vi.mocked(isAdmin).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(false);
+      vi.mocked(currentTerm).mockResolvedValue(FAKE_TERM as never);
+
+      await expect(
+        runManageDomainLead(makeCtx(), { action: "add", domainId: "d1", userId: "outsider" }),
+      ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
+      expect(addDomainLead).not.toHaveBeenCalled();
     });
 
     it("throws InvalidError when there is no current term", async () => {
@@ -103,28 +110,20 @@ describe("manage_domain_lead", () => {
   });
 
   describe("remove", () => {
-    it("deletes an assignment and logs an audit event", async () => {
+    it("removes an assignment through removeDomainLead", async () => {
       vi.mocked(isAdmin).mockResolvedValue(true);
-
-      const removed = { id: "dla-1", userId: "u2", domainId: "d1", termId: FAKE_TERM.id };
-      mockPrisma.domainLeadAssignment.delete.mockResolvedValue(removed);
 
       const out = await runManageDomainLead(makeCtx(), {
         action: "remove",
         assignmentId: "dla-1",
       });
 
-      expect(mockPrisma.domainLeadAssignment.delete).toHaveBeenCalledWith({
-        where: { id: "dla-1" },
+      expect(removeDomainLead).toHaveBeenCalledWith({
+        assignmentId: "dla-1",
+        actorId: "admin-u1",
+        request: expect.any(Request),
       });
       expect(out).toEqual({ ok: true });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({
-          action: "domain.lead.remove",
-          targetId: "u2",
-          metadata: expect.objectContaining({ domainId: "d1", assignmentId: "dla-1" }),
-        }),
-      );
     });
   });
 });

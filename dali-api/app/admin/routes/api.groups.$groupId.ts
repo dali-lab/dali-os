@@ -5,7 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
-import { logAuditEvent } from "~/lib/audit";
+import { deleteGroup, updateGroup } from "~/members/lib/group-definitions.server";
 
 const UpdateGroupSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
@@ -35,13 +35,7 @@ export async function action({ request, params }: Route.ActionArgs) {
         request,
         Response.json({ error: "System-managed groups cannot be deleted" }, { status: 400 }),
       );
-    await prisma.groupDefinition.delete({ where: { id: groupId } });
-    await logAuditEvent({
-      action: "group.delete",
-      userId: auth.user.sub,
-      targetId: groupId,
-      request,
-    });
+    await deleteGroup({ groupId, actorId: auth.user.sub, request });
     return withCors(request, new Response(null, { status: 204 }));
   }
 
@@ -69,22 +63,11 @@ export async function action({ request, params }: Route.ActionArgs) {
         Response.json({ error: "Dynamic groups update automatically from assignments" }, { status: 400 }),
       );
 
-    const updated = await prisma.groupDefinition.update({
-      where: { id: groupId },
-      data: {
-        ...(body.name !== undefined ? { name: body.name } : {}),
-        ...(body.staticMemberIds !== undefined ? { staticMemberIds: body.staticMemberIds } : {}),
-      },
-    });
-    await logAuditEvent({
-      action: "group.update",
-      userId: auth.user.sub,
-      targetId: groupId,
-      metadata: {
-        renamed: body.name !== undefined,
-        membersChanged: body.staticMemberIds !== undefined,
-        memberCount: body.staticMemberIds?.length,
-      },
+    const updated = await updateGroup({
+      groupId,
+      name: body.name,
+      staticMemberIds: body.staticMemberIds,
+      actorId: auth.user.sub,
       request,
     });
     return withCors(request, Response.json(updated));

@@ -13,6 +13,7 @@ import {
 } from "@floating-ui/react";
 import { cn } from "~/lib/cn";
 import { Z } from "~/components/ui/z";
+import { useIsMobile } from "~/hooks/useIsMobile";
 import { isInFloatingLayer } from "./outside";
 
 const MARGIN = 8;
@@ -25,6 +26,7 @@ export function AnchoredCard({
   className,
   draggable = false,
   excludeRef,
+  placement = "right-start",
   children,
 }: {
   anchor?: DOMRect | null;
@@ -35,24 +37,57 @@ export function AnchoredCard({
   draggable?: boolean;
   /** A press on this node (usually the trigger) is not an outside press. */
   excludeRef?: RefObject<HTMLElement | null>;
+  /** "over" opens the card on top of the anchor rect itself (clamped to the
+   *  viewport) instead of beside it — continuity when one card replaces
+   *  another in place. */
+  placement?: "right-start" | "bottom-start" | "over";
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
+  const [overPos, setOverPos] = useState<{ left: number; top: number } | null>(null);
+  const over = placement === "over";
+  const narrow = useIsMobile();
+  const anchored = !!anchor && !narrow;
 
-  const { refs, floatingStyles, context } = useFloating({
+  const { refs, floatingStyles, context, elements } = useFloating({
     open: true,
     onOpenChange: (open) => {
       if (!open) onClose();
     },
     strategy: "fixed",
-    placement: "right-start",
+    placement: over ? "right-start" : placement,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(MARGIN),
-      flip({ padding: MARGIN, fallbackPlacements: ["left-start"] }),
+      flip({ padding: MARGIN, fallbackPlacements: [placement === "bottom-start" ? "top-start" : "left-start"] }),
       shift({ padding: MARGIN }),
     ],
   });
+
+  // Keyed on the stateful element, not the ref: FloatingPortal mounts the
+  // card a beat after the first render, and a ref would miss that.
+  const floatingEl = elements.floating;
+  useLayoutEffect(() => {
+    if (!over || !anchored || !anchor) {
+      setOverPos(null);
+      return;
+    }
+    const el = floatingEl;
+    if (!el) return;
+    const place = () =>
+      setOverPos({
+        left: Math.max(MARGIN, Math.min(anchor.left, window.innerWidth - el.offsetWidth - MARGIN)),
+        top: Math.max(MARGIN, Math.min(anchor.top, window.innerHeight - el.offsetHeight - MARGIN)),
+      });
+    place();
+    const ro = new ResizeObserver(place);
+    ro.observe(el);
+    window.addEventListener("resize", place);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", place);
+    };
+  }, [over, anchored, anchor, floatingEl]);
 
   useLayoutEffect(() => {
     refs.setPositionReference(anchor ? { getBoundingClientRect: () => anchor } : null);
@@ -96,9 +131,13 @@ export function AnchoredCard({
 
   const style = dragPos
     ? { position: "fixed" as const, left: dragPos.left, top: dragPos.top }
-    : anchor
-      ? floatingStyles
-      : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
+    : over && anchored
+      ? overPos
+        ? { position: "fixed" as const, left: overPos.left, top: overPos.top }
+        : { position: "fixed" as const, left: anchor!.left, top: anchor!.top, visibility: "hidden" as const }
+      : anchored
+        ? floatingStyles
+        : { position: "fixed" as const, left: "50%", top: UNANCHORED_TOP, transform: "translateX(-50%)" };
 
   return (
     <FloatingPortal>
@@ -113,7 +152,12 @@ export function AnchoredCard({
               startDrag(e);
             },
           })}
-          className={cn("fixed", Z.modal, className)}
+          className={cn(
+            "fixed",
+            Z.modal,
+            className,
+            "max-md:max-h-[calc(100dvh-80px)] max-md:max-w-[calc(100vw-16px)] max-md:overflow-y-auto",
+          )}
           style={style}
         >
           {children}

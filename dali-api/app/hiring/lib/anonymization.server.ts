@@ -128,6 +128,15 @@ export function blindUser<T extends { firstName?: unknown; lastName?: unknown }>
   return blinded as T;
 }
 
+/** Blind an application row that is about to leave the server: pseudonym in place of the user, and no real user id on it. */
+export function blindApplication(
+  application: { userId: string; user: { id?: string; firstName?: unknown; lastName?: unknown } },
+  label: string,
+): void {
+  application.user = { ...blindUser(application.user, label), id: "" };
+  application.userId = "";
+}
+
 async function blindLabelsFor(
   cycleId: string,
   loadTargets: () => Promise<BlindTarget[]>,

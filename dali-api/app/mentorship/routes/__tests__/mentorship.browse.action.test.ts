@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
-vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isNonMember: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn(), isLabMemberSession: vi.fn(async () => true) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn() }));
 vi.mock("../../lib/term-forms.server", () => ({ loadTermForms: vi.fn(), setTermForm: vi.fn() }));
@@ -32,12 +32,12 @@ beforeEach(() => {
 describe("mentorship browse action", () => {
   it("links a form for Core", async () => {
     expect(await post(LINK)).toEqual({ ok: true });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1");
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1", expect.any(String), expect.any(Request));
   });
 
   it("unlinks when the form is cleared", async () => {
     await post({ ...LINK, formId: "" });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null);
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null, expect.any(String), expect.any(Request));
   });
 
   it("refuses anyone who isn't Core", async () => {

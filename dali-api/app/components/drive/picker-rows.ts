@@ -1,4 +1,6 @@
 import type { PickerDrive, PickerFolder } from "~/components/drive/FolderPicker";
+import { canDo, type DriveItemCan } from "~/drive/lib/item-can";
+import { isProjectsSpace } from "~/drive/lib/drive-spaces";
 
 /** The slice of a Drive scope the picker needs. Structural so this module stays
  *  client-safe: `DriveTreeScope` (drive-scopes.server) satisfies it. */
@@ -15,12 +17,13 @@ export type PickerScope = {
     iconEmoji?: string | null;
     parentFolderId: string | null;
     folderType?: string | null;
+    can?: DriveItemCan;
   }[];
 };
 
 /** A project or offering row of the Projects and Education drives, not a user's folder. */
 export function isSyntheticFolder(f: Pick<PickerFolder, "driveId" | "parentId">): boolean {
-  return f.parentId === null && (f.driveId === "projects" || f.driveId === "education");
+  return f.parentId === null && (isProjectsSpace(f.driveId) || f.driveId === "education");
 }
 
 export type PickerRows = { drives: PickerDrive[]; folders: PickerFolder[] };
@@ -118,7 +121,7 @@ export function searchRows(rows: PickerRows, query: string): PickerRows {
  *  workspaces of their system folders. More than one of either leaves nowhere. */
 export type MoveConstraint = {
   rootFolderIds: string[];
-  workspaces: { type: "Lab" | "Project" | "EducationOffering" | "Member"; id: string | null }[];
+  workspaces: { type: "Lab" | "Core" | "Project" | "EducationOffering" | "Member"; id: string | null }[];
 };
 
 function topLevelAncestor(folder: PickerFolder, byId: Map<string, PickerFolder>): PickerFolder {
@@ -146,13 +149,14 @@ export function applyMoveConstraint(rows: PickerRows, constraint: MoveConstraint
     const rootKeep = keepDrive;
     keepDrive = (d) => {
       if (!rootKeep(d) || !ws) return false;
-      if (ws.type === "Lab") return d.id === "lab" || !!d.rootFolderId;
-      if (ws.type === "Project") return d.id === "projects";
+      if (ws.type === "Core") return d.id === "core";
+      if (ws.type === "Lab") return d.id === "lab" || (!!d.rootFolderId && d.id !== "core");
+      if (ws.type === "Project") return isProjectsSpace(d.id);
       if (ws.type === "EducationOffering") return d.id === "education";
       return false;
     };
     keepFolder = (f, byId) =>
-      !ws || ws.type === "Lab" || ws.type === "Member" || topLevelAncestor(f, byId).id === ws.id;
+      !ws || ws.type === "Lab" || ws.type === "Core" || ws.type === "Member" || topLevelAncestor(f, byId).id === ws.id;
   }
   const drives = rows.drives.filter(keepDrive);
   const ids = new Set(drives.map((d) => d.id));
@@ -161,4 +165,20 @@ export function applyMoveConstraint(rows: PickerRows, constraint: MoveConstraint
     drives,
     folders: rows.folders.filter((f) => ids.has(f.driveId) && keepFolder(f, byId)),
   };
+}
+
+/** Drops the folders the viewer cannot add to, and the Projects and Education drives when none of their projects or courses is theirs to add to. */
+export function onlyEditable(rows: PickerRows, scopes: PickerScope[]): PickerRows {
+  const folderIds = new Set<string>();
+  const driveIds = new Set<string>();
+  for (const scope of scopes) {
+    const grouped = isProjectsSpace(scope.id) || scope.id === "education";
+    if (!grouped) driveIds.add(scope.id);
+    for (const item of scope.items) {
+      if (item.type !== "folder" || !canDo(item, "edit")) continue;
+      folderIds.add(item.id);
+      if (grouped) driveIds.add(scope.id);
+    }
+  }
+  return keepWritable(rows, { driveIds, folderIds });
 }

@@ -53,6 +53,7 @@ export async function runDecideEducationApplication(ctx: McpCtx, args: Input) {
 
   if (args.bulk_approve === true) {
     const result = await approveAllPending({
+      request: ctx.request,
       offeringId: args.offeringId,
       actorId: ctx.user.id,
     });
@@ -66,6 +67,7 @@ export async function runDecideEducationApplication(ctx: McpCtx, args: Input) {
   }
 
   const result = await decideApplication({
+    request: ctx.request,
     applicationId: args.applicationId,
     offeringId: args.offeringId,
     status: args.status as DecidableStatus,

@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.documents.emojis";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { MAX_TABS } from "~/lib/desktop-tabs";
 import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 
@@ -8,7 +8,7 @@ import { getPageAccessBulk, PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
 // desktop tabs that haven't shown their page yet. A page the caller can't view
 // is left out.
 export async function loader({ request }: Route.LoaderArgs) {
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
   const param = new URL(request.url).searchParams.get("ids") ?? "";
   const ids = [...new Set(param.split(",").filter(Boolean))].slice(0, MAX_TABS);

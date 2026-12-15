@@ -8,9 +8,9 @@ import {
   daySpan,
   sprintBands,
   sprintBandsForSpan,
-  SPRINT_DAYS,
 } from "../timeline-days";
 
+const SPRINT_DAYS = 7;
 const ORIGINAL_TZ = process.env.TZ;
 
 afterEach(() => {
@@ -179,10 +179,42 @@ describe("sprintBands", () => {
     expect(bands[26]!.label).toBe("Sprint 27");
   });
 
-  it("uses the range start as the anchor when the project has no terms", () => {
-    const min = day(2026, 8, 16);
-    const bands = sprintBands(min, day(2026, 9, 11), [], fmt);
-    expect(bands[0]!.key).toBe(min);
+  it("puts the days before the first Monday in Sprint 0 and starts Sprint 1 on that Monday", () => {
+    const winter = { code: "27W", startsAt: "2027-01-05T00:00:00.000Z", endsAt: "2027-03-16T00:00:00.000Z" };
+    const bands = sprintBands(day(2027, 0, 5), day(2027, 0, 20), [winter], fmt);
+    expect(bands.map((b) => [b.label, b.key, b.end])).toEqual([
+      ["Sprint 0", day(2027, 0, 5), day(2027, 0, 10)],
+      ["Sprint 1", day(2027, 0, 11), day(2027, 0, 17)],
+      ["Sprint 2", day(2027, 0, 18), day(2027, 0, 20)],
+    ]);
+  });
+
+  it("folds the short final stub into the last full week", () => {
+    const fall = { code: "26F", startsAt: "2026-09-14T00:00:00.000Z", endsAt: "2026-11-25T00:00:00.000Z" };
+    const bands = sprintBands(day(2026, 8, 14), day(2026, 10, 25), [fall], fmt);
+    expect(bands).toHaveLength(10);
+    expect(bands[9]).toMatchObject({ label: "Sprint 10", key: day(2026, 10, 16), end: day(2026, 10, 25) });
+  });
+
+  it("draws the same edges for two terms whose starts are not whole weeks apart", () => {
+    const winter = { code: "27W", startsAt: "2027-01-05T00:00:00.000Z", endsAt: "2027-03-16T00:00:00.000Z" };
+    const bands = sprintBands(day(2026, 8, 14), day(2027, 2, 16), [fallTerm, winter], fmt);
+    const winterBands = bands.filter((b) => b.key >= day(2027, 0, 5));
+    expect(winterBands.map((b) => new Date(b.key).getUTCDay())).toEqual([2, ...Array(winterBands.length - 1).fill(1)]);
+    expect(bands.find((b) => b.label === "Sprint 1" && b.key === day(2027, 0, 11))).toBeDefined();
+  });
+
+  it("cuts break-week bands at the next term's first day", () => {
+    const winter = { code: "27W", startsAt: "2027-01-05T00:00:00.000Z", endsAt: "2027-03-16T00:00:00.000Z" };
+    const bands = sprintBands(day(2026, 10, 23), day(2027, 0, 5), [fallTerm, winter], fmt);
+    const gap = bands.filter((b) => b.label.startsWith("Wk of"));
+    expect(gap[gap.length - 1]!.end).toBe(day(2027, 0, 4));
+    expect(gap[0]!.key).toBe(day(2026, 10, 23));
+  });
+
+  it("aligns week-of bands to Monday when the project has no terms", () => {
+    const bands = sprintBands(day(2026, 8, 16), day(2026, 9, 11), [], fmt);
+    expect(bands[0]!.key).toBe(day(2026, 8, 14));
     expect(bands.every((b) => b.label.startsWith("Wk of "))).toBe(true);
   });
 

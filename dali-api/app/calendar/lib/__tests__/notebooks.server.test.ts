@@ -1,4 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
+import { emit } from "~/lib/events/emit.server";
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -15,11 +22,12 @@ vi.mock("~/lib/db.server", () => ({
     $transaction: vi.fn(),
   },
 }));
+vi.mock("~/drive/lib/page-trash.server", () => ({ trashPage: vi.fn().mockResolvedValue({ archivedDescendants: 0 }) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isLabMember: vi.fn(), isProjectMember: vi.fn() }));
+vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
-  isUnderGoverningScope: vi.fn(),
   PAGE_ACCESS_SELECT: { id: true },
 }));
 vi.mock("~/lib/pages.server", () => ({
@@ -37,8 +45,10 @@ vi.mock("~/calendar/lib/meeting-roster.server", () => ({ resolveMeetingOccurrenc
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn(), removeMeetingShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { trashPage } from "~/drive/lib/page-trash.server";
 import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
-import { getPageAccess, getPageAccessBulk, isUnderGoverningScope } from "~/lib/pageAccess.server";
+import { getPageAccess, getPageAccessBulk } from "~/lib/pageAccess.server";
+import { canManageSharing } from "~/lib/page-share-access.server";
 import {
   collectSubtree,
   createLabPage,
@@ -52,7 +62,6 @@ import { seedPageFromTemplate } from "~/calendar/lib/meeting-artifacts.server";
 import { resolveMeetingOccurrence } from "~/calendar/lib/meeting-roster.server";
 import { formatDateShort } from "~/lib/display";
 import { removeMeetingShares, syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
-import { PageNameConflictError } from "~/drive/lib/page-names.server";
 import {
   NotebookError,
   addToNotebook,
@@ -68,6 +77,7 @@ import {
   setNoteDate,
   setNotebookTemplate,
   setSeriesNotebook,
+  trashNote,
   trashNotebook,
 } from "~/calendar/lib/notebooks.server";
 
@@ -146,7 +156,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(isProjectMember).mockResolvedValue(false);
-  vi.mocked(isUnderGoverningScope).mockResolvedValue(false);
+  vi.mocked(canManageSharing).mockResolvedValue(true);
   vi.mocked(pageDepth).mockResolvedValue(0);
   vi.mocked(createLabPage).mockResolvedValue({ id: "new-nb" });
   vi.mocked(createProjectPage).mockResolvedValue({ id: "new-nb" });
@@ -163,7 +173,7 @@ beforeEach(() => {
   vi.mocked(syncMeetingShares).mockResolvedValue(undefined);
   vi.mocked(removeMeetingShares).mockResolvedValue(undefined);
   m.scheduledMeeting.updateMany.mockResolvedValue({ count: 0 });
-  m.$transaction.mockResolvedValue([]);
+  m.$transaction.mockImplementation(async (arg: unknown) => (typeof arg === "function" ? arg(prisma) : []));
 });
 
 describe("notebookErrorResponse", () => {
@@ -195,9 +205,27 @@ describe("createNotebook", () => {
       createdById: "u1",
       parentPageId: null,
       kind: "Notebook",
-      restricted: false,
     });
     expect(m.page.update).not.toHaveBeenCalled();
+  });
+
+  it("starts a General notebook restricted when asked, and only a General one", async () => {
+    pages({ folder1: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
+    await createNotebook({ ...lab, parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).toEqual({
+      title: "Standups",
+      createdById: "u1",
+      parentPageId: "folder1",
+      kind: "Notebook",
+      restricted: true,
+    });
+  });
+
+  it("does not pass restricted for a Core notebook", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    pages({ folder1: { workspaceType: "Core", workspaceId: null, kind: "Folder", archivedAt: null } });
+    await createNotebook({ ...lab, workspaceType: "Core", parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).not.toHaveProperty("restricted");
   });
 
   it("trims the title and refuses an empty one", async () => {
@@ -206,26 +234,50 @@ describe("createNotebook", () => {
     expect((await rejection(createNotebook({ ...lab, title: "   " }))).status).toBe(400);
   });
 
-  it("surfaces a same-named notebook in the folder as a 409 with the clash message", async () => {
-    vi.mocked(createLabPage).mockRejectedValueOnce(
-      new PageNameConflictError("A notebook named “Standups” already exists here"),
-    );
-    const res = notebookErrorResponse(await createNotebook(lab).catch((e) => e));
-    expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "A notebook named “Standups” already exists here" });
-  });
-
   it("403s a non-member for a lab notebook", async () => {
     vi.mocked(isLabMember).mockResolvedValue(false);
     expect((await rejection(createNotebook(lab))).status).toBe(403);
     expect(createLabPage).not.toHaveBeenCalled();
   });
 
-  it("starts Restricted inside a scoped folder", async () => {
+  it("keeps its default general access inside a folder, whatever the folder's access", async () => {
     pages({ folder1: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
-    vi.mocked(isUnderGoverningScope).mockResolvedValue(true);
     await createNotebook({ ...lab, parentPageId: "folder1" });
-    expect(vi.mocked(createLabPage).mock.calls[0][0]).toMatchObject({ parentPageId: "folder1", restricted: true });
+    expect(vi.mocked(createLabPage).mock.calls[0][0]).toEqual({
+      title: "Standups",
+      createdById: "u1",
+      parentPageId: "folder1",
+      kind: "Notebook",
+    });
+  });
+
+  describe("in the Core drive", () => {
+    const core = { ...lab, workspaceType: "Core" as const };
+
+    it("creates a Core notebook for Core, filed in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ "core-root": { workspaceType: "Core", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect(await createNotebook({ ...core, parentPageId: "core-root" })).toEqual({ id: "new-nb" });
+      expect(createLabPage).toHaveBeenCalledWith({
+        title: "Standups",
+        createdById: "u1",
+        parentPageId: "core-root",
+        kind: "Notebook",
+        workspace: "Core",
+      });
+    });
+
+    it("403s a lab member who is not Core, creating nothing", async () => {
+      expect((await rejection(createNotebook(core))).status).toBe(403);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
+
+    it("404s a parent folder that is not in the Core workspace", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      pages({ labfolder: { workspaceType: "Lab", workspaceId: null, kind: "Folder", archivedAt: null } });
+      expect((await rejection(createNotebook({ ...core, parentPageId: "labfolder" }))).status).toBe(404);
+      expect(createLabPage).not.toHaveBeenCalled();
+    });
   });
 
   it("creates in a project for a project member", async () => {
@@ -450,13 +502,13 @@ describe("addToNotebook", () => {
 
   it("moves a doc into the notebook", async () => {
     await addToNotebook("doc1", "nb1", "u1");
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
   });
 
   it("moves a meeting note without touching its meeting link", async () => {
     pages({ nb1: notebookRow(), doc1: docRow({ meetingNoteId: "m1" }) });
     await addToNotebook("doc1", "nb1", "u1");
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
     expect(m.page.update).not.toHaveBeenCalled();
   });
 
@@ -521,6 +573,19 @@ describe("detachNote", () => {
       where: { id: "doc1" },
       data: { meetingNoteId: null, meetingOccurrenceStart: null, parentPageId: "folder1", position: 5, pinnedAt: null },
     });
+    const noteDetached = vi.mocked(emit).mock.calls.filter(([, e]) => e.type === "meeting.note_detached");
+    expect(noteDetached).toEqual([
+      [prisma, { type: "meeting.note_detached", entityId: "m1", actor: { kind: "member", userId: "u1" }, data: { pageId: "doc1" } }],
+    ]);
+  });
+
+  it("emits nothing when the note is not a meeting note or the write throws", async () => {
+    pages({ doc1: note({ meetingNoteId: null }) });
+    await expect(detachNote("doc1", "u1")).rejects.toMatchObject({ status: 400 });
+    pages({ doc1: note() });
+    m.page.update.mockRejectedValueOnce(new Error("down"));
+    await expect(detachNote("doc1", "u1")).rejects.toThrow("down");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("hands the notebook it left to the abandoned-notebook check", async () => {
@@ -528,7 +593,7 @@ describe("detachNote", () => {
 
     await detachNote("doc1", "u1");
 
-    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1");
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
   });
 
   it("re-syncs the meeting's shares so the notebook it left stops justifying them", async () => {
@@ -599,6 +664,12 @@ describe("attachNote", () => {
       data: { meetingNoteId: "m1", meetingOccurrenceStart: OCC },
     });
     expect(moveIntoNotebook).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_attached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { pageId: "doc1", occurrenceStart: OCC.toISOString() },
+    });
   });
 
   it("syncs the meeting's notebook shares only when the series has a notebook", async () => {
@@ -622,6 +693,7 @@ describe("attachNote", () => {
     m.page.findFirst.mockResolvedValue({ id: "other", archivedAt: null });
     expect((await rejection(attachNote("doc1", "m1", OCC, "org1"))).status).toBe(409);
     expect(m.page.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("only counts a live note as holding the occurrence", async () => {
@@ -673,7 +745,7 @@ describe("attachNote", () => {
     pages({ doc1: docRow({ parentPageId: "folder1" }), nb1: notebookRow() });
 
     expect(await attachNote("doc1", "m1", OCC, "org1")).toEqual({ movedIntoNotebook: true });
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "org1");
   });
 
   it("leaves a page already in the default notebook alone", async () => {
@@ -730,8 +802,31 @@ describe("setSeriesNotebook", () => {
   it("future only sets the default and moves nothing", async () => {
     expect(await setSeriesNotebook("m1", "nb1", { scope: "future" }, "org1")).toEqual({ moved: 0, skipped: 0 });
     expect(m.scheduledMeeting.update).toHaveBeenCalledWith({ where: { id: "m1" }, data: { notebookId: "nb1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.series_notebook_set",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org1" },
+      data: { notebookId: "nb1", scope: "future" },
+    });
     expect(m.page.findMany).not.toHaveBeenCalled();
     expect(moveIntoNotebook).not.toHaveBeenCalled();
+  });
+
+  it("needs share rights on the notebook, not just edit", async () => {
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    expect((await rejection(setSeriesNotebook("m1", "nb1", { scope: "future" }, "org1"))).status).toBe(403);
+    expect(canManageSharing).toHaveBeenCalledWith(expect.objectContaining({ id: "nb1" }), "org1");
+    expect(m.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(syncMeetingShares).not.toHaveBeenCalled();
+  });
+
+  it("does not check share rights when unsetting the notebook", async () => {
+    vi.mocked(canManageSharing).mockResolvedValue(false);
+
+    await setSeriesNotebook("m1", null, { scope: "future" }, "org1");
+
+    expect(canManageSharing).not.toHaveBeenCalled();
   });
 
   it("syncs the meeting's shares for a new notebook and for unsetting it", async () => {
@@ -754,7 +849,7 @@ describe("setSeriesNotebook", () => {
       select: { id: true, parentPageId: true },
     });
     expect(moveIntoNotebook).toHaveBeenCalledTimes(1);
-    expect(moveIntoNotebook).toHaveBeenCalledWith("a", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("a", "nb1", undefined, "org1");
   });
 
   it("all skips a note the actor cannot edit and keeps going", async () => {
@@ -770,7 +865,7 @@ describe("setSeriesNotebook", () => {
     ]);
 
     expect(await setSeriesNotebook("m1", "nb1", { scope: "all" }, "org1")).toEqual({ moved: 1, skipped: 1 });
-    expect(moveIntoNotebook).toHaveBeenCalledWith("c", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("c", "nb1", undefined, "org1");
   });
 
   it("unsets the default with null, and moves nothing even for all", async () => {
@@ -808,17 +903,37 @@ describe("mergeNotebooks", () => {
     m.page.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
 
     expect(await mergeNotebooks("src", "dst", "u1")).toEqual({ moved: 2 });
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
 
     expect(m.page.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { parentPageId: "src", archivedAt: null } }),
     );
-    expect(moveIntoNotebook).toHaveBeenNthCalledWith(1, "t1", "dst");
-    expect(moveIntoNotebook).toHaveBeenNthCalledWith(2, "t2", "dst");
+    expect(moveIntoNotebook).toHaveBeenNthCalledWith(1, "t1", "dst", undefined, "u1");
+    expect(moveIntoNotebook).toHaveBeenNthCalledWith(2, "t2", "dst", undefined, "u1");
     expect(m.scheduledMeeting.updateMany).toHaveBeenCalledWith({
       where: { notebookId: "src" },
       data: { notebookId: "dst" },
     });
     expect(m.page.update).toHaveBeenCalledWith({ where: { id: "src" }, data: { archivedAt: expect.any(Date) } });
+  });
+
+  it("emits notebook.merged for the source with the tab count, carrying the request", async () => {
+    m.page.findMany.mockResolvedValue([{ id: "t1" }, { id: "t2" }]);
+    const request = new Request("http://x");
+    await mergeNotebooks("src", "dst", "u1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "notebook.merged",
+      entityId: "src",
+      actor: { kind: "member", userId: "u1" },
+      data: { intoNotebookId: "dst", tabs: 2 },
+      request,
+      auditMetadata: { moved: 2 },
+    });
+  });
+
+  it("emits nothing when the merge is refused", async () => {
+    await rejection(mergeNotebooks("src", "src", "u1"));
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("syncs shares for every series that moved", async () => {
@@ -874,6 +989,7 @@ describe("dissolveNotebook", () => {
     expect(await dissolveNotebook("nb1", "u1")).toEqual({ moved: 2 });
 
     expect(m.$transaction).toHaveBeenCalledTimes(1);
+    expect(m.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 15_000 });
     expect(m.page.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { parentPageId: "folder1", position: 10, pinnedAt: null },
@@ -886,6 +1002,26 @@ describe("dissolveNotebook", () => {
       expect(arg.data).not.toHaveProperty("meetingNoteId");
       expect(arg.data).not.toHaveProperty("meetingOccurrenceStart");
     }
+  });
+
+  it("emits notebook.dissolved with the tab count and the folder the tabs landed in", async () => {
+    m.page.findMany.mockResolvedValue([{ id: "t1" }]);
+    const request = new Request("http://x");
+    await dissolveNotebook("nb1", "u1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(m, {
+      type: "notebook.dissolved",
+      entityId: "nb1",
+      actor: { kind: "member", userId: "u1" },
+      data: { tabs: 1, parentPageId: "folder1" },
+      request,
+      auditMetadata: { moved: 1 },
+    });
+  });
+
+  it("emits nothing when the dissolve write fails", async () => {
+    m.page.update.mockRejectedValue(new Error("boom"));
+    await expect(dissolveNotebook("nb1", "u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("clears the series that used it and archives the notebook", async () => {
@@ -929,6 +1065,81 @@ describe("dissolveNotebook", () => {
   });
 });
 
+describe("trashNote", () => {
+  const tab = (over: Record<string, unknown> = {}) =>
+    docRow({ parentPageId: "nb1", parent: { id: "nb1", kind: "Notebook" }, ...over });
+
+  it("moves the note to Trash and checks whether that emptied the notebook", async () => {
+    pages({ doc1: tab(), nb1: notebookRow() });
+
+    const out = await trashNote("doc1", "u1");
+
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "doc1",
+      actorId: "u1",
+      request: undefined,
+      subtree: false,
+      auditMetadata: { notebookId: "nb1" },
+    });
+    expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("nb1", "u1");
+    expect(out).toEqual({ notebookTrashed: false });
+    expect(syncMeetingShares).not.toHaveBeenCalled();
+  });
+
+  it("reports when trashing the last note took the notebook with it", async () => {
+    const rows: Record<string, unknown> = { doc1: tab(), nb1: notebookRow() };
+    pages(rows);
+    vi.mocked(trashNotebookIfAbandoned).mockImplementation(async () => {
+      rows.nb1 = notebookRow({ archivedAt: new Date() });
+    });
+
+    expect(await trashNote("doc1", "u1")).toEqual({ notebookTrashed: true });
+  });
+
+  it("re-syncs the meeting's shares for a meeting note", async () => {
+    pages({ doc1: tab({ meetingNoteId: "m1" }), nb1: notebookRow() });
+    await trashNote("doc1", "u1");
+    expect(syncMeetingShares).toHaveBeenCalledWith("m1");
+  });
+
+  it("lets the owner trash their personal note but not someone with an edit share", async () => {
+    pages({ doc1: tab({ workspaceType: "Member", workspaceId: "u1" }), nb1: notebookRow({ workspaceType: "Member", workspaceId: "u1" }) });
+    await trashNote("doc1", "u1");
+    expect(trashPage).toHaveBeenCalledTimes(1);
+
+    const err = await rejection(trashNote("doc1", "u2"));
+    expect(err.status).toBe(403);
+    expect(trashPage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["can't see the note", { doc1: NONE }, 404],
+    ["can only view the note", { doc1: VIEW_ONLY }, 403],
+    ["can't edit the notebook", { nb1: VIEW_ONLY }, 403],
+  ])("refuses someone who %s", async (_label, byId, status) => {
+    pages({ doc1: tab(), nb1: notebookRow() });
+    access(byId);
+    expect((await rejection(trashNote("doc1", "u1"))).status).toBe(status);
+    expect(m.page.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["missing", {}, 404],
+    ["already in Trash", { doc1: tab({ archivedAt: new Date() }) }, 404],
+    ["not in a notebook", { doc1: tab({ parent: { id: "folder1", kind: "Folder" } }) }, 400],
+  ])("refuses a note that is %s", async (_label, rows, status) => {
+    pages(rows);
+    expect((await rejection(trashNote("doc1", "u1"))).status).toBe(status);
+    expect(m.page.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a note from a different notebook than the one named", async () => {
+    pages({ doc1: tab(), nb1: notebookRow() });
+    expect((await rejection(trashNote("doc1", "u1", "nb2"))).status).toBe(404);
+    expect(m.page.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("trashNotebook", () => {
   beforeEach(() => pages({ nb1: notebookRow() }));
 
@@ -937,10 +1148,11 @@ describe("trashNotebook", () => {
 
     await trashNotebook("nb1", "u1");
 
-    expect(collectSubtree).toHaveBeenCalledWith("nb1");
-    expect(m.page.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: ["nb1", "t1", "t2"] }, archivedAt: null },
-      data: { archivedAt: expect.any(Date) },
+    expect(trashPage).toHaveBeenCalledWith({
+      pageId: "nb1",
+      actorId: "u1",
+      request: undefined,
+      notebook: true,
     });
     expect(m.scheduledMeeting.updateMany).not.toHaveBeenCalled();
   });
@@ -1056,7 +1268,7 @@ describe("structure mutations need manage authority", () => {
     shareOnlyEditor();
     pages({ nb1: notebookRow(), doc1: docRow() });
     await expect(addToNotebook("doc1", "nb1", "u1")).resolves.toBeUndefined();
-    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1");
+    expect(moveIntoNotebook).toHaveBeenCalledWith("doc1", "nb1", undefined, "u1");
   });
 });
 
@@ -1133,4 +1345,8 @@ describe("setNoteDate", () => {
     pages({ doc1: orphan({ archivedAt: new Date() }) });
     expect((await rejection(setNoteDate("doc1", DATE, "u1"))).status).toBe(404);
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

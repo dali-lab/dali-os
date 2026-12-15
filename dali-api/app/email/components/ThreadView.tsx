@@ -210,7 +210,7 @@ export function ThreadView({
                 label="Delete comment"
                 icon={Trash2}
                 tone="destructive"
-                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
                 onClick={() => void deleteComment(c.id)}
               />
             )}

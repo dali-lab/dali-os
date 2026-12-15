@@ -12,6 +12,7 @@
 
 import { getZonedHourFraction, getZonedYMD, zonedDayStartUtc } from "~/lib/timezone";
 import type { EventBlock, ExternalEventDTO, LoaderData, TimeEntryDTO } from "./types";
+import { isTrackedMeeting, trackedEditBlockedMessage } from "./stop-tracking";
 import {
   EVENT_CORAL,
   UNASSIGNED_ROLE_KEY,
@@ -39,12 +40,19 @@ export const DEFAULT_LAYER_VISIBILITY: LayerVisibility = {
 
 /** Build the day columns for a view: `count` consecutive days from `startIso`
  *  (midnight-aligned UTC instants, matching the loader's week window). */
-export function buildGridDays(startIso: string, count: number): GridDay[] {
-  const start = new Date(startIso);
+export function buildGridDays(startIso: string, count: number, timezone?: string): GridDay[] {
+  const instant = new Date(startIso);
+  const start = timezone && startsOnPreviousUtcDate(instant, timezone) ? new Date(instant.getTime() + 86_400_000) : instant;
   return Array.from({ length: count }).map((_, i) => {
     const d = new Date(start.getTime() + i * 86_400_000);
     return { dayOfWeek: d.getUTCDay(), num: d.getUTCDate(), dateUtc: d };
   });
+}
+
+/** Local midnight east of UTC falls on the previous UTC date, which would label the first column a day early. */
+function startsOnPreviousUtcDate(instant: Date, timezone: string): boolean {
+  const local = getZonedYMD(instant, timezone);
+  return Date.UTC(instant.getUTCFullYear(), instant.getUTCMonth(), instant.getUTCDate()) < Date.UTC(local.year, local.month - 1, local.day);
 }
 
 /** The real UTC instants bounding one grid column, in `timezone`. The next
@@ -259,6 +267,7 @@ export function buildExternalLayer(
   for (const e of visibleExternalEvents(data.externalEvents, hiddenCalendarIds)) {
     if (e.allDay) continue; // all-day events render in the band, not the grid
     const editable = e.writable && Boolean(e.eventId);
+    const locked = isTrackedMeeting(e.meeting) && !e.meeting?.trackedEdit?.passThrough;
     placeBlock(
       days,
       data.timezone,
@@ -299,6 +308,7 @@ export function buildExternalLayer(
                 linkId: e.linkId,
                 calendarId: e.calendarId ?? null,
                 recurringEventId: e.recurringEventId ?? null,
+                iCalUID: e.iCalUID ?? null,
               }
             : undefined,
         loggedAccent: e.eventId ? loggedAccents?.get(e.eventId) : undefined,
@@ -316,7 +326,8 @@ export function buildExternalLayer(
           onEdit && (editable || e.meeting?.canInvite)
             ? (anchor) => onEdit(e, anchor)
             : undefined,
-        onMoveResize: onMoveResize && editable ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
+        editLockedReason: locked ? (e.meeting?.trackedEdit?.message ?? trackedEditBlockedMessage()) : undefined,
+        onMoveResize: onMoveResize && editable && !locked ? (s, en, di) => onMoveResize(e, s, en, di) : undefined,
         onDuplicate: onDuplicate && editable ? (anchor) => onDuplicate(e, anchor) : undefined,
         onDelete: onDelete && editable ? () => onDelete(e) : undefined,
       },

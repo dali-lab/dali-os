@@ -31,6 +31,7 @@ import { useUserTimeZone } from '~/hooks/useUserTimeZone'
 import { useSharedArray } from '~/components/collab/useSharedCollection'
 import { useUndoKeys } from '~/hooks/useUndoKeys'
 import { rubricDraftName } from '~/collab/roomName'
+import { TextInput } from "~/components/ui/TextInput"
 import {
   ManagedEditorShell,
   RestoreVersionButton,
@@ -365,32 +366,32 @@ export function RubricDetail() {
                             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                               <div className="col-span-3">
                                 <label className="block text-xs font-medium text-foreground/70 mb-1">Label</label>
-                                <input
+                                <TextInput
+                                  size="sm"
                                   type="text"
                                   value={editLabel}
                                   onChange={(e) => setEditLabel(e.target.value)}
-                                  className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                                   autoFocus
                                 />
                               </div>
                               <div className="col-span-1">
                                 <label className="block text-xs font-medium text-foreground/70 mb-1">Max Score</label>
-                                <input
+                                <TextInput
+                                  size="sm"
                                   type="number"
                                   min="1"
                                   max="100"
                                   value={editMaxScore}
                                   onChange={(e) => setEditMaxScore(parseInt(e.target.value) || 1)}
-                                  className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                                 />
                               </div>
                             </div>
-                            <input
+                            <TextInput
+                              size="sm"
                               type="text"
                               placeholder="Description (optional)"
                               value={editDescription}
                               onChange={(e) => setEditDescription(e.target.value)}
-                              className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                             />
                             <div className="flex justify-between">
                               <Tooltip content="Remove criterion">
@@ -473,33 +474,33 @@ export function RubricDetail() {
                 <div className="space-y-3">
                   <div className="grid grid-cols-4 gap-3">
                     <div className="col-span-3">
-                      <input
+                      <TextInput
+                        size="sm"
                         type="text"
                         placeholder="Label (e.g. Communication)"
                         value={newLabel}
                         onChange={(e) => setNewLabel(e.target.value)}
-                        className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                       />
                     </div>
                     <div className="col-span-1">
-                      <input
+                      <TextInput
+                        size="sm"
                         type="number"
                         min="1"
                         max="100"
                         placeholder="Max Score"
                         value={newMaxScore}
                         onChange={(e) => setNewMaxScore(parseInt(e.target.value) || 5)}
-                        className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                       />
                     </div>
                   </div>
-                  <input
+                  <TextInput
+                    size="sm"
                     type="text"
                     placeholder="Description (optional)"
                     value={newDescription}
                     onChange={(e) => setNewDescription(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleAddCriterion()}
-                    className="w-full border border-border rounded-md p-2 text-sm text-foreground bg-card focus:outline-none focus:ring-2 focus:ring-os-accent/30"
                   />
                   <button
                     type="button"

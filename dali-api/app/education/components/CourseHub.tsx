@@ -1,5 +1,5 @@
 import { Link, Form, useSearchParams } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatDateTime, formatSessionWhen } from "~/lib/display";
@@ -14,7 +14,26 @@ import { isSessionPast, isSessionUpcoming } from "~/education/lib/session-time";
 import { DocEditor } from "~/components/doc";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { Avatar } from "~/components/ui/Avatar";
-import { Check, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
+import { Segmented } from "~/components/ui/Segmented";
+import { Modal, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { toDatetimeLocal } from "~/education/components/OfferingFields";
+import { SessionCalendar, type CalendarSession } from "~/education/components/manage/SessionCalendar";
+import {
+  addDays,
+  formatDayLabel,
+  formatMonthLabel,
+  formatWeekLabel,
+  initialFocusDay,
+  monthOf,
+  shiftMonth,
+  splitLocal,
+  ymd,
+  type CalendarView,
+} from "~/education/components/manage/session-calendar";
+import { TextArea } from "~/components/ui/TextArea";
 
 // The enrolled course hub, shared by the member surface and the portal
 // mirror. `basePath` decides where page/assignment links land
@@ -22,6 +41,15 @@ import { Check, ChevronRight, FileText, Paperclip, Users } from "lucide-react";
 // the surrounding route's action.
 
 export type HubData = {
+  journey: {
+    id: string;
+    href: string;
+    title: string;
+    done: number;
+    total: number;
+    started: boolean;
+    modules?: { id: string; title: string; href: string; done: boolean }[];
+  } | null;
   offering: { id: string; title: string; descriptionHtml: string };
   instructors: { id: string; name: string; photoUrl: string | null }[];
   classmates: { id: string; name: string; photoUrl: string | null; isMe: boolean }[];
@@ -37,6 +65,7 @@ export type HubData = {
     recordingUrl: string | null;
     checkInOpen: boolean;
     myAttendance: "Present" | "Absent" | "Excused" | null;
+    journeyModuleIds?: string[];
   }[];
   materials: {
     id: string;
@@ -159,6 +188,7 @@ export function CourseHub({
           assignments={data.assignments}
           sharedDocs={data.workspaceDocs}
           files={data.files}
+          journeyModules={basePath.startsWith("/portal") ? [] : (data.journey?.modules ?? [])}
           basePath={basePath}
           tz={tz}
           isManager={data.isManager}
@@ -171,6 +201,22 @@ export function CourseHub({
 
       {tab === "overview" && (
         <div className="flex flex-col gap-5">
+          {data.journey && !basePath.startsWith("/portal") && (
+            <section className="flex flex-wrap items-center justify-between gap-4 rounded-os-card bg-os-card px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-widest text-os-grey">Course journey</p>
+                <p className="mt-1 truncate font-heading text-[17px] font-semibold text-foreground">{data.journey.title}</p>
+                {data.journey.total > 0 && (
+                  <p className="mt-1 text-xs text-os-grey">
+                    {data.journey.done} of {data.journey.total} modules complete
+                  </p>
+                )}
+              </div>
+              <Link to={data.journey.href} className={cn(buttonClasses("primary", "sm"), "shrink-0")}>
+                {data.journey.started ? "Continue journey" : "Start journey"}
+              </Link>
+            </section>
+          )}
           {data.myCertificateId && (
             <section className="flex items-center justify-between gap-4 rounded-os-card bg-os-accent/10 px-5 py-4">
               <p className="text-sm text-foreground">
@@ -304,7 +350,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-os-item bg-os-accent/10 text-os-accent">
         <Icon className="h-4 w-4" aria-hidden />
       </span>
-      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-os-accent">
+      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground group-hover:text-[color:var(--area,var(--color-os-accent))]">
         {r.title}
       </span>
       {r.kind === "shared" && (
@@ -313,7 +359,7 @@ function ResourceCard({ r, basePath }: { r: TimelineResource; basePath: string }
         </span>
       )}
       <ChevronRight
-        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-os-accent"
+        className="h-4 w-4 shrink-0 text-os-grey/60 group-hover:text-[color:var(--area,var(--color-os-accent))]"
         aria-hidden
       />
     </>
@@ -394,12 +440,11 @@ function DiscussionBoard({
     <div className="flex flex-col gap-4">
       <Form method="post" className="os-form rounded-os-card bg-os-card p-5">
         <input type="hidden" name="intent" value="post-discussion" />
-        <textarea
+        <TextArea
           name="body"
           required
           rows={3}
           placeholder="Ask a question or share something with the class…"
-          className="w-full"
         />
         <div className="mt-2">
           <Button type="submit" size="sm">
@@ -501,13 +546,12 @@ function ReplyForm({ parentId }: { parentId: string }) {
     <Form method="post" className="flex flex-col gap-2">
       <input type="hidden" name="intent" value="post-discussion" />
       <input type="hidden" name="parentId" value={parentId} />
-      <textarea
+      <TextArea
         name="body"
         required
         rows={2}
         autoFocus
         placeholder="Write a reply…"
-        className="w-full"
       />
       <div className="flex gap-2">
         <Button type="submit" size="sm" variant="secondary">
@@ -581,6 +625,7 @@ function SessionTimeline({
   assignments,
   sharedDocs,
   files,
+  journeyModules,
   basePath,
   tz,
   isManager,
@@ -591,11 +636,38 @@ function SessionTimeline({
   /** Co-edited docs + uploaded files placed on the timeline. */
   sharedDocs: HubData["workspaceDocs"];
   files: HubData["files"];
+  journeyModules: NonNullable<NonNullable<HubData["journey"]>["modules"]>;
   basePath: string;
   tz: string;
   isManager: boolean;
 }) {
   const now = new Date();
+  const today = toDatetimeLocal(now).slice(0, 10);
+  const calendarSessions = useMemo<CalendarSession[]>(
+    () =>
+      sessions.map((s) => {
+        const start = splitLocal(toDatetimeLocal(s.datetime));
+        const end = s.endsAt ? splitLocal(toDatetimeLocal(s.endsAt)) : null;
+        return {
+          id: s.id,
+          day: start.day,
+          start: start.time,
+          end: end && end.day === start.day ? end.time : null,
+          label: s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`,
+          location: s.location,
+        };
+      }),
+    [sessions],
+  );
+  const [view, setView] = useState<CalendarView>("list");
+  const [focusDay, setFocusDay] = useState(() => initialFocusDay(calendarSessions, today));
+  const [openId, setOpenId] = useState<string | null>(null);
+  const titleId = useId();
+  const step = (dir: 1 | -1) => {
+    if (view === "week") return setFocusDay(addDays(focusDay, 7 * dir));
+    const next = shiftMonth(monthOf(focusDay), dir);
+    setFocusDay(ymd(next.year, next.month, 1));
+  };
   // Flatten the 2-level materials tree; folders themselves aren't openable.
   const flatMaterials = materials.flatMap((m) => [
     { id: m.id, title: m.title, sessionId: m.sessionId, isFolder: m.isFolder },
@@ -629,6 +701,82 @@ function SessionTimeline({
       .filter((s) => isSessionUpcoming(s, now))
       .sort((a, b) => +new Date(a.datetime) - +new Date(b.datetime))[0]?.id ?? null;
   const nextSession = sessions.find((s) => s.id === nextId) ?? null;
+
+  const sessionCard = (s: HubData["sessions"][number]) => {
+    const past = isSessionPast(s, now);
+    const isNext = s.id === nextId;
+    const res = resourcesForSession(s.id);
+    const asgs = assignmentsForSession(s.sequence);
+    const linked = new Set(s.journeyModuleIds ?? []);
+    const mods = journeyModules.filter((m) => linked.has(m.id));
+    return (
+      <div className="flex items-start gap-3">
+        <SessionDot present={s.myAttendance === "Present"} past={past} isNext={isNext} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-foreground">
+              {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
+            </p>
+            {s.myAttendance ? (
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                  ATTENDANCE_STYLE[s.myAttendance],
+                )}
+              >
+                {s.myAttendance}
+              </span>
+            ) : !isManager && s.checkInOpen ? (
+              <SessionCheckInButton sessionId={s.id} initialPresent={false} />
+            ) : null}
+          </div>
+          <p className="text-xs text-os-grey">
+            {formatSessionWhen(s.datetime, s.endsAt, tz)}
+            {s.location ? ` · ${s.location}` : ""}
+          </p>
+          {s.notes && (
+            <p className="mt-1 text-xs text-os-grey/90 whitespace-pre-line">
+              {s.notes}
+            </p>
+          )}
+          {(res.length > 0 || s.recordingUrl) && (
+            <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
+              {res.map((r) => (
+                <ResourceChip key={`${r.kind}-${r.id}`} r={r} basePath={basePath} />
+              ))}
+              {s.recordingUrl && (
+                <a
+                  href={s.recordingUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-os-accent hover:underline"
+                >
+                  ▶ Recording
+                </a>
+              )}
+            </div>
+          )}
+          {mods.length > 0 && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+              {mods.map((m) => (
+                <span key={m.id} className="inline-flex items-center gap-2">
+                  {m.done && <Check className="h-3 w-3 text-os-green" aria-label="Finished" />}
+                  <span className="text-foreground">{m.title}</span>
+                  <Link to={m.href} className={buttonClasses("secondary", "sm")}>
+                    {m.done ? "Review module" : "Start module"}
+                  </Link>
+                </span>
+              ))}
+            </div>
+          )}
+          {asgs.map((a) => (
+            <AssignmentRow key={a.id} a={a} basePath={basePath} tz={tz} />
+          ))}
+        </div>
+      </div>
+    );
+  };
+  const openSession = sessions.find((s) => s.id === openId) ?? null;
 
   if (sessions.length === 0 && allResources.length === 0 && assignments.length === 0) {
     return <p className="text-sm text-os-grey italic">Nothing scheduled yet.</p>;
@@ -664,75 +812,63 @@ function SessionTimeline({
         </div>
       )}
 
-      <ol className="flex flex-col gap-2">
-        {sessions.map((s) => {
-          const past = isSessionPast(s, now);
-          const isNext = s.id === nextId;
-          const res = resourcesForSession(s.id);
-          const asgs = assignmentsForSession(s.sequence);
-          return (
+      {sessions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3">
+          {view !== "list" && (
+            <div className="flex items-center gap-1">
+              <IconButton label={view === "week" ? "Previous week" : "Previous month"} icon={ChevronLeft} onClick={() => step(-1)} />
+              <IconButton label={view === "week" ? "Next week" : "Next month"} icon={ChevronRight} onClick={() => step(1)} />
+              <Button variant="ghost" size="sm" onClick={() => setFocusDay(today)}>
+                Today
+              </Button>
+              <h3 className="ml-2 font-heading text-[17px] font-semibold text-foreground">
+                {view === "month" ? formatMonthLabel(monthOf(focusDay)) : formatWeekLabel(focusDay)}
+              </h3>
+            </div>
+          )}
+          <div className="ml-auto">
+            <Segmented<CalendarView>
+              value={view}
+              onChange={setView}
+              ariaLabel="Session view"
+              options={[
+                { value: "list", label: "List" },
+                { value: "month", label: "Month" },
+                { value: "week", label: "Week" },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+
+      {view === "list" ? (
+        <ol className="flex flex-col gap-2">
+          {sessions.map((s) => (
             <li
               key={s.id}
-              className={cn(
-                "rounded-os-card bg-os-card p-5",
-                isNext ? "ring-2 ring-os-accent/40" : "",
-              )}
+              className={cn("rounded-os-card bg-os-card p-5", s.id === nextId ? "ring-2 ring-os-accent/40" : "")}
             >
-              <div className="flex items-start gap-3">
-                <SessionDot present={s.myAttendance === "Present"} past={past} isNext={isNext} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">
-                      {s.title ? `${s.sequence}. ${s.title}` : `Session ${s.sequence}`}
-                    </p>
-                    {s.myAttendance ? (
-                      <span
-                        className={cn(
-                          "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                          ATTENDANCE_STYLE[s.myAttendance],
-                        )}
-                      >
-                        {s.myAttendance}
-                      </span>
-                    ) : !isManager && s.checkInOpen ? (
-                      <SessionCheckInButton sessionId={s.id} initialPresent={false} />
-                    ) : null}
-                  </div>
-                  <p className="text-xs text-os-grey">
-                    {formatSessionWhen(s.datetime, s.endsAt, tz)}
-                    {s.location ? ` · ${s.location}` : ""}
-                  </p>
-                  {s.notes && (
-                    <p className="mt-1 text-xs text-os-grey/90 whitespace-pre-line">
-                      {s.notes}
-                    </p>
-                  )}
-                  {(res.length > 0 || s.recordingUrl) && (
-                    <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs">
-                      {res.map((r) => (
-                        <ResourceChip key={`${r.kind}-${r.id}`} r={r} basePath={basePath} />
-                      ))}
-                      {s.recordingUrl && (
-                        <a
-                          href={s.recordingUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-os-accent hover:underline"
-                        >
-                          ▶ Recording
-                        </a>
-                      )}
-                    </div>
-                  )}
-                  {asgs.map((a) => (
-                    <AssignmentRow key={a.id} a={a} basePath={basePath} tz={tz} />
-                  ))}
-                </div>
-              </div>
+              {sessionCard(s)}
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ol>
+      ) : (
+        <div className="pb-6">
+          <SessionCalendar view={view} focusDay={focusDay} today={today} sessions={calendarSessions} onOpen={setOpenId} />
+        </div>
+      )}
+
+      {openSession && (
+        <Modal open onClose={() => setOpenId(null)} labelledBy={titleId} containerClassName={modalCardClass("max-w-xl")}>
+          <ModalHeader
+            titleId={titleId}
+            title={calendarSessions.find((c) => c.id === openSession.id)?.label ?? "Session"}
+            subtitle={formatDayLabel(splitLocal(toDatetimeLocal(openSession.datetime)).day)}
+            onClose={() => setOpenId(null)}
+          />
+          {sessionCard(openSession)}
+        </Modal>
+      )}
 
       {(generalResources.length > 0 || generalAssignments.length > 0) && (
         <section className="rounded-os-card bg-os-card p-5">
@@ -798,7 +934,7 @@ function AssignmentRow({
       <span className="text-os-grey">Assignment:</span>
       <Link
         to={`${basePath}/assignments/${a.id}`}
-        className="font-medium text-foreground hover:text-os-accent"
+        className="font-medium text-foreground hover:text-[color:var(--area,var(--color-os-accent))]"
       >
         {a.title}
       </Link>

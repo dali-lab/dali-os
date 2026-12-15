@@ -1,7 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/core.staffing";
 import { coreHandle } from "~/core/coreNav";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { STAFFING_MEMBER_SELECT } from "~/lib/prisma-shapes";
 import { primaryEmail } from "~/lib/display";
@@ -18,7 +18,6 @@ import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
 import { StaffingBoard } from "~/projects/components/StaffingBoard";
 import { dedupeLiveAssignments, matchesDomainFilter } from "~/projects/lib/staffing-board";
-import { useOsChrome } from "~/components/os-chrome";
 import type {
   Assignment,
   BidField,
@@ -44,7 +43,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Staffing · DALI OS" }]
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   // Newest-first; the date fields let us resolve "current term" in-memory
   // instead of a second term query. Everything here is discarded unless the
@@ -152,7 +151,9 @@ export async function loader({ request }: Route.LoaderArgs) {
       // githubTeamSlug pre-fills the Finalize modal's editable GitHub field.
       select: PROJECT_COLUMN_SELECT,
     }),
-    cachedDomains().then((rows) => rows.map(({ id, displayName }) => ({ id, displayName }))),
+    cachedDomains().then((rows) =>
+      rows.filter((d) => !d.isSystem).map(({ id, displayName }) => ({ id, displayName })),
+    ),
     // Read only to union in projects being staffed this term that have no
     // ProjectTerm row (see stagedProjectIds) — the board shows what is assigned,
     // not what was asked for.
@@ -390,13 +391,12 @@ export async function loader({ request }: Route.LoaderArgs) {
 
 export default function StaffingPage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle } = useOsChrome();
 
   if (!data.cycle) {
     return (
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className={pageTitle}>Staffing</h1>
+          <h1 className="sr-only">Staffing</h1>
           <p className="text-sm text-muted-foreground mt-1">
             No terms in the database yet — run the v0-reference seed first.
           </p>
@@ -407,8 +407,8 @@ export default function StaffingPage() {
 
   const page = (
     <div className="flex flex-col gap-4">
-      <header className="flex items-start justify-between gap-3">
-        <h1 className={pageTitle}>Staffing</h1>
+      <header className="flex items-start justify-end gap-3">
+        <h1 className="sr-only">Staffing</h1>
         <PresenceBar />
       </header>
 

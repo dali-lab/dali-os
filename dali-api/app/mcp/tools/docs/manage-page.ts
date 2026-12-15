@@ -1,43 +1,33 @@
 import { prisma } from "~/lib/db.server";
-import { isCore, isLabMember, isProjectMember } from "~/lib/roles";
+import { updatePage } from "~/drive/lib/page-update.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
+import { isLabMember } from "~/lib/roles";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { canEditProject } from "~/mcp/tools/access";
 import { requireForAction } from "~/mcp/registry";
 import { duplicatePage } from "~/drive/lib/page-copy.server";
 import { setFavorite } from "~/lib/user-pages.server";
-import { canManageSharing } from "~/lib/page-share-access.server";
-import { logAuditEvent } from "~/lib/audit";
-import { pageDepth, MAX_PAGE_DEPTH, isAncestorOf } from "~/lib/pages.server";
-import { isRoot, ROOT_MOVE_ERROR } from "~/drive/lib/drive-roots";
-import { clearTypeIfLeavingRoot } from "~/drive/lib/drive-receivers.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
+import { targetFromBody } from "~/drive/lib/drive-move-target";
 import { runUpdatePage } from "~/mcp/tools/update-page";
-import { runSetPageVisibility } from "~/mcp/tools/projects-extra/set-page-visibility";
 import type { McpCtx, McpTool } from "~/mcp/registry";
-import type { Prisma } from "~/generated/prisma/client";
 
 export const MANAGE_PAGE_TOOL_DEF = {
   name: "manage_page",
   description:
-    "Manage a page: update (rename, set icon, archive or restore a project page), set_visibility (share a project page with the partner portal, or make it the public write-up), pin/unpin, move/reorder, duplicate, favorite/unfavorite, toggle template status, or update typography display settings. Permissions mirror the web (update and set_visibility require Core or being staffed on the project; pin requires project-edit or lab-member; move requires manage access; duplicate/set_template requires edit access; favorite requires view access; typography requires edit access on a FreeForm page).",
+    "Manage a page: update (rename or set the icon of any doc, note, notebook or folder you can edit), pin (pin or unpin a project or lab page), move/reorder, duplicate, favorite/unfavorite, set_template (toggle template status) or typography (display settings). Rename and icon follow the page's own edit access; pin needs project edit access or lab membership; move needs manage access; duplicate and set_template need edit access; favorite needs view access; typography needs edit access on a FreeForm page. Trash and restore with manage_drive_trash; share and set partner or public visibility with share_page.",
   inputSchema: {
     type: "object" as const,
     properties: {
       action: {
         type: "string",
-        enum: ["update", "set_visibility", "pin", "move", "duplicate", "favorite", "set_template", "typography"],
+        enum: ["update", "pin", "move", "duplicate", "favorite", "set_template", "typography"],
       },
       pageId: { type: "string", minLength: 1, description: "Required for all actions." },
       // update
       title: { type: "string", minLength: 1, maxLength: 200, description: "For 'update': new title." },
       iconEmoji: { type: "string", maxLength: 8, description: "For 'update': empty string clears the icon." },
-      archived: { type: "boolean", description: "For 'update': true archives (soft-deletes) the page, false restores it." },
-      // set_visibility
-      audience: {
-        type: "string",
-        enum: ["partner", "public"],
-        description: "For 'set_visibility': 'partner' shares the page with the partner portal; 'public' makes it the public write-up.",
-      },
-      visible: { type: "boolean", description: "For 'set_visibility': true to show, false to hide." },
       // pin
       pinned: { type: "boolean", description: "For 'pin': true to pin, false to unpin." },
       // move
@@ -48,8 +38,8 @@ export const MANAGE_PAGE_TOOL_DEF = {
       beforeId: { type: "string", description: "For 'move': place before this sibling's id." },
       workspaceType: {
         type: "string",
-        enum: ["Lab", "Project"],
-        description: "For 'move' cross-workspace: destination workspace type.",
+        enum: ["Lab", "Core", "Project"],
+        description: "For 'move' cross-workspace: destination workspace type. Core is for Core members only.",
       },
       workspaceId: {
         type: "string",
@@ -84,7 +74,6 @@ export class ManagePageError extends Error {
 
 const ACTION_REQUIRED: Record<string, string[]> = {
   update: [],
-  set_visibility: ["audience", "visible"],
   pin: ["pinned"],
   move: [],
   duplicate: [],
@@ -94,17 +83,14 @@ const ACTION_REQUIRED: Record<string, string[]> = {
 };
 
 type ManagePageInput = {
-  action: "update" | "set_visibility" | "pin" | "move" | "duplicate" | "favorite" | "set_template" | "typography";
+  action: "update" | "pin" | "move" | "duplicate" | "favorite" | "set_template" | "typography";
   pageId: string;
   title?: string;
   iconEmoji?: string;
-  archived?: boolean;
-  audience?: "partner" | "public";
-  visible?: boolean;
   pinned?: boolean;
   parentPageId?: string | null;
   beforeId?: string;
-  workspaceType?: "Lab" | "Project";
+  workspaceType?: "Lab" | "Core" | "Project";
   workspaceId?: string;
   favorited?: boolean;
   isTemplate?: boolean;
@@ -118,12 +104,8 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
   requireForAction(input.action, input as Record<string, unknown>, ACTION_REQUIRED);
 
   if (input.action === "update") {
-    const { pageId, title, iconEmoji, archived } = input;
-    return runUpdatePage(callerId, { pageId, title, iconEmoji, archived });
-  }
-
-  if (input.action === "set_visibility") {
-    return runSetPageVisibility(callerId, { action: input.audience!, pageId: input.pageId, visible: input.visible! });
+    const { pageId, title, iconEmoji } = input;
+    return runUpdatePage(callerId, { pageId, title, iconEmoji });
   }
 
   if (input.action === "duplicate") {
@@ -158,7 +140,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       archivedAt: page.archivedAt,
     });
     if (!access.canEdit) throw new ManagePageError("Permission denied", 403);
-    await prisma.page.update({ where: { id: input.pageId }, data: { isTemplate: input.isTemplate! } });
+    await updatePage({ pageId: input.pageId, data: { isTemplate: input.isTemplate! }, actorId: callerId });
     return { ok: true };
   }
 
@@ -178,8 +160,8 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
       archivedAt: page.archivedAt,
     });
     if (!access.canEdit) throw new ManagePageError("Permission denied", 403);
-    await prisma.page.update({
-      where: { id: input.pageId },
+    await updatePage({
+      pageId: input.pageId,
       data: {
         typography: {
           font: input.font!,
@@ -188,6 +170,7 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
           nestingGuides: input.nestingGuides ?? false,
         },
       },
+      actorId: callerId,
     });
     return { ok: true };
   }
@@ -199,184 +182,46 @@ export async function runManagePage(callerId: string, input: ManagePageInput) {
     });
     if (
       !page ||
-      (page.workspaceType !== "Project" && page.workspaceType !== "Lab") ||
+      (page.workspaceType !== "Project" && page.workspaceType !== "Lab" && page.workspaceType !== "Core") ||
       (page.workspaceType === "Project" && !page.workspaceId) ||
       page.archivedAt !== null
     ) {
       throw new ManagePageError("Document not found", 404);
     }
-    if (page.workspaceType === "Lab") {
+    if (page.workspaceType === "Lab" || page.workspaceType === "Core") {
       if (!(await isLabMember(callerId))) throw new ManagePageError("Forbidden", 403);
     } else {
       if (!(await canEditProject(callerId, page.workspaceId!))) throw new ManagePageError("Forbidden", 403);
     }
-    await prisma.page.update({
-      where: { id: input.pageId },
-      data: { pinnedAt: input.pinned ? new Date() : null },
+    if (await lockedOutByLimitedFolder(callerId, page.id)) throw new ManagePageError("Forbidden", 403);
+    await setPagePinned({
+      pageId: input.pageId,
+      pinned: !!input.pinned,
+      actorId: callerId,
+      workspaceType: page.workspaceType,
+      workspaceId: page.workspaceId,
     });
-    await logAuditEvent({
-      action: "page.pin",
-      userId: callerId,
-      targetId: input.pageId,
-      metadata: { workspaceType: page.workspaceType, projectId: page.workspaceId, pinned: input.pinned },
-    }).catch((err) => console.error("manage_page pin audit failed", err));
     return { ok: true };
   }
 
-  // move
-  const page = await prisma.page.findUnique({
-    where: { id: input.pageId },
-    select: {
-      id: true,
-      workspaceType: true,
-      workspaceId: true,
-      kind: true,
-      archivedAt: true,
-      createdById: true,
-      folderType: true,
-      partnerVisible: true,
-      publicVisible: true,
-      projectAsOverview: { select: { id: true } },
-      projectAsPRD: { select: { id: true } },
-    },
+  const target = targetFromBody({
+    parentPageId: input.parentPageId ?? null,
+    beforeId: input.beforeId ?? null,
+    ...(input.workspaceType
+      ? { workspaceType: input.workspaceType, workspaceId: input.workspaceType === "Lab" || input.workspaceType === "Core" ? null : (input.workspaceId ?? null) }
+      : {}),
   });
-  if (
-    !page ||
-    (page.workspaceType !== "Lab" && page.workspaceType !== "Project") ||
-    page.archivedAt !== null
-  ) {
-    throw new ManagePageError("Document not found", 404);
+  if (target instanceof Response) {
+    const body = (await target.json().catch(() => ({}))) as { error?: string };
+    throw new ManagePageError(body.error ?? "Couldn't move this document", target.status);
   }
-  if (isRoot(page)) throw new ManagePageError(ROOT_MOVE_ERROR, 400);
-
-  let dest: { type: "Lab" | "Project"; id: string | null };
-  if (!input.workspaceType) {
-    dest = { type: page.workspaceType as "Lab" | "Project", id: page.workspaceId };
-  } else if (input.workspaceType === "Lab") {
-    dest = { type: "Lab", id: null };
-  } else {
-    if (!input.workspaceId) throw new ManagePageError("Project destination needs a workspaceId", 400);
-    dest = { type: "Project", id: input.workspaceId };
+  const result = await moveItem({ item: { type: "page", id: input.pageId }, userId: callerId, via: "mcp", target });
+  if (result.ok) return { ok: true, clearedReceivers: result.clearedReceivers };
+  if ("response" in result) {
+    const body = (await result.response.json().catch(() => ({}))) as { error?: string };
+    throw new ManagePageError(body.error ?? "Couldn't move this document", result.response.status);
   }
-  const sameWorkspace = dest.type === page.workspaceType && dest.id === page.workspaceId;
-
-  const canManageSource = await canManageSharing(
-    { id: page.id, workspaceType: page.workspaceType, workspaceId: page.workspaceId, createdById: page.createdById },
-    callerId,
-  );
-  if (!canManageSource) throw new ManagePageError("You can't move this document", 403);
-
-  if (!sameWorkspace) {
-    const canDest =
-      dest.type === "Lab"
-        ? await isLabMember(callerId)
-        : (await isCore(callerId)) || (await isProjectMember(callerId, dest.id!));
-    if (!canDest) throw new ManagePageError("You can't move documents into that destination", 403);
-  }
-
-  if (input.parentPageId === input.pageId) throw new ManagePageError("A document can't be moved into itself", 400);
-  if (page.kind === "Folder" && input.parentPageId) {
-    throw new ManagePageError("Folders can't be nested inside another folder", 400);
-  }
-
-  if (!sameWorkspace) {
-    if (page.projectAsOverview || page.projectAsPRD) {
-      throw new ManagePageError("The Overview and PRD docs can't be moved out of their project", 400);
-    }
-  }
-
-  const parentPageId: string | null = input.parentPageId ?? null;
-  if (parentPageId) {
-    const parent = await prisma.page.findUnique({
-      where: { id: parentPageId },
-      select: { workspaceType: true, workspaceId: true, parentPageId: true, kind: true, archivedAt: true },
-    });
-    if (
-      !parent ||
-      parent.archivedAt !== null ||
-      parent.workspaceType !== dest.type ||
-      parent.workspaceId !== dest.id
-    ) {
-      throw new ManagePageError("Folder not found", 404);
-    }
-    if (parent.kind !== "Folder") {
-      throw new ManagePageError("Documents can only nest inside a folder", 400);
-    }
-    const depth = await pageDepth(parentPageId);
-    if (depth < 0 || depth >= MAX_PAGE_DEPTH) {
-      throw new ManagePageError("Folder is too deeply nested", 400);
-    }
-    // Cycle guard: the destination can't be a descendant of the page being moved.
-    if (await isAncestorOf(input.pageId, parentPageId)) {
-      throw new ManagePageError("A document can't be moved into its own descendant", 400);
-    }
-  }
-
-  // When moving a Folder cross-workspace, carry its children along.
-  const childIds =
-    page.kind === "Folder" && !sameWorkspace
-      ? (
-          await prisma.page.findMany({
-            where: { parentPageId: input.pageId, archivedAt: null },
-            select: { id: true },
-          })
-        ).map((c) => c.id)
-      : [];
-
-  // Compute the new sibling order in the destination.
-  const siblings = await prisma.page.findMany({
-    where: { workspaceType: dest.type, workspaceId: dest.id, parentPageId, archivedAt: null },
-    orderBy: { position: "asc" },
-    select: { id: true },
-  });
-  const order = siblings.map((s) => s.id).filter((id) => id !== input.pageId);
-  const beforeIndex = input.beforeId ? order.indexOf(input.beforeId) : -1;
-  if (beforeIndex >= 0) order.splice(beforeIndex, 0, input.pageId);
-  else order.push(input.pageId);
-
-  const leavesProject = page.workspaceType === "Project" && dest.type !== "Project";
-  const destGeneralAccess: Prisma.PageUncheckedUpdateInput =
-    dest.type === "Lab"
-      ? { linkAccess: "LabMembers", linkPermission: "Edit" }
-      : { linkAccess: "Restricted", linkPermission: "View" };
-  const crossData: Prisma.PageUncheckedUpdateInput = sameWorkspace
-    ? {}
-    : {
-        workspaceType: dest.type,
-        workspaceId: dest.id,
-        pinnedAt: null,
-        ...(leavesProject ? { partnerVisible: false, publicVisible: false } : {}),
-        ...destGeneralAccess,
-      };
-  const childData: Prisma.PageUncheckedUpdateInput = {
-    workspaceType: dest.type,
-    workspaceId: dest.id,
-    ...(leavesProject ? { partnerVisible: false, publicVisible: false } : {}),
-    ...destGeneralAccess,
-  };
-
-  await prisma.$transaction([
-    prisma.page.update({ where: { id: input.pageId }, data: { parentPageId, ...crossData } }),
-    ...childIds.map((id) => prisma.page.update({ where: { id }, data: childData })),
-    ...order.map((id, index) => prisma.page.update({ where: { id }, data: { position: index } })),
-  ]);
-
-  const clearedReceivers = await clearTypeIfLeavingRoot(page.kind === "Folder" ? [input.pageId, ...childIds] : []);
-
-  if (!sameWorkspace) {
-    await logAuditEvent({
-      action: "page.move-workspace",
-      userId: callerId,
-      targetId: input.pageId,
-      metadata: {
-        from: { type: page.workspaceType, id: page.workspaceId },
-        to: { type: dest.type, id: dest.id },
-        kind: page.kind,
-        childCount: childIds.length,
-      },
-    }).catch((err) => console.error("manage_page move audit failed", err));
-  }
-  return { ok: true, clearedReceivers };
+  throw new ManagePageError(result.error, result.status);
 }
 
 export const MANAGE_PAGE: McpTool = {

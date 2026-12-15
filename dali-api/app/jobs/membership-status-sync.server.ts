@@ -2,10 +2,8 @@
 // per-request derivation. Three phases per run (see alumni_status_plan.md):
 //
 //   A. Term-rollover sweep — force-refresh Dartmouth signals for active members
-//      whose cache predates the current term, then recompute. Rollover is
-//      detected from the data (synced-at < term.startDate), so no extra state
-//      is stored: at a new term everyone qualifies; once swept they drop out
-//      until the next term. Logins that refreshed this term are skipped.
+//      whose cache predates the latest term to have started, then recompute,
+//      oldest cache first so the per-run cap works through everyone.
 //   B. Ambiguous re-sync — the small set that looks still-enrolled but whose
 //      class has graduated (Active + Student + ¬Alum + classYear lapsed).
 //      Re-pulled every run until "Alum" posts: a grace-period grad flips to
@@ -23,16 +21,19 @@
 //      crossings) with no API cost. Also backfills status on first run.
 //
 // Idempotent + bounded: writes only when a status changes, the API phases are
-// capped per run, per-user sync failures are swallowed, and force-sync of an
-// already-fresh row is harmless.
+// capped per run, and force-sync of an already-fresh row is harmless.
 
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
-import { currentTerm } from "~/lib/roles";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
+import { readRecentFailures, writeRecentFailures } from "~/lib/job-failure-memory.server";
+import { getAppEnv } from "~/lib/app-env";
+import { currentTermPhase } from "~/lib/roles";
 import {
   resolveMembershipStatus,
   commencementDate,
   syncAndRecomputeMembershipStatus,
+  writeMembershipStatus,
 } from "~/lib/membership-status.server";
 
 // The classYear whose Commencement has passed as of `now` — a member at or
@@ -44,29 +45,30 @@ function graduatedCohortCutoff(now: Date): number {
   return postCommencement ? y : y - 1;
 }
 
-export async function runMembershipStatusSync({
-  now,
-  settings,
-}: JobContext): Promise<JobResult> {
-  const maxApiPerRun = settings.maxApiPerRun ?? 200;
+export const MEMBERSHIP_STATUS_SYNC_JOB = "membership-status-sync";
+export const REFRESH_RETRY_DAYS = 3;
 
-  let synced = 0;
-
-  // ── Phases A + B: API refresh for members that need it ──────────────────
-  // refreshDartmouthSignals swallows its own errors, so a transient API outage
-  // (or a missing key) degrades to Phase C's recompute per user rather than
-  // failing the run.
-  const term = await currentTerm();
+async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<{ refreshed: number; held: number }> {
+  const recent = await readRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, now, REFRESH_RETRY_DAYS);
+  const held = Object.keys(recent);
+  const phase = await currentTermPhase();
+  const termStart =
+    phase.state === "in-term"
+      ? phase.term.startDate
+      : phase.state === "break"
+        ? phase.previous?.startDate
+        : undefined;
   const cutoff = graduatedCohortCutoff(now);
 
   const candidates = await prisma.user.findMany({
     where: {
       daliMember: { isNot: null },
       netId: { not: null },
+      ...(held.length > 0 ? { id: { notIn: held } } : {}),
       OR: [
         // A: never synced, or not synced since this term started.
         { dartmouthPeopleSyncedAt: null },
-        ...(term ? [{ dartmouthPeopleSyncedAt: { lt: term.startDate } }] : []),
+        ...(termStart ? [{ dartmouthPeopleSyncedAt: { lt: termStart } }] : []),
         // B: ambiguous — looks still-enrolled but class has graduated.
         {
           membershipStatus: "Active" as const,
@@ -85,13 +87,36 @@ export async function runMembershipStatusSync({
       ],
     },
     select: { id: true },
+    orderBy: { dartmouthPeopleSyncedAt: { sort: "asc", nulls: "first" } },
     take: maxApiPerRun,
   });
 
+  let refreshed = 0;
+  const stamp = now.toISOString();
+  let failedNow = 0;
   for (const u of candidates) {
-    await syncAndRecomputeMembershipStatus(u.id, { force: true });
-    synced++;
+    try {
+      if (await syncAndRecomputeMembershipStatus(u.id, { force: true, swallow: false })) refreshed++;
+    } catch (err) {
+      failures.record(`user ${u.id}`, err);
+      recent[u.id] = stamp;
+      failedNow++;
+    }
   }
+  if (failedNow > 0) await writeRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, recent, maxApiPerRun * 5);
+  return { refreshed, held: held.length };
+}
+
+export async function runMembershipStatusSync({
+  now,
+  settings,
+}: JobContext): Promise<JobResult> {
+  const failures = jobFailures(MEMBERSHIP_STATUS_SYNC_JOB);
+  const apiConfigured = Boolean(process.env.DARTMOUTH_API_KEY);
+  if (!apiConfigured && getAppEnv() === "prod") throw new Error("DARTMOUTH_API_KEY is not set");
+  const { refreshed, held } = apiConfigured
+    ? await refreshCandidates(now, settings.maxApiPerRun ?? 200, failures)
+    : { refreshed: 0, held: 0 };
 
   // ── Phase C: DB-only recompute of every member (catches time crossings,
   // reconciles, and backfills on first run) ───────────────────────────────
@@ -115,20 +140,24 @@ export async function runMembershipStatusSync({
   for (const m of members) {
     const status = resolveMembershipStatus(m, now);
     if (status !== m.membershipStatus || m.membershipStatusComputedAt == null) {
-      await prisma.user.update({
-        where: { id: m.id },
-        data: { membershipStatus: status, membershipStatusComputedAt: now },
-      });
-      recomputed++;
+      try {
+        await writeMembershipStatus({ userId: m.id, from: m.membershipStatus, to: status, at: now });
+        recomputed++;
+      } catch (err) {
+        failures.record(`status write ${m.id}`, err);
+      }
     }
   }
 
   const parts: string[] = [];
-  if (synced > 0) parts.push(`${synced} refreshed`);
+  if (!apiConfigured) parts.push("Dartmouth API key not set, recompute only");
+  if (refreshed > 0) parts.push(`${refreshed} refreshed`);
+  if (held > 0) parts.push(`${held} skipped after a recent failure`);
   if (recomputed > 0) parts.push(`${recomputed} status change(s)`);
 
   return {
-    items: recomputed,
+    items: refreshed + recomputed,
+    ...failures.result(),
     note: parts.length > 0 ? parts.join("; ") : undefined,
   };
 }

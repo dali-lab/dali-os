@@ -15,18 +15,19 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("../../lib/staffing-roster.server", () => ({
+  addStaffingBoardMember: vi.fn(),
+  removeStaffingBoardMember: vi.fn(),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 
 import { loader, action } from "../api.staffing.board-member";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../../lib/staffing-events.server";
+import { addStaffingBoardMember, removeStaffingBoardMember } from "../../lib/staffing-roster.server";
 
 const ACTOR = "lead-1";
 
@@ -57,7 +58,7 @@ describe("auth", () => {
     vi.mocked(canManageStaffing).mockResolvedValue(false);
     expect((await search("cycleId=c1&q=ada")).status).toBe(403);
     expect((await mutate("POST", { cycleId: "c1", userId: "u" })).status).toBe(403);
-    expect(prismaMock.staffingBoardMember.upsert).not.toHaveBeenCalled();
+    expect(addStaffingBoardMember).not.toHaveBeenCalled();
   });
 
   it("passes through an unauthenticated response", async () => {
@@ -136,39 +137,30 @@ describe("POST / DELETE", () => {
       where: { id: "u-x", daliMember: { isNot: null } },
       select: { id: true },
     });
-    expect(prismaMock.staffingBoardMember.upsert).not.toHaveBeenCalled();
+    expect(addStaffingBoardMember).not.toHaveBeenCalled();
   });
 
-  it("adds idempotently, records who added, audits and publishes", async () => {
+  it("adds through the roster owner as the caller", async () => {
     prismaMock.user.findFirst.mockResolvedValue({ id: "u-ada" });
     const res = await mutate("POST", { cycleId: "c1", userId: "u-ada" });
     expect(await res.json()).toEqual({ ok: true });
-    expect(prismaMock.staffingBoardMember.upsert).toHaveBeenCalledWith({
-      where: { userId_staffingCycleId: { userId: "u-ada", staffingCycleId: "c1" } },
-      update: {},
-      create: { userId: "u-ada", staffingCycleId: "c1", addedById: ACTOR },
+    expect(addStaffingBoardMember).toHaveBeenCalledWith({
+      cycleId: "c1",
+      userId: "u-ada",
+      actorId: ACTOR,
+      request: expect.any(Request),
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "staffing.board-member.add",
-        userId: ACTOR,
-        targetId: "u-ada",
-        metadata: { cycleId: "c1" },
-      }),
-    );
-    expect(publishCycleChange).toHaveBeenCalledWith("c1");
   });
 
-  it("DELETE removes only the board-member row for that cycle and user", async () => {
+  it("DELETE removes through the roster owner without a member lookup", async () => {
     const res = await mutate("DELETE", { cycleId: "c1", userId: "u-ada" });
     expect(await res.json()).toEqual({ ok: true });
-    expect(prismaMock.staffingBoardMember.deleteMany).toHaveBeenCalledWith({
-      where: { staffingCycleId: "c1", userId: "u-ada" },
+    expect(removeStaffingBoardMember).toHaveBeenCalledWith({
+      cycleId: "c1",
+      userId: "u-ada",
+      actorId: ACTOR,
+      request: expect.any(Request),
     });
     expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.board-member.remove", targetId: "u-ada" }),
-    );
-    expect(publishCycleChange).toHaveBeenCalledWith("c1");
   });
 });

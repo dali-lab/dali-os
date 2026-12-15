@@ -11,6 +11,7 @@ import { ContactAvatar } from "../contact/ContactAvatar";
 import { DotPill } from "./OrgStatusPill";
 import { memberName } from "./org-tabs";
 import type { PartnerOrgLoaderData } from "../../routes/core.partners.orgs.$orgId";
+import { TextInput } from "~/components/ui/TextInput";
 
 type Props = Pick<PartnerOrgLoaderData, "org" | "pendingInvites" | "otherOrgs" | "allContacts" | "canEdit">;
 
@@ -96,11 +97,11 @@ export function ContactsTab({ org, pendingInvites, otherOrgs, allContacts, canEd
             <input type="hidden" name="intent" value="invite" />
             <label className={cn(os.fieldLabel, "min-w-[200px] flex-1")}>
               <span>Email</span>
-              <input name="email" type="email" required className="w-full" />
+              <TextInput name="email" type="email" required />
             </label>
             <label className={cn(os.fieldLabel, "min-w-[160px] flex-1")}>
               <span>Role (optional)</span>
-              <input name="displayRole" type="text" placeholder="e.g. CTO" className="w-full" />
+              <TextInput name="displayRole" type="text" placeholder="e.g. CTO" />
             </label>
             <Button type="submit" variant="primary">
               Send invite

@@ -13,6 +13,7 @@ import type { ExternalEventDTO, TimeEntryDTO } from "~/calendar/lib/types";
 import { EventDetailBody } from "~/calendar/components/WeekGrid";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
 import { useSubmitBackground } from "~/calendar/lib/background-submissions";
+import { TextArea } from "~/components/ui/TextArea";
 
 // Shown wherever time can be logged but the user holds no paid role. Every
 // entry must attribute to one, so there's nothing valid to submit.
@@ -145,13 +146,12 @@ function TimesheetEntryForm({
         <label htmlFor={`${idPrefix}-note`} className="block text-sm font-medium text-foreground mb-1">
           Note
         </label>
-        <textarea
+        <TextArea
           id={`${idPrefix}-note`}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={3}
           placeholder="What did you work on?"
-          className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground resize-y min-h-[4.5rem]"
         />
         {note.trim() === "" && (
           <p className="mt-1 text-xs text-destructive">Add a note describing the work.</p>
@@ -448,13 +448,12 @@ export function TimesheetEditPopover({
             <label htmlFor="ts-edit-note" className="block text-sm font-medium text-foreground mb-1">
               Note
             </label>
-            <textarea
+            <TextArea
               id="ts-edit-note"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               rows={3}
               placeholder="What did you work on?"
-              className="w-full px-3 py-2 text-sm border border-border rounded-md bg-background text-foreground resize-y min-h-[4.5rem]"
             />
             {note.trim() === "" && (
               <p className="mt-1 text-xs text-destructive">Add a note describing the work.</p>

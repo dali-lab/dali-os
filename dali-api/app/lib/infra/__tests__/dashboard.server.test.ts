@@ -1,8 +1,16 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+const { prismaMock } = vi.hoisted(() => ({
+  prismaMock: { project: { findMany: vi.fn() }, infraSnapshot: { findMany: vi.fn() } },
+}));
+vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("../vaultwarden.server", () => ({
+  vaultwardenConfigured: () => process.env.TEST_VW === "1",
+  vaultOrgUrl: () => "https://vault.example.edu/#/organizations/org",
+}));
 
-import { buildProjectFleet, buildUnlinkedFleet } from "../dashboard.server";
+import { buildProjectFleet, buildUnlinkedFleet, listKnownOrgs, unlinkedVaultGroups } from "../dashboard.server";
+import type { VaultInventory } from "../types";
 import type { InfraProjectInfo } from "../project-infra.server";
 import type { NeonInventory } from "../types";
 
@@ -13,9 +21,12 @@ const info = (over: Partial<InfraProjectInfo> = {}): InfraProjectInfo => ({
   flyAppNames: [],
   neonOrgId: "org-dali-1",
   neonProjectIds: ["np-a"],
+  vaultwardenGroupId: null,
+  flyWholeOrg: false,
   infraEnabled: true,
   hasFlyReadToken: false,
   hasFlyWriteToken: false,
+  hasFlyOrgToken: false,
   ...over,
 });
 
@@ -115,6 +126,25 @@ describe("buildProjectFleet Fly", () => {
     expect(fleet.flyOrgApps.map((a) => a.id)).toEqual(["dali-api-prod", "ultrasound", "dali-api-pr-9"]);
   });
 
+  it("shows every app in the org for a whole-org project, ignoring picked apps", () => {
+    const fleet = buildProjectFleet(
+      info({ flyOrgSlug: "dali-os", flyWholeOrg: true, flyAppNames: ["ultrasound"] }),
+      withFly,
+      [],
+    );
+    expect(fleet.fly?.apps.map((a) => a.name)).toEqual(["dali-api-prod", "ultrasound", "dali-api-pr-9"]);
+    expect(fleet.flyWholeOrg).toBe(true);
+  });
+
+  it("counts Fly usage from every app in a whole-org project", () => {
+    const flySample = (scopeId: string) => ({ ...neonSample("p1", scopeId, 5), provider: "fly", scopeType: "fly-app", metric: "machine_hours" });
+    const samples = [flySample("dali-api-pr-9"), flySample("elsewhere")];
+    const whole = buildProjectFleet(info({ flyOrgSlug: "dali-os", flyWholeOrg: true }), withFly, samples);
+    const picked = buildProjectFleet(info({ flyOrgSlug: "dali-os", flyAppNames: ["ultrasound"] }), withFly, samples);
+    expect(whole.usage.find((u) => u.metric === "machine_hours")?.points.map((p) => p.value)).toEqual([5]);
+    expect(picked.usage.find((u) => u.metric === "machine_hours")).toBeUndefined();
+  });
+
   it("marks a project with no Fly or Neon org as not configured", () => {
     expect(buildProjectFleet(info({ neonOrgId: null, flyOrgSlug: null }), new Map(), []).configured).toBe(false);
     expect(buildProjectFleet(info(), latest, []).configured).toBe(true);
@@ -138,6 +168,8 @@ describe("buildUnlinkedFleet", () => {
   const orgs = {
     fly: [{ orgId: "dali-os", resources: flyOrg.apps.map((a) => ({ id: a.name, name: a.name })) }],
     neon: [{ orgId: "org-dali-1", resources: org.projects.map((p) => ({ id: p.id, name: p.name })) }],
+    vaultGroups: null,
+    vaultCollections: [],
   };
 
   it("lists apps and databases no project has linked, one row per org", () => {
@@ -159,7 +191,94 @@ describe("buildUnlinkedFleet", () => {
     expect(buildUnlinkedFleet([all], snaps, orgs)).toEqual([]);
   });
 
+  it("treats every app in a whole-org project's org as linked", () => {
+    const whole = info({ ...dali, flyAppNames: [], flyWholeOrg: true, neonProjectIds: ["np-a", "np-b"] });
+    expect(buildUnlinkedFleet([whole], snaps, orgs)).toEqual([]);
+  });
+
   it("skips an org with no swept inventory", () => {
     expect(buildUnlinkedFleet([dali], new Map(), orgs)).toEqual([]);
+  });
+});
+
+const vaultInv: VaultInventory = {
+  orgId: "org",
+  members: [{ id: "m1", email: "ada@example.edu", name: "Ada", status: 2, type: 2, twoFactorEnabled: true }],
+  groups: [
+    { id: "g1", name: "Work Health", externalId: null, memberIds: ["m1"], collectionIds: [] },
+    { id: "g2", name: "Lonely", externalId: null, memberIds: [], collectionIds: [] },
+  ],
+  collections: [],
+};
+
+describe("buildProjectFleet Vaultwarden", () => {
+  it("compares the linked group with the project's roster", () => {
+    const fleet = buildProjectFleet(info({ vaultwardenGroupId: "g1" }), latest, [], {
+      vaultInventory: vaultInv,
+      roster: [
+        { userId: "u1", name: "Ada", email: "ada@example.edu" },
+        { userId: "u2", name: "Grace", email: "grace@example.edu" },
+      ],
+    });
+    expect(fleet.vault?.group.name).toBe("Work Health");
+    expect(fleet.vault?.members[0].staffed).toBe(true);
+    expect(fleet.vault?.missing.map((p) => p.name)).toEqual(["Grace"]);
+  });
+
+  it("has no vault without a linked group", () => {
+    expect(buildProjectFleet(info(), latest, [], { vaultInventory: vaultInv }).vault).toBeNull();
+  });
+
+  it("counts a linked group alone as configured", () => {
+    expect(buildProjectFleet(info({ neonOrgId: null, vaultwardenGroupId: "g1" }), new Map(), []).configured).toBe(true);
+  });
+
+  it("links the web vault's member page only when Vaultwarden is configured", () => {
+    delete process.env.TEST_VW;
+    expect(buildProjectFleet(info(), latest, []).vaultOrgUrl).toBeNull();
+    process.env.TEST_VW = "1";
+    expect(buildProjectFleet(info(), latest, []).vaultOrgUrl).toBe("https://vault.example.edu/#/organizations/org");
+    delete process.env.TEST_VW;
+  });
+});
+
+describe("unlinkedVaultGroups", () => {
+  it("lists groups no project links, with member counts", () => {
+    expect(unlinkedVaultGroups(vaultInv, [{ vaultwardenGroupId: "g1" }, { vaultwardenGroupId: null }])).toEqual([
+      { id: "g2", name: "Lonely", memberCount: 0 },
+    ]);
+  });
+
+  it("is empty before the first sweep", () => {
+    expect(unlinkedVaultGroups(null, [])).toEqual([]);
+  });
+});
+
+describe("listKnownOrgs vault groups", () => {
+  const row = (id: string, vaultwardenGroupId: string | null) => ({
+    id,
+    name: id,
+    flyOrgSlug: null,
+    flyAppNames: [],
+    neonOrgId: null,
+    neonProjectIds: [],
+    vaultwardenGroupId,
+    flyReadTokenEnc: null,
+    flyWriteTokenEnc: null,
+    infraEnabled: true,
+  });
+
+  it("marks which project links each group", async () => {
+    process.env.TEST_VW = "1";
+    prismaMock.project.findMany.mockResolvedValue([row("p2", "g1")]);
+    prismaMock.infraSnapshot.findMany.mockResolvedValue([
+      { projectId: "vaultwarden-org", provider: "vaultwarden", payload: vaultInv, fetchedAt: new Date() },
+    ]);
+    const orgs = await listKnownOrgs();
+    delete process.env.TEST_VW;
+    expect(orgs.vaultGroups).toEqual([
+      { id: "g1", name: "Work Health", linkedProjectId: "p2" },
+      { id: "g2", name: "Lonely", linkedProjectId: null },
+    ]);
   });
 });

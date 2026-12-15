@@ -8,8 +8,6 @@ vi.mock("~/lib/db.server", () => ({
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), isLabMentor: vi.fn() }));
 vi.mock("~/lib/user-pages.server", () => ({ listFavoritesAndRecents: vi.fn() }));
-vi.mock("~/lib/release-notes.server", () => ({ viewerHasUnseenReleaseNotes: vi.fn() }));
-vi.mock("~/lib/groups.server", () => ({ listVisibleGroupIdsForUser: vi.fn() }));
 vi.mock("~/signing/lib/state.server", () => ({ getAppGateOutstanding: vi.fn() }));
 vi.mock("~/forms/lib/gate.server", () => ({ getBoundFormGateOutstanding: vi.fn() }));
 vi.mock("~/hiring/lib/new-member-cohort.server", () => ({ isNewMemberCohort: vi.fn() }));
@@ -18,8 +16,6 @@ vi.mock("~/lib/realtime-bus.server", () => ({ publish: vi.fn(), subscribe: vi.fn
 import { prisma } from "~/lib/db.server";
 import { getUserRoles, isLabMentor } from "~/lib/roles";
 import { listFavoritesAndRecents } from "~/lib/user-pages.server";
-import { viewerHasUnseenReleaseNotes } from "~/lib/release-notes.server";
-import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { getAppGateOutstanding } from "~/signing/lib/state.server";
 import { getBoundFormGateOutstanding } from "~/forms/lib/gate.server";
 import { isNewMemberCohort } from "~/hiring/lib/new-member-cohort.server";
@@ -30,7 +26,6 @@ import {
   layoutFavorites,
   layoutFormGate,
   layoutHasLiveCycleRole,
-  layoutHasUnseenReleaseNotes,
   layoutIsAnyCycleReviewer,
   layoutIsLabMentor,
   layoutIsLiveInterviewer,
@@ -203,34 +198,6 @@ describe("hiring gates", () => {
     await layoutIsAnyCycleReviewer("ada");
     invalidateLayoutCache("hiring");
     expect(await layoutIsAnyCycleReviewer("ada")).toBe(true);
-  });
-});
-
-describe("layoutHasUnseenReleaseNotes", () => {
-  it("passes the user's visible groups and caches the answer", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([{ id: "g1" }, { id: "g2" }] as never);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValue(true);
-    expect(await twice(() => layoutHasUnseenReleaseNotes("ada", false, request))).toEqual([true, true]);
-    expect(viewerHasUnseenReleaseNotes).toHaveBeenCalledExactlyOnceWith({
-      userId: "ada",
-      isCore: false,
-      groupIds: ["g1", "g2"],
-    });
-  });
-
-  it("keeps the Core and member answers apart", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    expect(await layoutHasUnseenReleaseNotes("ada", false, request)).toBe(false);
-    expect(await layoutHasUnseenReleaseNotes("ada", true, request)).toBe(true);
-  });
-
-  it("re-reads after the user's release notes are cleared", async () => {
-    vi.mocked(listVisibleGroupIdsForUser).mockResolvedValue([]);
-    vi.mocked(viewerHasUnseenReleaseNotes).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    await layoutHasUnseenReleaseNotes("ada", false, request);
-    invalidateLayoutCache("releaseNotes", ["ada"]);
-    expect(await layoutHasUnseenReleaseNotes("ada", false, request)).toBe(false);
   });
 });
 

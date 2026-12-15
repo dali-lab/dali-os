@@ -1,7 +1,15 @@
 import { requireAuth } from "~/lib/auth";
 import { getObjectBytes } from "~/lib/s3.server";
+import { WHITEBOARD_RASTER_TYPES } from "~/lib/upload-keys";
 
 const WHITEBOARD_KEY_PREFIX = "uploads/whiteboard-images/";
+const INLINE_IMAGE_TYPES = new Set(WHITEBOARD_RASTER_TYPES.split(","));
+const SVG_TYPE = "image/svg+xml";
+const LOCKED_DOWN = {
+  "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'none'; sandbox",
+  "Cross-Origin-Resource-Policy": "same-origin",
+};
 
 // GET /api/whiteboard/image?key=uploads/whiteboard-images/...
 //
@@ -27,17 +35,26 @@ export async function loader({ request }: { request: Request }) {
     return Response.json({ error: "key must be a whiteboard image key" }, { status: 400 });
   }
 
+  let stored: Awaited<ReturnType<typeof getObjectBytes>>;
   try {
-    const { body, contentType } = await getObjectBytes(key);
-    // Wrap in a fresh Uint8Array<ArrayBuffer>: Node's Buffer<ArrayBufferLike>
-    // isn't assignable to the DOM BodyInit type.
-    return new Response(new Uint8Array(body), {
-      headers: {
-        "Content-Type": contentType ?? "application/octet-stream",
-        "Cache-Control": "private, max-age=31536000, immutable",
-      },
-    });
+    stored = await getObjectBytes(key);
   } catch {
     return new Response("Not found", { status: 404 });
   }
+  const contentType = (stored.contentType ?? "").split(";")[0].trim().toLowerCase();
+  const inline = INLINE_IMAGE_TYPES.has(contentType);
+  if (!inline && contentType !== SVG_TYPE) {
+    return new Response("Not an image", { status: 415, headers: LOCKED_DOWN });
+  }
+  // Wrap in a fresh Uint8Array<ArrayBuffer>: Node's Buffer<ArrayBufferLike>
+  // isn't assignable to the DOM BodyInit type.
+  return new Response(new Uint8Array(stored.body), {
+    headers: {
+      ...LOCKED_DOWN,
+      "Content-Type": contentType,
+      // An SVG can carry script, so it only ever loads as an image, never as a page.
+      "Content-Disposition": inline ? "inline" : 'attachment; filename="image.svg"',
+      "Cache-Control": "private, max-age=31536000, immutable",
+    },
+  });
 }

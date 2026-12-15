@@ -43,7 +43,7 @@ export function JourneyOverviewPanel({
         </p>
       </div>
 
-      <div className="os-form min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="os-form p-6">
         <div className="space-y-5">
           <FormField label="Title" value={journey.title} onChange={(title) => onChange((j) => ({ ...j, title }))} />
           <FormField

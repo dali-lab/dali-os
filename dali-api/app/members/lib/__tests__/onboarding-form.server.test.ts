@@ -1,8 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   clearOnboardingFormBinding,
   getOnboardingFormBinding,
@@ -15,7 +20,8 @@ const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof 
 beforeEach(() => {
   vi.clearAllMocks();
   db.onboardingProfileFormBinding.findFirst.mockResolvedValue(null);
-  (prisma.$transaction as unknown as ReturnType<typeof vi.fn>).mockResolvedValue([]);
+  (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+  db.onboardingProfileFormBinding.deleteMany.mockResolvedValue({ count: 1 });
 });
 
 describe("getOnboardingFormBinding", () => {
@@ -52,12 +58,19 @@ describe("isOnboardingProfileForm", () => {
 describe("setOnboardingFormBinding", () => {
   it("replaces the one binding", async () => {
     db.form.findUnique.mockResolvedValue({ id: "f1" });
-    expect(await setOnboardingFormBinding("f1", "u1")).toEqual({ ok: true });
+    const request = new Request("http://x");
+    expect(await setOnboardingFormBinding("f1", "u1", request)).toEqual({ ok: true });
     expect(db.onboardingProfileFormBinding.deleteMany).toHaveBeenCalledWith({});
     expect(db.onboardingProfileFormBinding.create).toHaveBeenCalledWith({
       data: { formId: "f1", updatedById: "u1" },
     });
-    expect(prisma.$transaction).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.onboarding_form.bound",
+      entityId: "f1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request,
+    });
   });
 
   it("refuses a form that doesn't exist", async () => {
@@ -67,12 +80,26 @@ describe("setOnboardingFormBinding", () => {
       error: "That form no longer exists.",
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
 describe("clearOnboardingFormBinding", () => {
   it("removes the binding", async () => {
-    await clearOnboardingFormBinding();
+    await clearOnboardingFormBinding("u1");
     expect(db.onboardingProfileFormBinding.deleteMany).toHaveBeenCalledWith({});
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "member.onboarding_form.cleared",
+      entityId: "onboarding-profile",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when there was no binding to clear", async () => {
+    db.onboardingProfileFormBinding.deleteMany.mockResolvedValue({ count: 0 });
+    await clearOnboardingFormBinding("u1");
+    expect(emit).not.toHaveBeenCalled();
   });
 });

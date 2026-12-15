@@ -15,17 +15,17 @@ import { Handshake } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import { Tooltip } from "~/components/ui/floating";
-import { relativeTime } from "~/lib/relative-time";
+import { modifiedLabel } from "./browser-items";
 import { ProcessLinkPill } from "~/components/drive/ProcessLinkPill";
 import { AudienceSignal } from "~/components/drive/AudienceSignal";
 import { TagDots } from "~/components/drive/TagDots";
-import { Truncated } from "~/components/ui/Truncated";
+import { ItemTitle } from "./inline-rename";
 import { crumbsFor } from "~/components/drive/location";
 import { MarqueeBox, useMarquee } from "~/components/drive/use-marquee";
 import { RowActionsMenu } from "./RowActionsMenu";
 import { useScopeDrop, useBeside, BesideMark } from "./beside";
 import { useDriveText } from "./drive-text";
-import { acceptsDrops, dropData, useFileDropFolder, DROP_RING } from "./drop-zone";
+import { acceptsDrops, canDrag, dropData, useFileDropFolder, DROP_RING } from "./drop-zone";
 import { ItemGlyphTip, scopeIcon, scopeLabel } from "./item-icons";
 import type { RowHandlers, RowActions } from "./row-types";
 
@@ -86,10 +86,8 @@ export function ColumnScopeRow({
   const t = useDriveText();
   const drop = useScopeDrop(scope.id, isDragging);
 
-  // Signal ③: audience chip revealed on hover, when the scope carries a scopeAudience label.
-  // Reuses the PageRow opacity-reveal convention.
   const audienceChip = scope.scopeAudience ? (
-    <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+    <span className="shrink-0 text-[10px] tracking-wide text-muted-foreground opacity-0 group-hover:opacity-100 focus-within:opacity-100 touch:opacity-100 transition-opacity">
       {scope.scopeAudience}
     </span>
   ) : null;
@@ -152,7 +150,7 @@ export function ColumnItemRow({
   const drag = useDraggable({
     id: `col::${scopeId}::${item.id}`,
     data: { item, scopeId },
-    disabled: !scopeId,
+    disabled: !scopeId || !canDrag(item),
   });
   // Folders in a column accept drops, the same way the list/grid rows do —
   // dragging into a folder is the gesture this view is shaped around, and
@@ -186,7 +184,7 @@ export function ColumnItemRow({
         handlers.onContext(item.id);
         onContextMenu?.(e);
       }}
-      className={`group flex items-center rounded-lg dnd-touch-handle ${t.itemRow} ${t.row} cursor-default select-none ${
+      className={`group flex items-center rounded-lg touch-manipulation ${t.itemRow} ${t.row} cursor-default select-none ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over ? DROP_RING : ""
@@ -200,8 +198,8 @@ export function ColumnItemRow({
               : "text-foreground hover:bg-os-hover"
       } ${isFocused && !drop.isOver && !fileDrop.over ? "ring-1 ring-inset ring-os-accent/50" : ""}`}
     >
-      <ItemGlyphTip item={item} />
-      <Truncated text={item.title || "Untitled"} className="flex-1 font-medium" />
+      <ItemGlyphTip item={item} scopeId={scopeId} />
+      <ItemTitle item={item} className="flex-1" />
       <ModifiedCaption item={item} />
       <BesideMark item={item} />
 <RowTags item={item} actions={scopeActions} />
@@ -253,7 +251,7 @@ export function ModifiedCaption({ item, className = "" }: { item: DriveItem; cla
   if (item.type === "folder" && item.system) return null;
   return (
     <span data-testid="item-modified" className={`shrink-0 ${t.meta} text-muted-foreground tabular-nums ${className}`}>
-      {relativeTime(item.updatedAt as unknown as string)}
+      {modifiedLabel(item.updatedAt)}
     </span>
   );
 }

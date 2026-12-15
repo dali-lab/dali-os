@@ -15,7 +15,7 @@ const payroll = sectionByKey("payroll")!;
 describe("visibleTabs", () => {
   it("hides admin-only tabs from Core members", () => {
     expect(visibleTabs(accounts, false).map((t) => t.key)).toEqual(["security"]);
-    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security"]);
+    expect(visibleTabs(accounts, true).map((t) => t.key)).toEqual(["users", "security", "service-accounts"]);
   });
 
   it("hides every tab of an admin-only section from Core members", () => {
@@ -24,12 +24,18 @@ describe("visibleTabs", () => {
   });
 
   it("hides a flagged tab until its flag is on for the viewer", () => {
+    const infrastructure = sectionByKey("infrastructure")!;
+    expect(visibleTabs(infrastructure, true)).toEqual([]);
+    expect(visibleTabs(infrastructure, true, { "infra-dashboard": true }).map((t) => t.key)).toEqual(["infrastructure"]);
     expect(visibleTabs(platform, true).map((t) => t.key)).toEqual(["jobs", "flags"]);
-    expect(visibleTabs(platform, true, { "infra-dashboard": true }).map((t) => t.key)).toEqual([
-      "jobs",
-      "infrastructure",
-      "flags",
-    ]);
+  });
+
+  it("gives Infrastructure its own section with its own count", () => {
+    const infrastructure = sectionByKey("infrastructure")!;
+    expect(infrastructure.path).toBe("/admin/infrastructure");
+    expect(infrastructure.alert).toBe("infrastructure");
+    expect(sectionLanding(infrastructure, false, { "infra-dashboard": true })).toBe("/admin/infrastructure");
+    expect(sectionLanding(infrastructure, false)).toBeNull();
   });
 });
 

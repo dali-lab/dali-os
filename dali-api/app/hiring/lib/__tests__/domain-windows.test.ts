@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/hiring/lib/cycle-domain.server", () => ({ setCycleDomain: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import {
   applicantDeadline,
   canAssignReviewersIn,
@@ -246,10 +246,14 @@ describe("domainGoLiveProblem", () => {
 });
 
 describe("setDomainReady", () => {
-  const upsertWith = (isReady: boolean) => ({
-    where: { domainId_applicationCycleId: { domainId: "d1", applicationCycleId: "c1" } },
-    update: { isReady },
-    create: { domainId: "d1", applicationCycleId: "c1", isReady },
+  const writeOf = (isReady: boolean, rest: Record<string, unknown> = {}) => ({
+    cycleId: "c1",
+    domainId: "d1",
+    data: { isReady },
+    forced: undefined,
+    actorId: undefined,
+    request: undefined,
+    ...rest,
   });
 
   it("flips freely in Draft, without the go-live check", async () => {
@@ -257,51 +261,46 @@ describe("setDomainReady", () => {
     mockPrisma.cycleDomainForm.count.mockResolvedValue(0);
     expect(await setDomainReady("c1", "d1", true)).toBeNull();
     expect(await setDomainReady("c1", "d1", false)).toBeNull();
-    expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenNthCalledWith(1, upsertWith(true));
-    expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenNthCalledWith(2, upsertWith(false));
+    expect(setCycleDomain).toHaveBeenNthCalledWith(1, writeOf(true));
+    expect(setCycleDomain).toHaveBeenNthCalledWith(2, writeOf(false));
   });
 
-  it("logs the change only when an audit context is passed, flagging a forced one", async () => {
+  it("passes the actor and the forced flag to the domain owner", async () => {
     const request = new Request("http://localhost/hiring");
     status("Draft");
-
-    await setDomainReady("c1", "d1", true);
-    expect(logAuditEvent).not.toHaveBeenCalled();
 
     await setDomainReady("c1", "d1", true, { actorId: "lead-1", request });
     await setDomainReady("c1", "d1", false, { actorId: "lead-1", request, forced: true });
 
-    expect(vi.mocked(logAuditEvent).mock.calls.map(([e]) => [e.action, e.userId, e.targetId, e.metadata])).toEqual([
-      ["domain.ready.set", "lead-1", "d1", { cycleId: "c1", ready: true }],
-      ["domain.ready.set", "lead-1", "d1", { cycleId: "c1", ready: false, forced: true }],
-    ]);
+    expect(setCycleDomain).toHaveBeenNthCalledWith(1, writeOf(true, { actorId: "lead-1", request }));
+    expect(setCycleDomain).toHaveBeenNthCalledWith(2, writeOf(false, { actorId: "lead-1", request, forced: true }));
   });
 
-  it("logs nothing when the change is refused", async () => {
+  it("writes nothing when the change is refused", async () => {
     status("Open");
     await setDomainReady("c1", "d1", false, { actorId: "lead-1", request: new Request("http://localhost/") });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(setCycleDomain).not.toHaveBeenCalled();
   });
 
   it("in Open, marking ready runs the go-live check first", async () => {
     status("Open");
     mockPrisma.cycleDomainForm.count.mockResolvedValue(0);
     expect(await setDomainReady("c1", "d1", true)).toMatch(/challenge form/);
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(setCycleDomain).not.toHaveBeenCalled();
     mockPrisma.cycleDomainForm.count.mockResolvedValue(1);
     expect(await setDomainReady("c1", "d1", true)).toBeNull();
-    expect(mockPrisma.domainApplicationCycle.upsert).toHaveBeenCalledWith(upsertWith(true));
+    expect(setCycleDomain).toHaveBeenCalledWith(writeOf(true));
   });
 
   it("in Open, unmarking is refused", async () => {
     status("Open");
     expect(await setDomainReady("c1", "d1", false)).toMatch(/can't be unmarked/);
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(setCycleDomain).not.toHaveBeenCalled();
   });
 
   it("is refused from UnderReview on", async () => {
     status("UnderReview");
     expect(await setDomainReady("c1", "d1", true)).toMatch(/Draft or Open/);
-    expect(mockPrisma.domainApplicationCycle.upsert).not.toHaveBeenCalled();
+    expect(setCycleDomain).not.toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
 import { APPLICATION_TZ, APPLICATION_TZ_LABEL } from "~/lib/timezone";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function CloseDateNotice() {
   const location = useLocation();
@@ -195,7 +196,7 @@ export function ExtensionSection({
         <input type="hidden" name="intent" value="extend-close-date" />
             <label className={cn(os.fieldLabel, "w-24")} htmlFor={`extend-amount-${cycleId}`}>
               Amount
-              <input
+              <TextInput
                 id={`extend-amount-${cycleId}`}
                 type="number"
                 name="amount"
@@ -203,7 +204,7 @@ export function ExtensionSection({
                 step={1}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value))}
-                className="h-9 w-full"
+                className="h-9"
               />
             </label>
             <div className={cn(os.fieldLabel, "w-28")}>

@@ -3,14 +3,15 @@ title: Teaching an offering
 summary: Run an education offering as an instructor or Core member, from setup and sessions to grading, applications and close-out.
 audience: [instructor, core]
 paths: [/education/certificate-templates, /education/manage/new, /education/manage/:offeringId, /education/manage/assignments/:assignmentId, /education/offerings]
-keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments]
+keywords: [instructor, teach, manage, roster, attendance, grade, announcement, close out, certificate, waitlist, materials, assignments, journey, modules, progress]
+questions: ["How do I create an offering?","How do I grade assignments?","How do I close out an offering?"]
 ---
 
 Instructors and Core manage an offering from its **Manage** page. Core can manage every offering. An instructor manages the offerings they are assigned to. Students see the result in their course hub. See [Education](/help/articles/education) for the student side.
 
 ## Open the Manage page
 
-Go to [Offerings](/education/offerings) and open your offering, then click **Manage**. From the course hub you can also click **Manage**, and **Student view** shows the hub exactly as a student sees it. Managers also see their own draft and archived offerings in the Offerings list.
+Go to [Offerings](/education/offerings) and click **Manage** on your offering. Core sees **Manage** on every offering, and an instructor sees it on the offerings they teach. You can also open the offering and click **Manage** in its sign-up card, or click **Manage** from the course hub, where **Student view** shows the hub exactly as a student sees it. Drafts are on the Teaching page.
 
 The Manage page has tabs: **Details**, **Sessions**, **Applications**, **Roster**, **Materials**, **Assignments**, **Discussion** and **Feedback**.
 
@@ -22,11 +23,23 @@ A new offering is a draft and nobody sees it. Add sessions, then click **Publish
 
 ## Details
 
-On the **Details** tab you can edit the course details and description (**Save details**), set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
+On the **Details** tab you can edit the course details and description (**Save details**). Next to the title, click **Add cover** (or the pencil on an existing cover) to pick a pattern or upload an image; it shows on the offering's card and at the top of its page. Under the description, **Posters and photos** takes up to 20 images, which show in a gallery on the offering page and save as soon as you add or remove one. You can also set the feedback forms, and edit the application form with **Edit form**. Core also assigns instructors (**Save instructors**), invites an external instructor by name and NetID (**Invite**), views decision emails, and picks the completion certificate design. The offering type is locked after it is created.
 
 ## Sessions
 
-On the **Sessions** tab, click **Add session** for one at a time, or **Generate weekly series** to create a run of sessions on chosen weekdays. Each session has a topic, start and end, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+The **Sessions** tab shows your sessions on a calendar. Switch between **Month**, **Week** and **List**. Click a day or **Add session** to add one. A new session starts with the time and location of your last one. To add a run of sessions, pick a repeat such as weekly on Monday and Wednesday until the end of the term. Each repeat becomes its own session, up to 60, that you can rename or move afterward. Click a session to edit it, take attendance or see its materials. Each session has a topic, date, start and end times, location, recording URL and notes for students. Deleting a session also deletes its attendance.
+
+When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
+
+When Core books a room in EMS for a session, the session's location changes to that room, and in **List** view the session shows **Room booked**, **Room needs approval** or **Room denied**, with a link to the EMS reservation. Some EMS rooms need approval from EMS staff. When the approval email arrives, Core clicks the tag to mark the room booked or denied. A denied session can be booked again. Click **Room bookings** at the top of the Sessions tab to see every session's room and status, with how many wait for approval. To book rooms, Core clicks **Book rooms in EMS** there. It opens the EMS reservation page. Pick a template, then click **Book rooms from DALI OS** and choose the course. To take a booking off a session, click its tag and choose **Remove booking**. That removes it from DALI OS only, so cancel the reservation in EMS yourself. If the session's location is still the EMS room, it's cleared.
+
+## Course journey
+
+A course can have one journey as its self-paced curriculum. Pair it under **Curriculum** in the **Journey** section: pick a domain to narrow the list, or type to search journeys by title or domain. You can pair a journey you created or were added to as an editor (Core can pair any). A journey can be paired with only one course at a time, so to reuse one from a past course, duplicate it in Journeys and pair the copy. Choose **Also in Journeys** to list it for everyone in its domain, or keep it to the course so only enrolled students, instructors and the journey's editors can open it.
+
+Once a journey is paired, link its modules to the sessions they go with. Pick them under **Journey modules** when you add or edit a session. A repeating session gives every repeat the same modules. In the **List** view each session shows its modules and how many students have finished each one. Students see the linked modules on that session in their course hub.
+
+**Journey progress**, under Run, shows every approved student against each module: a check for a finished module, a dot when they have done part of it, such as a quiz or a lab waiting for review, and when they were last active. Hover over a cell for details.
 
 ## Materials
 
@@ -38,6 +51,8 @@ On the **Materials** tab you can add:
 - a shared doc (**Add shared doc**) that enrolled students co-edit live.
 
 Attach any of them to a session or leave them on the whole offering.
+
+To put a material or file in a folder, drag it onto the folder or choose **Move to** from its menu.
 
 ## Applications
 

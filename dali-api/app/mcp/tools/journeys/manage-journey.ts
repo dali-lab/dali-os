@@ -8,6 +8,7 @@ import {
   createJourney,
   deleteJourney,
   discardDraft,
+  duplicateJourney,
   findDomain,
   loadJourneyById,
   publishJourney,
@@ -18,7 +19,7 @@ import type { JourneyContent, JourneyModule } from "~/journeys/lib/types";
 import { findModule, journeyLinks, journeyViewer, replaceModule, saveEdit, unwrap, inputSchema } from "./shared";
 
 type JourneyArgs = {
-  action: "create" | "update" | "publish" | "discard" | "delete";
+  action: "create" | "duplicate" | "update" | "publish" | "discard" | "delete";
   journeyId?: string;
   domain?: string;
   title?: string;
@@ -30,11 +31,11 @@ export const MANAGE_JOURNEY: McpTool = {
   def: {
     name: "manage_journey",
     description:
-      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
+      "Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '<title> (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {
-        action: { type: "string", enum: ["create", "update", "publish", "discard", "delete"] },
+        action: { type: "string", enum: ["create", "duplicate", "update", "publish", "discard", "delete"] },
         journeyId: { type: "string", description: "Required except for create." },
         domain: { type: "string", description: "create: domain code, e.g. fullstack." },
         title: { type: "string", maxLength: 300 },
@@ -50,6 +51,7 @@ export const MANAGE_JOURNEY: McpTool = {
     const args = raw as JourneyArgs;
     requireForAction(args.action, args, {
       create: ["domain"],
+      duplicate: ["journeyId"],
       update: ["journeyId"],
       publish: ["journeyId"],
       discard: ["journeyId"],
@@ -67,9 +69,16 @@ export const MANAGE_JOURNEY: McpTool = {
       case "create": {
         const domain = await findDomain(args.domain!);
         if (!domain) throw new McpNotFoundError(`No domain ${args.domain}.`);
-        const { id } = unwrap(await createJourney(viewer, domain.id));
+        const { id } = unwrap(await createJourney(viewer, domain.id, ctx.request));
         if (args.title === undefined && args.description === undefined && args.recommended === undefined) {
           return { ok: true, journeyId: id, ...(await journeyLinks(id)) };
+        }
+        return saveEdit(viewer, id, details);
+      }
+      case "duplicate": {
+        const { id } = unwrap(await duplicateJourney(viewer, args.journeyId!, ctx.request));
+        if (args.title === undefined && args.description === undefined && args.recommended === undefined) {
+          return { ok: true, journeyId: id, copiedFromId: args.journeyId, ...(await journeyLinks(id)) };
         }
         return saveEdit(viewer, id, details);
       }
@@ -80,22 +89,22 @@ export const MANAGE_JOURNEY: McpTool = {
         if (!j?.draft || !j.version) throw new McpNotFoundError("Journey not found.");
         const issues = validateJourney(j.draft).map((i) => i.message);
         if (issues.length) throw new McpInvalidError(`Fix these before publishing: ${issues.join(" ")}`);
-        const { version } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version));
+        const { version } = unwrap(await publishJourney(viewer, j.id, j.draft, j.version, ctx.request));
         return { ok: true, journeyId: j.id, version, published: true, ...(await journeyLinks(j.id)) };
       }
       case "discard": {
-        const result = unwrap(await discardDraft(viewer, args.journeyId!));
+        const result = unwrap(await discardDraft(viewer, args.journeyId!, ctx.request));
         return { ok: true, journeyId: args.journeyId, deleted: result.deleted };
       }
       case "delete":
-        unwrap(await deleteJourney(viewer, args.journeyId!));
+        unwrap(await deleteJourney(viewer, args.journeyId!, ctx.request));
         return { ok: true, journeyId: args.journeyId, deleted: true };
     }
   },
 };
 
 type ModuleArgs = {
-  action: "add" | "update" | "delete" | "set_prerequisites";
+  action: "create" | "update" | "delete" | "set_prerequisites";
   journeyId: string;
   moduleId?: string;
   title?: string;
@@ -122,13 +131,13 @@ export const MANAGE_JOURNEY_MODULE: McpTool = {
   def: {
     name: "manage_journey_module",
     description:
-      "Add, update or delete modules on an onboarding journey's map (saved to the draft). A module unlocks once every module in its dependsOn is finished; modules with no prerequisites are starting points. Actions: add (title, summary, duration like \"20 min\"; afterModuleId places it after that module and makes it the prerequisite, or pass dependsOn), update (any of title, summary, duration, position {x,y}), delete (also removes it from other modules' prerequisites), set_prerequisites (moduleId + the full dependsOn list; loops are refused). New modules start with one empty page.",
+      "Create, update or delete modules on an onboarding journey's map (saved to the draft). A module unlocks once every module in its dependsOn is finished; modules with no prerequisites are starting points. Actions: create (title, summary, duration like \"20 min\"; afterModuleId places it after that module and makes it the prerequisite, or pass dependsOn), update (any of title, summary, duration, position {x,y}), delete (also removes it from other modules' prerequisites), set_prerequisites (moduleId + the full dependsOn list; loops are refused). New modules start with one empty page.",
     inputSchema: inputSchema({
       type: "object" as const,
       properties: {
-        action: { type: "string", enum: ["add", "update", "delete", "set_prerequisites"] },
+        action: { type: "string", enum: ["create", "update", "delete", "set_prerequisites"] },
         journeyId: { type: "string", minLength: 1 },
-        moduleId: { type: "string", description: "Required except for add." },
+        moduleId: { type: "string", description: "Required except for create." },
         title: { type: "string", maxLength: 300 },
         summary: { type: "string", maxLength: 20_000 },
         duration: { type: "string", maxLength: 40 },
@@ -149,7 +158,7 @@ export const MANAGE_JOURNEY_MODULE: McpTool = {
   run: async (ctx: McpCtx, raw) => {
     const args = raw as ModuleArgs;
     requireForAction(args.action, args, {
-      add: [],
+      create: [],
       update: ["moduleId"],
       delete: ["moduleId"],
       set_prerequisites: ["moduleId", "dependsOn"],
@@ -164,7 +173,7 @@ export const MANAGE_JOURNEY_MODULE: McpTool = {
     });
 
     switch (args.action) {
-      case "add": {
+      case "create": {
         let moduleId = "";
         return saveEdit(viewer, args.journeyId, (d) => {
           if (args.afterModuleId) findModule(d, args.afterModuleId);

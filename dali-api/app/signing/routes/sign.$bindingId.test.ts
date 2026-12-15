@@ -4,15 +4,13 @@ const h = vi.hoisted(() => ({
   prisma: {
     signingBinding: { findUnique: vi.fn() },
     signingSignature: { findFirst: vi.fn(), count: vi.fn() },
-    mentorshipPair: { findMany: vi.fn(), count: vi.fn() },
+    mentorshipPair: { findMany: vi.fn() },
   },
   requireAuth: vi.fn(),
   getBindingStateForUser: vi.fn(),
-  getSignerCohortsForBinding: vi.fn(),
-  resolveGroupMembers: vi.fn(),
+  isInMemberAudience: vi.fn(),
   menteeCountersignState: vi.fn(),
   getSignedCopyBody: vi.fn(),
-  includes: vi.fn(),
   recordSignature: vi.fn(),
   notifyCountersignRequest: vi.fn(),
   sendCoSignedReceipts: vi.fn(),
@@ -41,14 +39,10 @@ vi.mock("~/lib/signing-fields", () => ({
 }));
 vi.mock("~/signing/lib/state.server", () => ({
   getBindingStateForUser: h.getBindingStateForUser,
-  getSignerCohortsForBinding: h.getSignerCohortsForBinding,
+  isInMemberAudience: h.isInMemberAudience,
   menteeCountersignState: h.menteeCountersignState,
   getSignedCopyBody: h.getSignedCopyBody,
 }));
-vi.mock("~/signing/lib/audiences", () => ({
-  AUDIENCE_RESOLVERS: { Members: { includes: h.includes }, Group: { includes: h.includes } },
-}));
-vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: h.resolveGroupMembers }));
 vi.mock("~/signing/lib/sign.server", () => ({ recordSignature: h.recordSignature }));
 vi.mock("~/signing/lib/notify.server", () => ({
   notifyCountersignRequest: h.notifyCountersignRequest,
@@ -83,7 +77,7 @@ function submit(fields: Record<string, string>) {
 
 // Drive resolveSigning: member in audience / member state / mentee state.
 function slots(opts: { inAudience?: boolean; member?: "signed" | "unsigned"; mentee?: "owed" | "signed" | "not_owed" }) {
-  h.includes.mockReturnValue(opts.inAudience ?? true);
+  h.isInMemberAudience.mockResolvedValue(opts.inAudience ?? true);
   h.getBindingStateForUser.mockResolvedValue({ status: opts.member ?? "unsigned" });
   h.menteeCountersignState.mockResolvedValue(opts.mentee ?? "not_owed");
 }
@@ -93,13 +87,11 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   h.prisma.signingBinding.findUnique.mockResolvedValue(BINDING);
-  h.getSignerCohortsForBinding.mockResolvedValue({});
   h.resolveVars.mockResolvedValue({ name: "Ada" });
   h.recordSignature.mockResolvedValue({ ok: true });
   h.notifyCountersignRequest.mockResolvedValue(undefined);
   h.sendCoSignedReceipts.mockResolvedValue(undefined);
   h.prisma.mentorshipPair.findMany.mockResolvedValue([]);
-  h.prisma.mentorshipPair.count.mockResolvedValue(0);
   slots({});
 });
 
@@ -122,39 +114,17 @@ describe("loader access", () => {
 
   it("gates on the binding's own term and audience", async () => {
     await load();
-    expect(h.getSignerCohortsForBinding).toHaveBeenCalledWith("u1", "t1");
+    expect(h.isInMemberAudience).toHaveBeenCalledWith("u1", BINDING);
     expect(h.getBindingStateForUser).toHaveBeenCalledWith("u1", "b1", "member");
   });
 });
 
-describe("fixed-group audience", () => {
-  const groupBinding = { ...BINDING, document: { ...BINDING.document, audience: "Group", audienceGroupId: "g1" } };
-
-  it("checks the audience against the fixed group, so a group member who isn't staffed this term can open it", async () => {
-    h.prisma.signingBinding.findUnique.mockResolvedValue(groupBinding);
-    h.resolveGroupMembers.mockResolvedValue(["u1"]);
-    await load();
-    expect(h.resolveGroupMembers).toHaveBeenCalledWith("g1");
-    expect(h.includes).toHaveBeenCalledWith(expect.anything(), { audienceGroupId: "g1", userGroupIds: new Set(["g1"]) });
-  });
-
-  it("gives a non-member of the group no group membership", async () => {
-    h.prisma.signingBinding.findUnique.mockResolvedValue(groupBinding);
-    h.resolveGroupMembers.mockResolvedValue(["someone-else"]);
-    await load();
-    expect(h.includes).toHaveBeenCalledWith(expect.anything(), { audienceGroupId: "g1", userGroupIds: new Set() });
-  });
-
-  it("uses the same group check when signing", async () => {
-    h.prisma.signingBinding.findUnique.mockResolvedValue(groupBinding);
-    h.resolveGroupMembers.mockResolvedValue(["u1"]);
+describe("audience gate when signing", () => {
+  it("uses the same audience check as the loader", async () => {
+    const binding = { termId: "t1", document: { audience: "Group", audienceGroupId: "g1", requiresMenteeCountersign: false } };
+    h.prisma.signingBinding.findUnique.mockResolvedValue(binding);
     await submit({ intent: "sign", fieldValues: "{}" });
-    expect(h.includes).toHaveBeenCalledWith(expect.anything(), { audienceGroupId: "g1", userGroupIds: new Set(["g1"]) });
-  });
-
-  it("doesn't look up group members for audiences without a fixed group", async () => {
-    await load();
-    expect(h.resolveGroupMembers).not.toHaveBeenCalled();
+    expect(h.isInMemberAudience).toHaveBeenCalledWith("u1", binding);
   });
 });
 
@@ -402,9 +372,9 @@ describe("action", () => {
         ...BINDING,
         document: { ...BINDING.document, requiresMenteeCountersign: true },
       });
-      h.prisma.mentorshipPair.count.mockResolvedValue(2);
+      h.prisma.mentorshipPair.findMany.mockResolvedValue([{ menteeUserId: "bob" }, { menteeUserId: "cy" }]);
       await submit(sign);
-      expect(h.prisma.mentorshipPair.count).toHaveBeenCalledWith({ where: { mentorUserId: "u1", termId: "t1" } });
+      expect(h.prisma.mentorshipPair.findMany.mock.calls[0][0].where).toEqual({ mentorUserId: "u1", termId: "t1" });
       expect(h.recordSignature.mock.calls[0][0].sendReceipt).toBe(false);
     });
 
@@ -413,7 +383,7 @@ describe("action", () => {
         ...BINDING,
         document: { ...BINDING.document, requiresMenteeCountersign: true },
       });
-      h.prisma.mentorshipPair.count.mockResolvedValue(0);
+      h.prisma.mentorshipPair.findMany.mockResolvedValue([]);
       await submit(sign);
       expect(h.recordSignature.mock.calls[0][0].sendReceipt).toBe(true);
 

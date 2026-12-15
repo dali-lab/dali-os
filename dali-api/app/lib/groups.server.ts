@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getActiveCoreCycleTermIds, isLabMentor } from "~/lib/roles";
+import { activeDomainLeadWhere, currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { cachedGroupDefinitions, cachedTerms } from "~/lib/reference-cache.server";
 
@@ -19,7 +20,7 @@ export async function resolveGroupMembers(groupId: string): Promise<string[]> {
   return resolveDynamicQuery(group.dynamicQuery);
 }
 
-// `request` enables per-request memoization in currentTerm/getActiveCoreCycleTermIds.
+// `request` enables per-request memoization in currentTerm/getCoreAccessTermIds.
 // `coreMembers` is set by resolveDynamicQueries so "core", "hiring" and
 // "mentors" share one read of Core's current members.
 type DynamicQueryContext = {
@@ -205,7 +206,7 @@ async function resolveAlumni(): Promise<string[]> {
 }
 
 async function resolveCoreMembers(request?: Request): Promise<string[]> {
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
+  const cycleTermIds = await getCoreAccessTermIds(request);
   if (cycleTermIds.length === 0) return [];
   const rows = await prisma.coreAssignment.findMany({
     where: { termId: { in: cycleTermIds } },
@@ -222,7 +223,11 @@ async function resolveCoreMembers(request?: Request): Promise<string[]> {
 async function resolveHiringMembers(ctx?: DynamicQueryContext): Promise<string[]> {
   const [core, leads, reviewers, interviewers] = await Promise.all([
     ctx?.coreMembers ?? resolveCoreMembers(ctx?.request),
-    prisma.domainLeadAssignment.findMany({ select: { userId: true }, distinct: ["userId"] }),
+    prisma.domainLeadAssignment.findMany({
+      where: await activeDomainLeadWhere(ctx?.request),
+      select: { userId: true },
+      distinct: ["userId"],
+    }),
     prisma.cycleReviewer.findMany({ select: { userId: true }, distinct: ["userId"] }),
     prisma.cycleInterviewer.findMany({ select: { userId: true }, distinct: ["userId"] }),
   ]);
@@ -480,7 +485,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
     // Read fresh: staticMemberIds feeds page-share permissions, actions included.
     prisma.groupDefinition.findMany({ orderBy: { name: "asc" }, select: GROUP_ROW_SELECT }),
     cachedTerms(),
-    getActiveCoreCycleTermIds(request),
+    getCoreAccessTermIds(request),
   ]);
 
   const termEndById = new Map(terms.map((t) => [t.id, t.endDate]));
@@ -579,7 +584,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
       : Promise.resolve(null),
     needsHiring
       ? prisma.domainLeadAssignment.findMany({
-          where: { userId },
+          where: { userId, ...(await activeDomainLeadWhere(request)) },
           select: { id: true },
           take: 1,
         })
@@ -623,16 +628,15 @@ async function deriveUserGroups(userId: string, request?: Request) {
   const userOfferingIds = new Set(userEducationApps.map((r) => r.offeringId));
 
   const coreCycleTermIdSet = new Set(coreCycleTermIds);
-  const isInCore = userCoreAssignments.some((r) => coreCycleTermIdSet.has(r.termId));
-  const isAlumni = userRow?.membershipStatus === "Alumni" && userRow.daliMember != null;
+  const withheld = elevatedRolesWithheld();
+  const isInCore = !withheld && userCoreAssignments.some((r) => coreCycleTermIdSet.has(r.termId));
+  const isAlum = userRow?.membershipStatus === "Alumni" && userRow.daliMember != null;
   // Mirrors resolveDomainMembers' `user: ACTIVE_LAB_MEMBER_WHERE` gate.
   const isActiveLabMember =
     userRow?.membershipStatus === "Active" && userRow.daliMember != null;
   const isInHiring =
-    isInCore ||
-    userDomainLeads.length > 0 ||
-    userReviewers.length > 0 ||
-    userInterviewers.length > 0;
+    !withheld &&
+    (isInCore || userDomainLeads.length > 0 || userReviewers.length > 0 || userInterviewers.length > 0);
   // Core plus the per-user lab-mentor predicate: the inverse of resolveMentorMembers.
   const isInMentors =
     needsMentors && (isInCore || (await isLabMentor(userId, currentTermRow?.id, request)));
@@ -658,7 +662,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
           case "core":     isMember = isInCore; break;
           case "hiring":   isMember = isInHiring; break;
           case "mentors":  isMember = isInMentors; break;
-          case "alumni":   isMember = isAlumni; break;
+          case "alumni":   isMember = isAlum; break;
           default:         isMember = false; break;
         }
       }

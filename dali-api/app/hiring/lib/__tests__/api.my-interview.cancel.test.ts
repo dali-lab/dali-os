@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
@@ -17,6 +23,7 @@ vi.mock("~/hiring/lib/interview-notifications", () => ({
   notifyInterviewCancelled: vi.fn().mockResolvedValue(undefined),
 }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { getInterviewerRecipients, sendInterviewCancelEmails } from "~/hiring/lib/interview-emails";
@@ -163,6 +170,12 @@ describe("POST /api/hiring/my-interview/cancel", () => {
       where: { id: "int-design" },
       data: { status: "CancelledByApplicant" },
     });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockTx, expect.objectContaining({
+      type: "hiring.interview.cancelled",
+      entityId: "int-design",
+      actor: { kind: "member", userId: USER_ID },
+      data: { cycleId: "cycle-1", domainApplicationId: DA_ID_A, by: "applicant" },
+    }));
   });
 
   it("flips all Active assignments for that interview to Declined", async () => {

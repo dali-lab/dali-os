@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   undo: null as unknown,
   toolbar: null as null | Record<string, unknown>,
   inspector: null as null | { tabRequest: number },
+  filmstrip: null as null | { onSelect: (id: string, mods: { shift: boolean; meta: boolean }) => void },
+  mobile: false,
   stage: null as null | { freeform: { selection: string[]; editingId: string | null; onSelect: (ids: string[]) => void; onActivate: (id: string, p: { x: number; y: number }) => void; handlers: { format: (id: string) => void } } },
 }));
 
@@ -32,7 +34,8 @@ vi.mock("~/components/sharing/ShareDialog", () => ({ ShareDialog: () => null }))
 vi.mock("~/components/collab/PresenceProvider", () => ({ PresenceProvider: (p: { children: React.ReactNode }) => createElement("div", null, p.children) }));
 vi.mock("~/components/collab/PresenceBar", () => ({ PresenceBar: () => null }));
 vi.mock("~/components/doc/upload", () => ({ uploadEditorImage: vi.fn(), uploadErrorMessage: () => "x", withUploadErrorToast: (f: unknown) => f, IMAGE_UPLOAD_ACCEPT: "image/*" }));
-vi.mock("../Filmstrip", () => ({ Filmstrip: () => createElement("div", { "data-testid": "filmstrip" }) }));
+vi.mock("../Filmstrip", () => ({ Filmstrip: (p: never) => ((h.filmstrip = p), createElement("div", { "data-testid": "filmstrip" })) }));
+vi.mock("~/hooks/useIsMobile", () => ({ useIsMobile: () => h.mobile, useMediaQuery: () => false }));
 vi.mock("../SlideStage", () => ({ SlideStage: (p: never) => ((h.stage = p), createElement("div", { "data-testid": "stage" })), DeletedSlideNotice: () => null, stageKey: (e: number, s: string) => `${e}:${s}` }));
 vi.mock("../NotesPane", () => ({ NotesPane: () => null }));
 vi.mock("../Inspector", () => ({ Inspector: (p: never) => ((h.inspector = p), createElement("aside", { "data-testid": "inspector" })) }));
@@ -93,6 +96,7 @@ beforeEach(() => {
   h.undo = { ...undo, setCurrentSlide: vi.fn(), setNavigator: vi.fn(), manager: undo.manager, step: undo.step };
   h.toolbar = null;
   h.inspector = null;
+  h.mobile = false;
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -343,5 +347,42 @@ describe("Format action", () => {
   it("is left out when several items are selected", () => {
     const { shape, image } = mountWithSlide();
     expect(findAction(elementActions(ctx([shape, image])), "format")).toBeUndefined();
+  });
+});
+
+describe("phone layout", () => {
+  it("leaves desktop with no slide list toggle", () => {
+    mountWithSlide();
+    expect(h.toolbar!.onToggleSlides).toBeUndefined();
+  });
+
+  it("starts with the slide list and inspector closed so the slide gets the width", () => {
+    h.mobile = true;
+    mountWithSlide();
+    expect(q("filmstrip")).toBeNull();
+    expect(q("inspector")).toBeNull();
+    expect(h.toolbar).toMatchObject({ inspectorHidden: true, focus: false, slidesOpen: false });
+  });
+
+  it("opens one overlay at a time and closes the slide list after a slide is picked", () => {
+    h.mobile = true;
+    const { slideId } = mountWithSlide();
+    act(() => (h.toolbar!.onToggleSlides as () => void)());
+    expect(q("filmstrip")).not.toBeNull();
+    expect(h.toolbar).toMatchObject({ slidesOpen: true });
+    act(() => h.filmstrip!.onSelect(slideId, { shift: false, meta: false }));
+    expect(q("filmstrip")).toBeNull();
+    act(() => (h.toolbar!.onToggleInspector as () => void)());
+    expect(q("inspector")).not.toBeNull();
+    act(() => (h.toolbar!.onToggleSlides as () => void)());
+    expect(q("inspector")).toBeNull();
+    expect(q("filmstrip")).not.toBeNull();
+  });
+
+  it("does not save the phone panel state over the desktop preference", () => {
+    h.mobile = true;
+    mountWithSlide();
+    act(() => (h.toolbar!.onToggleInspector as () => void)());
+    expect(stored()).toBeNull();
   });
 });

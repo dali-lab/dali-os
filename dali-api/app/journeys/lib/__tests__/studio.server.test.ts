@@ -12,6 +12,7 @@ const db = vi.hoisted(() => ({
     count: vi.fn(),
   },
   user: { findUnique: vi.fn(async () => ({ firstName: "Ana", lastName: "Torres" })) },
+  $transaction: vi.fn(),
 }));
 const notify = vi.hoisted(() => vi.fn());
 
@@ -20,17 +21,22 @@ vi.mock("~/lib/db.server", async () => {
   return { prisma: db, Prisma };
 });
 vi.mock("~/lib/notify.server", () => ({ notify }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 
+import { emit } from "~/lib/events/emit.server";
 import { countReviews, labApproved, listReviewedPage, listReviewIds, listWaitingReviews, loadReviewEntries, loadReviewEntry, REVIEWED_PAGE_SIZE, resetMyWork, reviewSubmission, saveMyWork, submitMyWork } from "../studio.server";
 import type { JourneyViewer } from "../journeys.server";
 import type { StudioLab } from "../studio-types";
 import { mod } from "./fixtures";
 
-const learner: JourneyViewer = { id: "learner", isCore: false, leadDomainIds: [] };
-const mentor: JourneyViewer = { id: "mentor", isCore: false, leadDomainIds: [] };
+const learner: JourneyViewer = { id: "learner", isCore: false, isInstructor: false, leadDomainIds: [] };
+const mentor: JourneyViewer = { id: "mentor", isCore: false, isInstructor: false, leadDomainIds: [] };
 
 const studio: StudioLab = {
   kind: "canvas",
@@ -62,6 +68,8 @@ function submission(status: string, work: object = { items: [] }, selfChecks: ob
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction.mockImplementation(async (fn: (tx: typeof db) => Promise<unknown>) => fn(db));
+  notify.mockResolvedValue(undefined);
   db.onboardingJourney.findUnique.mockResolvedValue(journeyRow());
 });
 
@@ -110,6 +118,39 @@ describe("submitting", () => {
     expect(sent.message.link).toBe("/journeys/reviews?submission=sub1");
   });
 
+  it("emits journey.lab.submitted and notifies only after the write commits", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(submission("InProgress", { items: [sticky("a"), sticky("b")] }, { s: true }));
+    const request = new Request("http://x");
+    await submitMyWork(learner, "j1", "m1", request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "journey.lab.submitted", entityId: "sub1", actor: { kind: "member", userId: "learner" },
+      data: { journeyId: "j1", moduleId: "m1" }, request,
+    });
+  });
+
+  it("emits and notifies nothing when the submit write throws", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(submission("InProgress", { items: [sticky("a"), sticky("b")] }, { s: true }));
+    db.onboardingLabSubmission.update.mockRejectedValueOnce(new Error("db"));
+    await expect(submitMyWork(learner, "j1", "m1")).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the checks fail", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(submission("InProgress", { items: [] }));
+    await submitMyWork(learner, "j1", "m1");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening one", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(submission("InProgress", { items: [sticky("a"), sticky("b")] }, { s: true }));
+    const tx = { onboardingLabSubmission: { update: vi.fn() } };
+    await submitMyWork(learner, "j1", "m1", undefined, tx as never);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(tx.onboardingLabSubmission.update).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ type: "journey.lab.submitted" }));
+  });
+
   it("refuses labs without mentor review, and work already sent", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(journeyRow({ ...studio, criteria: studio.criteria.slice(0, 2) }));
     expect(await submitMyWork(learner, "j1", "m1")).toMatchObject({ ok: false, status: 400 });
@@ -130,7 +171,7 @@ describe("reviewing", () => {
 
   it("only lets the journey's editors review, never their own work", async () => {
     db.onboardingLabSubmission.findUnique.mockResolvedValue(pending());
-    const outsider: JourneyViewer = { id: "x", isCore: false, leadDomainIds: [] };
+    const outsider: JourneyViewer = { id: "x", isCore: false, isInstructor: false, leadDomainIds: [] };
     expect(await reviewSubmission(outsider, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" })).toMatchObject({ status: 404 });
     db.onboardingLabSubmission.findUnique.mockResolvedValue(pending("mentor"));
     expect(await reviewSubmission(mentor, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" })).toMatchObject({ status: 404 });
@@ -157,6 +198,25 @@ describe("reviewing", () => {
       recipients: [{ userId: "learner" }],
       message: { copyKey: "journey.lab_approved", link: "/journeys/uiux/j1/m1?view=lab" },
     });
+  });
+
+  it("emits journey.lab.reviewed with the learner and decision", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(pending());
+    const request = new Request("http://x");
+    await reviewSubmission(mentor, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" }, request);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "journey.lab.reviewed", entityId: "sub1", actor: { kind: "member", userId: "mentor" },
+      data: { journeyId: "j1", moduleId: "m1", learnerId: "learner", decision: "approved" }, request,
+    });
+  });
+
+  it("emits and notifies nothing when the review write throws or the review is refused", async () => {
+    db.onboardingLabSubmission.findUnique.mockResolvedValue(pending());
+    db.onboardingLabSubmission.update.mockRejectedValueOnce(new Error("db"));
+    await expect(reviewSubmission(mentor, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" })).rejects.toThrow("db");
+    await reviewSubmission(mentor, "sub1", { mentorChecks: {}, note: "", decision: "approved" });
+    expect(emit).not.toHaveBeenCalled();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it("won't review work twice", async () => {
@@ -187,7 +247,7 @@ describe("queue and approval", () => {
 
   it("scopes Core viewers to every journey", async () => {
     db.onboardingLabSubmission.findMany.mockResolvedValue([]);
-    await listWaitingReviews({ id: "core", isCore: true, leadDomainIds: [] });
+    await listWaitingReviews({ id: "core", isCore: true, isInstructor: false, leadDomainIds: [] });
     expect(db.onboardingLabSubmission.findMany.mock.calls[0][0].where.journey).toEqual({});
   });
 

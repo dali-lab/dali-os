@@ -1,3 +1,4 @@
+import { taskIdFromLink } from "~/lib/task-href";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import {
@@ -6,7 +7,6 @@ import {
   Calendar,
   CalendarClock,
   Check,
-  CheckCircle2,
   Clock,
   ExternalLink,
   Eye,
@@ -30,6 +30,8 @@ import { isProjectWorkEvent } from "~/lib/notification-events";
 // server code (see NotificationBell).
 import type { OpenTask } from "~/components/NotificationBell";
 import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
+import { DeclineReasonModal } from "~/members/components/CoffeeChatDecline";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 /* ------------------------------------------------------------------ */
 /* The attention stack: open tasks, notifications (incl. meeting-invite */
@@ -108,7 +110,7 @@ function relativeTime(iso: string): string {
 // server-side, so the card would just sit here un-clearable. An answered
 // invite is done too, and shows its verdict on the task list instead.
 export function extraNotifications(
-  tasks: OpenTask[],
+  tasks: { id: string }[],
   notifications: AttentionNotification[],
 ): AttentionNotification[] {
   const taskIds = new Set(tasks.map((t) => t.id));
@@ -137,17 +139,22 @@ export function generalTaskCount(tasks: { eventType?: string | null }[]): number
 }
 
 /**
- * Cards past the loaded pages, per tab. `tasks` and `projectTasks` are every row
- * loaded so far, cleared ones included, so clearing a card doesn't also shrink
- * the unloaded remainder. Task pings past the first page aren't counted: most
- * fold into a project card once loaded.
+ * Cards past the loaded pages, per tab. `tasks`, `notifications` and
+ * `projectTasks` are every row loaded so far, cleared ones included, so
+ * clearing a card doesn't also shrink the unloaded remainder. Task pings past
+ * the first page aren't counted: most fold into a project card once loaded.
  */
 export function unloadedCounts(
-  tasks: { eventType?: string | null }[],
+  tasks: { id: string; eventType?: string | null }[],
+  notifications: AttentionNotification[],
   projectTasks: unknown[],
   totals: FeedTotals = {},
 ): Record<FeedTab, number> {
-  const general = generalTaskCount(tasks);
+  const general =
+    generalTaskCount(tasks) +
+    extraNotifications(tasks, notifications).filter(
+      (n) => !n.readAt && !isProjectWorkEvent(n.eventType),
+    ).length;
   return {
     work: Math.max(0, (totals.projectTasks ?? projectTasks.length) - projectTasks.length),
     admin: Math.max(0, (totals.generalTasks ?? general) - general),
@@ -190,7 +197,7 @@ export function attentionTotal(
 ): number {
   const counts = feedTabCounts(
     splitFeed(tasks, notifications, projectTasks),
-    unloadedCounts(tasks, projectTasks, totals),
+    unloadedCounts(tasks, notifications, projectTasks, totals),
   );
   return counts.work + counts.admin;
 }
@@ -219,14 +226,9 @@ export const FEED_TAB_LABELS: Record<FeedTab, string> = {
 };
 
 // Which project task a ping is about: task.* events link to the board with
-// `?task=<id>`.
+// `?side=task:<id>` (older ones `?task=<id>`).
 function pingTaskId(link: string | null): string | null {
-  if (!link) return null;
-  try {
-    return new URL(link, "http://x").searchParams.get("task");
-  } catch {
-    return null;
-  }
+  return taskIdFromLink(link);
 }
 
 export function splitFeed(
@@ -317,7 +319,7 @@ export function TasksDrawer({
   const [tab, setTab] = useState<FeedTab>("work");
   const feed = splitFeed(tasks, notifications, projectTasks);
   const shown = attentionCount(tasks, notifications, projectTasks);
-  const counts = feedTabCounts(feed, unloadedCounts(tasks, projectTasks, totals));
+  const counts = feedTabCounts(feed, unloadedCounts(tasks, notifications, projectTasks, totals));
   const count = counts.work + counts.admin;
 
   return (
@@ -405,18 +407,14 @@ export function TaskFeed({
 }) {
   if (cards.length === 0 && !pager?.hasMore) {
     return (
-      <div className="m-auto flex flex-col items-center gap-2.5 py-10 text-center text-os-grey">
-        <CheckCircle2 strokeWidth={1.5} className="h-5 w-5" aria-hidden />
-        <strong className="text-base text-foreground">You&apos;re all caught up</strong>
-        <span className="text-sm">
-          {emptyText ??
-            (tab === "work"
-              ? "New project tasks will show up here."
-              : tab === "admin"
-                ? "Invites, mentions and requests will show up here."
-                : "New tasks will show up here.")}
-        </span>
-      </div>
+      <EmptyState art="all-ticked" title="You're all caught up" className="m-auto py-10">
+        {emptyText ??
+          (tab === "work"
+            ? "New project tasks will show up here."
+            : tab === "admin"
+              ? "Invites, mentions and requests will show up here."
+              : "New tasks will show up here.")}
+      </EmptyState>
     );
   }
   return (
@@ -845,10 +843,11 @@ function NotificationCard({
   );
 }
 
-// Accept / Decline for an anonymous coffee chat invite, posted to the invite's
-// own page action. Accepting swaps this card for one naming the sender.
+// Accept / Decline for a coffee chat or resume review request, posted to the
+// request's own page action. Decline asks for an optional reason first.
 function CoffeeChatAnswer({ action }: { action: string }) {
   const fetcher = useFetcher<{ error?: string } | null>();
+  const [declining, setDeclining] = useState(false);
   const busy = fetcher.state !== "idle";
   const sent = useRef(false);
   // The shell's task list refreshes on this event, not on a route revalidation,
@@ -860,19 +859,30 @@ function CoffeeChatAnswer({ action }: { action: string }) {
       notifyTasksChanged();
     }
   }, [busy]);
-  const answer = (value: "accept" | "decline") =>
-    fetcher.submit({ answer: value }, { method: "post", action });
+  const answer = (value: "accept" | "decline", reason?: string) =>
+    fetcher.submit(reason ? { answer: value, reason } : { answer: value }, { method: "post", action });
   return (
     <>
       <button type="button" onClick={() => answer("accept")} disabled={busy} className={ctaClass(true)}>
         <Check className={ctaIcon} aria-hidden />
         Accept
       </button>
-      <button type="button" onClick={() => answer("decline")} disabled={busy} className={ctaClass(false)}>
+      <button type="button" onClick={() => setDeclining(true)} disabled={busy} className={ctaClass(false)}>
         <X className={ctaIcon} aria-hidden />
         Decline
       </button>
-      {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      {!declining && fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
+      <DeclineReasonModal
+        open={declining}
+        firstName={null}
+        busy={busy}
+        error={fetcher.data?.error}
+        onClose={() => setDeclining(false)}
+        onDecline={(reason) => {
+          answer("decline", reason);
+          setDeclining(false);
+        }}
+      />
     </>
   );
 }

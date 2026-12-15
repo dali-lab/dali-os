@@ -44,18 +44,23 @@ import {
   activeSubtabHref,
   visibleAreas,
   visibleSubtabs,
+  CORE_EXPENSE_REVIEW_HREF,
+  CORE_TERM_FORMS_HREF,
+  CORE_AGREEMENTS_HREF,
   type NavArea,
   type RoleFlags,
 } from '~/lib/nav-areas'
 import { useOpenAsk } from '~/ask/components/use-ask'
 import { useFeatureFlag } from '~/components/FeatureFlags'
 import { useAdminAttention } from '~/admin/useAdminAttention'
+import { useNavCount } from '~/components/shell/useNavCount'
 import { useEmailUnread } from '~/email/lib/use-email-unread'
 import { Rail } from '~/components/shell/Rail'
 import { useUpcomingMeetings } from '~/components/shell/RailUpcoming'
 import { RailEdgeHandle } from '~/components/shell/RailEdgeHandle'
 import { userMenuEntries } from '~/components/shell/rail-model'
 import { PageBar } from '~/components/shell/PageBar'
+import { NewTaskAnywhere } from '~/projects/progress/new-task/NewTaskAnywhere'
 import { DockedNavigationProgress } from '~/components/NavigationProgress'
 import { PageBarSlotProvider, useShellHeaderHeight } from '~/components/shell/page-bar-slot'
 
@@ -72,8 +77,9 @@ interface LayoutOSProps {
   hasActiveHiringAccess?: boolean
   isLabMentor?: boolean
   isInstructor?: boolean
-  isAlumni?: boolean
+  hasAlumniView?: boolean
   isNewMember?: boolean
+  owesCeCredit?: boolean
   /** Starred pages/routes, most-recently pinned first — carried by the top bar. */
   favorites?: FavoritePage[]
   /** Receives local reorders of `favorites` (drag, Move left/right, Remove). */
@@ -82,8 +88,6 @@ interface LayoutOSProps {
   impersonating?: boolean
   impersonationAllowsWrites?: boolean
   focusMode?: boolean
-  /** A published release note the viewer can see is newer than their last visit. */
-  hasUnseenReleaseNotes?: boolean
   desktopHintDismissed?: boolean
   /** The routed page fills the shell's main column instead of growing past it
    *  (see `handle.fitViewport`) — the shell is then bounded to the window and
@@ -112,14 +116,14 @@ export function LayoutOS({
   hasActiveHiringAccess = false,
   isLabMentor = false,
   isInstructor = false,
-  isAlumni = false,
+  hasAlumniView = false,
   isNewMember = false,
+  owesCeCredit = false,
   favorites = [],
   onFavoritesChange,
   impersonating = false,
   impersonationAllowsWrites = false,
   focusMode = false,
-  hasUnseenReleaseNotes = false,
   desktopHintDismissed = false,
   fitViewport = false,
   tabStripHint = false,
@@ -194,6 +198,7 @@ export function LayoutOS({
       : null
   const path = pendingPath ?? location.pathname + location.search
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
+  const [feedbackSlot, setFeedbackSlot] = useState<HTMLElement | null>(null)
   const [lastAreaKey, setLastAreaKey] = useState('projects')
 
   useEffect(() => {
@@ -216,19 +221,19 @@ export function LayoutOS({
     hasActiveHiringAccess,
     isLabMentor,
     isInstructor,
-    isAlumni,
+    hasAlumniView,
     isNewMember,
+    owesCeCredit,
   }
-  // The `community` flag adds the Community area and moves Community into it, so
-  // every nav matcher below has to be handed the same map.
+  // Every nav matcher below has to be handed the same map.
   const navFlags = {
-    community: useFeatureFlag('community'),
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
-    'core-taskboard': useFeatureFlag('core-taskboard'),
+    expenses: useFeatureFlag('expenses'),
+    paperwork: useFeatureFlag('paperwork'),
+    'core-term-forms': useFeatureFlag('core-term-forms'),
+    'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
-  const releaseNotesEnabled = useFeatureFlag('release-notes')
-  const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
   const areas = visibleAreas(roleFlags, navFlags)
@@ -240,10 +245,29 @@ export function LayoutOS({
   // follows the rail's selected mode (home keeps the default accent).
   const accentArea =
     routeArea ??
-    (['/calendar', '/email', '/drive'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+    (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+  const accentKey = accentArea?.key
+  useEffect(() => {
+    if (!accentKey) return
+    const vars: Record<string, string> = {
+      '--mode-accent': areaTint(accentKey),
+      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentKey)} 78%, white)`,
+      '--mode-accent-ink': areaInk(accentKey),
+      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentKey)} 82%, black)`,
+    }
+    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
+    return () => {
+      for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
+    }
+  }, [accentKey])
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined
+  const paperworkCount = useNavCount('/api/paperwork/count', activeSubtabs.some((t) => t.href === '/paperwork'), path)
+  const mentorshipCount = useNavCount('/api/mentorship/count', activeSubtabs.some((t) => t.href === '/mentorship'), path)
+  const expenseReviewCount = useNavCount('/api/expenses/review-count', activeSubtabs.some((t) => t.href === CORE_EXPENSE_REVIEW_HREF), path)
+  const termFormsCount = useNavCount('/api/core/term-forms/count', activeSubtabs.some((t) => t.href === CORE_TERM_FORMS_HREF), path)
+  const agreementsCount = useNavCount('/api/core/agreements/count', activeSubtabs.some((t) => t.href === CORE_AGREEMENTS_HREF), path)
   // Nothing to switch to, so the area's sub-tabs join the pinned list.
   const singleArea = areas.length === 1
 
@@ -290,16 +314,8 @@ export function LayoutOS({
   const openCurrentPageInDesktop = useOpenCurrentPageInDesktop()
   useDesktopHint({ enabled: browserDesktop, dismissed: desktopHintDismissed })
   const userMenuItems = userMenuEntries({
-    releaseNotes: releaseNotesEnabled,
     desktopDownload: browserDesktop,
   })
-  const onReleaseNotes = path.startsWith('/release-notes')
-  // The layout loader rarely revalidates, so its flag stays stale after a visit.
-  const [visitedReleaseNotes, setVisitedReleaseNotes] = useState(onReleaseNotes)
-  useEffect(() => {
-    if (onReleaseNotes) setVisitedReleaseNotes(true)
-  }, [onReleaseNotes])
-  const showWhatsNewDot = hasUnseenReleaseNotes && !onReleaseNotes && !visitedReleaseNotes
 
   const tasksDrawer = (
     <TasksDrawer
@@ -309,7 +325,7 @@ export function LayoutOS({
       notifications={feedItems}
       projectTasks={projectTasks}
       totals={feedTotals}
-      singleFeed={isAlumni}
+      singleFeed={hasAlumniView}
       onOpen={(url, label) => {
         closeBellPanel()
         openInWorkspace({ url, label })
@@ -354,7 +370,7 @@ export function LayoutOS({
       photoUrl={photoUrl}
       path={path}
       navFlags={navFlags}
-      isAlumni={isAlumni}
+      hasAlumniView={hasAlumniView}
       isNewMember={isNewMember}
       home={home}
       pinned={pinned}
@@ -375,9 +391,9 @@ export function LayoutOS({
       activeArea={activeArea}
       activeSubtabs={activeSubtabs}
       activeHref={activeHref}
+      subtabCounts={{ '/paperwork': paperworkCount, '/mentorship': mentorshipCount, [CORE_EXPENSE_REVIEW_HREF]: expenseReviewCount, [CORE_TERM_FORMS_HREF]: termFormsCount, [CORE_AGREEMENTS_HREF]: agreementsCount }}
       onSelectArea={selectArea}
       userMenuItems={userMenuItems}
-      showWhatsNewDot={showWhatsNewDot}
       topInset={!showTabs}
     />
   )
@@ -430,7 +446,7 @@ export function LayoutOS({
         <div className="flex items-center gap-3">
           <button
             type="button"
-            className="-ml-1.5 p-1.5 text-os-grey hover:text-foreground"
+            className="-ml-1.5 inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
             aria-label={mobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={mobileNavOpen}
             aria-controls="os-mobile-nav"
@@ -446,12 +462,13 @@ export function LayoutOS({
             dali.os
           </button>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 touch:gap-1">
+          <span ref={setFeedbackSlot} className="flex items-center" />
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="p-1.5 text-os-grey hover:text-foreground"
-            aria-label="Search (⌘K)"
+            className="inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label="Search"
             title="Search (⌘K)"
           >
             <Search className="h-5 w-5" />
@@ -459,8 +476,8 @@ export function LayoutOS({
           <button
             type="button"
             {...tabClickProps({ url: '/notifications', label: 'My Tasks' })}
-            className="relative p-1.5 text-os-grey hover:text-foreground"
-            aria-label={`My Tasks — ${taskCount} open`}
+            className="relative inline-flex items-center justify-center p-1.5 text-os-grey hover:text-foreground touch:min-h-[40px] touch:min-w-[40px]"
+            aria-label={`My Tasks, ${taskCount} open`}
           >
             <Bell className="h-5 w-5" />
             {taskCount > 0 && (
@@ -545,6 +562,7 @@ export function LayoutOS({
       </PageBarSlotProvider>
 
       <FeedbackButton
+        mobileSlot={feedbackSlot}
         pagePath={path}
         onOpenFeed={() => openInWorkspace({ url: '/feedback', label: 'Feedback' })}
       />
@@ -557,9 +575,10 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
-        onAsk={askEnabled ? openAsk : undefined}
+        onAsk={openAsk}
       />
       <OpenInDesktopRedirect />
+      <NewTaskAnywhere />
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { resolveUserTimeZone, zonedWallTimeUtc } from "~/lib/timezone";
-import { getRoleLabel, getUserRoleInstances } from "~/lib/roles";
+import { currentTerm, describeRole, getUserRoleInstances, type RoleTerm } from "~/lib/roles";
 import { formatPayPeriod, payPeriodFor, PAY_PERIOD_DAYS } from "~/lib/pay-period";
 import { timeEntryDayUtc } from "~/calendar/lib/timesheet-day";
 import { clockTime, offsetHireHandoffs, splitAtMidnight, type JobxRow } from "~/calendar/lib/jobx-rows";
@@ -26,6 +26,7 @@ import { clockTime, offsetHireHandoffs, splitAtMidnight, type JobxRow } from "~/
 // Entry times are wall-clock in the member's timesheet zone, because that's
 // what JobX's hour/minute/AM-PM selects take.
 const UNASSIGNED_KEY = "unassigned";
+const NO_ROLE_LABEL = "No role";
 const LOOKBACK_PERIODS = 26;
 const DAY_MS = 86_400_000;
 
@@ -82,34 +83,72 @@ export async function loader({ request }: Route.LoaderArgs) {
     timeEntryDayUtc({ date: now.toISOString(), startTime: now.toISOString() }, timezone),
   );
 
-  const byKey = new Map<string, { label: string; entries: typeof entries }>();
+  type Bucket = { label: string; term: RoleTerm | null; current: boolean; entries: typeof entries };
+  const byKey = new Map<string, Bucket>();
   for (const e of entries) {
     const key = e.roleRefId ?? UNASSIGNED_KEY;
     let bucket = byKey.get(key);
     if (!bucket) {
-      const label =
-        e.assignmentType && e.roleRefId
-          ? ((await getRoleLabel(e.assignmentType, e.roleRefId)) ?? "DALI Hours")
-          : "DALI Hours";
-      bucket = { label, entries: [] };
+      const role = e.assignmentType && e.roleRefId ? await describeRole(e.assignmentType, e.roleRefId) : null;
+      bucket = { label: role?.label ?? NO_ROLE_LABEL, term: role?.term ?? null, current: false, entries: [] };
       byKey.set(key, bucket);
     }
     bucket.entries.push(e);
   }
-  // Every paid role the member holds this term, not just the ones with hours
-  // logged — a new hire needs to see their role before they've logged against it.
-  for (const role of await getUserRoleInstances(userId, undefined, request)) {
-    if (!byKey.has(role.roleRefId)) byKey.set(role.roleRefId, { label: role.label, entries: [] });
+  const [heldRoles, term] = await Promise.all([
+    getUserRoleInstances(userId, undefined, request),
+    currentTerm(request),
+  ]);
+  for (const role of heldRoles) {
+    const bucket = byKey.get(role.roleRefId);
+    if (bucket) bucket.current = true;
+    else {
+      byKey.set(role.roleRefId, {
+        label: role.label,
+        term: role.assignmentType === "Custom" || !term ? null : { code: term.code, sortKey: term.sortKey },
+        current: true,
+        entries: [],
+      });
+    }
   }
-  const availableHires = Array.from(byKey.entries()).map(([key, v]) => ({ key, label: v.label }));
 
-  // Default to a bucket that actually has hours — landing on an empty role
-  // just because it sorts first would look like the pull had failed.
-  const firstWithEntries = availableHires.find((h) => byKey.get(h.key)!.entries.length > 0);
+  const focusPeriod = requestedPeriod ?? currentPeriod;
+  const hasHoursIn = (b: Bucket, period: ReturnType<typeof payPeriodFor>) =>
+    b.entries.some((e) => {
+      const day = timeEntryDayUtc(
+        { date: e.date.toISOString(), startTime: e.startTime?.toISOString() ?? null },
+        timezone,
+      );
+      return payPeriodFor(day).index === period.index;
+    });
+  const hires = Array.from(byKey.entries()).map(([key, b]) => ({
+    key,
+    b,
+    recent: b.current || hasHoursIn(b, focusPeriod),
+  }));
+  hires.sort(
+    (x, y) =>
+      Number(x.key === UNASSIGNED_KEY) - Number(y.key === UNASSIGNED_KEY) ||
+      Number(y.recent) - Number(x.recent) ||
+      (y.b.term?.sortKey ?? -1) - (x.b.term?.sortKey ?? -1),
+  );
+  const labelOf = (b: Bucket) => (b.term ? `${b.label} · ${b.term.code}` : b.label);
+
+  // Default to a role with hours in the JobX page's period, then any with hours:
+  // landing on an empty role would look like the pull had failed.
+  const withHours = hires.filter((h) => h.b.entries.length > 0);
   const hireKey =
     hireKeyParam && byKey.has(hireKeyParam)
       ? hireKeyParam
-      : (firstWithEntries?.key ?? availableHires[0]?.key ?? null);
+      : (withHours.find((h) => h.key !== UNASSIGNED_KEY && hasHoursIn(h.b, focusPeriod))?.key ??
+        withHours[0]?.key ??
+        hires[0]?.key ??
+        null);
+  const availableHires = hires.map((h) => ({
+    key: h.key,
+    label: labelOf(h.b),
+    recent: h.recent || h.key === hireKey,
+  }));
   const hire = hireKey ? byKey.get(hireKey)! : null;
 
   // Every hire's rows are built together: a handoff between two hires is
@@ -171,7 +210,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const payload = {
     timezone,
     hireKey,
-    hireLabel: hire?.label ?? null,
+    hireLabel: hire ? labelOf(hire) : null,
     availableHires,
     periodKey: selected ? ymd(selected.period.start) : null,
     periods: sorted.map((p) => ({

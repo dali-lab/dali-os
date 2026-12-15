@@ -5,6 +5,7 @@ import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
@@ -328,14 +329,14 @@ export function FinalizeModal({
                     >
                       Channel name
                     </label>
-                    <input
+                    <TextInput
+                      size="sm"
                       id="finalize-slack-channel"
-                      type="text"
                       value={slackChannel}
                       disabled={running || savingFields}
                       onChange={(e) => setSlackChannel(e.target.value)}
                       placeholder="project-name"
-                      className="mt-1 w-full px-2 py-1 text-xs border border-border rounded-md bg-background text-foreground disabled:opacity-60"
+                      className="mt-1"
                     />
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       Lowercase + hyphens. Shared with the project page. Save to sync; the
@@ -351,14 +352,14 @@ export function FinalizeModal({
                     >
                       Team slug
                     </label>
-                    <input
+                    <TextInput
+                      size="sm"
                       id="finalize-github-slug"
-                      type="text"
                       value={githubSlug}
                       disabled={running || savingFields}
                       onChange={(e) => setGithubSlug(e.target.value)}
                       placeholder="project-team"
-                      className="mt-1 w-full px-2 py-1 text-xs border border-border rounded-md bg-background text-foreground disabled:opacity-60"
+                      className="mt-1"
                     />
                     <p className="text-[10px] text-muted-foreground mt-0.5">
                       Shared with the project page. Save to sync; the team is get-or-created

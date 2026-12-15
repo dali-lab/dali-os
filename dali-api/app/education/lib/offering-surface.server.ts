@@ -81,6 +81,7 @@ export async function submitApplyAction({ request, params }: OfferingArgs, surfa
   }
 
   const result = await submitApplication({
+    request,
     offeringId: params.offeringId!,
     userId: auth.user.sub,
     answers,
@@ -184,6 +185,7 @@ export async function submitAssignmentAction({ request, params }: AssignmentArgs
     return Response.json({ error: "Invalid file list." }, { status: 400 });
   }
   const result = await submitAssignment({
+    request,
     assignmentId: params.assignmentId!,
     offeringId: params.offeringId!,
     studentId: auth.user.sub,
@@ -261,6 +263,7 @@ export async function hubAction({ request, params }: OfferingArgs, surface: Offe
     offeringId: params.offeringId!,
     userId: auth.user.sub,
     isManager,
+    request,
   });
 }
 
@@ -271,6 +274,7 @@ export async function withdrawOfferingAction({ request, params }: OfferingArgs) 
   if (formData.get("intent") !== "withdraw")
     return Response.json({ error: "Unknown intent" }, { status: 400 });
   const result = await withdrawApplication({
+    request,
     userId: auth.user.sub,
     offeringId: params.offeringId!,
   });

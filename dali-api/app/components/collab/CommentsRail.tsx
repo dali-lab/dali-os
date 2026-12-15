@@ -17,7 +17,7 @@ export type Comment = {
   anchor: { kind: "blocknote" } | null;
   createdAt: string;
   // File comments: the ProjectFileVersion current when the comment was
-  // written. Null on doc/pagedoc comments and pre-pinning file comments.
+  // written. Null on doc comments and pre-pinning file comments.
   versionId?: string | null;
 };
 
@@ -85,18 +85,14 @@ export function CommentsRail({
   // Inline-comment hooks. Provided only by the document editor.
   onFocusInlineThread,
   registerRefresh,
-  mentionPath,
   focusCommentId,
   versionLabels,
   versionId,
 }: {
-  targetType: "doc" | "file" | "pagedoc";
+  targetType: "doc" | "file";
   targetId: string;
   currentUserId: string;
   canComment: boolean;
-  // For page-doc FAQ comments: the current page path, sent so @-mention
-  // notifications can deep-link back to the guide (with ?doc=1).
-  mentionPath?: string;
   // Arriving from a comment-mention notification (?comment=<id>): scroll to and
   // flash this comment once threads load.
   focusCommentId?: string;
@@ -196,7 +192,6 @@ export function CommentsRail({
           body: plainBody,
           ...(bodyJson !== undefined ? { bodyJson } : {}),
           parentId,
-          path: mentionPath,
           versionId,
         }),
       });
@@ -327,14 +322,12 @@ export function CommentsRail({
                     />
                   </div>
                 ) : (
-                  // Actions stay out of the way until the thread is hovered or
-                  // keyboard-focused, so the list reads as plain conversation.
-                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                  <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                     {canComment && (
                       <button
                         type="button"
                         onClick={() => setReplyTo(t.root.id)}
-                        className="text-muted-foreground hover:text-foreground"
+                        className="text-muted-foreground hover:text-foreground touch:min-h-8 touch:px-2"
                       >
                         Reply
                       </button>
@@ -344,7 +337,7 @@ export function CommentsRail({
                         type="button"
                         disabled={busy}
                         onClick={() => remove(t.root.id)}
-                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive"
+                        className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                       >
                         <Trash2 className="h-3 w-3" /> Delete
                       </button>

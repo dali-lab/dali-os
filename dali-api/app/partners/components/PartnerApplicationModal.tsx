@@ -1,6 +1,6 @@
 // Partner application record modal — follows TaskModal's conventions (record
 // mode with a pencil to edit, useDialog guarded close) but wide, with the
-// detail pages' OsTabBar over the content and the editable properties in a
+// detail pages' tab row over the content and the editable properties in a
 // persistent sidebar on the right. specs/partner-crm.md §5.
 //
 // Mounted from the board route (app/partners/components/PartnerBoard.tsx),
@@ -8,13 +8,26 @@
 // (see partner-detail-fetch.ts) rather than a <Form>/useFetcher — a
 // cross-route redirect from a fetcher would navigate the whole app there.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Maximize2, Pencil, X } from "lucide-react";
+import {
+  Activity,
+  CalendarDays,
+  CalendarRange,
+  FolderKanban,
+  ClipboardCheck,
+  FileText,
+  Mail,
+  Maximize2,
+  Pencil,
+  ScrollText,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Modal } from "~/components/Modal";
 import { MultiSelect, Select, Tooltip } from "~/components/ui/floating";
 import { Button, buttonClasses } from "~/components/ui/Button";
-import { OsTabBar } from "~/components/os-page";
+import { PageTabRow } from "~/components/os-page";
 import { useDialog } from "~/components/ui/dialog";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -31,21 +44,25 @@ import { EmailTab } from "./application/EmailTab";
 import { PropertyRail } from "./application/PropertyRail";
 import { STAGE_TONE } from "./application/rail";
 import { StageActions } from "./application/StageActions";
+import { DeleteApplicationButton } from "./application/DeleteApplicationButton";
 import { SowTab } from "./application/SowTab";
 import { ScheduleInterviewModal } from "./ScheduleInterviewModal";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 const TAB_ROW_LIMIT = 8;
 
-type Tab = "activity" | "details" | "sow" | "meetings" | "evaluation" | "email";
-const TABS: { key: Tab; label: string }[] = [
-  { key: "activity", label: "Activity" },
-  { key: "details", label: "Details" },
-  { key: "sow", label: "Statement of work" },
-  { key: "meetings", label: "Meetings" },
-  { key: "evaluation", label: "Evaluation" },
-  { key: "email", label: "Email" },
+type Tab = "planning" | "activity" | "details" | "sow" | "meetings" | "evaluation" | "email";
+const PLANNING_TAB = { key: "planning" as const, label: "Planning", icon: CalendarRange };
+const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
+  { key: "activity", label: "Activity", icon: Activity },
+  { key: "details", label: "Details", icon: FileText },
+  { key: "sow", label: "Statement of work", icon: ScrollText },
+  { key: "meetings", label: "Meetings", icon: CalendarDays },
+  { key: "evaluation", label: "Evaluation", icon: ClipboardCheck },
+  { key: "email", label: "Email", icon: Mail },
 ];
 
 const CREATE_SOURCES: { value: string; label: string }[] = [
@@ -62,19 +79,24 @@ export function PartnerApplicationModal({
   termOptions,
   onClose,
   onChanged,
+  planningTab,
+  projectId,
 }: {
   /** null = create mode. */
-  card: PartnerCardModel | null;
+  card: Pick<PartnerCardModel, "id"> | null;
   canEdit: boolean;
   domainOptions: { id: string; name: string }[];
   termOptions: { id: string; code: string }[];
   onClose: () => void;
   /** Called after any save/move/create the caller should refresh the board for. */
   onChanged: () => void;
+  planningTab?: ReactNode;
+  projectId?: string | null;
 }) {
   const isCreate = !card;
   const dialog = useDialog();
-  const [tab, setTab] = useState<Tab>("activity");
+  const [tab, setTab] = useState<Tab>(planningTab ? "planning" : "activity");
+  const tabs = planningTab ? [PLANNING_TAB, ...TABS] : TABS;
   const [detail, setDetail] = useState<ApplicationDetailResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState(false);
@@ -227,7 +249,8 @@ export function PartnerApplicationModal({
                 }}
                 className="flex min-w-0 items-center gap-2"
               >
-                <input
+                <TextInput
+                  size="lg"
                   autoFocus
                   type="text"
                   value={titleDraft}
@@ -239,7 +262,7 @@ export function PartnerApplicationModal({
                     }
                   }}
                   aria-label="Application title"
-                  className="min-w-0 flex-1 rounded-xl border px-3 py-1.5 text-lg text-foreground focus:border-os-accent focus:outline-none"
+                  className="min-w-0 flex-1 text-lg"
                 />
                 <Button type="button" variant="secondary" size="sm" onClick={() => setEditingTitle(false)}>
                   Cancel
@@ -279,15 +302,24 @@ export function PartnerApplicationModal({
           </div>
           <div className="flex flex-shrink-0 items-center gap-1.5">
             {!isCreate && detail && (
-              <Tooltip content="Open full page">
-                <Link
-                  to={`/core/partners/applications/${detail.application.id}`}
-                  className="os-icon-btn"
-                  aria-label="Open full page"
-                >
-                  <Maximize2 className="h-4 w-4" aria-hidden />
-                </Link>
-              </Tooltip>
+              <>
+                {projectId && (
+                  <Tooltip content="Open project">
+                    <Link to={`/projects/${projectId}`} className="os-icon-btn" aria-label="Open project">
+                      <FolderKanban className="h-4 w-4" aria-hidden />
+                    </Link>
+                  </Tooltip>
+                )}
+                <Tooltip content="Open full page">
+                  <Link
+                    to={`/core/partners/applications/${detail.application.id}`}
+                    className="os-icon-btn"
+                    aria-label="Open full page"
+                  >
+                    <Maximize2 className="h-4 w-4" aria-hidden />
+                  </Link>
+                </Tooltip>
+              </>
             )}
             {!isCreate && !editingTitle && canEdit && detail && (
               <button
@@ -302,6 +334,16 @@ export function PartnerApplicationModal({
                 <Pencil className="h-4 w-4" aria-hidden />
               </button>
             )}
+            {!isCreate && !editingTitle && canEdit && detail && !detail.application.resultingProjectId && (
+              <DeleteApplicationButton
+                applicationId={detail.application.id}
+                title={detail.application.title}
+                onDeleted={() => {
+                  onClose();
+                  onChanged();
+                }}
+              />
+            )}
             <button type="button" onClick={() => void guardedClose()} className="os-icon-btn" aria-label="Close">
               <X className="h-5 w-5" aria-hidden />
             </button>
@@ -315,12 +357,11 @@ export function PartnerApplicationModal({
                 <span className="os-field-label">
                   Title<span className="os-required-mark">*</span>
                 </span>
-                <input
+                <TextInput
                   autoFocus
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="What is the partner pitching?"
-                  className="w-full"
                 />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -328,32 +369,29 @@ export function PartnerApplicationModal({
                   <span className="os-field-label">
                     Contact email<span className="os-required-mark">*</span>
                   </span>
-                  <input
+                  <TextInput
                     type="email"
                     value={contactEmail}
                     onChange={(e) => setContactEmail(e.target.value)}
                     placeholder="contact@company.com"
-                    className="w-full"
                   />
                 </label>
                 <label className="os-field-group">
                   <span className="os-field-label">Contact name</span>
-                  <input
+                  <TextInput
                     value={contactName}
                     onChange={(e) => setContactName(e.target.value)}
                     placeholder="Jane Smith (optional)"
-                    className="w-full"
                   />
                 </label>
               </div>
               <label className="os-field-group">
                 <span className="os-field-label">Summary</span>
-                <textarea
+                <TextArea
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
                   rows={3}
                   placeholder="One-paragraph synopsis for the lab."
-                  className="w-full"
                 />
               </label>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -396,15 +434,20 @@ export function PartnerApplicationModal({
           ) : !detail ? (
             <p className="text-sm text-muted-foreground">Loading…</p>
           ) : (
-            <div className="min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-8">
+            <>
+            <PageTabRow
+              label="Application sections"
+              tabs={tabs.map((t) => ({
+                label: t.label,
+                icon: t.icon,
+                active: tab === t.key,
+                onClick: () => setTab(t.key),
+              }))}
+            />
+            <div className="mt-5 min-w-0 md:grid md:grid-cols-[minmax(0,1fr)_280px] md:gap-8">
               <div className="min-w-0">
-                <OsTabBar
-                  ariaLabel="Application sections"
-                  tabs={TABS}
-                  active={tab}
-                  onSelect={setTab}
-                />
-                <div className="mt-5">
+                <div>
+                  {tab === "planning" && planningTab}
                   {tab === "activity" && (
                     <ActivityTab
                       applicationId={detail.application.id}
@@ -497,6 +540,7 @@ export function PartnerApplicationModal({
                 />
               </aside>
             </div>
+            </>
           )}
         </div>
 

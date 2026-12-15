@@ -13,6 +13,8 @@ import { useState } from "react";
 import { useFetcher } from "react-router";
 import { Info, Plus, History, AlertTriangle } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { Select } from "~/components/ui/floating";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   GL_SUBACTIVITIES,
   PROJECT_FUNDING_TYPES,
@@ -41,9 +43,6 @@ export type ChartStringRowView = {
   createdAt: string;
   createdBy: string | null;
 };
-
-const field =
-  "w-full rounded-os-input border border-os-container bg-os-input px-3 py-2 text-sm text-foreground placeholder:text-os-grey";
 
 /** A chart string, dot-separated, with the segment that identifies the project
  *  picked out — GL puts it fourth (Activity), PTAEO first (Project). Seeing
@@ -212,18 +211,12 @@ export function ChartStringPanel({
 
           <label className="flex flex-col gap-1">
             <span className="text-xs text-os-grey">Term</span>
-            <select
+            <Select
               name="termId"
               defaultValue={currentTermId ?? termOptions[0]?.id}
-              className={field}
+              options={termOptions.map((t) => ({ value: t.id, label: t.code }))}
               required
-            >
-              {termOptions.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.code}
-                </option>
-              ))}
-            </select>
+            />
           </label>
 
           {/* Type first: it decides what the string should look like, and for
@@ -233,32 +226,27 @@ export function ChartStringPanel({
             {/* GL vs PTAEO is the string's format and the validator reads it
                 off the shape — asking for it again is how a PTAEO ended up
                 labelled GL. This asks only how the work is paid for. */}
-            <select
+            <Select
               name="fundingType"
               value={fundingType}
-              onChange={(e) => {
-                const next = (e.target.value || null) as ProjectFundingType | null;
-                setFundingType(e.target.value);
-                setChartString((cur) => chartStringForFundingType(cur, next));
+              onChange={(v) => {
+                setFundingType(v);
+                setChartString((cur) => chartStringForFundingType(cur, (v || null) as ProjectFundingType | null));
               }}
-              className={field}
-            >
-              <option value="">Not set</option>
-              {PROJECT_FUNDING_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {PROJECT_FUNDING_TYPE_LABELS[t]}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Not set" },
+                ...PROJECT_FUNDING_TYPES.map((t) => ({ value: t, label: PROJECT_FUNDING_TYPE_LABELS[t] })),
+              ]}
+            />
           </label>
 
           <label className="flex flex-col gap-1">
             <span className="text-xs text-os-grey">Chart string</span>
-            <input
+            <TextInput
               name="chartString"
               value={chartString}
               onChange={(e) => setChartString(e.target.value)}
-              className={cn(field, "font-mono")}
+              mono
               placeholder="523241.5000.B04662.XXXXX.330"
               required
             />
@@ -270,22 +258,20 @@ export function ChartStringPanel({
           </label>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            <input name="fpNumber" className={field} placeholder="FP number" />
-            <input name="awardId" className={field} placeholder="Award (AWD…)" />
+            <TextInput name="fpNumber" placeholder="FP number" />
+            <TextInput name="awardId" placeholder="Award (AWD…)" />
           </div>
-          <input
+          <TextInput
             name="rapportName"
-            className={field}
             placeholder="RAPPORT title, if it differs from the project name"
           />
           {current.length > 0 && (
-            <input
+            <TextInput
               name="supersedeReason"
-              className={field}
               placeholder="Why this replaces the current one"
             />
           )}
-          <input name="note" className={field} placeholder="Note (optional)" />
+          <TextInput name="note" placeholder="Note (optional)" />
 
           <div className="flex gap-2">
             <button

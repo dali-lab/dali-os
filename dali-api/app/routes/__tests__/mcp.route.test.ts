@@ -20,6 +20,7 @@ const h = vi.hoisted(() => {
     enterAgentContext: vi.fn(),
     readMe: vi.fn(),
     readBoard: vi.fn(),
+    readBacklog: vi.fn(),
     registryRun: vi.fn(),
     isFeatureEnabled: vi.fn(),
     readRun: vi.fn(),
@@ -56,7 +57,7 @@ vi.mock("~/mcp/registry", async () => {
     flagged_tool: {
       def: { name: "flagged_tool", description: "f", requiredScope: "mcp:read", inputSchema: { type: "object" } },
       run: vi.fn(),
-      featureFlag: "core-taskboard",
+      featureFlag: "mcp-email",
     },
     admin_tool: {
       def: { name: "admin_tool", description: "a", requiredScope: "mcp:admin", inputSchema: { type: "object" } },
@@ -96,6 +97,22 @@ vi.mock("~/mcp/resources/project-board", () => ({
   },
   readProjectBoardResource: h.readBoard,
   ProjectBoardNotFoundError: h.NotFound,
+}));
+
+vi.mock("~/mcp/resources/project-backlog", () => ({
+  PROJECT_BACKLOG_RESOURCE: {
+    uriTemplate: "dali://projects/{projectId}/backlog",
+    name: "backlog",
+    description: "backlog",
+    mimeType: "application/json",
+    requiredScope: "mcp:read",
+  },
+  matchProjectBacklogUri: (uri: string) => {
+    const mt = /^dali:\/\/projects\/([^/]+)\/backlog$/.exec(uri);
+    return mt ? { projectId: mt[1] } : null;
+  },
+  readProjectBacklogResource: h.readBacklog,
+  ProjectBacklogNotFoundError: class extends Error {},
 }));
 
 import { action, loader } from "../mcp";
@@ -226,12 +243,19 @@ describe("tools/list", () => {
     expect(result.tools.map((t: { name: string }) => t.name)).toContain("flagged_tool");
   });
 
-  it("lists registry tools with only name, description and schema", async () => {
+  it("lists registry tools with name, description, schema and annotations", async () => {
     const { result } = await (await rpc("tools/list")).json();
     expect(result.tools.map((t: { name: string }) => t.name)).toEqual(["reg_tool", "read_tool"]);
     for (const t of result.tools) {
-      expect(Object.keys(t).sort()).toEqual(["description", "inputSchema", "name"]);
+      expect(Object.keys(t).sort()).toEqual(["annotations", "description", "inputSchema", "name"]);
     }
+  });
+
+  it("marks read tools read-only and write tools destructive by default", async () => {
+    const { result } = await (await rpc("tools/list")).json();
+    const byName = Object.fromEntries(result.tools.map((t: { name: string; annotations: unknown }) => [t.name, t.annotations]));
+    expect(byName.read_tool).toEqual({ readOnlyHint: true });
+    expect(byName.reg_tool).toEqual({ readOnlyHint: false, destructiveHint: true, openWorldHint: false });
   });
 
   it("lists only the tools a read-only caller can call", async () => {
@@ -405,11 +429,18 @@ describe("resources", () => {
     h.readBoard.mockResolvedValue("board-text");
     const uri = "dali://projects/p42/board";
     const json = await (await rpc("resources/read", { uri })).json();
-    expect(h.readBoard).toHaveBeenCalledWith("p42");
+    expect(h.readBoard).toHaveBeenCalledWith("p42", "u1");
     expect(json.result.contents[0]).toEqual({ uri, mimeType: "application/json", text: "board-text" });
     expect(h.logAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: "mcp.resource_read", metadata: expect.objectContaining({ uri }) }),
     );
+  });
+
+  it("passes the caller to the backlog resource so hidden boards are gated", async () => {
+    h.readBacklog.mockResolvedValue("backlog-text");
+    const json = await (await rpc("resources/read", { uri: "dali://projects/p42/backlog" })).json();
+    expect(h.readBacklog).toHaveBeenCalledWith("p42", "u1");
+    expect(json.result.contents[0].text).toBe("backlog-text");
   });
 
   it("enforces scope and maps not-found on templated resources", async () => {

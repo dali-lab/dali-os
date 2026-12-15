@@ -14,7 +14,7 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
-import { logAuditEvent } from "~/lib/audit";
+import { saveProjectShowcase } from "~/projects/lib/project-showcase.server";
 import type { ProjectShowcaseStatus } from "~/generated/prisma/client";
 
 const STATUSES = ["NotStarted", "InProgress", "NeedsReview", "Published", "Archive"] as const;
@@ -43,22 +43,7 @@ export class ShowcaseInvalidError extends Error {
   }
 }
 
-// ─── get_project_showcase ────────────────────────────────────────────────────
-
-export const GET_PROJECT_SHOWCASE_TOOL = {
-  name: "get_project_showcase",
-  description:
-    "Read a project's public showcase card — the statement, tags, links and publication status shown on dali.website — plus which page is its public write-up. Returns nulls when the project has no showcase row yet.",
-  inputSchema: {
-    type: "object" as const,
-    properties: {
-      projectId: { type: "string", minLength: 1, description: "Project.id." },
-    },
-    required: ["projectId"],
-    additionalProperties: false,
-  },
-  requiredScope: "mcp:read" as const,
-};
+// ─── showcase ───────────────────────────────────────────────────────────────
 
 export type ShowcaseOut = {
   projectId: string;
@@ -265,21 +250,7 @@ export async function runUpdateProjectShowcase(
   }
 
   const existed = project.showcase !== null;
-  const row = await prisma.projectShowcase.upsert({
-    where: { projectId: input.projectId },
-    create: { projectId: input.projectId, updatedById: callerId, ...data },
-    update: { updatedById: callerId, ...data },
-    select: { status: true },
-  });
-
-  if (input.status !== undefined) {
-    await logAuditEvent({
-      action: "project.showcase-status",
-      userId: callerId,
-      targetId: input.projectId,
-      metadata: { projectId: input.projectId, status: input.status, via: "mcp" },
-    });
-  }
+  const row = await saveProjectShowcase({ projectId: input.projectId, actorId: callerId, data, via: "mcp" });
 
   return { ok: true, created: !existed, status: row.status };
 }

@@ -8,7 +8,7 @@ import {
   type FillerKind,
   type PrefillFieldKey,
 } from "./prefill-fields";
-import { resolveReferenceOptions } from "./reference-sources";
+import { resolveQuestionReferenceOptions } from "./question-reference-options";
 
 type Subject = "me" | "partner" | "partnerOrg";
 
@@ -86,7 +86,7 @@ export async function resolvePrefill(questions: Question[], userId: string | nul
   for (const { q, key } of wanted) {
     let value: string | null | undefined;
     if (key === "partnerOrg.project") {
-      const options = q.data.referenceOptions ?? (await resolveReferenceOptions(q.data.referenceSource, { userId }));
+      const options = q.data.referenceOptions ?? (await resolveQuestionReferenceOptions(q, userId));
       value = options.length === 1 ? options[0].value : null;
     } else {
       value = valueFor(key, loaded)?.trim();

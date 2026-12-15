@@ -1,4 +1,6 @@
-import { useCallback, useState } from "react";
+import { createElement, useCallback, useState } from "react";
+import { KeepHereMessage } from "~/calendar/components/KeepHereMessage";
+import { useFeatureFlag } from "~/components/FeatureFlags";
 import { useRevalidator } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -11,6 +13,7 @@ export function useSeriesNotebook() {
   const dialog = useDialog();
   const toast = useToast();
   const revalidator = useRevalidator();
+  const simpleFiling = useFeatureFlag("meeting-notes-simple-filing");
   const [override, setOverride] = useState<{ meetingId: string; notebook: Notebook | null } | null>(null);
 
   const apply = useCallback(
@@ -41,10 +44,44 @@ export function useSeriesNotebook() {
     [toast, revalidator],
   );
 
+  /** After a note moves into a notebook: a card that offers to keep the series' later notes there. */
+  const offerKeepHere = useCallback(
+    (offer: { meetingId: string; notebookId: string; notebookTitle: string; meetingTitle: string | null; occurrenceStart: string | null }) => {
+      toast.info(
+        createElement(KeepHereMessage, {
+          meetingTitle: offer.meetingTitle,
+          notebookTitle: offer.notebookTitle,
+          occurrenceStart: offer.occurrenceStart,
+        }),
+        {
+          duration: 20000,
+          actions: [
+            { label: "Just this page", onClick: () => {} },
+            { label: "Keep here", onClick: () => void apply(offer.meetingId, offer.notebookId, "future") },
+          ],
+        },
+      );
+    },
+    [toast, apply],
+  );
+
   /** After a note is filed into a notebook other than the series' default. */
   const offerFutureFiling = useCallback(
-    async (meetingId: string, filed: { notebookId: string | null; seriesNotebookId: string | null }) => {
+    async (
+      meetingId: string,
+      filed: { notebookId: string | null; seriesNotebookId: string | null; notebookTitle?: string },
+    ) => {
       if (!seriesDefaultDiffers(filed.notebookId, filed.seriesNotebookId)) return;
+      if (simpleFiling && filed.notebookId && filed.notebookTitle) {
+        offerKeepHere({
+          meetingId,
+          meetingTitle: null,
+          notebookId: filed.notebookId,
+          notebookTitle: filed.notebookTitle,
+          occurrenceStart: null,
+        });
+        return;
+      }
       const yes = await dialog.confirm({
         title: "Also file future meetings here?",
         description: "This meeting's later notes will go to this notebook instead of the one it uses now.",
@@ -53,7 +90,7 @@ export function useSeriesNotebook() {
       });
       if (yes) await apply(meetingId, filed.notebookId, "future");
     },
-    [dialog, apply],
+    [dialog, apply, simpleFiling, offerKeepHere],
   );
 
   /** A new default picked by hand: ask whether notes already taken move too. */
@@ -100,5 +137,5 @@ export function useSeriesNotebook() {
     [override],
   );
 
-  return { apply, offerFutureFiling, changeNotebook, unsetNotebook, shownNotebook };
+  return { apply, offerKeepHere, offerFutureFiling, changeNotebook, unsetNotebook, shownNotebook };
 }

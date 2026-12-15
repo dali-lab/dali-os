@@ -3,6 +3,7 @@ import { useLoaderData, useSearchParams } from 'react-router'
 import { redirect } from 'react-router'
 import { Check, Video, MapPin, Users } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
+import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
 import { resolvePhotoUrl } from '~/lib/photo'
@@ -89,7 +90,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       assignments: {
         include: {
           cycleInterviewer: {
-            include: { user: true },
+            include: { user: { select: HIRING_STAFF_USER_SELECT } },
           },
         },
       },
@@ -97,7 +98,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         include: {
           application: {
             include: {
-              user: true,
+              user: { select: HIRING_APPLICANT_USER_SELECT },
               applicationFormVersion: { select: { questions: true, intro: true } },
               applicationCycle: { select: { name: true } },
             },
@@ -108,7 +109,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             where: { submittedAt: { not: null } },
             orderBy: { submittedAt: 'asc' },
             include: {
-              cycleReviewer: { include: { user: true } },
+              cycleReviewer: { include: { user: { select: HIRING_STAFF_USER_SELECT } } },
             },
           },
         },

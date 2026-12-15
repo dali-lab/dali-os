@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isNonMember: vi.fn(),
+  isLabMemberSession: vi.fn(async () => true),
   isPartnerAccount: vi.fn(),
   getUserRoles: vi.fn(),
   isFeatureEnabled: vi.fn(),
@@ -12,7 +12,7 @@ vi.mock("~/lib/auth", async () => {
   const { redirect } = await import("react-router");
   return {
     requireAuth: mocks.requireAuth,
-    isNonMember: mocks.isNonMember,
+    isLabMemberSession: mocks.isLabMemberSession,
     redirectPartnerToPortal: async (auth: unknown) =>
       (await mocks.isPartnerAccount(auth)) ? redirect("/partner") : null,
   };
@@ -27,7 +27,7 @@ const req = new Request("http://localhost/community/gallery?x=1");
 const roles = (over: Record<string, boolean> = {}) => ({
   isLabMember: true,
   isCore: false,
-  isAlumni: false,
+  hasAlumniView: false,
   ...over,
 });
 
@@ -43,7 +43,7 @@ async function thrown(p: Promise<unknown>): Promise<Response> {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireAuth.mockResolvedValue({ ok: true, user });
-  mocks.isNonMember.mockResolvedValue(false);
+  mocks.isLabMemberSession.mockResolvedValue(true);
   mocks.isPartnerAccount.mockResolvedValue(false);
   mocks.getUserRoles.mockResolvedValue(roles());
   mocks.isFeatureEnabled.mockResolvedValue(true);
@@ -59,39 +59,49 @@ describe("requireLabViewer", () => {
     expect(decodeURIComponent(location)).toContain("/community/gallery?x=1");
   });
 
+  it("asks requireAuth to refuse impersonated writes by default", async () => {
+    await requireLabViewer(req);
+    expect(mocks.requireAuth).toHaveBeenCalledWith(req, { allowImpersonatedWrite: undefined });
+  });
+
+  it("passes allowImpersonatedWrite through to requireAuth", async () => {
+    await requireLabViewer(req, { allowImpersonatedWrite: true });
+    expect(mocks.requireAuth).toHaveBeenCalledWith(req, { allowImpersonatedWrite: true });
+  });
+
   it("sends a partner contact straight to /partner, not /portal", async () => {
     mocks.isPartnerAccount.mockResolvedValue(true);
-    mocks.isNonMember.mockResolvedValue(true);
+    mocks.isLabMemberSession.mockResolvedValue(false);
     const res = await thrown(requireLabViewer(req));
     expect(res.headers.get("Location")).toBe("/partner");
-    expect(mocks.isNonMember).not.toHaveBeenCalled();
+    expect(mocks.isLabMemberSession).not.toHaveBeenCalled();
   });
 
   it("sends an applicant or external instructor without a member row to /portal", async () => {
-    mocks.isNonMember.mockResolvedValue(true);
+    mocks.isLabMemberSession.mockResolvedValue(false);
     const res = await thrown(requireLabViewer(req));
     expect(res.headers.get("Location")).toBe("/portal");
     expect(mocks.getUserRoles).not.toHaveBeenCalled();
   });
 
   it("lets a current member through with auth, user, userId and roles", async () => {
-    const out = await requireLabViewer(req, { flag: "community" });
+    const out = await requireLabViewer(req, { flag: "expenses" });
     expect(out.userId).toBe("u1");
     expect(out.user).toBe(user);
     expect(out.roles.isLabMember).toBe(true);
     expect(mocks.getUserRoles).toHaveBeenCalledWith("u1", req);
-    expect(mocks.isFeatureEnabled).toHaveBeenCalledWith("community", "u1", out.roles, req);
+    expect(mocks.isFeatureEnabled).toHaveBeenCalledWith("expenses", "u1", out.roles, req);
   });
 
   it("lets alumni with a member row through", async () => {
-    mocks.getUserRoles.mockResolvedValue(roles({ isAlumni: true }));
-    const out = await requireLabViewer(req, { flag: "community", allow: labMemberOrCore });
+    mocks.getUserRoles.mockResolvedValue(roles({ hasAlumniView: true }));
+    const out = await requireLabViewer(req, { flag: "expenses", allow: labMemberOrCore });
     expect(out.userId).toBe("u1");
   });
 
   it("404s a member when the flag is off", async () => {
     mocks.isFeatureEnabled.mockResolvedValue(false);
-    const res = await thrown(requireLabViewer(req, { flag: "community" }));
+    const res = await thrown(requireLabViewer(req, { flag: "expenses" }));
     expect(res.status).toBe(404);
   });
 
@@ -102,7 +112,7 @@ describe("requireLabViewer", () => {
 
   it("404s when allow rejects, before checking the flag", async () => {
     mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false }));
-    const res = await thrown(requireLabViewer(req, { flag: "community", allow: labMemberOrCore }));
+    const res = await thrown(requireLabViewer(req, { flag: "expenses", allow: labMemberOrCore }));
     expect(res.status).toBe(404);
     expect(mocks.isFeatureEnabled).not.toHaveBeenCalled();
   });

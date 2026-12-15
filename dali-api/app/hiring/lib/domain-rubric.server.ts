@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 
 export type SetDomainRubricResult = "ok" | "locked" | "rubric-not-found" | "not-in-cycle";
 
@@ -27,16 +27,9 @@ export async function setDomainRubric({
   }
 
   const key = { domainId_applicationCycleId: { domainId, applicationCycleId: cycleId } };
-  const link = await prisma.domainApplicationCycle.findUnique({ where: key, select: { rubricVersionId: true } });
+  const link = await prisma.domainApplicationCycle.findUnique({ where: key, select: { domainId: true } });
   if (!link) return "not-in-cycle";
 
-  await prisma.domainApplicationCycle.update({ where: key, data: { rubricVersionId } });
-  await logAuditEvent({
-    action: "domain.rubric.set",
-    userId: actorId,
-    targetId: domainId,
-    metadata: { cycleId, before: link.rubricVersionId ?? null, after: rubricVersionId },
-    request,
-  });
+  await setCycleDomain({ cycleId, domainId, data: { rubricVersionId }, actorId, request });
   return "ok";
 }

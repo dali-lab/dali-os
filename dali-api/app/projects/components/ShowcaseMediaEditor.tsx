@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import { Form, useNavigation } from "react-router";
 import { Film, Loader2, Plus, X } from "lucide-react";
 import {
@@ -178,13 +179,15 @@ export function ShowcaseMediaEditor({
                   </button>
                 )}
               </div>
-              <input
+              <TextInput
+                variant="quiet"
+                size="sm"
                 name="mediaCaption"
                 defaultValue={row.caption}
                 placeholder="Caption (optional)"
                 disabled={!canEdit}
                 aria-label="Media caption"
-                className="w-full bg-transparent text-xs text-muted-foreground border border-transparent rounded px-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent"
+                className="text-xs text-muted-foreground"
               />
             </div>
           ))}

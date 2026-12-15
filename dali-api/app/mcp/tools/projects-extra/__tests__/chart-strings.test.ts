@@ -25,11 +25,14 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isAdmin: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import {
   LIST_PROJECT_CHART_STRINGS_TOOL,
   SET_PROJECT_CHART_STRING_TOOL,
@@ -360,11 +363,12 @@ describe("set_project_chart_string", () => {
       termCode: "26F",
       chartString: "523244.5000.B04665.XXXXX.330",
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledWith(
+      expect.anything(),
       expect.objectContaining({
-        action: "project.chart-string.set",
-        userId: "u1",
-        targetId: "p1",
+        type: "project.chart_string.set",
+        entityId: "p1",
+        actor: { kind: "member", userId: "u1" },
       }),
     );
   });

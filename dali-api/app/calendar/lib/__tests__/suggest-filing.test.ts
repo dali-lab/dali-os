@@ -29,6 +29,14 @@ describe("suggestFiling", () => {
     expect(suggestFiling({ attendeeIds: ["a", "b", "c", "d"], groups: [plain, offering], title: "Everyone" })).toEqual([]);
   });
 
+  it("never suggests a group the viewer cannot file in, even when the title names it", () => {
+    const blockedCore = { ...core, canFile: false };
+    const blockedAtlas = { ...atlas, canFile: false };
+    expect(
+      suggestFiling({ attendeeIds: ["a", "b", "c", "d"], groups: [blockedCore, blockedAtlas], title: "Core Atlas sync" }),
+    ).toEqual([]);
+  });
+
   it("scores coverage: the share of the group in the room", () => {
     const [s] = suggestFiling({ attendeeIds: ["a", "b", "c", "z"], groups: [atlas], title: "Sync" });
     expect(s).toMatchObject({ groupId: "g-atlas", kind: "project", score: 0.75, overlap: 3, attendees: 4 });

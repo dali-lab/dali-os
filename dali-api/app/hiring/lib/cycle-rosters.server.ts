@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { addInterviewers, addReviewers } from "~/hiring/lib/cycle-roster.server";
 import { currentTermMemberWhere } from "~/lib/roles";
 import { FIRST_INTERVIEW_ROUND_ID } from "./cycle-timeline";
 
@@ -34,22 +34,16 @@ export async function addDomainMentors(
 ): Promise<number> {
   const userIds = await domainMentorIds(domainId, request);
   if (userIds.length === 0) return 0;
-  const data = userIds.map((userId) => ({ userId, applicationCycleId: cycleId, domainId }));
-  const { count } =
+  const rows = userIds.map((userId) => ({ userId, domainId }));
+  const created =
     role === "reviewer"
-      ? await prisma.cycleReviewer.createMany({ data, skipDuplicates: true })
-      : await prisma.cycleInterviewer.createMany({
-          data: data.map((d) => ({ ...d, interviewRoundId })),
-          skipDuplicates: true,
+      ? await addReviewers({ cycleId, rows, source: "mentors", actorId, request })
+      : await addInterviewers({
+          cycleId,
+          rows: rows.map((r) => ({ ...r, interviewRoundId })),
+          source: "mentors",
+          actorId,
+          request,
         });
-  if (count > 0) {
-    await logAuditEvent({
-      action: "domain.mentors.add",
-      userId: actorId,
-      targetId: domainId,
-      metadata: { cycleId, role, added: count },
-      request,
-    });
-  }
-  return count;
+  return created.length;
 }

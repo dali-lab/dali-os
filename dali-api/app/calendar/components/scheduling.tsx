@@ -36,6 +36,7 @@ import {
   type CalendarLinkDTO, type WhDay, type EventBlock, type LoaderData,
 } from "~/calendar/lib/types";
 import { roleOptionKey, parseRoleOptionKey } from "~/calendar/components/role-fields";
+import { TextInput } from "~/components/ui/TextInput";
 
 export function userLabel(u: UserOption) {
   const name = fullName(u);
@@ -390,9 +391,9 @@ export function ParticipantPicker({
             </button>
           </span>
         ))}
-        <input
+        <TextInput
           ref={inputRef}
-          type="text"
+          variant="bare"
           role="combobox"
           aria-expanded={open}
           aria-controls={open ? listId : undefined}
@@ -408,7 +409,7 @@ export function ParticipantPicker({
                 : "Add guests or a group"
               : ""
           }
-          className="min-w-[8rem] flex-1 bg-transparent px-1 py-0.5 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          className="min-w-[8rem] flex-1 px-1 py-0.5 text-sm"
           {...getReferenceProps({
             onFocus: () => setOpen(true),
             onChange: (e) => {

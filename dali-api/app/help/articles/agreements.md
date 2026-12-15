@@ -4,6 +4,7 @@ summary: Core creates agreements, publishes versions, puts them in force to send
 audience: [core, admin]
 paths: [/core/agreements, /core/agreements/:id, /core/agreements/:id/signature/:sigId, /core/agreements/:id/signature/:sigId/pdf, /documents/agreement/:id, /documents/agreement/:id/signature/:sigId]
 keywords: [agreement, signing, sign request, term agreement, issue, put in force, publish, remind, signatories, countersign, mentor agreement, member agreement]
+questions: ["How do I send an agreement to everyone for the term?","How do I see who has not signed yet?","How do I put a new agreement version in force?"]
 ---
 
 Agreements are documents members sign, such as the member, mentor and confidentiality agreements. Core runs them in two places. You write and publish them in the Drive. You issue them and track who has signed in [Core, Agreements](/core/agreements). Only Core can see either.
@@ -34,7 +35,7 @@ Click **Issue all** at the top of the console (or **Issue term agreements** on t
    - **Mentee countersign** appears when the audience is mentors. Set it to **Required (mentees countersign)** and add a mentee signature field to the text with **+ Mentee field**. Countersign requests go to mentees only when enforcement is set to hard-gate the app.
 3. Click **New version** in the top bar (it reads **Edit draft** when a draft exists) and write the agreement. The **Insert** row places fields: signature, date, initials, checkbox, text field. **Supervisor signature** puts in a pre-signed signature for a named person, which is added when the agreement is issued. The merge menu inserts values such as the term and the signer's name.
 4. Click **Preview as signer** in the top bar to check how it looks. Pick a term in the preview picker to see the term filled in.
-5. Click **Save Version** (it reads **Save draft** when you are editing an existing draft). A draft can be edited again with **Edit draft** or removed with **Delete**.
+5. Click **Save version** (it reads **Save draft** when you are editing an existing draft). A draft can be edited again with **Edit draft** or removed with **Delete**.
 6. Click **Publish** when it is final. Published versions can't be edited. Make a new version instead.
 7. Click **Put in force**, confirm, and sign requests go out to the audience.
 
@@ -42,7 +43,7 @@ Changing enforcement, audience, cadence or countersigning on an agreement that i
 
 ## Re-send and follow up
 
-Open a version that is already in force. The button says **In force**, and **Re-send to unsigned** sends the request again to people who have not signed. The **In force & signatories** panel under the document shows each context (term, cycle or app-wide), who has signed and who is outstanding. Click a name to open their signed copy, where you can download a PDF.
+Open a version that is already in force. The button says **In force**, and **Re-send to unsigned** sends the request again to people who have not signed. The **In force and signatories** panel under the document shows each context (term, cycle or app-wide), who has signed and who is outstanding. Click a name to open their signed copy, where you can download a PDF. When someone signs a newer version, their copy of the earlier version is kept too.
 
 ## Archive
 

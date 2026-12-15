@@ -404,3 +404,9 @@ export function matchesBoardSearch(member: MemberInput, query: string): boolean 
 
   return tokens.every((t) => haystack.includes(t));
 }
+
+export function projectsInView<P extends { id: string }>(projects: P[], projectId: string | null): P[] {
+  if (!projectId) return projects;
+  const match = projects.filter((p) => p.id === projectId);
+  return match.length > 0 ? match : projects;
+}

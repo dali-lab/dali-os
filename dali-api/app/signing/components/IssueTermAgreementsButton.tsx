@@ -5,8 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 
-// One preview row from GET /api/agreements/issue (kept in step with
-// IssuablePreview in signing/lib/issue.server.ts — that file is server-only).
+// Mirrors IssuablePreview in signing/lib/issue.server.ts, which is server-only.
 type IssuePreviewItem = {
   documentId: string;
   documentName: string;
@@ -15,11 +14,6 @@ type IssuePreviewItem = {
   alreadyInForce: boolean;
 };
 
-// Core-only bulk "issue this term's agreements" control, shared by the staffing
-// board (where staffing is finalized) and the Core ▸ Agreements hub. Previews
-// each agreement + exactly who it reaches before sending (issuance is never
-// silent), reminds Core to finalize staffing first, and notes re-issuing only
-// nudges still-unsigned members. Revalidates so the caller's view refreshes.
 export function IssueTermAgreementsButton({
   termId,
   label = "Issue term agreements",
@@ -62,9 +56,9 @@ export function IssueTermAgreementsButton({
         description: (
           <div className="space-y-3 text-sm">
             <p className="text-muted-foreground">
-              Finalize all project staffing{forTerm} first — recipients are drawn from the staffed
-              roster, so anyone not yet staffed won't be included. Safe to run again afterward:
-              re-issuing only notifies people who still haven't signed.
+              Finalize all project staffing{forTerm} first. Recipients are drawn from the staffed
+              roster, so anyone not yet staffed won't be included. It is safe to run again
+              afterward: re-issuing only notifies people who still haven't signed.
             </p>
             <p>Each agreement is put in force and sent a sign request:</p>
             <ul className="space-y-2">
@@ -100,7 +94,7 @@ export function IssueTermAgreementsButton({
       });
       const result = (await post.json().catch(() => ({}))) as { issued?: number; error?: string };
       if (!post.ok) {
-        toast.error(result.error ?? "Failed to issue agreements.");
+        toast.error(result.error ?? "Couldn't issue agreements.");
         return;
       }
       const n = result.issued ?? 0;

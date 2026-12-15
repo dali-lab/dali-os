@@ -1,24 +1,10 @@
-// MCP `move_drive_item` — set the folderPageId placement for a file, form,
-// or email template in the unified drive tree.
-// Mirrors POST /api/drive/move. Agreements and rubrics are auto-filed and
-// are rejected by this tool (same as the web route).
-//
-// ACCESS MODEL:
-//   file         — Core OR project member
-//   form         — edit on the form's page
-//   Destination folder — getPageAccess(...).canEdit (or null to unplace)
-
-import { moveForm } from "~/forms/lib/form-page.server";
-import { prisma } from "~/lib/db.server";
-import { isCore, isProjectMember } from "~/lib/roles";
-import { canManageFormPlacement } from "~/forms/lib/form-access.server";
-import { getPageAccess } from "~/lib/pageAccess.server";
-import { logAuditEvent } from "~/lib/audit";
+import { moveItem, failureParts } from "~/drive/lib/drive-items.server";
+import { McpError } from "../../errors";
 
 export const MOVE_DRIVE_ITEM_TOOL = {
   name: "move_drive_item",
   description:
-    "Move a file, form, or email template to a different folder in the Drive (sets folderPageId). Pass destFolderPageId=null to unplace (remove from the folder tree). Agreements and rubrics are auto-filed and cannot be moved here. The caller must have appropriate access to both the item and the destination folder.",
+    "Move a file or form to a different folder in the Drive. The item takes the drive of the destination folder (a file moved into another project's folder moves to that project; a file moved into a lab folder becomes a lab file). Omit destFolderPageId to put it at the top level of the drive it is already in. A name already used in the destination gets a number added, and the result reports it. The caller needs edit access to the item and to the destination folder. Agreements and rubrics are auto-filed and cannot be moved here.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -30,7 +16,7 @@ export const MOVE_DRIVE_ITEM_TOOL = {
       itemId: { type: "string", minLength: 1, description: "ID of the item to move." },
       destFolderPageId: {
         type: "string",
-        description: "Target folder Page id. Omit to unplace (remove from the folder tree).",
+        description: "Target folder Page id. Omit to put the item at the top level of the drive it is in.",
       },
     },
     required: ["itemType", "itemId"],
@@ -39,13 +25,6 @@ export const MOVE_DRIVE_ITEM_TOOL = {
   requiredScope: "mcp:write" as const,
 };
 
-export class MoveDriveItemError extends Error {
-  constructor(message: string, public status: number) {
-    super(message);
-    this.name = "MoveDriveItemError";
-  }
-}
-
 type Input = {
   itemType: "file" | "form";
   itemId: string;
@@ -53,53 +32,19 @@ type Input = {
 };
 
 export async function runMoveDriveItem(callerId: string, input: Input) {
-  const { itemType, itemId } = input;
-  // Omitted destination = unplace (remove from the folder tree).
-  const destFolderPageId = input.destFolderPageId ?? null;
-
-  // Authorise the caller for the source item.
-  if (itemType === "file") {
-    const file = await prisma.projectFile.findUnique({
-      where: { id: itemId },
-      select: { projectId: true, archivedAt: true },
-    });
-    if (!file || file.archivedAt !== null) throw new MoveDriveItemError("File not found", 404);
-    const canManage =
-      (await isCore(callerId)) ||
-      (file.projectId != null && (await isProjectMember(callerId, file.projectId)));
-    if (!canManage) throw new MoveDriveItemError("You can't move this file", 403);
-  } else {
-    const form = await prisma.form.findUnique({ where: { id: itemId }, select: { id: true } });
-    if (!form) throw new MoveDriveItemError("Form not found", 404);
-    if (!(await canManageFormPlacement(callerId, itemId))) throw new MoveDriveItemError("You can't move this form", 403);
-  }
-
-  // Authorise the destination folder.
-  if (destFolderPageId !== null) {
-    const folder = await prisma.page.findUnique({
-      where: { id: destFolderPageId },
-      select: { id: true, kind: true, archivedAt: true },
-    });
-    if (!folder || folder.archivedAt !== null || folder.kind !== "Folder") {
-      throw new MoveDriveItemError("Destination folder not found", 404);
-    }
-    const folderAccess = await getPageAccess(callerId, destFolderPageId);
-    if (!folderAccess.canEdit) throw new MoveDriveItemError("You can't place items in that folder", 403);
-  }
-
-  // Apply the placement.
-  if (itemType === "file") {
-    await prisma.projectFile.update({ where: { id: itemId }, data: { folderPageId: destFolderPageId } });
-  } else {
-    await moveForm(itemId, destFolderPageId);
-  }
-
-  await logAuditEvent({
-    action: "drive.item.move",
+  const result = await moveItem({
+    item: { type: input.itemType, id: input.itemId },
     userId: callerId,
-    targetId: itemId,
-    metadata: { itemType, destFolderPageId },
-  }).catch((err) => console.error("move_drive_item audit failed", err));
-
-  return { ok: true };
+    via: "mcp",
+    target: { folderId: input.destFolderPageId ?? null },
+  });
+  if (!result.ok) {
+    const { error, status } = await failureParts(result);
+    throw new McpError(error, status);
+  }
+  return {
+    ok: true,
+    workspaceChanged: result.workspaceChanged,
+    ...(result.renamedTo ? { renamedTo: result.renamedTo } : {}),
+  };
 }

@@ -3,7 +3,8 @@
 // for project editors (Core or project members), matching the web task PATCH
 // route plus the assignee self-service path shared with manage_task `set_status`.
 
-import { prisma, Prisma } from "~/lib/db.server";
+import { prisma } from "~/lib/db.server";
+import { updateTask } from "~/projects/lib/task-update.server";
 import { canEditProject } from "./access";
 
 export const SET_TASK_CHECKLIST_PROPERTIES = {
@@ -54,14 +55,7 @@ export async function runSetTaskChecklist(callerId: string, input: Input) {
     done: !!it.done,
   }));
 
-  await prisma.task.update({
-    where: { id: input.taskId },
-    // Prisma 7 distinguishes "set to JSON null" vs "unset"; use the sentinel
-    // for an empty checklist so the column is cleared rather than left stale.
-    data: {
-      checklist: normalized.length === 0 ? Prisma.JsonNull : normalized,
-    },
-  });
+  await updateTask({ taskId: input.taskId, actorId: callerId, patch: { checklist: normalized } });
 
   return { ok: true, taskId: input.taskId, count: normalized.length };
 }

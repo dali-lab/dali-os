@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
 import { ScaledSlide } from "~/components/slides/deck/SlideRender";
 import type { RenderSlide } from "~/components/slides/deck/snapshot";
 import { cn } from "~/lib/cn";
@@ -40,7 +42,7 @@ export function ReadOnlyDeck({
         <p className="p-6 text-os-grey">This deck doesn't have any slides yet.</p>
       ) : (
         <div className="flex min-h-0 flex-1">
-          <nav aria-label="Slides" className="w-44 shrink-0 overflow-y-auto border-r border-os-container p-2">
+          <nav aria-label="Slides" className="hidden w-44 shrink-0 overflow-y-auto md:block border-r border-os-container p-2">
             <ol className="flex flex-col gap-2">
               {slides.map((slide, i) => (
                 <li key={slide.id} className="flex items-start gap-1.5">
@@ -61,7 +63,7 @@ export function ReadOnlyDeck({
               ))}
             </ol>
           </nav>
-          <div className="flex min-w-0 flex-1 flex-col p-4">
+          <div className="flex min-w-0 flex-1 flex-col p-2 md:p-4">
             <FitBox>
               {() => (
                 <CommentableStage slide={current} comments={comments}>
@@ -74,6 +76,13 @@ export function ReadOnlyDeck({
                 </CommentableStage>
               )}
             </FitBox>
+            <div className="flex shrink-0 items-center justify-center gap-3 pt-2 md:hidden">
+              <IconButton label="Previous slide" icon={ChevronLeft} disabled={index <= 0} onClick={() => setIndex(index - 1)} className="touch:min-h-10 touch:min-w-10" />
+              <span className="text-sm tabular-nums text-os-grey">
+                {index + 1} of {slides.length}
+              </span>
+              <IconButton label="Next slide" icon={ChevronRight} disabled={index >= slides.length - 1} onClick={() => setIndex(index + 1)} className="touch:min-h-10 touch:min-w-10" />
+            </div>
           </div>
         </div>
       )}

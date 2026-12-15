@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Trash2, StickyNote } from "lucide-react";
 import { adminTable } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { PayrollEmpty } from "~/admin/components/AdminEmptyStates";
 import { useOsChrome } from "~/components/os-chrome";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { formatUsd } from "~/lib/money";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 import { PROJECT_TYPES } from "~/admin/lib/budget.shared";
 import { Select, Tooltip } from "~/components/ui/floating";
 import type {
@@ -25,7 +26,7 @@ function PanelMessage({ children }: { children: React.ReactNode }) {
   const { panel } = useOsChrome();
   return (
     <div className={panel}>
-      <EmptyState>{children}</EmptyState>
+      <p className="py-8 text-center text-sm text-os-muted">{children}</p>
     </div>
   );
 }
@@ -57,14 +58,17 @@ export function PayrollBudgetPanel({ term }: { term: string }) {
 }
 
 function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string }) {
+  const { panel } = useOsChrome();
   const anyPateo = budget.groups.some((g) => g.rows.some((r) => r.isPateo));
+  const showPurchases = budget.grandTotalPurchases !== 0;
 
   if (budget.groups.length === 0) {
     return (
-      <PanelMessage>
-        No budget lines for this term yet. Revenue and expense appear here once
-        timesheets are uploaded or revenue is entered.
-      </PanelMessage>
+      <div className={panel}>
+        <PayrollEmpty title="No budget lines for this term yet">
+          Revenue and expense show up here once timesheets are uploaded or revenue is entered.
+        </PayrollEmpty>
+      </div>
     );
   }
 
@@ -80,6 +84,7 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
               <th className={TH_NUM}>Revenue</th>
               <th className={TH_NUM}>Adj. revenue</th>
               <th className={TH_NUM}>Expense</th>
+              {showPurchases && <th className={TH_NUM}>Purchases</th>}
               <th className={TH_NUM}>Net</th>
               <th className={TH}>Notes</th>
               <th className={TH}>
@@ -89,7 +94,7 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
           </thead>
           <tbody>
             {budget.groups.map((g) => (
-              <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} />
+              <GroupRows key={g.projectId ?? "__none__"} group={g} termId={termId} showPurchases={showPurchases} />
             ))}
             <tr className="border-t border-os-container font-semibold text-foreground">
               <td className={adminTable.td} colSpan={3}>
@@ -104,6 +109,11 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
               <td className={cn(TD_NUM, "font-semibold")}>
                 {formatUsd(budget.grandTotalExpense)}
               </td>
+              {showPurchases && (
+                <td className={cn(TD_NUM, "font-semibold")}>
+                  {formatUsd(budget.grandTotalPurchases)}
+                </td>
+              )}
               <td className={cn(TD_NUM, netClass(budget.grandTotalNet), "font-semibold")}>
                 {formatNet(budget.grandTotalNet)}
               </td>
@@ -123,12 +133,12 @@ function BudgetTable({ budget, termId }: { budget: BudgetData; termId: string })
   );
 }
 
-function GroupRows({ group, termId }: { group: BudgetGroup; termId: string }) {
+function GroupRows({ group, termId, showPurchases }: { group: BudgetGroup; termId: string; showPurchases: boolean }) {
   const isBucket = group.projectId === null;
   return (
     <>
       <tr className={cn(adminTable.row, "bg-os-well/60")}>
-        <td className="px-6 py-2 text-xs font-semibold text-foreground" colSpan={9}>
+        <td className="px-6 py-2 text-xs font-semibold text-foreground" colSpan={showPurchases ? 10 : 9}>
           {group.projectName}
         </td>
       </tr>
@@ -138,6 +148,7 @@ function GroupRows({ group, termId }: { group: BudgetGroup; termId: string }) {
           row={row}
           termId={termId}
           isBucket={isBucket}
+          showPurchases={showPurchases}
         />
       ))}
       <tr className={cn(adminTable.row, "text-foreground")}>
@@ -153,6 +164,11 @@ function GroupRows({ group, termId }: { group: BudgetGroup; termId: string }) {
         <td className={cn(TD_NUM, "text-xs font-semibold")}>
           {formatUsd(group.totalExpense)}
         </td>
+        {showPurchases && (
+          <td className={cn(TD_NUM, "text-xs font-semibold")}>
+            {formatUsd(group.totalPurchases)}
+          </td>
+        )}
         <td className={cn(TD_NUM, "text-xs font-semibold", netClass(group.totalNet))}>
           {formatNet(group.totalNet)}
         </td>
@@ -166,10 +182,12 @@ function BudgetRowView({
   row,
   termId,
   isBucket,
+  showPurchases,
 }: {
   row: BudgetRow;
   termId: string;
   isBucket: boolean;
+  showPurchases: boolean;
 }) {
   const { iconBtn } = useOsChrome();
   const [notesOpen, setNotesOpen] = useState(false);
@@ -205,6 +223,7 @@ function BudgetRowView({
           )}
         </td>
         <td className={TD_NUM}>{formatUsd(row.expense)}</td>
+        {showPurchases && <td className={TD_NUM}>{formatUsd(row.purchases)}</td>}
         <td className={cn(TD_NUM, netClass(row.net), "font-semibold")}>
           {formatNet(row.net)}
         </td>
@@ -227,7 +246,7 @@ function BudgetRowView({
       </tr>
       {notesOpen && (
         <tr className="bg-os-well/60">
-          <td colSpan={9} className="px-6 py-3">
+          <td colSpan={showPurchases ? 10 : 9} className="px-6 py-3">
             <NoteEditor
               row={row}
               termId={termId}
@@ -252,7 +271,6 @@ function RevenueEdit({
   termId: string;
   keyInputs: React.ReactNode;
 }) {
-  const { compactField } = useOsChrome();
   const fetcher = useFetcher();
   const [value, setValue] = useState(row.revenue.toFixed(2));
   const submitting = fetcher.state !== "idle";
@@ -271,8 +289,9 @@ function RevenueEdit({
     <fetcher.Form method="post" action={BUDGET_ROUTE} className="inline-flex">
       <input type="hidden" name="intent" value="upsert-revenue" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
+        align="right"
         inputMode="decimal"
         name="revenue"
         value={value}
@@ -283,7 +302,7 @@ function RevenueEdit({
           }
         }}
         aria-label={`Revenue for ${row.chartString}`}
-        className={cn(compactField, "w-28 border border-os-container px-2.5 py-1.5 text-right text-xs tabular-nums focus:outline-none")}
+        className="w-28"
       />
     </fetcher.Form>
   );
@@ -337,7 +356,7 @@ function NoteEditor({
   keyInputs: React.ReactNode;
   onDone: () => void;
 }) {
-  const { compactField, actionBtnPrimary } = useOsChrome();
+  const { actionBtnPrimary } = useOsChrome();
   const fetcher = useFetcher();
   const submitting = fetcher.state !== "idle";
   const wasSubmitting = useRef(false);
@@ -358,14 +377,14 @@ function NoteEditor({
     >
       <input type="hidden" name="intent" value="upsert-note" />
       {keyInputs}
-      <input
-        type="text"
+      <TextInput
+        size="sm"
         name="note"
         defaultValue={row.note ?? ""}
         placeholder="Add a note"
         autoFocus
         aria-label={`Note for ${row.chartString}`}
-        className={cn(compactField, "flex-1 border border-os-container px-3 py-1.5 text-sm focus:outline-none")}
+        className="flex-1"
       />
       <button type="submit" disabled={submitting} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
         {submitting ? "Saving…" : "Save"}

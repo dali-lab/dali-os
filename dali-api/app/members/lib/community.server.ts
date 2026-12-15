@@ -23,7 +23,7 @@ const ATTENDEES_SHOWN = 5;
 export type CommunityViewerData = CommunityViewer & {
   id: string;
   name: string;
-  isAlumni: boolean;
+  isAlum: boolean;
   canHost: boolean;
   hasLocation: boolean;
 };
@@ -116,7 +116,7 @@ export async function loadCommunityPeople(
 }> {
   const [users, me, roles] = await Promise.all([
     prisma.user.findMany({
-      where: LAB_MEMBER_WHERE,
+      where: { ...LAB_MEMBER_WHERE, id: { not: viewerId } },
       orderBy: MEMBER_LIST_ORDER_BY,
       select: {
         id: true,
@@ -126,6 +126,8 @@ export async function loadCommunityPeople(
         classYear: true,
         membershipStatus: true,
         currentLocation: true,
+        currentLocationCity: true,
+        currentLocationRegion: true,
         currentLocationLat: true,
         currentLocationLng: true,
         openToCoffeeChats: true,
@@ -222,8 +224,8 @@ export async function loadCommunityPeople(
   const viewer: CommunityViewerData = {
     id: viewerId,
     name: me ? fullName(me) : "",
-    isAlumni: !viewerIsStudent,
-    canHost: roles.isAlumni,
+    isAlum: !viewerIsStudent,
+    canHost: roles.hasAlumniView,
     hasLocation: me?.currentLocationLat != null && me.currentLocationLng != null,
     classYear: me?.classYear ?? null,
     projectIds: me?.projectAssignments.map((a) => a.projectId) ?? [],
@@ -243,7 +245,7 @@ export async function loadCommunityEvents(
       where: {
         cancelledAt: null,
         endsAt: { gte: now },
-        ...(viewer.isAlumni ? {} : { audience: "alumni_and_students" }),
+        ...(viewer.isAlum ? {} : { audience: "alumni_and_students" }),
       },
       orderBy: { startsAt: "asc" },
       take: MAX_EVENTS,

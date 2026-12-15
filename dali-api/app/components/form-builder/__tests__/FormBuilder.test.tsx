@@ -3,6 +3,7 @@ import {
   ACCEPT_PRESETS,
   buildAcceptFromPresets,
   buildQuestion,
+  excludableProjectOptions,
   fileCountHint,
   parseAcceptIntoPresets,
   repairQuestions,
@@ -249,6 +250,49 @@ describe('buildQuestion prefill', () => {
 
   it('drops a key that is not in the registry', () => {
     expect(buildQuestion({ ...base, type: 'text', prefill: 'me.password' }).data.prefill).toBeUndefined()
+  })
+})
+
+describe('buildQuestion left-out projects', () => {
+  const ref = {
+    key: 'p1',
+    type: 'reference' as const,
+    required: true,
+    label: 'Project Pref #1',
+    referenceSource: 'projects:active-in-term',
+    referenceTermId: 't-27w',
+  }
+
+  it('keeps the list on a projects source through a rebuild', () => {
+    const first = buildQuestion({ ...ref, referenceExcludedProjectIds: ['bric', 'scope'] })
+    expect(first.data.referenceExcludedProjectIds).toEqual(['bric', 'scope'])
+    const again = buildQuestion({
+      ...ref,
+      label: 'Renamed',
+      referenceExcludedProjectIds: first.data.referenceExcludedProjectIds,
+    })
+    expect(again.data.referenceExcludedProjectIds).toEqual(['bric', 'scope'])
+  })
+
+  it('stores nothing when the list is empty or absent', () => {
+    expect(buildQuestion({ ...ref, referenceExcludedProjectIds: [] }).data.referenceExcludedProjectIds).toBeUndefined()
+    expect(buildQuestion(ref).data.referenceExcludedProjectIds).toBeUndefined()
+  })
+
+  it('drops the list when the source stops being a projects source', () => {
+    const q = buildQuestion({ ...ref, referenceSource: 'domains:active', referenceExcludedProjectIds: ['bric'] })
+    expect(q.data.referenceExcludedProjectIds).toBeUndefined()
+  })
+
+  it('drops the list when the question stops being a Database list', () => {
+    expect(buildQuestion({ ...ref, type: 'text', referenceExcludedProjectIds: ['bric'] }).data.referenceExcludedProjectIds).toBeUndefined()
+  })
+
+  it('lists the projects and keeps a left-out id whose project is gone, so it can be removed', () => {
+    expect(excludableProjectOptions([{ id: 'a', name: 'Alpha' }], ['a', 'gone'])).toEqual([
+      { value: 'a', label: 'Alpha' },
+      { value: 'gone', label: 'Removed project' },
+    ])
   })
 })
 

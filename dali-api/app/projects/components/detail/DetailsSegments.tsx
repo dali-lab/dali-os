@@ -27,6 +27,8 @@ import {
 } from "~/components/os-page";
 import { cn } from "~/lib/cn";
 import { Checkbox } from "~/components/ui/Checkbox";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { Toggle } from "~/components/ui/Toggle";
 import { EditableSection } from "~/components/EditableSection";
 import { Markdown } from "~/components/Markdown";
@@ -62,12 +64,11 @@ export function DescriptionSegment({
             className={cn("flex flex-col gap-1.5", "rounded-os-card bg-os-container/40 os-form p-5")}
           >
             <input type="hidden" name="intent" value="description" />
-            <textarea
+            <TextArea
               name="description"
               rows={6}
               defaultValue={description ?? ""}
               placeholder="Add a short description… (Markdown supported)"
-              className="w-full resize-y"
               autoFocus
             />
           </Form>
@@ -619,6 +620,9 @@ function DetailsReadOs({
         ) : (
           dash
         )}
+        {project.deploymentUrl && project.deploymentUrlPartnerVisible && (
+          <span className="block text-xs text-muted-foreground">Partners can open this link</span>
+        )}
       </DetailRow>
 
       <div className="border-t border-os-container">
@@ -657,65 +661,86 @@ function DetailsReadOs({
   );
 }
 
-/* Project details in edit mode: the read view's own card and rows, with each
-   value swapped for its field. Every field the `details` intent writes is
-   rendered — that write replaces the whole set, so a field left out of the
-   form would be cleared rather than kept. That is also why nothing here hides
-   behind a disclosure the way the read view's "Additional details" does. */
-function DetailsEditOs({
+export function DetailsEditOs({
   project,
   canEditFinance,
+  canEditIntegrations,
 }: {
   project: LoaderData["project"];
   canEditFinance: boolean;
+  canEditIntegrations: boolean;
 }) {
   const ic = OS_DETAIL_ICON;
-  const field = "w-full";
+  const fixed = (value: string | null) => (
+    <p className="text-sm text-foreground sm:text-right break-all">{value || <span className="text-os-muted">Not set</span>}</p>
+  );
 
   return (
     <div className={OS_DETAIL_CARD}>
+      {!canEditIntegrations && (
+        <p className="pb-2 text-xs text-os-grey">
+          Core or Admin can change the calendar email, GitHub team, Slack channel and repositories.
+        </p>
+      )}
       <DetailEditRow icon={<Mail className={ic} />} label="Calendar email">
-        <input
-          name="calendarEmail"
-          type="email"
-          defaultValue={project.calendarEmail ?? ""}
-          placeholder="projectname@dali.dartmouth.edu"
-          className={field}
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="calendarEmail"
+            type="email"
+            defaultValue={project.calendarEmail ?? ""}
+            placeholder="projectname@dali.dartmouth.edu"
+          />
+        ) : (
+          fixed(project.calendarEmail)
+        )}
       </DetailEditRow>
 
       <DetailEditRow icon={<Github className={ic} />} label="GitHub team">
-        <input
-          name="githubTeamSlug"
-          type="text"
-          defaultValue={project.githubTeamSlug ?? ""}
-          placeholder="project-team-name"
-          className={field}
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="githubTeamSlug"
+            type="text"
+            defaultValue={project.githubTeamSlug ?? ""}
+            placeholder="project-team-name"
+          />
+        ) : (
+          fixed(project.githubTeamSlug)
+        )}
       </DetailEditRow>
 
       <DetailEditRow icon={<Slack className={ic} />} label="Slack channel">
-        <input
-          name="slackChannelName"
-          type="text"
-          defaultValue={project.slackChannelName ?? ""}
-          placeholder="project-name"
-          className={field}
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="slackChannelName"
+            type="text"
+            defaultValue={project.slackChannelName ?? ""}
+            placeholder="project-name"
+          />
+        ) : (
+          fixed(project.slackChannelName)
+        )}
       </DetailEditRow>
 
       <DetailEditRow
         icon={<Layers className={ic} />}
         label="Repositories"
-        infoTip={<InfoTip content="One URL per line" />}
+        infoTip={canEditIntegrations ? <InfoTip content="One URL per line" /> : undefined}
       >
-        <textarea
-          name="repoUrls"
-          rows={3}
-          defaultValue={project.repoUrls.join("\n")}
-          placeholder="https://github.com/dali-lab/…"
-          className={cn(field, "resize-y font-mono")}
-        />
+        {canEditIntegrations ? (
+          <TextArea
+            size="sm"
+            name="repoUrls"
+            rows={3}
+            defaultValue={project.repoUrls.join("\n")}
+            placeholder="https://github.com/dali-lab/…"
+            mono
+          />
+        ) : (
+          fixed(project.repoUrls.join(", "))
+        )}
       </DetailEditRow>
 
       <DetailEditRow
@@ -723,22 +748,30 @@ function DetailsEditOs({
         label="Figma"
         infoTip={<InfoTip content="One URL per line" />}
       >
-        <textarea
+        <TextArea
+          size="sm"
           name="figmaUrls"
           rows={3}
           defaultValue={project.figmaUrls.join("\n")}
           placeholder="https://figma.com/design/…"
-          className={cn(field, "resize-y font-mono")}
+          mono
         />
       </DetailEditRow>
 
       <DetailEditRow icon={<Globe className={ic} />} label="Deployment">
-        <input
+        <TextInput
+          size="sm"
           name="deploymentUrl"
           type="url"
           defaultValue={project.deploymentUrl ?? ""}
           placeholder="https://projectname.fly.dev"
-          className={cn(field, "font-mono")}
+          mono
+        />
+        <Toggle
+          name="deploymentUrlPartnerVisible"
+          defaultChecked={project.deploymentUrlPartnerVisible}
+          label="Partners can open this link"
+          className="mt-2"
         />
       </DetailEditRow>
 
@@ -757,12 +790,12 @@ function DetailsEditOs({
         label="Terms required"
         infoTip={<InfoTip content="The planned span, not the terms staffed so far" />}
       >
-        <input
+        <TextInput
+          size="sm"
           name="termCount"
           type="number"
           min={1}
           defaultValue={project.termCount}
-          className={field}
         />
       </DetailEditRow>
 
@@ -792,7 +825,7 @@ export function DetailsSegment({
         editing ? (
           <Form method="post" ref={formRef} className="os-form w-full">
             <input type="hidden" name="intent" value="details" />
-            <DetailsEditOs project={project} canEditFinance={canEditFinance} />
+            <DetailsEditOs project={project} canEditFinance={canEditFinance} canEditIntegrations={canEditFinance} />
           </Form>
         ) : (
           <DetailsReadOs project={project} canEditFinance={canEditFinance} />
@@ -883,12 +916,12 @@ export function DomainScopesSegment({
                           {d.name}
                         </span>
                         {editing ? (
-                          <textarea
+                          <TextArea
+                            size="sm"
                             name={`scope:${d.id}:${t.id}`}
                             defaultValue={value}
                             rows={3}
                             placeholder="+ Add challenge"
-                            className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30 resize-y"
                           />
                         ) : value ? (
                           <p className="text-sm text-foreground whitespace-pre-wrap">

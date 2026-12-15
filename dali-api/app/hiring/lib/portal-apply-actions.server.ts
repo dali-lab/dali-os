@@ -1,20 +1,22 @@
 import { redirect } from "react-router";
+import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
+import { submitApplication } from "~/hiring/lib/application-status.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { renderForSlot, notificationSlot } from "~/hiring/lib/email-variables";
+import { notificationSlot } from "~/hiring/lib/email-variables";
 import { type ActiveCycle } from "~/hiring/lib/cycles";
 import { reuseWaitlistedApplication, stopUsingWaitlistedApplication } from "~/hiring/lib/continued-interest.server";
 import { impliedStartTermId, isOfferedStartTerm, offersStartTermChoice } from "~/hiring/lib/start-terms.server";
 import { reconcileDomainApplications } from "~/hiring/lib/domain-application";
+import { updateDomainApplications } from "~/hiring/lib/domain-application-write.server";
 import { applicationLock, closedDomainIdsForCycle, frozenSelection } from "~/hiring/lib/application-lock.server";
 import { checkGitHubUrl, checkFigmaUrl, checkDriveUrl } from "~/lib/submission-check";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
 import { validateWordLimits } from "~/lib/word-count";
 import type { WordCountViolation } from "~/lib/word-count";
 import { dropHiddenAnswers } from "~/forms/lib/form-logic";
-import { isAnswered, normalizeAnswerFormats, validateAnswerFormats } from "~/forms/lib/form-answers";
+import { dropUntrustedFiles, isAnswered, normalizeAnswerFormats, untrustedFileQuestion, validateAnswerFormats } from "~/forms/lib/form-answers";
 import type { Question } from "~/types";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 
@@ -69,8 +71,38 @@ async function saveAnswers(args: {
   // A selected domain has closed: the shared general answers are under
   // review and stop accepting writes, same as a reused waitlisted answer.
   generalFrozen?: boolean;
+  uploaderId: string;
 }) {
-  const { applicationId, answers, domainAnswers, startTermId, continued, generalFrozen = false } = args;
+  const { applicationId, answers, domainAnswers, startTermId, continued, generalFrozen = false, uploaderId } = args;
+  const stored = await prisma.application.findUnique({
+    where: { id: applicationId },
+    select: {
+      answers: true,
+      applicationFormVersion: { select: { questions: true } },
+      domainApplications: {
+        select: { id: true, answers: true, continuedInterestAnswers: true, challengeFormVersion: { select: { questions: true } } },
+      },
+    },
+  });
+  const asRecord = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  if (answers && typeof answers === "object") {
+    dropUntrustedFiles(
+      ((stored?.applicationFormVersion?.questions ?? []) as unknown) as Question[],
+      answers as Record<string, unknown>,
+      asRecord(stored?.answers),
+      uploaderId,
+    );
+  }
+  for (const da of domainAnswers) {
+    const row = stored?.domainApplications?.find(d => d.id === da.domainApplicationId);
+    if (continued.has(da.domainApplicationId)) {
+      if (da.continuedInterestAnswers) {
+        dropUntrustedFiles(continued.get(da.domainApplicationId)!, da.continuedInterestAnswers, asRecord(row?.continuedInterestAnswers), uploaderId);
+      }
+    } else if (da.answers) {
+      dropUntrustedFiles(((row?.challengeFormVersion?.questions ?? []) as unknown) as Question[], da.answers, asRecord(row?.answers), uploaderId);
+    }
+  }
   await prisma.application.update({
     where: { id: applicationId },
     data: {
@@ -127,19 +159,22 @@ async function resolveChallengeSelections(
   return out;
 }
 
-const reuseWaitlisted: NewApplicationHandler = async ({ userId, formData, cycle, offeredStartTermIds }) => {
+const reuseWaitlisted: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const failed = await reuseWaitlistedApplication({
     userId: userId,
     cycle,
     waitlistedDomainApplicationId: formData.get("waitlistedDomainApplicationId") as string,
     startTermId: impliedStartTermId(offeredStartTermIds),
+    request,
   });
   if (failed) return { error: "That application can't be used for this cycle." };
   return { reused: true };
 };
 
-const stopUsingWaitlisted: OwnedApplicationHandler = async ({ formData, cycle, applicationId }) => {
+const stopUsingWaitlisted: OwnedApplicationHandler = async ({ userId, request, formData, cycle, applicationId }) => {
   await stopUsingWaitlistedApplication({
+    actorId: userId,
+    request,
     applicationId,
     domainId: formData.get("domainId") as string,
     cycle,
@@ -147,7 +182,7 @@ const stopUsingWaitlisted: OwnedApplicationHandler = async ({ formData, cycle, a
   return { reused: false };
 };
 
-const createDraft: NewApplicationHandler = async ({ userId, formData, cycle, offeredStartTermIds }) => {
+const createDraft: NewApplicationHandler = async ({ userId, request, formData, cycle, offeredStartTermIds }) => {
   const cycleId = cycle.id;
   const applicationFormVersionId = (formData.get("applicationFormVersionId") as string) || null;
   const selectedDomains = JSON.parse(formData.get("selectedDomains") as string) as {
@@ -223,7 +258,7 @@ const createDraft: NewApplicationHandler = async ({ userId, formData, cycle, off
       };
 };
 
-const updateDomains: OwnedApplicationHandler = async ({ formData, cycle, applicationId }) => {
+const updateDomains: OwnedApplicationHandler = async ({ userId, request, formData, cycle, applicationId }) => {
   const newSelections = JSON.parse(formData.get("selectedDomains") as string) as {
     domainId: string;
     challengeVersionId: string;
@@ -273,6 +308,7 @@ const updateDomains: OwnedApplicationHandler = async ({ formData, cycle, applica
     applicationId,
     domainIds: newDomainIds,
     challengeFormVersionByDomain: desiredFormByDomain,
+    by: { cycleId: cycle.id, actorId: userId, request },
   });
 
   // Return full updated draft
@@ -302,7 +338,7 @@ const updateDomains: OwnedApplicationHandler = async ({ formData, cycle, applica
       };
 };
 
-const saveDraft: OwnedApplicationHandler = async ({ formData, cycle, applicationId, readStartTerm }) => {
+const saveDraft: OwnedApplicationHandler = async ({ userId, formData, cycle, applicationId, readStartTerm }) => {
   const answers = JSON.parse(formData.get("answers") as string);
   const domainAnswers = JSON.parse(formData.get("domainAnswers") as string) as PostedDomainAnswers[];
   const selectedDas = await prisma.domainApplication.findMany({
@@ -317,6 +353,7 @@ const saveDraft: OwnedApplicationHandler = async ({ formData, cycle, application
     startTermId: readStartTerm(formData.get("startTermId")),
     continued: await loadContinued(applicationId),
     generalFrozen,
+    uploaderId: userId,
   });
 
   return { saved: true };
@@ -338,6 +375,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     where: { id: applicationId },
     select: {
       applicationCycleId: true,
+      answers: true,
       applicationFormVersion: { select: { questions: true } },
     },
   });
@@ -451,8 +489,9 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     };
   }
 
-  const answerSets: { questions: Question[]; answers: Record<string, string> }[] = [
-    { questions: visibleGeneral, answers },
+  const storedOf = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+  const answerSets: { questions: Question[]; answers: Record<string, string>; stored: Record<string, unknown> }[] = [
+    { questions: visibleGeneral, answers, stored: storedOf(application.answers) },
   ];
   for (const domainId of selectedDomainIds) {
     if (closedDomainIds.has(domainId)) continue;
@@ -461,9 +500,12 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
     answerSets.push({
       questions: visibleByDa.get(dbDa.id) ?? [],
       answers: postedAnswers(domainAnswers.find(da => da.domainApplicationId === dbDa.id)),
+      stored: storedOf(continued.has(dbDa.id) ? dbDa.continuedInterestAnswers : dbDa.answers),
     });
   }
   for (const set of answerSets) {
+    const badFile = untrustedFileQuestion(set.questions, set.answers, set.stored, userId);
+    if (badFile) return { error: `"${badFile.data.label}": a file didn't upload. Add it again.` };
     const formatErrors = validateAnswerFormats(set.questions, set.answers);
     if (formatErrors.length > 0) return { error: formatErrors[0].message };
     normalizeAnswerFormats(set.questions, set.answers);
@@ -493,23 +535,14 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   }
 
   // Save final answers
-  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen });
+  await saveAnswers({ applicationId, answers, domainAnswers, startTermId, continued, generalFrozen, uploaderId: userId });
 
   // Persist final domain selection state
   const toSelect = allDas.filter(da => selectedDomainIds.includes(da.domainId) && !da.selected);
   const toDeselect = allDas.filter(da => !selectedDomainIds.includes(da.domainId) && da.selected);
-  if (toSelect.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: toSelect.map(da => da.id) } },
-      data: { selected: true },
-    });
-  }
-  if (toDeselect.length > 0) {
-    await prisma.domainApplication.updateMany({
-      where: { id: { in: toDeselect.map(da => da.id) } },
-      data: { selected: false },
-    });
-  }
+  const by = { cycleId: cycle.id, actorId: userId, request };
+  await updateDomainApplications({ ids: toSelect.map(da => da.id), data: { selected: true }, change: "selected", ...by });
+  await updateDomainApplications({ ids: toDeselect.map(da => da.id), data: { selected: false }, change: "deselected", ...by });
 
   // Stamp the submission time on every selected DA whose domain is open.
   // A closed (frozen) one is left untouched, submitted or not.
@@ -550,25 +583,15 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
   }
 
   // Create Submitted status update only on first submission
-  const existingSubmitted = await prisma.applicationStatusUpdate.findFirst({
-    where: { applicationId, newStatus: "Submitted" },
+  const { firstSubmission } = await submitApplication({
+    applicationId,
+    cycleId: application.applicationCycleId,
+    userId,
+    domainIds: selectedDomainIds,
+    request,
   });
-  if (!existingSubmitted) {
-    await prisma.applicationStatusUpdate.create({
-      data: {
-        newStatus: "Submitted",
-        applicationId,
-        userId: userId,
-      },
-    });
-    await logAuditEvent({
-      action: "application.submit",
-      userId: userId,
-      targetId: applicationId,
-      metadata: { cycleId: application.applicationCycleId, domainIds: selectedDomainIds },
-      request,
-    });
-
+  const existingSubmitted = !firstSubmission;
+  if (firstSubmission) {
     // Best-effort confirmation email — enqueued to the outbox (keyed per
     // application so a resubmit/retry can't double-send).
     try {
@@ -582,7 +605,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
             // may apply to multiple), so {{domain}} is intentionally not passed
             // here — the registry reflects this and the editor warns leads who
             // try to use {{domain}} in this slot.
-            const { subject, html } = renderForSlot(
+            const { subject, html, text } = renderSlotMail(
               notificationSlot("ApplicationReceived"),
               binding,
               { firstName: user.firstName },
@@ -594,6 +617,7 @@ const submit: OwnedApplicationHandler = async ({ userId, request, formData, cycl
               target: to,
               subject,
               bodyHtml: html,
+              bodyText: text,
               recipientUserId: userId,
               eventType: "hiring.apply.confirmation",
             });

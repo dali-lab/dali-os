@@ -32,6 +32,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
 });
 
 describe("update_task_status", () => {
@@ -53,6 +54,7 @@ describe("update_task_status", () => {
       id: "t1",
       status: "Todo",
       projectId: "p1",
+      project: { kind: "Standard" },
       assignees: [{ userId: "u1" }],
     });
     mockPrisma.task.findFirst.mockResolvedValue({ position: 4 });
@@ -72,6 +74,7 @@ describe("update_task_status", () => {
       id: "t1",
       status: "Todo",
       projectId: "p1",
+      project: { kind: "Standard" },
       assignees: [{ userId: "u-other" }],
     });
     vi.mocked(isCore).mockResolvedValue(true);
@@ -90,6 +93,7 @@ describe("update_task_status", () => {
       id: "t1",
       status: "Todo",
       projectId: "p1",
+      project: { kind: "Standard" },
       assignees: [{ userId: "u-other" }],
     });
     vi.mocked(isCore).mockResolvedValue(false);
@@ -106,6 +110,7 @@ describe("update_task_status", () => {
       id: "t1",
       status: "Todo",
       projectId: "p1",
+      project: { kind: "Standard" },
       assignees: [{ userId: "u-other" }],
     });
     vi.mocked(isCore).mockResolvedValue(false);
@@ -121,6 +126,7 @@ describe("update_task_status", () => {
       status: "Todo",
       projectId: "p1",
       githubIssueNumber: 9,
+      project: { kind: "Standard" },
       assignees: [{ userId: "u1" }],
     });
     mockPrisma.task.findFirst.mockResolvedValue(null);

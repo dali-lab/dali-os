@@ -1,15 +1,13 @@
-import { Outlet, redirect, useLoaderData, useRouteError } from "react-router";
-import { Home, FolderKanban } from "lucide-react";
+import { Outlet, useLoaderData, useRouteError } from "react-router";
 import type { Route } from "./+types/partner-layout";
 import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
-import { maybeUpgradeLegacyToBetterAuth } from "~/lib/betterauth-upgrade.server";
 import { impersonationAllowsWrites, isImpersonating } from "~/lib/auth";
 import { partnerProjectsWhereForOrgs } from "~/partners/lib/partner-access";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { ApplicantErrorBoundary } from "~/components/ApplicantErrorBoundary";
 import { LayoutPortalOS } from "~/components/LayoutPortalOS";
-import type { PortalNavItem } from "~/lib/portal-nav";
+import { buildPartnerNav } from "~/partners/lib/partner-nav";
 
 // Partner portal chrome: the dali.os shell, same as the applicant portal, with
 // a rail built from the account's projects instead of PORTAL_NAV. NOTE: this
@@ -17,16 +15,6 @@ import type { PortalNavItem } from "~/lib/portal-nav";
 // parallel); every /partner route calls the guard itself.
 export async function loader({ request }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
-
-  // TEMPORARY (remove ~1 week post-cutover): migrate a validated legacy session
-  // to a BetterAuth session, then reload so the new cookie takes effect. Reuses
-  // ctx.auth; the helper's __dali_sid fast-path makes this zero-cost once the
-  // legacy cookie is gone. Same migration as the member/portal loaders.
-  const upgradeHeaders = await maybeUpgradeLegacyToBetterAuth(request, ctx.auth);
-  if (upgradeHeaders) {
-    const u = new URL(request.url);
-    return redirect(u.pathname + u.search, { headers: upgradeHeaders });
-  }
 
   const orgIds = ctx.memberships.map((m) => m.orgId);
 
@@ -46,6 +34,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           select: {
             id: true,
             name: true,
+            iconEmoji: true,
             partners: {
               where: { partnerOrgId: { in: orgIds } },
               select: { partnerOrgId: true },
@@ -58,7 +47,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   const orgNameById = new Map(ctx.memberships.map((m) => [m.orgId, m.org.name]));
   const groups = new Map<
     string,
-    { orgId: string; orgName: string; projects: { id: string; name: string }[] }
+    { orgId: string; orgName: string; projects: { id: string; name: string; iconEmoji: string | null }[] }
   >();
   for (const p of projectRows) {
     const orgId = p.partners.find((pp) => orgNameById.has(pp.partnerOrgId))
@@ -71,7 +60,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         projects: [],
       });
     }
-    groups.get(orgId)!.projects.push({ id: p.id, name: p.name });
+    groups.get(orgId)!.projects.push({ id: p.id, name: p.name, iconEmoji: p.iconEmoji });
   }
   const orgGroups = [...groups.values()];
 
@@ -90,28 +79,6 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-type OrgGroup = {
-  orgId: string;
-  orgName: string;
-  projects: { id: string; name: string }[];
-};
-
-// Home, then one row per project across every org the account belongs to.
-// Across more than one org the label is disambiguated with the org name;
-// within a single org the project name alone is unambiguous. No projects ⇒
-// no rows beyond Home (pre-acceptance partners see just that).
-function buildPartnerNav(orgGroups: OrgGroup[]): PortalNavItem[] {
-  const multiOrg = orgGroups.length > 1;
-  const projectRows: PortalNavItem[] = orgGroups.flatMap((g) =>
-    g.projects.map((p) => ({
-      label: multiOrg ? `${g.orgName} · ${p.name}` : p.name,
-      href: `/partner/projects/${p.id}`,
-      icon: FolderKanban,
-    })),
-  );
-  return [{ label: "Home", href: "/partner", icon: Home }, ...projectRows];
-}
-
 export default function PartnerLayout() {
   const { user, orgName, orgGroups, avatarUrl, impersonating, impersonationWrites } = useLoaderData<typeof loader>();
 
@@ -123,6 +90,7 @@ export default function PartnerLayout() {
       homeHref="/partner"
       settingsHref="/partner/settings"
       subtitle={orgName}
+      crumbs
       impersonating={impersonating}
       impersonationAllowsWrites={impersonationWrites}
     >

@@ -6,8 +6,8 @@
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Tooltip } from "~/components/ui/floating";
-import { Pill, type PillTone } from "~/components/ui/Pill";
-import type { NeonBranchUsage, NeonCostSummary, UsageSeries } from "~/lib/infra/infra-scope";
+import { Pill } from "~/components/ui/Pill";
+import type { NeonBranchUsage, NeonCostSummary } from "~/lib/infra/infra-scope";
 
 export const consoleUrl = {
   flyApp: (app: string) => `https://fly.io/apps/${encodeURIComponent(app)}`,
@@ -88,33 +88,6 @@ export function timeAgo(iso: string | null): string {
   const h = Math.floor(m / 60);
   if (h < 24) return `${h}h ago`;
   return `${Math.floor(h / 24)}d ago`;
-}
-
-export function metricLabel(metric: string): string {
-  switch (metric) {
-    case "compute_unit_seconds":
-      return "Compute (CU·h)";
-    case "root_branch_bytes_month":
-      return "Root storage";
-    case "child_branch_bytes_month":
-      return "Branch storage";
-    case "instant_restore_bytes_month":
-      return "Restore history";
-    case "snapshot_storage_bytes_month":
-      return "Snapshots";
-    case "public_network_transfer_bytes":
-      return "Egress";
-    case "private_network_transfer_bytes":
-      return "Private egress";
-    case "extra_branches_month":
-      return "Branch hours";
-    case "egress_bytes":
-      return "Fly egress (24h)";
-    case "machine_hours_24h":
-      return "Fly machine hours (24h)";
-    default:
-      return metric;
-  }
 }
 
 export function metricValue(metric: string, value: number): string {
@@ -205,46 +178,5 @@ export function Sparkline({ points }: { points: { at: string; value: number }[] 
     <svg width={w} height={h} className="text-os-accent">
       <path d={d} fill="none" stroke="currentColor" strokeWidth={1.5} />
     </svg>
-  );
-}
-
-export function stateTone(state: string): PillTone {
-  if (state === "started" || state === "active") return "success";
-  if (state === "idle" || state === "stopped" || state === "suspended") return "neutral";
-  return "warning";
-}
-
-export function StateBadge({ state }: { state: string }) {
-  return (
-    <Pill tone={stateTone(state)} size="xs">
-      {state}
-    </Pill>
-  );
-}
-
-export function UsageStrip({ usage }: { usage: UsageSeries[] }) {
-  if (usage.length === 0) {
-    return (
-      <p className="text-xs text-muted-foreground">No usage samples yet.</p>
-    );
-  }
-  return (
-    <div className="flex flex-wrap gap-4">
-      {usage.map((u) => {
-        return (
-          <div key={u.metric} className="flex flex-col gap-0.5">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
-              {metricLabel(u.metric)}
-            </span>
-            <div className="flex items-center gap-2">
-              <Sparkline points={u.points} />
-              <span className="text-xs font-medium text-foreground">
-                {u.current != null ? metricValue(u.metric, u.current) : "—"}
-              </span>
-            </div>
-          </div>
-        );
-      })}
-    </div>
   );
 }

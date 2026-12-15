@@ -10,6 +10,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { TextInput } from "~/components/ui/TextInput";
 
 type EmojiData = {
   categories: { id: string; emojis: string[] }[];
@@ -234,8 +235,7 @@ function AddEmojiForm({
         </button>
         <p className="text-xs text-os-grey">PNG, JPG, WebP or GIF. GIFs can be up to 256 KB.</p>
       </div>
-      <input
-        type="text"
+      <TextInput
         value={name}
         onChange={(e) => setName(e.target.value.toLowerCase())}
         maxLength={48}

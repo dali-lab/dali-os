@@ -62,7 +62,7 @@ export function JourneyGraph({
   );
 
   return (
-    <GraphCanvas key={journey.id} boxes={boxes} edges={edges} onPaneClick={() => onSelect(null)} label={`${journey.title} map`}>
+    <GraphCanvas key={journey.id} boxes={boxes} edges={edges} onPaneClick={() => onSelect(null)} refitOnResize label={`${journey.title} map`}>
       {journey.modules.map((m) => (
         <ModuleNode
           key={m.id}

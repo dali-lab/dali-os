@@ -1,12 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/projects/lib/task-update.server", () => ({ updateTask: vi.fn().mockResolvedValue({ noop: false }) }));
 vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn(), isProjectMember: vi.fn() };
 });
 
 import { prisma } from "~/lib/db.server";
+import { updateTask } from "~/projects/lib/task-update.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import {
   runSetTaskChecklist,
@@ -30,9 +32,12 @@ describe("set_task_checklist", () => {
       items: [{ text: "  do thing  ", done: true }, { text: "next" }],
     });
     expect(out).toMatchObject({ ok: true, count: 2 });
-    expect(mockPrisma.task.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "t1" } }),
-    );
+    expect(updateTask).toHaveBeenCalledWith({
+      taskId: "t1",
+      actorId: "u1",
+      patch: { checklist: [{ text: "do thing", done: true }, { text: "next", done: false }] },
+    });
+    expect(mockPrisma.task.update).not.toHaveBeenCalled();
   });
 
   it("forbids a non-assignee who can't edit the project", async () => {
@@ -46,6 +51,7 @@ describe("set_task_checklist", () => {
     await expect(
       runSetTaskChecklist("u1", { taskId: "t1", items: [] }),
     ).rejects.toMatchObject({ status: 403 });
+    expect(updateTask).not.toHaveBeenCalled();
   });
 
   it("allows a non-assignee project member (web parity)", async () => {

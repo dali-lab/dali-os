@@ -63,7 +63,7 @@ describe("notification copy integrity", () => {
     // Announcements are the exception: Core and instructors write them, so the
     // template owns the frame and the caller's body passes through.
     const passthrough = NOTIFICATION_COPY_KEYS.filter((k) => notificationCopyDef(k).body === undefined);
-    expect(passthrough.sort()).toEqual(["announcement", "education.announcement", "form.reminder", "release.published"]);
+    expect(passthrough.sort()).toEqual(["announcement", "education.announcement", "form.reminder"]);
   });
 
   it("ends every description with a full stop, so the admin list reads", () => {
@@ -162,5 +162,42 @@ describe("projection into the email template registry", () => {
   it("counts every message once", () => {
     expect(NOTIFICATION_COPY_KEYS).toHaveLength(Object.keys(NOTIFICATION_COPY).length);
     expect(new Set(NOTIFICATION_COPY_KEYS).size).toBe(NOTIFICATION_COPY_KEYS.length);
+  });
+});
+
+describe("coffee chat and resume review copy", () => {
+  it("names the sender in each invite and carries class and role in the body", () => {
+    for (const key of ["coffee_chat.invite", "resume_review.invite"] as const) {
+      const def = NOTIFICATION_COPY[key];
+      expect(def.variables).toEqual(["personName", "itemDetail"]);
+      expect(def.subject).toContain("{{personName}}");
+      expect(def.body).toBe("{{itemDetail}}");
+    }
+  });
+
+  it("has no revealed copy and no anonymity wording", () => {
+    const keys = Object.keys(NOTIFICATION_COPY);
+    expect(keys.filter((k) => k.endsWith(".revealed"))).toEqual([]);
+    for (const key of ["coffee_chat.invite", "resume_review.invite"] as const) {
+      expect(JSON.stringify(NOTIFICATION_COPY[key]).toLowerCase()).not.toContain("anonymous");
+    }
+  });
+
+  it("tells the sender about a decline with the reason or the date from itemDetail", () => {
+    for (const key of ["coffee_chat.declined", "resume_review.declined"] as const) {
+      const def = NOTIFICATION_COPY[key];
+      expect(def.eventType).toBe(key);
+      expect(def.subject).toContain("declined");
+      expect(def.body).toBe("{{itemDetail}}");
+    }
+  });
+
+  it("calls the product DALI OS in the Google sync notices and sends the organizer to the meeting page", () => {
+    for (const key of ["meeting.cancelled_in_google", "meeting.google_conflict", "meeting.google_delete_unconfirmed"] as const) {
+      const text = JSON.stringify(NOTIFICATION_COPY[key]) + JSON.stringify(EVENT_TYPES[key]);
+      expect(text.replace(/DALI OS/g, "")).not.toMatch(/\bDALI\b/);
+    }
+    expect(NOTIFICATION_COPY["meeting.google_delete_unconfirmed"].body).not.toContain("Check Google Calendar");
+    expect(NOTIFICATION_COPY["meeting.google_delete_unconfirmed"].body).toContain("meeting page");
   });
 });

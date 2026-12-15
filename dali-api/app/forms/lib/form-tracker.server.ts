@@ -1,10 +1,12 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { resolveGroupMembers } from "~/lib/groups.server";
-import { notify } from "~/lib/notify.server";
+import { notify, type NotifyResult } from "~/lib/notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
+import { isFeatureSwitchedOn } from "~/lib/feature-flags.server";
+import { isRosterSlot, resolveFormRoster } from "~/projects/lib/term-forms.server";
 import {
   REMINDER_COOLDOWN_MS,
   REMINDER_MESSAGE_MAX,
@@ -26,6 +28,8 @@ const FORM_SELECT = {
   audienceGroupIds: true,
 } as const;
 
+const STAFFING_SOURCE = "Lab members";
+
 type TrackerForm = {
   id: string;
   name: string;
@@ -43,7 +47,22 @@ type Tracked = { form: TrackerForm; people: TrackerPerson[] };
 export async function computeFormTracker(formId: string): Promise<Tracked | null> {
   const form = await prisma.form.findUnique({ where: { id: formId }, select: FORM_SELECT });
   if (!form) return null;
-  if (managingUsage(await formUsages(formId))) return null;
+  const usages = await formUsages(formId);
+  if (managingUsage(usages)) {
+    const staffing = usages.some((u) => u.kind === "staffing" && u.slot && isRosterSlot(u.slot));
+    if (!staffing || !(await isFeatureSwitchedOn("core-term-forms"))) return null;
+    const roster = await resolveFormRoster(formId);
+    if (!roster || roster.userIds.length === 0) return null;
+    return {
+      form,
+      people: roster.userIds.map((userId) => ({
+        userId,
+        sources: [STAFFING_SOURCE],
+        responded: roster.respondedIds.has(userId),
+        dismissed: false,
+      })),
+    };
+  }
 
   const groupIds = form.audience === "Groups" ? form.audienceGroupIds : [];
   const [groupRows, todos, bannerImpressions] = await Promise.all([
@@ -150,8 +169,8 @@ async function deliverReminder(args: {
   message: string;
   dedupKey: string;
   actorId: string | null;
-}): Promise<void> {
-  await notify({
+}): Promise<NotifyResult> {
+  return notify({
     eventType: "form.reminder",
     createdByUserId: args.actorId,
     message: {
@@ -177,6 +196,8 @@ export async function sendFormReminder(args: {
   message: string;
   request?: Request;
   now?: Date;
+  /** Narrows who is reminded, e.g. to one intent group on Project Bids. */
+  include?: (userId: string) => boolean;
 }): Promise<{ ok: true; sent: number } | Failure> {
   const now = args.now ?? new Date();
   const message = args.message.trim();
@@ -191,9 +212,11 @@ export async function sendFormReminder(args: {
   if (!form.published || !form.publicToken) {
     return { error: "This form isn't published, so a reminder would link to nothing.", status: 409 };
   }
-  const recipients = remindablePeople(tracked.people);
+  const recipients = remindablePeople(tracked.people).filter((p) => !args.include || args.include(p.userId));
   if (recipients.length === 0) {
-    return { error: "Everyone left dismissed the to-do, so there's nobody to remind.", status: 409 };
+    return args.include
+      ? { error: "Nobody in this group is left to remind.", status: 409 }
+      : { error: "Everyone left dismissed the to-do, so there's nobody to remind.", status: 409 };
   }
 
   const cutoff = new Date(now.getTime() - REMINDER_COOLDOWN_MS);
@@ -234,7 +257,6 @@ export async function sendFormReminder(args: {
   return { ok: true, sent: recipients.length };
 }
 
-/** The automatic reminder before a form closes. Idempotent per close time. */
 export async function sendCloseReminder(args: {
   formId: string;
   message: (form: TrackerForm) => string;
@@ -245,12 +267,12 @@ export async function sendCloseReminder(args: {
   if (!form.published || !form.publicToken || !form.closesAt) return 0;
   const recipients = remindablePeople(tracked.people);
   if (recipients.length === 0) return 0;
-  await deliverReminder({
+  const result = await deliverReminder({
     form,
     userIds: recipients.map((p) => p.userId),
     message: args.message(form),
     dedupKey: `form.reminder:${form.id}:close:${form.closesAt.toISOString()}`,
     actorId: null,
   });
-  return recipients.length;
+  return Math.max(result.inApp, result.emailed, result.slackDmed);
 }

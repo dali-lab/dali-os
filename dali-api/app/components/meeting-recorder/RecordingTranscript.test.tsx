@@ -98,6 +98,7 @@ function makeRec(overrides: Partial<UseMeetingRecording> = {}): UseMeetingRecord
     startBrowser: vi.fn(),
     stop: vi.fn(),
     finishAndTranscribe: vi.fn(),
+    stopAndTranscribe: vi.fn(),
     retryProcessing: vi.fn(),
     resume: vi.fn(),
     discard: vi.fn(),
@@ -361,6 +362,9 @@ describe("RecordingTranscript lines (speakerNames resolution)", () => {
         speakerNames: { "mic:1": "Priya Shah" },
       }),
     );
-    expect(container.textContent).toContain("Priya Shah:hello there");
+    const line = container.querySelector("[data-testid=transcript-line]")!;
+    expect(line.textContent).toContain("Priya Shah");
+    expect(line.textContent).toContain("hello there");
+    expect(line.querySelectorAll("p")).toHaveLength(2);
   });
 });

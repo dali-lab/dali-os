@@ -1,5 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server", () => ({
   Prisma: {},
   prisma: {
@@ -11,11 +16,12 @@ vi.mock("~/lib/db.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   createForm,
+  updateFormFields,
   deleteForm,
   linkAccessForAudience,
-  moveForm,
   renameForm,
   setFormArchived,
   setFormAudience,
@@ -31,11 +37,14 @@ const db = prisma as unknown as {
   };
   pageShare: { deleteMany: ReturnType<typeof vi.fn>; upsert: ReturnType<typeof vi.fn> };
   $transaction: ReturnType<typeof vi.fn>;
+  $connect?: undefined;
 };
+const actor = { kind: "member", userId: "u1" };
+const request = new Request("http://localhost/");
 
 beforeEach(() => {
   vi.clearAllMocks();
-  db.$transaction.mockResolvedValue([]);
+  db.$transaction.mockImplementation((fn: (tx: unknown) => unknown) => fn(db));
   db.page.findFirst.mockResolvedValue(null);
   db.form.create.mockResolvedValue({ id: "f1" });
 });
@@ -61,6 +70,13 @@ describe("createForm", () => {
     expect(db.form.create).toHaveBeenCalledTimes(1);
     const arg = db.form.create.mock.calls[0][0];
     expect(arg.select).toEqual({ id: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "form.created",
+      entityId: "f1",
+      actor,
+      data: { folderPageId: "folder-1" },
+      request: undefined,
+    });
     expect(arg.data).toMatchObject({
       name: "Intake",
       folderPageId: "folder-1",
@@ -155,47 +171,92 @@ describe("createForm", () => {
 
 describe("renameForm", () => {
   it("renames the form and its page together", async () => {
-    await renameForm("f1", "New name");
+    await renameForm("f1", "New name", "u1", { request });
 
     expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { name: "New name" } });
     expect(db.page.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { title: "New name" } });
     expect(db.$transaction).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "form.updated",
+      entityId: "f1",
+      actor,
+      data: { fields: ["name"] },
+      request,
+    });
+  });
+
+  it("emits nothing and rolls the rename back when the page write throws", async () => {
+    db.page.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(renameForm("f1", "New name", "u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed transaction instead of opening one", async () => {
+    await renameForm("f1", "New name", "u1", { tx: db as never });
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("moveForm", () => {
-  it("re-parents the page into the destination folder's workspace", async () => {
-    db.page.findUnique.mockResolvedValue({ workspaceType: "EducationOffering", workspaceId: "off-1" });
-    db.page.findFirst.mockResolvedValue({ position: 1 });
-
-    await moveForm("f1", "folder-2");
-
-    expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: "folder-2" } });
-    expect(db.page.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { parentPageId: "folder-2", workspaceType: "EducationOffering", workspaceId: "off-1", position: 2 },
+describe("updateFormFields", () => {
+  it("writes the fields and names them, with the window as ISO dates", async () => {
+    const opensAt = new Date("2026-02-01T00:00:00Z");
+    await updateFormFields("f1", { opensAt, closesAt: null }, "u1");
+    expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { opensAt, closesAt: null } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "form.updated",
+      entityId: "f1",
+      actor,
+      data: { fields: ["opensAt", "closesAt"], opensAt: "2026-02-01T00:00:00.000Z", closesAt: null },
+      request: undefined,
     });
   });
 
-  it("moves to the Lab top level when no folder is given", async () => {
-    await moveForm("f1", null);
+  it("emits nothing when the write throws", async () => {
+    db.form.update.mockRejectedValueOnce(new Error("boom"));
+    await expect(updateFormFields("f1", { listed: true }, "u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
 
-    expect(db.form.update).toHaveBeenCalledWith({ where: { id: "f1" }, data: { folderPageId: null } });
-    expect(db.page.update).toHaveBeenCalledWith({
-      where: { id: "f1" },
-      data: { parentPageId: null, workspaceType: "Lab", workspaceId: null, position: 0 },
+describe("createForm placement", () => {
+  it("creates the page in the drive it is given when there is no folder, not in Lab", async () => {
+    await createForm({ name: "Intake", createdById: "u1", workspace: { workspaceType: "Member", workspaceId: "u1" } });
+
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({
+      workspaceType: "Member",
+      workspaceId: "u1",
+      parentPageId: null,
     });
+    expect(db.page.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("takes the drive of its folder when none is given", async () => {
+    db.page.findUnique.mockResolvedValue({ workspaceType: "Project", workspaceId: "p1" });
+    await createForm({ name: "Intake", createdById: "u1", folderPageId: "folder-1" });
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({
+      workspaceType: "Project",
+      workspaceId: "p1",
+      parentPageId: "folder-1",
+    });
+  });
+
+  it("still defaults an unplaced form with no drive to Lab", async () => {
+    await createForm({ name: "Intake", createdById: "u1" });
+    expect(db.form.create.mock.calls[0][0].data.page.create).toMatchObject({ workspaceType: "Lab", workspaceId: null });
   });
 });
 
 describe("setFormArchived", () => {
   it("trashes and restores both rows with the same value", async () => {
     const at = new Date();
-    await setFormArchived("f1", at);
+    await setFormArchived("f1", at, "u1");
+    expect(emit).toHaveBeenLastCalledWith(db, expect.objectContaining({ type: "form.archived", entityId: "f1", actor }));
     expect(db.form.update).toHaveBeenLastCalledWith({ where: { id: "f1" }, data: { archivedAt: at } });
     expect(db.page.update).toHaveBeenLastCalledWith({ where: { id: "f1" }, data: { archivedAt: at } });
 
-    await setFormArchived("f1", null);
+    await setFormArchived("f1", null, "u1");
+    expect(emit).toHaveBeenLastCalledWith(db, expect.objectContaining({ type: "form.restored", entityId: "f1", actor }));
     expect(db.form.update).toHaveBeenLastCalledWith({ where: { id: "f1" }, data: { archivedAt: null } });
     expect(db.page.update).toHaveBeenLastCalledWith({ where: { id: "f1" }, data: { archivedAt: null } });
   });
@@ -203,8 +264,21 @@ describe("setFormArchived", () => {
 
 describe("deleteForm", () => {
   it("deletes the page, which cascades to the form", async () => {
-    await deleteForm("f1");
+    await deleteForm("f1", "u1");
     expect(db.page.delete).toHaveBeenCalledWith({ where: { id: "f1" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "form.deleted",
+      entityId: "f1",
+      actor,
+      data: {},
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    db.page.delete.mockRejectedValueOnce(new Error("boom"));
+    await expect(deleteForm("f1", "u1")).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -222,6 +296,13 @@ describe("setFormAudience", () => {
     });
     expect(db.pageShare.deleteMany).toHaveBeenCalledWith({
       where: { pageId: "f1", principalType: "Group", principalId: { notIn: ["g1", "g2"] } },
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "form.audience_changed",
+      entityId: "f1",
+      actor: { kind: "member", userId: "actor" },
+      data: { audience: "Groups", groupIds: ["g1", "g2"] },
+      request: undefined,
     });
     expect(db.pageShare.upsert).toHaveBeenCalledTimes(2);
     expect(db.pageShare.upsert).toHaveBeenCalledWith({

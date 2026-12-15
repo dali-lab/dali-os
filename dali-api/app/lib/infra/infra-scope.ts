@@ -31,6 +31,31 @@ export function scopeFlyInventory(inv: FlyInventory | null, flyAppNames: string[
   return { ...inv, apps: inv.apps.filter((a) => names.has(a.name)) };
 }
 
+/** The Fly apps that belong to a project: the whole swept org, or its picked apps. */
+export function projectFlyApps(
+  p: { flyWholeOrg: boolean; flyAppNames: string[] },
+  inv: FlyInventory | null,
+): string[] {
+  return p.flyWholeOrg ? (inv?.apps ?? []).map((a) => a.name) : p.flyAppNames;
+}
+
+function nameKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+/** The one project whose name matches a Fly org slug, or null when none or several do. */
+export function matchProjectToOrg<T extends { name: string }>(orgSlug: string, projects: T[]): T | null {
+  const slug = nameKey(orgSlug);
+  if (slug.length < 3) return null;
+  const exact = projects.filter((p) => nameKey(p.name) === slug);
+  if (exact.length > 0) return exact.length === 1 ? exact[0] : null;
+  const partial = projects.filter((p) => {
+    const key = nameKey(p.name);
+    return key.length >= 3 && (slug.includes(key) || key.includes(slug));
+  });
+  return partial.length === 1 ? partial[0] : null;
+}
+
 export function flyAppOptions(inv: FlyInventory | null): { id: string; name: string }[] {
   return (inv?.apps ?? []).map((a) => ({ id: a.name, name: a.name }));
 }
@@ -138,6 +163,22 @@ function neonMonthTotals(
   return out;
 }
 
+export type NeonProjectMonth = { computeSeconds: number; transferBytes: number };
+
+/** This month's compute and data out for each Neon database, which the quota is measured against. */
+export function neonProjectMonthUsage(samples: ScopedSample[], now: Date): Record<string, NeonProjectMonth> {
+  const current = monthStart(now).getTime();
+  const out: Record<string, NeonProjectMonth> = {};
+  for (const { month, projectId, metrics } of neonMonthTotals(samples, now)) {
+    if (month.getTime() !== current) continue;
+    out[projectId] = {
+      computeSeconds: metrics.compute_unit_seconds ?? 0,
+      transferBytes: metrics.public_network_transfer_bytes ?? 0,
+    };
+  }
+  return out;
+}
+
 export const NEON_CHART_METRICS = ["compute_unit_seconds", "public_network_transfer_bytes"] as const;
 export type NeonDailyRow = { day: string } & Record<(typeof NEON_CHART_METRICS)[number], number>;
 
@@ -163,7 +204,11 @@ export type FlyDailyRow = {
   errors_5xx: number;
   p95_ms: number | null;
   memory_peak_bytes: number | null;
+  memory_total_bytes: number | null;
+  machine_hours: number | null;
 };
+
+const FLY_DAILY_FIELDS = ["requests", "errors_5xx", "p95_ms", "memory_peak_bytes", "memory_total_bytes", "machine_hours"] as const;
 
 /** One row per (day, app) from the daily Fly rows, oldest first. */
 export function flyDailyUsage(samples: ScopedSample[]): FlyDailyRow[] {
@@ -172,16 +217,16 @@ export function flyDailyUsage(samples: ScopedSample[]): FlyDailyRow[] {
     if (s.scopeType !== SCOPE.flyDaily) continue;
     const day = s.at.toISOString().slice(0, 10);
     const key = `${day}|${s.scopeId}`;
-    const row = rows.get(key) ?? { day, app: s.scopeId, requests: 0, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null };
-    if (s.metric === "requests" || s.metric === "errors_5xx" || s.metric === "p95_ms" || s.metric === "memory_peak_bytes") {
-      row[s.metric] = s.value;
+    const row = rows.get(key) ?? { day, app: s.scopeId, requests: 0, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null, memory_total_bytes: null, machine_hours: null };
+    if (FLY_DAILY_FIELDS.includes(s.metric as (typeof FLY_DAILY_FIELDS)[number])) {
+      row[s.metric as (typeof FLY_DAILY_FIELDS)[number]] = s.value;
     }
     rows.set(key, row);
   }
   return [...rows.values()].sort((a, b) => a.day.localeCompare(b.day) || a.app.localeCompare(b.app));
 }
 
-export type FlyDayTotals = Omit<FlyDailyRow, "app">;
+export type FlyDayTotals = Omit<FlyDailyRow, "app" | "memory_total_bytes" | "machine_hours">;
 
 /**
  * Daily totals for one app, or every app when `app` is null: requests, errors

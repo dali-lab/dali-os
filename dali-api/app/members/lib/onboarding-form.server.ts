@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
 export type OnboardingFormBinding = {
   formId: string;
@@ -44,16 +45,35 @@ export async function isOnboardingProfileForm(formId: string): Promise<boolean> 
 export async function setOnboardingFormBinding(
   formId: string,
   userId: string,
+  request?: Request,
+  tx?: EventTx,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
   if (!form) return { ok: false, error: "That form no longer exists." };
-  await prisma.$transaction([
-    prisma.onboardingProfileFormBinding.deleteMany({}),
-    prisma.onboardingProfileFormBinding.create({ data: { formId, updatedById: userId } }),
-  ]);
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingProfileFormBinding.deleteMany({});
+    await db.onboardingProfileFormBinding.create({ data: { formId, updatedById: userId } });
+    await emit(db, {
+      type: "member.onboarding_form.bound",
+      entityId: formId,
+      actor: memberActor(userId),
+      data: {},
+      request,
+    });
+  });
   return { ok: true };
 }
 
-export async function clearOnboardingFormBinding(): Promise<void> {
-  await prisma.onboardingProfileFormBinding.deleteMany({});
+export async function clearOnboardingFormBinding(actorId: string, request?: Request, tx?: EventTx): Promise<void> {
+  await withEventsTx(tx, async (db) => {
+    const { count } = await db.onboardingProfileFormBinding.deleteMany({});
+    if (count === 0) return;
+    await emit(db, {
+      type: "member.onboarding_form.cleared",
+      entityId: "onboarding-profile",
+      actor: memberActor(actorId),
+      data: {},
+      request,
+    });
+  });
 }

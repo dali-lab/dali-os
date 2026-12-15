@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import {
   parsePayPeriodName,
   matchTermForPeriod,
@@ -44,6 +45,25 @@ export type NotesIngestResult = {
   invalidPeriods: string[];
 };
 
+type IngestMeta = { fileName: string; uploadedById: string; request?: Request };
+
+function emitImported(
+  db: EventTx,
+  payPeriodId: string,
+  kind: "Timesheet" | "Notes",
+  counts: { rowsCreated: number; rowsSkippedDuplicates: number; rowsDeletedPrior: number },
+  meta: IngestMeta,
+) {
+  return emit(db, {
+    type: "payroll.period.imported",
+    entityId: payPeriodId,
+    actor: memberActor(meta.uploadedById),
+    data: { kind, ...counts },
+    auditMetadata: { fileName: meta.fileName },
+    request: meta.request,
+  });
+}
+
 function noteHash(note: string): string {
   return createHash("sha256").update(note).digest("hex");
 }
@@ -72,7 +92,7 @@ function groupBy<T>(rows: T[], key: (r: T) => string): Map<string, T[]> {
  */
 export async function ingestTimesheet(
   rows: ParsedTimesheetRow[],
-  meta: { fileName: string; uploadedById: string },
+  meta: IngestMeta,
 ): Promise<TimesheetIngestResult> {
   const terms = await loadTermWindows();
   const byPeriod = groupBy(rows, (r) => r.payPeriodName);
@@ -88,7 +108,7 @@ export async function ingestTimesheet(
     }
     const termId = matchTermForPeriod(parsed, terms);
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withEvents(async (tx) => {
       const payPeriod = await tx.payPeriod.upsert({
         where: { name: parsed.name },
         update: { startDate: parsed.startDate, endDate: parsed.endDate },
@@ -141,6 +161,14 @@ export async function ingestTimesheet(
         },
       });
 
+      await emitImported(
+        tx,
+        payPeriod.id,
+        "Timesheet",
+        { rowsCreated: created.count, rowsSkippedDuplicates: data.length - created.count, rowsDeletedPrior: deleted.count },
+        meta,
+      );
+
       return {
         payPeriodId: payPeriod.id,
         payPeriodName: payPeriod.name,
@@ -167,7 +195,7 @@ export async function ingestTimesheet(
  */
 export async function ingestNotes(
   rows: ParsedNoteRow[],
-  meta: { fileName: string; uploadedById: string },
+  meta: IngestMeta,
 ): Promise<NotesIngestResult> {
   const byPeriod = groupBy(rows, (r) => r.payPeriodName);
 
@@ -191,7 +219,7 @@ export async function ingestNotes(
       continue;
     }
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withEvents(async (tx) => {
       const deleted = await tx.timesheetNote.deleteMany({
         where: { payPeriodId: payPeriod.id },
       });
@@ -222,6 +250,14 @@ export async function ingestNotes(
           uploadedById: meta.uploadedById,
         },
       });
+
+      await emitImported(
+        tx,
+        payPeriod.id,
+        "Notes",
+        { rowsCreated: created.count, rowsSkippedDuplicates: data.length - created.count, rowsDeletedPrior: deleted.count },
+        meta,
+      );
 
       return {
         payPeriodId: payPeriod.id,

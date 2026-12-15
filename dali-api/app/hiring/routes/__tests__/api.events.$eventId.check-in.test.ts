@@ -34,13 +34,13 @@ describe("POST /api/hiring/events/:eventId/check-in", () => {
     const res = await run();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true, alreadyPresent: false });
-    expect(selfCheckInToEvent).toHaveBeenCalledWith({ eventId: EVENT_ID, userId: "applicant-1" });
+    expect(selfCheckInToEvent).toHaveBeenCalledWith({ request: expect.any(Request), eventId: EVENT_ID, userId: "applicant-1" });
   });
 
   it("ignores any userId in the body and uses the session user instead", async () => {
     const res = await run({ userId: "someone-else" });
     expect(res.status).toBe(200);
-    expect(selfCheckInToEvent).toHaveBeenCalledWith({ eventId: EVENT_ID, userId: "applicant-1" });
+    expect(selfCheckInToEvent).toHaveBeenCalledWith({ request: expect.any(Request), eventId: EVENT_ID, userId: "applicant-1" });
   });
 
   it("redirects/401s when not authenticated", async () => {

@@ -3,6 +3,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canRecordInto: vi.fn(),
   storedLines: vi.fn().mockReturnValue([]),
@@ -25,6 +29,7 @@ vi.mock("~/calendar/lib/meeting-notes-apply.server", async (importOriginal) => (
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { canRecordInto, resolveSpeakerNames, storedLines } from "~/calendar/lib/meeting-recording.server";
 import { applyEnhanceOpsToDocBlocks } from "~/calendar/lib/meeting-notes-apply.server";
 import { getCollabServer } from "~/collab/server";
@@ -63,6 +68,7 @@ function recording(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   vi.clearAllMocks();
   resetRateLimits();
   vi.mocked(canRecordInto).mockResolvedValue(true);
@@ -188,6 +194,12 @@ describe("enhanceMeetingNotes", () => {
       data: { enhancedAt: expect.any(Date), enhancedBy: "Ada Lovelace" },
     });
     expect(result).toMatchObject({ applied: true, enhancedBy: "Ada Lovelace" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting_recording.notes_enhanced",
+      entityId: "rec1",
+      actor: { kind: "member", userId: "u1" },
+      data: {},
+    });
   });
 
   it("apply refuses (409) when a top-level block in the live doc carries a reserved mark", async () => {

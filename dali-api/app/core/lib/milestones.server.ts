@@ -1,12 +1,12 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
-import { coreCycleTermIds } from "~/lib/core-cycle.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { personName } from "~/lib/core-members.server";
 import {
   isValidWeek,
+  weekRange,
   renumber,
   reorder,
-  sameSeasonLastYear,
+  previousTerm,
   type MilestoneItem,
   type MilestoneKind,
 } from "~/core/lib/milestones";
@@ -36,6 +36,7 @@ type Row = {
   title: string;
   notes: string | null;
   position: number;
+  showOnProjects: boolean;
   owners: { user: { id: string; firstName: string | null; lastName: string | null; daliEmail: string | null } }[];
 };
 
@@ -47,6 +48,7 @@ function toItem(r: Row): MilestoneItem {
     title: r.title,
     notes: r.notes,
     position: r.position,
+    showOnProjects: r.showOnProjects,
     owners: r.owners.map((o) => ({ id: o.user.id, name: personName(o.user) })),
   };
 }
@@ -64,38 +66,64 @@ async function listItems(termId: string): Promise<MilestoneItem[]> {
       title: true,
       notes: true,
       position: true,
+      showOnProjects: true,
       ...OWNER_SELECT,
     },
   });
   return (rows as unknown as Row[]).map(toItem);
 }
 
-export async function findLastYearTerm(termId: string) {
+export async function findPreviousTerm(termId: string) {
   const term = await prisma.term.findUnique({
     where: { id: termId },
-    select: { id: true, code: true, year: true, season: true },
+    select: { id: true, code: true, sortKey: true },
   });
-  if (!term) return { term: null, lastYear: null };
-  const candidates = await prisma.term.findMany({
-    where: { season: term.season, year: term.year - 1 },
-    select: { id: true, code: true, year: true, season: true },
+  if (!term) return { term: null, previous: null };
+  const earlier = await prisma.term.findMany({
+    where: { sortKey: { lt: term.sortKey } },
+    select: { id: true, code: true, sortKey: true },
   });
-  return { term, lastYear: sameSeasonLastYear(term, candidates) };
+  return { term, previous: previousTerm(term, earlier) };
 }
 
 export async function getTermMilestones(termId: string) {
-  const { lastYear } = await findLastYearTerm(termId);
-  const [items, lastYearItems] = await Promise.all([
+  const { previous } = await findPreviousTerm(termId);
+  const [items, previousItems] = await Promise.all([
     listItems(termId),
-    lastYear ? listItems(lastYear.id) : Promise.resolve([] as MilestoneItem[]),
+    previous ? listItems(previous.id) : Promise.resolve([] as MilestoneItem[]),
   ]);
-  return { items, lastYear: lastYear ? { id: lastYear.id, code: lastYear.code } : null, lastYearItems };
+  return {
+    items,
+    previousTerm: previous ? { id: previous.id, code: previous.code } : null,
+    previousTermItems: previousItems,
+  };
+}
+
+export async function listShowOnProjectsMilestones(termId: string) {
+  const [term, rows] = await Promise.all([
+    prisma.term.findUnique({ where: { id: termId }, select: { startDate: true, endDate: true } }),
+    prisma.coreMilestone.findMany({
+      where: { termId, showOnProjects: true },
+      orderBy: [{ week: "asc" }, ...ORDER],
+      select: { id: true, week: true, kind: true, title: true, notes: true },
+    }),
+  ]);
+  if (!term) return [];
+  const span = { startMs: term.startDate.getTime(), endMs: term.endDate.getTime() };
+  return rows.map((r) => ({
+    id: r.id,
+    week: r.week,
+    kind: r.kind,
+    title: r.title,
+    notes: r.notes,
+    startsOn: new Date(weekRange(span, r.week).startMs),
+    endsOn: new Date(weekRange(span, r.week).endMs),
+  }));
 }
 
 export async function listCoreMembersForTerm(termId: string) {
-  const termIds = await coreCycleTermIds(termId);
   const rows = await prisma.coreAssignment.findMany({
-    where: { termId: { in: [...termIds, termId] } },
+    where: { termId },
     select: { userId: true, user: { select: { firstName: true, lastName: true, daliEmail: true } } },
     distinct: ["userId"],
   });
@@ -107,9 +135,8 @@ export async function listCoreMembersForTerm(termId: string) {
 async function assertOwners(termId: string, ownerIds: string[]): Promise<string[]> {
   const unique = [...new Set(ownerIds)];
   if (unique.length === 0) return [];
-  const termIds = await coreCycleTermIds(termId);
   const rows = await prisma.coreAssignment.findMany({
-    where: { userId: { in: unique }, termId: { in: [...termIds, termId] } },
+    where: { userId: { in: unique }, termId },
     select: { userId: true },
     distinct: ["userId"],
   });
@@ -164,30 +191,49 @@ export async function createMilestone(
     orderBy: { position: "desc" },
     select: { position: true },
   });
-  const created = await prisma.coreMilestone.create({
-    data: {
-      termId: input.termId,
-      week: input.week,
-      kind,
-      title,
-      notes: cleanNotes(input.notes),
-      position: last ? last.position + 1 : 0,
-      owners: { create: ownerIds.map((userId) => ({ userId })) },
-    },
-    select: { id: true, week: true, kind: true, title: true, notes: true, position: true, ...OWNER_SELECT },
-  });
-  await logAuditEvent({
-    action: "core.milestone.create",
-    userId: actor.userId,
-    targetId: created.id,
-    request: actor.request,
-    metadata: { termId: input.termId, week: input.week, kind },
+  const created = await withEvents(async (tx) => {
+    const row = await tx.coreMilestone.create({
+      data: {
+        termId: input.termId,
+        week: input.week,
+        kind,
+        title,
+        notes: cleanNotes(input.notes),
+        position: last ? last.position + 1 : 0,
+        owners: { create: ownerIds.map((userId) => ({ userId })) },
+      },
+      select: {
+        id: true,
+        week: true,
+        kind: true,
+        title: true,
+        notes: true,
+        position: true,
+        showOnProjects: true,
+        ...OWNER_SELECT,
+      },
+    });
+    await emit(tx, {
+      type: "core.milestone.created",
+      entityId: row.id,
+      actor: memberActor(actor.userId),
+      data: { termId: input.termId, week: input.week, kind },
+      request: actor.request,
+    });
+    return row;
   });
   return toItem(created as unknown as Row);
 }
 
 export async function updateMilestone(
-  input: { id: string; title?: string; notes?: string | null; ownerIds?: string[]; kind?: MilestoneKind },
+  input: {
+    id: string;
+    title?: string;
+    notes?: string | null;
+    ownerIds?: string[];
+    kind?: MilestoneKind;
+    showOnProjects?: boolean;
+  },
   actor: Actor,
 ): Promise<{ deleted: true } | { deleted: false; item: MilestoneItem }> {
   const existing = await prisma.coreMilestone.findUnique({
@@ -204,10 +250,11 @@ export async function updateMilestone(
   const ownerIds = input.ownerIds ? await assertOwners(existing.termId, input.ownerIds) : null;
   const kindChanged = input.kind !== undefined && input.kind !== existing.kind;
 
-  const row = await prisma.$transaction(async (tx) => {
+  const row = await withEvents(async (tx) => {
     const data: Record<string, unknown> = {};
     if (input.title !== undefined) data.title = input.title.trim();
     if (input.notes !== undefined) data.notes = cleanNotes(input.notes);
+    if (input.showOnProjects !== undefined) data.showOnProjects = input.showOnProjects;
     if (ownerIds) {
       await tx.coreMilestoneOwner.deleteMany({ where: { milestoneId: existing.id } });
       data.owners = { create: ownerIds.map((userId) => ({ userId })) };
@@ -220,21 +267,30 @@ export async function updateMilestone(
     const updated = await tx.coreMilestone.update({
       where: { id: existing.id },
       data,
-      select: { id: true, week: true, kind: true, title: true, notes: true, position: true, ...OWNER_SELECT },
+      select: {
+        id: true,
+        week: true,
+        kind: true,
+        title: true,
+        notes: true,
+        position: true,
+        showOnProjects: true,
+        ...OWNER_SELECT,
+      },
     });
     if (kindChanged) {
       await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
     }
+    await emit(tx, {
+      type: "core.milestone.updated",
+      entityId: existing.id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, fields: Object.keys(input).filter((k) => k !== "id") },
+      request: actor.request,
+    });
     return updated;
   });
 
-  await logAuditEvent({
-    action: "core.milestone.update",
-    userId: actor.userId,
-    targetId: existing.id,
-    request: actor.request,
-    metadata: { fields: Object.keys(input).filter((k) => k !== "id") },
-  });
   return { deleted: false, item: toItem(row as unknown as Row) };
 }
 
@@ -252,7 +308,7 @@ export async function moveMilestone(
     throw new MilestoneError("A milestone can only move within its term");
   }
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     const sameWeek = input.toWeek === existing.week;
     const target = (await sectionIds(tx, existing.termId, input.toWeek, existing.kind)).filter(
       (i) => i.id !== existing.id,
@@ -266,15 +322,15 @@ export async function moveMilestone(
     if (!sameWeek) {
       await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
     }
+    await emit(tx, {
+      type: "core.milestone.moved",
+      entityId: existing.id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, fromWeek: existing.week, toWeek: input.toWeek },
+      request: actor.request,
+    });
   });
 
-  await logAuditEvent({
-    action: "core.milestone.move",
-    userId: actor.userId,
-    targetId: existing.id,
-    request: actor.request,
-    metadata: { fromWeek: existing.week, toWeek: input.toWeek },
-  });
   return listItems(existing.termId);
 }
 
@@ -284,29 +340,29 @@ export async function deleteMilestone(id: string, actor: Actor) {
     select: { id: true, termId: true, week: true, kind: true },
   });
   if (!existing) throw new MilestoneError("Milestone not found", 404);
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await tx.coreMilestone.delete({ where: { id } });
     await writePositions(tx, await sectionIds(tx, existing.termId, existing.week, existing.kind));
-  });
-  await logAuditEvent({
-    action: "core.milestone.delete",
-    userId: actor.userId,
-    targetId: id,
-    request: actor.request,
-    metadata: { termId: existing.termId, week: existing.week, kind: existing.kind },
+    await emit(tx, {
+      type: "core.milestone.deleted",
+      entityId: id,
+      actor: memberActor(actor.userId),
+      data: { termId: existing.termId, week: existing.week, kind: existing.kind },
+      request: actor.request,
+    });
   });
 }
 
-export async function fillTermFromLastYear(termId: string, actor: Actor) {
-  const { term, lastYear } = await findLastYearTerm(termId);
+export async function fillTermFromPreviousTerm(termId: string, actor: Actor) {
+  const { term, previous } = await findPreviousTerm(termId);
   if (!term) throw new MilestoneError("Term not found", 404);
-  if (!lastYear) throw new MilestoneError("There is no term from last year to copy");
+  if (!previous) throw new MilestoneError("There is no earlier term to copy");
 
   const [source, current] = await Promise.all([
     prisma.coreMilestone.findMany({
-      where: { termId: lastYear.id },
+      where: { termId: previous.id },
       orderBy: [{ week: "asc" }, ...ORDER],
-      select: { week: true, kind: true, title: true, position: true, owners: { select: { userId: true } } },
+      select: { week: true, kind: true, title: true, position: true, showOnProjects: true, owners: { select: { userId: true } } },
     }),
     prisma.coreMilestone.findMany({ where: { termId }, select: { week: true }, distinct: ["week"] }),
   ]);
@@ -317,13 +373,13 @@ export async function fillTermFromLastYear(termId: string, actor: Actor) {
   const coreIds = new Set(
     (
       await prisma.coreAssignment.findMany({
-        where: { termId: { in: await coreCycleTermIds(termId) } },
+        where: { termId },
         select: { userId: true },
       })
     ).map((a) => a.userId),
   );
   const counters = new Map<string, number>();
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     for (const s of toCopy) {
       const key = `${s.week}:${s.kind}`;
       const position = counters.get(key) ?? 0;
@@ -335,19 +391,22 @@ export async function fillTermFromLastYear(termId: string, actor: Actor) {
           kind: s.kind,
           title: s.title,
           position,
+          showOnProjects: s.showOnProjects,
           owners: {
             create: s.owners.filter((o) => coreIds.has(o.userId)).map((o) => ({ userId: o.userId })),
           },
         },
       });
     }
-  });
-  await logAuditEvent({
-    action: "core.milestone.fill",
-    userId: actor.userId,
-    targetId: termId,
-    request: actor.request,
-    metadata: { fromTermId: lastYear.id, copied: toCopy.length },
+    await emit(tx, {
+      type: "core.milestone.term_filled",
+      entityId: termId,
+      actor: memberActor(actor.userId),
+      data: { fromTermId: previous.id, copied: toCopy.length },
+      request: actor.request,
+    });
   });
   return { copied: toCopy.length };
 }
+
+export const fillTermFromLastYear = fillTermFromPreviousTerm;

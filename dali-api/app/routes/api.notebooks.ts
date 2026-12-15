@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.notebooks";
 import { z } from "zod";
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { createNotebook, notebookErrorResponse } from "~/calendar/lib/notebooks.server";
@@ -13,7 +13,7 @@ import { listNotebooks } from "~/calendar/lib/notebook-listing.server";
 
 const BodySchema = z.object({
   title: z.string().trim().min(1).max(200),
-  workspaceType: z.enum(["Lab", "Project"]),
+  workspaceType: z.enum(["Lab", "Core", "Project"]),
   workspaceId: z.string().min(1).nullable().optional(),
   parentPageId: z.string().min(1).nullable().optional(),
   templatePageId: z.string().min(1).nullable().optional(),
@@ -22,7 +22,7 @@ const BodySchema = z.object({
 export async function loader({ request }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
   const params = new URL(request.url).searchParams;
   const workspaceType = params.get("workspaceType");
@@ -41,6 +41,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     q: params.get("q"),
     projectId: params.get("projectId"),
     meetingId: params.get("meetingId"),
+    fileable: params.get("fileable") === "1",
     request,
   });
   return withCors(request, Response.json({ notebooks }));
@@ -52,7 +53,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
   }
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return withCors(request, gate.response);
 
   const body = await parseJson(request, BodySchema);

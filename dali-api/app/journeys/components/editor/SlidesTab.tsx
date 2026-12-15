@@ -1,6 +1,9 @@
-import { useState } from "react";
-import { Eye, Maximize2, Plus, Presentation, Trash2 } from "lucide-react";
+import { useCallback, useState } from "react";
+import { ChevronDown, Eye, FileUp, Link2, Maximize2, Plus, Presentation, Trash2 } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
+import { Menu } from "~/components/ui/floating";
+import { useSlideImport } from "~/components/slides/useSlideImport";
+import type { SlideImage } from "~/components/slides/types";
 import { useDialog } from "~/components/ui/dialog";
 import type { JourneyModule, Slide } from "~/journeys/lib/types";
 import { createSlide } from "~/journeys/lib/journey-edit";
@@ -31,6 +34,55 @@ export function SlidesTab({
       const next = fn(m.slides ?? []);
       return { ...m, slides: next.length ? next : undefined };
     });
+
+  const addImages = useCallback(
+    (images: SlideImage[]) =>
+      onChange((m) => ({ ...m, slides: [...(m.slides ?? []), ...images.map((image) => ({ ...createSlide("image"), image }))] })),
+    [onChange],
+  );
+  const importer = useSlideImport(addImages);
+
+  const startFromScratch = () => {
+    if (slides.length === 0) {
+      const first = createSlide("title", mod.title);
+      setSlides(() => [first, createSlide("content")]);
+      setOpenAt(first.id);
+      return;
+    }
+    const blank = createSlide("content");
+    setSlides((ss) => [...ss, blank]);
+    setOpenAt(blank.id);
+  };
+
+  const addMenu = (primary: boolean) => (
+    <>
+      <Menu
+        ariaLabel="Add slides"
+        trigger={
+          <button
+            type="button"
+            disabled={importer.busy}
+            className={buttonClasses(primary ? "primary" : "secondary", "md", primary ? "mt-5" : "w-full")}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            {importer.busy ? "Adding slides…" : "Add slides"}
+            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        }
+      >
+        <Menu.Item icon={<Plus className="h-3.5 w-3.5" />} onSelect={startFromScratch}>
+          {slides.length === 0 ? "Start from scratch" : "Blank slide"}
+        </Menu.Item>
+        <Menu.Item icon={<FileUp className="h-3.5 w-3.5" />} onSelect={importer.pickFiles}>
+          Upload a PDF or images
+        </Menu.Item>
+        <Menu.Item icon={<Link2 className="h-3.5 w-3.5" />} onSelect={() => void importer.importLink()}>
+          From a Google Slides or image link
+        </Menu.Item>
+      </Menu>
+      <input {...importer.inputProps} type="file" aria-label="Upload a PDF or images" />
+    </>
+  );
 
   const removeAll = async () => {
     const ok = await dialog.confirm({
@@ -82,20 +134,9 @@ export function SlidesTab({
         <Presentation className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
         <h4 className="mt-3 font-medium">No slides in this module</h4>
         <p className="mx-auto mt-1 max-w-xs text-sm text-os-grey">
-          Add a short deck learners can click through or present. It sits next to the lesson pages.
+          Add a short deck learners can click through or present. Build it here, upload a PDF or images, or bring in a Google Slides deck.
         </p>
-        <button
-          type="button"
-          onClick={() => {
-            const first = createSlide("title", mod.title);
-            setSlides(() => [first, createSlide("content")]);
-            setOpenAt(first.id);
-          }}
-          className={buttonClasses("primary", "md", "mt-5")}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-          Add slides
-        </button>
+        {addMenu(true)}
         {editor}
       </div>
     );
@@ -112,6 +153,7 @@ export function SlidesTab({
           <Eye className="h-4 w-4" aria-hidden />
           Preview as a learner
         </button>
+        {addMenu(false)}
       </div>
 
       <section>

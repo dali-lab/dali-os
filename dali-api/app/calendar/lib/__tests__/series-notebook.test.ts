@@ -61,18 +61,25 @@ describe("changedSeriesNotebook", () => {
   const picked = { kind: "existing", notebook: { id: "nb2" } } as const;
 
   it("names the notebook picked by hand when it differs from the series'", () => {
-    expect(changedSeriesNotebook(picked, false, "nb1")).toBe("nb2");
-    expect(changedSeriesNotebook(picked, false, null)).toBe("nb2");
+    expect(changedSeriesNotebook(picked, false, "nb1")).toEqual({ notebookId: "nb2" });
+    expect(changedSeriesNotebook(picked, false, null)).toEqual({ notebookId: "nb2" });
   });
 
-  it("is null when the pick is the series' own notebook", () => {
-    expect(changedSeriesNotebook(picked, false, "nb2")).toBeNull();
+  it("is undefined when the pick is the series' own notebook", () => {
+    expect(changedSeriesNotebook(picked, false, "nb2")).toBeUndefined();
   });
 
-  it("is null for a default the form filled in, a new notebook or no place", () => {
-    expect(changedSeriesNotebook(picked, true, "nb1")).toBeNull();
-    expect(changedSeriesNotebook({ kind: "new" }, false, "nb1")).toBeNull();
-    expect(changedSeriesNotebook(null, false, "nb1")).toBeNull();
+  it("is undefined for a default the form filled in or a new notebook", () => {
+    expect(changedSeriesNotebook(picked, true, "nb1")).toBeUndefined();
+    expect(changedSeriesNotebook({ kind: "new" }, false, "nb1")).toBeUndefined();
+  });
+
+  it("unsets the series notebook when the place was cleared", () => {
+    expect(changedSeriesNotebook(null, false, "nb1")).toEqual({ notebookId: null });
+  });
+
+  it("changes nothing for no place on a series without a notebook", () => {
+    expect(changedSeriesNotebook(null, false, null)).toBeUndefined();
   });
 
   it("confirms with the future-only promise", () => {

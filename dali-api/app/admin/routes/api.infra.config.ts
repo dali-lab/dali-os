@@ -1,6 +1,3 @@
-// Save a project's infra config from the Admin console (Core, infra-dashboard
-// flag). Same save path as the project hub's Infrastructure section.
-
 import type { Route } from "./+types/api.infra.config";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
@@ -20,5 +17,5 @@ export async function action({ request }: Route.ActionArgs) {
   const exists = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } });
   if (!exists) return Response.json({ error: "Unknown project" }, { status: 404 });
 
-  return Response.json(await saveInfraConfig({ userId: auth.user.sub, projectId, form, request }));
+  return Response.json(await saveInfraConfig({ userId: auth.user.sub, projectId, form, request, canLinkVault: true }));
 }

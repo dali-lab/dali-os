@@ -144,6 +144,7 @@ export function PresentDriver({ pageId, title, viewerId, deck, startSlideId, vie
         transitions={{ slides: deck.slides, themeId: deck.themeId }}
         onExit={finish}
         hasCustomCode={hasCustomCode}
+        touchControls
       >
         <ReactionOverlay items={reactions} />
         {joinCard}

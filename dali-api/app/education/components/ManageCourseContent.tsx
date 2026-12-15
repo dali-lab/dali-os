@@ -11,6 +11,7 @@ import {
   MoreHorizontal,
   Pencil,
   Trash2,
+  FolderInput,
 } from "lucide-react";
 import { Select, type SelectOption, Menu } from "~/components/ui/floating";
 import { AddFormModal } from "./AddFormModal";
@@ -22,6 +23,8 @@ import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { toDatetimeLocal } from "./OfferingFields";
 import { DateField } from "~/components/ui/DateField";
+import { TextInput } from "~/components/ui/TextInput";
+import { TextArea } from "~/components/ui/TextArea";
 import { FavoriteStar } from "~/components/FavoriteStar";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { summarizeFailures, uploadAll } from "~/lib/upload-batch";
@@ -185,6 +188,15 @@ export function ManageMaterials({
     );
   }
 
+  const moveTo = (id: string, kind: "page" | "file", parentId: string | null): MoveTo | undefined => {
+    const options = [
+      ...(parentId ? [{ id: null, label: "Top level" }] : []),
+      ...folders.filter((f) => f.id !== parentId).map((f) => ({ id: f.id, label: f.title })),
+    ];
+    if (folders.length === 0 || options.length === 0) return undefined;
+    return { options, onMove: (target) => move({ id, kind }, target) };
+  };
+
   const dropProps = (target: string | "root") => ({
     onDragOver: (e: React.DragEvent) => {
       if (!dragged) return;
@@ -260,7 +272,7 @@ export function ManageMaterials({
             trigger={
               <button
                 type="button"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent px-4 py-2 text-sm font-medium text-os-card transition-colors hover:bg-os-accent-hover"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent px-4 py-2 text-sm font-medium text-navy-deep transition-colors hover:bg-os-accent-hover"
               >
                 <Plus className="w-4 h-4" /> New
                 <ChevronDown className="w-3.5 h-3.5 opacity-80" />
@@ -349,6 +361,7 @@ export function ManageMaterials({
                     favorited={favorites.has(p.id)}
                     onRename={() => renameItem("page", p.id, p.title)}
                     onDelete={() => deleteItem("page", p.id, p.title)}
+                    moveTo={moveTo(p.id, "page", null)}
                   />
                   {sessions.length > 0 && (
                     <SessionSelect
@@ -384,6 +397,7 @@ export function ManageMaterials({
                           favorited={favorites.has(c.id)}
                           onRename={() => renameItem("page", c.id, c.title)}
                           onDelete={() => deleteItem("page", c.id, c.title)}
+                          moveTo={moveTo(c.id, "page", p.id)}
                         />
                         {sessions.length > 0 && (
                           <SessionSelect
@@ -415,6 +429,7 @@ export function ManageMaterials({
                           title={f.title}
                           onRename={() => renameItem("file", f.id, f.title)}
                           onDelete={() => deleteItem("file", f.id, f.title)}
+                          moveTo={moveTo(f.id, "file", p.id)}
                         />
                         {sessions.length > 0 && (
                           <SessionSelect
@@ -452,6 +467,7 @@ export function ManageMaterials({
                   title={f.title}
                   onRename={() => renameItem("file", f.id, f.title)}
                   onDelete={() => deleteItem("file", f.id, f.title)}
+                  moveTo={moveTo(f.id, "file", null)}
                 />
                 {sessions.length > 0 && (
                   <SessionSelect
@@ -493,12 +509,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Session 1 slides and notes"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
         {sessions.length > 0 && (
@@ -539,12 +554,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Folder name</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Week 1"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
       </AddFormModal>
@@ -560,12 +574,11 @@ export function ManageMaterials({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input
-            type="text"
+          <TextInput
             name="title"
             required
             placeholder="Workshop scratchpad"
-            className={INPUT}
+            className="mt-1"
           />
         </label>
       </AddFormModal>
@@ -601,16 +614,18 @@ function SessionSelect({
   );
 }
 
-/** Per-row ⋯ actions menu (Rename / Delete), mirroring the standard Drive's
- *  item actions. Renders nothing when neither handler is provided. */
+type MoveTo = { options: { id: string | null; label: string }[]; onMove: (target: string | null) => void };
+
 function RowMenu({
   onRename,
   onDelete,
+  moveTo,
 }: {
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
-  if (!onRename && !onDelete) return null;
+  if (!onRename && !onDelete && !moveTo) return null;
   return (
     <Menu
       align="right"
@@ -630,6 +645,15 @@ function RowMenu({
           Rename
         </Menu.Item>
       )}
+      {moveTo && (
+        <Menu.Sub label="Move to" icon={<FolderInput className="h-3.5 w-3.5" />}>
+          {moveTo.options.map((o) => (
+            <Menu.Item key={o.id ?? "top"} onSelect={() => moveTo.onMove(o.id)}>
+              {o.label}
+            </Menu.Item>
+          ))}
+        </Menu.Sub>
+      )}
       {onDelete && (
         <Menu.Item icon={<Trash2 className="h-3.5 w-3.5" />} onSelect={onDelete}>
           Delete
@@ -645,11 +669,13 @@ function FileRow({
   title,
   onRename,
   onDelete,
+  moveTo,
 }: {
   href: string;
   title: string;
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -658,7 +684,7 @@ function FileRow({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="truncate text-sm font-medium text-foreground hover:text-os-accent"
+        className="truncate text-sm font-medium text-foreground hover:text-[var(--area)]"
       >
         {title}
       </a>
@@ -666,7 +692,7 @@ function FileRow({
         File
       </span>
       <div className="ml-auto shrink-0">
-        <RowMenu onRename={onRename} onDelete={onDelete} />
+        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
       </div>
     </div>
   );
@@ -685,6 +711,7 @@ function DocRow({
   favorited = false,
   onRename,
   onDelete,
+  moveTo,
 }: {
   id: string;
   title: string;
@@ -693,6 +720,7 @@ function DocRow({
   favorited?: boolean;
   onRename?: () => void;
   onDelete?: () => void;
+  moveTo?: MoveTo;
 }) {
   const shared = kind === "shared";
   const Icon = shared ? Users : FileText;
@@ -703,25 +731,25 @@ function DocRow({
         className="group flex min-w-0 items-center gap-2 text-left"
       >
         <Icon
-          className={`h-4 w-4 shrink-0 ${shared ? "text-os-accent" : "text-os-grey"}`}
+          className={`h-4 w-4 shrink-0 ${shared ? "text-[var(--area)]" : "text-os-grey"}`}
           aria-hidden
         />
         <span
-          className={`truncate text-sm group-hover:text-os-accent ${
+          className={`truncate text-sm group-hover:text-[var(--area)] ${
             nested ? "text-os-grey" : "font-medium text-foreground"
           }`}
         >
           {title}
         </span>
         {shared && (
-          <span className="shrink-0 rounded-full bg-os-accent/15 px-2.5 py-0.5 text-[11px] font-semibold text-os-accent">
+          <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--area)_14%,transparent)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--area)]">
             Shared
           </span>
         )}
       </Link>
       <div className="flex shrink-0 items-center gap-1">
         <FavoriteStar pageId={id} favorited={favorited} />
-        <RowMenu onRename={onRename} onDelete={onDelete} />
+        <RowMenu onRename={onRename} onDelete={onDelete} moveTo={moveTo} />
       </div>
     </div>
   );
@@ -792,7 +820,7 @@ export function ManageAssignments({
               <input type="hidden" name="assignmentId" value={a.id} />
               <label className="block">
                 <span className={LABEL}>Title</span>
-                <input type="text" name="title" required defaultValue={a.title} className={INPUT} />
+                <TextInput name="title" required defaultValue={a.title} className="mt-1" />
               </label>
               <label className="block">
                 <span className={LABEL}>Due</span>
@@ -822,13 +850,13 @@ export function ManageAssignments({
               </label>
               <label className="block">
                 <span className={LABEL}>Points (optional)</span>
-                <input
+                <TextInput
                   type="number"
                   name="points"
                   min={1}
                   defaultValue={a.points ?? ""}
                   placeholder="—"
-                  className={INPUT}
+                  className="mt-1"
                 />
               </label>
               <div className="flex justify-end">
@@ -895,7 +923,7 @@ export function ManageAssignments({
       >
         <label className="block">
           <span className={LABEL}>Title</span>
-          <input type="text" name="title" required placeholder="Build a landing page" className={INPUT} />
+          <TextInput name="title" required placeholder="Build a landing page" className="mt-1" />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
@@ -935,12 +963,12 @@ export function ManageAssignments({
           </label>
           <label className="block">
             <span className={LABEL}>Points (optional)</span>
-            <input
+            <TextInput
               type="number"
               name="points"
               min={1}
               placeholder="Leave blank for complete/incomplete"
-              className={INPUT}
+              className="mt-1"
             />
           </label>
         </div>
@@ -974,12 +1002,11 @@ export function ManageAnnouncements({
       >
         <label className="block">
           <span className={LABEL}>Message</span>
-          <textarea
+          <TextArea
             name="body"
             required
             rows={4}
             placeholder="Reminder: bring your laptops tomorrow…"
-            className="w-full"
           />
         </label>
       </AddFormModal>

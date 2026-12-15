@@ -1,8 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => {
+  const isCore = vi.fn();
+  return { isCore, isCycleAdmin: vi.fn(async (userId: string) => !!(await isCore(userId))), isCoreCycle: vi.fn(async () => false) };
+});
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/interview-meet", () => ({ deprovisionInterviewMeet: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/interview-emails", () => ({
@@ -12,6 +21,7 @@ vi.mock("~/hiring/lib/interview-emails", () => ({
 vi.mock("~/hiring/lib/interview-notifications", () => ({ notifyInterviewCancelled: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/hiring/lib/scheduling", () => ({ releaseInterviewRoom: vi.fn().mockResolvedValue(undefined) }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
@@ -71,6 +81,14 @@ describe("POST /api/hiring/interviews/:id/cancel", () => {
       data: { status: "Declined" },
     });
     expect(releaseInterviewRoom).toHaveBeenCalledWith(interview, tx);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "hiring.interview.cancelled",
+      entityId: "iv1",
+      actor: { kind: "member", userId: "u-core" },
+      data: { cycleId: "cyc1", domainApplicationId: "da1", by: "admin" },
+      auditMetadata: { startTime: "2026-11-02T15:00:00.000Z", notifyApplicant: true },
+      request: expect.any(Request),
+    });
     expect(sendInterviewCancelEmails).toHaveBeenCalledWith("iv1", "da1", interviewers, { byTeam: true, skipApplicant: false });
     expect(notifyInterviewCancelled).toHaveBeenCalledWith({
       interviewId: "iv1",
@@ -91,6 +109,12 @@ describe("POST /api/hiring/interviews/:id/cancel", () => {
     expect(vi.mocked(getInterviewerRecipients).mock.invocationCallOrder[0]).toBeLessThan(
       tx.interviewAssignment.updateMany.mock.invocationCallOrder[0],
     );
+  });
+
+  it("emits nothing when the cancel write throws", async () => {
+    tx.interview.update.mockRejectedValue(new Error("boom"));
+    await expect(call(post())).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("403s a non-Core member, even an interviewer on the cycle", async () => {

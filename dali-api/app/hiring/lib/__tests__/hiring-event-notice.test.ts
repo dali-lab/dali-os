@@ -165,6 +165,9 @@ describe("sendEventAnnouncement — sending", () => {
     expect(call.subject).toBe("Join us: Application help hour");
     expect(call.bodyHtml).toContain("Alex");
     expect(call.bodyHtml).toContain("DALI Lab, Sudikoff");
+    expect(call.bodyHtml).toContain('class="mf-card"');
+    expect(call.bodyHtml).not.toContain("Notification settings");
+    expect(call.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(call.eventType).toBe("hiring.event_announcement");
   });
 

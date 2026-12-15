@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import type { Route } from "./+types/attendance";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
@@ -21,13 +21,14 @@ import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { parseOccurrenceParam } from "~/calendar/lib/meeting-occurrences";
 import { fullName, formatDateShort, formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { useOsChrome } from "~/components/os-chrome";
+import { NoAttendanceEventsState, NoAttendanceMatchState } from "~/components/attendance/AttendanceEmptyStates";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
-import { useDialog } from "~/components/ui/dialog";
 import { Menu, Select } from "~/components/ui/floating";
 import { EditMeetingModal } from "~/calendar/components/EditMeetingModal";
+import { useCancelAttendanceEvent } from "~/calendar/lib/attendance-cancel";
+import { STOP_TRACKING_LABEL } from "~/calendar/lib/stop-tracking";
 import { AbsenceNoteButton, ABSENCE_NOTE_MAX } from "~/components/AbsenceNoteButton";
 import {
   attendeeSortOptions,
@@ -51,7 +52,7 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
 
   const q = (new URL(request.url).searchParams.get("q") ?? "").trim();
   const core = await isCore(auth.user.sub, request);
@@ -66,7 +67,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) {
+  if (!(await isLabMemberSession(auth, request))) {
     return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -135,7 +136,6 @@ const fetchOlder = (q: string) => (cursor: string) => {
 
 export default function AttendancePage() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel } = useOsChrome();
   const [, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState(data.q);
   // One control for every roster on the page: the cards all show the same kind
@@ -174,24 +174,10 @@ export default function AttendancePage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header>
-        <h1 className={pageTitle}>Attendance</h1>
-      </header>
+      <h1 className="sr-only">Attendance</h1>
 
       {events.length === 0 && !data.q && !query ? (
-        <div className={cn(panel, "p-10 text-center")}>
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--area)_12%,transparent)]">
-            <ClipboardCheck className="w-6 h-6 text-[var(--area)]" aria-hidden />
-          </div>
-          <p className="font-heading font-semibold text-foreground">
-            No attendance events yet
-          </p>
-          <p className="text-sm text-muted-foreground mt-1 max-w-md mx-auto">
-            When you're invited to a meeting or event that tracks attendance —
-            a project meeting, a Core meeting, or a self check-in event — it shows
-            up here.
-          </p>
-        </div>
+        <NoAttendanceEventsState />
       ) : (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -212,9 +198,7 @@ export default function AttendancePage() {
             />
           </div>
           {events.length === 0 ? (
-            <div className={cn(panel, "px-4 py-8 text-center text-sm text-muted-foreground")}>
-              No events match this search.
-            </div>
+            <NoAttendanceMatchState />
           ) : (
             <>
               <EventSection title="Upcoming" events={upcoming} sort={sort} />
@@ -261,7 +245,6 @@ function EventCard({
   sort: AttendeeSort;
 }) {
   const tz = useUserTimeZone();
-  const dialog = useDialog();
   const cancelFetcher = useFetcher();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -277,20 +260,7 @@ function EventCard({
   const onNoteSaved = (userId: string, note: string | null) =>
     setNotes((prev) => ({ ...prev, [userId]: note }));
 
-  async function cancelEvent() {
-    const ok = await dialog.confirm({
-      title: "Cancel this event?",
-      description: `"${event.title}" will be removed for everyone invited, and disappears from Attendance. This can't be undone.`,
-      confirmLabel: "Cancel event",
-      cancelLabel: "Keep event",
-      tone: "destructive",
-    });
-    if (!ok) return;
-    cancelFetcher.submit(null, {
-      method: "post",
-      action: `/api/scheduled-meetings/${event.meetingId}/cancel`,
-    });
-  }
+  const cancelEvent = useCancelAttendanceEvent(event, cancelFetcher);
 
   return (
     <li className="rounded-os-card bg-os-container/40 overflow-hidden">
@@ -354,13 +324,24 @@ function EventCard({
                 Edit event
               </Menu.Item>
               <Menu.Separator />
-              <Menu.Item
-                icon={<Trash2 className="h-3.5 w-3.5" />}
-                onSelect={cancelEvent}
-                destructive
-              >
-                Cancel event
-              </Menu.Item>
+              {(!event.tracked || event.savesToGoogle) && (
+                <Menu.Item
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  onSelect={() => void cancelEvent()}
+                  destructive
+                >
+                  Cancel event
+                </Menu.Item>
+              )}
+              {event.tracked && (
+                <Menu.Item
+                  icon={<Trash2 className="h-3.5 w-3.5" />}
+                  onSelect={() => void cancelEvent({ stopTracking: true })}
+                  destructive
+                >
+                  {STOP_TRACKING_LABEL}
+                </Menu.Item>
+              )}
             </Menu>
           )}
         </div>

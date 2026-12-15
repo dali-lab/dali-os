@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { Checkbox } from "~/components/ui/Checkbox";
 import { Form, useNavigate } from "react-router";
 import { Trash2 } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/Button";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   DomainScopesSegment,
   DomainsSegment,
@@ -40,17 +42,14 @@ export function SaveAsTemplateSection({
         <input type="hidden" name="projectId" value={projectId} />
         <label className="flex flex-1 flex-col gap-1 text-xs">
           <span className="text-muted-foreground">Template name</span>
-          <input
-            name="templateName"
-            required
-            defaultValue={`${projectName} template`}
-            className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-          />
+          <TextInput size="sm" name="templateName" required defaultValue={`${projectName} template`} />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground pb-2">
-          <input type="checkbox" name="includeOverviewPage" className="accent-os-accent" />
-          Include Overview page
-        </label>
+        <Checkbox
+          name="includeOverviewPage"
+          tone="os"
+          label="Include Overview page"
+          className="pb-2 text-xs text-muted-foreground"
+        />
         <Button type="submit" size="sm">
           Save template
         </Button>

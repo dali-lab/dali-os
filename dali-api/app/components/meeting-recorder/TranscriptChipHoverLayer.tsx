@@ -13,6 +13,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { countSpeakersByChannel, formatClock, nearestLine, speakerLabelFor } from "./transcript";
 import type { Speakers, SpeakerKey, TranscriptLine } from "./types";
+import { Spinner } from "~/components/ui/Spinner";
 
 type LoadedRecording = {
   lines: TranscriptLine[];
@@ -260,7 +261,7 @@ export function TranscriptChipHoverLayer({
             style={{ position: "fixed", top: card.top, left: card.left, width: CARD_WIDTH, zIndex: 60 }}
             className={cn("p-3 text-[13.5px] leading-5 text-foreground", OS_SURFACE_CLASS)}
           >
-            {card.state === "loading" && <p className="text-muted-foreground">Loading…</p>}
+            {card.state === "loading" && <Spinner label="Loading" />}
             {card.state === "unavailable" && <p>Transcript unavailable.</p>}
             {card.state === "ready" && (
               <>

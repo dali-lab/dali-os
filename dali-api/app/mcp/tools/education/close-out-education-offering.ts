@@ -54,6 +54,7 @@ export async function runCloseOutEducationOffering(ctx: McpCtx, args: Input) {
   }
 
   const result = await closeOutOffering({
+    request: ctx.request,
     offeringId: args.offeringId,
     actorId: ctx.user.id,
     allowEarly: args.allowEarly === true,

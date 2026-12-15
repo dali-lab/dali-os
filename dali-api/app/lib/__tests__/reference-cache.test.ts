@@ -29,7 +29,7 @@ const db = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
-  getActiveCoreCycleTermIds: vi.fn(),
+  getCoreAccessTermIds: vi.fn(),
   isLabMentor: vi.fn(),
 }));
 

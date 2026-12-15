@@ -16,18 +16,19 @@ vi.mock("~/lib/auth", () => ({
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
 vi.mock("~/lib/roles", () => ({ canManageStaffing: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("../../lib/staffing-roster.server", () => ({
+  addExternalMentor: vi.fn(),
+  removeExternalMentor: vi.fn(),
+}));
 vi.mock("~/lib/cors", () => ({
   withCors: (_req: Request, res: Response) => res,
   handlePreflight: () => null,
 }));
-vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 
 import { loader, action } from "../api.staffing.external-mentor";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
-import { publishCycleChange } from "../../lib/staffing-events.server";
+import { addExternalMentor, removeExternalMentor } from "../../lib/staffing-roster.server";
 
 const ACTOR = "lead-1";
 const get = (qs: string) => loader({ request: new Request(`http://localhost/api/staffing/external-mentor?${qs}`) } as any);
@@ -56,7 +57,7 @@ describe("auth", () => {
     expect((await act("DELETE", undefined, "?id=x")).status).toBe(403);
     expect((await act("POST", {})).status).toBe(403);
     expect(prismaMock.externalMentor.delete).not.toHaveBeenCalled();
-    expect(prismaMock.externalMentor.upsert).not.toHaveBeenCalled();
+    expect(addExternalMentor).not.toHaveBeenCalled();
   });
 });
 
@@ -112,22 +113,16 @@ describe("DELETE", () => {
     expect((await act("DELETE")).status).toBe(400);
   });
 
-  it("is a no-op success for an unknown id (no delete, no audit)", async () => {
-    prismaMock.externalMentor.findUnique.mockResolvedValue(null);
+  it("is a no-op success for an unknown id", async () => {
+    vi.mocked(removeExternalMentor).mockResolvedValue({ removed: false });
     const res = await act("DELETE", undefined, "?id=gone");
     expect(await res.json()).toEqual({ ok: true });
-    expect(prismaMock.externalMentor.delete).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it("deletes the placement, audits, and publishes the placement's own cycle", async () => {
-    prismaMock.externalMentor.findUnique.mockResolvedValue({ staffingCycleId: "c9" });
+  it("removes through the roster owner as the caller", async () => {
+    vi.mocked(removeExternalMentor).mockResolvedValue({ removed: true });
     await act("DELETE", undefined, "?id=e1");
-    expect(prismaMock.externalMentor.delete).toHaveBeenCalledWith({ where: { id: "e1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "staffing.externalMentor.remove", userId: ACTOR, targetId: "e1" }),
-    );
-    expect(publishCycleChange).toHaveBeenCalledWith("c9");
+    expect(removeExternalMentor).toHaveBeenCalledWith({ id: "e1", actorId: ACTOR, request: expect.any(Request) });
   });
 });
 
@@ -138,7 +133,7 @@ describe("POST", () => {
     prismaMock.project.findUnique.mockResolvedValue({ id: "p1" });
     prismaMock.domain.findUnique.mockResolvedValue({ id: "d1" });
     prismaMock.user.findUnique.mockResolvedValue({ id: "u1" });
-    prismaMock.externalMentor.upsert.mockResolvedValue({ id: "e1" });
+    vi.mocked(addExternalMentor).mockResolvedValue({ id: "e1" });
   };
 
   it("rejects other methods, bad JSON and incomplete bodies", async () => {
@@ -151,34 +146,20 @@ describe("POST", () => {
     allExist();
     prismaMock[missing].findUnique.mockResolvedValue(null);
     expect((await act("POST", body)).status).toBe(404);
-    expect(prismaMock.externalMentor.upsert).not.toHaveBeenCalled();
+    expect(addExternalMentor).not.toHaveBeenCalled();
   });
 
-  it("upserts idempotently on the composite key, records the creator, audits and publishes", async () => {
+  it("adds through the roster owner as the caller", async () => {
     allExist();
     const res = await act("POST", body);
     expect(await res.json()).toEqual({ id: "e1" });
-    expect(prismaMock.externalMentor.upsert).toHaveBeenCalledWith({
-      where: {
-        staffingCycleId_projectId_userId_domainId: {
-          staffingCycleId: "c1",
-          projectId: "p1",
-          userId: "u1",
-          domainId: "d1",
-        },
-      },
-      update: {},
-      create: { staffingCycleId: "c1", projectId: "p1", domainId: "d1", userId: "u1", createdById: ACTOR },
-      select: { id: true },
+    expect(addExternalMentor).toHaveBeenCalledWith({
+      cycleId: "c1",
+      projectId: "p1",
+      userId: "u1",
+      domainId: "d1",
+      actorId: ACTOR,
+      request: expect.any(Request),
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "staffing.externalMentor.add",
-        userId: ACTOR,
-        targetId: "p1",
-        metadata: { userId: "u1", domainId: "d1" },
-      }),
-    );
-    expect(publishCycleChange).toHaveBeenCalledWith("c1");
   });
 });

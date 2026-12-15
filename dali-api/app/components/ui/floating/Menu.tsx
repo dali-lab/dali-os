@@ -4,6 +4,7 @@ import {
   isValidElement,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -111,6 +112,16 @@ function MenuRoot({
     listNav,
   ]);
 
+  useEffect(() => {
+    if (!open) return;
+    const top = () => {
+      if (refs.floating.current) refs.floating.current.scrollTop = 0;
+    };
+    top();
+    const raf = requestAnimationFrame(top);
+    return () => cancelAnimationFrame(raf);
+  }, [open, refs.floating]);
+
   const close = useCallback(() => setOpen(false), []);
   const menuValue = useMemo<MenuContextValue>(
     () => ({ activeIndex, getItemProps, close }),
@@ -210,9 +221,9 @@ export function MenuItem({
         },
       })}
     >
-      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className="shrink-0 text-muted-foreground">{icon}</span>}
+      {checked ? <Check className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : icon && <span className={destructive ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{icon}</span>}
       {shortcut ? <span className="min-w-0 flex-1">{children}</span> : children}
-      {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground">{shortcut}</span>}
+      {shortcut && <span className="ml-4 shrink-0 text-xs text-muted-foreground touch:hidden">{shortcut}</span>}
     </button>
   );
 }
@@ -316,7 +327,7 @@ export function MenuSub({
     rows[next].focus();
   };
   return (
-    <div onMouseLeave={() => setOpen(false)}>
+    <div onPointerLeave={(e) => e.pointerType === "mouse" && setOpen(false)}>
       <button
         type="button"
         role="menuitem"
@@ -328,7 +339,7 @@ export function MenuSub({
         className={itemClass(active || open, false)}
         {...menu.getItemProps({
           onClick: () => setOpen((o) => !o),
-          onMouseEnter: () => !disabled && setOpen(true),
+          onPointerEnter: (e: React.PointerEvent) => e.pointerType === "mouse" && !disabled && setOpen(true),
           onKeyDown: (e: React.KeyboardEvent) => {
             if (e.key === "ArrowRight" || e.key === "Enter" || e.key === " ") {
               e.preventDefault();

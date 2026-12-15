@@ -12,9 +12,12 @@ import { cachedForRequest } from "~/lib/request-cache";
 
 const SHELL_USER_SELECT = {
   photoUrl: true,
+  membershipStatus: true,
   timeZone: true,
   birthday: true,
   desktopHintDismissedAt: true,
+  alumniOnboardedAt: true,
+  alumniOnboardingStep: true,
   calendarLinks: {
     where: { provider: "Google", enabled: true },
     select: { id: true },
@@ -25,9 +28,12 @@ const SHELL_USER_SELECT = {
 
 export type ShellUser = {
   photoUrl: string | null;
+  membershipStatus: string | null;
   timeZone: string | null;
   birthday: Date | null;
   desktopHintDismissedAt: Date | null;
+  alumniOnboardedAt: Date | null;
+  alumniOnboardingStep: string | null;
   calendarLinks: { id: string }[];
   daliMember: { onboardedAt: Date | null; tourCompletedAt: Date | null } | null;
 };

@@ -9,12 +9,13 @@ import { notifyCollabDocMentions } from "./mentions.server";
 import { reconcilePageLinks } from "./page-links.server";
 import { attachAgentPresence, republishAgents } from "./agent-presence.server";
 import { getEnv } from "~/lib/env.server";
+import { impersonationAllowsWrites } from "~/lib/auth";
 
 const WS_MAX_PAYLOAD_BYTES = 4_194_304; // 4 MB
 const WS_MAX_CONNECTIONS = 100;
 const WS_MAX_CONNECTIONS_PER_USER = 20;
 
-let server: Server | null = null;
+const live = globalThis as { __daliCollabServer?: Server };
 let connectionCount = 0;
 const userConnectionCounts = new Map<string, number>();
 
@@ -41,7 +42,7 @@ function drainAuthors(documentName: string): string[] {
 }
 
 export function startCollabServer() {
-  if (server) return server;
+  if (live.__daliCollabServer) return live.__daliCollabServer;
 
   const port = parseInt(getEnv().COLLAB_PORT ?? "3002", 10);
 
@@ -59,7 +60,7 @@ export function startCollabServer() {
     );
   }
 
-  server = new Server({
+  const server = new Server({
     port,
     // Debounce writes — Hocuspocus buffers onChange calls and flushes
     // to onStoreDocument every `debounce` ms.
@@ -82,6 +83,9 @@ export function startCollabServer() {
     }) {
       if (!token) throw new Error("No authentication token provided");
       const user = await verifyCollabToken(token);
+      if (user.impersonated && !impersonationAllowsWrites()) {
+        connectionConfig.readOnly = true;
+      }
 
       // Presence rooms are accessible to any authenticated user — they carry
       // no document content, only ephemeral awareness state.
@@ -190,6 +194,8 @@ export function startCollabServer() {
 
   attachAgentPresence(server.hocuspocus);
 
+  live.__daliCollabServer = server;
+
   server.listen().catch((err: any) => {
     if (err?.code === "EADDRINUSE") {
       console.log(`[collab] Port ${port} already in use — collab server likely running from a previous load`);
@@ -202,5 +208,5 @@ export function startCollabServer() {
 }
 
 export function getCollabServer() {
-  return server;
+  return live.__daliCollabServer ?? null;
 }

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 import type { Route } from "./+types/welcome";
-import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
+import { getBetterAuthUser, resolveBetterAuthAuth } from "~/lib/betterauth-compat.server";
+import { impersonationAllowsWrites } from "~/lib/auth";
+import { impersonatedWriteResponse } from "~/lib/impersonated-write";
 import { captureDartmouthIdentity } from "~/lib/dartmouth-capture.server";
 import { pickSafeLoginNext } from "~/lib/login-next";
 import { shouldOfferPasskey, setPasskeyPromptDismissed } from "~/lib/passkey-prompt.server";
@@ -69,9 +71,10 @@ export async function loader({ request }: Route.LoaderArgs) {
 }
 
 export async function action({ request }: Route.ActionArgs) {
-
-  const user = await getBetterAuthUser(request);
-  if (!user) return redirect("/login");
+  const session = await resolveBetterAuthAuth(request);
+  if (!session) return redirect("/login");
+  if (session.impersonatedBy && !impersonationAllowsWrites()) return impersonatedWriteResponse();
+  const user = session.user;
 
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");

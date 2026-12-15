@@ -15,6 +15,8 @@ export interface Audience {
   label: string;
   /** Named share principals (people plus groups) on the page itself. */
   count?: number;
+  /** Behind a limited folder: how many people and groups it names. */
+  limitedCount?: number;
   /** The folder whose scope governs this page, when it is not the page itself. */
   inheritedFrom?: { id: string; title: string } | null;
   permission: AudiencePermission;

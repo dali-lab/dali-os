@@ -44,10 +44,11 @@ const coreRoles = {
   isCore: true,
   isDomainLead: false,
   isLabMember: true,
+  isCurrentMember: true,
   isAdmin: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: true,
   canViewStaffing: true,
@@ -141,6 +142,34 @@ describe("list_applications", () => {
     await expect(
       runListApplications("u1", { cycleId: "nope" }),
     ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it.each([
+    { isCore: true, isDomainLead: false },
+    { isCore: false, isDomainLead: true },
+  ])("limits %o to the domains they review on a Lab members cycle", async (flags) => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1", applicants: "LabMembers" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ ...coreRoles, ...flags });
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
+
+    expect(await list()).toEqual([]);
+    expect(mockPrisma.cycleReviewer.findMany).toHaveBeenCalledWith({
+      where: { userId: "u1", applicationCycleId: "cy1" },
+      select: { domainId: true },
+    });
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
+  });
+
+  it("shows an admin every domain of a Lab members cycle", async () => {
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ id: "cy1", applicants: "LabMembers" });
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ ...coreRoles, isAdmin: true });
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
+
+    await list();
+    expect(mockPrisma.cycleReviewer.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.domainApplication.findMany).toHaveBeenCalled();
   });
 
   it("throws forbidden when caller has no cycle access", async () => {

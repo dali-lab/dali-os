@@ -36,7 +36,7 @@ describe("api.infra.config", () => {
   it("saves through the shared save path for Core", async () => {
     const res = (await post()) as Response;
     expect(await res.json()).toEqual({ ok: true });
-    expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ userId: "u1", projectId: "p1" });
+    expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ userId: "u1", projectId: "p1", canLinkVault: true });
   });
 
   it("refuses non-Core", async () => {

@@ -66,6 +66,21 @@ describe("staffing usage", () => {
     },
   );
 
+  it.each(["intent-to-work", "project-bids", "level-up"])(
+    "links %s to the Term forms page when core-term-forms is on",
+    async (slot) => {
+      mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+        { slot, staffingCycle: { term: { id: "term-27w", code: "27W" } } },
+      ]);
+
+      const usages = await formUsages("form-1", { termForms: true });
+
+      expect(managingUsage(usages)?.href).toBe(
+        `/core/term-forms/${slot}?term=term-27w&settings=1`,
+      );
+    },
+  );
+
   it("reports no staffing usage for an unbound form", async () => {
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);
 

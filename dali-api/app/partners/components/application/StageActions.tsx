@@ -12,6 +12,7 @@ import type { ApplicationDetail } from "../../lib/partner-application-detail";
 import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { AcceptForm } from "./AcceptForm";
 import { RejectForm } from "./RejectForm";
+import { TextArea } from "~/components/ui/TextArea";
 
 type Showing = "accept" | "reject" | "learn-more" | null;
 
@@ -216,12 +217,13 @@ export function StageActions({
         <div className="mt-2 flex flex-col gap-2 rounded-md border border-border bg-muted/30 p-3">
           <label className="flex flex-col gap-1 text-xs">
             <span className="font-medium text-muted-foreground">What do we need from them? *</span>
-            <textarea
+            <TextArea
+              size="sm"
+              resize="none"
               value={whatWeNeed}
               onChange={(e) => setWhatWeNeed(e.target.value)}
               rows={2}
               placeholder="Describe the specific information or materials you need…"
-              className="resize-none rounded-md border border-border bg-background px-2 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-accent-coral/30"
             />
           </label>
           {learnMoreError && <p className="text-xs text-destructive">{learnMoreError}</p>}

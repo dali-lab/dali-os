@@ -2,8 +2,9 @@
 title: Running staffing
 summary: For Core and Admins, how to set up the term's forms, place members on the staffing board, review level ups, finalize projects and issue term agreements.
 audience: [core, admin]
-paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
+paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
 keywords: [staffing board, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
+questions: ["How do I set up the term's staffing forms?","How do I place members on the staffing board?","How do I finalize staffing and issue term agreements?"]
 ---
 
 Staffing is the term-by-term process that places members on projects. Core members and Admins run it from four pages under Core: **Staffing**, **Intent to Work**, **Project Bids** and **Level Up**. Members never see these pages. They only fill out forms. See [How staffing works](/help/articles/staffing) for the member side.
@@ -26,6 +27,8 @@ Intent to Work, Project Bids and Level Up each read from a form you connect for 
    - Any slot can also add automatic columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
 6. Optionally use **Lock the app** to require an audience to fill the form before they can use the rest of the app. The choices are everyone active this term, returning members, new members or mentors. A member fills a locked form once.
 
+An AI assistant connected to DALI OS can do steps 2, 3 and 6 for any term. Ask it to connect a form, open or close one, or lock the app, and name the term, such as "close the 26F Project Bids form". It can also tell you which terms a form is connected to. Mapping columns stays on the page.
+
 A banner on a page warns you if the mapping has a problem. Submissions are still recorded, but the affected columns won't feed staffing until you fix it. The Staffing board shows a warning when no Project Bids form is connected.
 
 ## Review submissions
@@ -42,7 +45,7 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 
 ## Place people on the board
 
-[Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. Edits show up live for other Core members viewing the same term.
+[Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. On a phone or tablet, tap **Move to** on the card and pick the column instead. Edits show up live for other Core members viewing the same term.
 
 - Choose a card to open the member's bid. In the bid you can press **Place here** next to a project. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
 - On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain.

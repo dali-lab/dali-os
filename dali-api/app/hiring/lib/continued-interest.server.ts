@@ -12,6 +12,8 @@
 // Students cycles only, and only on cycles that bind a continued interest form.
 
 import { prisma, Prisma } from "~/lib/db.server";
+import { withEvents } from "~/lib/events/emit.server";
+import { createDomainApplication, updateDomainApplication } from "~/hiring/lib/domain-application-write.server";
 import type { Question } from "~/types";
 import { presignAnswers } from "~/hiring/lib/presign";
 
@@ -90,8 +92,10 @@ export async function reuseWaitlistedApplication(args: {
   waitlistedDomainApplicationId: string;
   /** Recorded only when this call creates the draft. */
   startTermId: string | null;
+  request?: Request;
 }): Promise<"not-offered" | "not-found" | null> {
   const { userId, cycle, waitlistedDomainApplicationId, startTermId } = args;
+  const by = { cycleId: cycle.id, actorId: userId, request: args.request };
   if (!cycle.continuedInterestFormId) return "not-offered";
   const continuedInterestFormVersionId = await latestFormVersionId(cycle.continuedInterestFormId);
   if (!continuedInterestFormVersionId) return "not-offered";
@@ -114,7 +118,7 @@ export async function reuseWaitlistedApplication(args: {
     applicationFormVersionId: source.application.applicationFormVersionId,
   };
 
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     const application = await tx.application.upsert({
       where: { userId_applicationCycleId: { userId, applicationCycleId: cycle.id } },
       update: general,
@@ -139,20 +143,30 @@ export async function reuseWaitlistedApplication(args: {
       continuedInterestFormVersionId,
     };
     if (!existing) {
-      await tx.domainApplication.create({
-        data: { ...reuse, applicationId: application.id, domainId: source.domainId },
-      });
-    } else {
-      await tx.domainApplication.update({
-        where: { id: existing.id },
-        data: {
-          ...reuse,
-          // Answers to another version of the form don't carry over.
-          ...(existing.continuedInterestFormVersionId !== continuedInterestFormVersionId && {
-            continuedInterestAnswers: Prisma.DbNull,
-          }),
+      await createDomainApplication(
+        {
+          data: { ...reuse, applicationId: application.id, domainId: source.domainId },
+          change: "continued_interest_reused",
+          ...by,
         },
-      });
+        tx,
+      );
+    } else {
+      await updateDomainApplication(
+        {
+          id: existing.id,
+          data: {
+            ...reuse,
+            // Answers to another version of the form don't carry over.
+            ...(existing.continuedInterestFormVersionId !== continuedInterestFormVersionId && {
+              continuedInterestAnswers: Prisma.DbNull,
+            }),
+          },
+          change: "continued_interest_reused",
+          ...by,
+        },
+        tx,
+      );
     }
   });
   return null;
@@ -167,6 +181,8 @@ export async function stopUsingWaitlistedApplication(args: {
   applicationId: string;
   domainId: string;
   cycle: { id: string; hasChallenges: boolean; applicationFormId: string | null };
+  actorId?: string;
+  request?: Request;
 }): Promise<void> {
   const { applicationId, domainId, cycle } = args;
   const da = await prisma.domainApplication.findFirst({
@@ -187,17 +203,24 @@ export async function stopUsingWaitlistedApplication(args: {
     ? await latestFormVersionId(cycle.applicationFormId)
     : null;
 
-  await prisma.$transaction(async (tx) => {
-    await tx.domainApplication.update({
-      where: { id: da.id },
-      data: {
-        answers: {},
-        challengeFormVersionId,
-        continuedFromId: null,
-        continuedInterestFormVersionId: null,
-        continuedInterestAnswers: Prisma.DbNull,
+  await withEvents(async (tx) => {
+    await updateDomainApplication(
+      {
+        id: da.id,
+        data: {
+          answers: {},
+          challengeFormVersionId,
+          continuedFromId: null,
+          continuedInterestFormVersionId: null,
+          continuedInterestAnswers: Prisma.DbNull,
+        },
+        change: "continued_interest_cleared",
+        cycleId: cycle.id,
+        actorId: args.actorId,
+        request: args.request,
       },
-    });
+      tx,
+    );
     const stillContinued = await tx.domainApplication.count({
       where: { applicationId, continuedFromId: { not: null } },
     });

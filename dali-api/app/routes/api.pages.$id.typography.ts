@@ -1,6 +1,7 @@
 import type { Route } from "./+types/api.pages.$id.typography";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
+import { updatePage } from "~/drive/lib/page-update.server";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
@@ -58,10 +59,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Permission denied" }, { status: 403 }));
   }
 
-  await prisma.page.update({
-    where: { id: params.id },
-    data: { typography: body },
-  });
+  await updatePage({ pageId: params.id, data: { typography: body }, actorId: auth.user.sub, request });
 
   return withCors(request, Response.json({ ok: true }));
 }

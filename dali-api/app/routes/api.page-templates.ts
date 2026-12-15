@@ -19,7 +19,7 @@ import type { WorkspaceType } from "~/generated/prisma/client";
 
 const PostBodySchema = z.object({
   templatePageId: z.string().min(1),
-  targetWorkspaceType: z.enum(["Lab", "Project", "EducationOffering", "Member"]),
+  targetWorkspaceType: z.enum(["Lab", "Core", "Project", "EducationOffering", "Member"]),
   targetWorkspaceId: z.string().optional(),
   targetParentPageId: z.string().optional(),
   // Optional title override; if omitted the template title is used as-is.

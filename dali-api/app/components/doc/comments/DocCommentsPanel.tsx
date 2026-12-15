@@ -321,12 +321,12 @@ export function DocCommentsPanel({
                         />
                       </div>
                     ) : (
-                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
+                      <div className="mt-1.5 flex items-center gap-3 pl-7 text-[11px] opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
                         {canComment && (
                           <button
                             type="button"
                             onClick={() => setReplyTo(root.id)}
-                            className="text-muted-foreground hover:text-foreground"
+                            className="text-muted-foreground hover:text-foreground touch:min-h-8 touch:px-2"
                           >
                             Reply
                           </button>
@@ -336,7 +336,7 @@ export function DocCommentsPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => deleteComment(root.id)}
-                            className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive"
+                            className="flex items-center gap-0.5 text-muted-foreground hover:text-destructive touch:min-h-8 touch:px-2"
                           >
                             <Trash2 className="h-3 w-3" /> Delete
                           </button>

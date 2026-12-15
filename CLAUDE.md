@@ -12,14 +12,16 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 - **Background jobs**: in-process 60s runner (`dali-api/app/jobs/`), cross-machine dedup via a Postgres CAS lease on `ScheduledJob` rows (no Redis). Per-job toggles/intervals/settings live in Admin → Jobs.
 - **Outbound messages**: email, Slack DMs and Slack channel posts go through the outbox (`enqueueOutbound()` in `app/lib/outbound.server.ts`), drained by a job, with dedup keys built in `app/lib/outbound-keys.server.ts` (never put a credential or one-time URL in a key; keys outlive message bodies). Don't call `sendEmail` (`app/lib/gmail.ts`) or the Slack client directly from feature code.
 - **Notifications**: three channels (in-app, email/digest, Slack DM) dispatched by `notify()` per user preference, which enqueues email and Slack through the outbox — see "Background jobs & notifications" below. The desktop app layers native banners on the in-app feed: gated per event by the `desktop` sub-preference and flagged urgent via registry `timeSensitive`, resolved at feed-read time (`/api/notifications`), with `/api/notifications/stream` (SSE) for live delivery.
-- **Auth**: Google OAuth, Dartmouth CAS, all on BetterAuth (`app/lib/betterauth.server.ts`). `requireAuth` (`app/lib/auth.ts`) still accepts legacy opaque session ids (`__dali_sid` cookie or Bearer, `app/lib/session.server.ts`) first, then BetterAuth, until the last legacy session expires (`specs/betterauth-legacy-auth-cleanup.md`). New auth code targets BetterAuth only.
-- **MCP server**: `/mcp` (`app/routes/mcp.ts`), OAuth-scoped `mcp:read` / `mcp:write` / `mcp:admin`. New tools go in `app/mcp/tools/` as an `McpTool` and get spread into `REGISTRY_TOOLS` in `app/mcp/registry.ts`, the only list the route dispatches from. Tools enforce the same role checks as the web routes (reuse `app/mcp/tools/access.ts` and `app/lib/roles`), and writes need `mcp:write`.
+- **Auth**: passwordless on BetterAuth (`app/lib/betterauth.server.ts`): email code, magic link and passkeys. No Google OAuth or CAS. `requireAuth` (`app/lib/auth.ts`) resolves BetterAuth sessions only (cookie or bearer). New auth code targets BetterAuth only.
+- **MCP server**: `/mcp` (`app/routes/mcp.ts`), OAuth-scoped `mcp:read` / `mcp:write` / `mcp:admin`. New tools go in `app/mcp/tools/` as an `McpTool` and get spread into `REGISTRY_TOOLS` in `app/mcp/registry.ts`, the only list the route dispatches from. Tools enforce the same role checks as the web routes (reuse `app/mcp/tools/access.ts` and `app/lib/roles`), and writes need `mcp:write`. A tool only Core or Admin can use also goes in `TOOL_AUDIENCE` (`app/mcp/tool-policy.ts`) so `tools/list` hides it from other members; a write that only adds records, or that reaches other people or outside systems, goes in that file's annotation sets.
 - **Help articles**: Markdown in `dali-api/app/help/articles/` (format and writing rules in `app/help/README.md`), served at `/help/articles/<slug>` and read by Ask DALI and MCP clients through `read_help`. Each header can limit an article by audience and feature flag. A PR that changes what members can do or where they do it updates the matching article.
-- **Public API**: `api/public/*` (`app/public-api/`) serves dali.website server-to-server behind a shared secret that fails closed. It returns a deliberately narrow projection; never widen it to raw models.
+- **Public API**: `/api/v1/public/*` (`app/public-api/`) serves dali.website server-to-server to a `public_site` service-account key (`requirePublicKey`) and fails closed. It returns a deliberately narrow projection; never widen it to raw models.
+- **Developer API**: `/api/v1/tools`, `/api/v1/tools/:name` and `/api/v1/events` run the same `dispatchTool` as `/mcp` for personal (`dali_pat_`) and service-account (`dali_sak_`) keys (`app/lib/api-keys.server.ts`, `api-key-auth.server.ts`). Keys never reach `TOOL_AUDIENCE` or `KEY_EXCLUDED_TOOLS` tools, service accounts are limited to their policy's `SERVICE_POLICY_TOOLS` (all in `app/mcp/tool-policy.ts`), and keys never work on `/mcp`. Webhooks (`app/lib/webhooks/`) deliver events to a URL, signed with a per-subscription secret.
 - **Styling**: Tailwind CSS 4.
 - **Deploy**: Fly.io. Branches: `staging` → `prod`. Migrations need a non-pooled URL: `prisma.config.ts` derives it from `DATABASE_URL`, and `DIRECT_URL` is an optional override (see `dali-api/prisma/MIGRATIONS.md`).
 - **Package manager**: npm. Node 22.
-- **Other packages**: `asr/` (Modal transcription service, Python + uv, deployed by `deploy-asr.yml`), `ios/` (SwiftUI iPad room display), `mobile/` (Expo React Native member app for iOS and Android; reads `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*`; runs in Expo Go for most work; background recording needs a dev or store build), `jobx-extension/` (Chrome timesheet extension). Each has its own README.
+- **Other packages**: `inference/` (Modal apps, Python + uv, deployed by `deploy-inference.yml`; today `dali-asr` for meeting transcription), `ios/` (SwiftUI iPad room display), `mobile/` (Expo React Native member app for iOS and Android; reads `/api/mobile/*` and records meeting notes through `/api/meeting-recordings/*`; runs in Expo Go for most work; background recording needs a dev or store build), `jobx-extension/` (Chrome timesheet extension). Each has its own README.
+- **Developer docs**: `dali-api/app/docs/pages/**/*.md` (contributing guides, and how to build on DALI OS with API keys, `/api/v1` and webhooks) are bundled into the app and rendered at `/docs` for current members (`DEVELOPER_DOCS_ACCESS`; `app/routes/docs.$.tsx`, shared layout in `app/components/docs/`, navigation in `app/docs/pages/nav.json`; a page must be listed there). `app/docs/pages/reference/` is generated: after changing an MCP tool or an event, run `npm run docs:reference` in `dali-api/` and commit; an integration test fails on stale files. A new MCP tool, a new event, or a change to what a tool, event or `/api/v1` route does gets a line in `app/docs/pages/changelog.md` under the current month (Added or Changed).
 
 ## Commands (run from `dali-api/`)
 
@@ -31,17 +33,17 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 | Integration tests | `DATABASE_URL=<throwaway local db> npm run test:integration` (real Postgres; migrates, then truncates every table between tests; refuses non-local hosts) |
 | E2E tests | `npm run test:e2e` (Playwright — needs seeded Postgres) |
 | Demo videos | `npx playwright test -c playwright.demos.config.ts demos/<name>.demo.ts`, then `npx tsx demos/lib/encode.ts` |
-| Typecheck | `npm run typecheck` (runs `react-router typegen && tsc`) |
+| Typecheck | `npm run typecheck` (runs `react-router typegen && tsgo`, the Go TypeScript compiler; `npm run typecheck:tsc` runs the JS `tsc` as a fallback) |
 | Lint | `npm run lint` |
 | Build | `npm run build` |
 | Dev server | `npm run dev` |
 | Seed DB (dangerous, local only) | `npm run db:reset:local` |
 
-`npm run lint` runs ESLint with `react-hooks` rules only (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`). No Prettier; don't invent other lint commands.
+`npm run lint` runs ESLint with `react-hooks` rules (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`) and `no-restricted-syntax` rules that block native form controls (`eslint.config.js`). No Prettier; don't invent other lint commands.
 
 ## Local dev
 
-- Postgres: `docker compose up db` from the repo root (Postgres 16, `dali:dali@localhost:5432/dali`, the URL `db:reset:local` uses). `docker compose up` also runs the API in a container on 3001 with collab on 3002.
+- Postgres: `docker compose up db` from the repo root (Postgres 16 with pgvector, image `pgvector/pgvector:pg16`; an old `postgres:16-alpine` volume may need `docker compose down -v` and a reseed, `dali:dali@localhost:5432/dali`, the URL `db:reset:local` uses). `docker compose up` also runs the API in a container on 3001 with collab on 3002.
 - In a fresh checkout or worktree, run `npx prisma generate` before anything else; tests, typecheck and the dev server all import `app/generated/`.
 - No Redis locally is normal: collab and SSE run single-process (see Stack). Set `REDIS_URL` only to test cross-machine fan-out.
 - Use Node 22. Newer local Node (25) differs from CI and Fly in ICU/`Intl` output and breaks jsdom's `localStorage` (run with `NODE_OPTIONS=--no-experimental-webstorage`).
@@ -66,7 +68,7 @@ The DALI OS MCP server (the `dalios` tools, when connected) reads real staging/p
 
 These live in `.github/workflows/`. Gating on PRs (treat failures as blocking):
 - `test.yml` — Vitest unit tests (Prisma mocked), Vitest integration tests (`*.integration.test.ts`, real Postgres), and Playwright E2E against a real Postgres service container. Use an integration test when the behavior depends on the database itself: raw SQL, transactions, unique constraints, cascades, locking. The unit job also reports V8 coverage to the run summary and uploads the HTML report as the `coverage-report` artifact; coverage is reported, not gated.
-- `build-check.yml` — Docker build validation via flyctl. The build runs `react-router build`, not `tsc`, so it doesn't typecheck. `typecheck-api` in `test.yml` does, but is non-blocking while baseline errors remain; run `npm run typecheck` yourself when you touch TS.
+- `build-check.yml` — Docker build validation via flyctl. The build runs `react-router build`, not `tsc`, so it doesn't typecheck. `typecheck-lint-api` in `test.yml` does, and fails on any type error (the baseline is 0); run `npm run typecheck` yourself when you touch TS.
 - `migration-check.yml` — Prisma migration safety: no schema drift, no deleted applied migrations, pgfence safety analysis.
 - `codeql.yml` — static security scanning.
 - `preview-deploy.yml` — per-PR Neon branch + Fly app, opt-in: add the `preview` label to a PR (don't worry about this one unless it's failing specifically). `preview-teardown.yml` and `preview-sweeper.yml` clean them up.
@@ -74,7 +76,7 @@ These live in `.github/workflows/`. Gating on PRs (treat failures as blocking):
 Deploy and release:
 - `deploy.yml` — Fly deploy on push to `staging` or `prod`.
 - `promote-to-prod.yml` — promotes `staging` to `prod`.
-- `deploy-asr.yml`, `desktop-release.yml`, `mobile-release.yml` — the ASR service, desktop app, and mobile app (EAS build or OTA update on `prod`).
+- `deploy-inference.yml`, `desktop-release.yml`, `mobile-release.yml` — the Modal inference apps, desktop app, and mobile app (EAS build or OTA update on `prod`).
 
 Automation:
 - `sync-lockfiles.yml` — regenerates lockfiles when `dali-api/package.json` changes.
@@ -89,9 +91,22 @@ Automation:
 
 ## Auth & data handling
 
-- Do not log auth tokens, JWTs, OAuth codes, session cookies, or CAS tickets.
-- Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `SHOWCASE_API_SECRET`, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
+- Do not log auth tokens, JWTs, OAuth codes, session cookies, sign-in codes, or magic links.
+- Do not echo secrets (`DATABASE_URL`, `DIRECT_URL`, `REDIS_URL`, `BETTER_AUTH_SECRET`, `ANTHROPIC_API_KEY`, `DARTMOUTH_CHAT_API_KEY`, `SLACK_*` / `GMAIL_*` / `GOOGLE_*` credentials, `WEBHOOK_SECRET_KEY`, API keys (`dali_pat_*`, `dali_sak_*`), webhook signing secrets, or anything from `dali-api/.env*`) into PR comments, issue comments, or workflow output.
 - Don't add routes (or MCP tools) that return the full user table or bypass role checks.
+
+## Membership terms
+
+Name helpers, fields and copy by these terms (`app/lib/roles.ts`):
+
+| Term | Means | Check |
+|---|---|---|
+| Lab member | Has a `DALIMember` row: current or alum. Who reaches the member app. | `isLabMember`, `isLabMemberSession(auth, request)`, `redirectToPortalUnlessLabMember`; `hasLabMemberRecord(auth)` and `requireLabMemberSession` skip the service-account fallback |
+| Current member | A lab member outside the alumni view: Active, or an alum who is Core this term or Admin | `isCurrentMember`, `guardFeatureOutsideAlumniView` |
+| Alum | Stored `membershipStatus` is Alumni | `isAlum` fields; `membershipStatus: "Alumni"` in queries |
+| Alumni view | An alum who isn't Core or Admin: the smaller app (one sidebar area, alumni home) | `hasAlumniView` |
+
+For lab members, `isCurrentMember` is always `!hasAlumniView`. Don't use "member" alone to mean "current". `ACTIVE_LAB_MEMBER_WHERE` (`app/lib/prisma-shapes.ts`) is the Active-status query for term rosters, lists and audiences; it leaves out Core and Admin alumni. Role keys are stored in `FeatureFlag.roles`, `Activity.audienceRoles` and `Banner.roles`, so renaming a `UserRoles` key needs a data migration. `runWithoutElevatedRoles` (`app/lib/elevated-roles.server.ts`) is not a membership check: API keys and webhook fan-out run inside it, and `elevatedRolesWithheld()` makes Core, Admin and Staff read false.
 
 ## External API consumers
 
@@ -99,8 +114,9 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 - **Mobile app**: `/api/mobile/*` and `/api/meeting-recordings/*`, plus calls outside those prefixes: `/api/tasks/:id/move`, `/api/notebooks`, `/api/notebooks/:id`, `/api/notifications/:id/rsvp`, `/api/wallet/google/save-url`, `/auth/handoff`, and `/documents/:id?embed=1` (WebView). Builds already on phones keep calling the old shape until users update.
 - **iOS room display**: `/api/room-display/*`.
 - **JobX extension**: `/api/timesheets/export`.
+- **EMS booking extension** (`ems-extension/`): `/api/ems/sources/:kind`, `/api/ems/sources/:kind/:id` and `/api/ems/sources/:kind/:id/bookings`. New booking sources go in `app/ems/registry.server.ts`.
 - **dali-kiosk**: reads `TaskStatusChange` directly from Postgres, so don't rename or reshape that table or its columns.
-- **dali.website**: `api/public/*`.
+- **dali.website**: `/api/v1/public/*`, with a `public_site` key.
 - **MCP clients**: tool names and input schemas in `app/mcp/`. Rename or merge tools outright; clients refetch `tools/list`.
 - **Desktop app**: see Desktop app below.
 
@@ -112,25 +128,17 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 
 ## Background jobs & notifications
 
-- **Adding a job**: write a handler and add one entry to `dali-api/app/jobs/registry.ts` — the DB row, admin-panel row, and tick pickup all follow. The `ScheduledJob` row is authoritative for interval/settings once created (operator-edited in Admin → Jobs); the registry only seeds defaults. Handlers must be idempotent (the lease recovers crashes by re-running) and keep per-tick work bounded well under the 5-minute lease.
+- **Adding a job**: write a handler and add one entry to `dali-api/app/jobs/registry.ts` — the DB row, admin-panel row, and tick pickup all follow. The `ScheduledJob` row is authoritative for interval/settings once created (operator-edited in Admin → Jobs); the registry only seeds defaults. Handlers must be idempotent (the lease recovers crashes by re-running) and keep per-tick work bounded well under the 5-minute lease. Report honestly: `items` is work that went through, per-item failures go in `failed` via `jobFailures()` (`app/lib/job-failures.server.ts`), and a job that can't run (missing credential in prod) throws. Never catch an error and return a no-op, because the runner records any resolved run as healthy.
 - **Adding a notification type**: add one entry to `app/lib/notification-events.ts` and dispatch via `notify()` (`app/lib/notify.server.ts`) — **never write `prisma.notification` directly** for member-facing notifications; the settings page, preference matching, and digest grouping all derive from the registry. Pick defaults that preserve behavior for users with no preference rows. Renaming an `eventType` requires backfilling both `Notification` and `NotificationPreference`.
 - **Outbound gating**: enqueue via `enqueueOutbound()`; the drain ends in `sendEmail`, which handles env safety itself (dev skips, staging redirects to the test inbox); Slack DMs are prod-only (`NOTIFY_SLACK_DM_OVERRIDE=1` to test). Applicant/portal/partner transactional email stays on its direct per-feature pipelines, outside the preference layer.
 - Manual trigger: `POST /internal/jobs/tick` (`x-jobs-secret` header or an Admin session), or Run-now in Admin → Jobs. Digest jobs self-gate on wall clock — Run-now outside the send window is a no-op by design.
 - **Feature flags**: gate new/in-progress features behind a flag, not an ad-hoc boolean. Add one entry to `app/lib/feature-flags.ts`, then check `useFeatureFlag("key")` (client) or `isFeatureEnabled(...)` (server). Targeting (everyone/role/user) is edited in Admin → Feature Flags; flags default off. `evaluateFlag` stays in the client-safe `feature-flags.ts` (not `.server`) so its test needs no Prisma client.
 
-## Release notes
-
-Release notes live at `/release-notes` and are authored in Core → Communications → Release notes (`ReleaseNote` model, `release-notes` flag). Spec: `specs/release-notes.md`.
-
-- **What counts**: write for a member using the platform. New features, new capabilities, changed workflows, and removals a user relied on get an entry. Small bug fixes, copy and styling tweaks, refactors, perf work nobody perceives, tests, CI, and internal tooling do not. A fix earns an entry only if it was a known, widely felt problem.
-- **When opening a PR**, release notes are opt-in: only a PR with text under the "Release note" heading in its body gets a drafted entry. If the change is user-facing by the rule above, write one plain-language line there (what a member can now do, not how it was built). Otherwise leave it empty.
-- **If it's ambiguous** whether a change is user-facing, which area it belongs to, or whether it should be limited to an audience (e.g. Core only), ask the user instead of guessing. In CI, say so in the PR description.
-- Release-note copy follows the UI copy rules (see UI copy & design).
-
 ## UI copy & design
 
-- **Copy**: plain language, sentence case, no em dashes, no marketing. Say what a member can do, not how it was built. Applies to every user-facing string: labels, empty states, toasts, emails, release notes.
+- **Copy**: plain language, sentence case, no em dashes, no marketing. Say what a member can do, not how it was built. Applies to every user-facing string: labels, empty states, toasts, emails.
 - **Design system**: `STYLE_GUIDE.md` at the repo root is the dali.os system as it lives in code (tokens in `app/app.css`, `useOsChrome()` in `app/components/os-chrome.ts`, hub-page parts in `app/components/os-page.tsx`, floating-layer dress in `ui/floating/styles.ts`). Read it before building UI. All colors are tokens (`bg-os-card`, `text-os-grey`, or semantic aliases like `bg-card`, `text-muted-foreground`); never hardcode a hex or use raw Tailwind palette colors in a component. Light mode comes free from tokens. One look everywhere; auth screens (login, signup, welcome) keep the DALI brand.
+- **Empty states**: a change that adds or reworks a page, list, board, folder, feed or search result also ships its empty state: `EmptyState` (`app/components/ui/empty-state/`) with a fitting `art`, a title, one line on what shows up there, and the page's create action if it has one. Pick from the shared art library first: `empty-state/art/` holds every piece, one file per subject (people, documents, calendar, messages, money, work, data), registered in `art/index.ts`; grep `art="` to see where each is used. Add a new piece to the matching subject file only when none fits; the library test covers it automatically. Small lines inside a panel or card ("No comments yet.") stay plain text. A filtered list with no results gets its own "No X match" state, usually `art="search"`.
 - If you change a token or a component rule, update `STYLE_GUIDE.md` and `STYLE_GUIDE.html` with it.
 
 ## Operating rules when running in CI
@@ -161,4 +169,4 @@ The `desktop/` directory is a Tauri v2 shell, a thin native wrapper around the h
 - **Learn behavior from the code and the tests, not the comments.** To find out what code does, read the code and its tests. Treat comments as possibly out of date, never as the source of truth.
 - Don't introduce new dependencies to solve something the existing stack already handles.
 - Adhere to DRY principles, add what is needed for the issue and not more
-- **Reuse existing components before building a new one.** Search `app/components/` (and `app/components/ui/`) for what you need first — the app already ships shared primitives: `Button` / `IconButton`, `SearchInput` (search/filter boxes), `Select` / `MultiSelect` / `Combobox` / `Menu` / `ContextMenu` / `Popover` / `Tooltip` (`ui/floating`), `Checkbox` / `Radio` / `Toggle` / `ToggleChip`, `Segmented`, `DateField` / `TimeField`, `FormField` and `modal-fields`, `filter-panel`, `Card`, `Drawer`, `Pager`, `Modal`, and `useDialog()` / `useToast()` / `useConfirmSubmit()` for confirm/alert/prompt. Extend the shared component (e.g. add a size or variant prop) rather than hand-rolling a one-off — one-offs drift from the design system and are exactly what causes visual inconsistency. Native form controls (`<input>`, `<select>`, `window.confirm`) are not the convention for new UI.
+- **Reuse existing components before building a new one.** Search `app/components/` (and `app/components/ui/`) for what you need first — the app already ships shared primitives: `Button` / `IconButton`, `SearchInput` (search/filter boxes), `Select` / `MultiSelect` / `Combobox` / `Menu` / `ContextMenu` / `Popover` / `Tooltip` (`ui/floating`), `Checkbox` / `Radio` / `Toggle` / `ToggleChip`, `Segmented`, `DateField` / `TimeField`, `FormField` and `modal-fields`, `filter-panel`, `Card`, `EmptyState`, `Drawer`, `Pager`, `Modal`, and `useDialog()` / `useToast()` / `useConfirmSubmit()` for confirm/alert/prompt. Extend the shared component (e.g. add a size or variant prop) rather than hand-rolling a one-off — one-offs drift from the design system and are exactly what causes visual inconsistency. Native form controls (`<input>`, `<select>`, `window.confirm`) are not the convention for new UI.

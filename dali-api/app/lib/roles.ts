@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
-import { cycleSortKeyRange } from "~/lib/core-cycle.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import { cachedForTtl } from "~/lib/ttl-cache";
 import type { AssignmentType, OfferingType } from "~/generated/prisma/client";
@@ -14,6 +14,7 @@ export function getAdminUserIdsFromEnv(): string[] {
 // can OR this into their per-row isAdmin/isCore derivation without paying
 // per-row getUserRoles() round-trips.
 export function isAdminViaEnv(userId: string): boolean {
+  if (elevatedRolesWithheld()) return false;
   return getAdminUserIdsFromEnv().includes(userId);
 }
 
@@ -27,10 +28,37 @@ export function isAdminViaEnv(userId: string): boolean {
 // directly — callers use `auth.user.sub` instead of indirecting through a
 // DALIMember.id.
 
+// ─── Service accounts ────────────────────────────────────────────────────────
+// A service user has no member or role rows, so every check below sees nothing; the policy on its
+// ServiceAccount is what grants the member-level read (and, for `project`, its one project).
+
+type ServicePolicyInfo = { policy: "member_read" | "public_site" | "project"; projectId: string | null };
+
+function serviceReadsLikeMember(account: { policy: string; disabledAt: Date | null }): boolean {
+  return account.disabledAt === null && (account.policy === "member_read" || account.policy === "project");
+}
+
+export async function getServicePolicy(userId: string, request?: Request): Promise<ServicePolicyInfo | null> {
+  const load = async () => {
+    const row = await prisma.serviceAccount.findUnique({
+      where: { userId },
+      select: { policy: true, projectId: true, disabledAt: true },
+    });
+    return row && row.disabledAt === null ? { policy: row.policy, projectId: row.projectId } : null;
+  };
+  return request ? cachedForRequest(request, `servicePolicy:${userId}`, load) : load();
+}
+
+async function serviceUserReadsLikeMember(userId: string, request?: Request): Promise<boolean> {
+  const info = await getServicePolicy(userId, request);
+  return info !== null && (info.policy === "member_read" || info.policy === "project");
+}
+
 // ─── Bulk check (parallel queries) ───────────────────────────────────────────
 
 export interface UserRoles {
   isLabMember: boolean;
+  isCurrentMember: boolean;
   /** Core (current Spring-anchored cycle) or Admin. */
   isCore: boolean;
   isAdmin: boolean;
@@ -45,7 +73,7 @@ export interface UserRoles {
    * like it does for `tier()`: an alum who is currently Admin or Core is
    * working in the lab, so they keep the member view.
    */
-  isAlumni: boolean;
+  hasAlumniView: boolean;
   /**
    * Full-time staff — the strict subset of Admins who are professional
    * employees. Exempt from the student checklist (CE compliance, graduation,
@@ -65,7 +93,7 @@ export interface UserRoles {
  */
 export async function getUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   if (!request) return computeGetUserRoles(userId, request);
-  return cachedForRequest(request, `getUserRoles:${userId}`, () =>
+  return cachedForRequest(request, `getUserRoles:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`, () =>
     computeGetUserRoles(userId, request),
   );
 }
@@ -73,46 +101,65 @@ export async function getUserRoles(userId: string, request?: Request): Promise<U
 async function computeGetUserRoles(userId: string, request?: Request): Promise<UserRoles> {
   const envIds = getAdminUserIdsFromEnv();
 
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
+  const coreTermIds = await getCoreAccessTermIds(request);
 
   const [member, admin, core, domainLead, instructor, interviewer, userRow] = await Promise.all([
     prisma.dALIMember.findUnique({ where: { userId }, select: { id: true } }),
     prisma.adminMembership.findUnique({ where: { userId }, select: { id: true, isStaff: true } }),
-    // Core access tracks the active election cycle (Spring N → Winter N+1,
-    // with the prior cycle overlapping during Spring elections). An empty
-    // Term table → no rows can match → treated as no Core access.
-    cycleTermIds.length > 0
+    coreTermIds.length > 0
       ? prisma.coreAssignment.findFirst({
-          where: { userId, termId: { in: cycleTermIds } },
+          where: { userId, termId: { in: coreTermIds } },
           select: { id: true },
         })
       : Promise.resolve(null),
-    // DomainLeadAssignment.termId is required post-Phase-2; any row signals
-    // domain-lead authority for that user.
-    prisma.domainLeadAssignment.findFirst({ where: { userId }, select: { id: true } }),
-    // Any InstructorAssignment (any term) signals instructor authority —
-    // mirrors the domain-lead "any row" convention.
+    prisma.domainLeadAssignment.findFirst({
+      where: { userId, ...(await activeDomainLeadWhere(request)) },
+      select: { id: true },
+    }),
+    // Any InstructorAssignment (any term) signals instructor authority.
     prisma.instructorAssignment.findFirst({ where: { userId }, select: { id: true } }),
     prisma.cycleInterviewer.findFirst({ where: { userId }, select: { id: true } }),
     // Stored, authoritative membership status — one indexed column, no
     // derivation. See membership-status.ts for how it's kept current.
-    prisma.user.findUnique({ where: { id: userId }, select: { membershipStatus: true } }),
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { membershipStatus: true, serviceAccount: { select: { policy: true, disabledAt: true } } },
+    }),
   ]);
 
-  const isAdminVal = admin !== null || envIds.includes(userId);
-  const isCoreVal = core !== null;
-  const isInstructorVal = instructor !== null;
+  if (userRow?.serviceAccount) {
+    const reads = serviceReadsLikeMember(userRow.serviceAccount);
+    return {
+      isLabMember: reads,
+      isCurrentMember: reads,
+      isCore: false,
+      isAdmin: false,
+      isDomainLead: false,
+      isInstructor: false,
+      isInterviewer: false,
+      hasAlumniView: false,
+      isStaff: false,
+      canViewForms: false,
+      canViewStaffing: false,
+    };
+  }
+
+  const withheld = elevatedRolesWithheld();
+  const isAdminVal = !withheld && (admin !== null || envIds.includes(userId));
+  const isCoreVal = !withheld && core !== null;
+  const isInstructorVal = !withheld && instructor !== null;
 
   return {
     isLabMember: member !== null,
+    isCurrentMember: member !== null && (userRow?.membershipStatus === "Active" || isAdminVal || isCoreVal),
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
-    isDomainLead: domainLead !== null,
+    isDomainLead: !withheld && domainLead !== null,
     isInstructor: isInstructorVal,
-    isInterviewer: interviewer !== null,
-    isAlumni: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
-    isStaff: admin?.isStaff === true,
+    isInterviewer: !withheld && interviewer !== null,
+    hasAlumniView: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
+    isStaff: !withheld && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
     canViewStaffing: isAdminVal || isCoreVal,
   };
@@ -330,18 +377,18 @@ export async function resolveRoleRef(
   }
 }
 
+export type RoleTerm = { code: string; sortKey: number };
+
 /**
- * Display label for a specific assignment row, regardless of term — used for
- * historical data (e.g. exporting past TimeEntry rows) where the referenced
- * role may no longer be in `getUserRoleInstances`' current-term list. Callers
- * are expected to have already scoped the row to the owning user (e.g. via a
- * `where: { userId }` on the TimeEntry query); this does not re-check
- * ownership. Returns null if the row no longer exists.
+ * Display label and term for a specific assignment row, regardless of term.
+ * Callers must already have scoped the row to its owner; this does not
+ * re-check ownership. Returns null if the row no longer exists.
  */
-export async function getRoleLabel(
+export async function describeRole(
   assignmentType: AssignmentType,
   roleRefId: string,
-): Promise<string | null> {
+): Promise<{ label: string; term: RoleTerm | null } | null> {
+  const term = { select: { code: true, sortKey: true } } as const;
   switch (assignmentType) {
     case "Project": {
       const row = await prisma.projectAssignment.findUnique({
@@ -350,37 +397,42 @@ export async function getRoleLabel(
           level: true,
           project: { select: { name: true } },
           domain: { select: { displayName: true } },
+          term,
         },
       });
-      return row ? projectRoleLabel(row.project.name, row.domain.displayName, row.level) : null;
+      return row
+        ? { label: projectRoleLabel(row.project.name, row.domain.displayName, row.level), term: row.term }
+        : null;
     }
     case "Core": {
       const row = await prisma.coreAssignment.findUnique({
         where: { id: roleRefId },
-        select: { leadTitle: true },
+        select: { leadTitle: true, term },
       });
-      return row ? coreRoleLabel(row.leadTitle) : null;
+      return row ? { label: coreRoleLabel(row.leadTitle), term: row.term } : null;
     }
     case "Instructor": {
       const row = await prisma.instructorAssignment.findUnique({
         where: { id: roleRefId },
-        select: { offering: { select: { title: true, type: true } } },
+        select: { offering: { select: { title: true, type: true } }, term },
       });
-      return row ? instructorRoleLabel(row.offering.type, row.offering.title) : null;
+      return row
+        ? { label: instructorRoleLabel(row.offering.type, row.offering.title), term: row.term }
+        : null;
     }
     case "DomainLead": {
       const row = await prisma.domainLeadAssignment.findUnique({
         where: { id: roleRefId },
-        select: { domain: { select: { displayName: true } } },
+        select: { domain: { select: { displayName: true } }, term },
       });
-      return row ? `Domain Lead — ${row.domain.displayName}` : null;
+      return row ? { label: `Domain Lead — ${row.domain.displayName}`, term: row.term } : null;
     }
     case "Admin": {
       const row = await prisma.adminMembership.findUnique({
         where: { id: roleRefId },
         select: { id: true },
       });
-      return row ? "Admin" : null;
+      return row ? { label: "Admin", term: null } : null;
     }
     case "Custom": {
       // Archived hires still resolve — past entries keep their label.
@@ -388,9 +440,16 @@ export async function getRoleLabel(
         where: { id: roleRefId },
         select: { label: true },
       });
-      return row?.label ?? null;
+      return row ? { label: row.label, term: null } : null;
     }
   }
+}
+
+export async function getRoleLabel(
+  assignmentType: AssignmentType,
+  roleRefId: string,
+): Promise<string | null> {
+  return (await describeRole(assignmentType, roleRefId))?.label ?? null;
 }
 
 // ─── Individual checks (for route-level guards) ──────────────────────────────
@@ -401,31 +460,43 @@ export async function getRoleLabel(
  * cycle remains active for the handoff. If the Term table is empty
  * (e.g. seed hasn't run), Admin is the only path that passes.
  */
-/**
- * Lab member: has a DALIMember marker row. The broad "signed-in member" gate.
- *
- * Pass `request` to memoize the check for the duration of one navigation. This
- * gate is re-evaluated per page inside `getPageAccess`, so the sidebar
- * Favorites/Recents read (dozens of pages) otherwise fired the same identical
- * query dozens of times in series.
- */
 export async function isLabMember(userId: string, request?: Request): Promise<boolean> {
   if (request) {
-    return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId));
+    return cachedForRequest(request, `isLabMember:${userId}`, () => computeIsLabMember(userId, request));
   }
   return computeIsLabMember(userId);
 }
 
-async function computeIsLabMember(userId: string): Promise<boolean> {
+async function computeIsLabMember(userId: string, request?: Request): Promise<boolean> {
   const member = await prisma.dALIMember.findUnique({
     where: { userId },
     select: { id: true },
   });
-  return member !== null;
+  if (member !== null) return true;
+  return serviceUserReadsLikeMember(userId, request);
+}
+
+export async function isCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  if (request) {
+    const key = `isCurrentMember:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`;
+    return cachedForRequest(request, key, () => computeIsCurrentMember(userId, request));
+  }
+  return computeIsCurrentMember(userId);
+}
+
+async function computeIsCurrentMember(userId: string, request?: Request): Promise<boolean> {
+  const user = await prisma.user.findFirst({
+    where: { id: userId, daliMember: { isNot: null } },
+    select: { membershipStatus: true },
+  });
+  if (user?.membershipStatus === "Active") return true;
+  if (user) return isCore(userId, request);
+  return serviceUserReadsLikeMember(userId, request);
 }
 
 /** Core (or Admin). Pass `request` to memoize per navigation — see `isLabMember`. */
 export async function isCore(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (request) {
     return cachedForRequest(request, `isCore:${userId}`, () => computeIsCore(userId, request));
   }
@@ -440,10 +511,10 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
     select: { id: true },
   });
   if (admin !== null) return true;
-  const cycleTermIds = await getActiveCoreCycleTermIds(request);
-  if (cycleTermIds.length === 0) return false;
+  const coreTermIds = await getCoreAccessTermIds(request);
+  if (coreTermIds.length === 0) return false;
   const core = await prisma.coreAssignment.findFirst({
-    where: { userId, termId: { in: cycleTermIds } },
+    where: { userId, termId: { in: coreTermIds } },
     select: { id: true },
   });
   return core !== null;
@@ -451,6 +522,7 @@ async function computeIsCore(userId: string, request?: Request): Promise<boolean
 
 /** Admin: elevated access (student leads or full-time staff). */
 export async function isAdmin(userId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const envIds = getAdminUserIdsFromEnv();
   if (envIds.includes(userId)) return true;
   const row = await prisma.adminMembership.findUnique({
@@ -467,6 +539,7 @@ export async function isAdmin(userId: string): Promise<boolean> {
  * Env-only admins have no row and are therefore never staff.
  */
 export async function isStaff(userId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.adminMembership.findUnique({
     where: { userId },
     select: { isStaff: true },
@@ -476,6 +549,7 @@ export async function isStaff(userId: string): Promise<boolean> {
 
 /** Instructor: has at least one InstructorAssignment (any term). */
 export async function isInstructor(userId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.instructorAssignment.findFirst({
     where: { userId },
     select: { id: true },
@@ -488,6 +562,7 @@ export async function isInstructor(userId: string): Promise<boolean> {
  * Core + Admin; Instructors are added on top.)
  */
 export async function canViewForms(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return computeCanViewForms(userId, request);
   return cachedForRequest(request, `canViewForms:${userId}`, () =>
     computeCanViewForms(userId, request),
@@ -505,14 +580,60 @@ async function computeCanViewForms(userId: string, request?: Request): Promise<b
  * access policy can diverge later.
  */
 export async function canViewStaffing(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return isCore(userId, request);
   return cachedForRequest(request, `canViewStaffing:${userId}`, () => isCore(userId, request));
 }
 
-/** DomainLead: has at least one DomainLeadAssignment. */
-export async function isDomainLead(userId: string): Promise<boolean> {
+/**
+ * The one rule for which DomainLeadAssignment rows carry authority: a row for
+ * the current term, or a row for the term before it while that domain has no
+ * lead for the current term yet (so last term's leads keep working through the
+ * break and the first days of a term, until their successors are named).
+ */
+export async function activeDomainLeadWhere(request?: Request) {
+  const term = await currentTerm(request);
+  if (!term) return { termId: { in: [] as string[] } };
+  const previous = await cachedForTtl(`term:before:${term.id}`, TERM_CACHE_TTL_MS, () =>
+    prisma.term.findFirst({
+      where: { sortKey: { lt: term.sortKey } },
+      orderBy: { sortKey: "desc" },
+      select: { id: true },
+    }),
+  );
+  if (!previous) return { termId: term.id };
+  return {
+    OR: [
+      { termId: term.id },
+      { termId: previous.id, domain: { domainLeadAssignments: { none: { termId: term.id } } } },
+    ],
+  };
+}
+
+/** Domain ids the user leads right now, per `activeDomainLeadWhere`. */
+export async function leadDomainIds(userId: string, request?: Request): Promise<string[]> {
+  if (elevatedRolesWithheld()) return [];
+  const rows = await prisma.domainLeadAssignment.findMany({
+    where: { userId, ...(await activeDomainLeadWhere(request)) },
+    select: { domainId: true },
+    distinct: ["domainId"],
+  });
+  return rows.map((r) => r.domainId);
+}
+
+export async function isLeadOfDomain(userId: string, domainId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.domainLeadAssignment.findFirst({
-    where: { userId },
+    where: { userId, domainId, ...(await activeDomainLeadWhere(request)) },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
+export async function isDomainLead(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
+  const row = await prisma.domainLeadAssignment.findFirst({
+    where: { userId, ...(await activeDomainLeadWhere(request)) },
     select: { id: true },
   });
   return row !== null;
@@ -536,6 +657,7 @@ export async function isCoreCycle(cycleId: string): Promise<boolean> {
  * tier used to gate creation, setup, decisions, and cross-reviewer edits.
  */
 export async function isCycleAdmin(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (await isAdmin(userId)) return true;
   if (await isCoreCycle(cycleId)) return false;
   return isCore(userId);
@@ -550,6 +672,7 @@ export async function isCycleAdmin(userId: string, cycleId: string): Promise<boo
  * applications.
  */
 export async function isDomainLeadForCycle(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!(await isDomainLead(userId))) return false;
   return !(await isCoreCycle(cycleId));
 }
@@ -602,18 +725,20 @@ export async function isProjectMember(
 ): Promise<boolean> {
   if (request) {
     return cachedForRequest(request, `isProjectMember:${userId}:${projectId}`, () =>
-      computeIsProjectMember(userId, projectId),
+      computeIsProjectMember(userId, projectId, request),
     );
   }
   return computeIsProjectMember(userId, projectId);
 }
 
-async function computeIsProjectMember(userId: string, projectId: string): Promise<boolean> {
+async function computeIsProjectMember(userId: string, projectId: string, request?: Request): Promise<boolean> {
   const row = await prisma.projectAssignment.findFirst({
     where: { userId, projectId },
     select: { id: true },
   });
-  return row !== null;
+  if (row !== null) return true;
+  const service = await getServicePolicy(userId, request);
+  return service?.policy === "project" && service.projectId === projectId;
 }
 
 /**
@@ -622,7 +747,7 @@ async function computeIsProjectMember(userId: string, projectId: string): Promis
  * otherwise. The row is now a presence-only marker; callers should not
  * read display fields from it.
  */
-export async function requireMember(userId: string) {
+export async function findMemberRecord(userId: string) {
   return prisma.dALIMember.findUnique({ where: { userId } });
 }
 
@@ -656,6 +781,15 @@ async function computeCurrentTermUncached() {
     orderBy: { sortKey: "desc" },
   });
   if (active) return active;
+  return prisma.term.findFirst({
+    where: { startDate: { gt: now } },
+    orderBy: { sortKey: "asc" },
+  });
+}
+
+/** The first term that hasn't started yet, by sortKey. Unlike `currentTerm()`
+ *  it never rolls forward in a break, so "the term after" stays unambiguous. */
+export async function nextTerm(now = new Date()) {
   return prisma.term.findFirst({
     where: { startDate: { gt: now } },
     orderBy: { sortKey: "asc" },
@@ -763,44 +897,11 @@ export async function currentTermMemberWhere(request?: Request) {
   };
 }
 
-/**
- * Term IDs that constitute the active Core cycle. Core is elected in
- * Spring and the cycle window spans `[Spring N, Spring N+1)` in sortKey
- * space.
- *
- * During a Spring term, the previous cycle is also active so an outgoing
- * Core keeps access through the election handoff (until the new cycle's
- * assignments take over the following Summer). Outside of Spring, the
- * helper just returns the current cycle's term ids — same set the
- * cycle-aware fan-out writes to CoreAssignment.
- *
- * Cycle math lives in `~/lib/core-cycle.server` and is shared with the
- * add/remove writers so reads + writes can't drift.
- */
-export async function getActiveCoreCycleTermIds(request?: Request): Promise<string[]> {
-  if (!request) return computeGetActiveCoreCycleTermIds(request);
-  return cachedForRequest(request, "getActiveCoreCycleTermIds", () =>
-    computeGetActiveCoreCycleTermIds(request),
-  );
-}
-
-function computeGetActiveCoreCycleTermIds(request?: Request): Promise<string[]> {
-  return cachedForTtl("term:activeCoreCycleIds", TERM_CACHE_TTL_MS, () =>
-    computeGetActiveCoreCycleTermIdsUncached(request),
-  );
-}
-
-async function computeGetActiveCoreCycleTermIdsUncached(request?: Request): Promise<string[]> {
+// Core rows exist for every term served, including the outgoing cohort's Spring
+// handoff term, so access is "holds a row for the current term".
+export async function getCoreAccessTermIds(request?: Request): Promise<string[]> {
   const term = await currentTerm(request);
-  if (!term) return [];
-  const currentRange = cycleSortKeyRange(term.sortKey);
-  // Spring (digit 2) extends the window back one cycle for the handoff.
-  const lowerBound = term.sortKey % 10 === 2 ? currentRange.gte - 10 : currentRange.gte;
-  const terms = await prisma.term.findMany({
-    where: { sortKey: { gte: lowerBound, lt: currentRange.lt } },
-    select: { id: true },
-  });
-  return terms.map((t) => t.id);
+  return term ? [term.id] : [];
 }
 
 // ─── Staffing-board access ───────────────────────────────────────────────────
@@ -813,6 +914,7 @@ async function computeGetActiveCoreCycleTermIdsUncached(request?: Request): Prom
  * `isCore`, so the board's view + mutate gates align.
  */
 export async function canManageStaffing(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return isCore(userId, request);
   return cachedForRequest(request, `canManageStaffing:${userId}`, () => isCore(userId, request));
 }
@@ -842,6 +944,7 @@ export async function isLabMentor(
   termId?: string,
   request?: Request,
 ): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return computeIsLabMentor(userId, termId, request);
   return cachedForRequest(request, `isLabMentor:${userId}:${termId ?? ""}`, () =>
     computeIsLabMentor(userId, termId, request),
@@ -914,6 +1017,7 @@ async function computeIsLabMentor(
  * assignment on the cycle.
  */
 export async function hasCycleAccess(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const roles = await getUserRoles(userId);
   if (roles.isAdmin) return true;
   if (!roles.isLabMember) return false;

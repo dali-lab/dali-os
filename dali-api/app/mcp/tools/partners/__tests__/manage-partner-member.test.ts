@@ -5,7 +5,13 @@ vi.mock("~/lib/roles", async (orig) => {
   const real = await orig<typeof import("~/lib/roles")>();
   return { ...real, isCore: vi.fn() };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/partners/lib/partner-org-records.server", () => ({
+  addPartnerMember: vi.fn(),
+  movePartnerMember: vi.fn(),
+  removePartnerMember: vi.fn(),
+  setPartnerMemberRole: vi.fn(),
+  updatePartnerOrg: vi.fn(),
+}));
 vi.mock("~/partners/lib/invites.server", () => ({
   createPartnerInvite: vi.fn(),
   revokePartnerInvite: vi.fn(),
@@ -39,6 +45,13 @@ vi.mock("~/mcp/registry", () => {
 
 import { prisma } from "~/lib/db.server";
 import { isCore } from "~/lib/roles";
+import {
+  addPartnerMember,
+  movePartnerMember,
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import { runManagePartnerMember, MANAGE_PARTNER_MEMBER_TOOL } from "../manage-partner-member";
 
 const mockPrisma = prisma as unknown as {
@@ -73,19 +86,13 @@ describe("manage_partner_member", () => {
       ).rejects.toMatchObject({ name: "McpNotFoundError" });
     });
 
-    it("upserts the membership and logs MemberAdded", async () => {
+    it("adds the member through the owner", async () => {
       vi.mocked(isCore).mockResolvedValue(true);
       mockPrisma.partnerContact = { findUnique: vi.fn().mockResolvedValue({ id: "c1" }) };
-      mockPrisma.partnerMembership = { upsert: vi.fn().mockResolvedValue({}), findFirst: vi.fn() };
-      mockPrisma.partnerActivity = { create: vi.fn() };
 
       const out = await runManagePartnerMember("u1", { action: "add", orgId: "org-1", contactId: "c1" });
       expect(out).toMatchObject({ ok: true });
-      expect(mockPrisma.partnerMembership.upsert).toHaveBeenCalledWith({
-        where: { contactId_orgId: { contactId: "c1", orgId: "org-1" } },
-        create: { contactId: "c1", orgId: "org-1" },
-        update: { endedAt: null },
-      });
+      expect(addPartnerMember).toHaveBeenCalledWith("org-1", "c1", { actorUserId: "u1" });
     });
   });
 
@@ -111,7 +118,6 @@ describe("manage_partner_member", () => {
         upsert: vi.fn(),
         findFirst: vi.fn().mockResolvedValue({ id: "m1" }),
       };
-      mockPrisma.partnerOrg = { update: vi.fn().mockResolvedValue({}) };
 
       const out = await runManagePartnerMember("u1", {
         action: "set_primary",
@@ -119,10 +125,52 @@ describe("manage_partner_member", () => {
         membershipId: "m1",
       });
       expect(out).toMatchObject({ ok: true });
-      expect(mockPrisma.partnerOrg.update).toHaveBeenCalledWith({
-        where: { id: "org-1" },
-        data: { primaryContactId: "m1" },
-      });
+      expect(updatePartnerOrg).toHaveBeenCalledWith("org-1", { primaryContactId: "m1" }, { actorUserId: "u1" });
+    });
+  });
+
+  describe("set_role, move and remove", () => {
+    it("sets a role through the owner and 404s when no member matches", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(setPartnerMemberRole).mockResolvedValue(true);
+      await runManagePartnerMember("u1", { action: "set_role", orgId: "org-1", membershipId: "m1", displayRole: " CTO " });
+      expect(setPartnerMemberRole).toHaveBeenCalledWith(
+        { orgId: "org-1", membershipId: "m1", role: "CTO" },
+        { actorUserId: "u1" },
+      );
+      vi.mocked(setPartnerMemberRole).mockResolvedValue(false);
+      await expect(
+        runManagePartnerMember("u1", { action: "set_role", orgId: "org-1", membershipId: "m1" }),
+      ).rejects.toMatchObject({ name: "McpNotFoundError" });
+    });
+
+    it("moves a member through the owner and maps its refusals", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(movePartnerMember).mockResolvedValue({ ok: true });
+      await runManagePartnerMember("u1", { action: "move", orgId: "org-1", membershipId: "m1", targetOrgId: "org-2" });
+      expect(movePartnerMember).toHaveBeenCalledWith(
+        { orgId: "org-1", membershipId: "m1", targetOrgId: "org-2" },
+        { actorUserId: "u1" },
+      );
+      vi.mocked(movePartnerMember).mockResolvedValue({ error: "same-org" });
+      await expect(
+        runManagePartnerMember("u1", { action: "move", orgId: "org-1", membershipId: "m1", targetOrgId: "org-1" }),
+      ).rejects.toMatchObject({ name: "McpInvalidError" });
+      vi.mocked(movePartnerMember).mockResolvedValue({ error: "target-not-found" });
+      await expect(
+        runManagePartnerMember("u1", { action: "move", orgId: "org-1", membershipId: "m1", targetOrgId: "x" }),
+      ).rejects.toMatchObject({ name: "McpNotFoundError" });
+    });
+
+    it("removes a member through the owner and 404s when none matches", async () => {
+      vi.mocked(isCore).mockResolvedValue(true);
+      vi.mocked(removePartnerMember).mockResolvedValue(true);
+      await runManagePartnerMember("u1", { action: "remove", orgId: "org-1", membershipId: "m1" });
+      expect(removePartnerMember).toHaveBeenCalledWith({ orgId: "org-1", membershipId: "m1" }, { actorUserId: "u1" });
+      vi.mocked(removePartnerMember).mockResolvedValue(false);
+      await expect(
+        runManagePartnerMember("u1", { action: "remove", orgId: "org-1", membershipId: "m1" }),
+      ).rejects.toMatchObject({ name: "McpNotFoundError" });
     });
   });
 });

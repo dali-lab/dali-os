@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLoaderData, useSearchParams, type ShouldRevalidateFunctionArgs } from "react-router";
 import { useSearchParamChoice, useSearchParamState } from "~/hooks/useSearchParamState";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
-import { ExternalLink, RotateCcw } from "lucide-react";
+import { Briefcase, ExternalLink, History, Inbox, RotateCcw } from "lucide-react";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { LoadMore } from "~/components/ui/Pager";
 import { fetchCursorPage, useLoadMore } from "~/hooks/useLoadMore";
+import { PageTabRow } from "~/components/os-page";
 import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
 import { getUserRoles } from "~/lib/roles";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
@@ -25,7 +26,6 @@ import { listMyNotifications } from "~/lib/notifications.server";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatInTimeZone, getZonedYMD, zonedDayLabel } from "~/lib/timezone";
 import { RsvpButtons } from "~/components/RsvpButtons";
-import { useOsChrome } from "~/components/os-chrome";
 import {
   CardShell,
   CtaLink,
@@ -44,6 +44,7 @@ import {
 } from "~/components/AttentionPanel";
 import type { ProjectWorkItem } from "~/lib/project-work";
 import type { Route } from "./+types/notifications";
+import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 
 export const meta: Route.MetaFunction = () => [
   { title: "My Tasks · DALI OS" },
@@ -58,6 +59,7 @@ export const handle = {
 // fetches incrementally from /api/notifications with the additive history
 // params. The open tabs render the same cards as the bell's drawer.
 type PageTab = "work" | "open" | "history";
+const PAGE_TAB_ICONS = { work: Briefcase, open: Inbox, history: History } as const;
 
 // History's status and search fetch their own pages; only the tab reloads.
 export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
@@ -112,7 +114,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     projectCursor: projectPage.nextCursor,
     projectTotal,
     history,
-    singleFeed: roles.isAlumni,
+    singleFeed: roles.hasAlumniView,
   };
 }
 
@@ -164,6 +166,7 @@ export function HistoryTab({
   const [cursor, setCursor] = useState(initial.nextCursor);
   const [counts, setCounts] = useState(initial.counts);
   const [loading, setLoading] = useState(false);
+  const filtersOn = status !== "all" || debouncedQ !== "";
   const tz = useUserTimeZone();
 
   // Debounce the search box so typing doesn't fire a request per keystroke.
@@ -285,9 +288,15 @@ export function HistoryTab({
       </div>
 
       {items.length === 0 ? (
-        <p className="text-sm text-muted-foreground py-8 text-center">
-          {loading ? "Loading…" : "No notifications match these filters."}
-        </p>
+        loading ? (
+          <p className="text-sm text-muted-foreground py-8 text-center">Loading…</p>
+        ) : filtersOn ? (
+          <EmptyState art="search" title="No notifications match" />
+        ) : (
+          <EmptyState art="bell-check" title="No notifications">
+            New notifications will show up here.
+          </EmptyState>
+        )
       ) : (
         <div className="flex flex-col gap-5">
           {groups.map((g) => (
@@ -364,7 +373,6 @@ export function HistoryTab({
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { pageTitle } = useOsChrome();
 
   const raw = searchParams.get("tab");
   const tab: PageTab =
@@ -420,7 +428,7 @@ export default function NotificationsRoute() {
   const feed = splitFeed(tasks, notifications, projectTasks);
   const counts = feedTabCounts(
     feed,
-    unloadedCounts(openMore.items, projectMore.items, {
+    unloadedCounts(openMore.items, data.notifications, projectMore.items, {
       generalTasks: data.generalTaskTotal,
       projectTasks: data.projectTotal,
     }),
@@ -439,20 +447,19 @@ export default function NotificationsRoute() {
 
   return (
     <div className="w-full flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className={pageTitle}>My Tasks ({count})</h1>
-        {!data.singleFeed && (
-          <SegmentedTabButtons
-            label="Task type"
-            items={tabs.map((t) => ({
-              label: t.label,
-              count: t.count,
-              active: tab === t.key,
-              onClick: () => switchTab(t.key),
-            }))}
-          />
-        )}
-      </div>
+      <h1 className="sr-only">My Tasks ({count})</h1>
+      {!data.singleFeed && (
+        <PageTabRow
+          label="Task type"
+          tabs={tabs.map((t) => ({
+            label: t.label,
+            count: t.count,
+            icon: PAGE_TAB_ICONS[t.key],
+            active: tab === t.key,
+            onClick: () => switchTab(t.key),
+          }))}
+        />
+      )}
 
       {data.singleFeed ? (
         <>

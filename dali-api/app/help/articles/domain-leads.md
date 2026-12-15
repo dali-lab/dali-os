@@ -4,11 +4,14 @@ summary: What a domain lead does in a hiring cycle: roster, reviews, deliberatio
 audience: [domain-lead]
 paths: [/hiring/domain-lead, /hiring/domain-lead/application/:id, /hiring/domain-lead/delibs/:id]
 keywords: [domain lead, delibs, deliberation, auto-assign, reviewers, interviewers, finalize, challenge, rubric]
+questions: ["How do I assign reviewers as a domain lead?","How do I run deliberations for my domain?","What is blind review?"]
 ---
 
 If you lead a domain, the **Domain** tab under [Hiring](/hiring) is your page for the cycle. Each hiring cycle runs on Core's schedule, and your part is to get your domain ready, staff reviews and interviews, and decide who moves on. If you lead several domains, pick one with the **Domain** picker at the top. A second picker switches between the current cycle and past ones.
 
 If you don't lead a domain yet, the page says "You don't lead a domain yet."
+
+You lead a domain for a term. Your access carries over into the next term until that domain's leads for the new term are named. After that, only the new leads can manage the domain. The roster, reviews, deliberations and decisions you manage are your own domain's, and Lab members cycles are run by admins.
 
 ## What you see
 

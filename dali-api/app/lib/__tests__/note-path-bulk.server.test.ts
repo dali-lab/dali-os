@@ -13,6 +13,7 @@ vi.mock("~/lib/pageAccess.server", () => ({
   getPageAccess: vi.fn(),
   getPageAccessBulk: vi.fn(),
   governingScopeMap: vi.fn(() => new Map()),
+  layerRowsById: vi.fn(() => new Map()),
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -46,7 +47,7 @@ const TREE: Record<string, ReturnType<typeof page>> = Object.fromEntries(
     page("core-root", "Core", null, { ...group, folderType: "Root", processType: "Core", processId: "core" }),
     page("core-child", "Agreements", "core-root", group),
     page("core-grandchild", "2026", "core-child", group),
-    page("hiring-root", "Hiring", null, { ...group, folderType: "Root", processType: "HiringCycle", processId: "hiring" }),
+    page("hiring-root", "Hiring", "core-root", { processType: "HiringCycle", processId: "hiring" }),
     page("mentor-root", "Mentorship", null, {
       scopeKind: "Group",
       scopeGroupId: "mentors-grp",
@@ -145,7 +146,7 @@ describe("notebookLocationPartsBulk", () => {
     ["an untitled folder", "untitled", ["General", "Untitled folder"]],
     ["a nested core folder", "core-deep", ["Core", "Agreements", "2026"]],
     ["the core receiver", "core-direct", ["Core"]],
-    ["hiring", "hiring", ["Hiring"]],
+    ["the Hiring folder inside Core", "hiring", ["Core", "Hiring"]],
     ["a not-yet-reparented core folder", "reparented", ["Core", "Old Core"]],
     ["a project", "proj-top", ["Projects", "Cortex"]],
     ["a project folder", "proj-nested", ["Projects", "Cortex", "Team meeting notes", "2026"]],

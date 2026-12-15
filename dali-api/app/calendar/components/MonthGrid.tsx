@@ -75,12 +75,12 @@ export function MonthGrid({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7">
         {WEEKDAY_LABELS.map((w) => (
-          <div key={w} className="border-b border-border px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div key={w} className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
             {w}
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7">
+      <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 overflow-hidden rounded-xl border border-border">
         {days.map((day, idx) => {
           const inMonth =
             day.dateUtc.getUTCFullYear() === anchorMonth.year &&
@@ -109,8 +109,9 @@ export function MonthGrid({
                 onSelectDay(day.dateUtc);
               }}
               className={cn(
-                "flex min-h-0 flex-col gap-0.5 border-b border-r border-border p-1 text-left align-top transition-colors hover:bg-muted",
-                idx % 7 === 0 && "border-l",
+                "flex min-h-0 flex-col gap-0.5 border-border p-1 text-left align-top transition-colors hover:bg-muted",
+                (idx + 1) % 7 !== 0 && "border-r",
+                idx < days.length - 7 && "border-b",
                 !inMonth && "bg-muted/40 text-muted-foreground",
               )}
             >

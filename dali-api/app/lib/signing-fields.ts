@@ -136,6 +136,38 @@ function cellInlines(cell: TableCellLike): InlineLike[] {
   return Array.isArray(cell.content) ? cell.content : [];
 }
 
+// Visits every inline node of a block JSON body (table cells included) or every
+// node of a legacy ProseMirror body, passing its type and its props or attrs.
+function forEachSigningNode(
+  body: unknown,
+  visit: (type: string, bag: Record<string, unknown> | null | undefined) => void,
+): void {
+  if (Array.isArray(body)) {
+    const visitInline = (inline: InlineLike) => {
+      visit(inline.type ?? "", inline.props);
+      if (Array.isArray(inline.content)) inline.content.forEach(visitInline);
+    };
+    const visitBlock = (block: BlockLike) => {
+      if (Array.isArray(block.content)) {
+        block.content.forEach(visitInline);
+      } else if (isTableContent(block.content)) {
+        for (const row of block.content.rows ?? []) {
+          for (const cell of row.cells ?? []) cellInlines(cell).forEach(visitInline);
+        }
+      }
+      (block.children ?? []).forEach(visitBlock);
+    };
+    (body as BlockLike[]).forEach(visitBlock);
+    return;
+  }
+  if (!body || typeof body !== "object") return;
+  const walk = (node: PMNodeLike) => {
+    visit(node.type ?? "", node.attrs);
+    if (Array.isArray(node.content)) node.content.forEach(walk);
+  };
+  walk(body as PMNodeLike);
+}
+
 // ---------------------------------------------------------------------------
 // Bake
 
@@ -265,8 +297,8 @@ export interface SigningFieldRef {
  */
 export function collectSigningFields(body: unknown): SigningFieldRef[] {
   const out: SigningFieldRef[] = [];
-
-  const pushField = (type: SigningFieldType, bag: Record<string, unknown> | null | undefined) => {
+  forEachSigningNode(body, (type, bag) => {
+    if (!isSigningFieldType(type)) return;
     const fieldId = bag?.fieldId;
     if (typeof fieldId !== "string") return;
     out.push({
@@ -275,34 +307,7 @@ export function collectSigningFields(body: unknown): SigningFieldRef[] {
       role: typeof bag?.role === "string" ? bag.role : "",
       required: bag?.required !== false,
     });
-  };
-
-  if (Array.isArray(body)) {
-    const visitInline = (inline: InlineLike) => {
-      const type = inline.type ?? "";
-      if (isSigningFieldType(type)) pushField(type, inline.props);
-      if (Array.isArray(inline.content)) inline.content.forEach(visitInline);
-    };
-    const visitBlock = (block: BlockLike) => {
-      if (Array.isArray(block.content)) {
-        block.content.forEach(visitInline);
-      } else if (isTableContent(block.content)) {
-        for (const row of block.content.rows ?? []) {
-          for (const cell of row.cells ?? []) cellInlines(cell).forEach(visitInline);
-        }
-      }
-      (block.children ?? []).forEach(visitBlock);
-    };
-    (body as BlockLike[]).forEach(visitBlock);
-    return out;
-  }
-
-  const walk = (node: PMNodeLike) => {
-    const type = node.type ?? "";
-    if (isSigningFieldType(type)) pushField(type, node.attrs);
-    if (Array.isArray(node.content)) node.content.forEach(walk);
-  };
-  if (body && typeof body === "object") walk(body as PMNodeLike);
+  });
   return out;
 }
 
@@ -323,38 +328,13 @@ export interface AdminSignatory {
  */
 export function collectAdminSignatories(body: unknown): AdminSignatory[] {
   const byUser = new Map<string, string>();
-
-  const push = (bag: Record<string, unknown> | null | undefined) => {
+  forEachSigningNode(body, (type, bag) => {
+    if (type !== "adminSignatureField") return;
     const userId = bag?.signerUserId;
     if (typeof userId !== "string" || userId === "") return;
     const name = typeof bag?.value === "string" ? bag.value : "";
     if (!byUser.has(userId)) byUser.set(userId, name);
-  };
-
-  if (Array.isArray(body)) {
-    const visitInline = (inline: InlineLike) => {
-      if (inline.type === "adminSignatureField") push(inline.props);
-      if (Array.isArray(inline.content)) inline.content.forEach(visitInline);
-    };
-    const visitBlock = (block: BlockLike) => {
-      if (Array.isArray(block.content)) {
-        block.content.forEach(visitInline);
-      } else if (isTableContent(block.content)) {
-        for (const row of block.content.rows ?? []) {
-          for (const cell of row.cells ?? []) cellInlines(cell).forEach(visitInline);
-        }
-      }
-      (block.children ?? []).forEach(visitBlock);
-    };
-    (body as BlockLike[]).forEach(visitBlock);
-  } else if (body && typeof body === "object") {
-    const walk = (node: PMNodeLike) => {
-      if (node.type === "adminSignatureField") push(node.attrs);
-      if (Array.isArray(node.content)) node.content.forEach(walk);
-    };
-    walk(body as PMNodeLike);
-  }
-
+  });
   return [...byUser].map(([userId, name]) => ({ userId, name }));
 }
 

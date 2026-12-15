@@ -2,9 +2,9 @@
 title: Banners
 summary: Show a message, image or video over DALI OS to a chosen audience, and keep it up until people fill a form.
 audience: [core, admin]
-flag: banners
 paths: [/core/communications/banners, /core/communications/banners/:bannerId]
 keywords: [banner, popup, announcement, overlay, form, reminder]
+questions: ["How do I show a banner to a certain group?","How do I keep a banner up until people fill a form?","Can I schedule a banner for later?"]
 ---
 
 A banner is a card that opens over DALI OS for the people you pick. Use it for things that should be seen, like an event poster or a form everyone needs to fill. Core manages banners in **Core**, **Communications**, **Banners**.

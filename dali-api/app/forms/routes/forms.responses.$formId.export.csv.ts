@@ -1,7 +1,7 @@
 import type { Route } from "./+types/forms.responses.$formId.export.csv";
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { csvResponse, rowsToCsv } from "~/lib/csv";
@@ -15,8 +15,6 @@ import {
   versionResponsesWhere,
 } from "~/forms/lib/version-responses.server";
 import { arrangeResultColumns, parseResultColumns } from "~/forms/lib/response-columns";
-import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import type { Question } from "~/types";
 
 // Resource route — no default export, no layout wrapping. Returning a Response
@@ -31,7 +29,7 @@ import type { Question } from "~/types";
 export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   if (!(await canBuildForm(auth.user.sub, params.formId, request))) return redirect("/");
 
@@ -40,12 +38,6 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     select: { id: true, name: true, responseColumns: true },
   });
   if (!form) return redirect("/forms");
-  const savedColumns = await isFeatureEnabled(
-    "form-response-views",
-    auth.user.sub,
-    await getUserRoles(auth.user.sub, request),
-    request,
-  );
 
   const query = new URL(request.url).searchParams;
   const version = Number(query.get("version"));
@@ -99,7 +91,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const arranged = arrangeResultColumns(
     grid.columns,
-    savedColumns ? parseResultColumns(form.responseColumns) : [],
+    parseResultColumns(form.responseColumns),
   );
   const member = await memberColumnValues(arranged.members, submissions.map((s) => s.userId));
 

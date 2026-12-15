@@ -1,12 +1,14 @@
 import type { Route } from "./+types/api.scheduled-meetings.$id.proposal";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden, isNonMember } from "~/lib/auth";
+import { requireAuth, forbidden, isLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { isCore } from "~/lib/roles";
+import { resolveGroupMembers } from "~/lib/groups.server";
 import { updateScheduledMeeting, type ScheduledMeetingScope } from "~/calendar/lib/scheduled-meeting.server";
 import { notify } from "~/lib/notify.server";
+import { acceptTimeProposal, declineTimeProposal } from "~/calendar/lib/meeting-proposals.server";
 
 const Schema = z.object({
   action: z.enum(["accept", "decline"]),
@@ -19,7 +21,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (await isNonMember(auth, request)) return forbidden(request);
+  if (!(await isLabMemberSession(auth, request))) return forbidden(request);
 
   if (request.method !== "POST") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
@@ -59,6 +61,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       scopeId: true,
       participantUserIds: true,
       organizerId: true,
+      recurrenceRule: true,
     },
   });
 
@@ -72,17 +75,16 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (body.action === "decline") {
-    await prisma.meetingTimeProposal.update({
-      where: { id: proposal.id },
-      data: { status: "Declined" },
-    });
+    await declineTimeProposal(proposal.id, meetingId, actorId);
     return withCors(request, Response.json({ ok: true }));
   }
 
   // accept: rebuild scope then reschedule
   let scope: ScheduledMeetingScope;
   if (meeting.scopeType === "Group" && meeting.scopeId) {
-    scope = { type: "Group", groupId: meeting.scopeId };
+    const members = new Set(await resolveGroupMembers(meeting.scopeId));
+    const extraUserIds = meeting.participantUserIds.filter((id) => !members.has(id));
+    scope = { type: "Group", groupId: meeting.scopeId, ...(extraUserIds.length > 0 ? { extraUserIds } : {}) };
   } else if (meeting.scopeType === "UserList") {
     scope = { type: "UserList", participantUserIds: meeting.participantUserIds };
   } else {
@@ -94,6 +96,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     durationMinutes: meeting.durationMinutes,
     scope,
     startTime: proposal.proposedStart.toISOString(),
+    recurrenceRule: meeting.recurrenceRule,
     editScope: "all",
   });
 
@@ -101,20 +104,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: result.error }, { status: result.status }));
   }
 
-  await Promise.all([
-    prisma.meetingTimeProposal.update({
-      where: { id: proposal.id },
-      data: { status: "Accepted" },
-    }),
-    prisma.meetingTimeProposal.updateMany({
-      where: {
-        scheduledMeetingId: meetingId,
-        status: "Pending",
-        id: { not: proposal.id },
-      },
-      data: { status: "Declined" },
-    }),
-  ]);
+  await acceptTimeProposal(proposal.id, meetingId, actorId);
 
   try {
     await notify({

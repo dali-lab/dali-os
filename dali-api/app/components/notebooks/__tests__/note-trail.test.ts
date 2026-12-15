@@ -74,8 +74,8 @@ describe("tabWeekLabels", () => {
     expect(tabWeekLabels([at("2026-09-21T01:00:00Z")], terms, ET)).toEqual(["Week 1"]);
   });
 
-  it("includes the term's last day", () => {
-    expect(tabWeekLabels([at("2026-11-24T22:00:00Z")], terms, ET)).toEqual(["Week 11"]);
+  it("folds the term's short final stub into the last week", () => {
+    expect(tabWeekLabels([at("2026-11-24T22:00:00Z")], terms, ET)).toEqual(["Week 10"]);
   });
 
   it("calls a meeting between terms Break", () => {

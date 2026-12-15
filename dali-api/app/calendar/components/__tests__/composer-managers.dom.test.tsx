@@ -11,7 +11,7 @@ import type { LoaderData } from "~/calendar/lib/types";
 
 vi.mock("~/calendar/components/scheduling", () => ({ ParticipantPicker: () => null }));
 
-const { CalendarManagerModal } = await import("~/calendar/components/CalendarManagerModal");
+const { AccountSection } = await import("~/calendar/components/CalendarsPanel");
 const { ClassesManagerBody } = await import("~/calendar/components/ClassesManager");
 
 let container: HTMLDivElement;
@@ -58,25 +58,32 @@ afterEach(() => {
   container.remove();
 });
 
-describe("CalendarManagerModal", () => {
-  const data = {
-    calendarLinks: [
-      {
-        id: "l1",
-        provider: "Google",
-        externalEmail: "a@x.edu",
-        displayName: null,
-        subCalendars: [
-          { id: "c1", summary: "Work", primary: false, color: null, enabled: true, writable: true },
-          { id: "c2", summary: "Home", primary: false, color: null, enabled: true, writable: true },
-        ],
-      },
-    ],
-  } as unknown as LoaderData;
+const accountLink = {
+  id: "l1",
+  provider: "Google",
+  externalEmail: "a@x.edu",
+  displayName: null,
+  subCalendars: [
+    { id: "c1", summary: "Work", primary: false, color: null, enabled: true, writable: true },
+    { id: "c2", summary: "Home", primary: false, color: null, enabled: true, writable: true },
+  ],
+} as unknown as Parameters<typeof AccountSection>[0]["link"];
 
+const accountSection = () =>
+  createElement(AccountSection, {
+    link: accountLink,
+    calendars: [],
+    hiddenCals: new Set<string>(),
+    toggleHiddenCal: () => {},
+    showAvailabilityToggle: false,
+    defaultEventDest: null,
+    setMain: () => {},
+  });
+
+describe("calendar rows in the settings panel", () => {
   it("shows a rename failure on that calendar, not in the new calendar form", async () => {
     await mount(
-      () => createElement(CalendarManagerModal, { data, onClose: () => {} }),
+      accountSection,
       async () => ({ error: "Google refused the rename" }),
     );
     await act(async () => byLabel("Rename Work").click());
@@ -93,22 +100,27 @@ describe("CalendarManagerModal", () => {
   });
 });
 
-describe("ManagedCalendarRow while a write is in flight", () => {
-  const data = {
-    calendarLinks: [
-      {
-        id: "l1",
-        provider: "Google",
-        externalEmail: "a@x.edu",
-        displayName: null,
-        subCalendars: [
-          { id: "c1", summary: "Work", primary: false, color: null, enabled: true, writable: true },
-          { id: "c2", summary: "Home", primary: false, color: null, enabled: true, writable: true },
-        ],
-      },
-    ],
-  } as unknown as LoaderData;
-  const modal = () => createElement(CalendarManagerModal, { data, onClose: () => {} });
+describe("calendar colour swatch", () => {
+  it("opens the palette and submits the picked colour", async () => {
+    const seen: Record<string, FormDataEntryValue>[] = [];
+    await mount(accountSection, async ({ request }) => {
+      seen.push(Object.fromEntries(await request.formData()));
+      return null;
+    });
+    await act(async () => byLabel("Change the color of Work").click());
+    const swatch = document.body.querySelector<HTMLButtonElement>("button[aria-label='#d50000']");
+    expect(swatch).not.toBeNull();
+    await act(async () => swatch!.click());
+    await sleep(20);
+    expect(seen).toContainEqual(
+      expect.objectContaining({ intent: "cal-recolor", linkId: "l1", calendarId: "c1", color: "#d50000" }),
+    );
+    expect(document.body.querySelector("button[aria-label='#d50000']")).toBeNull();
+  });
+});
+
+describe("calendar rows while a write is in flight", () => {
+  const modal = accountSection;
 
   it("shows the new name and closes the field the moment rename is saved", async () => {
     await mount(modal, gated());

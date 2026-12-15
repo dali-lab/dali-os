@@ -77,6 +77,7 @@ export async function action({ request }: Route.ActionArgs) {
     targetTermIds: body.targetTermIds,
     domainIds: body.domainIds,
     actorUserId: auth.user.sub,
+    request,
   });
   if ("error" in result) {
     return withCors(request, Response.json({ error: result.error }, { status: 400 }));

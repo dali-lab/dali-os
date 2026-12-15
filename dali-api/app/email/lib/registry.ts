@@ -67,7 +67,7 @@ const INTERVIEW_SAMPLE = {
   firstName: "Alex",
   domain: "Engineering",
   time: "Tuesday, April 8 at 2:00 PM ET",
-  location: "Pod Appa, DALI Lab",
+  location: "Online",
   meetingUrl: "https://meet.google.com/abc-defg-hij",
 };
 
@@ -173,8 +173,8 @@ export const EMAIL_TEMPLATES = {
       body: [
         "Hi {{firstName}},",
         "Thank you for your patience while you were on the {{domain}} waitlist. We weren't able to offer you a spot this time, and the waitlist is now closed.",
-        'We would love to hear from you again. When the next hiring cycle opens, start an application and choose "Use waitlisted application". Your previous application carries over, and you only fill out a short continued interest form.',
-        "Best,\nDALI Hiring",
+        'We\'d love to hear from you again. When the next hiring cycle opens, start an application and choose "Use waitlisted application". Your answers carry over, and you only fill out a short continued interest form.',
+        "Best,\nDALI Hiring Team",
       ].join("\n\n"),
     },
   },
@@ -240,13 +240,13 @@ export const EMAIL_TEMPLATES = {
     // same reasoning as waitlist:ContinuedInterest above.
     whenMissing: "default",
     defaults: {
-      subject: "{{domain}} is now open",
+      subject: "{{domain}} is now open for applications",
       body: [
         "Hi {{firstName}},",
-        "{{domain}} just opened in the cycle you applied to. It closes {{closeDate}}.",
-        "If you already submitted, your general application stays as it is; you can add {{domain}} and submit again before it closes.",
-        "Apply here: {{applyUrl}}",
-        "Best,\nDALI Hiring",
+        "{{domain}} just opened in the DALI hiring cycle you applied to. It closes {{closeDate}}.",
+        "If you already submitted, your application stays as it is. You can add {{domain}} and submit again before it closes.",
+        '<a href="{{applyUrl}}">Open your application</a>',
+        "Best,\nDALI Hiring Team",
       ].join("\n\n"),
     },
   },
@@ -415,6 +415,51 @@ export const EMAIL_TEMPLATES = {
     whenMissing: "skip",
   },
 
+  // ── Alumni ───────────────────────────────────────────────────────────────
+  "alumni.invite": {
+    area: "Alumni",
+    label: "Alumni invite",
+    description:
+      "The launch email that gives each alumnus a personal one-time sign-in link. Sent by the invite script; {{inviteLink}} must stay in the body.",
+    purpose: "General",
+    variables: ["firstName", "inviteLink"],
+    requiredVariables: ["inviteLink"],
+    sample: { firstName: "Alex", inviteLink: "https://os.dali.dartmouth.edu/alumni/invite/example" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "DALI OS is open to alumni",
+      body: [
+        "Hi {{firstName}},",
+        "DALI OS is now open to alumni. The link below signs you in to your account and works once.",
+        '<a href="{{inviteLink}}">Sign in to DALI OS</a>',
+        "The link works once and expires in 60 days. If it has expired, open it and ask for a new one.",
+      ].join("\n\n"),
+    },
+  },
+
+  "alumni.outreach": {
+    area: "Alumni",
+    label: "Alumni outreach",
+    description:
+      "The starting text for an email Core sends to an alum from the Outreach tab. Core can edit the subject and body before sending.",
+    purpose: "General",
+    variables: ["firstName", "initiative", "role", "senderName"],
+    requiredVariables: [],
+    sample: { firstName: "Ada", initiative: "Winter meetup", role: "Panelist", senderName: "Grace" },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{initiative}}: {{role}}",
+      body: [
+        "Hi {{firstName}},",
+        "DALI is putting together {{initiative}} and is looking for a {{role}}. Would you be open to helping?",
+        "Reply to this email if you're interested or have any questions, and I can share more details.",
+        "{{senderName}}",
+      ].join("\n\n"),
+    },
+  },
+
   // ── Forms: receipts ──────────────────────────────────────────────────────
   // Two keys because the copy differs in kind, not wording: the public one has
   // no {{answers}} on purpose (anyone can type any address into a public form),
@@ -435,7 +480,7 @@ export const EMAIL_TEMPLATES = {
     whenMissing: "default",
     defaults: {
       subject: "Your response to {{formName}}",
-      body: "Hi {{firstName}},\n\nHere is a copy of your response to {{formName}}, submitted {{submittedAt}}.\n\n{{answers}}",
+      body: "Hi {{firstName}},\n\nHere's a copy of your response to {{formName}}, submitted {{submittedAt}}.\n\n{{answers}}",
     },
   },
   "forms.receipt-public": {
@@ -454,6 +499,118 @@ export const EMAIL_TEMPLATES = {
     defaults: {
       subject: "We got your response to {{formName}}",
       body: "Thanks for filling out {{formName}}. We received your response on {{submittedAt}}.",
+    },
+  },
+  "booking.guest.confirmed": {
+    area: "Calendar",
+    label: "Booking confirmed (guest)",
+    description:
+      "Sent to the person who booked a time through a booking link. It restates the time and carries their private link to reschedule or cancel. It never includes their note.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "location", "meetingUrl", "manageUrl", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      location: "Google Meet",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "You're booked with {{hostName}}",
+      body: [
+        "Hi {{guestName}},",
+        "Your time with {{hostName}} is set. A calendar invite with the details is on its way.",
+        "When: {{bookingTime}}\nWhat: {{linkTitle}}\nWhere: {{location}}",
+        '<a href="{{meetingUrl}}">Join Google Meet</a> <a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
+        "{{hostName}}",
+      ].join("\n\n"),
+    },
+  },
+  "booking.guest.rescheduled": {
+    area: "Calendar",
+    label: "Booking rescheduled (guest)",
+    description: "Sent to the person who booked when their booking moves to a new time.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "previousTime", "location", "meetingUrl", "manageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Wednesday, April 9 at 3:00 PM ET",
+      previousTime: "Tuesday, April 8 at 2:00 PM ET",
+      location: "Google Meet",
+      meetingUrl: "https://meet.google.com/abc-defg-hij",
+      manageUrl: "https://os.dali.dartmouth.edu/book/manage/example",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your time with {{hostName}} has moved",
+      body: [
+        "Hi {{guestName}},",
+        "Your booking with {{hostName}} moved to a new time. Your calendar invite is updated.",
+        "When: {{bookingTime}}\nWas: {{previousTime}}\nWhat: {{linkTitle}}\nWhere: {{location}}",
+        '<a href="{{meetingUrl}}">Join Google Meet</a> <a href="{{manageUrl}}">Reschedule or cancel</a>\nNo sign-in needed',
+        "{{hostName}}",
+      ].join("\n\n"),
+    },
+  },
+  "booking.guest.cancelled": {
+    area: "Calendar",
+    label: "Booking cancelled by the guest",
+    description: "Sent to the person who cancelled their own booking, to confirm it.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "Your booking with {{hostName}} is cancelled",
+      body: [
+        "Hi {{guestName}},",
+        "You cancelled your time with {{hostName}}.",
+        "When: {{bookingTime}}\nWhat: {{linkTitle}}",
+        '<a href="{{bookingPageUrl}}">Book another time</a>',
+        "{{hostName}}",
+      ].join("\n\n"),
+    },
+  },
+  "booking.guest.cancelled-by-host": {
+    area: "Calendar",
+    label: "Booking cancelled by the host",
+    description: "Sent to the person who booked when the host cancels, or deletes the link and cancels its bookings.",
+    purpose: "General",
+    variables: ["guestName", "hostName", "linkTitle", "bookingTime", "hostNote", "bookingPageUrl"],
+    sample: {
+      guestName: "Grace Hopper",
+      hostName: "Ada Lovelace",
+      linkTitle: "General meeting",
+      bookingTime: "Tuesday, April 8 at 2:00 PM ET",
+      hostNote: "Something came up. Sorry about that.",
+      bookingPageUrl: "https://os.dali.dartmouth.edu/book/ada/general",
+    },
+    footer: "transactional",
+    whenMissing: "default",
+    defaults: {
+      subject: "{{hostName}} cancelled your booking",
+      body: [
+        "Hi {{guestName}},",
+        "{{hostName}} cancelled your time together.",
+        "When: {{bookingTime}}\nWhat: {{linkTitle}}",
+        "{{hostNote}}",
+        '<a href="{{bookingPageUrl}}">Book another time</a>',
+      ].join("\n\n"),
     },
   },
 } as const satisfies Record<string, EmailTemplateDef>;
@@ -551,4 +708,16 @@ export function educationKey(slot: string): EmailTemplateKey {
   const key = `education:${slot}`;
   if (!isEmailTemplateKey(key)) throw new Error(`unknown education email slot: ${slot}`);
   return key;
+}
+
+export function sampleWith(key: EmailTemplateKey, overrides: unknown): Record<string, string> {
+  const def = emailTemplateDef(key);
+  const out = { ...def.sample };
+  if (!overrides || typeof overrides !== "object") return out;
+  for (const [name, value] of Object.entries(overrides)) {
+    if ((def.variables as readonly string[]).includes(name) && typeof value === "string" && value.length <= 200) {
+      out[name] = value;
+    }
+  }
+  return out;
 }

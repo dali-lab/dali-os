@@ -6,6 +6,7 @@ const server = vi.hoisted(() => ({
   resolveJourneyViewer: vi.fn(),
   editDraft: vi.fn(),
   createJourney: vi.fn(),
+  duplicateJourney: vi.fn(),
   publishJourney: vi.fn(),
   discardDraft: vi.fn(),
   deleteJourney: vi.fn(),
@@ -22,6 +23,12 @@ const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn() },
 }));
 
+const copyImagesIntoDali = vi.hoisted(() =>
+  vi.fn(async (urls: string[]) =>
+    urls.map((u) => (u.startsWith("https://") ? { url: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${u.length}` } : { fail: "nope" })),
+  ),
+);
+vi.mock("~/lib/markdown-images.server", () => ({ copyImagesIntoDali }));
 vi.mock("~/journeys/lib/journeys.server", () => server);
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 vi.mock("~/collab/blocknote-server", () => ({
@@ -32,14 +39,15 @@ vi.mock("~/collab/blocknote-server", () => ({
 import { JOURNEYS_TOOLS } from "../index";
 import { mod } from "~/journeys/lib/__tests__/fixtures";
 
-const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request: new Request("http://x") } as never;
+const request = new Request("http://x");
+const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request } as never;
 const tool = (name: string) => JOURNEYS_TOOLS.find((t) => t.def.name === name)!;
 const call = (name: string, args: Record<string, unknown>) => tool(name).run(ctx, args);
 
 beforeEach(() => {
   vi.clearAllMocks();
   state.draft = { title: "J", description: "", modules: [mod("a"), mod("b", ["a"])] };
-  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, leadDomainIds: [] });
+  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: false, leadDomainIds: [] });
   server.editDraft.mockImplementation(async (_v, id, edit) => {
     state.draft = JSON.parse(JSON.stringify(await edit(state.draft)));
     return { ok: true, draft: { id, ...state.draft }, version: "v2" };
@@ -61,6 +69,17 @@ describe("registration", () => {
   it("refuses callers without journeys turned on", async () => {
     server.resolveJourneyViewer.mockResolvedValue(null);
     await expect(call("list_journeys", {})).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("list_journeys", () => {
+  it("says where the caller can create journeys", async () => {
+    server.listViewerJourneys.mockResolvedValue([]);
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "none" });
+    server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: true, leadDomainIds: [] });
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "any domain" });
+    server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: false, leadDomainIds: ["d1"] });
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "the domains you lead" });
   });
 });
 
@@ -99,7 +118,7 @@ describe("manage_journey", () => {
     server.findDomain.mockResolvedValue({ id: "dom" });
     server.createJourney.mockResolvedValue({ ok: true, id: "new" });
     const out = (await call("manage_journey", { action: "create", domain: "fullstack", title: "Git basics" })) as Record<string, unknown>;
-    expect(server.createJourney).toHaveBeenCalledWith(expect.anything(), "dom");
+    expect(server.createJourney).toHaveBeenCalledWith(expect.anything(), "dom", request);
     expect(state.draft.title).toBe("Git basics");
     expect(out).toMatchObject({ ok: true, journeyId: "new", editUrl: "/journeys/fullstack/new/edit" });
   });
@@ -120,7 +139,28 @@ describe("manage_journey", () => {
     server.loadJourneyById.mockResolvedValue({ id: "j", draft: state.draft, version: "v1" });
     server.publishJourney.mockResolvedValue({ ok: true, version: "v2" });
     await call("manage_journey", { action: "publish", journeyId: "j" });
-    expect(server.publishJourney).toHaveBeenCalledWith(expect.anything(), "j", state.draft, "v1");
+    expect(server.publishJourney).toHaveBeenCalledWith(expect.anything(), "j", state.draft, "v1", request);
+  });
+
+  it("duplicates a journey and links the copy", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: true, id: "copy" });
+    const out = (await call("manage_journey", { action: "duplicate", journeyId: "src" })) as Record<string, unknown>;
+    expect(server.duplicateJourney).toHaveBeenCalledWith(expect.anything(), "src", request);
+    expect(server.editDraft).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: true, journeyId: "copy", copiedFromId: "src", editUrl: "/journeys/fullstack/copy/edit" });
+  });
+
+  it("renames the copy when given a title", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: true, id: "copy" });
+    await call("manage_journey", { action: "duplicate", journeyId: "src", title: "Miniseries 26W" });
+    expect(server.editDraft).toHaveBeenCalledWith(expect.anything(), "copy", expect.any(Function));
+    expect(state.draft.title).toBe("Miniseries 26W");
+  });
+
+  it("passes duplicate refusals through", async () => {
+    server.duplicateJourney.mockResolvedValue({ ok: false, status: 403, error: "No" });
+    await expect(call("manage_journey", { action: "duplicate", journeyId: "src" })).rejects.toMatchObject({ status: 403 });
+    await expect(call("manage_journey", { action: "duplicate" })).rejects.toMatchObject({ status: 400 });
   });
 
   it("requires per-action fields", async () => {
@@ -130,7 +170,7 @@ describe("manage_journey", () => {
 
 describe("manage_journey_module", () => {
   it("adds a module after another and returns its id", async () => {
-    const out = (await call("manage_journey_module", { action: "add", journeyId: "j", afterModuleId: "b", title: "C" })) as { moduleId: string };
+    const out = (await call("manage_journey_module", { action: "create", journeyId: "j", afterModuleId: "b", title: "C" })) as { moduleId: string };
     const added = state.draft.modules.find((m) => m.id === out.moduleId)!;
     expect(added).toMatchObject({ title: "C", dependsOn: ["b"] });
   });
@@ -159,7 +199,7 @@ describe("manage_journey_module", () => {
 
 describe("manage_journey_page", () => {
   it("adds, rewrites and moves pages with Markdown bodies", async () => {
-    const out = (await call("manage_journey_page", { action: "add", journeyId: "j", moduleId: "a", title: "Intro", markdown: "Hello", index: 0 })) as { pageId: string };
+    const out = (await call("manage_journey_page", { action: "create", journeyId: "j", moduleId: "a", title: "Intro", markdown: "Hello", index: 0 })) as { pageId: string };
     const pages = () => state.draft.modules[0].pages;
     expect(pages()[0]).toMatchObject({ id: out.pageId, title: "Intro" });
     expect(JSON.stringify(pages()[0].content)).toContain("Hello");
@@ -184,6 +224,27 @@ describe("manage_journey_slides", () => {
     const id = state.draft.modules[0].slides![0].id;
     await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: id, slide: { imageAlt: "Better" } });
     expect(state.draft.modules[0].slides![0]).toMatchObject({ id, title: "T", image: { src: "/a.jpg", alt: "Better" } });
+  });
+
+  it("copies an image link into DALI storage and keeps the link when the copy fails", async () => {
+    const google = "https://docs.google.com/presentation/d/abc/export/png?pageid=g1";
+    await call("manage_journey_slides", {
+      action: "set",
+      journeyId: "j",
+      moduleId: "a",
+      slides: [
+        { layout: "image", title: "", imageUrl: google, imageAlt: "Intro" },
+        { layout: "image", title: "", imageUrl: "/local.png", imageAlt: "Local" },
+      ],
+    });
+    expect(copyImagesIntoDali).toHaveBeenCalledWith([google], { uploadPrefix: "uploads/doc-images/slides/" });
+    const [first, second] = state.draft.modules[0].slides!;
+    expect(first!.image).toEqual({ src: `/api/upload/raw?key=uploads%2Fdoc-images%2Fslides%2Fcopy-${google.length}`, alt: "Intro" });
+    expect(second!.image).toEqual({ src: "/local.png", alt: "Local" });
+
+    copyImagesIntoDali.mockClear();
+    await call("manage_journey_slides", { action: "update", journeyId: "j", moduleId: "a", slideId: first!.id, slide: { imageAlt: "Better" } });
+    expect(copyImagesIntoDali).not.toHaveBeenCalled();
   });
 });
 
@@ -252,6 +313,25 @@ describe("set_journey_activity", () => {
   });
 });
 
+describe("journey create action", () => {
+  it("uses create, not add, for modules, pages and slides", () => {
+    for (const name of ["manage_journey_module", "manage_journey_page", "manage_journey_slides"]) {
+      const actions = (tool(name).def.inputSchema.properties as Record<string, { enum?: string[] }>).action.enum;
+      expect(actions).toContain("create");
+      expect(actions).not.toContain("add");
+    }
+  });
+
+  it("keeps the activity rules in the field descriptions, not the tool description", () => {
+    const def = tool("set_journey_activity").def;
+    const props = def.inputSchema.properties as Record<string, { description?: string }>;
+    expect(def.description.length).toBeLessThan(500);
+    expect(props.codeLab.description).toContain("index.html");
+    expect(props.studioLab.description).toContain("item-count");
+    expect(props.quiz.description).toContain("passingScore");
+  });
+});
+
 describe("list_journey_access", () => {
   it("lists people without changing access", async () => {
     server.loadAccessEntries.mockResolvedValue([{ id: "j", title: "J", role: "editor", people: [{ id: "u2", name: "Ana", email: "ana@x", role: "owner" }] }]);
@@ -280,7 +360,7 @@ describe("manage_journey_access", () => {
     server.loadAccessEntries.mockResolvedValue([{ id: "j", title: "J", role: "owner", people: [{ id: "u2", name: "Ana", email: "ana@x", role: "editor" }] }]);
     const out = await call("manage_journey_access", { action: "add", journeyId: "j", email: "Ana@X", role: "editor" });
     expect(db.user.findFirst.mock.calls[0][0].where.OR[0]).toEqual({ daliEmail: "ana@x" });
-    expect(server.addCollaborator).toHaveBeenCalledWith(expect.anything(), "j", "u2", "editor");
+    expect(server.addCollaborator).toHaveBeenCalledWith(expect.anything(), "j", "u2", "editor", request);
     expect(out).toMatchObject({ people: [{ userId: "u2", role: "editor" }] });
   });
 

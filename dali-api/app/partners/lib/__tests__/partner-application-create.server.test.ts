@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("~/partners/lib/partner-contact-records.server", () => ({ upsertPartnerContactByEmail: vi.fn() }));
 
 vi.mock("~/partners/lib/partner-activity.server", () => ({
   logPartnerActivity: vi.fn().mockResolvedValue(undefined),
@@ -11,15 +17,18 @@ vi.mock("~/partners/lib/partner-notify.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
+import { upsertPartnerContactByEmail } from "~/partners/lib/partner-contact-records.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
-import { createPartnerApplication } from "../partner-application-create.server";
+import { createPartnerApplication, insertPartnerApplication } from "../partner-application-create.server";
 
 const db = prisma as unknown as Record<string, any>;
 
 beforeEach(() => {
   vi.clearAllMocks();
-  db.partnerContact.upsert.mockResolvedValue({ id: "contact-1" });
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
+  vi.mocked(upsertPartnerContactByEmail).mockResolvedValue({ id: "contact-1" });
   db.partnerApplication.aggregate.mockResolvedValue({ _min: { position: null } });
   db.partnerApplication.create.mockResolvedValue({ id: "app-1" });
 });
@@ -60,11 +69,13 @@ describe("createPartnerApplication", () => {
 
     expect(result).toEqual({ id: "app-1" });
 
-    expect(db.partnerContact.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { email: "jane@example.com" },
-        create: expect.objectContaining({ email: "jane@example.com", name: "Jane Smith", userId: null }),
-      }),
+    expect(upsertPartnerContactByEmail).toHaveBeenCalledWith(
+      {
+        email: "jane@example.com",
+        create: { name: "Jane Smith", userId: null },
+        update: { name: "Jane Smith" },
+      },
+      { actorUserId: "u1", request: undefined },
     );
 
     expect(db.partnerApplication.create).toHaveBeenCalledWith(
@@ -127,6 +138,48 @@ describe("createPartnerApplication", () => {
       applicantEmail: "someone@example.com",
       actorUserId: "u1",
     });
-    expect(db.partnerContact.upsert.mock.calls[0][0].create.name).toBe("someone");
+    expect(vi.mocked(upsertPartnerContactByEmail).mock.calls[0]![0].create.name).toBe("someone");
+  });
+});
+
+describe("partner.application.submitted", () => {
+  it("is emitted in the same transaction as the create, as the Core member", async () => {
+    const request = new Request("https://x.test");
+    await createPartnerApplication({
+      title: "Pitch",
+      applicantEmail: "a@b.com",
+      source: "Email",
+      actorUserId: "u1",
+      request,
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.application.submitted",
+      entityId: "app-1",
+      actor: { kind: "member", userId: "u1" },
+      data: { source: "Email" },
+      request,
+      auditMetadata: { contactId: "contact-1" },
+    });
+    expect(notifyPartners).toHaveBeenCalledTimes(1);
+  });
+
+  it("emits nothing and notifies no one when the create throws", async () => {
+    db.partnerApplication.create.mockRejectedValue(new Error("boom"));
+    await expect(
+      createPartnerApplication({ title: "Pitch", applicantEmail: "a@b.com", actorUserId: "u1" }),
+    ).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyPartners).not.toHaveBeenCalled();
+  });
+
+  it("insertPartnerApplication emits for the passed transaction", async () => {
+    const tx = { partnerApplication: { create: vi.fn().mockResolvedValue({ id: "app-9" }) } };
+    const out = await insertPartnerApplication(
+      tx as never,
+      { title: "T", applicantContactId: "c1", source: "Form" },
+      { actorUserId: "u2" },
+    );
+    expect(out).toEqual({ id: "app-9" });
+    expect(vi.mocked(emit).mock.calls[0][0]).toBe(tx);
   });
 });

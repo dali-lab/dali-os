@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Notion-style project icon picker. Mirrors the document PageIconPicker: a small
 // curated emoji grid plus a native input that accepts any pasted/typed emoji
@@ -71,8 +72,8 @@ export function ProjectIconPicker({
             ))}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <input
-              type="text"
+            <TextInput
+              size="sm"
               defaultValue={iconEmoji ?? ""}
               maxLength={8}
               placeholder="Paste emoji"
@@ -83,7 +84,7 @@ export function ProjectIconPicker({
                 onChange(v || null);
                 setOpen(false);
               }}
-              className="w-24 rounded border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+              className="w-24"
             />
             {iconEmoji && (
               <button

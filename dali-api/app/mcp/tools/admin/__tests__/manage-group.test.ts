@@ -4,13 +4,15 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   isAdmin: vi.fn(),
 }));
-vi.mock("~/lib/audit", () => ({
-  logAuditEvent: vi.fn().mockResolvedValue(undefined),
+vi.mock("~/members/lib/group-definitions.server", () => ({
+  createGroup: vi.fn(),
+  updateGroup: vi.fn(),
+  deleteGroup: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { isAdmin } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createGroup, deleteGroup } from "~/members/lib/group-definitions.server";
 import { runManageGroup, MANAGE_GROUP_TOOL } from "~/mcp/tools/admin/manage-group";
 import type { McpCtx } from "~/mcp/registry";
 
@@ -54,7 +56,7 @@ describe("manage_group", () => {
     it("creates a Static group and logs an audit event", async () => {
       vi.mocked(isAdmin).mockResolvedValue(true);
       const created = { id: "g-new", name: "Alpha Team", type: "Static", staticMemberIds: ["u1", "u2"] };
-      mockPrisma.groupDefinition.create.mockResolvedValue(created);
+      vi.mocked(createGroup).mockResolvedValue(created as never);
 
       const out = await runManageGroup(makeCtx(), {
         action: "create",
@@ -62,13 +64,13 @@ describe("manage_group", () => {
         staticMemberIds: ["u1", "u2"],
       });
 
-      expect(mockPrisma.groupDefinition.create).toHaveBeenCalledWith({
-        data: { name: "Alpha Team", type: "Static", staticMemberIds: ["u1", "u2"] },
+      expect(createGroup).toHaveBeenCalledWith({
+        name: "Alpha Team",
+        staticMemberIds: ["u1", "u2"],
+        actorId: "admin-u1",
+        request: expect.any(Request),
       });
       expect(out).toMatchObject({ id: "g-new", name: "Alpha Team" });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "group.create", targetId: "g-new" }),
-      );
     });
 
     it("rejects when staticMemberIds is empty", async () => {
@@ -83,15 +85,10 @@ describe("manage_group", () => {
     it("deletes a non-system group and logs an audit event", async () => {
       vi.mocked(isAdmin).mockResolvedValue(true);
       mockPrisma.groupDefinition.findUnique.mockResolvedValue({ systemKey: null });
-      mockPrisma.groupDefinition.delete.mockResolvedValue({ id: "g1" });
-
       const out = await runManageGroup(makeCtx(), { action: "delete", groupId: "g1" });
 
-      expect(mockPrisma.groupDefinition.delete).toHaveBeenCalledWith({ where: { id: "g1" } });
+      expect(deleteGroup).toHaveBeenCalledWith({ groupId: "g1", actorId: "admin-u1", request: expect.any(Request) });
       expect(out).toEqual({ ok: true });
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ action: "group.delete", targetId: "g1" }),
-      );
     });
 
     it("blocks deletion of system-managed groups", async () => {
@@ -101,7 +98,7 @@ describe("manage_group", () => {
       await expect(
         runManageGroup(makeCtx(), { action: "delete", groupId: "g-sys" }),
       ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
-      expect(mockPrisma.groupDefinition.delete).not.toHaveBeenCalled();
+      expect(deleteGroup).not.toHaveBeenCalled();
     });
 
     it("throws NotFound when group does not exist", async () => {

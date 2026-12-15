@@ -5,6 +5,7 @@
 // this boundary — React Router single-fetch can't serialize Prisma Decimal).
 
 import { prisma } from "~/lib/db.server";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
 import { decimalToNumber, roundCents } from "~/lib/money";
 import { computeExpensesByProjectChartTerm } from "~/admin/lib/payroll-reconcile.server";
 import {
@@ -46,12 +47,22 @@ const NON_PROJECT_GROUP_NAME = "Non-project (Core / Instructor / External / unma
  * lines (no BudgetEntry) appear with revenue 0. An empty term returns zeroed
  * totals with no groups — never throws.
  */
-export async function getBudgetData(termId: string): Promise<BudgetData> {
-  const [entries, notes, expenses, projects] = await Promise.all([
+export async function getBudgetData(
+  termId: string,
+  opts: { purchases?: boolean } = {},
+): Promise<BudgetData> {
+  const [entries, notes, expenses, projects, purchaseSums] = await Promise.all([
     prisma.budgetEntry.findMany({ where: { termId } }),
     prisma.budgetNote.findMany({ where: { termId } }),
     computeExpensesByProjectChartTerm(termId),
     prisma.project.findMany({ select: { id: true, name: true } }),
+    opts.purchases
+      ? prisma.expense.groupBy({
+          by: ["projectId", "chartString"],
+          where: { termId, status: { in: ["APPROVED", "PAID"] }, chartString: { not: null } },
+          _sum: { total: true },
+        })
+      : Promise.resolve([]),
   ]);
 
   const projectName = new Map(projects.map((p) => [p.id, p.name]));
@@ -79,6 +90,7 @@ export async function getBudgetData(termId: string): Promise<BudgetData> {
       revenue,
       adjustedRevenue,
       expense: 0,
+      purchases: 0,
       net: adjustedRevenue,
       note: note?.note ?? null,
       isPateo: e.projectType === "DALI PATEO",
@@ -102,11 +114,41 @@ export async function getBudgetData(termId: string): Promise<BudgetData> {
         revenue: 0,
         adjustedRevenue: 0,
         expense: x.earnings,
+        purchases: 0,
         net: roundCents(-x.earnings),
         note: note?.note ?? null,
         isPateo: false,
       });
     }
+  }
+
+  for (const p of purchaseSums) {
+    const amount = decimalToNumber(p._sum.total);
+    if (!p.chartString || amount === 0) continue;
+    const key = mergeKey(p.projectId, p.chartString);
+    const existing = rowByKey.get(key);
+    if (existing) {
+      existing.purchases = amount;
+    } else {
+      const note = noteByKey.get(key) ?? null;
+      rowByKey.set(key, {
+        entryId: null,
+        noteId: note?.id ?? null,
+        projectId: p.projectId,
+        chartString: p.chartString,
+        projectType: null,
+        revenue: 0,
+        adjustedRevenue: 0,
+        expense: 0,
+        purchases: amount,
+        net: 0,
+        note: note?.note ?? null,
+        isPateo: false,
+      });
+    }
+  }
+  for (const row of rowByKey.values()) {
+    row.net = roundCents(row.adjustedRevenue - row.expense - row.purchases);
   }
 
   // Group by project; null projectId → the shared non-project bucket.
@@ -125,6 +167,7 @@ export async function getBudgetData(termId: string): Promise<BudgetData> {
       rows.reduce((s, r) => s + r.adjustedRevenue, 0),
     );
     const totalExpense = roundCents(rows.reduce((s, r) => s + r.expense, 0));
+    const totalPurchases = roundCents(rows.reduce((s, r) => s + r.purchases, 0));
     groups.push({
       projectId,
       projectName:
@@ -135,7 +178,8 @@ export async function getBudgetData(termId: string): Promise<BudgetData> {
       totalRevenue,
       totalAdjustedRevenue,
       totalExpense,
-      totalNet: roundCents(totalAdjustedRevenue - totalExpense),
+      totalPurchases,
+      totalNet: roundCents(totalAdjustedRevenue - totalExpense - totalPurchases),
     });
   }
 
@@ -155,13 +199,19 @@ export async function getBudgetData(termId: string): Promise<BudgetData> {
   const grandTotalExpense = roundCents(
     groups.reduce((s, g) => s + g.totalExpense, 0),
   );
+  const grandTotalPurchases = roundCents(
+    groups.reduce((s, g) => s + g.totalPurchases, 0),
+  );
 
   return {
     groups,
     grandTotalRevenue,
     grandTotalAdjustedRevenue,
     grandTotalExpense,
-    grandTotalNet: roundCents(grandTotalAdjustedRevenue - grandTotalExpense),
+    grandTotalPurchases,
+    grandTotalNet: roundCents(
+      grandTotalAdjustedRevenue - grandTotalExpense - grandTotalPurchases,
+    ),
   };
 }
 
@@ -204,30 +254,45 @@ async function findNote(key: BudgetKey) {
   });
 }
 
+export type BudgetActor = { userId: string; request?: Request };
+
+const actorOf = (a: BudgetActor) => memberActor(a.userId);
+
 /** Create or update the revenue on a budget line. */
-export async function upsertRevenue(key: BudgetKey, revenue: number): Promise<number | null> {
+export async function upsertRevenue(key: BudgetKey, revenue: number, by: BudgetActor): Promise<number | null> {
   const existing = await findEntry(key);
-  if (existing) {
-    await prisma.budgetEntry.update({
-      where: { id: existing.id },
-      data: { revenue },
+  return withEvents(async (db) => {
+    let id = existing?.id;
+    if (existing) await db.budgetEntry.update({ where: { id: existing.id }, data: { revenue } });
+    else {
+      const created = await db.budgetEntry.create({
+        data: { projectId: key.projectId, chartString: key.chartString, termId: key.termId, revenue },
+      });
+      id = created.id;
+    }
+    await emit(db, {
+      type: "budget.entry.revenue_set",
+      entityId: id!,
+      actor: actorOf(by),
+      data: { ...key, before: existing ? Number(existing.revenue) : null, after: revenue },
+      request: by.request,
     });
-    return Number(existing.revenue);
-  }
-  await prisma.budgetEntry.create({
-    data: {
-      projectId: key.projectId,
-      chartString: key.chartString,
-      termId: key.termId,
-      revenue,
-    },
+    return existing ? Number(existing.revenue) : null;
   });
-  return null;
 }
 
 /** Delete a budget entry by id (its note, if any, is left as-is). */
-export async function deleteEntry(id: string): Promise<void> {
-  await prisma.budgetEntry.delete({ where: { id } });
+export async function deleteEntry(id: string, by: BudgetActor): Promise<void> {
+  await withEvents(async (db) => {
+    const row = await db.budgetEntry.delete({ where: { id } });
+    await emit(db, {
+      type: "budget.entry.deleted",
+      entityId: id,
+      actor: actorOf(by),
+      data: { projectId: row.projectId, chartString: row.chartString, termId: row.termId },
+      request: by.request,
+    });
+  });
 }
 
 /**
@@ -238,6 +303,7 @@ export async function deleteEntry(id: string): Promise<void> {
 export async function updateChartString(
   key: BudgetKey,
   newChartString: string,
+  by: BudgetActor,
 ): Promise<void> {
   const existing = await findEntry(key);
   if (!existing) {
@@ -247,7 +313,7 @@ export async function updateChartString(
   if (collision && collision.id !== existing.id) {
     throw new Error("A budget entry already exists for that chart string");
   }
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     await tx.budgetEntry.update({
       where: { id: existing.id },
       data: { chartString: newChartString },
@@ -265,28 +331,48 @@ export async function updateChartString(
         data: { chartString: newChartString },
       });
     }
+    await emit(tx, {
+      type: "budget.entry.chart_string_changed",
+      entityId: existing.id,
+      actor: actorOf(by),
+      data: { projectId: key.projectId, termId: key.termId, from: key.chartString, to: newChartString },
+      request: by.request,
+    });
   });
 }
 
 /** Create/update a note on a budget line, or delete it when the text is empty. */
-export async function upsertNote(key: BudgetKey, note: string): Promise<void> {
+export async function upsertNote(key: BudgetKey, note: string, by: BudgetActor): Promise<void> {
   const existing = await findNote(key);
-  if (!note.trim()) {
-    if (existing) await prisma.budgetNote.delete({ where: { id: existing.id } });
-    return;
-  }
-  if (existing) {
-    await prisma.budgetNote.update({ where: { id: existing.id }, data: { note } });
-  } else {
-    await prisma.budgetNote.create({
-      data: {
-        projectId: key.projectId,
-        chartString: key.chartString,
-        termId: key.termId,
-        note,
-      },
+  const cleared = !note.trim();
+  if (cleared && !existing) return;
+  await withEvents(async (db) => {
+    let id: string;
+    if (cleared) {
+      await db.budgetNote.delete({ where: { id: existing!.id } });
+      id = existing!.id;
+    } else if (existing) {
+      await db.budgetNote.update({ where: { id: existing.id }, data: { note } });
+      id = existing.id;
+    } else {
+      const created = await db.budgetNote.create({
+        data: {
+          projectId: key.projectId,
+          chartString: key.chartString,
+          termId: key.termId,
+          note,
+        },
+      });
+      id = created.id;
+    }
+    await emit(db, {
+      type: "budget.note.set",
+      entityId: id,
+      actor: actorOf(by),
+      data: { ...key, cleared },
+      request: by.request,
     });
-  }
+  });
 }
 
 /**
@@ -296,22 +382,30 @@ export async function upsertNote(key: BudgetKey, note: string): Promise<void> {
 export async function updateProjectType(
   key: BudgetKey,
   projectType: string | null,
+  by: BudgetActor,
 ): Promise<void> {
   const existing = await findEntry(key);
-  if (existing) {
-    await prisma.budgetEntry.update({
-      where: { id: existing.id },
-      data: { projectType },
+  await withEvents(async (db) => {
+    let id = existing?.id;
+    if (existing) await db.budgetEntry.update({ where: { id: existing.id }, data: { projectType } });
+    else {
+      const created = await db.budgetEntry.create({
+        data: {
+          projectId: key.projectId,
+          chartString: key.chartString,
+          termId: key.termId,
+          revenue: 0,
+          projectType,
+        },
+      });
+      id = created.id;
+    }
+    await emit(db, {
+      type: "budget.entry.project_type_set",
+      entityId: id!,
+      actor: actorOf(by),
+      data: { ...key, projectType },
+      request: by.request,
     });
-  } else {
-    await prisma.budgetEntry.create({
-      data: {
-        projectId: key.projectId,
-        chartString: key.chartString,
-        termId: key.termId,
-        revenue: 0,
-        projectType,
-      },
-    });
-  }
+  });
 }

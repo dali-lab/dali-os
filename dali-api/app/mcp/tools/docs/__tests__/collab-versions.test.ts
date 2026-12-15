@@ -8,14 +8,15 @@ vi.mock("~/lib/collabAuth.server", () => ({
 vi.mock("~/collab/server", () => ({
   getCollabServer: vi.fn(),
 }));
-vi.mock("~/collab/persistence", () => ({
-  restoreVersion: vi.fn().mockResolvedValue(undefined),
+vi.mock("~/collab/versions.server", () => ({
+  restoreCollabVersion: vi.fn().mockResolvedValue(undefined),
+  nameCollabVersion: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { getCollabServer } from "~/collab/server";
-import { restoreVersion } from "~/collab/persistence";
+import { restoreCollabVersion } from "~/collab/versions.server";
 import {
   LIST_COLLAB_VERSIONS_TOOL,
   GET_COLLAB_VERSION_TOOL,
@@ -184,6 +185,11 @@ describe("restore_collab_version", () => {
 
     const out = await runRestoreCollabVersion("u1", { versionId: "v1" });
     expect(out).toEqual({ ok: true });
-    expect(restoreVersion).toHaveBeenCalledWith(fakeServer, "doc:p1:body", "v1");
+    expect(restoreCollabVersion).toHaveBeenCalledWith({
+      server: fakeServer,
+      documentName: "doc:p1:body",
+      versionId: "v1",
+      actorId: "u1",
+    });
   });
 });

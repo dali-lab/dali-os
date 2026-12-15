@@ -33,6 +33,8 @@ export type MoveReport<T extends { title: string }> = {
   back: ((landed: Landed<T>) => Promise<boolean>) | null;
   /** The server's reason, when nothing landed and it gave one. */
   failure?: string;
+  /** New names the server gave items it had to number, by item id. */
+  renamed?: ReadonlyMap<string, string>;
 };
 
 async function applyAll<T>(landed: Landed<T>[], step: (l: Landed<T>) => Promise<boolean>, failure: string) {
@@ -52,14 +54,19 @@ async function applyAll<T>(landed: Landed<T>[], step: (l: Landed<T>) => Promise<
  */
 export function reportMoveBatch<T extends { title: string }>(
   { toast, history, revalidate }: { toast: MoveBatchToast; history: Pick<DriveHistory, "record" | "undoEntry">; revalidate: () => void },
-  { landed, total, destination, forward, back, failure }: MoveReport<T>,
+  { landed, total, destination, forward, back, failure, renamed }: MoveReport<T>,
 ): void {
   revalidate();
   if (landed.length === 0) {
     toast.error(failure ?? (total === 1 ? "Couldn't move that item" : `Couldn't move ${itemCount(total)}`));
     return;
   }
-  const message = movedToast({ titles: landed.map((l) => l.item.title), attempted: total, destination });
+  const message = movedToast({
+    titles: landed.map((l) => l.item.title),
+    attempted: total,
+    destination,
+    renamedTo: landed.flatMap((l) => renamed?.get((l.item as { id?: string }).id ?? "") ?? []),
+  });
   if (!back || landed.length < total) {
     toast.info(message, { duration: ACTION_TOAST_MS });
     return;

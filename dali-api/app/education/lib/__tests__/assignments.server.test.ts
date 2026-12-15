@@ -1,14 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../notifications.server", () => ({
   notifyNewAssignment: vi.fn(),
   notifyGraded: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { notifyNewAssignment, notifyGraded } from "../notifications.server";
 import {
   submissionDocRoom,
@@ -29,6 +32,8 @@ db.educationSubmission.count = vi.fn();
 
 beforeEach(() => {
   vi.resetAllMocks();
+  (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+  db.educationSubmission.upsert.mockResolvedValue({ id: "sub-1" });
   vi.mocked(notifyNewAssignment).mockResolvedValue(undefined as never);
   vi.mocked(notifyGraded).mockResolvedValue(undefined as never);
 });
@@ -114,9 +119,28 @@ describe("createAssignment", () => {
       assignmentTitle: "Essay",
       dueAt: due,
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "education.assignment.create", userId: "ins-1", targetId: "a1" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.assignment.created",
+      entityId: "a1",
+      actor: { kind: "member", userId: "ins-1" },
+      data: { offeringId: "off-1", sessionId: null },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing and notifies nobody when the insert throws", async () => {
+    db.educationAssignment.create.mockRejectedValueOnce(new Error("db"));
+    await expect(createAssignment(base)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyNewAssignment).not.toHaveBeenCalled();
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    const tx = { educationAssignment: { create: vi.fn().mockResolvedValue({ id: "t1" }), update: vi.fn() } };
+    await createAssignment(base, tx as never);
+    expect((prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction).not.toHaveBeenCalled();
+    expect(tx.educationAssignment.update).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "t1" }));
   });
 
   it("leaves offeringId null for a session-scoped assignment", async () => {
@@ -135,7 +159,7 @@ describe("createAssignment", () => {
     db.educationAssignment.create.mockResolvedValue({ id: "a1" });
     vi.mocked(notifyNewAssignment).mockRejectedValue(new Error("boom"));
     expect(await createAssignment(base)).toEqual({ ok: true, id: "a1" });
-    expect(logAuditEvent).toHaveBeenCalled();
+    expect(emit).toHaveBeenCalled();
     spy.mockRestore();
   });
 });
@@ -168,7 +192,20 @@ describe("updateAssignment", () => {
       where: { id: "a1" },
       data: { title: "New", dueAt: null, submissionType: "Link", points: null },
     });
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "education.assignment.update" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.assignment.updated",
+      entityId: "a1",
+      actor: { kind: "member", userId: "ins-1" },
+      data: { offeringId: "off-1" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the update throws", async () => {
+    owns();
+    db.educationAssignment.update.mockRejectedValueOnce(new Error("db"));
+    await expect(updateAssignment(args)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -194,7 +231,21 @@ describe("deleteAssignment", () => {
     db.educationSubmission.count.mockResolvedValue(0);
     expect(await deleteAssignment(args)).toEqual({ ok: true });
     expect(db.educationAssignment.delete).toHaveBeenCalledWith({ where: { id: "a1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "education.assignment.delete" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.assignment.deleted",
+      entityId: "a1",
+      actor: { kind: "member", userId: "ins-1" },
+      data: { offeringId: "off-1" },
+      request: undefined,
+    });
+  });
+
+  it("emits nothing when the delete throws", async () => {
+    owns();
+    db.educationSubmission.count.mockResolvedValue(0);
+    db.educationAssignment.delete.mockRejectedValueOnce(new Error("db"));
+    await expect(deleteAssignment(args)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 
@@ -301,13 +352,17 @@ describe("submitAssignment", () => {
     expect(call.update).toMatchObject({ textContent: "answer", files: [], link: null });
     expect(call.update.submittedAt).toBeInstanceOf(Date);
     expect(call.update).not.toHaveProperty("contentDocId");
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "education.submission.submit", userId: "st-1", targetId: "a1" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.submission.submitted",
+      entityId: "sub-1",
+      actor: { kind: "member", userId: "st-1" },
+      data: { offeringId: "off-1", assignmentId: "a1" },
+      request: undefined,
+    });
   });
 
   it("File: stores the files with no text", async () => {
-    const files = [{ key: "k1", name: "a.pdf" }];
+    const files = [{ key: "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_a.pdf", name: "a.pdf" }];
     setup({ submissionType: "File" });
     await submitAssignment({ ...base, files });
     expect(lastUpsert().create).toMatchObject({ textContent: null, files, link: null });
@@ -317,10 +372,36 @@ describe("submitAssignment", () => {
     setup({ submissionType: "Mixed" });
     await submitAssignment({ ...base, textContent: "note" });
     expect(lastUpsert().update).toMatchObject({ textContent: "note", files: [] });
-    const files = [{ key: "k", name: "n" }];
+    const files = [{ key: "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_n.pdf", name: "n" }];
     setup({ submissionType: "Mixed" });
     await submitAssignment({ ...base, files });
     expect(lastUpsert().update).toMatchObject({ textContent: null, files });
+  });
+
+  it("takes only files uploaded by the student for this assignment, or already on the submission", async () => {
+    const mine = "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_essay.pdf";
+    const kept = "uploads/education/submissions/a1/old-essay.pdf";
+    for (const key of [
+      "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d2_essay.pdf",
+      "uploads/education/submissions/a2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_essay.pdf",
+      "uploads/education/submissions/a1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-essay.pdf",
+      "uploads/resumes/st-2/cv.pdf",
+      "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_st-002d1_notes.pdf",
+    ]) {
+      setup({ submissionType: "File" });
+      db.educationSubmission.findUnique.mockResolvedValueOnce({ files: [{ key: kept, name: "old" }] });
+      expect(await submitAssignment({ ...base, files: [{ key, name: "n" }] })).toEqual({
+        error: "A file didn't upload. Add it again.",
+        status: 400,
+      });
+    }
+    expect(db.educationSubmission.upsert).not.toHaveBeenCalled();
+
+    setup({ submissionType: "File" });
+    db.educationSubmission.findUnique.mockResolvedValueOnce({ files: [{ key: kept, name: "old" }] });
+    const files = [{ key: mine, name: "essay.pdf" }, { key: kept, name: "old" }];
+    expect(await submitAssignment({ ...base, files })).toEqual({ ok: true });
+    expect(lastUpsert().create).toMatchObject({ files });
   });
 
   it("Link: stores the trimmed link", async () => {
@@ -378,6 +459,15 @@ describe("gradeSubmission", () => {
     expect(await gradeSubmission(args)).toEqual({ error: "Submission not found", status: 404 });
   });
 
+  it("emits nothing and does not notify when the grade write throws", async () => {
+    found(10);
+    owns();
+    db.educationSubmission.update.mockRejectedValueOnce(new Error("db"));
+    await expect(gradeSubmission(args)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyGraded).not.toHaveBeenCalled();
+  });
+
   it("404s when the submission's assignment belongs to another offering", async () => {
     found(10);
     owns("off-2");
@@ -396,9 +486,13 @@ describe("gradeSubmission", () => {
     expect(data.score).toBe(9);
     expect(data.gradedAt).toBeInstanceOf(Date);
     expect(data).not.toHaveProperty("feedbackText");
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "education.submission.grade", userId: "ins-1", targetId: "sub-1" }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.submission.graded",
+      entityId: "sub-1",
+      actor: { kind: "member", userId: "ins-1" },
+      data: { offeringId: "off-1", assignmentId: "a1", studentId: "st-1" },
+      request: undefined,
+    });
     expect(notifyGraded).toHaveBeenCalledWith({
       studentId: "st-1",
       offeringId: "off-1",

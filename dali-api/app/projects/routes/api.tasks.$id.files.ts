@@ -37,12 +37,17 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body instanceof Response) return withCors(request, body);
 
   if (request.method === "DELETE") {
-    await unlinkTaskFile({ taskId: task.id, fileId: body.fileId });
+    await unlinkTaskFile({ taskId: task.id, fileId: body.fileId, actorId: gate.auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 
   try {
-    const { file } = await linkTaskFile({ taskId: task.id, fileId: body.fileId });
+    const { file } = await linkTaskFile({
+      taskId: task.id,
+      fileId: body.fileId,
+      actorId: gate.auth.user.sub,
+      request,
+    });
     return withCors(request, Response.json(file, { status: 201 }));
   } catch (err) {
     if (err instanceof TaskFileError) {

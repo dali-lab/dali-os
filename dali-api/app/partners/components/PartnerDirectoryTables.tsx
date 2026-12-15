@@ -1,7 +1,8 @@
 import { type ReactNode } from "react";
 import { Link } from "react-router";
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { LoadMore } from "~/components/ui/Pager";
+import { SortableTh } from "~/components/ui/SortableTh";
 import { useClientSlice } from "~/hooks/useClientSlice";
 import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
@@ -20,45 +21,6 @@ import { PARTNER_ORG_TYPE_LABELS } from "../lib/partner-org";
 
 const TH = "whitespace-nowrap px-4 py-2.5 text-left text-xs font-semibold text-os-muted first:pl-6 last:pr-6";
 const TD = "px-4 py-3 text-sm first:pl-6 last:pr-6";
-
-function SortableTh({
-  label,
-  sortKey,
-  sort,
-  onSort,
-}: {
-  label: string;
-  sortKey: DirectorySortKey;
-  sort: DirectorySort;
-  onSort: (key: DirectorySortKey) => void;
-}) {
-  const active = sort.key === sortKey;
-  const Icon = active ? (sort.dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-  return (
-    <th
-      className={TH}
-      aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className={cn(
-          "group/sort inline-flex items-center gap-1 font-semibold transition-colors",
-          active ? "text-foreground" : "hover:text-foreground",
-        )}
-      >
-        {label}
-        <Icon
-          className={cn(
-            "h-3 w-3",
-            active ? "text-os-accent" : "opacity-0 group-hover/sort:opacity-60 focus-visible:opacity-60",
-          )}
-          aria-hidden
-        />
-      </button>
-    </th>
-  );
-}
 
 function RowLink({ to, children }: { to: string; children: ReactNode }) {
   return (
@@ -96,12 +58,12 @@ export function DirectoryTable({
         <table className="w-full min-w-[760px] text-sm">
           <thead>
             <tr>
-              <SortableTh label="Name" sortKey="name" sort={sort} onSort={onSort} />
+              <SortableTh className={TH} label="Name" sortKey="name" sort={sort} onSort={onSort} />
               <th className={TH}>Kind</th>
               <th className={TH}>Organization</th>
               <th className={TH}>Status</th>
               <th className={TH}>Active projects</th>
-              <SortableTh label="Last activity" sortKey="activity" sort={sort} onSort={onSort} />
+              <SortableTh className={TH} label="Last activity" sortKey="activity" sort={sort} onSort={onSort} />
               <th className={cn(TH, "w-10")} aria-label="Open" />
             </tr>
           </thead>

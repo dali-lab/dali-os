@@ -66,10 +66,12 @@ vi.mock("~/mcp/registry", async () => {
 
 // ─── Prisma mock ──────────────────────────────────────────────────────────────
 
-vi.mock("~/lib/db.server", () => ({
-  prisma: {
+vi.mock("~/lib/db.server", () => {
+  const prisma = {
+    $transaction: (fn: (tx: unknown) => unknown) => fn(prisma),
     signingSignature: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
       findMany: vi.fn(),
       upsert: vi.fn(),
     },
@@ -91,7 +93,13 @@ vi.mock("~/lib/db.server", () => ({
     user: {
       findUnique: vi.fn(),
     },
-  },
+  };
+  return { prisma };
+});
+
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
 }));
 
 // ─── Roles mock ───────────────────────────────────────────────────────────────
@@ -105,8 +113,10 @@ vi.mock("~/lib/roles", async (orig) => {
 
 vi.mock("~/signing/lib/state.server", () => ({
   listMySignedDocuments: vi.fn(),
+  listOutstandingBindings: vi.fn(),
   getBindingStateForUser: vi.fn(),
-  getSignerCohortsForBinding: vi.fn(),
+  isInMemberAudience: vi.fn(),
+  getSignedCopyBodyForSignature: vi.fn(),
 }));
 
 vi.mock("~/signing/lib/variables.server", () => ({
@@ -165,23 +175,30 @@ vi.mock("~/lib/signing-fields", () => ({
 
 import { isCore } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import {
   listMySignedDocuments,
+  listOutstandingBindings,
   getBindingStateForUser,
-  getSignerCohortsForBinding,
+  isInMemberAudience,
+  getSignedCopyBodyForSignature,
 } from "~/signing/lib/state.server";
 import { getAgreementsOverview } from "~/signing/lib/console.server";
 import { previewTermIssue, issueTermAgreements } from "~/signing/lib/issue.server";
 import { notifySignRequest } from "~/signing/lib/notify.server";
 
 import {
-  GET_BINDING_TO_SIGN_TOOL,
-  runGetBindingToSign,
-} from "../get-binding-to-sign";
+  GET_MY_AGREEMENT_TOOL,
+  runGetMyAgreement,
+} from "../get-my-agreement";
 import {
-  LIST_MY_SIGNED_DOCUMENTS_TOOL,
-  runListMySignedDocuments,
-} from "../list-my-signed-documents";
+  LIST_MY_AGREEMENTS_TOOL,
+  runListMyAgreements,
+} from "../list-my-agreements";
+import {
+  REMIND_AGREEMENT_SIGNERS_TOOL,
+  runRemindAgreementSigners,
+} from "../remind-agreement-signers";
 import {
   LIST_AGREEMENTS_TOOL,
   runListAgreements,
@@ -201,6 +218,7 @@ import { MANAGE_AGREEMENT_TOOL, runManageAgreement } from "../manage-agreement";
 const mockPrisma = prisma as unknown as {
   signingSignature: {
     findUnique: ReturnType<typeof vi.fn>;
+    findFirst: ReturnType<typeof vi.fn>;
     findMany: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
   };
@@ -244,11 +262,11 @@ beforeEach(() => {
 // ─── Scopes ───────────────────────────────────────────────────────────────────
 
 describe("scopes", () => {
-  it("get_binding_to_sign requires mcp:read", () => {
-    expect(GET_BINDING_TO_SIGN_TOOL.requiredScope).toBe("mcp:read");
+  it("get_my_agreement requires mcp:read", () => {
+    expect(GET_MY_AGREEMENT_TOOL.requiredScope).toBe("mcp:read");
   });
-  it("list_my_signed_documents requires mcp:read", () => {
-    expect(LIST_MY_SIGNED_DOCUMENTS_TOOL.requiredScope).toBe("mcp:read");
+  it("list_my_agreements requires mcp:read", () => {
+    expect(LIST_MY_AGREEMENTS_TOOL.requiredScope).toBe("mcp:read");
   });
   it("list_agreements requires mcp:admin", () => {
     expect(LIST_AGREEMENTS_TOOL.requiredScope).toBe("mcp:admin");
@@ -262,15 +280,18 @@ describe("scopes", () => {
   it("manage_agreement requires mcp:admin", () => {
     expect(MANAGE_AGREEMENT_TOOL.requiredScope).toBe("mcp:admin");
   });
+  it("remind_agreement_signers requires mcp:admin", () => {
+    expect(REMIND_AGREEMENT_SIGNERS_TOOL.requiredScope).toBe("mcp:admin");
+  });
 });
 
 // ─── get_binding_to_sign ──────────────────────────────────────────────────────
 
-describe("get_binding_to_sign", () => {
+describe("get_my_agreement / to_sign", () => {
   it("throws not-found when binding does not exist", async () => {
     mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
     await expect(
-      runGetBindingToSign(ctx(), { bindingId: "b-missing" }),
+      runGetMyAgreement(ctx(), { bindingId: "b-missing" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
@@ -285,16 +306,9 @@ describe("get_binding_to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
-    // Mentors resolver returns false (non-mentor).
+    vi.mocked(isInMemberAudience).mockResolvedValue(false);
     await expect(
-      runGetBindingToSign(ctx(), { bindingId: "b1" }),
+      runGetMyAgreement(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError" });
   });
 
@@ -309,15 +323,9 @@ describe("get_binding_to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: true,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
 
-    const result = await runGetBindingToSign(ctx(), { bindingId: "b1" });
+    const result = await runGetMyAgreement(ctx(), { bindingId: "b1" });
     expect(result.bindingId).toBe("b1");
     expect(result.documentName).toBe("Member Agreement");
     expect(result.status).toBe("unsigned");
@@ -337,16 +345,9 @@ describe("get_binding_to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "signed" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: false,
-      isStaffedThisTerm: false,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: false,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(false);
 
-    // Even though Manual.includes returns false, the signed state bypasses the gate.
-    const result = await runGetBindingToSign(ctx(), { bindingId: "b2" });
+    const result = await runGetMyAgreement(ctx(), { bindingId: "b2" });
     expect(result.status).toBe("signed");
   });
 
@@ -362,27 +363,21 @@ describe("get_binding_to_sign", () => {
       signatures: [],
     });
     vi.mocked(getBindingStateForUser).mockResolvedValue({ status: "unsigned" });
-    vi.mocked(getSignerCohortsForBinding).mockResolvedValue({
-      isMember: true,
-      isStaffedThisTerm: true,
-      isNewStaffed: false,
-      isMentor: false,
-      isActiveThisTerm: true,
-    });
+    vi.mocked(isInMemberAudience).mockResolvedValue(true);
 
-    const result = await runGetBindingToSign(ctx(), { bindingId: "b3" });
+    const result = await runGetMyAgreement(ctx(), { bindingId: "b3" });
     expect(result.bodyWasLegacy).toBe(true);
   });
 });
 
 // ─── list_my_signed_documents ─────────────────────────────────────────────────
 
-describe("list_my_signed_documents", () => {
+describe("list_my_agreements / signed", () => {
   it("returns empty array when no signed documents", async () => {
     vi.mocked(listMySignedDocuments).mockResolvedValue([]);
-    const result = await runListMySignedDocuments(ctx());
+    const result = await runListMyAgreements(ctx(), { status: "signed" });
     expect(listMySignedDocuments).toHaveBeenCalledWith("u1");
-    expect(result.documents).toEqual([]);
+    expect(result.signed).toEqual([]);
   });
 
   it("returns signed documents with ISO dates", async () => {
@@ -396,9 +391,9 @@ describe("list_my_signed_documents", () => {
         signedAt,
       },
     ]);
-    const result = await runListMySignedDocuments(ctx());
-    expect(result.documents).toHaveLength(1);
-    expect(result.documents[0]).toMatchObject({
+    const result = await runListMyAgreements(ctx(), { status: "signed" });
+    expect(result.signed).toHaveLength(1);
+    expect(result.signed?.[0]).toMatchObject({
       signatureId: "sig1",
       bindingId: "b1",
       documentName: "Member Agreement",
@@ -585,13 +580,14 @@ describe("get_signed_document_admin", () => {
       frozenBody: [{ type: "paragraph" }],
       signerUserId: "u2",
       signer: { firstName: "Alice", lastName: "Smith" },
-      binding: { documentId: "d1" },
+      binding: { documentId: "d1", termId: null },
       version: {
         versionNumber: 2,
         body: [{ type: "paragraph" }],
         document: { name: "Member Agreement" },
       },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue([{ type: "paragraph" }]);
 
     const result = await runGetSignedDocumentAdmin(ctx(), { signatureId: "sig1" });
     expect(result.signatureId).toBe("sig1");
@@ -621,13 +617,14 @@ describe("get_signed_document_admin", () => {
       frozenBody: legacyBody,
       signerUserId: "u3",
       signer: { firstName: "Bob", lastName: "Jones" },
-      binding: { documentId: "d2" },
+      binding: { documentId: "d2", termId: null },
       version: {
         versionNumber: 1,
         body: legacyBody,
         document: { name: "Old Agreement" },
       },
     });
+    vi.mocked(getSignedCopyBodyForSignature).mockResolvedValue(legacyBody);
 
     const result = await runGetSignedDocumentAdmin(ctx(), { signatureId: "sig2" });
     expect(result.frozenBodyIsLegacy).toBe(true);
@@ -788,6 +785,14 @@ describe("manage_agreement — delete_version", () => {
       where: { id: "v1" },
     });
     expect(result).toEqual({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({
+        type: "signing.version.deleted",
+        entityId: "v1",
+        data: { documentId: "d1" },
+      }),
+    );
   });
 });
 
@@ -826,6 +831,10 @@ describe("manage_agreement — archive", () => {
       }),
     );
     expect(result).toMatchObject({ ok: true, archived: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({ type: "signing.document.archived", entityId: "d1" }),
+    );
   });
 
   it("unarchives an already-archived document (toggle)", async () => {
@@ -846,14 +855,18 @@ describe("manage_agreement — archive", () => {
       }),
     );
     expect(result).toMatchObject({ ok: true, archived: false });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      prisma,
+      expect.objectContaining({ type: "signing.document.unarchived", entityId: "d1" }),
+    );
   });
 });
 
-describe("manage_agreement — remind", () => {
+describe("remind_agreement_signers", () => {
   it("throws forbidden when caller is not Core", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await expect(
-      runManageAgreement(ctx(), { action: "remind", bindingId: "b1" }),
+      runRemindAgreementSigners(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpForbiddenError" });
   });
 
@@ -861,7 +874,7 @@ describe("manage_agreement — remind", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.signingBinding.findUnique.mockResolvedValue(null);
     await expect(
-      runManageAgreement(ctx(), { action: "remind", bindingId: "b-gone" }),
+      runRemindAgreementSigners(ctx(), { bindingId: "b-gone" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
@@ -874,7 +887,7 @@ describe("manage_agreement — remind", () => {
       document: { archivedAt: new Date("2026-07-01") },
     });
     await expect(
-      runManageAgreement(ctx(), { action: "remind", bindingId: "b1" }),
+      runRemindAgreementSigners(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
   });
 
@@ -887,7 +900,7 @@ describe("manage_agreement — remind", () => {
       document: { archivedAt: null },
     });
     await expect(
-      runManageAgreement(ctx(), { action: "remind", bindingId: "b1" }),
+      runRemindAgreementSigners(ctx(), { bindingId: "b1" }),
     ).rejects.toMatchObject({ name: "McpInvalidError" });
   });
 
@@ -901,8 +914,7 @@ describe("manage_agreement — remind", () => {
     });
     mockPrisma.signingBinding.update.mockResolvedValue({ id: "b1" });
 
-    const result = await runManageAgreement(ctx(), {
-      action: "remind",
+    const result = await runRemindAgreementSigners(ctx(), {
       bindingId: "b1",
     });
     expect(notifySignRequest).toHaveBeenCalledWith("b1", { force: true });
@@ -925,12 +937,47 @@ describe("manage_agreement — remind", () => {
     });
     mockPrisma.signingBinding.update.mockResolvedValue({ id: "b1" });
 
-    const result = await runManageAgreement(ctx(), {
-      action: "remind",
+    const result = await runRemindAgreementSigners(ctx(), {
       bindingId: "b1",
       force: true,
     });
     expect(notifySignRequest).toHaveBeenCalledWith("b1", { force: true });
     expect(result).toEqual({ ok: true });
+  });
+});
+
+describe("agreement tool consolidation", () => {
+  it("list_my_agreements returns both lists by default and only the one asked for", async () => {
+    vi.mocked(listOutstandingBindings).mockResolvedValue([]);
+    vi.mocked(listMySignedDocuments).mockResolvedValue([]);
+    expect(await runListMyAgreements(ctx(), {})).toEqual({ toSign: [], signed: [] });
+    expect(await runListMyAgreements(ctx(), { status: "to_sign" })).toEqual({ toSign: [] });
+    expect(await runListMyAgreements(ctx(), { status: "signed" })).toEqual({ signed: [] });
+  });
+
+  it("get_my_agreement reads the caller's signature for the signed view", async () => {
+    mockPrisma.signingBinding.findUnique.mockClear();
+    mockPrisma.signingSignature.findFirst.mockResolvedValue(null);
+    await expect(
+      runGetMyAgreement(ctx(), { bindingId: "b1", view: "signed" }),
+    ).rejects.toMatchObject({ name: "McpNotFoundError" });
+    expect(mockPrisma.signingSignature.findFirst).toHaveBeenCalled();
+    expect(mockPrisma.signingBinding.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("manage_agreement no longer takes remind or its properties", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await expect(
+      runManageAgreement(ctx(), { action: "remind", bindingId: "b1" } as never),
+    ).rejects.toMatchObject({ name: "McpInvalidError" });
+    expect(MANAGE_AGREEMENT_TOOL.inputSchema.properties).not.toHaveProperty("bindingId");
+    expect(MANAGE_AGREEMENT_TOOL.inputSchema.properties).not.toHaveProperty("force");
+  });
+
+  it("remind_agreement_signers needs a binding id", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    await expect(runRemindAgreementSigners(ctx(), {} as never)).rejects.toMatchObject({
+      name: "McpInvalidError",
+    });
   });
 });

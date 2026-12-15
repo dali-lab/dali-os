@@ -73,6 +73,8 @@ export type PollRecordingResponse = {
   segmentStarts?: number[];
   /** Set once notes or the transcript went into the note. */
   insertedAt?: string | null;
+  /** Owner only. */
+  aiEnabled?: boolean;
   /** Owner only. Set once the audio is deleted; Try again is pointless after. */
   finalizedAt?: string | null;
   /** The last server-verified Enhance plan, if one has been generated. */

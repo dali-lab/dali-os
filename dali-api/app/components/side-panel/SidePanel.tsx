@@ -10,6 +10,7 @@ import { PAGE_SCROLLER_ATTR } from "~/drive/lib/page-scroll";
 // The editor is heavy and most pages never open a panel, so it loads on demand.
 const DocumentPanel = lazy(() => import("~/components/side-panel/DocumentPanel"));
 const AskPanel = lazy(loadAskPanel);
+const HelpPanel = lazy(() => import("~/components/side-panel/HelpPanel"));
 
 /** The routed page with the side panel beside it, when the url names one. */
 export function SidePanelHost({ children }: { children: ReactNode }) {
@@ -46,6 +47,8 @@ export function SidePanelHost({ children }: { children: ReactNode }) {
         >
           {panel.type === "ask" ? (
             <AskPanel panel={panel} onClose={close} />
+          ) : panel.type === "help" ? (
+            <HelpPanel key={formatSidePanel(panel)} panel={panel} onClose={close} />
           ) : (
             <DocumentPanel key={formatSidePanel(panel)} panel={panel} onClose={close} />
           )}

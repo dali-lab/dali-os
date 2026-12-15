@@ -47,7 +47,13 @@ afterEach(() => {
 type Row = { id: string; name: string; cells: Record<string, string> };
 const rows: Row[] = [{ id: "r1", name: "Ada", cells: { q1: "Yes" } }];
 
-async function render(props: { controls?: ColumnControls | null; onOpen?: (r: Row) => void; onAction?: () => void }) {
+async function render(props: {
+  controls?: ColumnControls | null;
+  onOpen?: (r: Row) => void;
+  onAction?: () => void;
+  rows?: Row[];
+  empty?: string;
+}) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -62,11 +68,12 @@ async function render(props: { controls?: ColumnControls | null; onOpen?: (r: Ro
         trailing: [
           { key: "act", label: "Actions", cell: () => createElement("button", { onClick: props.onAction }, "Do it") },
         ],
-        rows,
+        rows: props.rows ?? rows,
         rowKey: (r) => r.id,
         value: (r, key) => r.cells[key] ?? "",
         onOpen: props.onOpen ?? (() => {}),
         controls: props.controls,
+        empty: props.empty,
       }),
     ),
   );
@@ -108,6 +115,23 @@ describe("ResponseTable", () => {
     await render({ controls: c });
     await click(item("Add a column", "Hired roles"));
     expect(c.edit).toHaveBeenCalledWith({ op: "show", id: "member:hiredRoles" });
+  });
+
+  it("keeps the header and column controls with no rows, and says why the body is empty", async () => {
+    const c = controls();
+    await render({ controls: c, rows: [], empty: "No project bids submissions yet." });
+    expect(headers()).toContain("Member");
+    expect(container.querySelector("[data-menu='Coming back column']")).not.toBeNull();
+    const cells = [...container.querySelectorAll("tbody td")] as HTMLTableCellElement[];
+    expect(cells.map((td) => td.textContent)).toEqual(["No project bids submissions yet."]);
+    expect(cells[0].colSpan).toBe(5);
+    await click(item("Add a column", "Hired roles"));
+    expect(c.edit).toHaveBeenCalledWith({ op: "show", id: "member:hiredRoles" });
+  });
+
+  it("leaves the body empty when there are no rows and no message", async () => {
+    await render({ rows: [] });
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(0);
   });
 
   it("says so when every column is added", async () => {

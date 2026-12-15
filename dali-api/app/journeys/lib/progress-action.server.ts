@@ -1,7 +1,7 @@
 import { data } from "react-router";
 import { z } from "zod";
 import { safeJsonParse } from "./safe-json-field";
-import { completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
+import { adoptLatestVersion, completeSteps, resetProgress, startJourney, type JourneyViewer } from "./journeys.server";
 import { resetMyWork, saveMyWork, submitMyWork } from "./studio.server";
 import { parseStudioWork } from "./studio-schema";
 
@@ -17,11 +17,13 @@ export async function progressAction(request: Request, viewer: JourneyViewer, jo
   const result = await (async () => {
     switch (form.get("intent")) {
       case "start":
-        return startJourney(viewer, journeyId);
+        return startJourney(viewer, journeyId, request);
       case "complete":
-        return completeSteps(viewer, journeyId, form.getAll("key").map(String));
+        return completeSteps(viewer, journeyId, form.getAll("key").map(String), request);
       case "reset":
-        return resetProgress(viewer, journeyId);
+        return resetProgress(viewer, journeyId, request);
+      case "adopt-version":
+        return adoptLatestVersion(viewer, journeyId);
       case "lab-save": {
         const work = form.has("work") ? parseStudioWork(safeJsonParse(form.get("work"))) : undefined;
         const selfChecks = form.has("selfChecks") ? selfChecksSchema.safeParse(safeJsonParse(form.get("selfChecks"))) : undefined;
@@ -29,7 +31,7 @@ export async function progressAction(request: Request, viewer: JourneyViewer, jo
         return saveMyWork(viewer, journeyId, moduleId, { work, selfChecks: selfChecks?.data });
       }
       case "lab-submit":
-        return submitMyWork(viewer, journeyId, moduleId);
+        return submitMyWork(viewer, journeyId, moduleId, request);
       case "lab-reset":
         return resetMyWork(viewer, journeyId, moduleId);
       default:

@@ -29,14 +29,17 @@ const loaded: GallerySearchResults = {
 
 let container: HTMLDivElement;
 let root: Root;
-function mount(results: GallerySearchResults | null, mine = false) {
+type Filters = { by: string | null; term: string | null };
+let filters: Filters = { by: null, term: null };
+function mount(results: GallerySearchResults | null, on: Filters = { by: null, term: null }) {
+  filters = on;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  act(() => root.render(<GallerySearch mine={mine} results={results} />));
+  act(() => root.render(<GallerySearch filters={filters} results={results} />));
 }
 function rerender(results: GallerySearchResults | null) {
-  act(() => root.render(<GallerySearch mine={false} results={results} />));
+  act(() => root.render(<GallerySearch filters={filters} results={results} />));
 }
 beforeEach(() => {
   vi.useFakeTimers();
@@ -81,11 +84,19 @@ describe("GallerySearch", () => {
     });
   });
 
-  it("keeps Mine while searching", () => {
-    mount({ q: "", people: [], posts: [] }, true);
+  it("keeps the person and term while searching", () => {
+    mount({ q: "", people: [], posts: [] }, { by: "me", term: "24S" });
     type("pri");
     act(() => vi.advanceTimersByTime(300));
-    expect(navigate.mock.calls[0][0]).toBe("/community/gallery?show=mine&q=pri");
+    expect(navigate.mock.calls[0][0]).toBe("/community/gallery?by=me&term=24S&q=pri");
+  });
+
+  it("keeps the term when a person is picked", () => {
+    mount(loaded, { by: null, term: "24S" });
+    type("pri");
+    const first = list()!.querySelector("[role=option]") as HTMLButtonElement;
+    act(() => first.click());
+    expect(navigate).toHaveBeenLastCalledWith("/community/gallery?by=u1&term=24S");
   });
 
   it("shows only Searching until results for the typed text arrive", () => {

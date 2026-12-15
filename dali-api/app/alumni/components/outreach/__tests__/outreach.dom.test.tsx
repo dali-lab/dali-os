@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, type ReactNode } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { RouterProvider, createMemoryRouter } from "react-router";
+import { ToastProvider } from "~/components/ui/toast";
+import { DialogProvider } from "~/components/ui/dialog";
+import type { RosterRow } from "~/alumni/lib/roster-rows";
+import type { OutreachBoardExtras } from "~/alumni/lib/outreach-model";
+import { AddAlumDialog } from "../AddAlumDialog";
+import { ComposeDialog } from "../ComposeDialog";
+import { OpenRoleCard } from "../OpenRoleCard";
+import { OutreachProvider } from "../outreach-context";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const row = (id: string, over: Partial<RosterRow> = {}): RosterRow => ({
+  id,
+  name: id,
+  classYear: 2024,
+  city: "Boston",
+  stage: "notInvited",
+  contactEmail: `${id.toLowerCase()}@example.edu`,
+  dartmouthOnly: false,
+  batch: null,
+  inviteSentAt: null,
+  inviteUsedAt: null,
+  inviteExpiresAt: null,
+  lastActiveAt: null,
+  ...over,
+});
+
+const ROWS = [row("Ada"), row("Alan", { dartmouthOnly: true, contactEmail: "alan@dali.dartmouth.edu" })];
+const EXTRAS: OutreachBoardExtras = {
+  initiatives: [
+    {
+      id: "e1",
+      title: "Winter meetup",
+      startsAt: null,
+      endsAt: null,
+      ownerId: null,
+      ownerName: null,
+      communityEventId: null,
+      scheduledMeetingId: null,
+      linkLabel: null,
+      roles: [{ id: "r1", epicId: "e1", title: "Panelist", slots: 2, done: 0, checklist: null }],
+    },
+  ],
+  declines: [{ alumId: "Ada", storyId: "r1", epicId: "e1", label: "Panelist · Winter meetup" }],
+  eventOptions: [],
+  meetingOptions: [],
+};
+
+let container: HTMLDivElement;
+let root: Root;
+let calls: { url: string; body: Record<string, unknown> }[];
+
+async function mount(node: ReactNode) {
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/",
+        element: (
+          <ToastProvider>
+            <DialogProvider>
+              <OutreachProvider rows={ROWS} extras={EXTRAS} currentUserId="u1" owners={[{ id: "u1", name: "Grace Hopper" }]}>
+                {node}
+              </OutreachProvider>
+            </DialogProvider>
+          </ToastProvider>
+        ),
+      },
+    ],
+    { initialEntries: ["/"] },
+  );
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => {
+    root.render(<RouterProvider router={router} />);
+  });
+}
+
+const flush = () => act(async () => void (await Promise.resolve()));
+const byText = (sel: string, text: string) => [...document.querySelectorAll<HTMLElement>(sel)].find((e) => e.textContent?.trim() === text);
+
+beforeEach(() => {
+  calls = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
+      calls.push({ url, body });
+      const json =
+        body.intent === "emailDraft"
+          ? { subject: "Winter meetup: Panelist", body: "Hi Ada,", address: "ada@example.edu", dartmouthOnly: false, alumName: "Ada" }
+          : body.intent === "emailSend"
+            ? { results: [{ taskId: "t1", ok: true }], sent: 1, failed: 0 }
+            : { created: 1, skipped: 0, failed: 0, taskIds: ["t1"] };
+      return { ok: true, status: 200, json: async () => json } as Response;
+    }),
+  );
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+});
+
+describe("OpenRoleCard", () => {
+  const openRole = { role: EXTRAS.initiatives[0]!.roles[0]!, initiative: EXTRAS.initiatives[0]!, open: 2 };
+
+  it("names the role with its open count and offers Add alums, or Add alum for one slot", async () => {
+    const onAdd = vi.fn();
+    await mount(<OpenRoleCard openRole={openRole} showInitiative editable onAdd={onAdd} />);
+    expect(container.textContent).toContain("Panelist · 2 open");
+    expect(container.textContent).toContain("Winter meetup");
+    act(() => byText("button", "Add alums")!.click());
+    expect(onAdd).toHaveBeenCalled();
+  });
+
+  it("says Add alum for one open slot and hides the button when read only", async () => {
+    await mount(<OpenRoleCard openRole={{ ...openRole, open: 1 }} showInitiative={false} editable onAdd={() => undefined} />);
+    expect(byText("button", "Add alum")).toBeTruthy();
+    act(() => root.unmount());
+    root = createRoot(container);
+    await act(async () => root.render(<div />));
+  });
+});
+
+describe("AddAlumDialog", () => {
+  it("warns inline when a chosen alum declined that role before, and keeps Add alum disabled until a role and alum are set", async () => {
+    await mount(
+      <AddAlumDialog seed={{ storyId: "r1", epicId: "e1" }} fixedAlumIds={["Ada"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />,
+    );
+    expect(document.body.textContent).toContain("Ada: Declined Panelist · Winter meetup");
+  });
+
+  it("shows no warning for an alum without a decline and posts the add with the owner", async () => {
+    await mount(
+      <AddAlumDialog seed={{ storyId: "r1", epicId: "e1" }} fixedAlumIds={["Alan"]} ownerOptions={[{ id: "u1", name: "Grace Hopper" }]} currentUserId="u1" onClose={() => undefined} />,
+    );
+    expect(document.body.textContent).not.toContain("Declined");
+    await act(async () => byText("button", "Add alum")!.click());
+    await flush();
+    expect(calls[0]!.body).toEqual({ intent: "addAlums", alumIds: ["Alan"], storyId: "r1", ownerId: "u1" });
+  });
+
+  it("does not post without a role", async () => {
+    await mount(<AddAlumDialog seed={{}} fixedAlumIds={["Alan"]} ownerOptions={[]} currentUserId="u1" onClose={() => undefined} />);
+    expect((byText("button", "Add alum") as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+describe("ComposeDialog", () => {
+  it("prefills from the template, warns about a Dartmouth-only address and sends with a compose id", async () => {
+    await mount(<ComposeDialog cards={[{ taskId: "t1", alumId: "Alan" }]} onClose={() => undefined} />);
+    await flush();
+    expect(document.body.textContent).toContain("only a Dartmouth address");
+    expect((document.querySelector("input[type=text], input:not([type])") as HTMLInputElement).value).toBe("Winter meetup: Panelist");
+    expect(calls[0]!.body).toMatchObject({ intent: "emailDraft", taskId: "t1", raw: false });
+    await act(async () => byText("button", "Send email")!.click());
+    await flush();
+    const send = calls.find((c) => c.body.intent === "emailSend")!;
+    expect(send.body).toMatchObject({ taskIds: ["t1"], subject: "Winter meetup: Panelist", body: "Hi Ada," });
+    expect(typeof send.body.composeId).toBe("string");
+  });
+
+  it("loads the raw template for several cards and sends to all of them", async () => {
+    await mount(
+      <ComposeDialog cards={[{ taskId: "t1", alumId: "Ada" }, { taskId: "t2", alumId: "Alan" }]} onClose={() => undefined} />,
+    );
+    await flush();
+    expect(calls[0]!.body.raw).toBe(true);
+    expect(document.body.textContent).toContain("1 alum has only a Dartmouth address");
+    await act(async () => byText("button", "Send 2 emails")!.click());
+    await flush();
+    expect(calls.find((c) => c.body.intent === "emailSend")!.body.taskIds).toEqual(["t1", "t2"]);
+  });
+});

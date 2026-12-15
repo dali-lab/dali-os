@@ -204,12 +204,12 @@ export async function notifySessionReminder(args: {
   sessionTitle: string | null;
   datetime: Date;
   location: string | null;
-}): Promise<void> {
+}): Promise<{ recipients: number }> {
   const enrollees = await prisma.educationApplication.findMany({
     where: { offeringId: args.offeringId, status: "Approved" },
     select: { applicant: { select: { id: true, daliEmail: true } } },
   });
-  if (enrollees.length === 0) return;
+  if (enrollees.length === 0) return { recipients: 0 };
 
   const label = args.sessionTitle ?? `Session ${args.sequence}`;
   const when = args.datetime.toLocaleString("en-US", {
@@ -221,31 +221,24 @@ export async function notifySessionReminder(args: {
     minute: "2-digit",
   });
 
-  try {
-    await notify({
-      eventType: "education.session_reminder",
-      message: {
-        vars: {
-          itemTitle: label,
-          contextName: args.offeringTitle,
-          // A course session happens in a room in Hanover, so the lab zone is right.
-          when: `${when} (ET)`,
-          itemDetail: args.location ? ` · ${args.location}` : "",
-        },
-        linkLabel: "Open the course hub",
-        dedupKey: `education.session_reminder:${args.sessionId}`,
+  await notify({
+    eventType: "education.session_reminder",
+    message: {
+      vars: {
+        itemTitle: label,
+        contextName: args.offeringTitle,
+        when: `${when} (ET)`,
+        itemDetail: args.location ? ` · ${args.location}` : "",
       },
-      recipients: enrollees.map(({ applicant }) => ({
-        userId: applicant.id,
-        link: `${educationLink(applicant, args.offeringId)}/hub`,
-      })),
-    });
-  } catch (err) {
-    console.error("session reminder notification failed", {
-      offeringId: args.offeringId,
-      error: err instanceof Error ? err.message : String(err),
-    });
-  }
+      linkLabel: "Open the course hub",
+      dedupKey: `education.session_reminder:${args.sessionId}`,
+    },
+    recipients: enrollees.map(({ applicant }) => ({
+      userId: applicant.id,
+      link: `${educationLink(applicant, args.offeringId)}/hub`,
+    })),
+  });
+  return { recipients: enrollees.length };
 }
 
 /**
@@ -288,7 +281,7 @@ async function sendDecisionEmail(args: {
         text: htmlToPlainText(html),
         preheader: subject,
       },
-      { footer: "transactional" },
+      { footer: "transactional", blocksSeed: "education.decision" },
     );
 
     const userRef = args.applicant.id.toLowerCase();
@@ -320,9 +313,8 @@ async function sendDecisionEmail(args: {
 }
 
 /**
- * Email a newly-invited external (non-DALI) instructor. They authenticate with
- * Dartmouth SSO; the link deep-links into the management surface and login-next
- * returns them there after CAS. Transactional (outside the notification
+ * Email a newly-invited external (non-DALI) instructor. The link deep-links into
+ * the management surface and login-next returns them there after sign-in. Transactional (outside the notification
  * preference layer), like the other applicant/portal education email.
  */
 export async function notifyExternalInstructorInvite(args: {

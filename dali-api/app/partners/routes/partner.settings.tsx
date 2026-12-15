@@ -1,9 +1,15 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher, useLoaderData } from "react-router";
-import { MoreHorizontal } from "lucide-react";
+import { Home, MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { withEvents } from "~/lib/events/emit.server";
+import { updatePartnerContact } from "~/partners/lib/partner-contact-records.server";
+import {
+  removePartnerMember,
+  setPartnerMemberRole,
+  updatePartnerOrg,
+} from "~/partners/lib/partner-org-records.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { isValidTimezone } from "~/lib/timezone";
 import { PhotoUploadField } from "~/components/PhotoUploadField";
@@ -32,6 +38,13 @@ import {
 
 export const meta: Route.MetaFunction = () => [{ title: "Settings · DALI OS" }];
 
+export const handle = {
+  breadcrumbTrail: () => [
+    { label: "Home", to: "/partner", icon: <Home className="h-3.5 w-3.5" /> },
+    { label: "Settings" },
+  ],
+};
+
 type ActionResult = { ok: true; intent: string } | { ok: false; error: string };
 
 const REPLY_EVENT = "collab.comment_reply";
@@ -50,6 +63,12 @@ export async function loader({ request }: Route.LoaderArgs) {
   ]);
   const [contactFirst = "", ...contactRest] = ctx.contact.name.split(" ");
   const dateZone = user?.timeZone ?? "America/New_York";
+
+  const consentRows = await prisma.partnerOrg.findMany({
+    where: { id: { in: ctx.memberships.map((m) => m.orgId) } },
+    select: { id: true, showcaseConsent: true },
+  });
+  const consentByOrg = new Map(consentRows.map((r) => [r.id, r.showcaseConsent]));
 
   const orgs = await Promise.all(
     ctx.memberships
@@ -71,6 +90,7 @@ export async function loader({ request }: Route.LoaderArgs) {
           logoUrl: m.org.logoUrl,
           logoPreviewUrl,
           primaryContactId: m.org.primaryContactId,
+          showcaseConsent: consentByOrg.get(m.orgId) ?? false,
           myMembershipId: m.id,
           myRole: m.role,
           members,
@@ -150,8 +170,8 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!firstName) return fail("Enter your name.");
     const timeZone = text(form, "timeZone") || null;
     if (timeZone && !isValidTimezone(timeZone)) return fail("Choose a valid time zone.");
-    await prisma.$transaction([
-      prisma.user.update({
+    await withEvents(async (tx) => {
+      await tx.user.update({
         where: { id: ctx.auth.user.sub },
         data: {
           firstName,
@@ -160,12 +180,14 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
           timeZone,
           photoUrl: text(form, "photoUrl") || null,
         },
-      }),
-      prisma.partnerContact.update({
-        where: { id: ctx.contact.id },
-        data: { name: [firstName, lastName].filter(Boolean).join(" ") },
-      }),
-    ]);
+      });
+      await updatePartnerContact(
+        ctx.contact.id,
+        { name: [firstName, lastName].filter(Boolean).join(" ") },
+        { actorUserId: ctx.auth.user.sub, request },
+        tx,
+      );
+    });
     return done;
   }
 
@@ -179,22 +201,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
     if (!name) return fail("Enter the organization's name.");
     const website = normalizeWebsite(text(form, "website"));
     if ("error" in website) return fail(website.error);
-    await prisma.$transaction([
-      prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: { name, website: website.url, logoUrl: text(form, "logoUrl") || null },
-      }),
-      prisma.partnerMembership.update({
-        where: { id: membership.id },
-        data: { role: text(form, "role") || null },
-      }),
-    ]);
-    await logAuditEvent({
-      action: "partner.org.update",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "partner-settings" },
-      request,
+    const actor = { actorUserId: ctx.auth.user.sub, request };
+    await withEvents(async (tx) => {
+      await updatePartnerOrg(
+        org.id,
+        {
+          name,
+          website: website.url,
+          logoUrl: text(form, "logoUrl") || null,
+          showcaseConsent: form.get("showcaseConsent") === "on",
+        },
+        { ...actor, via: "partner-settings" },
+        tx,
+      );
+      await setPartnerMemberRole({ orgId: org.id, membershipId: membership.id, role: text(form, "role") || null }, actor, tx);
     });
     return done;
   }
@@ -210,33 +230,20 @@ export async function action({ request }: Route.ActionArgs): Promise<ActionResul
       if (org.primaryContactId && !isPrimary) {
         return fail("Only the primary contact can change this.");
       }
-      await prisma.partnerOrg.update({
-        where: { id: org.id },
-        data: { primaryContactId: target.id },
-      });
-      await logAuditEvent({
-        action: "partner.org.update",
-        userId: ctx.auth.user.sub,
-        targetId: org.id,
-        metadata: { change: "primary-contact" },
-        request,
-      });
+      await updatePartnerOrg(
+        org.id,
+        { primaryContactId: target.id },
+        { actorUserId: ctx.auth.user.sub, request, via: "partner-settings" },
+      );
       return done;
     }
 
     if (!isPrimary) return fail("Only the primary contact can remove members.");
     if (target.id === membership.id) return fail("You can't remove yourself.");
-    await prisma.partnerMembership.update({
-      where: { id: target.id },
-      data: { endedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "partner.member.remove",
-      userId: ctx.auth.user.sub,
-      targetId: org.id,
-      metadata: { membershipId: target.id },
-      request,
-    });
+    await removePartnerMember(
+      { orgId: org.id, membershipId: target.id },
+      { actorUserId: ctx.auth.user.sub, request },
+    );
     return done;
   }
 
@@ -359,6 +366,12 @@ function OrganizationSection({ org, userId }: { org: OrgData; userId: string }) 
           initialKey={org.logoUrl}
           initialPreviewUrl={org.logoPreviewUrl}
           readOnly={false}
+        />
+        <Toggle
+          tone="os"
+          name="showcaseConsent"
+          defaultChecked={org.showcaseConsent}
+          label={`The lab can name ${org.name} and show its projects on the DALI website`}
         />
         <FormError error={error} />
         <Button type="submit" disabled={busy} className="self-start">

@@ -10,6 +10,7 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/rooms/lib/rooms.server", () => ({ createRoom: vi.fn(), updateRoom: vi.fn() }));
 vi.mock("~/rooms/lib/room-display.server", () => ({ createDisplaySetupCode: vi.fn() }));
 vi.mock("~/lib/display-scan.server", () => ({ getActiveDisplayScan: vi.fn(), stopDisplayScan: vi.fn() }));
 
@@ -18,6 +19,7 @@ import { requireAuth } from "~/lib/auth";
 import { isAdmin, isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { getActiveDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
+import { createRoom, updateRoom } from "~/rooms/lib/rooms.server";
 import { createDisplaySetupCode } from "~/rooms/lib/room-display.server";
 import { action, loader } from "~/rooms/routes/admin.rooms";
 
@@ -234,5 +236,23 @@ describe("Core ▸ Rooms two-room displays", () => {
     ] as never);
     const { rooms } = await load();
     expect(rooms[0]!.sharedDisplays).toEqual([]);
+  });
+});
+
+describe("Core ▸ Rooms room writes", () => {
+  it("creates, edits, archives and restores through the room owners as the admin", async () => {
+    await submit({ intent: "create-room", name: "Den", description: "", capacity: "4" });
+    expect(createRoom).toHaveBeenCalledWith({ name: "Den", description: null, capacity: 4 }, "core-1", expect.any(Request));
+    await submit({ intent: "update-room", id: "r1", name: "Den 2", description: "", capacity: "" });
+    expect(updateRoom).toHaveBeenCalledWith("r1", { name: "Den 2", description: null, capacity: null }, "core-1", expect.any(Request));
+    await submit({ intent: "archive-room", id: "r1" });
+    expect(updateRoom).toHaveBeenLastCalledWith("r1", { archived: true }, "core-1", expect.any(Request));
+    await submit({ intent: "unarchive-room", id: "r1" });
+    expect(updateRoom).toHaveBeenLastCalledWith("r1", { archived: false }, "core-1", expect.any(Request));
+  });
+
+  it("writes nothing for an invalid capacity", async () => {
+    await submit({ intent: "create-room", name: "Den", capacity: "0" });
+    expect(createRoom).not.toHaveBeenCalled();
   });
 });

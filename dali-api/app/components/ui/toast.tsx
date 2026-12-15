@@ -10,6 +10,7 @@ import {
 } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { TOUCH_HIT_AREA } from "./touch-target";
 import { OS_SURFACE_CLASS } from "./floating/styles";
 import { Z } from "~/components/ui/z";
 
@@ -118,7 +119,7 @@ function ToastViewport({
   onDismiss: (id: number) => void;
 }) {
   return (
-    <div className={`pointer-events-none fixed inset-x-0 bottom-0 ${Z.modal} flex flex-col items-end gap-2 p-4 sm:p-6`}>
+    <div className={`pointer-events-none fixed inset-x-0 bottom-0 ${Z.modal} flex flex-col items-end gap-2 p-4 max-md:top-14 max-md:bottom-auto sm:p-6`}>
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
       ))}
@@ -237,7 +238,7 @@ function ToastItem({
         type="button"
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss"
-        className="-m-1 shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground"
+        className={cn("-m-1 shrink-0 rounded p-1 text-muted-foreground/70 hover:bg-muted hover:text-foreground", TOUCH_HIT_AREA)}
       >
         <X className="h-4 w-4" aria-hidden />
       </button>

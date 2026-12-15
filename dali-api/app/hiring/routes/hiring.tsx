@@ -5,7 +5,7 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getMyWorkData, hasHiringAccess } from "~/hiring/lib/my-work.server";
 import { useOsChrome } from "~/components/os-chrome";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { PageTabRow } from "~/components/os-page";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { ReviewsView } from "~/hiring/components/my-work/ReviewsView";
 import { DelibsView } from "~/hiring/components/my-work/DelibsView";
@@ -56,10 +56,10 @@ type View = keyof typeof VIEWS;
 
 export default function MyWork() {
   const data = useLoaderData<typeof loader>();
-  const { pageTitle, panel, bodyText } = useOsChrome();
+  const { panel, bodyText } = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const title = <h1 className={pageTitle}>My work</h1>;
+  const title = <h1 className="sr-only">My work</h1>;
 
   if (!data.hasWork) {
     return (
@@ -98,9 +98,9 @@ export default function MyWork() {
       {title}
 
       {available.length > 1 && (
-        <SegmentedTabButtons
+        <PageTabRow
           label="My work"
-          items={available.map((v) => ({
+          tabs={available.map((v) => ({
             label: VIEWS[v].label,
             icon: VIEWS[v].icon,
             active: v === view,

@@ -3,18 +3,20 @@ import {
   FEATURE_FLAGS,
   evaluateFlag,
   evaluateVariant,
+  isFeatureFlagKey,
   type FeatureFlagDef,
 } from "../feature-flags";
 import type { UserRoles } from "../roles";
 
 const noRoles: UserRoles = {
   isLabMember: true,
+  isCurrentMember: true,
   isCore: false,
   isAdmin: false,
   isDomainLead: false,
   isInstructor: false,
   isInterviewer: false,
-  isAlumni: false,
+  hasAlumniView: false,
   isStaff: false,
   canViewForms: false,
   canViewStaffing: false,
@@ -99,19 +101,8 @@ describe("refer-a-partner flag", () => {
 });
 
 describe("slides-collab", () => {
-  it("is registered and ships off", () => {
-    const flag = FEATURE_FLAGS.find((f) => f.key === "slides-collab") as FeatureFlagDef | undefined;
-    expect(flag).toBeDefined();
-    expect(flag!.defaultEnabled).toBeUndefined();
-    expect(flag!.defaultEveryone).toBeUndefined();
-  });
-});
-
-describe("slides-live", () => {
-  it("is registered and ships off", () => {
-    const flag = FEATURE_FLAGS.find((f) => f.key === "slides-live") as FeatureFlagDef | undefined;
-    expect(flag).toBeDefined();
-    expect(flag!.defaultEnabled).toBeUndefined();
-    expect(flag!.defaultEveryone).toBeUndefined();
+  it("is no longer a flag: live editing is on for everyone", () => {
+    expect(FEATURE_FLAGS.some((f) => (f.key as string) === "slides-collab")).toBe(false);
+    expect(isFeatureFlagKey("slides-collab")).toBe(false);
   });
 });

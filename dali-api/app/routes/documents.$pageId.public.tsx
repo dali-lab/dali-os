@@ -1,6 +1,8 @@
 import { useLoaderData } from "react-router";
 import type { Route } from "./+types/documents.$pageId.public";
 import { prisma } from "~/lib/db.server";
+import { PAGE_ACCESS_SELECT } from "~/lib/pageAccess.server";
+import { isPublicDoc } from "~/lib/public-doc.server";
 import { cn } from "~/lib/cn";
 import { normalizePageTypography } from "~/drive/lib/page-typography";
 import { DocEditor } from "~/components/doc";
@@ -27,19 +29,17 @@ export async function loader({ params }: Route.LoaderArgs) {
   const page = await prisma.page.findUnique({
     where: { id: params.pageId },
     select: {
-      id: true,
       title: true,
       iconEmoji: true,
       coverImageUrl: true,
       typography: true,
-      archivedAt: true,
-      linkAccess: true,
       updatedAt: true,
+      ...PAGE_ACCESS_SELECT,
     },
   });
   // Only genuinely-public, live documents render here. Anything else is a 404
   // that reveals nothing about whether the page exists.
-  if (!page || page.archivedAt !== null || page.linkAccess !== "Public") {
+  if (!page || !(await isPublicDoc(page))) {
     throw new Response("Not found", { status: 404 });
   }
 

@@ -24,7 +24,8 @@ function openMenu() {
         <Menu trigger={<button type="button">Open</button>} ariaLabel="Actions">
           <Menu.Item>Rename</Menu.Item>
           <Menu.Item shortcut="⌥ click">Beside</Menu.Item>
-          <Menu.Item destructive>Delete</Menu.Item>
+          <Menu.Item destructive icon={<i data-testid="del-icon" />}>Delete</Menu.Item>
+          <Menu.Item icon={<i data-testid="plain-icon" />}>Plain</Menu.Item>
           <Menu.LinkItem to="/x">Open page</Menu.LinkItem>
         </Menu>
       </MemoryRouter>,
@@ -37,7 +38,7 @@ function openMenu() {
 describe("Menu rows", () => {
   it("use the os row shape", () => {
     const rows = openMenu();
-    expect(rows).toHaveLength(4);
+    expect(rows).toHaveLength(5);
     for (const row of rows) {
       expect(row.classList.contains("rounded-lg")).toBe(true);
       expect(row.classList.contains("px-3")).toBe(true);
@@ -52,8 +53,14 @@ describe("Menu rows", () => {
     expect(del.className).not.toContain("red-600");
   });
 
+  it("tints a destructive row's icon red and a plain row's icon grey", () => {
+    openMenu();
+    expect(document.querySelector("[data-testid='del-icon']")!.parentElement!.classList.contains("text-destructive")).toBe(true);
+    expect(document.querySelector("[data-testid='plain-icon']")!.parentElement!.classList.contains("text-muted-foreground")).toBe(true);
+  });
+
   it("give a plain row and a link row the same colour", () => {
-    const [rename, , , link] = openMenu();
+    const [rename, , , , link] = openMenu();
     expect(rename.classList.contains("text-foreground")).toBe(true);
     expect(link.classList.contains("text-foreground")).toBe(true);
   });
@@ -97,12 +104,42 @@ describe("Menu.Sub and checked rows", () => {
     expect(document.body.querySelector("[data-menu-sub]")!.textContent).toContain("Bring forward");
   });
 
-  it("opens on hover and from the right arrow key", () => {
+  const hover = (pointerType: string) =>
+    act(() => void sub().dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType })));
+
+  it("opens on mouse hover", () => {
     openWithSub(() => {});
-    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
-    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    hover("mouse");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+  });
+
+  it("opens from the right arrow key", () => {
+    openWithSub(() => {});
     act(() => void sub().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })));
     expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+  });
+
+  it("stays open after a touch tap, which sends pointer enter, mouse enter and click together", () => {
+    openWithSub(() => {});
+    hover("touch");
+    act(() => void sub().dispatchEvent(new MouseEvent("mouseover", { bubbles: true })));
+    act(() => sub().click());
+    expect(sub().getAttribute("aria-expanded")).toBe("true");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+    hover("touch");
+    act(() => sub().click());
+    expect(document.body.querySelector("[data-menu-sub]")).toBeNull();
+  });
+
+  it("closes when the mouse leaves the row but not when a touch leaves", () => {
+    openWithSub(() => {});
+    act(() => sub().click());
+    const leave = (pointerType: string) =>
+      act(() => void sub().dispatchEvent(new PointerEvent("pointerout", { bubbles: true, pointerType, relatedTarget: document.body })));
+    leave("touch");
+    expect(document.body.querySelector("[data-menu-sub]")).not.toBeNull();
+    leave("mouse");
+    expect(document.body.querySelector("[data-menu-sub]")).toBeNull();
   });
 
   it("runs a submenu row and closes the whole menu", () => {

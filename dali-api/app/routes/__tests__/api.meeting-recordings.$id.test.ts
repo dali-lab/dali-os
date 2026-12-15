@@ -10,11 +10,11 @@ vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn().mockResolvedValue(false) }));
 vi.mock("~/lib/transcription/chunks.server", () => ({ deletePrefix: vi.fn() }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-recording.server", () => ({
   canReadRecording: vi.fn(),
   canRecordInto: vi.fn(),
   claimRecording: vi.fn(),
+  deleteRecordings: vi.fn(),
   finalizeEmpty: vi.fn(),
   finishRecording: vi.fn(),
   parseSpeakerMap: vi.fn(),
@@ -27,13 +27,13 @@ vi.mock("~/calendar/lib/meeting-recording.server", () => ({
 }));
 
 import { requireAuth } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
 import { isCore } from "~/lib/roles";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { prisma } from "~/lib/db.server";
 import {
   canReadRecording,
   canRecordInto,
+  deleteRecordings,
   finalizeEmpty,
   requestStop,
   startProcessing,
@@ -335,14 +335,10 @@ describe('POST /api/meeting-recordings/:id { action: "stop" }', () => {
       recording({ lastChunkAt: new Date(Date.now() - 3 * 60_000) }) as never,
     );
     await run({ action: "stop", final: true });
-    expect(logAuditEvent).toHaveBeenCalledTimes(1);
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "recording.stop",
-        userId: "u2",
-        targetId: "rec1",
-        metadata: { final: true, byOwner: false },
-      }),
+    expect(requestStop).toHaveBeenCalledTimes(1);
+    expect(requestStop).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "rec1" }),
+      { actorId: "u2", final: true, byOwner: false, request: expect.any(Request) },
     );
   });
 
@@ -354,33 +350,34 @@ describe('POST /api/meeting-recordings/:id { action: "stop" }', () => {
     } as never);
     vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue(recording() as never);
     await run({ action: "stop" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "u1", metadata: { final: false, byOwner: true } }),
+    expect(requestStop).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ actorId: "u1", final: false, byOwner: true }),
     );
   });
 
-  it("does not log a refused stop", async () => {
+  it("does not stop on a refused stop", async () => {
     vi.mocked(canRecordInto).mockResolvedValue(false);
     vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue(recording() as never);
     await run({ action: "stop" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(requestStop).not.toHaveBeenCalled();
   });
 
-  it("does not log an editor's final stop refused as ownerOnly", async () => {
+  it("does not stop on an editor's final stop refused as ownerOnly", async () => {
     vi.mocked(canRecordInto).mockResolvedValue(true);
     vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue(
       recording({ lastChunkAt: new Date(Date.now() - 30_000) }) as never,
     );
     await run({ action: "stop", final: true });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(requestStop).not.toHaveBeenCalled();
   });
 
-  it("does not log a stop on an already finalized recording", async () => {
+  it("does not stop an already finalized recording", async () => {
     vi.mocked(prisma.meetingRecording.findUnique).mockResolvedValue(
       recording({ finalizedAt: new Date() }) as never,
     );
     await run({ action: "stop" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(requestStop).not.toHaveBeenCalled();
   });
 });
 
@@ -438,14 +435,10 @@ describe("DELETE /api/meeting-recordings/:id", () => {
     const res = await del();
     expect(res.status).toBe(200);
     expect(deletePrefix).toHaveBeenCalledWith("rec1");
-    expect(prisma.meetingRecording.delete).toHaveBeenCalledWith({ where: { id: "rec1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "recording.discard",
-        userId: "u2",
-        targetId: "rec1",
-        metadata: { ownerId: "u1", documentName: "doc:p1:body", status: "Recording" },
-      }),
+    expect(deleteRecordings).toHaveBeenCalledWith(
+      [expect.objectContaining({ id: "rec1", userId: "u1", documentName: "doc:p1:body", status: "Recording" })],
+      { kind: "member", userId: "u2" },
+      { reason: "user", request: expect.any(Request) },
     );
   });
 
@@ -458,17 +451,14 @@ describe("DELETE /api/meeting-recordings/:id", () => {
     const res = await del();
     expect(res.status).toBe(200);
     expect(isCore).not.toHaveBeenCalled();
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "recording.discard", userId: "u1" }),
-    );
+    expect(deleteRecordings).toHaveBeenCalledWith(expect.anything(), { kind: "member", userId: "u1" }, expect.anything());
   });
 
   it("refuses a non-owner who isn't Core and logs nothing", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     const res = await del();
     expect(res.status).toBe(403);
-    expect(prisma.meetingRecording.delete).not.toHaveBeenCalled();
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(deleteRecordings).not.toHaveBeenCalled();
   });
 });
 

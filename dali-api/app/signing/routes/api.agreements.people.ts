@@ -1,3 +1,4 @@
+import { fullName } from "~/lib/display";
 import type { Route } from "./+types/api.agreements.people";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -41,7 +42,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   const results = rows.map((u) => ({
     userId: u.id,
-    name: `${u.firstName} ${u.lastName}`.trim(),
+    name: fullName(u),
     email: u.daliEmail,
   }));
 

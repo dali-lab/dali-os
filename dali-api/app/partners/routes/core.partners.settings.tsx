@@ -1,10 +1,11 @@
+import { memberActor } from "~/lib/events/emit.server";
 import { Navigate, redirect, useSearchParams } from "react-router";
 import type { Route } from "./+types/core.partners.settings";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { listSelectableForms } from "~/projects/lib/form-slots";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
 import {
@@ -28,7 +29,7 @@ const DEFAULT_STALE_DAYS = 14;
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   const [settings, cycleTermIds, applicationFormBinding, surveyFormBinding, selectableForms] =
@@ -43,7 +44,7 @@ export async function loader({ request }: Route.LoaderArgs) {
         maintenanceMediumCents: true,
       },
     }),
-    getActiveCoreCycleTermIds(request),
+    getCoreAccessTermIds(request),
     getApplicationFormBinding(),
     getSurveyFormBinding(),
     listSelectableForms(),
@@ -201,6 +202,8 @@ export async function action({ request }: Route.ActionArgs) {
     if (!binding) return { error: "Choose a form first." };
     const result = await setFormPublished(binding.formId, form.get("published") === "1", {
       clearWindow: true,
+      actor: memberActor(auth.user.sub),
+      request,
     });
     if ("error" in result) return { error: result.error };
     return { ok: true };

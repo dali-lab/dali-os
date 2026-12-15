@@ -12,7 +12,7 @@ import { PagesTab } from "./PagesTab";
 import { QuizTab } from "./QuizTab";
 import { SlidesTab } from "./SlidesTab";
 
-type Tab = "details" | "pages" | "slides" | "lab" | "quiz";
+export type Tab = "details" | "pages" | "slides" | "lab" | "quiz";
 
 export function ModuleEditorPanel({
   journey,
@@ -20,14 +20,16 @@ export function ModuleEditorPanel({
   issues,
   onChange,
   onClose,
+  initialTab = "details",
 }: {
   journey: Journey;
   module: JourneyModule;
   issues: JourneyIssue[];
   onChange: (fn: (j: Journey) => Journey) => void;
   onClose: () => void;
+  initialTab?: Tab;
 }) {
-  const [tab, setTab] = useState<Tab>("details");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const updateMod = (fn: (m: JourneyModule) => JourneyModule) => onChange((d) => updateModule(d, mod.id, fn));
   const tabs: { id: Tab; label: string; count?: number }[] = [
     { id: "details", label: "Details" },
@@ -56,7 +58,7 @@ export function ModuleEditorPanel({
         />
       </div>
 
-      <div className="os-form min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="os-form p-6">
         {issues.length > 0 && (
           <div className="mb-5 rounded-os-item bg-os-amber/10 px-4 py-3">
             <p className="flex items-center gap-2 text-sm font-medium text-os-amber">

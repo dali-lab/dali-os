@@ -10,6 +10,9 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { HiringFormLink } from "~/forms/lib/form-links.server";
+import type { RankedBlock } from "~/forms/lib/ranked-blocks";
+import type { Question } from "~/types";
+import { RankedChoicesPanel } from "./RankedChoicesPanel";
 
 type Usage = { kind: string; label: string; href?: string | null };
 
@@ -23,6 +26,7 @@ export function FormSettingsDialog({
   managing,
   usages,
   hiringLinks,
+  rankedChoices,
   ...fields
 }: {
   open: boolean;
@@ -30,6 +34,7 @@ export function FormSettingsDialog({
   managing: { kind?: string; label: string; href?: string | null } | null;
   usages: Usage[];
   hiringLinks: HiringFormLink[];
+  rankedChoices?: { questions: Question[]; blocks: RankedBlock[] };
 } & Parameters<typeof FormSettingsFields>[0]) {
   const { heading } = useOsChrome();
   return (
@@ -99,6 +104,10 @@ export function FormSettingsDialog({
                 })}
               </div>
             </div>
+          )}
+
+          {rankedChoices && rankedChoices.questions.length > 0 && (
+            <RankedChoicesPanel formId={fields.formId} {...rankedChoices} />
           )}
 
           {hiringLinks.length > 0 && <HiringLinksPanel links={hiringLinks} />}

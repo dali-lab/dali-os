@@ -3,6 +3,7 @@ import {
   isWithinCheckInWindow,
   meetingIsUpcoming,
   ownsGoogleEvent,
+  ruleEndedBefore,
   tracksAttendance,
 } from "~/calendar/lib/meeting-occurrences";
 
@@ -129,5 +130,21 @@ describe("isWithinCheckInWindow", () => {
     expect(
       isWithinCheckInWindow({ selectedAt: null, durationMinutes: 60, recurrenceRule: null }, []),
     ).toBe(false);
+  });
+});
+
+describe("ruleEndedBefore", () => {
+  const at = new Date("2026-11-09T14:00:00.000Z");
+
+  it("is true only when UNTIL falls before the instant", () => {
+    expect(ruleEndedBefore("FREQ=WEEKLY;UNTIL=20261101T045959Z", at)).toBe(true);
+    expect(ruleEndedBefore("RRULE:FREQ=WEEKLY;UNTIL=20261201T045959Z", at)).toBe(false);
+    expect(ruleEndedBefore("FREQ=WEEKLY;UNTIL=20261109", at)).toBe(false);
+    expect(ruleEndedBefore("FREQ=WEEKLY;UNTIL=20261108", at)).toBe(true);
+  });
+
+  it("treats a rule with no UNTIL as still running", () => {
+    expect(ruleEndedBefore("FREQ=WEEKLY;COUNT=3", at)).toBe(false);
+    expect(ruleEndedBefore("FREQ=WEEKLY", at)).toBe(false);
   });
 });

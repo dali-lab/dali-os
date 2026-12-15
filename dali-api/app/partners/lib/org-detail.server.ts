@@ -1,5 +1,5 @@
 import { redirect } from "react-router";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { prisma } from "~/lib/db.server";
@@ -12,7 +12,7 @@ import { partnerRelationshipStatus } from "./partner-org";
 export async function loadPartnerOrgDetail(request: Request, orgId: string) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   const canEdit = await isCore(auth.user.sub);
   if (!canEdit) return redirect("/");
 

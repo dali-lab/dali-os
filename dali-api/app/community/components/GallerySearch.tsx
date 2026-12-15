@@ -21,10 +21,11 @@ type Item = { kind: "person"; person: GalleryPerson } | { kind: "post"; post: Ga
 // one response, and a newer navigation cancels an older one. The dropdown
 // offers people (to filter to one) and the top posts (to open one).
 export function GallerySearch({
-  mine,
+  filters = { by: null, term: null },
   results,
 }: {
-  mine: boolean;
+  /** The person and term filters that searching keeps. */
+  filters?: { by: string | null; term: string | null };
   /** Null off the feed (a post page): typing there goes to the feed. */
   results: GallerySearchResults | null;
 }) {
@@ -58,7 +59,7 @@ export function GallerySearch({
 
   function go(q: string) {
     window.clearTimeout(timer.current);
-    navigate(galleryFeedHref({ mine, q }), {
+    navigate(galleryFeedHref({ ...filters, q }), {
       replace: results !== null,
       preventScrollReset: true,
       state: { gallerySearch: true },
@@ -88,7 +89,7 @@ export function GallerySearch({
     setOpen(false);
     if (item.kind === "person") {
       setValue("");
-      navigate(galleryFeedHref({ by: item.person.id }));
+      navigate(galleryFeedHref({ by: item.person.id, term: filters.term }));
     } else {
       navigate(`/community/gallery/${item.post.id}`);
     }

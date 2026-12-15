@@ -7,10 +7,9 @@ import { useEffect, useState } from "react";
 import { Form, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { ChevronDown, Hash, Mail, RotateCw, X } from "lucide-react";
 import type { Route } from "./+types/admin.outbound-messages";
-import type { Prisma } from "~/generated/prisma/client";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
 import { Pill, type Tone } from "~/admin/components/console-ui";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { OutboundEmpty } from "~/admin/components/AdminEmptyStates";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip } from "~/components/ui/floating";
@@ -25,6 +24,7 @@ import { requireAuth } from "~/lib/auth";
 import { logAuditEvent } from "~/lib/audit";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isAdmin } from "~/lib/roles";
+import { outboxSearchWhere, subjectForViewer } from "~/lib/outbound-keys.server";
 import { formatMonthDayTime, fullName } from "~/lib/display";
 
 export const handle = adminHandle("outbox");
@@ -33,14 +33,6 @@ export const meta: Route.MetaFunction = () => [{ title: "Outbox · Admin · DALI
 
 const STATUSES = ["Pending", "Sending", "Sent", "Dead", "Canceled"] as const;
 export const PAGE_SIZE = 50;
-
-export function outboxSearchWhere(q: string): Prisma.OutboundMessageWhereInput {
-  if (!q) return {};
-  const contains = { contains: q, mode: "insensitive" as const };
-  return {
-    OR: [{ target: contains }, { recipientUserId: contains }, { eventType: contains }, { subject: contains }],
-  };
-}
 
 function retryData() {
   return { status: "Pending", nextAttemptAt: new Date(), attempts: 0, lastError: null };
@@ -55,7 +47,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const statusFilter = url.searchParams.get("status") ?? "";
   const q = url.searchParams.get("q")?.trim() ?? "";
   const page = parsePageParam(url.searchParams.get("page"));
-  const search = outboxSearchWhere(q);
+  const admin = await isAdmin(auth.user.sub);
+  const search = outboxSearchWhere(q, admin);
 
   // Counts honor the search but not the status filter, so every segment shows its true size.
   const grouped = await prisma.outboundMessage.groupBy({ by: ["status"], where: search, _count: true });
@@ -103,7 +96,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       purpose: r.purpose,
       target: r.target,
       recipientName: u ? fullName(u) || u.daliEmail : null,
-      subject: r.subject,
+      subject: subjectForViewer(r, admin),
       eventType: r.eventType,
       attempts: r.attempts,
       lastError: r.lastError,
@@ -112,7 +105,6 @@ export async function loader({ request }: Route.LoaderArgs) {
     };
   });
 
-  const admin = await isAdmin(auth.user.sub);
   const matching = statusFilter ? (counts[statusFilter] ?? 0) : total;
   return { messages, statusFilter, q, isAdmin: admin, counts, total, matching, page, hasNext };
 }
@@ -130,7 +122,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "retry-all") {
     const q = String(form.get("q") ?? "").trim();
     const { count } = await prisma.outboundMessage.updateMany({
-      where: { status: "Dead", ...outboxSearchWhere(q) },
+      where: { status: "Dead", ...outboxSearchWhere(q, await isAdmin(auth.user.sub)) },
       data: retryData(),
     });
     if (count > 0) {
@@ -457,11 +449,7 @@ export default function AdminOutboundMessages() {
         ))}
         {messages.length === 0 && (
           <li>
-            <EmptyState title="Nothing here">
-              {q
-                ? "No messages match this filter."
-                : `No ${filterLabel ? `${filterLabel} ` : ""}messages.`}
-            </EmptyState>
+            <OutboundEmpty filtered={Boolean(q)} filterLabel={filterLabel} />
           </li>
         )}
       </ul>

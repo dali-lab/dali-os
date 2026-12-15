@@ -16,7 +16,7 @@ export class UpdateProjectError extends Error {
 export const UPDATE_PROJECT_TOOL = {
   name: "update_project",
   description:
-    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status and isPrivate are Core only. Pairs with `get_project_settings` which reads these same fields.",
+    "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with `get_project (include settings)` which reads these same fields.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -45,16 +45,20 @@ export const UPDATE_PROJECT_TOOL = {
       },
       calendarEmail: {
         type: "string",
-        description: "Google Calendar email for the project. Pass an empty string to clear.",
+        description: "Google Calendar email for the project. Core only. Pass an empty string to clear.",
       },
       repoUrls: {
         type: "array",
         items: { type: "string" },
-        description: "GitHub repo URLs / slugs (one per entry). Replaces the full list.",
+        description: "GitHub repo links, https://github.com/<org>/<repo>, in the lab's GitHub organization (one per entry). Core only. Replaces the full list.",
       },
       deploymentUrl: {
         type: "string",
         description: "Live deployment URL. Pass an empty string to clear.",
+      },
+      deploymentUrlPartnerVisible: {
+        type: "boolean",
+        description: "When true, partners linked to the project can open the deployment URL from the partner portal.",
       },
       termCount: {
         type: "integer",
@@ -63,11 +67,11 @@ export const UPDATE_PROJECT_TOOL = {
       },
       githubTeamSlug: {
         type: "string",
-        description: "GitHub team slug (will be normalised to lowercase-hyphenated). Pass an empty string to clear.",
+        description: "GitHub team slug (will be normalised to lowercase-hyphenated). Core only. Pass an empty string to clear.",
       },
       slackChannelName: {
         type: "string",
-        description: "Slack channel name (will be normalised to Slack rules). Pass an empty string to clear.",
+        description: "Slack channel name (will be normalised to Slack rules). Core only. Pass an empty string to clear.",
       },
     },
     required: ["projectId"],
@@ -87,6 +91,7 @@ type UpdateProjectInput = {
   calendarEmail?: string;
   repoUrls?: string[];
   deploymentUrl?: string;
+  deploymentUrlPartnerVisible?: boolean;
   termCount?: number;
   githubTeamSlug?: string;
   slackChannelName?: string;
@@ -114,7 +119,7 @@ export async function runUpdateProject(
 
   const { projectId, ...patch } = input;
   try {
-    await updateProjectSettings({ projectId, isCore: core, patch });
+    await updateProjectSettings({ projectId, actorId: callerId, isCore: core, patch });
   } catch (err) {
     if (err instanceof HttpError) throw new UpdateProjectError(err.message, err.status);
     throw err;

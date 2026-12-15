@@ -1,6 +1,18 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+vi.mock("~/calendar/lib/simple-filing.server", () => ({ simpleFilingEnabled: vi.fn(async () => false) }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
+import { prisma as __txDb } from "~/lib/db.server";
+import { beforeEach as __txBefore } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 vi.mock("~/calendar/lib/meeting-shares.server", () => ({ syncMeetingShares: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({
@@ -13,6 +25,7 @@ vi.mock("~/lib/pages.server", () => ({
 }));
 vi.mock("~/drive/lib/drive-receivers.server", () => ({
   resolveFilingFolder: vi.fn(),
+  ensureLabMeetingsReceiver: vi.fn(),
   projectSlot: (projectId: string) => ({ processType: "Project", processId: projectId, folderType: "Meetings" }),
   singletonSlot: (processType: string, folderType: string) => ({ processType, processId: processType.toLowerCase(), folderType }),
 }));
@@ -27,7 +40,7 @@ vi.mock("~/calendar/lib/google-calendar.server", () => ({
   deleteGoogleCalendarEvent: vi.fn(),
 }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ copyPageBody: vi.fn() }));
-vi.mock("~/drive/lib/page-move.server", () => ({ movePage: vi.fn() }));
+vi.mock("~/drive/lib/drive-items.server", () => ({ moveItem: vi.fn() }));
 vi.mock("~/calendar/lib/notebooks.server", () => {
   class NotebookError extends Error {
     constructor(
@@ -37,19 +50,21 @@ vi.mock("~/calendar/lib/notebooks.server", () => {
       super(message);
     }
   }
-  return { NotebookError, createNotebook: vi.fn(), loadEditableNotebook: vi.fn() };
+  return { NotebookError, createNotebook: vi.fn(), loadShareableNotebook: vi.fn() };
 });
 vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true }, getPageAccess: vi.fn() }));
 vi.mock("~/drive/lib/drive-crumbs.server", () => ({ driveFolderCrumbs: vi.fn() }));
 vi.mock("~/collab/read", () => ({ readDocAsBlocks: vi.fn(async () => []) }));
 vi.mock("~/components/doc/schema/configs", () => ({ blocksToPlainText: vi.fn(() => "") }));
 
+import { emit } from "~/lib/events/emit.server";
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { driveFolderCrumbs } from "~/drive/lib/drive-crumbs.server";
 import { notify } from "~/lib/notify.server";
 import { isCore } from "~/lib/roles";
-import { resolveFilingFolder } from "~/drive/lib/drive-receivers.server";
+import { resolveFilingFolder, ensureLabMeetingsReceiver } from "~/drive/lib/drive-receivers.server";
+import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import {
   createProjectPage,
@@ -66,8 +81,8 @@ import {
   deleteGoogleCalendarEvent,
 } from "~/calendar/lib/google-calendar.server";
 import { copyPageBody } from "~/drive/lib/page-copy.server";
-import { movePage } from "~/drive/lib/page-move.server";
-import { NotebookError, createNotebook, loadEditableNotebook } from "~/calendar/lib/notebooks.server";
+import { moveItem } from "~/drive/lib/drive-items.server";
+import { NotebookError, createNotebook, loadShareableNotebook } from "~/calendar/lib/notebooks.server";
 import { syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { blocksToPlainText } from "~/components/doc/schema/configs";
@@ -83,9 +98,11 @@ import { isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
   // clearAllMocks keeps implementations, so a prior test's mockResolvedValue on
   // isCore would leak. Reset to the factory default; tests opt into Core.
   vi.mocked(isCore).mockResolvedValue(false);
+  vi.mocked(simpleFilingEnabled).mockResolvedValue(false);
   vi.mocked(resolveFilingFolder).mockImplementation(async (slot) => ({
     folderId:
       slot.processType === "Project" ? "folder-project" : slot.processType === "Core" ? "folder-core" : "folder-lab-notes",
@@ -169,6 +186,13 @@ describe("setMeetingProject", () => {
     });
 
     expect(res.ok).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.updated",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { scope: "fields", field: "project" },
+      request: undefined,
+    });
     expect(resolveFilingFolder).toHaveBeenCalledWith(
       { processType: "Project", processId: "proj-7", folderType: "Meetings" },
       "org-1",
@@ -186,6 +210,7 @@ describe("setMeetingProject", () => {
       "note-1",
       "notebook-1",
       "Cortex Team meeting note (Sep 10, 2026)",
+      "org-1",
     );
     expect(p.scheduledMeeting.update).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -256,7 +281,7 @@ describe("setMeetingProject", () => {
 
     it("trashes the old notebook once nothing points at it, and not when it is the same notebook", async () => {
       await refile();
-      expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("old-nb");
+      expect(trashNotebookIfAbandoned).toHaveBeenCalledWith("old-nb", "org-1");
 
       vi.mocked(trashNotebookIfAbandoned).mockClear();
       await refile({ notebookId: "notebook-1" });
@@ -353,6 +378,7 @@ describe("attachMeetingNote", () => {
 
     expect(res).toEqual({ ok: false, error: "Meeting not found", status: 404 });
     expect(p.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it("reports a notebook it created so the filing toast can undo it", async () => {
@@ -392,6 +418,12 @@ describe("attachMeetingNote", () => {
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1" });
 
     expect(res).toMatchObject({ ok: true, notePageId: "page-tab" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "meeting.note_attached",
+      entityId: "m1",
+      actor: { kind: "member", userId: "org-1" },
+      data: { pageId: "page-tab", occurrenceStart: expect.any(String) },
+    });
     expect(p.scheduledMeeting.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({
         select: expect.objectContaining({ notePages: expect.objectContaining({ where: { archivedAt: null } }) }),
@@ -774,7 +806,7 @@ describe("attachMeetingNote — notebooks", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     p.scheduledMeeting.update.mockResolvedValue({});
     p.meetingAttendance.createMany.mockResolvedValue({ count: 0 });
-    vi.mocked(loadEditableNotebook).mockResolvedValue({ id: "nb-x", title: "Other notebook", templatePageId: null } as never);
+    vi.mocked(loadShareableNotebook).mockResolvedValue({ id: "nb-x", title: "Other notebook", templatePageId: null } as never);
     vi.mocked(createNotebook).mockResolvedValue({ id: "nb-new" });
   });
 
@@ -907,6 +939,46 @@ describe("attachMeetingNote — notebooks", () => {
     expect(res).toMatchObject({ ok: true, notebookId: "nb-new", createdNotebook: true, seriesNotebookId: "nb-new" });
   });
 
+  describe("with simple filing on", () => {
+    beforeEach(() => {
+      vi.mocked(simpleFilingEnabled).mockResolvedValue(true);
+      vi.mocked(ensureLabMeetingsReceiver).mockResolvedValue("lab-meetings");
+      p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+    });
+
+    it("starts a General notebook in Meetings, private to the people invited", async () => {
+      await attachMeetingNote({ meetingId: "m1", actorId: "org-1", projectId: null, notebook: { title: "Retro" } });
+
+      expect(createNotebook).toHaveBeenCalledWith(
+        expect.objectContaining({ workspaceType: "Lab", parentPageId: "lab-meetings", restricted: true }),
+      );
+    });
+
+    it("leaves it open to the lab when the organizer chose that", async () => {
+      await attachMeetingNote({
+        meetingId: "m1",
+        actorId: "org-1",
+        projectId: null,
+        notebook: { title: "Retro", audience: "lab" },
+      });
+
+      expect(createNotebook).toHaveBeenCalledWith(expect.objectContaining({ parentPageId: "lab-meetings" }));
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    });
+
+    it("does not touch the Lab folder for a project notebook", async () => {
+      await attachMeetingNote({
+        meetingId: "m1",
+        actorId: "org-1",
+        projectId: "proj-7",
+        notebook: { title: "Retro", audience: "invitees" },
+      });
+
+      expect(ensureLabMeetingsReceiver).not.toHaveBeenCalled();
+      expect(vi.mocked(createNotebook).mock.calls[0]![0]).not.toHaveProperty("restricted");
+    });
+  });
+
   it("files a new notebook in the chosen folder", async () => {
     p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
     findFolder({ id: "f-1", kind: "Folder", archivedAt: null, workspaceType: "Lab", workspaceId: null });
@@ -935,7 +1007,7 @@ describe("attachMeetingNote — notebooks", () => {
 
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1", notebook: { existingId: "nb-x" } });
 
-    expect(movePage).not.toHaveBeenCalled();
+    expect(moveItem).not.toHaveBeenCalled();
     expect(res).not.toHaveProperty("declinedLinks");
     expect(res).not.toHaveProperty("declinedMove");
   });
@@ -964,11 +1036,11 @@ describe("attachMeetingNote — notebooks", () => {
 
   it("passes a notebook the actor can't edit back as its own error", async () => {
     p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
-    vi.mocked(loadEditableNotebook).mockRejectedValue(new NotebookError("You can't edit this notebook", 403));
+    vi.mocked(loadShareableNotebook).mockRejectedValue(new NotebookError("You can't share this notebook", 403));
 
     const res = await attachMeetingNote({ meetingId: "m1", actorId: "org-1", notebook: { existingId: "nb-x" } });
 
-    expect(res).toEqual({ ok: false, error: "You can't edit this notebook", status: 403 });
+    expect(res).toEqual({ ok: false, error: "You can't share this notebook", status: 403 });
     expect(createNotebookTab).not.toHaveBeenCalled();
   });
 
@@ -1048,7 +1120,7 @@ describe("where a whiteboard is filed", () => {
     });
 
     it("beside an existing notebook, wherever it lives", async () => {
-      vi.mocked(loadEditableNotebook).mockResolvedValue({
+      vi.mocked(loadShareableNotebook).mockResolvedValue({
         id: "nb-9",
         title: "Weekly",
         templatePageId: null,
@@ -1122,6 +1194,20 @@ describe("where a whiteboard is filed", () => {
       expect(projectPage).toHaveBeenCalledWith(
         expect.objectContaining({ projectId: "proj-3", parentPageId: "folder-atlas", kind: "Whiteboard" }),
       );
+      expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+        type: "meeting.whiteboard_attached",
+        entityId: "m1",
+        actor: { kind: "member", userId: "org-1" },
+        data: { pageId: "page-project" },
+      });
+    });
+
+    it("shares the new board with the meeting's attendees", async () => {
+      p.scheduledMeeting.findUnique.mockResolvedValue(meetingRow());
+
+      await attachMeetingWhiteboard({ meetingId: "m1", actorId: "org-1" });
+
+      expect(syncMeetingShares).toHaveBeenCalledWith("m1");
     });
 
     it("prefers the notebook's place over where the first note sits", async () => {
@@ -1162,4 +1248,8 @@ describe("where a whiteboard is filed", () => {
       expect(projectPage).toHaveBeenCalledWith(expect.objectContaining({ projectId: "proj-7", parentPageId: "folder-project" }));
     });
   });
+});
+
+__txBefore(() => {
+  (__txDb as any).$transaction = vi.fn((arg: any) => (typeof arg === "function" ? arg(__txDb) : Promise.all(arg)));
 });

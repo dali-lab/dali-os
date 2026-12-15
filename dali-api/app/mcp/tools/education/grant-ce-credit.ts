@@ -42,6 +42,7 @@ export async function runGrantCeCredit(ctx: McpCtx, args: Args) {
   }
 
   const result = await grantManualCredit({
+    request: ctx.request,
     userId: args.userId,
     termId: args.termId,
     reason: args.reason,

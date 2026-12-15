@@ -1,8 +1,9 @@
 import type { Route } from "./+types/api.tasks.$id.comments";
 import { prisma } from "~/lib/db.server";
-import { requireMemberSession, requireProjectEditAccess } from "~/lib/auth";
+import { requireLabMemberSession, requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { resolvePhotoUrl } from "~/lib/photo";
+import { canReadBoardProject } from "../lib/board-access.server";
 import { addTaskComment, TASK_COMMENT_BODY_MAX } from "../lib/task-comments.server";
 
 // GET  /api/tasks/:id/comments — list a task's comments, oldest first.
@@ -37,14 +38,14 @@ async function commentShape(row: {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const preflight = handlePreflight(request);
   if (preflight) return preflight;
-  const gate = await requireMemberSession(request);
+  const gate = await requireLabMemberSession(request);
   if (!gate.ok) return gate.response;
 
   const task = await prisma.task.findUnique({
     where: { id: params.id },
-    select: { id: true },
+    select: { id: true, projectId: true },
   });
-  if (!task) {
+  if (!task || !(await canReadBoardProject(gate.auth.user.sub, task.projectId, request))) {
     return withCors(request, Response.json({ error: "Task not found" }, { status: 404 }));
   }
 

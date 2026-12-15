@@ -5,7 +5,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/education/lib/certificate-templates.server", () => ({
   getCertificateTemplate: vi.fn(),
-  getCertificateTemplateBgUrl: vi.fn(),
+  getCertificateTemplateBackground: vi.fn(),
   renameCertificateTemplate: vi.fn(),
   saveCertificateTemplateFields: vi.fn(),
 }));

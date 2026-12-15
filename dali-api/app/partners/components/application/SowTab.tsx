@@ -27,7 +27,7 @@ export function SowTab({
       {collabToken ? (
         <PresenceProvider pageId={`partnersow:${applicationId}`} token={collabToken} userName={userName}>
           <DocEditor
-            features="notes"
+            features="sow"
             editable={canEdit}
             placeholder="Draft the statement of work…"
             className="rounded-xl border bg-os-card py-2"

@@ -3,6 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { addApplicationDomain } from "~/partners/lib/partner-application-scope.server";
 
 // POST /api/partner-applications/:id/domains
 //
@@ -83,9 +84,11 @@ export async function action({ request, params }: Route.ActionArgs) {
   // The (applicationId, domainId) unique constraint is the source of truth
   // for "already attached" — let it raise rather than racing a pre-check.
   try {
-    const row = await prisma.partnerApplicationDomain.create({
-      data: { applicationId, domainId: body.domainId },
-      select: { id: true },
+    const row = await addApplicationDomain({
+      applicationId,
+      domainId: body.domainId,
+      actorId: auth.user.sub,
+      request,
     });
     return withCors(request, Response.json({ id: row.id }));
   } catch (e) {

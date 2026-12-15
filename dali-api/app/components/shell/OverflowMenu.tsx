@@ -4,7 +4,7 @@ import { Menu, Tooltip } from '~/components/ui/floating'
 import { usePageBarMenuItems } from '~/components/shell/page-bar-slot'
 
 export const OVERFLOW_BUTTON =
-  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground'
+  'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey touch:min-h-[40px] touch:min-w-[40px] transition-colors hover:bg-os-hover hover:text-foreground'
 
 /**
  * The one "more actions" menu of a header: the page's registered entries, then

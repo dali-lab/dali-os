@@ -18,7 +18,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn(), activeDomainLeadWhere: vi.fn(async () => ({ termId: "term-now" })) }));
 vi.mock("~/hiring/lib/confidentiality", () => ({
   getCycleConfidentialityState: vi.fn(),
   confidentialityBlock: vi.fn(),
@@ -42,7 +42,7 @@ vi.mock("~/hiring/lib/cycle-rosters.server", () => ({
 vi.mock("~/lib/question-blocks.server", () => ({ normalizeQuestionBodies: vi.fn((q: unknown) => q) }));
 
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles } from "~/lib/roles";
+import { activeDomainLeadWhere, getUserRoles } from "~/lib/roles";
 import { confidentialityBlock, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { buildCriteriaList } from "~/hiring/lib/rubric-criteria";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
@@ -115,6 +115,51 @@ describe("domain lead loader", () => {
     expect(await run()).toEqual({ domainData: [], pillRoles: ROLES });
     expect(prisma.applicationCycle.findMany).not.toHaveBeenCalled();
     expect(prisma.form.findMany).not.toHaveBeenCalled();
+  });
+
+  it("shows each domain once when the lead holds it for several terms", async () => {
+    prisma.domainLeadAssignment.findMany.mockResolvedValue([
+      ASSIGNMENT,
+      { ...ASSIGNMENT, id: "a0", termId: "older" },
+    ]);
+    const data = await run();
+    expect(data.domainData.map((d: { assignment: { id: string } }) => d.assignment.id)).toEqual(["a1"]);
+    expect(prisma.domainLeadAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ domain: { name: "asc" } }, { createdAt: "desc" }] }),
+    );
+  });
+
+  it("counts only lead assignments the term rule allows", async () => {
+    vi.mocked(activeDomainLeadWhere).mockResolvedValue({ termId: "term-now" });
+    await run();
+    expect(activeDomainLeadWhere).toHaveBeenCalledWith(request);
+    expect(prisma.domainLeadAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u1", termId: "term-now" } }),
+    );
+  });
+
+  it("leaves Lab members cycles out for a lead who is not an admin", async () => {
+    await run();
+    expect(prisma.applicationCycle.findMany.mock.calls[0][0].where).toEqual({
+      domains: { some: { domainId: { in: ["d1"] } } },
+      applicants: { not: "LabMembers" },
+    });
+  });
+
+  it("keeps Lab members cycles for an admin", async () => {
+    vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, isAdmin: true } as never);
+    await run();
+    expect(prisma.applicationCycle.findMany.mock.calls[0][0].where).toEqual({
+      domains: { some: { domainId: { in: ["d1"] } } },
+    });
+  });
+
+  it("asks for name cards only, for applicants and the roster", async () => {
+    await run();
+    const include = prisma.applicationCycle.findMany.mock.calls[0][0].include;
+    expect(include.applications.include.user).toEqual({ select: { id: true, firstName: true, lastName: true } });
+    const staff = { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } };
+    expect(prisma.cycleReviewer.findMany.mock.calls.some((c: any) => JSON.stringify(c[0].include?.user) === JSON.stringify(staff))).toBe(true);
   });
 
   it("passes the request to getUserRoles", async () => {

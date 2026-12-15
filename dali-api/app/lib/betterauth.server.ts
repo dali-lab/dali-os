@@ -29,6 +29,8 @@ import {
   recordProvenEmail,
 } from "~/lib/betterauth-email-alias.server";
 import { rejectBlockedIp, rejectDirectMagicLink, throttleOtpSend } from "~/lib/betterauth-otp-throttle.server";
+import { rejectAdminPluginRequest, rejectImpersonatedAuthRequest } from "~/lib/betterauth-impersonation-guard.server";
+import { rejectOAuthGrantAuthRequest } from "~/lib/betterauth-oauth-guard.server";
 import { getEnv } from "~/lib/env.server";
 
 // Deduplicate the trusted origins list — in single-server deployments
@@ -75,6 +77,7 @@ export const auth = betterAuth({
       daliEmail: { type: "string", required: false, input: false },
       dartmouthEmail: { type: "string", required: false, input: false },
       personalEmail: { type: "string", required: false, input: false },
+      isService: { type: "boolean", required: false, input: false },
     },
   },
 
@@ -241,14 +244,9 @@ export const auth = betterAuth({
         await drainNow([outboundId]);
       },
     }),
-    // admin: first-class impersonation (Phase 3), replacing the dev-only
-    // dev-login-as hack for prod admins. Our /admin/impersonate route gates on
-    // the real AdminMembership authz (isAdmin) and JIT-sets the acting admin's
-    // user.role="admin" right before calling auth.api.impersonateUser, so the
-    // plugin's own role gate passes WITHOUT a standing role↔AdminMembership
-    // sync. The plugin's ban/role-management endpoints exist but are unused —
-    // authorization stays in the role tables. Adds columns: user.role/banned/
-    // banReason/banExpires + AuthSession.impersonatedBy (see the migration).
+    // admin: impersonation sessions only. /admin/impersonate gates on
+    // AdminMembership (isAdmin); the plugin's own endpoints are refused over
+    // HTTP by rejectAdminPluginRequest.
     admin({
       defaultRole: "user",
       adminRoles: ["admin"],
@@ -289,6 +287,9 @@ export const auth = betterAuth({
     before: createAuthMiddleware(async (ctx) => {
       await rejectBlockedIp(ctx);
       rejectDirectMagicLink(ctx);
+      rejectAdminPluginRequest(ctx);
+      await rejectOAuthGrantAuthRequest(ctx);
+      await rejectImpersonatedAuthRequest(ctx);
       await canonicalizeEmailBody(ctx);
       // After canonicalizing, so an alias and its canonical share one bucket.
       await throttleOtpSend(ctx);
@@ -303,6 +304,13 @@ export const auth = betterAuth({
   databaseHooks: {
     session: {
       create: {
+        before: async (session) => {
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { isService: true },
+          });
+          if (user?.isService) return false;
+        },
         after: auditSessionCreated,
       },
     },
@@ -340,11 +348,8 @@ export const auth = betterAuth({
               where: { id: user.id },
               data: { daliEmail: email },
             });
-            await prisma.dALIMember.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: { userId: user.id },
-            });
+            const { promoteToMember } = await import("~/members/lib/membership.server");
+            await promoteToMember({ userId: user.id, actorId: null });
             const { assignHandleIfMissing } = await import("~/lib/handle.server");
             await assignHandleIfMissing(user.id);
           } catch (err) {

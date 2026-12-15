@@ -10,6 +10,7 @@
 // TipTap's stopEvent (BlockNote's underlying engine) lets inputs/checkboxes inside inline content stay live
 // under editable:false. Fill values live in HOST state via ctx.onFieldChange.
 
+import { Checkbox } from "~/components/ui/Checkbox";
 import { createReactInlineContentSpec } from "@blocknote/react";
 import { useContext } from "react";
 import {
@@ -85,8 +86,7 @@ function SigningFieldRenderer({ type, ...props }: FieldProps & { type: SigningFi
       const checked = isCheckboxChecked(seeded ?? baked);
       return (
         <span className={fillFieldClass(required, checked)} data-field-id={fieldId}>
-          <input
-            type="checkbox"
+          <Checkbox
             checked={checked}
             onChange={(e) => ctx.onFieldChange?.(fieldId, e.target.checked)}
           />

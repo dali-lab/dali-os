@@ -1,5 +1,4 @@
 import {
-  Briefcase,
   Folder,
   FolderKanban,
   GraduationCap,
@@ -28,7 +27,6 @@ const SCOPE_GLYPHS = {
   [SHARED_SPACE_KEY]: [UserPlus, MUTED],
   lab: [Users, MUTED],
   core: [Shield, CORAL],
-  hiring: [Briefcase, CORAL],
   mentorship: [Heart, CORAL],
   projects: [FolderKanban, CORAL],
   education: [GraduationCap, CORAL],

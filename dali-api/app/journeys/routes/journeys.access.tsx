@@ -38,11 +38,11 @@ export async function action({ request }: Route.ActionArgs) {
   const result = await (async () => {
     switch (form.get("intent")) {
       case "add":
-        return isRole(role) ? addCollaborator(viewer, journeyId, userId, role) : null;
+        return isRole(role) ? addCollaborator(viewer, journeyId, userId, role, request) : null;
       case "role":
-        return isRole(role) ? setCollaboratorRole(viewer, journeyId, userId, role) : null;
+        return isRole(role) ? setCollaboratorRole(viewer, journeyId, userId, role, request) : null;
       case "remove":
-        return removeCollaborator(viewer, journeyId, userId);
+        return removeCollaborator(viewer, journeyId, userId, request);
       default:
         return null;
     }

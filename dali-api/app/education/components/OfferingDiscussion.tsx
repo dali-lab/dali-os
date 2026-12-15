@@ -8,6 +8,7 @@ import { useConfirmSubmit } from "~/components/ui/dialog";
 import { AddFormModal } from "./AddFormModal";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
+import { TextArea } from "~/components/ui/TextArea";
 
 // The offering's discussion, shared by the manage page and the course hub.
 //
@@ -178,14 +179,13 @@ export function OfferingDiscussion({
                 <label className="sr-only" htmlFor={`reply-${p.id}`}>
                   Reply
                 </label>
-                <textarea
+                <TextArea
                   id={`reply-${p.id}`}
                   name="body"
                   required
                   rows={2}
                   autoFocus
                   placeholder="Write a reply…"
-                  className="w-full rounded-[10px] border border-os-container bg-os-well px-3.5 py-2.5 text-sm text-foreground focus:border-os-accent focus:outline-none"
                 />
                 <div className="flex items-center justify-end gap-2">
                   <button
@@ -238,7 +238,7 @@ export function OfferingDiscussion({
             )}
             {composeKind === "Announcement" ? "Announcement" : "Post"}
           </span>
-          <textarea
+          <TextArea
             name="body"
             required
             rows={4}
@@ -247,7 +247,6 @@ export function OfferingDiscussion({
                 ? "Reminder: bring your laptops tomorrow…"
                 : "Share a link, ask a question…"
             }
-            className="w-full"
           />
         </label>
       </AddFormModal>

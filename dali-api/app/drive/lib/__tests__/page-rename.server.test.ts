@@ -1,0 +1,111 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  pageCapabilities: vi.fn(),
+  uniqueTitle: vi.fn(),
+  loadManageableNotebook: vi.fn(),
+}));
+
+vi.mock("~/drive/lib/item-access.server", () => ({ pageCapabilities: m.pageCapabilities }));
+vi.mock("~/drive/lib/page-names.server", () => ({ uniqueTitle: m.uniqueTitle }));
+vi.mock("~/drive/lib/notebook-access.server", () => ({ loadManageableNotebook: m.loadManageableNotebook }));
+
+import { HttpError } from "~/lib/http-error";
+import { errorResponse } from "~/lib/http-error.server";
+import {
+  canEditPageMetadata,
+  isRenamableWorkspace,
+  PageRenameError,
+  resolveRenameTitle,
+  type RenamablePage,
+} from "../page-rename.server";
+
+const page = (o: Partial<RenamablePage> = {}): RenamablePage => ({
+  id: "p1",
+  workspaceType: "Lab",
+  workspaceId: null,
+  parentPageId: "parent",
+  kind: "FreeForm",
+  ...o,
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  m.uniqueTitle.mockImplementation(async ({ title }: { title: string }) => title);
+});
+
+describe("isRenamableWorkspace", () => {
+  it.each([
+    ["Lab", null, true],
+    ["Core", null, true],
+    ["Core", "x", false],
+    ["Project", "pr1", true],
+    ["EducationOffering", "o1", true],
+    ["Member", "u1", true],
+    ["Project", null, false],
+    ["Member", null, false],
+    ["Personal", "u1", false],
+  ])("%s with workspace %s is %s", (workspaceType, workspaceId, expected) => {
+    expect(isRenamableWorkspace({ workspaceType, workspaceId } as never)).toBe(expected);
+  });
+});
+
+describe("canEditPageMetadata", () => {
+  it("refuses a workspace that can't be renamed without checking capabilities", async () => {
+    expect(await canEditPageMetadata("u1", { id: "p1", workspaceType: "Project", workspaceId: null })).toBe(false);
+    expect(m.pageCapabilities).not.toHaveBeenCalled();
+  });
+
+  it("is the capability table's edit, asked with the request", async () => {
+    const request = new Request("http://x");
+    const target = { id: "p1", workspaceType: "Lab", workspaceId: null } as const;
+    m.pageCapabilities.mockResolvedValue({ edit: true });
+    expect(await canEditPageMetadata("u1", target, request)).toBe(true);
+    expect(m.pageCapabilities).toHaveBeenCalledWith("u1", target, request);
+    m.pageCapabilities.mockResolvedValue({ edit: false });
+    expect(await canEditPageMetadata("u1", target)).toBe(false);
+  });
+});
+
+describe("resolveRenameTitle", () => {
+  it("returns the trimmed title and checks siblings excluding the page itself", async () => {
+    expect(await resolveRenameTitle(page(), "  New name  ", "u1")).toBe("New name");
+    expect(m.uniqueTitle).toHaveBeenCalledWith({
+      workspaceType: "Lab",
+      workspaceId: null,
+      parentPageId: "parent",
+      kind: "FreeForm",
+      title: "New name",
+      excludeId: "p1",
+    });
+    expect(m.loadManageableNotebook).not.toHaveBeenCalled();
+  });
+
+  it("rejects a blank title with a 400 before looking for conflicts", async () => {
+    const err = await resolveRenameTitle(page(), "   ", "u1").catch((e) => e);
+    expect(err).toBeInstanceOf(PageRenameError);
+    expect(err).toMatchObject({ status: 400, message: "Title is required" });
+    expect(m.uniqueTitle).not.toHaveBeenCalled();
+  });
+
+  it("returns the numbered title the name check chooses when the name is taken", async () => {
+    m.uniqueTitle.mockResolvedValue("Notes 2");
+    expect(await resolveRenameTitle(page(), "Notes", "u1")).toBe("Notes 2");
+  });
+
+  it("requires notebook management rights when renaming a notebook", async () => {
+    m.loadManageableNotebook.mockRejectedValue(new Error("nope"));
+    await expect(resolveRenameTitle(page({ kind: "Notebook" }), "Book", "u1", undefined)).rejects.toThrow("nope");
+    expect(m.loadManageableNotebook).toHaveBeenCalledWith("p1", "u1", undefined);
+  });
+});
+
+describe("PageRenameError", () => {
+  it("is an HttpError the shared responder turns into its status and message", async () => {
+    const err = new PageRenameError("Title is required", 400);
+    expect(err).toBeInstanceOf(HttpError);
+    const res = errorResponse(err);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: "Title is required" });
+  });
+});

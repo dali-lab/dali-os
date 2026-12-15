@@ -36,11 +36,11 @@ import {
   getSignerCohorts,
   getSignerCohortsForBinding,
   listOutstandingBindings,
-  countOutstandingBindings,
   getAppGateOutstanding,
   listMySignedDocuments,
   getBindingStateForUser,
   getSignedCopyBody,
+  isInMemberAudience,
   menteeCountersignState,
 } from "~/signing/lib/state.server";
 
@@ -160,10 +160,22 @@ describe("getSignerCohortsForBinding", () => {
 describe("listOutstandingBindings", () => {
   it("only asks for published, non-archived, App-gated bindings", async () => {
     await listOutstandingBindings("u1");
-    expect(h.prisma.signingBinding.findMany.mock.calls[0][0].where).toEqual({
+    expect(h.prisma.signingBinding.findMany.mock.calls[0][0].where).toMatchObject({
       document: { archivedAt: null, gateScope: "App" },
       version: { publishedAt: { not: null } },
     });
+  });
+
+  it("only loads app-wide bindings and those for the current or a later term", async () => {
+    await listOutstandingBindings("u1");
+    const { OR } = h.prisma.signingBinding.findMany.mock.calls[0][0].where;
+    expect(OR).toEqual([{ termId: null }, { term: { sortKey: { gte: expect.any(Number) } } }]);
+  });
+
+  it("with no current term only loads app-wide bindings", async () => {
+    h.currentTerm.mockResolvedValue(null);
+    await listOutstandingBindings("u1");
+    expect(h.prisma.signingBinding.findMany.mock.calls[0][0].where.OR).toEqual([{ termId: null }]);
   });
 
   it("staff owe nothing and no query is made", async () => {
@@ -335,10 +347,9 @@ describe("listOutstandingBindings", () => {
   });
 });
 
-describe("countOutstandingBindings / getAppGateOutstanding", () => {
-  it("count equals the number of obligations and the gate returns the first one", async () => {
+describe("getAppGateOutstanding", () => {
+  it("returns the first obligation", async () => {
     h.prisma.signingBinding.findMany.mockResolvedValue([binding({ id: "a" }), binding({ id: "b" })]);
-    expect(await countOutstandingBindings("u1")).toBe(2);
     expect((await getAppGateOutstanding("u1"))?.bindingId).toBe("a");
   });
 
@@ -439,7 +450,7 @@ describe("getSignedCopyBody (counterpart selection)", () => {
 
   it("uses the user's frozen snapshot when present", async () => {
     const frozen = [{ type: "paragraph", content: [{ type: "text", text: "frozen" }] }];
-    h.prisma.signingSignature.findUnique.mockResolvedValue({ frozenBody: frozen });
+    h.prisma.signingSignature.findFirst.mockResolvedValueOnce({ frozenBody: frozen, versionId: "v1" });
     expect(await getSignedCopyBody("b", "u1", "member")).toBe(frozen);
   });
 
@@ -455,7 +466,7 @@ describe("getSignedCopyBody (counterpart selection)", () => {
     h.prisma.mentorshipPair.findMany.mockResolvedValue([{ menteeUserId: "bob" }, { menteeUserId: "cy" }]);
     await getSignedCopyBody("b", "mentor", "member");
     expect(h.prisma.mentorshipPair.findMany.mock.calls[0][0].where).toEqual({ mentorUserId: "mentor", termId: "t1" });
-    expect(h.prisma.signingSignature.findFirst.mock.calls[0][0]).toMatchObject({
+    expect(h.prisma.signingSignature.findFirst.mock.calls[1][0]).toMatchObject({
       where: { bindingId: "b", roleKey: "mentee", versionId: "v1", signerUserId: { in: ["bob", "cy"] } },
       orderBy: { signedAt: "asc" },
     });
@@ -465,7 +476,7 @@ describe("getSignedCopyBody (counterpart selection)", () => {
     h.prisma.mentorshipPair.findMany.mockResolvedValue([{ mentorUserId: "mentorA" }]);
     await getSignedCopyBody("b", "bob", "mentee");
     expect(h.prisma.mentorshipPair.findMany.mock.calls[0][0].where).toEqual({ menteeUserId: "bob", termId: "t1" });
-    expect(h.prisma.signingSignature.findFirst.mock.calls[0][0].where).toMatchObject({
+    expect(h.prisma.signingSignature.findFirst.mock.calls[1][0].where).toMatchObject({
       roleKey: "member",
       signerUserId: { in: ["mentorA"] },
     });
@@ -474,20 +485,20 @@ describe("getSignedCopyBody (counterpart selection)", () => {
   it("a requested counterpart narrows the lookup to just them", async () => {
     h.prisma.mentorshipPair.findMany.mockResolvedValue([{ menteeUserId: "bob" }, { menteeUserId: "cy" }]);
     await getSignedCopyBody("b", "mentor", "member", "cy");
-    expect(h.prisma.signingSignature.findFirst.mock.calls[0][0].where.signerUserId).toEqual({ in: ["cy"] });
+    expect(h.prisma.signingSignature.findFirst.mock.calls[1][0].where.signerUserId).toEqual({ in: ["cy"] });
   });
 
   it("returns the base body, with no signature query, when the requested counterpart is not paired", async () => {
     h.prisma.mentorshipPair.findMany.mockResolvedValue([{ menteeUserId: "bob" }]);
     expect(await getSignedCopyBody("b", "mentor", "member", "stranger")).toBe(baseBody);
-    expect(h.prisma.signingSignature.findFirst).not.toHaveBeenCalled();
+    expect(h.prisma.signingSignature.findFirst).toHaveBeenCalledTimes(1);
   });
 
   it("returns the base body when the counterpart's fieldValues are missing or not an object", async () => {
     h.prisma.mentorshipPair.findMany.mockResolvedValue([{ menteeUserId: "bob" }]);
-    h.prisma.signingSignature.findFirst.mockResolvedValue({ fieldValues: null });
+    h.prisma.signingSignature.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ fieldValues: null });
     expect(await getSignedCopyBody("b", "mentor", "member")).toBe(baseBody);
-    h.prisma.signingSignature.findFirst.mockResolvedValue({ fieldValues: "oops" });
+    h.prisma.signingSignature.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({ fieldValues: "oops" });
     expect(await getSignedCopyBody("b", "mentor", "member")).toBe(baseBody);
   });
 });
@@ -539,5 +550,36 @@ describe("menteeCountersignState (gating predicates)", () => {
       versionId: "v1",
       signerUserId: { in: ["m1"] },
     });
+  });
+});
+
+describe("isInMemberAudience", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    setUser();
+    h.prisma.term.findUnique.mockResolvedValue(CURRENT);
+    setStaffing({});
+  });
+
+  const groupBinding = { termId: "t-now", document: { audience: "Group" as const, audienceGroupId: "g1" } };
+
+  it("lets a member of a fixed group in even when they aren't staffed this term", async () => {
+    h.resolveGroupMembers.mockResolvedValue(["u1"]);
+    expect(await isInMemberAudience("u1", groupBinding)).toBe(true);
+    expect(h.resolveGroupMembers).toHaveBeenCalledWith("g1");
+  });
+
+  it("keeps out someone who isn't in the fixed group", async () => {
+    h.resolveGroupMembers.mockResolvedValue(["someone-else"]);
+    expect(await isInMemberAudience("u1", groupBinding)).toBe(false);
+  });
+
+  it("gates a term-scoped binding on that term's staffing, not the current term's", async () => {
+    h.prisma.term.findUnique.mockResolvedValue({ id: "t-next", sortKey: 11 });
+    setStaffing({ "t-next": { staffed: true } });
+    const binding = { termId: "t-next", document: { audience: "Members" as const, audienceGroupId: null } };
+    expect(await isInMemberAudience("u1", binding)).toBe(true);
+    expect(h.isStaffedInTerm).toHaveBeenCalledWith("u1", "t-next");
+    expect(h.resolveGroupMembers).not.toHaveBeenCalled();
   });
 });

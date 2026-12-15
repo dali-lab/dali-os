@@ -19,7 +19,7 @@ const prisma = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn(),
+  redirectToPortalUnlessLabMember: vi.fn(),
   isImpersonating: vi.fn(() => false),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -27,18 +27,13 @@ vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) 
 vi.mock("~/lib/dartmouth-people", () => ({ graduateProgramLabel: vi.fn(() => null) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () => null) }));
-vi.mock("~/members/lib/personal-notes.server", () => ({
-  listProfileNotes: vi.fn(async () => []),
-  listSharedWithMe: vi.fn(async () => []),
-}));
-vi.mock("~/lib/user-pages.server", () => ({ favoritePageIds: vi.fn(async () => new Set()) }));
 vi.mock("~/members/lib/achievements.server", () => ({ achievementsForMember: vi.fn(async () => []) }));
 vi.mock("~/projects/lib/member-staffing.server", () => ({ listMemberStaffingForms: vi.fn(async () => []) }));
 vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(async () => []) }));
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(async () => false),
   currentTerm: vi.fn(async () => ({ id: "t1", code: "26F" })),
-  getUserRoles: vi.fn(async () => ({ isStaff: false, isAlumni: false })),
+  getUserRoles: vi.fn(async () => ({ isStaff: false, hasAlumniView: false })),
   instructorRoleLabel: vi.fn(() => "Instructor"),
   isAdmin: vi.fn(async () => false),
   isCore: vi.fn(async () => false),
@@ -54,15 +49,13 @@ vi.mock("~/admin/lib/eligibility.server", () => ({}));
 vi.mock("~/lib/handle.server", () => ({ normalizeHandle: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
-vi.mock("~/wallet/lib/wallet-apple.server", () => ({ walletAppleConfigured: vi.fn(() => false) }));
-vi.mock("~/wallet/lib/wallet-google.server", () => ({ walletGoogleConfigured: vi.fn(() => false) }));
 vi.mock("~/lib/timezone", () => ({ isValidTimezone: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
+vi.mock("~/education/lib/ce-credits.server", () => ({ myCeStatus: vi.fn(async () => null) }));
 vi.mock("~/members/lib/coffee-chat.server", () => ({
-  hasOutgoingCoffeeChat: vi.fn(async () => false),
+  loadRequestsBetween: vi.fn(async () => ({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] })),
   sendCoffeeChatInvite: vi.fn(),
 }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/education/lib/engagement.server", () => ({
   getEducationProfile: vi.fn(async () => ({ attended: [], taught: [], ceCredits: [] })),
 }));
@@ -71,15 +64,15 @@ vi.mock("~/mentorship/lib/visibility", () => ({
   mentorNoteWhere: vi.fn(async () => ({})),
 }));
 
-import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
-import { listProfileNotes, listSharedWithMe } from "~/members/lib/personal-notes.server";
-import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { isAdmin, isCore, isLabMentor } from "~/lib/roles";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { mentorshipPairWhere } from "~/mentorship/lib/visibility";
+import { myCeStatus } from "~/education/lib/ce-credits.server";
 import { loadProfilePage } from "../profile-page.server";
 
 const request = new Request("http://localhost/members/u2");
+const ACTIVE = { membershipStatus: "Active", adminMembership: null };
 const MEMBER = {
   id: "u2",
   firstName: "Ada",
@@ -99,7 +92,7 @@ const MEMBER = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "ada@example.edu" } } as never);
-  vi.mocked(redirectNonMemberToPortal).mockResolvedValue(null as never);
+  vi.mocked(redirectToPortalUnlessLabMember).mockResolvedValue(null as never);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isLabMentor).mockResolvedValue(false);
@@ -114,7 +107,7 @@ beforeEach(() => {
   prisma.technigalaAssignment.findMany.mockResolvedValue([]);
   prisma.mentorshipPair.findMany.mockResolvedValue([]);
   prisma.mentorNote.count.mockResolvedValue(0);
-  prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null });
+  prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null, user: ACTIVE });
   prisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({
     form: { id: "f-profile", name: "Welcome", published: true, publicToken: "form-token", _count: { versions: 1 } },
   });
@@ -135,6 +128,16 @@ describe("loadProfilePage", () => {
     expect(err).toBeInstanceOf(Response);
     expect(err.status).toBe(302);
     expect(err.headers.get("Location")).toBe("/forms/fill/form-token");
+  });
+
+  it.each([
+    ["an alum", { membershipStatus: "Alumni", adminMembership: null }],
+    ["staff", { membershipStatus: "Active", adminMembership: { isStaff: true } }],
+  ])("does not send %s to the onboarding form from their own profile", async (_who, user) => {
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: null, user });
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    await expect(run("u1")).resolves.toBeDefined();
+    expect(prisma.formSubmission.count).not.toHaveBeenCalled();
   });
 
   it("does not redirect when the onboarding form was already submitted", async () => {
@@ -189,6 +192,23 @@ describe("loadProfilePage", () => {
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
   });
 
+  it("leaves CE outstanding for a staffed member who has a credit but no reflection", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    prisma.projectAssignment.findFirst.mockResolvedValue({ id: "pa1" });
+    vi.mocked(myCeStatus).mockResolvedValue({ credits: 1, compliant: false, reflection: null } as never);
+    const data = await run();
+    expect(myCeStatus).toHaveBeenCalledWith("u2", "t1");
+    expect(data.compliance?.ce).toEqual({ termCode: "26F", credits: 1, compliant: false, reflected: false });
+  });
+
+  it("marks CE met once the reflection is in", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    prisma.projectAssignment.findFirst.mockResolvedValue({ id: "pa1" });
+    vi.mocked(myCeStatus).mockResolvedValue({ credits: 1, compliant: true, reflection: { id: "r1" } } as never);
+    const data = await run();
+    expect(data.compliance?.ce).toEqual({ termCode: "26F", credits: 1, compliant: true, reflected: true });
+  });
+
   it("shows the mentorship panel to a lab mentor who is not Core", async () => {
     vi.mocked(isLabMentor).mockResolvedValue(true);
     const data = await run();
@@ -199,12 +219,25 @@ describe("loadProfilePage", () => {
 
   it("never shows the mentorship panel on the viewer's own profile", async () => {
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(true);
     const data = await run("u1");
     expect(data.mentorshipPanel).toBeNull();
-    expect(data.coffeeChatSent).toBe(false);
+    expect(data.requests).toEqual({ coffeeChat: { state: "open" }, resumeReview: { state: "open" }, history: [] });
     expect(data.compliance).not.toBeNull();
+  });
+
+  it("loads the requests between viewer and member, but not on the viewer's own profile", async () => {
+    const { loadRequestsBetween } = await import("~/members/lib/coffee-chat.server");
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u2" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
+    vi.mocked(loadRequestsBetween).mockClear();
+    await run("u2");
+    expect(vi.mocked(loadRequestsBetween)).toHaveBeenCalledTimes(1);
+    vi.mocked(loadRequestsBetween).mockClear();
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    await run("u1");
+    expect(vi.mocked(loadRequestsBetween)).not.toHaveBeenCalled();
   });
 
   it("lets an admin edit someone else's profile", async () => {
@@ -241,50 +274,25 @@ describe("loadProfilePage private data", () => {
     expect((await run()).resume).toBeNull();
   });
 
-  it("asks for the profile's notes as the viewer and skips the inbox on someone else's profile", async () => {
-    await run();
-    expect(listProfileNotes).toHaveBeenCalledWith("u2", "u1");
-    expect(listSharedWithMe).not.toHaveBeenCalled();
-  });
-
-  it("shows the viewer's 'shared with me' inbox only on their own profile", async () => {
-    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
-    await run("u1");
-    expect(listSharedWithMe).toHaveBeenCalledWith("u1");
-  });
-
-  it("hides every note and the inbox while an admin is impersonating", async () => {
-    vi.mocked(isImpersonating).mockReturnValue(true);
-    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
-    vi.mocked(listProfileNotes).mockResolvedValue([{ id: "private" }] as never);
-    const data = await run("u1");
-    expect(data.notes).toEqual([]);
-    expect(data.sharedWithMe).toEqual([]);
-    expect(listProfileNotes).not.toHaveBeenCalled();
-    expect(listSharedWithMe).not.toHaveBeenCalled();
-    vi.mocked(isImpersonating).mockReturnValue(false);
-  });
-
-  it("gives wallet details only to the member, and pass revocation to the member or Core", async () => {
-    vi.mocked(walletAppleConfigured).mockReturnValue(true);
+  it("lets the member or Core revoke the pass, and no one else", async () => {
     const peer = await run();
-    expect(peer.wallet).toBeNull();
     expect(peer.canRevokeWalletPass).toBe(false);
 
     vi.mocked(isCore).mockResolvedValue(true);
-    const core = await run();
-    expect(core.wallet).toBeNull();
-    expect(core.canRevokeWalletPass).toBe(true);
+    expect((await run()).canRevokeWalletPass).toBe(true);
 
     prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
-    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date(), user: ACTIVE });
     vi.mocked(isCore).mockResolvedValue(false);
-    const self = await run("u1");
-    expect(self.wallet).toEqual({ apple: true, google: false });
-    expect(self.canRevokeWalletPass).toBe(true);
-    vi.mocked(walletAppleConfigured).mockReturnValue(false);
+    expect((await run("u1")).canRevokeWalletPass).toBe(true);
+  });
+
+  it("does not load notes, the shared inbox, favorites or wallet setup", async () => {
+    const data = await run();
+    expect(data).not.toHaveProperty("notes");
+    expect(data).not.toHaveProperty("sharedWithMe");
+    expect(data).not.toHaveProperty("favoriteIds");
+    expect(data).not.toHaveProperty("wallet");
   });
 
   it("shows the eligibility ceiling and mentee counts only to Core, for the current term", async () => {

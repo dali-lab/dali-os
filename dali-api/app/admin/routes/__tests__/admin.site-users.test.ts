@@ -40,12 +40,13 @@ function user(over: Record<string, unknown> = {}) {
     daliMember: null,
     adminMembership: null,
     partnerContact: null,
+    gmailIntegrations: [],
     ...over,
   };
 }
 
-// Counts in SITE_USER_KINDS order: Member, Alumni, Partner, Dartmouth, External.
-const KIND_COUNTS = [4, 3, 2, 1, 5];
+// Counts in SITE_USER_KINDS order: Member, Alumni, Partner, System, Dartmouth, External.
+const KIND_COUNTS = [4, 3, 2, 6, 1, 5];
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -57,10 +58,20 @@ beforeEach(() => {
 });
 
 describe("kindOf", () => {
-  const base = { daliMember: null, membershipStatus: "Active", partnerContact: null, netId: null, dartmouthEmail: null };
-  it("ranks membership over partner over Dartmouth", () => {
-    expect(kindOf({ ...base, daliMember: {}, partnerContact: {}, netId: "f00" })).toBe("Member");
+  const base = {
+    daliMember: null,
+    membershipStatus: "Active",
+    partnerContact: null,
+    gmailIntegrations: [],
+    netId: null,
+    dartmouthEmail: null,
+  };
+  const sender = [{ id: "g1" }];
+  it("ranks membership over partner over system over Dartmouth", () => {
+    expect(kindOf({ ...base, daliMember: {}, partnerContact: {}, gmailIntegrations: sender })).toBe("Member");
     expect(kindOf({ ...base, daliMember: {}, membershipStatus: "Alumni" })).toBe("Alumni");
+    expect(kindOf({ ...base, partnerContact: {}, gmailIntegrations: sender })).toBe("Partner");
+    expect(kindOf({ ...base, gmailIntegrations: sender, netId: "f00" })).toBe("System");
     expect(kindOf({ ...base, partnerContact: {}, netId: "f00" })).toBe("Partner");
     expect(kindOf({ ...base, netId: "f00" })).toBe("Dartmouth");
     expect(kindOf({ ...base, dartmouthEmail: "a@dartmouth.edu" })).toBe("Dartmouth");
@@ -73,15 +84,25 @@ describe("kindWhere", () => {
     expect(kindWhere("Member")).toEqual({ daliMember: { isNot: null }, membershipStatus: { not: "Alumni" } });
     expect(kindWhere("Alumni")).toEqual({ daliMember: { isNot: null }, membershipStatus: "Alumni" });
     expect(kindWhere("Partner")).toEqual({ daliMember: { is: null }, partnerContact: { isNot: null } });
+    expect(kindWhere("System")).toEqual({
+      AND: [{ daliMember: { is: null } }, { partnerContact: { is: null } }, { gmailIntegrations: { some: {} } }],
+    });
     expect(kindWhere("Dartmouth")).toEqual({
       AND: [
         { daliMember: { is: null } },
         { partnerContact: { is: null } },
+        { gmailIntegrations: { none: {} } },
         { OR: [{ netId: { not: null } }, { dartmouthEmail: { not: null } }] },
       ],
     });
     expect(kindWhere("External")).toEqual({
-      AND: [{ daliMember: { is: null } }, { partnerContact: { is: null } }, { netId: null }, { dartmouthEmail: null }],
+      AND: [
+        { daliMember: { is: null } },
+        { partnerContact: { is: null } },
+        { gmailIntegrations: { none: {} } },
+        { netId: null },
+        { dartmouthEmail: null },
+      ],
     });
   });
 });
@@ -95,9 +116,9 @@ describe("admin.site-users loader", () => {
 
   it("counts every kind for the current search and totals them when no kind is picked", async () => {
     const data = await load("?q=ada");
-    expect(data.counts).toEqual({ Member: 4, Alumni: 3, Partner: 2, Dartmouth: 1, External: 5 });
-    expect(data.all).toBe(15);
-    expect(data.total).toBe(15);
+    expect(data.counts).toEqual({ Member: 4, Alumni: 3, Partner: 2, System: 6, Dartmouth: 1, External: 5 });
+    expect(data.all).toBe(21);
+    expect(data.total).toBe(21);
     expect(data.kind).toBeNull();
 
     expect(count).toHaveBeenCalledTimes(SITE_USER_KINDS.length);
@@ -140,7 +161,7 @@ describe("admin.site-users loader", () => {
     const data = await load("?q=ada&kind=Partner");
     expect(data.kind).toBe("Partner");
     expect(data.total).toBe(2);
-    expect(data.all).toBe(15);
+    expect(data.all).toBe(21);
     const where = findMany.mock.calls[0][0]!.where as any;
     expect(where.AND[1]).toEqual(kindWhere("Partner"));
   });
@@ -165,6 +186,16 @@ describe("admin.site-users loader", () => {
     expect(byId.b).toEqual({ hidden: false, online: false, at: new Date(now - 3 * 60 * 60_000).toISOString() });
     expect(byId.c).toEqual({ hidden: false, online: false, at: null });
     expect(byId.d).toEqual({ hidden: true, online: false, at: null });
+  });
+
+  it("labels a connected sender mailbox as System", async () => {
+    findMany.mockResolvedValue([
+      user({ id: "s", daliEmail: "notifications@dali.dartmouth.edu", gmailIntegrations: [{ id: "g1" }] }),
+    ] as never);
+    const data = await load("?kind=System");
+    expect(findMany.mock.calls[0][0]!.where).toEqual({ AND: [{}, kindWhere("System")] });
+    expect(findMany.mock.calls[0][0]!.select).toMatchObject({ gmailIntegrations: { select: { id: true }, take: 1 } });
+    expect(data.users[0]).toMatchObject({ kind: "System", email: "notifications@dali.dartmouth.edu" });
   });
 
   it("orders by most recent activity and labels kind, admin and banned", async () => {

@@ -17,9 +17,6 @@ export function interviewPlace(iv: Pick<InterviewWhereInput, "room">): string {
   return iv.room ? `${iv.room.name}, DALI Lab` : "Online";
 }
 
-// Templates have no conditionals, so {{location}} carries the link for online
-// interviews and one body serves both kinds.
-export function interviewLocationVars(iv: InterviewWhereInput): { location: string; meetingUrl?: string } {
-  const meetingUrl = interviewJoinUrl(iv);
-  return meetingUrl ? { location: `Online: ${meetingUrl}`, meetingUrl } : { location: interviewPlace(iv) };
+export function interviewLocationVars(iv: InterviewWhereInput): { location: string; meetingUrl: string } {
+  return { location: interviewPlace(iv), meetingUrl: interviewJoinUrl(iv) ?? "" };
 }

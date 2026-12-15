@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  redirectNonMemberToPortal: vi.fn().mockResolvedValue(null),
+  redirectToPortalUnlessLabMember: vi.fn().mockResolvedValue(null),
   isImpersonating: vi.fn(),
 }));
 vi.mock("~/lib/roles", () => ({
@@ -15,7 +19,14 @@ vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-token.server", () => ({ rotateWalletSecret: vi.fn() }));
 vi.mock("~/wallet/lib/wallet-apns.server", () => ({ pushWalletPassUpdate: vi.fn() }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
-vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), hasOutgoingCoffeeChat: vi.fn() }));
+vi.mock("~/members/lib/coffee-chat.server", () => ({ sendCoffeeChatInvite: vi.fn(), loadRequestsBetween: vi.fn() }));
+vi.mock("~/members/lib/legacy-roles.server", () => ({
+  loadRolesView: vi.fn(),
+  saveOverallRoles: vi.fn(),
+  setLegacyRole: vi.fn(),
+  unsetLegacyRole: vi.fn(),
+}));
+vi.mock("~/members/lib/alumni-history.server", () => ({ reportHistoryCorrection: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({
   applyEligibilityWithNotify: vi.fn(),
   removeEligibility: vi.fn(),
@@ -23,7 +34,9 @@ vi.mock("~/admin/lib/eligibility.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
-import { isAdmin, isCore } from "~/lib/roles";
+import { getUserRoles, isAdmin, isCore } from "~/lib/roles";
+import { saveOverallRoles, setLegacyRole, unsetLegacyRole } from "~/members/lib/legacy-roles.server";
+import { reportHistoryCorrection } from "~/members/lib/alumni-history.server";
 import { rotateWalletSecret } from "~/wallet/lib/wallet-token.server";
 import { pushWalletPassUpdate } from "~/wallet/lib/wallet-apns.server";
 import { geocodePlace } from "~/lib/geocode.server";
@@ -53,10 +66,14 @@ const written = () => db.user.update.mock.calls[0][0].data;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(db));
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isCore).mockResolvedValue(false);
   db.user.findUnique.mockResolvedValue({ currentLocation: null });
   db.user.update.mockResolvedValue({});
+  db.workExperience.updateMany.mockResolvedValue({ count: 1 });
+  db.workExperience.deleteMany.mockResolvedValue({ count: 1 });
+  db.workExperience.create.mockResolvedValue({});
 });
 
 describe("who may edit a profile", () => {
@@ -90,6 +107,22 @@ describe("who may edit a profile", () => {
 });
 
 describe("profile field save", () => {
+  it("saves comma-separated majors and minors as lists", async () => {
+    await run(profile({ majors: "Computer Science, Studio Art", minors: "Economics" }));
+    expect(written()).toMatchObject({
+      majors: ["Computer Science", "Studio Art"],
+      major: "Computer Science, Studio Art",
+      minors: ["Economics"],
+    });
+  });
+
+  it("rejects a fifth major with the study message", async () => {
+    expect(await run(profile({ majors: "a, b, c, d, e" }))).toEqual({
+      error: "Add up to 4 majors or minors, 60 characters each.",
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
   it("requires a first and last name", async () => {
     expect(await run({ firstName: " ", lastName: "Lovelace" })).toEqual({ error: "First and last name are required." });
     expect(await run({ firstName: "Ada", lastName: "" })).toEqual({ error: "First and last name are required." });
@@ -283,6 +316,7 @@ describe("Core-only eligibility intents", () => {
       domainId: "d1",
       level: "P1",
       actorId: "core-1",
+      request: expect.any(Request),
     });
   });
 
@@ -303,14 +337,14 @@ describe("Core-only eligibility intents", () => {
       error: "Missing eligibility id.",
     });
     expect(await run({ intent: "remove-eligibility", eligibilityId: "el1" }, { targetId: OTHER })).toBeNull();
-    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1" });
+    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", actorId: "u-me", request: expect.any(Request) });
   });
 });
 
 describe("wallet pass revocation", () => {
   it("lets a member reset their own pass and nudges their devices", async () => {
     const res = (await run({ intent: "revoke-wallet-pass" })) as Response;
-    expect(rotateWalletSecret).toHaveBeenCalledWith(ME);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(ME, { actorId: ME, request: expect.any(Request) });
     expect(pushWalletPassUpdate).toHaveBeenCalledWith(ME);
     expect(res.headers.get("Location")).toBe(`/members/${ME}`);
   });
@@ -318,13 +352,62 @@ describe("wallet pass revocation", () => {
   it("lets Core revoke someone else's pass", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     await run({ intent: "revoke-wallet-pass" }, { sub: "core-1", targetId: OTHER });
-    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER);
+    expect(rotateWalletSecret).toHaveBeenCalledWith(OTHER, { actorId: "core-1", request: expect.any(Request) });
   });
 
   it("refuses a peer revoking someone else's pass", async () => {
     const res = await run({ intent: "revoke-wallet-pass" }, { targetId: OTHER });
     expect(res).toEqual({ error: "You don't have permission to reset this member's pass." });
     expect(rotateWalletSecret).not.toHaveBeenCalled();
+  });
+});
+
+describe("alumni details", () => {
+  const details = {
+    intent: "update-alumni-details",
+    funFact: "Biked every road",
+    outsideOfWork: "Climbing",
+    askMeAbout: '["Grad school"," Startups "]',
+    coffeeChats: "on",
+    resumeReviews: "on",
+    speaking: "on",
+  };
+
+  it("saves interests and the open-to toggles, with resume reviews setting both columns", async () => {
+    await run(details);
+    const writes = db.user.update.mock.calls.map((c: any) => c[0].data);
+    expect(writes).toContainEqual({
+      funFact: "Biked every road",
+      outsideOfWork: "Climbing",
+      askMeAbout: ["Grad school", "Startups"],
+    });
+    expect(writes).toContainEqual({
+      openToCoffeeChats: true,
+      openToResumeReviews: true,
+      openToPortfolioReviews: true,
+      openToMentoring: false,
+      openToSpeaking: true,
+    });
+  });
+
+  it("does not touch the other profile fields", async () => {
+    await run(details);
+    for (const call of db.user.update.mock.calls) {
+      expect(Object.keys(call[0].data)).not.toContain("firstName");
+      expect(Object.keys(call[0].data)).not.toContain("hometown");
+    }
+  });
+
+  it("returns the validation message and writes nothing when the topics are too long", async () => {
+    const result = await run({ ...details, askMeAbout: JSON.stringify(["x".repeat(41)]) });
+    expect(result).toEqual({ error: "Pick up to 10 topics, 40 characters each." });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("is refused for someone else's profile", async () => {
+    const result = await run(details, { targetId: OTHER });
+    expect(result).toEqual({ error: "You don't have permission to edit this member." });
+    expect(db.user.update).not.toHaveBeenCalled();
   });
 });
 
@@ -337,5 +420,40 @@ describe("coffee chats", () => {
       [ME, OTHER],
       [ME, OTHER, "ResumeReview"],
     ]);
+  });
+});
+
+describe("an alum's roles on their own profile", () => {
+  beforeEach(() => {
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: true } as never);
+  });
+
+  it("saves the overall roles, sets and unsets a project's role, and reports a correction", async () => {
+    expect(await run({ intent: "save-roles", domainIds: '["d1","d2"]' })).toEqual({ ok: true });
+    expect(saveOverallRoles).toHaveBeenCalledWith(ME, ["d1", "d2"]);
+    await run({ intent: "set-role", projectId: "p1", domainId: "d1" });
+    expect(setLegacyRole).toHaveBeenCalledWith(ME, "p1", "d1");
+    await run({ intent: "set-role", projectId: "p1", domainId: "" });
+    expect(unsetLegacyRole).toHaveBeenCalledWith(ME, "p1");
+    await run({ intent: "report-history", note: "Also on Rauner" });
+    expect(reportHistoryCorrection).toHaveBeenCalledWith(ME, "Also on Rauner");
+  });
+
+  it("refuses an empty correction note", async () => {
+    expect(await run({ intent: "report-history", note: "  " })).toEqual({ error: "The note is empty." });
+    expect(reportHistoryCorrection).not.toHaveBeenCalled();
+  });
+
+  it("refuses someone else's roles, even for an admin, and non-alumni", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    expect(await run({ intent: "save-roles", domainIds: "[]" }, { targetId: OTHER })).toEqual({
+      error: "Only alumni can change their own roles.",
+    });
+    vi.mocked(getUserRoles).mockResolvedValue({ hasAlumniView: false } as never);
+    expect(await run({ intent: "set-role", projectId: "p1", domainId: "d1" })).toEqual({
+      error: "Only alumni can change their own roles.",
+    });
+    expect(saveOverallRoles).not.toHaveBeenCalled();
+    expect(setLegacyRole).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import {
   logPartnerActivity,
   setApplicationStage,
@@ -83,7 +87,7 @@ describe("logPartnerActivity", () => {
   });
 });
 
-describe("setApplicationStage audit", () => {
+describe("setApplicationStage events", () => {
   const request = new Request("http://localhost/core/partners");
 
   function dbWithStage(stage: string) {
@@ -92,32 +96,39 @@ describe("setApplicationStage audit", () => {
     return db;
   }
 
-  it("logs one audit row per move, with before and after", async () => {
-    vi.mocked(logAuditEvent).mockClear();
-    await setApplicationStage(dbWithStage("New"), {
-      applicationId: "a1",
-      to: "Interview",
-      actorUserId: "core-1",
-      request,
-    });
+  beforeEach(() => vi.mocked(emit).mockClear());
 
-    expect(logAuditEvent).toHaveBeenCalledTimes(1);
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "partner.application.stage",
-      userId: "core-1",
-      targetId: "a1",
-      metadata: { from: "New", to: "Interview" },
+  it("emits one event per move with before and after, in the caller's transaction", async () => {
+    const db = dbWithStage("New");
+    await setApplicationStage(db, { applicationId: "a1", to: "Interview", actorUserId: "core-1", request });
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "partner.application.stage.changed",
+      entityId: "a1",
+      actor: { kind: "member", userId: "core-1" },
+      data: { from: "New", to: "Interview" },
       request,
     });
   });
 
-  it("logs nothing when the stage is unchanged or the application is gone", async () => {
-    vi.mocked(logAuditEvent).mockClear();
+  it("uses the system actor when no user moved it", async () => {
+    await setApplicationStage(dbWithStage("New"), { applicationId: "a1", to: "Interview" });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ actor: { kind: "system" } });
+  });
+
+  it("emits nothing when the stage is unchanged or the application is gone", async () => {
     await setApplicationStage(dbWithStage("New"), { applicationId: "a1", to: "New", actorUserId: "core-1" });
     const gone = makeDb();
     gone.partnerApplication.findUnique.mockResolvedValue(null);
     await setApplicationStage(gone, { applicationId: "a1", to: "Interview", actorUserId: "core-1" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the update throws", async () => {
+    const db = dbWithStage("New");
+    db.partnerApplication.update.mockRejectedValue(new Error("boom"));
+    await expect(setApplicationStage(db, { applicationId: "a1", to: "Interview" })).rejects.toThrow("boom");
+    expect(emit).not.toHaveBeenCalled();
   });
 });
 

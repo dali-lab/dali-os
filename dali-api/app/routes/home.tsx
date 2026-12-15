@@ -4,6 +4,7 @@ import { Bell, SquareCheck } from "lucide-react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { listMyProjectTasks, listOpenTasks } from "~/lib/tasks.server";
 import { loadShellUser } from "~/lib/shell-user.server";
+import { loadLabProgress, savedOnboardingStep } from "~/alumni/lib/alumni-onboarding.server";
 import { isBirthdayToday } from "~/members/lib/warmth";
 import { timed } from "~/lib/server-timing";
 import { prisma } from "~/lib/db.server";
@@ -12,26 +13,28 @@ import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import MilestoneHero from "~/components/home/MilestoneHero";
 import BakerHero from "~/components/home/baker/BakerHero";
+import { AlumniProfileCard } from "~/components/home/AlumniProfileCard";
+import Timeline from "~/components/home/timeline/Timeline";
+import { termGapLine, type ProjectPeer, type TermGap, type TimelineEvent, type TimelineTerm } from "~/components/home/timeline/term-timeline";
+import { loadHomeEvents, loadOpenTo, loadProjectPeers, loadTermGap, loadTermProjects } from "~/members/lib/home-timeline.server";
+import { AlumniOpenToCard } from "~/components/home/AlumniOpenToCard";
 import { buttonClasses } from "~/components/ui/Button";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { BirthdayLine, type BirthdayPerson } from "~/components/home/BirthdayLine";
 import SearchIcon from "~/components/home/landing/SearchIcon";
-import {
-  isLandingBackgroundId,
-  scheduledLandingWeek,
-} from "~/components/home/landing/backgrounds/schedule";
+import { isLandingBackgroundId, landingWeek } from "~/components/home/landing/backgrounds/schedule";
 import { currentTermStrict } from "~/lib/roles";
-import { termWeekNumber } from "~/lib/terms.shared";
+import { labWeekNumber, labWeekOf, easternToday } from "~/lib/lab-weeks.shared";
 import { resultIcon } from "~/components/CommandPalette";
 import { MIN_QUERY_LENGTH, type SearchResult } from "~/lib/search";
 import { Avatar } from "~/components/ui/Avatar";
 import {
+  APPLICATION_TZ,
   getZonedHourFraction,
-  getZonedYMD,
   resolveUserTimeZone,
 } from "~/lib/timezone";
 import type { Route } from "./+types/home";
+import { TextInput } from "~/components/ui/TextInput";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const __loaderStart = performance.now();
@@ -42,12 +45,25 @@ export async function loader({ request }: Route.LoaderArgs) {
 
   // Home shows the first few of the viewer's tasks; the full list, with its
   // actions and unread notifications, lives on My Tasks and in the bell panel.
-  const [tasks, week, birthdays, alumniHome] = await Promise.all([
+  // This week's title, background and badge; `?background=<id>` previews another week.
+  // en-CA formats as YYYY-MM-DD, the schedule's date format.
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  const preview = new URL(request.url).searchParams.get("background");
+  const landing = landingWeek(today, preview);
+
+  const alumniHomeCheck = showsAlumniHome(auth.user.sub, request);
+  const [tasks, week, birthdays, alumniHome, timeline] = await Promise.all([
     timed(request, 'home.tasks', () => loadHomeTasks(auth.user.sub, request)),
-    loadCurrentWeek(tz, request),
+    loadTermWeek(isLandingBackgroundId(preview) ? landing.from : today, request),
     timed(request, 'home.birthdays', () => loadBirthdaysToday()),
-    showsAlumniHome(auth.user.sub, request),
+    alumniHomeCheck,
+    timed(request, 'home.timeline', async () =>
+      (await alumniHomeCheck) ? loadTimeline(auth.user.sub, request) : null,
+    ),
   ]);
+
+  const alumniProfile = alumniHome && me && !me.alumniOnboardedAt ? await loadAlumniProfile(auth.user.sub, me.alumniOnboardingStep) : null;
+  const openTo = alumniHome && me?.alumniOnboardedAt ? await loadOpenTo(auth.user.sub) : null;
 
   const __loaderTotal = performance.now() - __loaderStart;
   if (__loaderTotal >= 400) console.log(`[perf-total] home loader ${__loaderTotal.toFixed(0)}ms`);
@@ -55,7 +71,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // Time-of-day greeting, resolved server-side in the viewer's own zone: the
   // browser's clock would disagree with every other time on the page (all of
   // which are formatted in `tz`) and would differ between render and hydration.
-  const greetingHour = getZonedHourFraction(new Date(), tz);
+  const greetingHour = getZonedHourFraction(new Date(), alumniHome ? APPLICATION_TZ : tz);
   const greeting = isBirthdayToday(me?.birthday ?? null, new Date())
     ? "Happy birthday"
     : greetingHour < 12
@@ -64,29 +80,61 @@ export async function loader({ request }: Route.LoaderArgs) {
         ? "Good afternoon"
         : "Good evening";
 
-  // This week's title and background; `?background=<id>` previews another background.
-  const landing = scheduledLandingWeek(
-    // en-CA formats as YYYY-MM-DD, the schedule's date format.
-    new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()),
-  );
-  const preview = new URL(request.url).searchParams.get("background");
-
   return {
     greeting,
     milestoneTitle: landing.title,
-    background: isLandingBackgroundId(preview) ? preview : landing.id,
+    background: landing.id,
     week,
     user: auth.user,
     tasks,
     birthdays,
     alumniHome,
+    alumniProfile,
+    openTo,
+    timeline,
+    tz,
     now: Date.now(),
   };
 }
 
+async function loadTimeline(
+  userId: string,
+  request: Request,
+): Promise<{ events: TimelineEvent[]; term: TimelineTerm | null; gap: TermGap | null; peers: ProjectPeer[] }> {
+  const term = await currentTermStrict(request);
+  const startMs = term ? Date.UTC(term.startDate.getUTCFullYear(), term.startDate.getUTCMonth(), term.startDate.getUTCDate()) : 0;
+  const endMs = term ? Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate()) : 0;
+  const index = term ? labWeekNumber(easternToday(), { startMs, endMs }) : 0;
+  const [events, projects, gap, peers] = await Promise.all([
+    loadHomeEvents({ id: userId, hasAlumniView: true }),
+    term && index >= 1 ? loadTermProjects(userId, term.id) : null,
+    term ? null : loadTermGap(),
+    loadProjectPeers(userId),
+  ]);
+  return {
+    events,
+    gap,
+    peers,
+    term:
+      term && projects
+        ? {
+            index,
+            term: term.code,
+            startLabel: new Date(startMs).toLocaleString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }),
+            projects,
+          }
+        : null,
+  };
+}
+
+async function loadAlumniProfile(userId: string, rawStep: string | null) {
+  const step = savedOnboardingStep(rawStep);
+  if (step !== "lab") return { step };
+  return { step, ...(await loadLabProgress(userId)) };
+}
+
 async function showsAlumniHome(userId: string, request: Request): Promise<boolean> {
-  const roles = await readOnlyRoles(userId, request);
-  return roles.isAlumni && (await isFeatureEnabled("alumni-home", userId, roles, request));
+  return (await readOnlyRoles(userId, request)).hasAlumniView;
 }
 
 async function loadBirthdaysToday(): Promise<BirthdayPerson[]> {
@@ -135,11 +183,10 @@ async function loadHomeTasks(userId: string, request: Request): Promise<HomeTask
 
 const MY_TASKS_PATH = "/notifications";
 
-/* The term week "now" falls in, for the hero's badge: week 1 starts on the
-   current term's start date (days counted in the viewer's zone) and each week
-   is labelled with its first five days, e.g. "Week 1 Sep 15 – 19". Null
-   between terms, where the badge is dropped. */
-async function loadCurrentWeek(tz: string, request: Request) {
+/* The term week `day` (YYYY-MM-DD) falls in, for the hero's badge: week 1 starts on the
+   current term's start date and each week is labelled with its first five days,
+   e.g. "Week 1 Sep 15 – 19". Null between terms, where the badge is dropped. */
+async function loadTermWeek(day: string, request: Request) {
   const term = await currentTermStrict(request);
   if (!term) return null;
   const start = Date.UTC(
@@ -147,9 +194,12 @@ async function loadCurrentWeek(tz: string, request: Request) {
     term.startDate.getUTCMonth(),
     term.startDate.getUTCDate(),
   );
-  const today = getZonedYMD(new Date(), tz);
-  const number = termWeekNumber(Date.UTC(today.year, today.month - 1, today.day), start);
-  const first = new Date(start + (number - 1) * 7 * DAY_MS);
+  const end = Date.UTC(term.endDate.getUTCFullYear(), term.endDate.getUTCMonth(), term.endDate.getUTCDate());
+  const [y, m, d] = day.split("-").map(Number);
+  const week = labWeekOf(Date.UTC(y, m - 1, d), { startMs: start, endMs: end });
+  if (!week || week.week < 1) return null;
+  const number = week.week;
+  const first = new Date(week.startMs);
   const last = new Date(first.getTime() + 4 * DAY_MS);
   const month = (d: Date) => d.toLocaleString("en-US", { month: "short", timeZone: "UTC" });
   const dates =
@@ -170,7 +220,7 @@ const HOME_TASK_LIMIT = 6;
 export const handle = { fitViewport: true, bleedPane: true };
 
 export default function Home() {
-  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, now } =
+  const { user, greeting, week, milestoneTitle, background, tasks, birthdays, alumniHome, alumniProfile, openTo, timeline, tz, now } =
     useLoaderData<typeof loader>();
   const firstName = user.firstName || user.email.split("@")[0];
 
@@ -180,13 +230,16 @@ export default function Home() {
         <BakerHero
           now={now}
           greeting={`${greeting}, ${firstName}`}
-          detail={week ? `Week ${week.index} of ${week.term}` : undefined}
+          detail={week ? `Week ${week.index} of ${week.term}` : timeline?.gap ? termGapLine(timeline.gap) : undefined}
           action={
             <Link to="/projects" className={buttonClasses("primary", "md")}>
-              See this term's projects
+              {!week && timeline?.gap?.last ? `See ${timeline.gap.last}'s projects` : "See this term's projects"}
             </Link>
           }
         />
+        {alumniProfile && <AlumniProfileCard profile={alumniProfile} />}
+        {openTo && <AlumniOpenToCard openTo={openTo} />}
+        {timeline && <Timeline events={timeline.events} term={timeline.term} peers={timeline.peers} tz={tz} />}
       </div>
     );
   }
@@ -319,7 +372,8 @@ function HomeSearch() {
   return (
     <div ref={boxRef} className="landing-search-box">
       <div className="landing-search landing-glass">
-        <input
+        <TextInput
+          variant="bare"
           type="search"
           value={query}
           onChange={(e) => {
@@ -380,9 +434,9 @@ function HomeSearch() {
                   <Icon className="h-4 w-4 flex-shrink-0 text-white/60" aria-hidden />
                 )}
                 <span className="min-w-0 flex-1 truncate text-sm text-white">{r.title}</span>
-                {r.subtitle && (
+                {(r.context ?? r.subtitle) && (
                   <span className="max-w-[40%] flex-shrink-0 truncate text-xs text-white/55">
-                    {r.subtitle}
+                    {r.context ?? r.subtitle}
                   </span>
                 )}
               </button>

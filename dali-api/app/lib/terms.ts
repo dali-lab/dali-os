@@ -1,5 +1,6 @@
 import { currentTerm } from "~/lib/roles";
 import { cachedTerms } from "~/lib/reference-cache.server";
+import { APPLICATION_TZ, ymdFromDate } from "~/lib/timezone";
 
 // Re-exported for existing server-side importers. The definitions live in
 // terms.shared so client components (TermFilter) can import them without
@@ -30,7 +31,7 @@ import { ALL_TERMS, UPCOMING, type TermOption } from "~/lib/terms.shared";
  */
 export async function resolveTermFilter(
   request: Request,
-  opts?: { default?: "current" | "upcoming" },
+  opts?: { default?: "current" | "upcoming" | "started"; now?: Date },
 ): Promise<{
   terms: TermOption[];
   selected: string; // the value the dropdown shows: a term id, ALL_TERMS or UPCOMING
@@ -88,7 +89,12 @@ export async function resolveTermFilter(
   if (opts?.default === "upcoming") {
     return upcoming();
   }
-  const defaultId = current?.id ?? terms[0]?.id ?? null;
+  const today = ymdFromDate(opts?.now ?? new Date(), APPLICATION_TZ);
+  const started =
+    opts?.default === "started"
+      ? allTerms.find((t) => ymdFromDate(t.startDate, "UTC") <= today)
+      : undefined;
+  const defaultId = started?.id ?? current?.id ?? terms[0]?.id ?? null;
   return {
     terms,
     selected: defaultId ?? ALL_TERMS,
@@ -122,4 +128,12 @@ export async function termWindows(): Promise<TermWindow[]> {
 export function termCodeForDate(windows: TermWindow[], date: Date): string | null {
   const hit = windows.find((w) => w.startDate <= date && date <= w.endDate);
   return hit?.code ?? null;
+}
+
+/** Like termCodeForDate, but a date in a break belongs to the next term to start. */
+export function termCodeOnOrAfter(windows: TermWindow[], date: Date): string | null {
+  const next = windows
+    .filter((w) => w.startDate > date)
+    .reduce<TermWindow | null>((best, w) => (!best || w.startDate < best.startDate ? w : best), null);
+  return termCodeForDate(windows, date) ?? next?.code ?? null;
 }

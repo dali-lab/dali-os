@@ -1,21 +1,26 @@
 import { redirect } from "react-router";
+import { reconcileAfterResponse } from "~/calendar/lib/google-reconcile.server";
 import { prisma } from "~/lib/db.server";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { cachedExternalRead } from "~/calendar/lib/external-cache.server";
-import { isImpersonating, redirectNonMemberToPortal, requireAuth } from "~/lib/auth";
+import { isImpersonating, redirectToPortalUnlessLabMember, requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { canViewForms, currentTerm, getUserRoleInstances, isCore, isLabMember } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { buildClassDestinations, toMemberClassDTO } from "~/lib/member-class.server";
 import { type CalendarEvent, fetchCalendarEvents, getValidAccessTokenForLink } from "~/calendar/lib/google-calendar.server";
-import { generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
+import { generalCalendarName, generalCalendarState, isGeneralCalendarEvent } from "~/calendar/lib/general-calendar";
 import { noteForOccurrence } from "~/calendar/lib/meeting-occurrences";
 import { resolveUserTimeZone } from "~/lib/timezone";
 import { meetingLinkRedirect } from "~/calendar/lib/meeting-link.server";
 import { fetchWindow, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
 import type { ClassDestinationDTO, ExternalEventDTO, LoaderData, MemberClassDTO } from "~/calendar/lib/types";
 import { DEFAULT_BUFFER_MIN, DEFAULT_EVENT_DURATION_MIN, EVENT_DURATION_OPTIONS, assembleWorkingHours } from "~/calendar/lib/calendar-defaults";
+import { eventPeopleEmails, loadAttendeePeople, organizerDisplayName } from "~/calendar/lib/attendee-people.server";
 import { GOOGLE_RSVP_LABEL, externalAttendees, externalLinks, fetchCachedCalendarList, meetingsForExternalEvents, viewerOnEvent } from "~/calendar/lib/calendar-external.server";
 import { buildCalendarLinkDTO } from "~/calendar/lib/calendar-participants.server";
+import { loadSidebarBookingLinks } from "~/calendar/lib/booking-links-sidebar.server";
 
 /** Read a single cookie value from the request's Cookie header. */
 function readCookie(request: Request, name: string): string | null {
@@ -116,8 +121,9 @@ export async function loadCalendarData(
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
   if (!opts.portal) {
-    const portalRedirect = await redirectNonMemberToPortal(auth, request);
+    const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
     if (portalRedirect) return portalRedirect;
+    if ((await readOnlyRoles(auth.user.sub, request)).hasAlumniView) return redirect("/community");
     const meetingPage = await meetingLinkRedirect(new URL(request.url));
     if (meetingPage) return meetingPage;
   }
@@ -168,6 +174,7 @@ export async function loadCalendarData(
       orderBy: { linkedAt: "asc" },
     }),
   );
+  const bookingLinksP = opts.portal ? Promise.resolve(undefined) : loadSidebarBookingLinks(userId, request).catch(() => undefined);
   const myRolesP = termP.then((term) => getUserRoleInstances(userId, term?.id, request));
   // Same gate as Forms: Core, Admin, or Instructor.
   const canSetSelfCheckInP = canViewForms(userId, request);
@@ -258,7 +265,8 @@ export async function loadCalendarData(
         canMarkCoreMeeting,
         labMember,
       );
-      return { crudEvents, eventMeetings };
+      const attendeePeople = await loadAttendeePeople(eventPeopleEmails(crudEvents));
+      return { crudEvents, eventMeetings, attendeePeople };
     },
   );
 
@@ -274,7 +282,7 @@ export async function loadCalendarData(
     timeEntryRows,
     { weekStart, weekEnd, rangeStart, rangeEnd, view },
     { calendarLinks },
-    { crudEvents, eventMeetings },
+    { crudEvents, eventMeetings, attendeePeople },
   ] = await Promise.all([
     labMemberP,
     termP,
@@ -290,6 +298,7 @@ export async function loadCalendarData(
     externalP,
   ]);
   const userRow = await userRowP;
+  const bookingLinks = await bookingLinksP;
   const timezone = resolveUserTimeZone(userRow);
   const bufferMin = settings?.defaultEventBufferMin ?? DEFAULT_BUFFER_MIN;
 
@@ -313,10 +322,11 @@ export async function loadCalendarData(
     allDay: e.allDay,
     writable: e.writable,
     recurringEventId: e.recurringEventId ?? null,
+    iCalUID: e.iCalUID ?? null,
     description: e.description,
     location: e.location,
-    organizerName: e.organizerName,
-    attendees: externalAttendees(e.attendees),
+    organizerName: organizerDisplayName(e, attendeePeople),
+    attendees: externalAttendees(e.attendees, attendeePeople),
     links: externalLinks(e.meetingUrl, e.htmlLink),
     rsvp: e.responseStatus ? GOOGLE_RSVP_LABEL[e.responseStatus] : undefined,
     meeting: e.eventId ? eventMeetings.get(e.eventId) : undefined,
@@ -351,6 +361,7 @@ export async function loadCalendarData(
     hasPersistedWorkingHours: hasAnyPersisted,
     calendarLinks,
     generalCalendar,
+    generalCalendarName: generalCalendarName(),
     weekStartIso: weekStart.toISOString(),
     weekEndIso: weekEnd.toISOString(),
     view,
@@ -384,6 +395,7 @@ export async function loadCalendarData(
       startTime: t.startTime ? t.startTime.toISOString() : null,
       endTime: t.endTime ? t.endTime.toISOString() : null,
     })),
+    repeatTerms: await repeatTermOptions(),
     classTerm: term ? { id: term.id, code: term.code } : null,
     classTerms,
     memberClasses,
@@ -391,6 +403,8 @@ export async function loadCalendarData(
     timesheetGoogleSync: settings?.timesheetGoogleSync ?? false,
     defaultEventDest: readCookie(request, "dali_event_dest"),
     defaultEventDurationMin: parseDurationCookie(readCookie(request, "dali_event_duration")),
+    ...(bookingLinks ? { bookingLinks } : {}),
   };
+  reconcileAfterResponse([...eventMeetings.values()].map((m) => m.meetingId));
   return data;
 }

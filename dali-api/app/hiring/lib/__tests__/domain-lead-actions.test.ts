@@ -1,13 +1,17 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-rosters.server", () => ({ addDomainMentors: vi.fn(), domainMentorIds: vi.fn() }));
 vi.mock("~/hiring/lib/application-form.server", () => ({ addDomainChallenge: vi.fn(), removeDomainChallenge: vi.fn() }));
 vi.mock("~/hiring/lib/domain-windows.server", () => ({ setDomainReady: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { addDomainMentors, domainMentorIds } from "~/hiring/lib/cycle-rosters.server";
 import { DOMAIN_LEAD_ACTIONS, resolveLeadDomain } from "~/hiring/lib/domain-lead-actions.server";
 import { setDomainRubric } from "~/hiring/lib/domain-rubric.server";
@@ -24,6 +28,7 @@ function form(values: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  db.$transaction = vi.fn((fn: (t: unknown) => unknown) => fn(db));
   db.domainApplicationCycle = { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({}) };
   db.applicationReview = { count: vi.fn().mockResolvedValue(0) };
   db.rubricVersion = { findUnique: vi.fn().mockResolvedValue({ id: "rv1" }) };
@@ -98,7 +103,7 @@ describe("setDomainRubric", () => {
     expect(db.domainApplicationCycle.update.mock.calls[0][0].data).toEqual({ rubricVersionId: null });
   });
 
-  it("writes the same audit from both lead pages", async () => {
+  it("emits the same event from both lead pages", async () => {
     db.domainApplicationCycle.findUnique.mockResolvedValue({ rubricVersionId: "rv0" });
     await DOMAIN_LEAD_ACTIONS["set-rubric"]({
       request,
@@ -114,9 +119,14 @@ describe("setDomainRubric", () => {
       actorId: "u1",
       applicants: "Students",
     });
-    const calls = vi.mocked(logAuditEvent).mock.calls.map((c) => c[0]);
+    const calls = vi.mocked(emit).mock.calls.map((c) => c[1]);
     expect(calls).toHaveLength(2);
     expect(calls[0]).toEqual(calls[1]);
-    expect(calls[0]).toMatchObject({ action: "domain.rubric.set", targetId: "d1", metadata: { cycleId: "c1", before: "rv0", after: "rv1" } });
+    expect(calls[0]).toMatchObject({
+      type: "hiring.cycle.domain.updated",
+      entityId: "d1",
+      data: { cycleId: "c1", domainId: "d1", change: "updated", fields: ["rubricVersionId"] },
+      auditMetadata: { before: "rv0", after: "rv1" },
+    });
   });
 });

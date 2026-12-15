@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import { Form, useNavigation } from "react-router";
 import { Plus, X } from "lucide-react";
 import type { ShowcaseDetail } from "../lib/showcase-content";
@@ -40,22 +42,25 @@ export function ShowcaseDetailList({
           className="flex items-start gap-2 rounded-lg border border-border bg-card p-3"
         >
           <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-            <input
+            <TextInput
+              variant="quiet"
               name="detailItem"
               defaultValue={row.item}
               placeholder="Section title (e.g. The Problem)"
               disabled={!canEdit}
               aria-label="Section title"
-              className="bg-transparent font-semibold text-foreground border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent"
+              className="text-base font-semibold"
             />
-            <textarea
+            <TextArea
+              variant="quiet"
               name="detailDescription"
               defaultValue={row.description}
               placeholder="What a visitor should take away from this section…"
               disabled={!canEdit}
               rows={2}
               aria-label="Section text"
-              className="bg-transparent text-sm text-muted-foreground border border-transparent rounded px-1 -mx-1 hover:border-dashed hover:border-border focus:outline-none focus:border-solid focus:border-os-accent/60 focus:bg-background transition-colors disabled:hover:border-transparent resize-y"
+              resize="vertical"
+              className="text-sm text-muted-foreground"
             />
           </div>
           {canEdit && (

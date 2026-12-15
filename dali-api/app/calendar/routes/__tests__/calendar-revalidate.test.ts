@@ -41,7 +41,7 @@ describe("calendar shouldRevalidate", () => {
   });
 
   it("skips a param-only change even with no form method", () => {
-    expect(check({ current: "?view=week&doc=abc", next: "?view=week" })).toBe(false);
+    expect(check({ current: "?view=day", next: "?view=week" })).toBe(false);
   });
 
   it("reloads when the anchor moves to another week", () => {

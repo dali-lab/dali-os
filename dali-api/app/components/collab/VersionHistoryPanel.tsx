@@ -6,6 +6,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { relativeTime } from "~/lib/relative-time";
+import { TextInput } from "~/components/ui/TextInput";
 
 interface Author {
   id: string;
@@ -75,15 +76,15 @@ function InlineLabelEditor({
 
   return (
     <div className="flex items-center gap-1 mt-1" onClick={(e) => e.stopPropagation()}>
-      <input
+      <TextInput
         ref={inputRef}
-        type="text"
+        size="sm"
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="Name this version…"
         maxLength={200}
-        className="flex-1 text-xs border border-border rounded px-1.5 py-0.5 bg-background text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/50 min-w-0"
+        className="flex-1 px-1.5 py-0.5 text-xs"
       />
       <button
         type="button"
@@ -267,7 +268,6 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
             </div>
             {canEdit && (
               <>
-            {/* Label edit button — visible on hover or when this row is selected */}
             <Tooltip content={v.label ? "Rename version" : "Name this version"} placement="right">
               <button
                 type="button"
@@ -275,7 +275,7 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
                   e.stopPropagation();
                   setEditingLabelId(isEditingLabel ? null : v.id);
                 }}
-                className={`shrink-0 p-0.5 rounded text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity ${
+                className={`shrink-0 p-0.5 rounded text-muted-foreground/60 hover:text-foreground hover:bg-muted opacity-0 group-hover:opacity-100 touch:opacity-100 touch:p-2 transition-opacity ${
                   isEditingLabel || v.label ? "opacity-100" : ""
                 } ${isSelected ? "opacity-100" : ""}`}
                 aria-label={v.label ? "Rename version" : "Name this version"}
@@ -310,11 +310,11 @@ export function VersionHistoryPanel({ documentName, canEdit, onClose }: VersionH
       onClose={onClose}
       labelledBy="version-history-title"
       disableEscape={restoring}
-      containerClassName="bg-card rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86vh)] flex overflow-hidden flex-col sm:flex-row"
+      containerClassName="bg-card rounded-xl shadow-2xl border border-border w-[min(900px,92vw)] h-[min(640px,86dvh)] flex overflow-hidden flex-col sm:flex-row"
     >
       <>
         {/* Left: version list */}
-        <div className="w-full sm:w-72 border-b sm:border-b-0 sm:border-r border-border flex flex-col max-h-40 sm:max-h-none">
+        <div className="w-full sm:w-72 border-b sm:border-b-0 sm:border-r border-border flex flex-col max-h-[45%] sm:max-h-none" data-testid="version-list">
           <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/50">
             <h2 id="version-history-title" className="text-sm font-semibold text-foreground inline-flex items-center gap-1">
               Version history

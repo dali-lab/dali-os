@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronsRight, Maximize2 } from "lucide-react";
+import { ChevronsRight, Maximize2, SquareArrowOutUpRight } from "lucide-react";
 import { isInFloatingLayer, Tooltip } from "~/components/ui/floating";
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
 import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { cn } from "~/lib/cn";
-import { sidePanelHref, type SidePanel } from "~/lib/side-panel";
+import { setKeptSidePanel, sidePanelHref, type SidePanel } from "~/lib/side-panel";
 
 export const SIDE_PANEL_WIDTH_VAR = "--side-panel-w";
 const SHARE_KEY = "dali:side-panel:share";
@@ -166,7 +166,7 @@ function PanelFrameInner({
             <ChevronsRight className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </Tooltip>
-        {fullPage && (
+        {fullPage && panel.type !== "help" && (
           <Tooltip content="Open full page">
             <Link to={fullPage} aria-label="Open full page" className={HEADER_BUTTON}>
               <Maximize2 className="h-4 w-4" aria-hidden />
@@ -181,6 +181,16 @@ function PanelFrameInner({
         )}
         <div className="flex-1" />
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
+        {fullPage && panel.type === "help" && (
+          <Link
+            to={fullPage}
+            onClick={() => setKeptSidePanel(null)}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] text-os-grey transition-colors hover:bg-os-hover hover:text-foreground"
+          >
+            <SquareArrowOutUpRight className="h-3.5 w-3.5" aria-hidden />
+            Open in Help
+          </Link>
+        )}
         <OverflowMenu />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">{children}</div>

@@ -3,12 +3,16 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({
   prisma: {
     educationOffering: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    educationSession: { findFirst: vi.fn(), findMany: vi.fn(), createMany: vi.fn() },
+    educationSession: { findFirst: vi.fn(), findMany: vi.fn(), createManyAndReturn: vi.fn() },
     instructorAssignment: { createMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ currentTerm: vi.fn(), isCore: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => ({ notifyAdminsOfPromotion: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn() }));
@@ -36,12 +40,14 @@ function form(fields: Record<string, string>): FormData {
 }
 
 const createdTimes = () =>
-  (sessions.createMany.mock.calls[0][0] as { data: { datetime: Date }[] }).data.map((d) =>
+  (sessions.createManyAndReturn.mock.calls[0][0] as { data: { datetime: Date }[] }).data.map((d) =>
     d.datetime.toISOString(),
   );
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) => fn(prisma)) as never);
+  sessions.createManyAndReturn.mockResolvedValue([] as never);
   vi.mocked(isCore).mockResolvedValue(true);
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue(null as never);

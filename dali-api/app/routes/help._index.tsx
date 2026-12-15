@@ -1,84 +1,76 @@
-import { Link, redirect } from "react-router";
-import {
-  BookOpen,
-  CalendarDays,
-  Compass,
-  Cpu,
-  Keyboard,
-  Bell,
-  Users,
-  type LucideIcon,
-} from "lucide-react";
-import { requireAuth, isNonMember } from "~/lib/auth";
-import { redirectToLogin } from "~/lib/login-next";
-import { HELP_ARTICLES } from "~/lib/help-articles";
+import { Link } from "react-router";
+import { Compass } from "lucide-react";
+import { requireHelpPage } from "~/help/nav.server";
+import { HELP_OVERVIEW_SLUG } from "~/help/nav";
+import { HelpLayout } from "~/components/help/HelpLayout";
+import { buttonClasses } from "~/components/ui/Button";
 import type { Route } from "./+types/help._index";
 
 export const meta: Route.MetaFunction = () => [{ title: "Help · DALI OS" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  const auth = await requireAuth(request);
-  if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
-  return null;
+  const { nav } = await requireHelpPage(request, HELP_OVERVIEW_SLUG);
+  return { nav };
 }
 
-const ICONS: Record<string, LucideIcon> = {
-  "getting-started": BookOpen,
-  shortcuts: Keyboard,
-  calendar: CalendarDays,
-  staffing: Users,
-  notifications: Bell,
-  mcp: Cpu,
-};
-
-const CARDS = HELP_ARTICLES.map((a) => ({
-  to: a.href,
-  title: a.title,
-  body: a.summary,
-  icon: ICONS[a.slug] ?? BookOpen,
-}));
-
-export default function HelpIndex() {
+export default function HelpIndex({ loaderData }: Route.ComponentProps) {
+  const { nav } = loaderData;
+  const areas = [...nav.sections, ...nav.core];
+  const hasGettingStarted = areas.some((a) => a.groups.some((g) => g.pages.some((p) => p.slug === "getting-started")));
   return (
-    <main className="max-w-3xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold">Help</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Short articles on how the pieces of DALI OS fit together.
-          </p>
-        </div>
+    <HelpLayout nav={nav}>
+      <main className="min-w-0 max-w-[760px] flex-1">
+        <h1 className="font-heading text-4xl font-medium tracking-tight text-os-fg">Help</h1>
+        <p className="mt-3 text-base leading-relaxed text-os-grey">
+          How to find your way around DALI OS and get things done in it.{" "}
+          {hasGettingStarted ? (
+            <>
+              New here? Start with{" "}
+              <Link to="/help/articles/getting-started" className="font-semibold text-os-accent hover:underline">
+                Getting started
+              </Link>
+              , or take the guided tour of the sidebar.
+            </>
+          ) : (
+            "New here? Take the guided tour of the sidebar."
+          )}
+        </p>
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event("dali:start-tour"))}
-          className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted transition-colors"
+          className={buttonClasses("secondary", "sm", "mt-4")}
         >
-          <Compass className="h-4 w-4" />
+          <Compass className="h-4 w-4" aria-hidden />
           Start guide
         </button>
-      </div>
-      <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {CARDS.map(({ to, title, body, icon: Icon }) => (
-          <li key={to}>
-            <Link
-              to={to}
-              className="block h-full rounded-lg border border-border bg-card p-4 transition hover:bg-muted/50"
+        <div className="mt-8">
+          {areas.map((area) => (
+            <section
+              key={area.key}
+              aria-labelledby={`area-${area.key}`}
+              className="flex flex-col gap-3 border-t border-os-container py-5 sm:flex-row sm:gap-6"
             >
-              <div className="flex items-start gap-3">
-                <Icon className="mt-0.5 h-5 w-5 flex-shrink-0 text-muted-foreground" />
-                <div>
-                  <h2 className="font-medium text-foreground">{title}</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">{body}</p>
-                </div>
+              <div className="sm:w-48 sm:shrink-0">
+                <h2 id={`area-${area.key}`} className="font-heading text-base font-semibold text-os-fg">
+                  {area.title}
+                </h2>
+                {area.description ? <p className="mt-1 text-sm text-os-muted">{area.description}</p> : null}
               </div>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Link to="/help/articles" className="mt-4 inline-block text-sm font-medium text-os-accent hover:underline">
-        All guides
-      </Link>
-    </main>
+              <ul className="min-w-0 flex-1 columns-1 gap-x-6 sm:columns-2">
+                {area.groups
+                  .flatMap((g) => g.pages)
+                  .map((page) => (
+                    <li key={page.slug} className="break-inside-avoid py-1">
+                      <Link to={page.href} className="text-sm font-semibold text-os-accent hover:underline">
+                        {page.title}
+                      </Link>
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      </main>
+    </HelpLayout>
   );
 }

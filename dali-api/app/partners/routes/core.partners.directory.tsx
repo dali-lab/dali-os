@@ -1,4 +1,5 @@
-import { useId, useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState } from "react";
+import { PartnerDirectoryEmpty } from "~/partners/components/PartnerEmptyStates";
 import {
   Form,
   Link,
@@ -12,16 +13,14 @@ import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { useRememberedSearch } from "~/hooks/useRememberedSearch";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
 import type { Route } from "./+types/core.partners.directory";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
+import { createPartnerOrg } from "../lib/partner-org-records.server";
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
+import { createPartnerContact } from "~/partners/lib/partner-contact-records.server";
 import { classifyPartnerEmail, normalizeEmail } from "../lib/magic-link.server";
-import { Building2, CircleDot, Download, Plus, Shapes, Tag, User } from "lucide-react";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { IconButton } from "~/components/ui/IconButton";
-import { Menu, MenuItem } from "~/components/ui/floating";
+import { Building2, CircleDot, Download, ListFilter, Plus, Shapes, Tag, User } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
@@ -30,7 +29,7 @@ import {
   type FilterColumn,
 } from "~/projects/components/ColumnFilters";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
-import { PartnerCrmNav } from "../components/PartnerCrmNav";
+import { PageRowControls } from "~/components/os-page";
 import { DirectoryTable } from "../components/PartnerDirectoryTables";
 import {
   DIRECTORY_KIND_OPTIONS,
@@ -51,9 +50,8 @@ import {
   PARTNER_RELATIONSHIP_STATUSES,
   PARTNER_RELATIONSHIP_STATUS_LABELS,
 } from "../lib/partner-org";
+import { TextInput } from "~/components/ui/TextInput";
 
-// areaSubnav: this page mounts PartnerCrmNav itself, so the shell must not add
-// its own sub-nav row above it.
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
 export const meta: Route.MetaFunction = () => [{ title: "Partners · DALI OS" }];
@@ -66,7 +64,7 @@ export function shouldRevalidate(args: ShouldRevalidateFunctionArgs) {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
 
   return { rows: await listPartnerDirectoryRows() };
@@ -98,17 +96,10 @@ export async function action({ request }: Route.ActionArgs) {
     });
     if (existing) return redirect(`/core/partners/contacts/${existing.id}`);
 
-    const contact = await prisma.partnerContact.create({
-      data: { name, email, title, affiliation },
-      select: { id: true },
-    });
-    await logAuditEvent({
-      action: "partner.member.update",
-      userId: auth.user.sub,
-      targetId: contact.id,
-      metadata: { created: true, via: "directory" },
-      request,
-    });
+    const contact = await createPartnerContact(
+      { name, email, title, affiliation },
+      { actorUserId: auth.user.sub, request, via: "directory" },
+    );
     return redirect(`/core/partners/contacts/${contact.id}`);
   }
 
@@ -133,51 +124,18 @@ export async function action({ request }: Route.ActionArgs) {
           "That address belongs to a DALI member or Dartmouth account. Partners use a separate work email.",
       };
     }
-    const org = await prisma.$transaction(async (tx) => {
-      const created = await tx.partnerOrg.create({
-        data: { name, isIndividual: true },
-        select: { id: true },
-      });
-      // Reuse an existing contact with this email (they may have applied
-      // before); a fresh org means the membership can't collide.
-      const contact = await tx.partnerContact.upsert({
-        where: { email },
-        create: { email, name },
-        update: { name },
-        select: { id: true },
-      });
-      const membership = await tx.partnerMembership.create({
-        data: { contactId: contact.id, orgId: created.id },
-        select: { id: true },
-      });
-      await tx.partnerOrg.update({
-        where: { id: created.id },
-        data: { primaryContactId: membership.id },
-      });
-      return created;
-    });
-    await logAuditEvent({
-      action: "partner.org.create",
-      userId: auth.user.sub,
-      targetId: org.id,
-      metadata: { via: "core", individual: true },
-      request,
-    });
+    const org = await createPartnerOrg(
+      { name, isIndividual: true, contact: { email, name }, via: "core" },
+      { actorUserId: auth.user.sub, request },
+    );
     return redirect(`/core/partners/orgs/${org.id}`);
   }
 
   const website = (form.get("website") as string | null)?.trim() || null;
-  const org = await prisma.partnerOrg.create({
-    data: { name, website, isIndividual: false },
-    select: { id: true },
-  });
-  await logAuditEvent({
-    action: "partner.org.create",
-    userId: auth.user.sub,
-    targetId: org.id,
-    metadata: { via: "core" },
-    request,
-  });
+  const org = await createPartnerOrg(
+    { name, website, isIndividual: false, via: "core" },
+    { actorUserId: auth.user.sub, request },
+  );
   return redirect(`/core/partners/orgs/${org.id}`);
 }
 
@@ -228,7 +186,7 @@ function NewOrgModal({
           <span>
             Name<span className="text-destructive"> *</span>
           </span>
-          <input
+          <TextInput
             name="name"
             type="text"
             autoFocus
@@ -255,12 +213,12 @@ function NewOrgModal({
             <span>
               Email<span className="text-destructive"> *</span>
             </span>
-            <input name="email" type="email" required placeholder="name@example.com" />
+            <TextInput name="email" type="email" required placeholder="name@example.com" />
           </label>
         ) : (
           <label className="flex flex-col gap-1.5">
             <span>Website</span>
-            <input name="website" type="url" placeholder="https://" />
+            <TextInput name="website" type="url" placeholder="https://" />
           </label>
         )}
         <ModalFooter onCancel={onClose}>
@@ -291,24 +249,24 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
           <span>
             Name<span className="text-destructive"> *</span>
           </span>
-          <input name="name" type="text" autoFocus required />
+          <TextInput name="name" type="text" autoFocus required />
         </label>
         <label className="flex flex-col gap-1.5">
           <span>
             Email<span className="text-destructive"> *</span>
           </span>
-          <input name="email" type="email" required placeholder="name@example.com" />
+          <TextInput name="email" type="email" required placeholder="name@example.com" />
         </label>
         <p className="text-xs text-os-grey">
           An existing contact with this email opens instead of creating a duplicate.
         </p>
         <label className="flex flex-col gap-1.5">
           <span>Title</span>
-          <input name="title" type="text" />
+          <TextInput name="title" type="text" />
         </label>
         <label className="flex flex-col gap-1.5">
           <span>Affiliation</span>
-          <input name="affiliation" type="text" />
+          <TextInput name="affiliation" type="text" />
         </label>
         <ModalFooter onCancel={onClose}>
           <button type="submit" className="os-btn-primary">
@@ -350,7 +308,7 @@ export default function PartnersDirectory() {
   const columnFilters = useColumnFilters(FILTER_COLUMNS, [], { inUrl: true });
   const filterRows = useMemo(() => rows.map((r) => ({ cells: directoryRowCells(r) })), [rows]);
   // Opening the directory bare reopens its last search, filters and sort.
-  useRememberedSearch("dali:partners:directory:view");
+  useRememberedSearch("dali:partners:directory:view", { transient: ["settings"] });
   const [searchParams, setSearchParams] = useSearchParams();
   const sort = directorySortFromParams(searchParams);
 
@@ -373,8 +331,6 @@ export default function PartnersDirectory() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="sr-only">Partners</h1>
-
       <NewOrgModal
         open={creating === "org" || creating === "individual"}
         individual={creating === "individual"}
@@ -383,61 +339,49 @@ export default function PartnersDirectory() {
       />
       <NewContactModal open={creating === "contact"} onClose={() => setCreating(null)} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <PartnerCrmNav className="shrink-0" />
-        <SearchInput
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search partners and people…"
-          aria-label="Search the directory"
-          containerClassName="flex-1 min-w-[180px] max-w-[320px]"
-        />
-        <div className="min-w-[220px] flex-1">
-          <ColumnFilters
-            columns={FILTER_COLUMNS}
-            rows={filterRows}
-            filters={columnFilters.filters}
-            onChange={columnFilters.setFilters}
-            shownCount={filtered.length}
-            noun={["record", "records"]}
-          />
-        </div>
-        <IconButton
-          label="Export CSV"
-          icon={Download}
-          className="os-icon-btn"
-          onClick={() => window.location.assign(directoryExportHref(query, columnFilters.active))}
-        />
-        <Menu
-          align="right"
-          ariaLabel="Add to the directory"
-          trigger={
-            <button type="button" className="os-btn-primary shrink-0 whitespace-nowrap">
-              <Plus className="h-[17px] w-[17px]" strokeWidth={3} aria-hidden />
-              New
-            </button>
-          }
-        >
-          <MenuItem icon={<Building2 className="h-4 w-4" />} onSelect={() => setCreating("org")}>
-            Organization
-          </MenuItem>
-          <MenuItem
-            icon={<User className="h-4 w-4" />}
-            onSelect={() => setCreating("individual")}
-          >
-            Individual partner
-          </MenuItem>
-          <MenuItem icon={<User className="h-4 w-4" />} onSelect={() => setCreating("contact")}>
-            Contact
-          </MenuItem>
-        </Menu>
-      </div>
+      <PageRowControls
+        controls={[
+          { kind: "search", key: "search", label: "Search the directory", value: query, onChange: setQuery },
+          {
+            kind: "custom",
+            key: "filters",
+            label: "Filters",
+            icon: ListFilter,
+            render: () => (
+              <ColumnFilters
+                columns={FILTER_COLUMNS}
+                rows={filterRows}
+                filters={columnFilters.filters}
+                onChange={columnFilters.setFilters}
+                shownCount={filtered.length}
+                noun={["record", "records"]}
+              />
+            ),
+          },
+          {
+            key: "export",
+            label: "Export CSV",
+            icon: Download,
+            onClick: () => window.location.assign(directoryExportHref(query, columnFilters.active)),
+          },
+          {
+            kind: "menu",
+            key: "new",
+            label: "New",
+            icon: Plus,
+            primary: true,
+            items: [
+              { key: "org", label: "Organization", icon: Building2, onSelect: () => setCreating("org") },
+              { key: "individual", label: "Individual partner", icon: User, onSelect: () => setCreating("individual") },
+              { key: "contact", label: "Contact", icon: User, onSelect: () => setCreating("contact") },
+            ],
+          },
+        ]}
+      />
 
       <div className={cn(os.panel, "overflow-hidden pt-2")}>
         {filtered.length === 0 ? (
-          <EmptyPanel>
-            {hasNarrowing ? "No records match this search." : "No partners yet."}
-          </EmptyPanel>
+          <PartnerDirectoryEmpty filtered={hasNarrowing} />
         ) : (
           <DirectoryTable
             rows={filtered}
@@ -449,8 +393,4 @@ export default function PartnersDirectory() {
       </div>
     </div>
   );
-}
-
-function EmptyPanel({ children }: { children: ReactNode }) {
-  return <div className="px-4 py-10 text-center text-sm text-muted-foreground">{children}</div>;
 }

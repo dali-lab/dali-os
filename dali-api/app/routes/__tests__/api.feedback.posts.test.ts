@@ -16,7 +16,7 @@ function call(qs = "") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireFeedbackViewer).mockResolvedValue({ user: { sub: "ada" }, core: true } as never);
+  vi.mocked(requireFeedbackViewer).mockResolvedValue({ user: { sub: "ada" }, core: true, alumni: false } as never);
   vi.mocked(loadFeedbackPage).mockResolvedValue({ items: [], nextCursor: null } as never);
   vi.mocked(loadFeedbackPostsByIds).mockResolvedValue([{ id: "p1" }] as never);
 });
@@ -30,12 +30,19 @@ describe("api.feedback.posts", () => {
 
   it("loads the page after a cursor for the viewer", async () => {
     await call("?cursor=abc");
-    expect(loadFeedbackPage).toHaveBeenCalledWith("abc", { userId: "ada", core: true });
+    expect(loadFeedbackPage).toHaveBeenCalledWith("abc", { userId: "ada", core: true, alumni: false }, "all");
+  });
+
+  it("passes a known source filter through and ignores an unknown one", async () => {
+    await call("?cursor=abc&from=alumni");
+    expect(vi.mocked(loadFeedbackPage).mock.calls[0][2]).toBe("alumni");
+    await call("?cursor=abc&from=partners");
+    expect(vi.mocked(loadFeedbackPage).mock.calls[1][2]).toBe("all");
   });
 
   it("re-reads posts by id", async () => {
     const res = await call("?ids=p1,,p2");
-    expect(loadFeedbackPostsByIds).toHaveBeenCalledWith(["p1", "p2"], { userId: "ada", core: true });
+    expect(loadFeedbackPostsByIds).toHaveBeenCalledWith(["p1", "p2"], { userId: "ada", core: true, alumni: false });
     expect(await res.json()).toEqual({ items: [{ id: "p1" }], nextCursor: null });
     expect(loadFeedbackPage).not.toHaveBeenCalled();
   });

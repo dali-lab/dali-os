@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import { saveCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { STANDARD_TIMELINE, defaultTimeline } from "~/hiring/lib/cycle-timeline";
 
@@ -20,23 +22,26 @@ beforeEach(() => {
 describe("saveCycleTimeline", () => {
   it("saves a valid timeline and keeps hasInterviews in step", async () => {
     const next = defaultTimeline({ firstDelib: true, interviews: false });
-    expect(await saveCycleTimeline("c1", next)).toBeNull();
-    expect(mockPrisma.applicationCycle.update).toHaveBeenCalledWith({
-      where: { id: "c1" },
+    const request = new Request("http://x");
+    expect(await saveCycleTimeline("c1", next, { actorId: "u1", request })).toBeNull();
+    expect(updateCycle).toHaveBeenCalledWith({
+      cycleId: "c1",
       data: { timeline: next, hasInterviews: false },
+      actorId: "u1",
+      request,
     });
   });
 
   it("rejects an invalid timeline without writing", async () => {
     const broken = STANDARD_TIMELINE.filter((b) => !(b.kind === "delib" && b.id === "first"));
     expect(await saveCycleTimeline("c1", broken)).toMatch(/right before/);
-    expect(mockPrisma.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 
   it("won't drop a round that already has a board", async () => {
     mockPrisma.delibsSession.findMany.mockResolvedValue([{ roundId: "first" }]);
     const next = defaultTimeline({ firstDelib: false, interviews: false });
     expect(await saveCycleTimeline("c1", next)).toMatch(/First delib already has a board/);
-    expect(mockPrisma.applicationCycle.update).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
   });
 });

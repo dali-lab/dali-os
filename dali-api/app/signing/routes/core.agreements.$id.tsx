@@ -11,11 +11,17 @@ import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles, isCore, currentTerm } from "~/lib/roles";
 import { nextTermCode } from "~/lib/terms.shared";
 import { coreHandle } from "~/core/coreNav";
-import { logAuditEvent } from "~/lib/audit";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
-import { activateVersion } from "~/signing/lib/activate.server";
-import { AUDIENCE_RESOLVERS } from "~/signing/lib/audiences";
-import { computeRoster, type BindingRoster } from "~/signing/lib/roster.server";
+import { activateVersion, publishVersion } from "~/signing/lib/activate.server";
+import {
+  configureSigningDocument,
+  deleteDraftVersion,
+  renameAgreement,
+  saveSigningVersion,
+  setSigningDocumentArchived,
+} from "~/signing/lib/document.server";
+import { fullName } from "~/lib/display";
+import { computeRoster, makeAudienceRosterCache, type BindingRoster } from "~/signing/lib/roster.server";
 import { SCOPES, AUDIENCES, CADENCES } from "~/signing/lib/document-config";
 import type {
   SigningGateScope,
@@ -78,19 +84,18 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
 
-  // Signatory roster per binding: who has signed (linkable to their completed
-  // copy) and — when the audience is enumerable — who hasn't. The audience
-  // registry resolves the member set per binding (Mentors keys off the binding's
-  // term); non-enumerable audiences show the signed list only. computeRoster is
-  // shared with the agreements console so the two stay in lockstep.
-  const rosters: Record<string, BindingRoster> = {};
-  const resolver = AUDIENCE_RESOLVERS[document.audience];
-  for (const b of document.bindings) {
-    const audience = resolver.enumerable
-      ? await resolver.listMembers({ termId: b.termId ?? undefined })
-      : null;
-    rosters[b.id] = computeRoster(audience, b);
-  }
+  const rosterFor = makeAudienceRosterCache();
+  const rosters: Record<string, BindingRoster> = Object.fromEntries(
+    await Promise.all(
+      document.bindings.map(async (b) => [
+        b.id,
+        computeRoster(
+          await rosterFor(document.audience, b.termId ?? undefined, document.audienceGroupId),
+          b,
+        ),
+      ]),
+    ),
+  );
 
   // Convert-on-read: pre-migration version bodies are legacy ProseMirror JSON;
   // the client (DocEditor) only ever sees block JSON. Never touches the DB row.
@@ -131,23 +136,16 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     menteeName: "Jordan Rivera",
   };
 
-  // Who "Put in force" would send a sign request to right now: the audience for
-  // the scope an activate targets (current term for PerTerm, lab-wide otherwise —
-  // matching resolveAdminScope, which the activate action calls with no termId).
-  // Surfaced in the activation confirm dialog so an operator sees exactly who
-  // they'll notify before binding — the same preview the agreements console
-  // shows. null for a non-enumerable audience (Manual / HiringParticipants).
-  const activateResolver = AUDIENCE_RESOLVERS[document.audience];
-  const pendingRecipients: string[] | null = activateResolver.enumerable
-    ? (
-        await activateResolver.listMembers({
-          termId: document.cadence === "PerTerm" ? (termNow?.id ?? undefined) : undefined,
-          audienceGroupId: document.audienceGroupId,
-        })
+  const pendingRecipients =
+    (
+      await rosterFor(
+        document.audience,
+        document.cadence === "PerTerm" ? termNow?.id : undefined,
+        document.audienceGroupId,
       )
-        .map((p) => `${p.firstName} ${p.lastName}`.trim())
-        .sort()
-    : null;
+    )
+      ?.map((p) => fullName(p))
+      .sort() ?? null;
 
   const collabToken = await getCollabToken(request);
   const collabRoomName = signingDraftName(params.id!);
@@ -203,39 +201,13 @@ export async function action({ request, params }: Route.ActionArgs) {
     // (unpublished + unsigned) so repeated saves don't stack junk versions;
     // otherwise append a fresh version. Publishing (or a signature) freezes a
     // version, and the next save then starts a new draft.
-    const last = await prisma.signingDocumentVersion.findFirst({
-      where: { documentId: params.id },
-      orderBy: { versionNumber: "desc" },
-      select: {
-        id: true,
-        versionNumber: true,
-        publishedAt: true,
-        _count: { select: { signatures: true } },
-      },
+    await saveSigningVersion({
+      documentId: params.id!,
+      body,
+      roles,
+      actorId: auth.user.sub,
+      request,
     });
-    if (last && !last.publishedAt && last._count.signatures === 0) {
-      await prisma.signingDocumentVersion.update({
-        where: { id: last.id },
-        data: { body: body as object, roles, createdById: auth.user.sub },
-      });
-      await logAuditEvent({
-        action: "signing.version.update",
-        userId: auth.user.sub,
-        targetId: params.id,
-        metadata: { versionId: last.id },
-        request,
-      });
-    } else {
-      await prisma.signingDocumentVersion.create({
-        data: {
-          documentId: params.id!,
-          versionNumber: (last?.versionNumber ?? 0) + 1,
-          body: body as object,
-          roles,
-          createdById: auth.user.sub,
-        },
-      });
-    }
     return redirect(back);
   }
 
@@ -243,49 +215,42 @@ export async function action({ request, params }: Route.ActionArgs) {
     // Drafts (unpublished, unsigned, not in force) are disposable — deleting
     // them lets an author clear junk versions. Frozen versions are protected.
     const versionId = formData.get("versionId") as string;
-    const version = await prisma.signingDocumentVersion.findUnique({
-      where: { id: versionId },
-      select: {
-        documentId: true,
-        publishedAt: true,
-        _count: { select: { signatures: true, bindings: true } },
-      },
-    });
-    if (!version || version.documentId !== params.id) return { error: "Version not found." };
-    if (version.publishedAt || version._count.signatures > 0 || version._count.bindings > 0) {
-      return { error: "This version is published or in use and can't be deleted." };
-    }
-    await prisma.signingDocumentVersion.delete({ where: { id: versionId } });
-    await logAuditEvent({
-      action: "signing.version.delete",
-      userId: auth.user.sub,
-      targetId: params.id,
-      metadata: { versionId },
+    const result = await deleteDraftVersion({
+      documentId: params.id!,
+      versionId,
+      actorId: auth.user.sub,
       request,
     });
+    if ("error" in result) {
+      return {
+        error:
+          result.error === "not-found"
+            ? "Version not found."
+            : "This version is published or in use and can't be deleted.",
+      };
+    }
     return redirect(back);
   }
 
   if (intent === "publish") {
-    const versionId = formData.get("versionId") as string;
-    await prisma.signingDocumentVersion.update({
-      where: { id: versionId },
-      data: { publishedAt: new Date() },
-    });
-    await logAuditEvent({
-      action: "signing.publish",
+    const result = await publishVersion({
+      documentId: params.id!,
+      versionId: formData.get("versionId") as string,
       userId: auth.user.sub,
-      targetId: params.id,
-      metadata: { versionId },
       request,
     });
+    if ("error" in result) return { error: result.error };
     return redirect(back);
   }
 
   if (intent === "rename") {
-    const name = (formData.get("name") as string)?.trim();
-    if (!name) return { error: "Name is required" };
-    await prisma.signingDocument.update({ where: { id: params.id }, data: { name } });
+    const result = await renameAgreement({
+      documentId: params.id!,
+      name: (formData.get("name") as string | null) ?? "",
+      userId: auth.user.sub,
+      request,
+    });
+    if ("error" in result) return { error: result.error };
     return redirect(back);
   }
 
@@ -325,14 +290,7 @@ export async function action({ request, params }: Route.ActionArgs) {
       data.audienceGroupId = null;
     }
     if (Object.keys(data).length === 0) return { error: "No valid changes to save." };
-    await prisma.signingDocument.update({ where: { id: params.id }, data });
-    await logAuditEvent({
-      action: "signing.configure",
-      userId: auth.user.sub,
-      targetId: params.id,
-      metadata: data,
-      request,
-    });
+    await configureSigningDocument({ documentId: params.id!, data, actorId: auth.user.sub, request });
     return redirect(back);
   }
 
@@ -349,11 +307,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   if (intent === "archive") {
-    await prisma.signingDocument.update({
-      where: { id: params.id },
-      data: { archivedAt: new Date() },
-    });
-    // Archiving removes the agreement — return to the Drive agreements view.
+    await setSigningDocumentArchived({ documentId: params.id!, archived: true, actorId: auth.user.sub, request });
     return redirect("/drive?type=agreement");
   }
 

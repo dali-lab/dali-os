@@ -68,6 +68,19 @@ export function referenceSourceNeedsTerm(
   return isReferenceSourceKey(key) && TERM_SCOPED_SOURCES.has(key);
 }
 
+export function referenceSourceAllowsExclusions(
+  key: string | undefined | null,
+): boolean {
+  return isReferenceSourceKey(key) && key.startsWith("projects:");
+}
+
+export function normalizeExcludedIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [
+    ...new Set(raw.filter((v): v is string => typeof v === "string" && v.trim() !== "")),
+  ];
+}
+
 // For the editor's source dropdown: [{ key, label }] in declaration order.
 export function referenceSourceChoices(): { key: ReferenceSourceKey; label: string }[] {
   return Object.entries(REFERENCE_SOURCE_LABELS).map(([key, label]) => ({

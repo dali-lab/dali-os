@@ -62,6 +62,17 @@ export function getZonedYMD(
   };
 }
 
+export function ymdFromDate(date: Date, timeZone: string): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
 const wallFormatters = new Map<string, Intl.DateTimeFormat>();
 
 // Building a formatter costs ten times what using one does, and interview slot
@@ -225,6 +236,16 @@ export function zonedDayStartUtc(
   return zonedWallTimeUtc(year, month, day, 0, 0, timezone);
 }
 
+export function ymdDayStartUtc(ymd: string, timezone: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!match) return null;
+  const instant = zonedDayStartUtc(Number(match[1]), Number(match[2]), Number(match[3]), timezone);
+  if (Number.isNaN(instant.getTime())) return null;
+  const { year, month, day } = getZonedYMD(instant, timezone);
+  const roundTrip = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return roundTrip === ymd ? instant : null;
+}
+
 /**
  * Inverse of a `datetime-local` / `date` input: read the literal wall-clock
  * string ("YYYY-MM-DDTHH:mm", or "YYYY-MM-DD" → local midnight) as a wall time
@@ -377,6 +398,27 @@ export function zonedDayLabel(
   if (diffDays === 0) return "Today";
   if (diffDays === 1) return "Yesterday";
   return formatInTimeZone(d, timezone, fallbackOpts);
+}
+
+export function zonesKeepSameTime(a: string, b: string, from: Date = new Date()): boolean {
+  if (a === b) return true;
+  if (!isValidTimezone(a) || !isValidTimezone(b)) return false;
+  for (let month = 0; month <= 12; month++) {
+    const probe = new Date(from.getTime() + month * 30 * 86_400_000);
+    if (toWallClock(probe, a).getTime() !== toWallClock(probe, b).getTime()) return false;
+  }
+  return true;
+}
+
+export function shouldOfferZoneChange(
+  detected: string | null,
+  current: string,
+  dismissed: string | null,
+  from: Date = new Date(),
+): detected is string {
+  if (detected === null) return false;
+  if (zonesKeepSameTime(detected, current, from)) return false;
+  return dismissed === null || !zonesKeepSameTime(detected, dismissed, from);
 }
 
 /**

@@ -56,6 +56,7 @@ export async function runGradeSubmission(ctx: McpCtx, args: Args) {
   }
 
   const result = await gradeSubmission({
+    request: ctx.request,
     submissionId: args.submissionId,
     offeringId: args.offeringId,
     grade: args.grade,

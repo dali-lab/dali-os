@@ -1,14 +1,7 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState } from "react";
-import {
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { useSlideSortSensors } from "./drag-sensors";
 import { ChevronDown, ChevronRight, Copy, EyeOff, MessageSquare, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { AgentAvatar } from "~/components/collab/AgentAvatar";
@@ -166,8 +159,8 @@ function Item({
           {editable && (
             <span
               className={cn(
-                "absolute bottom-1 right-1 flex gap-0.5 rounded-md bg-os-card/90 transition-opacity focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100",
-                active ? "opacity-100" : "opacity-0",
+                "absolute bottom-1 right-1 flex gap-0.5 rounded-md bg-os-card/90 transition-opacity focus-within:opacity-100 group-hover:opacity-100",
+                active ? "opacity-100" : "opacity-0 touch:pointer-events-none",
               )}
             >
               <IconButton label="Duplicate slide" icon={Copy} onClick={onDuplicate} />
@@ -221,16 +214,13 @@ export function Filmstrip({
   const hidden = useMemo(() => new Set(sections.filter((x) => collapsed.has(x.firstId)).flatMap((x) => x.slideIds)), [sections, collapsed]);
   const shown = slides.filter((x) => !hidden.has(x.id));
   const toggle = (id: string) => setCollapsed((prev) => (prev.has(id) ? new Set([...prev].filter((x) => x !== id)) : new Set([...prev, id])));
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
+  const sensors = useSlideSortSensors(6);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     if (!over || active.id === over.id) return;
     onMove(String(active.id), String(over.id));
   };
   return (
-    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-os-container p-2">
+    <nav aria-label="Slides" className="flex min-h-0 w-44 shrink-0 flex-col gap-2 border-r border-os-container p-2 max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-30 max-md:bg-os-card max-md:shadow-lg">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={shown.map((s) => s.id)} strategy={verticalListSortingStrategy}>

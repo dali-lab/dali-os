@@ -6,6 +6,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePageRowScoped, type PageRowControl } from "~/components/os-page";
+import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
 import { Select, Menu } from "~/components/ui/floating";
@@ -28,6 +30,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
 import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
@@ -114,7 +117,7 @@ export function ProjectDriveTab({
     () => ({ scope: { kind: "Project" as const, projectId }, folderPageId: currentFolderId }),
     [projectId, currentFolderId],
   );
-  const { inputRef, uploading, uploadError, handleFileChange, uploadFiles } = useDriveFileUpload(
+  const { inputRef, uploading, handleFileChange, uploadFiles } = useDriveFileUpload(
     uploadTarget,
     revalidate,
   );
@@ -306,17 +309,10 @@ export function ProjectDriveTab({
 
   const getScopeActions = useCallback(
     (_scopeId: string): RowActions => ({
-      onRename: async (item) => {
-        const next = await dialog.prompt({
-          title: "Rename",
-          label: "Name",
-          defaultValue: item.title || "",
-          confirmLabel: "Save",
-          validate: (v) => (v.trim() ? null : "Enter a name"),
-        });
-        if (next === null) return;
+      onRename: () => {},
+      onRenameTo: async (item, next) => {
         const title = next.trim();
-        if (title === item.title) return;
+        if (!title || title === item.title) return;
         const isFile = item.type === "file";
         const res = isFile
           ? await fetch(`/api/files/${item.id}`, {
@@ -339,20 +335,10 @@ export function ProjectDriveTab({
         if (dest) await onMove(scopeId, [item], dest.folderId);
       },
       onDelete: async (item) => {
-        const ok = await dialog.confirm({
-          title: `Delete "${item.title || "this item"}"?`,
-          description:
-            item.type === "folder"
-              ? "The folder must be empty first."
-              : "This moves it to the trash.",
-          tone: "destructive",
-          confirmLabel: "Delete",
-        });
-        if (!ok) return;
         await runTrash({ items: [item], deleteOne: deleteDriveItemRequest, hiding: pendingHidden, history, toast, revalidate });
       },
     }),
-    [dialog, toast, revalidate, pickMoveDestination, onMove, scopeId, pendingHidden, history],
+    [toast, revalidate, pickMoveDestination, onMove, scopeId, pendingHidden, history],
   );
 
   const onToggleFavorite = useCallback(
@@ -380,55 +366,37 @@ export function ProjectDriveTab({
   );
 
   const createDoc = useCallback(async () => {
-    const name = await dialog.prompt({
-      title: "New document",
-      label: "Name",
-      defaultValue: "Untitled",
-      confirmLabel: "Create",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const id = await createPage("FreeForm", name.trim());
+    const id = await createPage("FreeForm", "Untitled");
     if (id) navigate(`/documents/${id}`);
     else toast.error("Couldn't create the document");
-  }, [dialog, createPage, navigate, toast]);
+  }, [createPage, navigate, toast]);
 
   const createFolder = useCallback(async () => {
-    const name = await dialog.prompt({
-      title: "New folder",
-      label: "Folder name",
-      defaultValue: "New folder",
-      confirmLabel: "Create",
-      validate: (v) => (v.trim() ? null : "Enter a name"),
-    });
-    if (name === null) return;
-    const id = await createPage("Folder", name.trim());
+    const id = await createPage("Folder", "New folder");
     if (id) {
-      toast.success("Folder created");
+      toast.success("Created “New folder”");
       revalidate();
     } else {
       toast.error("Couldn't create the folder");
     }
-  }, [dialog, createPage, revalidate, toast]);
+  }, [createPage, revalidate, toast]);
 
   function deleteDriveItemRequest(item: DriveItem): Promise<Response> {
-    const endpoint = item.type === "file" ? `/api/files/${item.id}` : `/api/documents/${item.id}`;
-    return fetch(endpoint, { method: "DELETE", credentials: "include" });
+    const type = item.type === "file" ? "file" : item.type === "form" ? "form" : "page";
+    return fetch("/api/drive/items", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "trash", item: { type, id: item.id } }),
+    });
   }
 
   const onBulkDelete = useCallback(
     async (items: DriveItem[]) => {
       if (items.length === 0) return;
-      const ok = await dialog.confirm({
-        title: `Delete ${items.length} item${items.length === 1 ? "" : "s"}?`,
-        description: "Folders must be empty first.",
-        tone: "destructive",
-        confirmLabel: "Delete",
-      });
-      if (!ok) return;
       await runTrash({ items, deleteOne: deleteDriveItemRequest, hiding: pendingHidden, history, toast, revalidate });
     },
-    [dialog, toast, revalidate, pendingHidden, history],
+    [toast, revalidate, pendingHidden, history],
   );
 
   const onBulkMove = useCallback(
@@ -442,16 +410,12 @@ export function ProjectDriveTab({
   );
 
   const filterControl = (
-    <div data-testid="drive-filter">
-      <Select<ProjectDriveTypeFilter>
-        value={typeFilter}
-        onChange={setTypeFilter}
-        ariaLabel="Filter by type"
-        align="right"
-        options={PROJECT_TYPE_FILTERS.map((f) => ({ value: f.value, label: f.label, icon: f.icon }))}
-        buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-      />
-    </div>
+    <DriveFilters
+      items={projectDriveScope.items}
+      typeOptions={PROJECT_TYPE_FILTERS.filter((f) => f.value !== "all") as TypeOption<Exclude<ProjectDriveTypeFilter, "all">>[]}
+      typeValue={typeFilter}
+      onTypeChange={setTypeFilter}
+    />
   );
 
   // The same New control the unified Drive wears — this tab is the same
@@ -497,13 +461,31 @@ export function ProjectDriveTab({
     </Menu>
   );
 
+  const scoped = usePageRowScoped();
+  const rowControls: NonNullable<DriveBrowserProps["rowControls"]> = ({ search, view }) => {
+    const controls: PageRowControl[] = [search];
+    if (canEdit) {
+      controls.push(
+        { key: "new-doc", label: "New document", icon: FileText, onClick: () => void createDoc() },
+        { key: "new-folder", label: "New folder", icon: FolderPlus, onClick: () => void createFolder() },
+      );
+    }
+    if (view) controls.push(view);
+    if (canEdit) {
+      controls.push({
+        key: "upload",
+        label: uploading ? "Uploading…" : "Upload",
+        icon: Upload,
+        primary: true,
+        disabled: uploading,
+        onClick: () => inputRef.current?.click(),
+      });
+    }
+    return controls;
+  };
+
   return (
     <DriveHistoryContext.Provider value={history}>
-      {uploadError && (
-        <div className="mb-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-1.5 text-sm text-destructive">
-          {uploadError}
-        </div>
-      )}
       <DriveBrowser
         scopes={visibleScopes}
         currentScopeId={scopeId}
@@ -526,7 +508,8 @@ export function ProjectDriveTab({
             : undefined
         }
         filterControl={filterControl}
-        newMenu={newMenu}
+        newMenu={scoped ? undefined : newMenu}
+        rowControls={rowControls}
         embeddedScopeId={scopeId}
         onTogglePartnerVisible={canEdit ? togglePagePartnerVisible : undefined}
         hasActivePartner={hasActivePartner}

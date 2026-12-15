@@ -5,7 +5,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCycleAdmin: vi.fn().mockResolvedValue(true) }));
+vi.mock("~/lib/roles", () => ({
+  isCycleAdmin: vi.fn(),
+  isCoreCycle: vi.fn(),
+  isLeadOfDomain: vi.fn(),
+  getUserRoles: vi.fn(),
+}));
 vi.mock("~/lib/user-pages.server", () => ({ recordRouteVisit: vi.fn() }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: () => "tok" }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requirePageSignedOrRedirect: vi.fn().mockResolvedValue(null) }));
@@ -14,6 +19,7 @@ vi.mock("~/hiring/lib/email-engagement.server", () => ({ getEngagementSummaries:
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
+import { isCycleAdmin } from "~/lib/roles";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
 import { STANDARD_TIMELINE } from "~/hiring/lib/cycle-timeline";
@@ -40,6 +46,7 @@ const callLoader = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isCycleAdmin).mockResolvedValue(true);
   vi.mocked(getEngagementSummaries).mockResolvedValue(new Map());
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "u1", email: "u@x" } } as any);
   mockPrisma.user = { findUnique: vi.fn().mockResolvedValue({ firstName: "A", lastName: "B" }) };
@@ -89,5 +96,16 @@ describe("domain-lead delibs board loader", () => {
       ["da1", summary],
       ["da2", null],
     ]);
+  });
+
+  it("sends away someone who cannot run the cycle, before loading any applications", async () => {
+    board("first");
+    vi.mocked(isCycleAdmin).mockResolvedValue(false);
+
+    const res = await callLoader();
+
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/");
+    expect(mockPrisma.domainApplication.findMany).not.toHaveBeenCalled();
   });
 });

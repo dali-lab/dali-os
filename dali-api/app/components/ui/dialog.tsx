@@ -11,6 +11,7 @@ import {
 import { AlertTriangle } from "lucide-react";
 import { MODAL_TITLE_CLASS, Modal, ModalFooter } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
+import { cn } from "~/lib/cn";
 
 /**
  * App-wide confirm/prompt dialogs — a styled, accessible, dark-mode-aware
@@ -63,6 +64,7 @@ export interface PromptOptions {
   tone?: "default" | "destructive";
   /** Return an error message to block submission, or null to allow it. */
   validate?: (value: string) => string | null;
+  multiline?: boolean;
 }
 
 export interface ChoiceOption {
@@ -265,6 +267,9 @@ function ConfirmDialogView({
   );
 }
 
+const PROMPT_FIELD_CLASS =
+  "w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none";
+
 function PromptDialogView({
   opts,
   onCancel,
@@ -275,7 +280,7 @@ function PromptDialogView({
   onConfirm: (value: string) => void;
 }) {
   const titleId = useId();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const [value, setValue] = useState(opts.defaultValue ?? "");
   const [error, setError] = useState<string | null>(null);
   // A type-to-confirm delete is the highest-stakes dialog in the app, so it
@@ -315,17 +320,31 @@ function PromptDialogView({
               {opts.label}
             </span>
           )}
-          <input
-            ref={inputRef}
-            type="text"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              if (error) setError(null);
-            }}
-            placeholder={opts.placeholder}
-            className="w-full rounded-[10px] border border-border bg-card px-3.5 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none"
-          />
+          {opts.multiline ? (
+            <textarea
+              ref={inputRef}
+              rows={4}
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder={opts.placeholder}
+              className={cn(PROMPT_FIELD_CLASS, "resize-y")}
+            />
+          ) : (
+            <input
+              ref={inputRef}
+              type="text"
+              value={value}
+              onChange={(e) => {
+                setValue(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder={opts.placeholder}
+              className={PROMPT_FIELD_CLASS}
+            />
+          )}
         </label>
         {error && <p className="mt-1.5 text-xs text-destructive">{error}</p>}
         <ModalFooter onCancel={onCancel} cancelLabel={opts.cancelLabel}>

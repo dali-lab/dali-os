@@ -1,5 +1,4 @@
 import { isCore } from "~/lib/roles";
-import { logAuditEvent } from "~/lib/audit";
 import { peopleByNetId } from "~/lib/dartmouth-people";
 import {
   createOrPromoteMember,
@@ -14,7 +13,6 @@ import {
 import type { McpCtx } from "../../registry";
 
 const EMAIL_FIELDS = ["email", "daliEmail", "dartmouthEmail", "personalEmail"] as const;
-const IDENTITY_FIELDS = [...EMAIL_FIELDS, "netId"] as const;
 
 export const CREATE_MEMBER_TOOL = {
   name: "create_member",
@@ -84,23 +82,11 @@ export async function runCreateMember(ctx: McpCtx, args: CreateMemberInput) {
 
   let result: { id: string; created: boolean };
   try {
-    result = await createOrPromoteMember(input, callerId, { allowMissingEmail });
+    result = await createOrPromoteMember(input, callerId, { allowMissingEmail, request: ctx.request });
   } catch (err) {
     if (err instanceof MemberInputError) throw new McpInvalidError(err.message);
     throw err;
   }
-
-  await logAuditEvent({
-    action: "member.create",
-    userId: callerId,
-    targetId: result.id,
-    metadata: {
-      created: result.created,
-      email: args.email,
-      identityFields: IDENTITY_FIELDS.filter((f) => args[f]?.trim()),
-    },
-    request: ctx.request,
-  });
 
   return result;
 }

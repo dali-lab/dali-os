@@ -2,7 +2,7 @@
 // strong motif, or strong tile + light motif) on an 8 × 4 grid; empty cells are
 // intentional so sliding tiles have somewhere to go.
 
-export type AuthTileMotif = "dot" | "ring" | "flower" | "quarter" | "solid" | "loose";
+export type AuthTileMotif = "dot" | "ring" | "flower" | "quarter" | "half" | "solid" | "loose";
 export type AuthTileLoop = "none" | "slide" | "flip" | "orbit" | "breathe" | "spin";
 
 export type AuthTile = {

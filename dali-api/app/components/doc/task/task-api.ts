@@ -1,8 +1,21 @@
 import { useEffect, useState } from "react";
-import type { TaskStatus } from "~/projects/lib/task-board";
+import type { OfferingOption, TaskStatus } from "~/projects/lib/task-board";
 
-export type TaskProject = { id: string; name: string };
-export type TaskPerson = { userId: string; name: string };
+export type TaskBoardKind = "Standard" | "CoreBoard" | "EducationBoard";
+export type TaskProjectSection = "lab" | "yours" | "all";
+export type TaskProject = { id: string; name: string; kind?: TaskBoardKind; section?: TaskProjectSection };
+export type TaskPerson = { userId: string; name: string; domainId?: string | null };
+export type TaskStoryOption = { id: string; title: string; epicTitle: string };
+export type TaskOfferingOption = OfferingOption & { defaultDueAt: string };
+export type ComposerOptions = {
+  members: TaskPerson[];
+  viewerId: string;
+  kind: TaskBoardKind;
+  sprint: { number: number; startsOn: string } | null;
+  defaultDueAt: string | null;
+  stories: TaskStoryOption[];
+  offerings: TaskOfferingOption[];
+};
 
 async function failure(res: Response | null, fallback: string): Promise<Error> {
   const body = (await res?.json().catch(() => null)) as { error?: string } | null;
@@ -32,17 +45,25 @@ export async function createTask(input: {
   title: string;
   status: TaskStatus;
   dueDate: string;
+  assigneeId?: string;
+  storyId?: string;
+  offeringId?: string;
+  sprintStartsOn?: string;
 }): Promise<{ id: string }> {
   const res = await send(`/api/projects/${encodeURIComponent(input.projectId)}/tasks`, "POST", {
     title: input.title,
     status: input.status,
     dueAt: dueDateToIso(input.dueDate),
+    ...(input.assigneeId ? { assigneeIds: [input.assigneeId] } : {}),
+    ...(input.storyId ? { storyId: input.storyId } : {}),
+    ...(input.offeringId ? { offeringId: input.offeringId } : {}),
+    ...(input.sprintStartsOn ? { sprintStartsOn: input.sprintStartsOn } : {}),
   });
   if (!res?.ok) throw await failure(res, "Couldn't add the task.");
   return (await res.json()) as { id: string };
 }
 
-export async function patchTask(taskId: string, patch: { assigneeIds?: string[]; dueAt?: string | null }): Promise<void> {
+export async function patchTask(taskId: string, patch: { assigneeIds?: string[]; dueAt?: string | null; domainId?: string | null }): Promise<void> {
   const res = await send(`/api/tasks/${encodeURIComponent(taskId)}`, "PATCH", patch);
   if (!res?.ok) throw await failure(res, "Couldn't save the task.");
 }
@@ -77,35 +98,45 @@ export function useTaskProjects(enabled: boolean): TaskProject[] {
   return enabled ? projects : NO_PROJECTS;
 }
 
-const teams = new Map<string, Promise<TaskPerson[]>>();
+const boards = new Map<string, Promise<ComposerOptions | null>>();
 
-function loadTeam(projectId: string): Promise<TaskPerson[]> {
-  const known = teams.get(projectId);
+function loadBoard(projectId: string): Promise<ComposerOptions | null> {
+  const known = boards.get(projectId);
   if (known) return known;
-  const load = getJson(
+  const load = getJson<ComposerOptions | null>(
     `/api/task-options?projectId=${encodeURIComponent(projectId)}`,
-    (json: { members: TaskPerson[] }) => json.members,
-    NO_PEOPLE,
+    (json: ComposerOptions) => ({
+      ...json,
+      stories: json.stories ?? [],
+      offerings: json.offerings ?? [],
+    }),
+    null,
   );
-  teams.set(projectId, load);
-  void load.then((people) => {
-    if (people === NO_PEOPLE) teams.delete(projectId);
+  boards.set(projectId, load);
+  void load.then((options) => {
+    if (!options) boards.delete(projectId);
   });
   return load;
 }
 
-/** A project's assignable team, shared by every block on the same project. */
-export function useProjectTeam(projectId: string | null): TaskPerson[] {
-  const [team, setTeam] = useState<{ projectId: string; people: TaskPerson[] } | null>(null);
+/** A board's team and composer defaults, shared by every block on the same
+ *  board. Null until loaded, or when the viewer can't read them. */
+export function useProjectOptions(projectId: string | null): ComposerOptions | null {
+  const [loaded, setLoaded] = useState<{ projectId: string; options: ComposerOptions | null } | null>(null);
   useEffect(() => {
     if (!projectId) return;
     let active = true;
-    void loadTeam(projectId).then((people) => {
-      if (active) setTeam({ projectId, people });
+    void loadBoard(projectId).then((options) => {
+      if (active) setLoaded({ projectId, options });
     });
     return () => {
       active = false;
     };
   }, [projectId]);
-  return team && team.projectId === projectId ? team.people : NO_PEOPLE;
+  return loaded && loaded.projectId === projectId ? loaded.options : null;
+}
+
+/** A project's assignable team, shared by every block on the same project. */
+export function useProjectTeam(projectId: string | null): TaskPerson[] {
+  return useProjectOptions(projectId)?.members ?? NO_PEOPLE;
 }

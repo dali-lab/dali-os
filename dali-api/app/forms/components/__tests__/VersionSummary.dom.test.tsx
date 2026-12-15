@@ -101,6 +101,23 @@ describe("VersionSummary", () => {
     expect(fills[0].className).toContain("bg-os-accent/30");
   });
 
+  it("gives option and skill labels their own full-width line below sm, truncating only from sm", async () => {
+    await mount(
+      data([
+        { kind: "choice", key: "a", number: 1, label: "Pick", ...base, bars: [{ label: "A long option label", count: 1, percent: 100 }] },
+        { kind: "skills", key: "s", number: 2, label: "Skills", ...base, skills: [{ skill: "React", rated: 1, average: 4, distribution: [0, 0, 0, 0, 1, 0] }] },
+      ]),
+    );
+    const labels = [...container.querySelectorAll<HTMLElement>("span[title]")];
+    expect(labels.map((l) => l.textContent)).toEqual(["A long option label", "React"]);
+    for (const label of labels) {
+      const classes = label.className.split(" ");
+      expect(classes).toEqual(expect.arrayContaining(["w-full", "sm:w-[152px]", "sm:truncate"]));
+      expect(classes).not.toContain("truncate");
+      expect(label.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["flex-wrap", "sm:flex-nowrap"]));
+    }
+  });
+
   it("shows one row per skill with the average out of 5", async () => {
     await mount(
       data([

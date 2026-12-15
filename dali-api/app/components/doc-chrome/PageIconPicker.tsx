@@ -2,6 +2,7 @@ import { Popover, Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { Z } from "~/components/ui/z";
+import { TextInput } from "~/components/ui/TextInput";
 
 // Notion-style page icon. Surfaces Page.iconEmoji (persisted by the host via
 // onChange). No emoji-picker dependency in the repo, so this is a small curated
@@ -75,8 +76,8 @@ export function PageIconPicker({
             ))}
           </div>
           <div className="mt-2 flex items-center gap-2">
-            <input
-              type="text"
+            <TextInput
+              size="sm"
               defaultValue={iconEmoji ?? ""}
               maxLength={8}
               placeholder="Paste emoji"
@@ -87,7 +88,7 @@ export function PageIconPicker({
                 onChange(v || null);
                 close();
               }}
-              className="w-24 rounded border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+              className="w-24"
             />
             {iconEmoji && (
               <button

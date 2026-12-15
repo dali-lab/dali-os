@@ -11,7 +11,10 @@
 // Rows self-heal from this list, so a wiped dev DB or a staging restore just
 // re-seeds defaults.
 
-export type JobResult = { items?: number; note?: string };
+// items: work done. failed: work attempted that did not go through, with up to
+// a few `errors` for the admin console. failed > 0 records Warning (Error when
+// items is 0) and does not advance lastSuccessAt, so cursor jobs retry.
+export type JobResult = { items?: number; failed?: number; errors?: string[]; note?: string };
 
 // A numeric, operator-editable knob. Declaring one here is all it takes for
 // the admin panel to render an input and for the handler to receive the
@@ -31,9 +34,13 @@ export type JobContext = {
   // run or after a DB rebuild. Handlers that batch work over time (digests)
   // gate on this.
   lastSuccessAt: Date | null;
+  // The job's last run of any outcome. Gate "once a day" work on this, not on
+  // lastSuccessAt, which a partial failure holds back.
+  lastRunAt?: Date | null;
   // Declared settings resolved against the row's stored values — every
   // declared key is present (stored value when valid, else the default).
   settings: Record<string, number>;
+  kick?: boolean;
 };
 
 export type JobDefinition = {
@@ -73,29 +80,28 @@ export function resolveJobSettings(
 
 import { runTaskDueReminders } from "~/jobs/task-due-reminders.server";
 import { runMeetingReminders } from "~/jobs/meeting-reminders.server";
+import { runGoogleMeetingSync } from "~/calendar/lib/google-reconcile.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 import { runSessionFeedbackSweep } from "~/jobs/session-feedback-sweep.server";
 import { runSessionReminderSweep } from "~/jobs/session-reminder-sweep.server";
+import { runSessionInviteSync } from "~/jobs/session-invite-sync.server";
 import { runDailyDigest, runWeeklyDigest } from "~/lib/notification-digest.server";
-import { runReleaseNotesRecap } from "~/jobs/release-notes-recap.server";
-import { runReleaseNotesDraft } from "~/jobs/release-notes-draft.server";
 import { runRetentionJanitor } from "~/jobs/retention-janitor.server";
-import { runDriveRootsReparent } from "~/jobs/drive-roots-reparent.server";
-import { runMentorNotesToNotebooks } from "~/jobs/mentor-notes-to-notebooks.server";
-import { runOccurrenceRekey } from "~/jobs/occurrence-rekey.server";
-import { runSprintLifecycle } from "~/jobs/sprint-lifecycle.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
 import { runFormReminders } from "~/jobs/form-reminders.server";
 import { runInterviewReminders } from "~/jobs/interview-reminders.server";
 import { runStandupPrompts } from "~/jobs/standup-prompts.server";
 import { runTimesheetDueReminders } from "~/jobs/timesheet-due-reminders.server";
 import { runTaskAutoArchive } from "~/jobs/task-auto-archive.server";
+import { runTaskSprints } from "~/jobs/task-sprints.server";
 import { runMembershipStatusSync } from "~/jobs/membership-status-sync.server";
 import { runSigningIssuance } from "~/jobs/signing-issuance.server";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 import { runOutboundDrain } from "~/lib/outbound.server";
+import { runGalleryEmbed } from "~/jobs/gallery-embed.server";
 import { runDocSearchIndex } from "~/jobs/doc-search-index.server";
 import { runInfraSnapshot } from "~/jobs/infra-snapshot.server";
+import { runInfraSetupResume } from "~/jobs/infra-setup-resume.server";
 import { runTimetableSync } from "~/jobs/timetable-sync.server";
 import { runWalletRestyleBroadcastJob } from "~/jobs/wallet-restyle-broadcast.server";
 import { runApplicantEmailIndex } from "~/jobs/applicant-email-index.server";
@@ -108,6 +114,20 @@ import { runPartnerSurveySend } from "~/jobs/partner-survey-send.server";
 import { runRecordingFinalizer } from "~/jobs/recording-finalizer.server";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
+import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
+import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
+import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
+import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/lib/events/dispatch.server";
+import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
+import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
+import { runDeveloperAccessSweep } from "~/jobs/developer-access.server";
+import {
+  DRIVE_TRASH_PURGE_JOB,
+  TRASH_RETENTION_DEFAULT_DAYS,
+  TRASH_RETENTION_MAX_DAYS,
+  runDriveTrashPurge,
+} from "~/jobs/drive-trash-purge.server";
+
 
 export const JOBS: JobDefinition[] = [
   {
@@ -133,6 +153,23 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runMeetingReminders,
+  },
+  {
+    name: "google-meeting-sync",
+    description:
+      "Reads Google-backed meetings from Google Calendar and updates their time, cancelled and moved occurrences, title and guests in DALI. Does nothing unless the google-reconcile flag is on for everyone.",
+    intervalMinutes: 15,
+    settings: [
+      {
+        key: "maxMeetings",
+        label: "Meetings read per run",
+        unit: "meetings",
+        min: 1,
+        max: 200,
+        default: 40,
+      },
+    ],
+    handler: runGoogleMeetingSync,
   },
   {
     name: "scheduled-announcements",
@@ -164,6 +201,14 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runSessionFeedbackSweep,
+  },
+  {
+    name: "session-invite-sync",
+    description:
+      "Sends approved students a Google Calendar invite for each upcoming education session, from the Education sender, and keeps the invites in step when sessions change. Prod only.",
+    intervalMinutes: 5,
+    enabledByDefault: false,
+    handler: runSessionInviteSync,
   },
   {
     name: "session-reminder-sweep",
@@ -226,38 +271,6 @@ export const JOBS: JobDefinition[] = [
     handler: runWeeklyDigest,
   },
   {
-    name: "release-notes-draft",
-    description:
-      "Prod only. When prod moves, drafts release note entries from the merged PRs with the AI model and queues them for Core review. Needs the release-notes flag on and a GitHub App with read access to contents and pull requests on RELEASE_NOTES_REPO (default dali-lab/dali-os). The first run only records the current prod commit.",
-    intervalMinutes: 10,
-    handler: runReleaseNotesDraft,
-  },
-  {
-    name: "release-notes-recap",
-    description:
-      "Posts the weekly release notes recap to Slack, marks the week's entries as recapped, and dismisses drafts left untouched for a week. The channel comes from RELEASE_NOTES_SLACK_CHANNEL_ID.",
-    intervalMinutes: 15,
-    settings: [
-      {
-        key: "weekday",
-        label: "Post day (0=Sun … 6=Sat)",
-        unit: "",
-        min: 0,
-        max: 6,
-        default: 4,
-      },
-      {
-        key: "hour",
-        label: "Post hour (ET, 0–23)",
-        unit: "h",
-        min: 0,
-        max: 23,
-        default: 10,
-      },
-    ],
-    handler: runReleaseNotesRecap,
-  },
-  {
     name: "interview-reminders",
     description:
       "Emails applicant and interviewers 1 hour before a scheduled interview.",
@@ -277,13 +290,6 @@ export const JOBS: JobDefinition[] = [
       "Reminds people who haven't responded to a form a day before it closes, for forms with that setting on. Sends once per close time.",
     intervalMinutes: 60,
     handler: runFormReminders,
-  },
-  {
-    name: "sprint-lifecycle",
-    description:
-      "Posts a per-sprint wrap-up (done/total of the tasks due in it) to each project's members and Slack channel the day after a sprint — a term-anchored one-week band — ends. Sprints are computed from the project's terms, so nothing is activated or closed; the dedupKey makes the wrap-up fire once.",
-    intervalMinutes: 60,
-    handler: runSprintLifecycle,
   },
   {
     name: "standup-prompts",
@@ -330,7 +336,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "retention-janitor",
     description:
-      "Deletes read notifications and stale reminder-ledger rows older than the retention window, plus finalized meeting transcripts older than their own window.",
+      "Deletes read notifications and stale reminder-ledger rows older than the retention window, finalized meeting transcripts older than their own window, and old job run history.",
     intervalMinutes: 1440,
     settings: [
       {
@@ -349,13 +355,55 @@ export const JOBS: JobDefinition[] = [
         max: 1095,
         default: 365,
       },
+      {
+        key: "jobRunDays",
+        label: "Keep job run history for",
+        unit: "days",
+        min: 1,
+        max: 365,
+        default: 30,
+      },
     ],
     handler: runRetentionJanitor,
   },
   {
+    name: "task-sprints",
+    description:
+      "Places dated tasks in their board's sprint, then rolls unfinished tasks into the current sprint when a sprint ends, adding to their carry count and moving only default deadlines. Boards with no sprints are skipped.",
+    intervalMinutes: 60,
+    enabledByDefault: false,
+    handler: runTaskSprints,
+  },
+  {
+    name: DRIVE_TRASH_PURGE_JOB,
+    description:
+      "Permanently deletes documents, folders and files that have been in Drive Trash longer than the retention period. Forms are never deleted this way.",
+    intervalMinutes: 1440,
+    enabledByDefault: false,
+    settings: [
+      {
+        key: "days",
+        label: "Delete after",
+        unit: "days",
+        min: 1,
+        max: TRASH_RETENTION_MAX_DAYS,
+        default: TRASH_RETENTION_DEFAULT_DAYS,
+      },
+      {
+        key: "batchSize",
+        label: "Items per run",
+        unit: "",
+        min: 10,
+        max: 1000,
+        default: 200,
+      },
+    ],
+    handler: runDriveTrashPurge,
+  },
+  {
     name: "task-auto-archive",
     description:
-      "Archives Done/Cancelled tasks left untouched past the threshold so they drop off the project board.",
+      "Archives Done tasks (from when they were completed) and Cancelled tasks (from when they were cancelled) past the threshold so they drop off the project board.",
     // Weekly cadence; the board's Archive button can run the same sweep early.
     intervalMinutes: 10080,
     settings: [
@@ -373,7 +421,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "membership-status-sync",
     description:
-      "Keeps member status (Active/Alumni) current: term-rollover Dartmouth sweep, daily re-sync of the ambiguous graduating cohort, and a DB-only recompute for time crossings.",
+      "Keeps member status (Active/Alumni) current: term-rollover Dartmouth sweep, daily re-sync of the ambiguous graduating cohort, and a DB-only recompute for time crossings. Fails in prod when DARTMOUTH_API_KEY is missing.",
     intervalMinutes: 1440,
     settings: [
       {
@@ -390,7 +438,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "slack-identity-sync",
     description:
-      "Resolves Slack user ids for members who joined the workspace after their provisioning step ran, so Hiring \u2192 Onboarding reports Slack status from live data instead of a one-shot snapshot. Only fills blanks \u2014 never clears a stored id.",
+      "Resolves Slack user ids for members who joined the workspace after their provisioning step ran, so Hiring \u2192 Onboarding reports Slack status from live data instead of a one-shot snapshot. Only fills blanks and never clears a stored id. Fails in prod when SLACK_BOT_TOKEN is missing.",
     intervalMinutes: 720,
     settings: [
       {
@@ -420,6 +468,23 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runDocSearchIndex,
+  },
+  {
+    name: "gallery-embed",
+    description:
+      "Embeds gallery photos in the background so search finds what is in them and each photo shows similar ones. Picks photos with no embedding, or one from an older model, oldest first. Fails in prod when the embedding service is not configured, and skips elsewhere.",
+    intervalMinutes: 2,
+    settings: [
+      {
+        key: "batchSize",
+        label: "Photos per run",
+        unit: "",
+        min: 1,
+        max: 100,
+        default: 25,
+      },
+    ],
+    handler: runGalleryEmbed,
   },
   {
     name: "signing-issuance",
@@ -461,7 +526,24 @@ export const JOBS: JobDefinition[] = [
     description:
       "Sweeps every enabled Infrastructure-dashboard project's Fly.io + Neon accounts and caches inventory + usage to Postgres, so the dashboard renders instantly and keeps long-term usage trends. No-op when no projects are registered.",
     intervalMinutes: 60,
+    settings: [
+      {
+        key: "neonAccessPerRun",
+        label: "Projects whose Neon access is synced per run",
+        unit: "",
+        min: 0,
+        max: 50,
+        default: 5,
+      },
+    ],
     handler: runInfraSnapshot,
+  },
+  {
+    name: "infra-setup-resume",
+    description:
+      "Picks up an infrastructure setup run that stopped moving, for example because a machine restarted mid-step, and keeps checking the first deploy of finished runs. Handles at most two runs a tick.",
+    intervalMinutes: 3,
+    handler: runInfraSetupResume,
   },
   {
     name: "timetable-sync",
@@ -492,7 +574,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "applicant-email-index",
     description:
-      "Indexes the applications@ shared inbox (headers only) and links each message to the applicant it was exchanged with, for the hiring review pages.",
+      "Indexes the applications@ shared inbox (headers only) and links each message to the applicant it was exchanged with, for the hiring review pages. Fails when the inbox's Gmail sign-in is missing or expired.",
     intervalMinutes: 10,
     enabledByDefault: false,
     settings: [
@@ -544,6 +626,23 @@ export const JOBS: JobDefinition[] = [
     handler: runPartnerRenewalSweep,
   },
   {
+    name: "expense-unpaid-reminders",
+    description:
+      "Reminds staff about approved out-of-pocket expenses that have not been paid back, once per interval per expense. Does nothing while the Expenses flag is off.",
+    intervalMinutes: 1440,
+    settings: [
+      {
+        key: "unpaidAfterDays",
+        label: "Remind after approved for",
+        unit: "days",
+        min: 1,
+        max: 90,
+        default: 14,
+      },
+    ],
+    handler: runUnpaidExpenseReminders,
+  },
+  {
     name: "partner-request-expiry",
     description:
       "Marks a partner's meeting request Expired once its requested start time has passed while still Pending.",
@@ -553,7 +652,7 @@ export const JOBS: JobDefinition[] = [
   {
     name: "partner-email-index",
     description:
-      "Indexes the partners@ shared inbox (headers only) and links each message to the partner contact it was exchanged with, for Partners.",
+      "Indexes the partners@ shared inbox (headers only) and links each message to the partner contact it was exchanged with, for Partners. Fails when the inbox's Gmail sign-in is missing or expired.",
     intervalMinutes: 10,
     enabledByDefault: false,
     settings: [
@@ -587,40 +686,17 @@ export const JOBS: JobDefinition[] = [
   {
     name: "partner-survey-send",
     description:
-      "Emails a partner org the post-project survey once their ProjectPartner link ends, within a 30-day lookback window, sending at most once per partnership (PartnerSurveyFormBinding must be set).",
+      "Emails a partner org the post-project survey once their ProjectPartner link ends, within a 30-day lookback window, sending at most once per partnership. Fails when no published survey form is set.",
     intervalMinutes: 1440,
     handler: runPartnerSurveySend,
   },
   {
     name: "wallet-restyle-broadcast",
     description:
-      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). Disabled on a schedule — trigger it with “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent — safe to re-run. Counts are in the run logs.",
+      "On-demand: rolls out a wallet-pass design change to passes already on members' phones (Google REST patch in place + Apple APNs re-push). It does not run on a schedule. Use “Run now” after a design change ships. New saves already show the current design; this restyles the installed ones. Idempotent, so safe to re-run. Fails when neither wallet is configured.",
     intervalMinutes: 1440,
     enabledByDefault: false,
     handler: runWalletRestyleBroadcastJob,
-  },
-  {
-    name: "drive-roots-reparent",
-    description: "One-time: moves Core-scoped top-level folders under the Core and Hiring roots.",
-    intervalMinutes: 1440,
-    enabledByDefault: false,
-    handler: runDriveRootsReparent,
-  },
-  {
-    name: "mentor-notes-to-notebooks",
-    description:
-      "One-time: gives each mentor note a tab in its pair's Mentorship notebook, 200 notes per run. Turn off once 'remaining' reaches 0.",
-    intervalMinutes: 1,
-    enabledByDefault: false,
-    handler: runMentorNotesToNotebooks,
-  },
-  {
-    name: "occurrence-rekey",
-    description:
-      "One-time: moves attendance, notes, hours, recordings and cancellations of repeating meetings and room bookings onto the dates repeat rules now produce (rules used to expand in UTC, so evening series landed a day early and every series shifted an hour across DST). Run it once after the fix deploys. Idempotent. Ambiguous or already-taken dates are logged and left alone.",
-    intervalMinutes: 1440,
-    enabledByDefault: false,
-    handler: runOccurrenceRekey,
   },
   {
     name: "recording-finalizer",
@@ -663,7 +739,52 @@ export const JOBS: JobDefinition[] = [
     ],
     handler: runMeetingNotesNudge,
   },
+  {
+    name: "opportunities-freshness",
+    description:
+      "Asks whoever shared a job in Community > Opportunities whether it's still open, closes it when they don't answer or its link stops working, and closes coffee chat asks after a month.",
+    intervalMinutes: 60,
+    settings: [
+      { key: "askAfterDays", label: "Ask after", unit: "days", min: 7, max: 120, default: 30 },
+      { key: "closeAfterDays", label: "Close with no answer after", unit: "days", min: 1, max: 30, default: 7 },
+      { key: "chatAskDays", label: "Close coffee chat asks after", unit: "days", min: 7, max: 120, default: 30 },
+    ],
+    handler: runOpportunitiesFreshness,
+  },
+  {
+    name: "alumni-outreach-nudge",
+    description:
+      "Reminds a card's owners when an alum emailed from Core > Alumni hasn't replied after 10 days. One reminder per email.",
+    intervalMinutes: 24 * 60,
+    enabledByDefault: false,
+    handler: runAlumniOutreachNudge,
+  },
+  {
+    name: "events-dispatch",
+    description:
+      "Numbers newly committed events in order so API clients can page through them, then deletes events past the retention window.",
+    intervalMinutes: 1,
+    settings: EVENTS_DISPATCH_SETTINGS,
+    handler: runEventsDispatch,
+  },
+  {
+    name: "webhook-deliver",
+    description:
+      "Sends queued webhook deliveries, retries failed ones on a backoff schedule, turns off webhooks that keep failing, and deletes old delivery records. Fails in prod when WEBHOOK_SECRET_KEY is missing.",
+    intervalMinutes: 1,
+    settings: WEBHOOK_DELIVER_SETTINGS,
+    handler: runWebhookDeliver,
+  },
+  {
+    name: "developer-access-sweep",
+    description:
+      "Reminds owners a week before an API key expires, records keys that expired, and turns off service accounts and webhooks whose owner left the lab.",
+    intervalMinutes: 15,
+    handler: runDeveloperAccessSweep,
+  },
 ];
+
+registerFanOut(webhookFanOut);
 
 export function jobByName(name: string): JobDefinition | undefined {
   return JOBS.find((j) => j.name === name);

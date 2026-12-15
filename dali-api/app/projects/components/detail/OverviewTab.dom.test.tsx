@@ -6,7 +6,7 @@ vi.mock("./TeamSection", () => ({ PrincipalInvestigatorsSection: () => null, Tea
 vi.mock("./MeetingsSection", () => ({ MeetingsSection: () => null }));
 vi.mock("./PartnersSection", () => ({ PartnersSection: () => null }));
 vi.mock("~/projects/components/ChartStringPanel", () => ({ ChartStringPanel: () => null }));
-vi.mock("~/projects/components/ProjectInfraSection", () => ({ ProjectInfraSection: () => null }));
+vi.mock("~/components/infra/InfraSummaryCard", () => ({ InfraSummaryCard: () => null }));
 vi.mock("~/hooks/useUserTimeZone", () => ({ useUserTimeZone: () => "UTC" }));
 
 import { renderDom } from "~/test-utils/render";

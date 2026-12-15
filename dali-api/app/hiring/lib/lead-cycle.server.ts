@@ -1,9 +1,11 @@
 import { redirect } from "react-router";
+import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isAdmin, isCore, isCycleAdmin } from "~/lib/roles";
+import { listAddedAfterCycle } from "~/hiring/lib/post-cycle-accept.server";
 import { listHiringEvents, isEventCheckInOpen } from "~/hiring/lib/hiring-events.server";
 import { countAnnouncementRecipients } from "~/hiring/lib/hiring-event-notice";
 import { countDomainAddedRecipients } from "~/hiring/lib/domain-added-notice";
@@ -97,7 +99,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
       : prisma.application.findMany({
           where: { applicationCycleId: params.id },
           include: {
-            user: true,
+            user: { select: HIRING_APPLICANT_USER_SELECT },
             statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
             domainApplications: {
               where: { selected: true },
@@ -224,7 +226,9 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
         },
       }
     : null;
-  const confidentialitySignatures = confidentialitySignaturesRaw.map((s) => ({ user: s.signer }));
+  const confidentialitySignatures = confidentialitySignaturesRaw
+    .filter((s) => s.versionId === confidentialityBindingRow?.versionId)
+    .map((s) => ({ user: s.signer }));
 
   const reviewedDomainIdSet = new Set<string>();
   for (const r of reviewsForCycle) {
@@ -263,11 +267,12 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
   if (continuedInterestEmail) hiringEmails[CONTINUED_INTEREST_SLOT] = continuedInterestEmail;
 
   const memberSetup = isMemberCycle ? await loadMemberCycleSetup(params.id) : null;
-  const [progress, termOptions, phaseStatusByDomain, startTermCandidates] = await Promise.all([
+  const [progress, termOptions, phaseStatusByDomain, startTermCandidates, addedAfterCycle] = await Promise.all([
     getCycleProgress(params.id),
     loadTermOptions(request),
     confidentialityRequired ? null : loadPhaseStatusByDomain(params.id),
     loadStartTermCandidates(),
+    confidentialityRequired ? [] : listAddedAfterCycle(params.id!),
   ]);
 
   // Application events (help hours, socials, info sessions). QR SVGs are built
@@ -316,6 +321,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
       allDomains,
       allForms,
       pendingDecisions: pendingDecisionsWithWarnings,
+      addedAfterCycle,
       rubricVersionOptions,
       cycleApplicationReviewCount,
       hiringEmails,

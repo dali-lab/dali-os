@@ -16,7 +16,7 @@ import { Button, buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { uploadFileToS3 } from "~/lib/upload-client";
 import { formatDateShort } from "~/lib/display";
-import { ImageIcon } from "lucide-react";
+import { NoCertificateTemplatesState } from "~/education/components/EducationEmptyStates";
 
 // Route types aren't generated until the route is registered in routes.ts, so
 // we use loose arg types here.
@@ -51,6 +51,7 @@ export async function action({ request }: { request: Request }) {
       bgWidth: Number(formData.get("bgWidth") ?? 0),
       bgHeight: Number(formData.get("bgHeight") ?? 0),
       actorId: auth.user.sub,
+      request,
     });
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
@@ -60,7 +61,7 @@ export async function action({ request }: { request: Request }) {
 
   if (intent === "set-default") {
     const templateId = String(formData.get("templateId") ?? "");
-    const result = await setDefaultCertificateTemplate(templateId);
+    const result = await setDefaultCertificateTemplate(templateId, auth.user.sub, request);
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
     }
@@ -68,14 +69,14 @@ export async function action({ request }: { request: Request }) {
   }
 
   if (intent === "clear-default") {
-    await clearDefaultCertificateTemplate();
+    await clearDefaultCertificateTemplate(auth.user.sub, request);
     return Response.json({ ok: true });
   }
 
   if (intent === "rename") {
     const id = String(formData.get("templateId") ?? "");
     const name = String(formData.get("name") ?? "").trim();
-    const result = await renameCertificateTemplate({ id, name });
+    const result = await renameCertificateTemplate({ id, name, actorId: auth.user.sub, request });
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
     }
@@ -84,7 +85,7 @@ export async function action({ request }: { request: Request }) {
 
   if (intent === "delete-template") {
     const id = String(formData.get("templateId") ?? "");
-    const result = await archiveCertificateTemplate(id);
+    const result = await archiveCertificateTemplate(id, auth.user.sub, request);
     if ("error" in result) {
       return Response.json({ error: result.error }, { status: result.status });
     }
@@ -218,20 +219,7 @@ export default function CertificateTemplatesPage() {
       )}
 
       {templates.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 rounded-lg border border-border bg-card px-6 py-12 text-center">
-          <ImageIcon className="h-8 w-8 text-muted-foreground/40" />
-          <p className="text-sm text-muted-foreground">
-            No templates yet. Upload a background image to get started.
-          </p>
-          <Button
-            type="button"
-            size="sm"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Upload background
-          </Button>
-        </div>
+        <NoCertificateTemplatesState uploading={uploading} onUpload={() => fileInputRef.current?.click()} />
       ) : (
         <ul className="flex flex-col gap-3">
           {templates.map((t) => (

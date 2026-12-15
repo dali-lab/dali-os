@@ -1,3 +1,4 @@
+import { ProjectsEmpty } from "~/projects/components/ProjectsEmptyStates";
 import { useMemo, useState } from "react";
 import {
   Form,
@@ -12,7 +13,7 @@ import {
 import { useSearchParamState } from "~/hooks/useSearchParamState";
 import { Select } from "~/components/ui/floating";
 import type { Route } from "./+types/projects.hub";
-import { requireAuth, redirectNonMemberToPortal } from "~/lib/auth";
+import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, getUserRoles } from "~/lib/roles";
 import { termFilterOrder } from "~/lib/terms.shared";
@@ -21,6 +22,11 @@ import {
   instantiateProjectTemplate,
 } from "~/lib/project-templates.server";
 import { prisma } from "~/lib/db.server";
+import { memberActor, withEvents } from "~/lib/events/emit.server";
+import { insertProject } from "~/projects/lib/project-create.server";
+import { CoverThumb } from "~/components/cover/CoverThumb";
+import { parseCover } from "~/components/cover/CoverPattern";
+import { resolveProjectCover, resolveProjectCoverThumb } from "~/projects/lib/project-cover.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { timed } from "~/lib/server-timing";
 import { githubTeamSlug } from "~/lib/github-slug";
@@ -36,6 +42,7 @@ import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFiel
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
 import { buttonClasses } from "~/components/ui/Button";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
+import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { ProjectIconPicker } from "~/projects/components/ProjectIconPicker";
 import { CalendarRange, CircleDot, Globe, Handshake, Plus } from "lucide-react";
@@ -44,6 +51,8 @@ import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { Pill } from "~/components/ui/Pill";
 import { SearchInput } from "~/components/ui/SearchInput";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 import {
   ColumnFilters,
   useColumnFilters,
@@ -56,8 +65,6 @@ import {
 } from "../lib/showcase-filter";
 
 export const handle = {
-  docKey: "projects.hub",
-  docTitle: "Projects",
 };
 
 export const meta: Route.MetaFunction = () => [{ title: "Projects · DALI OS" }];
@@ -116,6 +123,7 @@ type ProjectRow = {
   firstTermCode: string | null;
   termCodes: string[];
   imageUrl: string | null;
+  thumbUrl: string | null;
   partners: ProjectPartnerOut[];
   // Publication state of the project's public showcase card, or null when it
   // has none yet. Distinct from `status`, which is the internal lifecycle.
@@ -140,88 +148,76 @@ export function shouldRevalidate({
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const [portalRedirect, [terms, current], projects, [roles, partnerOrgs]] = await Promise.all([
+    redirectToPortalUnlessLabMember(auth, request),
+    timed(request, "hub.terms", () =>
+      Promise.all([
+        prisma.term.findMany({ orderBy: { sortKey: "desc" }, select: { id: true, code: true } }),
+        currentTerm(request),
+      ]),
+    ),
+    timed(request, "hub.projects", () =>
+      prisma.project.findMany({
+        orderBy: [{ status: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          iconEmoji: true,
+          status: true,
+          imageUrl: true,
+          projectTerms: {
+            orderBy: { term: { sortKey: "asc" } },
+            select: { term: { select: { code: true, sortKey: true } } },
+          },
+          partners: { select: { partnerOrg: { select: { name: true, logoUrl: true } } } },
+          showcase: { select: { status: true } },
+        },
+      }),
+    ),
+    timed(request, "hub.meta", () =>
+      Promise.all([
+        getUserRoles(auth.user.sub, request),
+        prisma.partnerOrg.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+      ]),
+    ),
+  ]);
   if (portalRedirect) return portalRedirect;
 
-  // The create modal's "Start term" picker. Term *filtering* happens client-side
-  // in the advanced filter bar, off each row's term set.
-  const [terms, current] = await timed(request, 'hub.terms', () =>
-    Promise.all([
-      prisma.term.findMany({
-        orderBy: { sortKey: "desc" },
-        select: { id: true, code: true },
-      }),
-      currentTerm(request),
-    ]));
-
-  const projects = await timed(request, 'hub.projects', () => prisma.project.findMany({
-    orderBy: [{ status: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      iconEmoji: true,
-      status: true,
-      imageUrl: true,
-      // The full term set, ascending: the first row is the derived start term,
-      // and every code feeds the Term column of the filter bar.
-      projectTerms: {
-        orderBy: { term: { sortKey: "asc" } },
-        select: { term: { select: { code: true, sortKey: true } } },
-      },
-      partners: {
-        select: { partnerOrg: { select: { name: true, logoUrl: true } } },
-      },
-      showcase: { select: { status: true } },
-    },
-  }));
-
   const rows: ProjectRow[] = await Promise.all(
-    projects.map(async (p) => {
-      return {
-        id: p.id,
-        name: p.name,
-        iconEmoji: p.iconEmoji,
-        status: p.status,
-        firstTermCode: p.projectTerms[0]?.term.code ?? null,
-        termCodes: p.projectTerms.map((pt) => pt.term.code),
-        // Uploaded images are stored as S3 keys; presign for display.
-        imageUrl: await resolvePhotoUrl(p.imageUrl),
-        partners: await Promise.all(
-          p.partners.map(async (pp) => ({
-            name: pp.partnerOrg.name,
-            logoUrl: await resolvePhotoUrl(pp.partnerOrg.logoUrl),
-          })),
-        ),
-        showcaseStatus: p.showcase?.status ?? null,
-      };
-    }),
+    projects.map(async (p) => ({
+      id: p.id,
+      name: p.name,
+      iconEmoji: p.iconEmoji,
+      status: p.status,
+      firstTermCode: p.projectTerms[0]?.term.code ?? null,
+      termCodes: p.projectTerms.map((pt) => pt.term.code),
+      imageUrl: await resolveProjectCover(p.imageUrl),
+      thumbUrl: await resolveProjectCoverThumb(p.imageUrl),
+      partners: await Promise.all(
+        p.partners.map(async (pp) => ({
+          name: pp.partnerOrg.name,
+          logoUrl: await resolvePhotoUrl(pp.partnerOrg.logoUrl),
+        })),
+      ),
+      showcaseStatus: p.showcase?.status ?? null,
+    })),
   );
 
-  const [roles, partnerOrgs] =
-    await timed(request, 'hub.meta', () => Promise.all([
-      getUserRoles(auth.user.sub, request),
-      prisma.partnerOrg.findMany({
-        orderBy: { name: "asc" },
-        select: { id: true, name: true },
-      }),
-    ]));
   const canEdit = roles.isCore;
   const canStaff = roles.canViewStaffing;
 
-  // Project templates (Core only): the "Start from template" options in the
-  // create modal.
-  const projectTemplates = canEdit
-    ? await prisma.projectTemplate.findMany({
-        orderBy: [{ isDefault: "desc" }, { name: "asc" }],
-        select: { id: true, name: true, iconEmoji: true },
-      })
-    : [];
-
-  // Admin only: optional starting infra on the create form.
-  const provisionTargets: ProvisionTargets | null =
-    roles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))
-      ? await listProvisionTargets()
-      : null;
+  const [projectTemplates, provisionTargets] = await Promise.all([
+    canEdit
+      ? prisma.projectTemplate.findMany({
+          orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+          select: { id: true, name: true, iconEmoji: true },
+        })
+      : [],
+    (async (): Promise<ProvisionTargets | null> =>
+      roles.isAdmin && (await isFeatureEnabled("infra-dashboard", auth.user.sub, roles, request))
+        ? listProvisionTargets()
+        : null)(),
+  ]);
 
   return {
     rows,
@@ -238,7 +234,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  const portalRedirect = await redirectNonMemberToPortal(auth, request);
+  const portalRedirect = await redirectToPortalUnlessLabMember(auth, request);
   if (portalRedirect) return portalRedirect;
   const actionRoles = await getUserRoles(auth.user.sub, request);
   if (!actionRoles.isCore) {
@@ -330,27 +326,25 @@ export async function action({ request }: Route.ActionArgs) {
     if (!org) return { error: "That partner no longer exists." };
   }
 
-  const created = await prisma.project.create({
-    data: {
-      name,
-      // Auto-derive the GitHub team slug from the name (editable later on the
-      // project page). Enables the roster→team sync without a manual step.
-      githubTeamSlug: githubTeamSlug(name) || null,
-      description: description === "" ? null : description,
-      iconEmoji: iconEmoji === "" ? null : iconEmoji,
-      status: status as ProjectStatus,
-      // Seed the initial term into the project's term set (if chosen).
-      ...(initialTermId
-        ? { projectTerms: { create: { termId: initialTermId } } }
-        : {}),
-      // Optionally link a partner up front; further partners are managed on
-      // the project detail page.
-      ...(partnerOrgId
-        ? { partners: { create: { partnerOrgId } } }
-        : {}),
-    },
-    select: { id: true, name: true },
-  });
+  const created = await withEvents((tx) =>
+    insertProject(tx, {
+      actor: memberActor(auth.user.sub),
+      request,
+      data: {
+        name,
+        githubTeamSlug: githubTeamSlug(name) || null,
+        description: description === "" ? null : description,
+        iconEmoji: iconEmoji === "" ? null : iconEmoji,
+        status: status as ProjectStatus,
+        ...(initialTermId
+          ? { projectTerms: { create: { termId: initialTermId } } }
+          : {}),
+        ...(partnerOrgId
+          ? { partners: { create: { partnerOrgId } } }
+          : {}),
+      },
+    }),
+  );
   await ensureProjectGroup(created.id, created.name);
   return openCreated(created.id);
 }
@@ -423,16 +417,7 @@ export default function ProjectsListPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex items-center justify-between gap-3">
-        <h1
-          className={cn(
-            "min-w-0 font-heading text-foreground",
-            "text-[40px] font-medium",
-          )}
-        >
-          Projects
-        </h1>
-      </header>
+      <h1 className="sr-only">Projects</h1>
 
       {actionData?.error && (
         <div className="bg-destructive/10 border border-destructive/30 text-destructive text-sm rounded-md px-3 py-2">
@@ -466,22 +451,16 @@ export default function ProjectsListPage() {
               </span>
               <div className="flex items-center gap-2">
                 <ProjectIconPicker iconEmoji={newIconEmoji} editing onChange={setNewIconEmoji} />
-                <input
-                  name="name"
-                  autoFocus
-                  required
-                  placeholder="Project name"
-                  className="flex-1 px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
-                />
+                <TextInput size="sm" name="name" autoFocus required placeholder="Project name" className="flex-1" />
               </div>
             </label>
             <label className="flex flex-col gap-1 text-xs sm:col-span-2">
               <span className="text-muted-foreground">Description</span>
-              <textarea
+              <TextArea
+                size="sm"
                 name="description"
                 rows={2}
                 placeholder="Short blurb shown at the top of the project page."
-                className="px-2 py-1.5 text-sm border border-border rounded-md bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30"
               />
             </label>
             {projectTemplates.length > 0 && (
@@ -579,24 +558,11 @@ export default function ProjectsListPage() {
       </div>
 
       {filtered.length === 0 && !(rows.length === 0 && canEdit) ? (
-        <div className="px-4 py-8 text-center text-sm text-muted-foreground">
-          {query ? (
-            "No projects match this search."
-          ) : columnFilters.active.length > 0 && rows.length > 0 ? (
-            <>
-              No projects match these filters.{" "}
-              <button
-                type="button"
-                onClick={() => columnFilters.setFilters([])}
-                className="font-medium text-os-accent hover:underline"
-              >
-                Clear the filters
-              </button>
-            </>
-          ) : (
-            "No projects yet."
-          )}
-        </div>
+        <ProjectsEmpty
+          searching={Boolean(query)}
+          filtered={columnFilters.active.length > 0 && rows.length > 0}
+          onClearFilters={() => columnFilters.setFilters([])}
+        />
       ) : (
         <ProjectsCards rows={filtered} onNew={canEdit ? startCreating : undefined} />
       )}
@@ -674,7 +640,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
     // a wide window, with the filter row above still running full width.
     <div className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-6">
       {rows.map((p) => (
-        <OsProjectCard key={p.id} project={p} />
+        <OsProjectCard key={p.id} project={p} lazy />
       ))}
       {onNew && (
         <button
@@ -690,93 +656,6 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
   );
 }
 
-/* The design's project card: cover-led, with the status riding the image and
-   the term and partner reduced to one line each. Same fields as ProjectCard —
-   status, publication state, term, partners — so nothing the list view can tell
-   you is missing here; only the emphasis changes. */
-function OsProjectCard({ project }: { project: ProjectRow }) {
-  const [first, ...restPartners] = project.partners;
-  return (
-    // Hover: lift and shadow move together so the card reads as rising rather
-    // than sliding, and the cover scales on a slower curve than the frame so
-    // the two don't land on the same beat. Hover-in is quicker (200ms) than
-    // the settle back out (300ms), which is what keeps it from feeling stepped.
-    <Link
-      to={`/projects/${project.id}`}
-      className="group flex flex-col overflow-hidden rounded-os-card bg-os-card transition-[background-color,transform,box-shadow] duration-300 ease-[cubic-bezier(0.2,0.8,0.3,1)] hover:bg-os-card-hover hover:shadow-[0_12px_28px_-10px_var(--color-os-shadow)] hover:duration-200 motion-safe:hover:-translate-y-1"
-    >
-      <div className="relative overflow-hidden">
-        <ProjectCoverImage
-          name={project.name}
-          imageUrl={project.imageUrl}
-          className="h-[183px] w-full object-cover transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
-          placeholderClassName="h-[183px] w-full transition-transform duration-500 ease-out motion-safe:group-hover:scale-[1.04]"
-        />
-        <div className="absolute right-3 top-3 flex items-center gap-1.5">
-          <PublicPill status={project.showcaseStatus} />
-          <OsStatusTag status={project.status} />
-        </div>
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-[17px]">
-        <span className="flex min-w-0 items-center gap-1.5 text-xl text-foreground">
-          <ProjectIcon iconEmoji={project.iconEmoji} size="inherit" />
-          <span className="truncate">{project.name}</span>
-        </span>
-        {project.firstTermCode && (
-          <span className="flex items-center gap-2">
-            <Pill size="sm">{project.firstTermCode}</Pill>
-            <span className="text-xs text-os-grey">Start term</span>
-          </span>
-        )}
-        <span className="mt-auto flex min-w-0 items-center gap-2.5 text-sm text-os-grey">
-          {first ? (
-            <>
-              {first.logoUrl ? (
-                <img
-                  src={first.logoUrl}
-                  alt=""
-                  className="h-5 w-5 flex-shrink-0 rounded-full object-contain"
-                />
-              ) : (
-                <span className="h-5 w-5 flex-shrink-0 rounded-full bg-os-container" />
-              )}
-              <span className="truncate">{first.name}</span>
-              {restPartners.length > 0 && (
-                <span
-                  className="flex-shrink-0 text-xs"
-                  title={restPartners.map((p) => p.name).join(", ")}
-                >
-                  +{restPartners.length}
-                </span>
-              )}
-            </>
-          ) : (
-            <span className="text-os-muted">No partners</span>
-          )}
-        </span>
-      </div>
-    </Link>
-  );
-}
-
-// One plate for every chip a project wears — its status and its publication
-// state alike. They sit side by side in the corner of a card's cover, so a
-// difference between them is visible as a difference: they used to disagree
-// about padding, corner radius and weight all at once.
-const PROJECT_CHIP =
-  "inline-flex items-center gap-1 rounded-full border bg-os-bg/85 px-3 py-[5px] text-xs font-semibold";
-
-// The design's status tag: a translucent plate that reads on any photo, tinted
-// per status.
-function OsStatusTag({ status }: { status: ProjectStatus }) {
-  const palette: Record<ProjectStatus, string> = {
-    Active: "text-os-green border-os-green/35",
-    Archived: "text-os-grey border-os-grey/35",
-    Paused: "text-os-amber border-os-amber/35",
-  };
-  return <span className={`${PROJECT_CHIP} ${palette[status]}`}>{status}</span>;
-}
-
 function ProjectCard({ project }: { project: ProjectRow }) {
   return (
     <Link
@@ -786,6 +665,8 @@ function ProjectCard({ project }: { project: ProjectRow }) {
       <ProjectCoverImage
         name={project.name}
         imageUrl={project.imageUrl}
+        thumbUrl={project.thumbUrl}
+        lazy
         className="w-full h-28 object-cover border-b border-border"
         placeholderClassName="w-full h-28"
       />
@@ -825,6 +706,9 @@ function ProjectThumb({
 }: {
   project: Pick<ProjectRow, "name" | "imageUrl">;
 }) {
+  if (parseCover(project.imageUrl)) {
+    return <CoverThumb url={project.imageUrl!} className="h-8 w-8 flex-shrink-0 rounded" />;
+  }
   if (project.imageUrl) {
     return (
       <img
@@ -852,19 +736,3 @@ function PartnerChip({ partner }: { partner: ProjectPartnerOut }) {
   );
 }
 
-// Marks a project as live on dali.website. Only Published gets a badge: it's
-// the state with consequences outside the lab, and badging all five would put a
-// second pill on every row in a list that is mostly not published. The filter
-// covers the other states.
-function PublicPill({ status }: { status: ShowcaseStatusValue | null }) {
-  if (status !== "Published") return null;
-  return (
-    <span
-      title="Published on dali.website"
-      className={`${PROJECT_CHIP} border-os-accent/35 text-os-accent`}
-    >
-      <Globe className="h-3 w-3" />
-      {SHOWCASE_LABELS.Published}
-    </span>
-  );
-}

@@ -12,7 +12,9 @@ vi.mock("react-router", () => ({
 }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 
-const { ImportWorkHistoryModal } = await import("~/members/components/ImportWorkHistoryModal");
+const { ImportWorkHistoryModal, READING_BAR_CAP, readingBarPercent, fileSizeLabel } = await import(
+  "~/members/components/ImportWorkHistoryModal"
+);
 
 const HEADER = "Company Name,Title,Description,Location,Started On,Finished On";
 const CSV = [
@@ -128,7 +130,7 @@ describe("ImportWorkHistoryModal", () => {
   it("tells the member to unzip a .zip", async () => {
     await mount();
     await pickFile("Basic_LinkedInDataExport.zip", "PK");
-    expect(document.body.textContent).toContain("Unzip it first and upload Positions.csv.");
+    expect(document.body.textContent).toContain("Unzip it first, then upload the file inside.");
   });
 
   it("rejects a CSV that is not Positions.csv", async () => {
@@ -140,7 +142,7 @@ describe("ImportWorkHistoryModal", () => {
   it("says so when the file has no jobs", async () => {
     await mount();
     await pickFile("Positions.csv", `${HEADER}\n`);
-    expect(document.body.textContent).toContain("We couldn't find any jobs in this file.");
+    expect(document.body.textContent).toContain("No jobs could be found in this file.");
   });
 
   describe("PDF upload", () => {
@@ -162,9 +164,9 @@ describe("ImportWorkHistoryModal", () => {
     });
 
     it.each([
-      ["quota", "You've used today's AI limit. Your resume is saved; add jobs by hand or try again tomorrow."],
-      ["rate", "Too many imports in a row. Your resume is saved; try again in a few minutes."],
-      ["failed", "Saved as your resume. We couldn't read the jobs from it."],
+      ["quota", "You've used today's AI limit. Your resume is saved. Add jobs by hand or try again tomorrow."],
+      ["rate", "Too many imports in a row. Your resume is saved. Try again in a few minutes."],
+      ["failed", "No jobs could be read from it. It is saved as your resume."],
     ])("shows the %s message and keeps the resume", async (extractError, copy) => {
       respond({ resume: { fileName: "cv.pdf", uploadedAt: "2026-10-20T00:00:00Z" }, extractError });
       await mount();
@@ -178,5 +180,55 @@ describe("ImportWorkHistoryModal", () => {
       await pickFile("cv.pdf", "not a pdf");
       expect(document.body.textContent).toContain("Upload a PDF.");
     });
+  });
+});
+
+describe("import modal copy and reading state", () => {
+  it("uses the new drop zone copy and no longer mentions Positions.csv", async () => {
+    await mount();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Jobs can be read from a resume or a LinkedIn profile saved as a PDF.");
+    expect(text).toContain("where it can be replaced or removed at any time");
+    expect(text).not.toContain("Positions");
+    expect(text).not.toContain("We'll");
+    expect(text).not.toContain("We couldn't");
+  });
+
+  it("fills the bar toward 90 percent over about 12 seconds and completes only when done", () => {
+    expect(readingBarPercent(0, false)).toBe(0);
+    expect(readingBarPercent(6000, false)).toBe(45);
+    expect(readingBarPercent(60_000, false)).toBe(READING_BAR_CAP);
+    expect(readingBarPercent(60_000, true)).toBe(100);
+  });
+
+  it("describes the file size", () => {
+    expect(fileSizeLabel(2048)).toBe("2 KB");
+    expect(fileSizeLabel(1.5 * 1024 * 1024)).toBe("1.5 MB");
+  });
+
+  it("shows the file name and size with Uploading, then Reading jobs, while the PDF is read", async () => {
+    let finish!: (v: unknown) => void;
+    vi.stubGlobal("fetch", vi.fn(() => new Promise((r) => (finish = r))));
+    await mount();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+    Object.defineProperty(input, "files", { value: [new File(["%PDF-1.7"], "cv.pdf")], configurable: true });
+    await act(async () => {
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(document.body.textContent).toContain("Uploading");
+    expect(document.body.textContent).toContain("cv.pdf, 1 KB");
+    expect(document.querySelector('[role="progressbar"]')).not.toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(document.body.textContent).toContain("Reading jobs");
+    await act(async () => {
+      vi.advanceTimersByTime(21_000);
+    });
+    expect(document.body.textContent).toContain("Longer resumes take a little more time.");
+    vi.useRealTimers();
+    finish({ ok: true, json: async () => ({ jobs: [] }) });
+    vi.unstubAllGlobals();
   });
 });

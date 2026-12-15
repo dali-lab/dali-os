@@ -5,7 +5,7 @@ import { Link, redirect, useFetcher, useLoaderData } from "react-router";
 import { History, Plus, ShieldCheck, X } from "lucide-react";
 import type { Route } from "./+types/admin.security";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { SecurityEmpty } from "~/admin/components/AdminEmptyStates";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
@@ -22,6 +22,7 @@ import { Select, Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("security");
 
@@ -226,24 +227,23 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
   const busy = fetcher.state !== "idle";
 
   const cidrInput = (
-    <input
-      type="text"
+    <TextInput
+      mono
       name="cidr"
       required
       aria-label={isBlock ? "IP address or range" : "Range"}
       placeholder={isBlock ? "IP address or range" : "10.8.0.0/16"}
       autoComplete="off"
       spellCheck={false}
-      className={cn("min-w-0 font-mono", isBlock ? "sm:w-48" : "flex-1")}
+      className={isBlock ? "sm:w-48" : "flex-1"}
     />
   );
   const reasonInput = (
-    <input
-      type="text"
+    <TextInput
       name="reason"
       aria-label="Reason"
       placeholder={isBlock ? "Reason" : "Label, like Lab VPN"}
-      className={cn("min-w-0", isBlock && "flex-1")}
+      className={isBlock ? "flex-1" : undefined}
     />
   );
 
@@ -323,7 +323,7 @@ function RuleSection({
       <div className={panel}>
         {kind === "block" && form}
         {rules.length === 0 ? (
-          <EmptyState>{empty}</EmptyState>
+          <SecurityEmpty kind={kind} title={empty} />
         ) : (
           <ul>
             {rules.map((r) => (
@@ -347,7 +347,7 @@ export default function AdminSecurity() {
           id="blocked-title"
           title="Blocked addresses"
           description="Sign-in from these addresses is refused by every method. An address outside the trusted networks is blocked for 24 hours automatically after it is refused sign-in codes 3 times in an hour."
-          empty="No addresses are blocked."
+          empty="No addresses are blocked"
           rules={blocked}
           kind="block"
           canEdit={canEdit}
@@ -356,7 +356,7 @@ export default function AdminSecurity() {
           id="trusted-title"
           title="Trusted networks"
           description="Shared networks like campus Wi-Fi, where many members sign in from one address. They are never blocked automatically and allow 50 code requests per address every 10 minutes instead of 10. Each person is still limited to 3 codes every 10 minutes, 5 an hour and 10 a day."
-          empty="No trusted networks."
+          empty="No trusted networks"
           rules={trusted}
           kind="trust"
           canEdit={canEdit}

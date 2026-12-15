@@ -4,6 +4,11 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/auth")>()),
   requireAuth: vi.fn(),
@@ -27,6 +32,7 @@ import { requireAuth } from "~/lib/auth";
 import { resolveRoleRef } from "~/lib/roles";
 import { syncTimeEntryToGoogle, removeTimeEntryFromGoogle } from "~/calendar/lib/timesheet-mirror.server";
 import { markCalendarChanged } from "~/calendar/lib/external-cache.server";
+import { emit } from "~/lib/events/emit.server";
 import { submitCalendarAction } from "~/calendar/lib/calendar-actions.server";
 import { timeEntryResult } from "~/calendar/lib/time-entries.server";
 
@@ -503,5 +509,76 @@ describe("the cross-machine mirror lock", () => {
     await flush();
 
     expect(mockSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("time entry events", () => {
+  const withSource = { ...row, source: "Manual" };
+  const owner = { kind: "member", userId: "member-1" };
+  const view = {
+    userId: "member-1",
+    source: "Manual",
+    date: "2026-10-21T00:00:00.000Z",
+    hours: 2,
+    projectId: null,
+  };
+
+  beforeEach(() => {
+    mockPrisma.timeEntry.findUnique.mockResolvedValue(withSource);
+  });
+
+  it("emits created for an add", async () => {
+    mockPrisma.timeEntry.create.mockResolvedValue(withSource);
+    await submitCalendarAction(request(addFields));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, { type: "time_entry.created", entityId: "t1", actor: owner, data: view });
+  });
+
+  it("emits updated for an edit", async () => {
+    mockPrisma.timeEntry.update.mockResolvedValue(withSource);
+    await submitCalendarAction(request({ intent: "update-time-entry", id: "t1", note: "Edited" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, { type: "time_entry.updated", entityId: "t1", actor: owner, data: view });
+  });
+
+  it("emits deleted for a delete, under the mirror lock", async () => {
+    mockPrisma.timeEntry.delete.mockResolvedValue(withSource);
+    await submitCalendarAction(request({ intent: "delete-time-entry", id: "t1" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "time_entry.deleted",
+      entityId: "t1",
+      actor: owner,
+      data: { userId: "member-1", source: "Manual" },
+    });
+  });
+
+  it("emits nothing for a rejected add, someone else's entry or a repeated delete", async () => {
+    await submitCalendarAction(request({ ...addFields, endTime: "2026-10-21T12:00:00.000Z" }));
+    mockPrisma.timeEntry.findUnique.mockResolvedValue({ ...withSource, userId: "someone-else" });
+    await submitCalendarAction(request({ intent: "update-time-entry", id: "t1", note: "Edited" }));
+    await submitCalendarAction(request({ intent: "delete-time-entry", id: "t1" }));
+    mockPrisma.timeEntry.findUnique.mockResolvedValue(null);
+    await submitCalendarAction(request({ intent: "delete-time-entry", id: "t1" }));
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing and never mirrors when the write throws", async () => {
+    mockPrisma.timeEntry.create.mockRejectedValue(new Error("db"));
+    await expect(submitCalendarAction(request(addFields))).rejects.toThrow("db");
+    await flush();
+    expect(emit).not.toHaveBeenCalled();
+    expect(mockSync).not.toHaveBeenCalled();
+  });
+
+  it("emits updated for a meeting-linked entry that already existed", async () => {
+    mockPrisma.scheduledMeeting.findUnique.mockResolvedValue({
+      id: "m1",
+      selectedAt: null,
+      createdAt: new Date("2026-10-01T00:00:00.000Z"),
+      durationMinutes: 60,
+      recurrenceRule: null,
+      externalEventId: null,
+    });
+    mockPrisma.timeEntry.upsert.mockResolvedValue({ ...withSource, source: "Meeting" });
+    await submitCalendarAction(request({ ...addFields, scheduledMeetingId: "m1" }));
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({ type: "time_entry.updated", entityId: "t1" }));
   });
 });

@@ -1,5 +1,6 @@
 import type { Route } from "./+types/api.cycles.$cycleId.interviews";
 import { prisma } from "~/lib/db.server";
+import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { FIRST_INTERVIEW_ROUND_ID } from "~/hiring/lib/cycle-timeline";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
@@ -43,7 +44,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
           include: {
             cycleInterviewer: {
               include: {
-                user: true,
+                user: { select: HIRING_STAFF_USER_SELECT },
                 domain: true,
               },
             },

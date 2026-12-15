@@ -13,6 +13,7 @@ import { prisma } from "~/lib/db.server";
 import { formatUserCode, normalizeUserCode } from "~/lib/pairing.server";
 import { buttonClasses } from "~/components/ui/Button";
 import { useOsShellRoot } from "~/lib/os-shell";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Link a device · DALI OS" },
@@ -173,11 +174,12 @@ export default function LinkPage({ loaderData }: Route.ComponentProps) {
           Relay extension).
         </p>
         <Form method="post" className="mt-4 flex gap-2">
-          <input
+          <TextInput
             name="code"
             autoFocus
+            mono
             placeholder="WXYZ-1234"
-            className="flex-1 rounded-md border border-border px-3 py-2 font-mono uppercase tracking-widest placeholder:tracking-normal focus:border-os-accent focus:outline-none focus:ring-2 focus:ring-os-accent/30"
+            className="flex-1 uppercase tracking-widest placeholder:tracking-normal"
           />
           <button
             type="submit"

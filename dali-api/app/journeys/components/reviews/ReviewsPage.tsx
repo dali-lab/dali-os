@@ -12,6 +12,7 @@ import type { ReviewEntry } from "~/journeys/lib/studio.server";
 import type { loader } from "~/journeys/routes/journeys.reviews";
 import { BackLink } from "~/journeys/components/BackLink";
 import { JOURNEYS_HOME } from "~/journeys/lib/paths";
+import { NoReviewsWaitingState } from "~/journeys/components/JourneyEmptyStates";
 import { ReviewDetail } from "./ReviewDetail";
 
 type Filter = "waiting" | "reviewed";
@@ -38,14 +39,14 @@ export function ReviewsPage() {
   const selected = visible.find((e) => e.submission.id === requested) ?? visible[0] ?? null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-6">
+    <div className="@container flex min-h-0 flex-1 flex-col gap-6">
       <header className="shrink-0">
         <BackLink to={JOURNEYS_HOME}>Journeys</BackLink>
         <h1 className={cn(pageTitle, "mt-2")}>Reviews</h1>
         <p className={cn(bodyText, "mt-1")}>Lab work waiting for a mentor on journeys you can edit.</p>
       </header>
 
-      <div className="grid min-h-0 flex-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-6 @3xl:grid-cols-[280px_minmax(0,1fr)] @3xl:grid-rows-1 @5xl:grid-cols-[320px_minmax(0,1fr)]">
         <div className="flex min-h-0 flex-col gap-3">
           <Segmented
             ariaLabel="Filter reviews"
@@ -58,10 +59,10 @@ export function ReviewsPage() {
               { value: "reviewed", label: `Reviewed ${data.counts.reviewed}` },
             ]}
           />
-          <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto lg:max-h-none">
+          <ul className="max-h-[320px] min-h-0 flex-1 space-y-0.5 overflow-y-auto @3xl:max-h-none">
             {visible.length === 0 && (
-              <li className="px-3 py-6 text-sm text-os-muted">
-                {filter === "waiting" ? "Nothing waiting for you. Submissions on journeys you can edit show up here." : "No reviewed work yet."}
+              <li className={filter === "waiting" ? undefined : "px-3 py-6 text-sm text-os-muted"}>
+                {filter === "waiting" ? <NoReviewsWaitingState /> : "No reviewed work yet."}
               </li>
             )}
             {visible.map((e) => {
@@ -109,7 +110,7 @@ export function ReviewsPage() {
           {selected ? (
             <ReviewDetail key={`${selected.submission.id}:${selected.submission.status}`} entry={selected} />
           ) : (
-            <div className="grid h-full min-h-[320px] place-items-center rounded-os-card bg-os-card p-5 text-center">
+            <div className="grid h-full min-h-[320px] place-items-center os-glass rounded-os-card p-5 text-center">
               <div>
                 <Inbox className="mx-auto h-8 w-8 text-os-muted" aria-hidden />
                 <p className="mt-3 text-os-grey">Pick a submission to review it.</p>

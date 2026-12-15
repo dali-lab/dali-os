@@ -36,6 +36,7 @@ vi.mock("~/mcp/registry", async () => {
 // ─── DB mock ─────────────────────────────────────────────────────────────────
 
 vi.mock("~/lib/db.server");
+vi.mock("~/drive/lib/page-update.server", () => ({ updatePage: vi.fn() }));
 
 // ─── Role + access mocks ──────────────────────────────────────────────────────
 
@@ -102,6 +103,7 @@ vi.mock("~/education/lib/offerings.server", () => ({
 
 // ─── Imports ──────────────────────────────────────────────────────────────────
 
+import { updatePage } from "~/drive/lib/page-update.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { submitAssignment, gradeSubmission } from "~/education/lib/assignments.server";
@@ -125,7 +127,7 @@ import { saveEducationEmail } from "~/education/lib/education-emails.server";
 import { prisma } from "~/lib/db.server";
 
 import { SUBMIT_ASSIGNMENT_TOOL, runSubmitAssignment } from "../submit-assignment";
-import { CHECK_IN_TO_SESSION_TOOL, runCheckInToSession } from "../check-in-to-session";
+import { runCheckInToSession } from "../check-in-to-session";
 import { GRADE_SUBMISSION_TOOL, runGradeSubmission } from "../grade-submission";
 import { GET_CERTIFICATE_TOOL, runGetCertificate } from "../get-certificate";
 import {
@@ -203,9 +205,6 @@ beforeEach(() => {
 describe("scopes", () => {
   it("submit_assignment requires mcp:write", () => {
     expect(SUBMIT_ASSIGNMENT_TOOL.requiredScope).toBe("mcp:write");
-  });
-  it("check_in_to_session requires mcp:write", () => {
-    expect(CHECK_IN_TO_SESSION_TOOL.requiredScope).toBe("mcp:write");
   });
   it("grade_submission requires mcp:write", () => {
     expect(GRADE_SUBMISSION_TOOL.requiredScope).toBe("mcp:write");
@@ -309,7 +308,7 @@ describe("check_in_to_session", () => {
   it("marks present when check-in is open", async () => {
     vi.mocked(selfCheckInToSession).mockResolvedValue({ ok: true, alreadyPresent: false });
     const result = await runCheckInToSession(ctx(), { sessionId: "s1" });
-    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1" });
+    expect(selfCheckInToSession).toHaveBeenCalledWith({ sessionId: "s1", userId: "u1", request: expect.any(Request) });
     expect(result).toEqual({ ok: true, alreadyPresent: false });
   });
 
@@ -365,6 +364,7 @@ describe("grade_submission", () => {
       grade: "Pass",
       score: 90,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -507,10 +507,7 @@ describe("manage_offering_materials", () => {
       pageId: "page1",
       sessionId: "s1",
     });
-    expect(mockPrisma.page.update).toHaveBeenCalledWith({
-      where: { id: "page1" },
-      data: { sessionId: "s1" },
-    });
+    expect(updatePage).toHaveBeenCalledWith({ pageId: "page1", data: { sessionId: "s1" }, actorId: expect.any(String) });
     expect(result).toMatchObject({ ok: true });
   });
 });
@@ -788,14 +785,25 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true },
-      { userId: "u2", name: "Bob Jones", credits: 0, compliant: false },
+      { userId: "u1", name: "Alice Smith", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', offeringId: 'o', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u2", name: "Bob Jones", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);
     const result = await runListCeCompliance(ctx(), { termId: "t1" });
     expect(result.termCode).toBe("26S");
     expect(result.compliantCount).toBe(1);
     expect(result.nonCompliantCount).toBe(1);
     expect(result.members).toHaveLength(2);
+    expect(result.members[0]).toEqual({
+      userId: "u1",
+      name: "Alice Smith",
+      credits: 1,
+      compliant: true,
+      attended: true,
+      earnedFrom: "Portfolio",
+      reflectionSubmitted: false,
+      state: "auto",
+    });
+    expect(complianceForTerm).toHaveBeenCalledWith("t1");
     expect(result.page).toMatchObject({ hasMore: false, nextCursor: null, total: 2 });
   });
 
@@ -803,9 +811,9 @@ describe("list_ce_compliance", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1", code: "26S" });
     vi.mocked(complianceForTerm).mockResolvedValue([
-      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true },
-      { userId: "u2", name: "Grace Hopper", credits: 0, compliant: false },
-      { userId: "u3", name: "Alan Turing", credits: 0, compliant: false },
+      { userId: "u1", name: "Ada Lovelace", credits: 1, compliant: true, photoUrl: null, attended: [{ sessionId: 's', offeringId: 'o', sequence: 1, offeringTitle: 'Portfolio', offeringType: 'Workshop' as const, date: new Date(), addedByAdmin: false }], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "auto" },
+      { userId: "u2", name: "Grace Hopper", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
+      { userId: "u3", name: "Alan Turing", credits: 0, compliant: false, photoUrl: null, attended: [], grants: [], reflection: null, completion: null, note: null, earnedFrom: "none", state: "credit_due" },
     ]);
     const first = await runListCeCompliance(ctx(), { termId: "t1", limit: 2 });
     expect(first.members.map((m) => m.userId)).toEqual(["u1", "u2"]);
@@ -858,6 +866,7 @@ describe("grant_ce_credit", () => {
       termId: "t1",
       reason: "CEC async check-in",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });
@@ -887,8 +896,9 @@ describe("remind_ce_noncompliant", () => {
   it("sends reminders and returns count", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     mockPrisma.term.findUnique.mockResolvedValue({ id: "t1" });
-    vi.mocked(remindNonCompliant).mockResolvedValue({ reminded: 5 });
+    vi.mocked(remindNonCompliant).mockResolvedValue({ reminded: 5, needSession: 3, needReflection: 2 });
     const result = await runRemindCeNoncompliant(ctx(), { termId: "t1" });
+    expect(remindNonCompliant).toHaveBeenCalledWith({ termId: "t1", actorId: "u1" });
     expect(result).toEqual({ ok: true, reminded: 5 });
   });
 
@@ -930,6 +940,7 @@ describe("manage_education_session / set_check_in_open", () => {
       sessionId: "s1",
       open: true,
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result).toMatchObject({ ok: true, id: "s1" });
   });
@@ -986,32 +997,6 @@ describe("manage_education_offering / new actions", () => {
     expect(result).toMatchObject({ ok: true, id: "o2" });
   });
 
-  it("rejects non-Core for invite_external_instructor", async () => {
-    vi.mocked(isCore).mockResolvedValue(false);
-    await expect(
-      runManageEducationOffering(ctx(), {
-        action: "invite_external_instructor",
-        offeringId: "o1",
-        netId: "abc123",
-        firstName: "Jane",
-        lastName: "Doe",
-      }),
-    ).rejects.toMatchObject({ name: "McpForbiddenError" });
-  });
-
-  it("invites external instructor via runOfferingAction", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "o1" });
-    const result = await runManageEducationOffering(ctx(), {
-      action: "invite_external_instructor",
-      offeringId: "o1",
-      netId: "jdoe",
-      firstName: "Jane",
-      lastName: "Doe",
-    });
-    expect(result.ok).toBe(true);
-  });
-
   it("rejects non-manager for set_form_binding", async () => {
     vi.mocked(isOfferingManager).mockResolvedValue(false);
     await expect(
@@ -1038,6 +1023,7 @@ describe("manage_education_offering / new actions", () => {
       slot: "session-feedback",
       formId: "form1",
       actorId: "u1",
+      request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
   });

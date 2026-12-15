@@ -89,6 +89,7 @@ export const Tooltip = forwardRef<
   });
 
   const hover = useHover(context, {
+    mouseOnly: true,
     move: false,
     delay: { open: delay, close: 0 },
     // rich tips are hoverable so the reader can move onto them; a safe polygon

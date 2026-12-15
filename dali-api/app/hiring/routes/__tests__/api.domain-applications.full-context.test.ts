@@ -12,7 +12,7 @@ vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles, hasCycleAccess } from "~/lib/roles";
+import { getUserRoles, hasCycleAccess, isCoreCycle } from "~/lib/roles";
 import { domainApplicationBlindLabel } from "~/hiring/lib/anonymization.server";
 import { loader } from "~/hiring/routes/api.domain-applications.$id.full-context";
 
@@ -243,6 +243,18 @@ describe("GET /api/hiring/domain-applications/:id/full-context", () => {
     expect(res.status).toBe(200);
     const json: any = await res.json();
     expect(json.domainApplication.id).toBe(DA_ID);
+  });
+
+  it("holds Core to their assigned domains on a Lab members cycle", async () => {
+    setupHappyPathDomainApp();
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isCore: true, isDomainLead: true, isAdmin: false } as any);
+    vi.mocked(isCoreCycle).mockResolvedValueOnce(true);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID }, context: {} } as any);
+
+    expect(res.status).toBe(403);
   });
 
   it("returns 404 when the domain application does not exist", async () => {

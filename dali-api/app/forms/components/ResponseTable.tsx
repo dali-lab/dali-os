@@ -43,6 +43,7 @@ export function ResponseTable<R>({
   value,
   onOpen,
   controls,
+  empty,
 }: {
   lead: FixedColumn<R>[];
   columns: TableColumn[];
@@ -52,7 +53,9 @@ export function ResponseTable<R>({
   value: (row: R, key: string) => string;
   onOpen: (row: R) => void;
   controls?: ColumnControls | null;
+  empty?: ReactNode;
 }) {
+  const span = lead.length + columns.length + trailing.length + (controls ? 1 : 0);
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm min-w-[640px]">
@@ -95,6 +98,13 @@ export function ResponseTable<R>({
           </tr>
         </thead>
         <tbody>
+          {rows.length === 0 && empty != null && (
+            <tr className="border-t border-os-container">
+              <td colSpan={span} className="px-4 py-8 text-center text-sm text-muted-foreground">
+                {empty}
+              </td>
+            </tr>
+          )}
           {rows.map((r) => (
             <tr
               key={rowKey(r)}

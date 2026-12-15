@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/forms/lib/submission-notify.server", () => ({
   notifyFormSubmission: vi.fn().mockResolvedValue(undefined),
   sendFormReceipt: vi.fn().mockResolvedValue(undefined),
@@ -9,6 +13,7 @@ vi.mock("~/forms/lib/submission-notify.server", () => ({
 vi.mock("~/forms/lib/form-access.server", () => ({ fillAccessByPage: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { fillAccessByPage } from "~/forms/lib/form-access.server";
 import { submitAnonymousForm } from "~/forms/lib/public-form";
 import { notifyFormSubmission, sendFormReceipt } from "~/forms/lib/submission-notify.server";
@@ -49,6 +54,10 @@ beforeEach(() => {
   mockFillAccess.mockResolvedValue("ok");
   mockPrisma.form.findUnique.mockResolvedValue(formRow());
   mockPrisma.formSubmission.create.mockResolvedValue({ id: "sub-1" });
+  (prisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction.mockImplementation(
+    (fn: (tx: unknown) => unknown) => fn(prisma),
+  );
+  vi.mocked(emit).mockResolvedValue(undefined);
 });
 
 describe("submitAnonymousForm", () => {
@@ -56,6 +65,13 @@ describe("submitAnonymousForm", () => {
     const result = await submit();
 
     expect(result).toEqual({ ok: true });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "form.response_submitted",
+      entityId: "form-1",
+      actor: { kind: "system" },
+      data: { submissionId: "sub-1", submitterId: null, enteredById: null },
+      request: undefined,
+    });
     expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith({
       data: {
         formId: "form-1",

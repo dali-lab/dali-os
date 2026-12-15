@@ -4,12 +4,14 @@ const db = vi.hoisted(() => ({
   project: { findFirst: vi.fn(), create: vi.fn() },
   task: { findMany: vi.fn() },
   taskView: { findMany: vi.fn() },
+  user: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
 const refs = vi.hoisted(() => ({ domains: vi.fn(), members: vi.fn() }));
 vi.mock("~/lib/reference-cache.server", () => ({
   activeDomainOptions: refs.domains,
 }));
+vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: async (v: string | null) => (v ? `signed:${v}` : null) }));
 vi.mock("~/lib/core-members.server", () => ({
   listActiveCoreMembers: refs.members,
 }));
@@ -22,6 +24,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   refs.domains.mockResolvedValue([{ id: "d1", displayName: "Design" }]);
   refs.members.mockResolvedValue([{ userId: "u1", name: "Ada Lovelace" }]);
+  db.user.findMany.mockResolvedValue([{ id: "u1", photoUrl: "uploads/ada.png" }]);
 });
 
 describe("loadCoreTaskboard", () => {
@@ -67,7 +70,7 @@ describe("loadCoreTaskboard", () => {
       assignees: [{ id: "u1", name: "Ada Lovelace" }],
       hasUnread: true,
     });
-    expect(out.options.members).toEqual([{ id: "u1", name: "Ada Lovelace", photoUrl: null, domainId: null }]);
+    expect(out.options.members).toEqual([{ id: "u1", name: "Ada Lovelace", photoUrl: "signed:uploads/ada.png", domainId: null }]);
     expect(out.options.domains).toEqual([{ id: "d1", name: "Design" }]);
     expect(out.options.epics).toEqual([]);
   });

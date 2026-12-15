@@ -1,12 +1,15 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Folder, Search, X } from "lucide-react";
+import { ChevronRight, Folder, X } from "lucide-react";
 import { FolderGlyph } from "~/components/drive/FolderGlyph";
 import { PINK_FOLDER } from "~/components/drive/glyphs";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
 import { modalCardClass } from "~/components/os-chrome";
 import { DriveScopeIcon } from "~/components/drive/scope-icon";
 import { isSyntheticFolder } from "~/components/drive/picker-rows";
+import { PanelHeader } from "~/components/notebooks/NotebookPicker";
+import { SearchInput } from "~/components/ui/SearchInput";
 
 // The one folder picker: a hybrid of type-to-filter search and drill-in
 // browsing (Google Drive / Notion model), used wherever something is moved or
@@ -310,6 +313,9 @@ export type FolderPickerProps = {
   emptyText?: string;
   /** Leads the "put it here" row inside a folder: `Move into "Design"`. */
   intoVerb?: string;
+  /** "panel" renders the picker as a plain pane for a host that grows
+   *  sideways (ModalSidePanel) instead of stacking a dialog. */
+  variant?: "dialog" | "panel";
   onConfirm: (dest: Destination) => void | Promise<void>;
 };
 
@@ -549,35 +555,27 @@ export function FolderPicker(props: FolderPickerProps) {
     el?.scrollIntoView({ block: "nearest" });
   }, [active, rows]);
 
+  // A pane has no Modal to take initialFocusRef, so it focuses its own search.
+  useEffect(() => {
+    if (props.variant === "panel") searchRef.current?.focus();
+  }, [props.variant]);
+
   const pendingPath = pending ? pathOf(pending).join(" / ") : null;
 
   const breadcrumb = cwd.driveId !== null ? pathOf({ driveId: cwd.driveId, folderId: cwd.folderId }) : [];
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      labelledBy="destination-picker-title"
-      initialFocusRef={searchRef}
-      disableEscape={busy}
-      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
-    >
-      <ModalHeader titleId="destination-picker-title" title={heading} onClose={onClose} />
-
+  const body = (
+    <>
       {/* Search */}
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        <input
-          ref={searchRef}
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={onListKeyDown}
-          placeholder="Search folders…"
-          aria-label="Search destination folders"
-          className="w-full rounded-md border border-border bg-background py-2 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-os-accent focus:outline-none"
-        />
-      </div>
+      <SearchInput
+        ref={searchRef}
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onListKeyDown}
+        placeholder="Search folders…"
+        aria-label="Search destination folders"
+        containerClassName="mb-3"
+      />
 
       {/* Breadcrumb (browse mode only) */}
       {!searching && cwd.driveId !== null && (
@@ -678,7 +676,7 @@ export function FolderPicker(props: FolderPickerProps) {
                           e.stopPropagation();
                           drillInto(row.dest.driveId, row.kind === "drive" ? null : row.dest.folderId);
                         }}
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground touch:-my-2 touch:inline-flex touch:min-h-[40px] touch:min-w-[40px] touch:items-center touch:justify-center"
                       >
                         <ChevronRight className="h-4 w-4" aria-hidden />
                       </button>
@@ -715,6 +713,32 @@ export function FolderPicker(props: FolderPickerProps) {
           {confirmLabel}
         </button>
       </div>
+    </>
+  );
+
+  if (props.variant === "panel") {
+    return (
+      <section aria-label={heading} className="flex h-full min-h-0 flex-col">
+        <PanelHeader title={heading} onClose={onClose} />
+        {body}
+      </section>
+    );
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      labelledBy="destination-picker-title"
+      initialFocusRef={searchRef}
+      disableEscape={busy}
+      // Above Z.popover like NotebookPicker: this opens from hosts (the
+      // add-meeting-note modal) that themselves sit above Z.modal.
+      layer={Z.tooltip}
+      containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
+    >
+      <ModalHeader titleId="destination-picker-title" title={heading} onClose={onClose} />
+      {body}
     </Modal>
   );
 }

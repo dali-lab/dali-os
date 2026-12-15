@@ -1,8 +1,10 @@
 ---
 title: Profile and settings
 summary: Edit your profile, and use the four Settings tabs for appearance, notifications, connected accounts, passkeys and signed-in devices.
+audience: [alumni]
 paths: [/profile, /members/:id, /settings, /settings/general, /settings/notifications, /settings/connections, /settings/security]
 keywords: [profile, photo, resume, pronouns, theme, dark mode, passkey, session, sign out, slack, google calendar, connected apps, wallet pass, appear away, emoji]
+questions: ["Where do I change my appearance settings?","How do I add a passkey?","Where do I see the devices I am signed in on?"]
 ---
 
 Your profile is what other members see about you. Settings is where you control how DALI OS looks, what it sends you, and which accounts and devices are connected.
@@ -20,7 +22,7 @@ On the **Profile** tab:
 - **Work experience**: past jobs. Use **Add** to add one, and the edit and remove buttons on a job to change it.
 - **Roles, domains & levels**, and **Groups** (Core, admins and instructors see groups).
 
-To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself.
+To change About or Contact, click **Edit** on the card, make your changes, and click **Save**. **Cancel** drops them. To change your photo, click the camera button on it and choose a file. Roles, domains and levels are set by Core, so you cannot edit them yourself. Once your NetID is set, only Core can change it. Alumni can correct their class year to another graduated year; a change that would make an alum a current member again needs Core, and alumni cannot add or change a NetID.
 
 The **Activity** tab shows your project history, reviews waiting on you, education history, and compliance items. When you view someone else's profile, you only see what your role allows.
 
@@ -49,7 +51,7 @@ Admins can edit any member's About and Contact cards. Everyone else can edit onl
 
 - **Google Calendar**: click **Google account** to add one. Its calendars then show in Calendar. Each linked account shows **Syncing** or **Not syncing**. Click **Disconnect** to remove it. You choose which calendars are visible from Calendar itself.
 - **Slack**: click **Connect Slack**. DALI OS finds your Slack account by the emails on your profile. Once connected, you can get Slack DMs and be added to project channels when you are staffed. **Disconnect** stops both and keeps your notification choices.
-- **AI & connected apps**: apps you have let read or act on DALI OS for you, such as Claude over MCP. Click **Revoke** to cut an app off right away. You can authorize it again later. The same apps also appear in **Where you're signed in** below. [How to connect Claude](/help/mcp) explains setup.
+- **AI & connected apps**: apps you have let read or act on DALI OS for you, such as Claude over MCP. Click **Revoke** to cut an app off right away. You can authorize it again later. The same apps also appear in **Where you're signed in** below. [How to connect Claude](/help/articles/ai-assistants) explains setup.
 
 ### Sign-in & security
 

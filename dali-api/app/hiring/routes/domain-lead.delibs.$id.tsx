@@ -7,7 +7,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { isCycleAdmin } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { GripVertical } from "lucide-react";
 import { useEventStream } from "~/hooks/useEventStream";
@@ -54,19 +54,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
 
-  // Access: the cycle's admin tier (Core hiring leads, Admins-only for Lab
-  // members cycles), or a domain lead for THIS session's domain. A
-  // lead for another domain can't open the board — and because Core cycles hang
-  // off the synthetic CORE domain (which regular leads don't hold), Core-cycle
-  // delibs stay limited to Admins (+ any explicit CORE lead).
-  const [admin, leadsThisDomain] = await Promise.all([
-    isCycleAdmin(auth.user.sub, session.applicationCycleId),
-    prisma.domainLeadAssignment.findFirst({
-      where: { userId: auth.user.sub, domainId: session.domainId },
-      select: { id: true },
-    }),
-  ]);
-  if (!admin && !leadsThisDomain) return redirect("/");
+  if (!(await canManageCycle(auth.user.sub, session.applicationCycleId, session.domainId))) return redirect("/");
 
   const confRedirect = await requirePageSignedOrRedirect(
     auth.user.sub,

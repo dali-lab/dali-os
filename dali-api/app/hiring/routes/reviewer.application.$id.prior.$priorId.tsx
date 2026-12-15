@@ -2,12 +2,13 @@ import { Link, useLoaderData } from "react-router";
 import { ArrowLeft } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
+import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { hasCycleAccess } from "~/lib/roles";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
-import { applicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { applicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
 import { overallApplicationStatus } from "~/hiring/lib/applicant-history.server";
 import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
@@ -58,7 +59,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const prior = await prisma.application.findUnique({
     where: { id: params.priorId },
     include: {
-      user: true,
+      user: { select: HIRING_APPLICANT_USER_SELECT },
       applicationFormVersion: true,
       applicationCycle: { select: { name: true } },
       statusUpdates: true,
@@ -92,7 +93,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     applicationId: current.id,
     domainIds: reviewerRows.map((r) => r.domainId),
   });
-  if (blindLabel) prior.user = blindUser(prior.user, blindLabel);
+  if (blindLabel) blindApplication(prior, blindLabel);
 
   // Presign file-type answers and synthesize the viewer's challenge-version
   // shape, exactly as reviewer.application.$id's loader does.

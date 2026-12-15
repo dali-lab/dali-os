@@ -19,6 +19,7 @@ export function DriveReceivers({
   processId = "",
   title = "Drive folders",
   only,
+  within,
   className,
 }: {
   processType: ReceiverProcessType;
@@ -26,6 +27,8 @@ export function DriveReceivers({
   title?: string;
   /** Show just these slots (e.g. the certificate page only owns one of Core's). */
   only?: readonly ReceiverFolderType[];
+  /** Hiring: the Hiring folder in Core that its receivers must live inside. */
+  within?: string | null;
   className?: string;
 }) {
   const toast = useToast();
@@ -53,8 +56,8 @@ export function DriveReceivers({
     },
   });
   const pickerRows = useMemo(
-    () => receiverPickerRows(destinations.rows, processType, processId || null),
-    [destinations.rows, processType, processId],
+    () => receiverPickerRows(destinations.rows, processType, processId || null, within ?? null),
+    [destinations.rows, processType, processId, within],
   );
   const topLevel = useMemo(() => topLevelOf(pickerRows), [pickerRows]);
 

@@ -6,11 +6,13 @@
 // the account the admin actually picked.
 
 import { requireAuth } from "~/lib/auth";
-import { isCore } from '~/lib/roles'
+import { timingSafeEqual } from 'node:crypto'
+import { isAdmin } from '~/lib/roles'
 import { prisma } from '~/lib/db.server'
+import { logAuditEvent } from '~/lib/audit'
 import { getApiBaseUrl } from '~/lib/app-env'
 import { exchangeGoogleCode, GoogleOAuthError } from '~/lib/google-oauth'
-import { EMAIL_PURPOSES, isEmailPurpose, type EmailPurposeKey } from '~/lib/email-identities'
+import { EMAIL_PURPOSES, isAllowedSenderAccount, isEmailPurpose, type EmailPurposeKey } from '~/lib/email-identities'
 import { getEnv } from "~/lib/env.server";
 
 const GMAIL_STATE_COOKIE = '__dali_gmail_oauth_state'
@@ -33,10 +35,17 @@ function emailFromIdToken(idToken: string | undefined): string | null {
     const payload = JSON.parse(
       Buffer.from(idToken.split('.')[1], 'base64url').toString('utf8'),
     )
+    if (payload.email_verified !== true) return null
     return typeof payload.email === 'string' ? payload.email : null
   } catch {
     return null
   }
+}
+
+function sameValue(a: string, b: string): boolean {
+  const left = Buffer.from(a)
+  const right = Buffer.from(b)
+  return left.length === right.length && timingSafeEqual(left, right)
 }
 
 // All purposes land back on the Email Senders page, where the connect
@@ -51,7 +60,7 @@ export async function loader({ request }: { request: Request }) {
     return new Response(null, { status: 302, headers: { Location: '/login' } })
   }
 
-  if (!(await isCore(auth.user.sub))) {
+  if (!(await isAdmin(auth.user.sub))) {
     return new Response(null, { status: 302, headers: { Location: '/' } })
   }
 
@@ -80,9 +89,8 @@ export async function loader({ request }: { request: Request }) {
     return fail(target, 'auth_failed')
   }
 
-  // CSRF check
   const cookies = parseCookies(request)
-  if (cookies[GMAIL_STATE_COOKIE] !== state) {
+  if (!sameValue(cookies[GMAIL_STATE_COOKIE] ?? '', `${state}.${auth.user.sub}`)) {
     return fail(target, 'state_mismatch')
   }
 
@@ -112,6 +120,15 @@ export async function loader({ request }: { request: Request }) {
   if (!sendAsEmail) {
     return fail(target, 'no_account_email')
   }
+  if (!isAllowedSenderAccount(sendAsEmail, getEnv().GMAIL_SENDER_ALLOWLIST)) {
+    await logAuditEvent({
+      action: 'email.sender.connect_refused',
+      userId: auth.user.sub,
+      metadata: { purpose, sendAsEmail },
+      request,
+    })
+    return fail(target, 'wrong_account')
+  }
 
   // Service User row keyed by the authorized mailbox (same pattern the
   // applications@ integration has always used).
@@ -133,7 +150,7 @@ export async function loader({ request }: { request: Request }) {
   // the consent screen, so this is the truth about read access, not SCOPES.
   const scopes = (tokens.scope ?? '').split(' ').filter(Boolean)
 
-  await prisma.gmailIntegration.upsert({
+  const integration = await prisma.gmailIntegration.upsert({
     where: { userId_purpose: { userId: user.id, purpose } },
     update: {
       sendAsEmail,
@@ -152,6 +169,14 @@ export async function loader({ request }: { request: Request }) {
       scopes,
       enabled: true,
     },
+  })
+
+  await logAuditEvent({
+    action: 'email.sender.connect',
+    userId: auth.user.sub,
+    targetId: integration.id,
+    metadata: { purpose, sendAsEmail },
+    request,
   })
 
   return new Response(null, {

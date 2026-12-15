@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 const confirm = vi.fn();
 const choice = vi.fn();
 const revalidate = vi.fn();
-const toast = { success: vi.fn(), error: vi.fn() };
+const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
 const setSeriesNotebookRequest = vi.fn();
 
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm, choice }) }));
@@ -18,6 +18,7 @@ vi.mock("~/calendar/lib/series-notebook", async (orig) => ({
 }));
 
 import { useSeriesNotebook } from "~/calendar/lib/useSeriesNotebook";
+import { FeatureFlagsProvider } from "~/components/FeatureFlags";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -150,5 +151,72 @@ describe("useSeriesNotebook shownNotebook", () => {
       await api.apply("m1", "nb2", "future", { notebook: NOTEBOOK }).catch(() => {});
     });
     expect(api.shownNotebook("m1", loaded)).toEqual(loaded);
+  });
+});
+
+describe("useSeriesNotebook with simple filing on", () => {
+  beforeEach(async () => {
+    revalidate.mockResolvedValue(undefined);
+    await act(async () =>
+      root.render(createElement(FeatureFlagsProvider, { flags: { "meeting-notes-simple-filing": true }, children: createElement(Probe) })),
+    );
+  });
+
+  const lastToast = () => toast.info.mock.calls.at(-1)! as [{ props: Record<string, unknown> }, { actions: { label: string; onClick: () => void }[]; duration: number }];
+
+  it("offers a keep-here card after a move, with the two choices", () => {
+    api.offerKeepHere({ meetingId: "m1", meetingTitle: "Weekly sync", notebookId: "nb2", notebookTitle: "Retro", occurrenceStart: null });
+
+    const [message, opts] = lastToast();
+    expect(message.props).toMatchObject({ meetingTitle: "Weekly sync", notebookTitle: "Retro" });
+    expect(opts.actions.map((a) => a.label)).toEqual(["Just this page", "Keep here"]);
+    expect(opts.duration).toBeGreaterThan(5000);
+  });
+
+  it("Keep here sets the series notebook for later meetings", async () => {
+    api.offerKeepHere({ meetingId: "m1", meetingTitle: null, notebookId: "nb2", notebookTitle: "Retro", occurrenceStart: null });
+
+    await act(async () => lastToast()[1].actions[1]!.onClick());
+
+    expect(setSeriesNotebookRequest).toHaveBeenCalledWith("m1", "nb2", "future");
+  });
+
+  it("Just this page changes nothing", async () => {
+    api.offerKeepHere({ meetingId: "m1", meetingTitle: null, notebookId: "nb2", notebookTitle: "Retro", occurrenceStart: null });
+
+    await act(async () => lastToast()[1].actions[0]!.onClick());
+
+    expect(setSeriesNotebookRequest).not.toHaveBeenCalled();
+  });
+
+  it("replaces the file-future-meetings dialog with the card when a note is attached elsewhere", async () => {
+    await act(async () =>
+      api.offerFutureFiling("m1", { notebookId: "nb2", seriesNotebookId: "nb1", notebookTitle: "Retro" }),
+    );
+
+    expect(confirm).not.toHaveBeenCalled();
+    expect(toast.info).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers nothing when the note went to the series notebook", async () => {
+    await act(async () =>
+      api.offerFutureFiling("m1", { notebookId: "nb1", seriesNotebookId: "nb1", notebookTitle: "Weekly" }),
+    );
+
+    expect(toast.info).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+  });
+});
+
+describe("useSeriesNotebook offerFutureFiling with simple filing off", () => {
+  it("still asks with the dialog", async () => {
+    confirm.mockResolvedValue(false);
+
+    await act(async () =>
+      api.offerFutureFiling("m1", { notebookId: "nb2", seriesNotebookId: "nb1", notebookTitle: "Retro" }),
+    );
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Also file future meetings here?" }));
+    expect(toast.info).not.toHaveBeenCalled();
   });
 });

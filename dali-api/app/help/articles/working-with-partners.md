@@ -3,6 +3,7 @@ title: Working with a project partner
 summary: See what a project's partner sees, choose which documents and files you share with them, and how partner meetings work.
 paths: [/projects/:id/partner-view]
 keywords: [partner, partner view, share with partner, partner portal, partner visible, project partner, preview, meetings]
+questions: ["How do I see what a project's partner sees?","How do I share a document with the partner?","How do partner meetings work?"]
 ---
 
 Many projects are built for an outside partner, such as a department, nonprofit or company. Partners have their own portal where they follow the project. As a project member, you decide what goes there.

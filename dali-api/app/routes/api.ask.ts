@@ -4,13 +4,13 @@ import type { Route } from "./+types/api.ask";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { resolveAiProvider } from "~/lib/ai.server";
 import { recordTokenUsage } from "~/lib/ai-usage.server";
 import { aiQuotaResponse, ASK_DAILY_MAX, claimAskQuota, releaseAskQuota } from "~/lib/ai-quota.server";
 import { checkRateLimit } from "~/lib/rate-limit";
 import { validateHistory } from "~/lib/ai-history";
 import { runAsk, type AskEvent } from "~/ask/loop.server";
+import { parseAskPage } from "~/ask/page-context";
 
 export const ASK_QUESTION_MAX = 2000;
 const BURST_MAX = 10;
@@ -27,7 +27,7 @@ export async function action({ request }: Route.ActionArgs) {
   const userId = auth.user.sub;
 
   const roles = await getUserRoles(userId, request);
-  if (!roles.isLabMember || !(await isFeatureEnabled("ask-dali", userId, roles, request))) {
+  if (!roles.isLabMember) {
     return Response.json({ error: "Not available" }, { status: 403 });
   }
 
@@ -55,6 +55,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (question.length > ASK_QUESTION_MAX) {
     return Response.json({ error: `Keep questions under ${ASK_QUESTION_MAX} characters.` }, { status: 400 });
   }
+  const page = parseAskPage(b.page);
   const history = validateHistory(b.history);
   if (!history.ok) return Response.json({ error: history.message }, { status: 400 });
 
@@ -87,10 +88,11 @@ export async function action({ request }: Route.ActionArgs) {
             origin: "ask",
             clientId: "ask-dali",
             clientName: "Ask DALI",
-            grantId: null,
+            principal: { kind: "ask", id: userId },
           },
           question,
           history: history.entries,
+          page,
           emit,
           signal: request.signal,
           usage,

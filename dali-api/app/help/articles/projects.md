@@ -3,6 +3,7 @@ title: Projects
 summary: Find a project, read its page and tabs, see who can edit what, change project settings, and preview the partner and public views.
 paths: [/projects, /projects/:id, /projects/:id/partner-view, /projects/:id/public-view]
 keywords: [project, hub, project page, progress, drive, project details, settings, showcase, dali.website, partner view, public view, template, team, challenge, new project]
+questions: ["How do I find a project?","Who can change what on a project?","How do I publish a project showcase?"]
 ---
 
 Projects are the lab's client work. The [Projects hub](/projects) lists every project, and each project has its own page with its plan, tasks, files and details. For the tasks themselves, see [Tasks and the project board](/help/articles/tasks). For files, see [Project files and sharing](/help/articles/project-files).
@@ -23,11 +24,11 @@ Only Core can create projects. Click **New project** on the hub, then fill in a 
 
 ## The project page
 
-The top of the page shows the project's icon, name, terms and roles. Below it are tabs:
+The top of the page shows the project's icon, name, terms and roles. Below it is a row with the tabs on the left and the open tab's own buttons on the right, like **New** on Progress and **Upload** on Drive. On a narrow window those buttons shrink to icons, then fold into a **⋯** menu. The tabs are:
 
-- **Progress**: the planning timeline of epics, stories and sprints, with the task board underneath. See [Tasks and the project board](/help/articles/tasks).
+- **Progress**: the Board, List and Timeline of epics, stories, tasks and sprints. See [Project progress, sprints and the board](/help/articles/project-progress) and [Tasks and the project board](/help/articles/tasks).
 - **Drive**: the project's documents and files.
-- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators.
+- **Project details**: the description, this term's challenge, partner organizations, details like the GitHub team, Slack channel, repositories, Figma and deployment, the team for each term, and the principal investigators. Under **Additional details**, **Team email group** shows the project's team address once one exists.
 - **Mentorship**: only visible to lab mentors and Core.
 
 Opening a project from a link to the old Overview or Tasks tabs lands you on **Project details** or **Progress**.
@@ -36,13 +37,17 @@ Opening a project from a link to the old Overview or Tasks tabs lands you on **P
 
 - **Everyone in the lab** can read any project page.
 - **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the description and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
-- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Core also reassigns a team member's level from the Team section.
+- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories under **Project details**. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core also reassigns a team member's level from the Team section.
 
 Core principal investigators are listed per term under **Principal Investigators** on **Project details**.
 
+## Team email group
+
+When Core finalizes staffing for a project with **Create team email group** ticked, the project gets a Google Group named after it, like `project-alpha-team@dali.dartmouth.edu`, and everyone confirmed on the roster who has a DALI email is added. Running finalize again adds anyone new. The step only runs in production. See [Running staffing](/help/articles/running-staffing).
+
 ## Project settings
 
-Core and staffing leads see a gear next to the tabs. Click **Project settings** to open it. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
+Core and staffing leads see a gear at the right end of the tab row. Click it to open settings on the page, in place of the tab you were on. Staffing leads can read it, but only Core can change it, save a template or delete the project. It holds:
 
 - **Status**: Active, Paused or Archived.
 - **Visibility**: a private project is left out of project dropdowns on forms. It is still listed on the hub and in search, and its team still sees it.

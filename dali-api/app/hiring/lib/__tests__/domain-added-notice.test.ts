@@ -145,6 +145,9 @@ describe("sendDomainAddedNotice — sending (default copy)", () => {
     expect(call.bodyHtml).toContain("Product Design");
     expect(call.bodyHtml).toContain("July 15, 2026");
     expect(call.bodyHtml).toContain("stays as it is");
+    expect(call.bodyHtml).toContain('class="mf-card"');
+    expect(call.bodyHtml).not.toContain("Notification settings");
+    expect(call.bodyText).toMatch(/DALI Lab · Dartmouth College$/);
     expect(call.bodyHtml).toContain(`/portal/apply/${CYCLE_ID}`);
   });
 

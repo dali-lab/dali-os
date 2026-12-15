@@ -16,7 +16,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ChevronLeft, ChevronRight, GripVertical, MoreHorizontal, Plus } from "lucide-react";
 import { OsPageHeader } from "~/components/os-section";
 import { Button } from "~/components/ui/Button";
-import { EmptyState } from "~/components/ui/EmptyState";
+import { NoMilestones, NothingForWeek, TermNotSetUp } from "./MilestonesEmptyStates";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Menu, MenuItem, MultiSelect } from "~/components/ui/floating";
@@ -30,6 +30,9 @@ import {
   type MilestoneItem,
   type MilestoneKind,
 } from "~/core/lib/milestones";
+import { TextInput } from "~/components/ui/TextInput";
+import { InlineEdit } from "~/components/ui/InlineEdit";
+import { TextArea } from "~/components/ui/TextArea";
 
 type TermInfo = { id: string; code: string; label: string; startMs: number; endMs: number };
 type Member = { id: string; name: string };
@@ -44,8 +47,8 @@ export type MilestonesPageData = {
   members?: Member[];
   currentWeek?: number | null;
   selectedWeek?: number;
-  lastYear?: { code: string; label: string } | null;
-  lastYearItems?: MilestoneItem[];
+  previousTerm?: { code: string; label: string } | null;
+  previousTermItems?: MilestoneItem[];
   missingLabel: string | null;
   isAdmin: boolean;
 };
@@ -74,15 +77,13 @@ function useSend(): Send {
 export function MilestonesPage({ page }: { page: MilestonesPageData }) {
   return (
     <div className="flex flex-col gap-6">
-      <OsPageHeader title="Milestones" description="Goals and plans for each week of the term." />
+      <OsPageHeader title="Milestones" />
       <TermToolbar page={page} />
       {page.term ? (
         <TermBody key={page.term.id} page={page} />
       ) : (
         <div className="rounded-os-card bg-os-card">
-          <EmptyState className="py-12">
-            {page.missingLabel} isn't set up yet. An admin needs to add the term first.
-          </EmptyState>
+          <TermNotSetUp label={page.missingLabel} />
         </div>
       )}
     </div>
@@ -191,12 +192,13 @@ function TermBody({ page }: { page: MilestonesPageData }) {
       <div className="flex flex-col gap-5">
         {empty && (
           <div className="rounded-os-card bg-os-card">
-            <EmptyState
+            <NoMilestones
+              termLabel={term.label}
               actions={
                 <>
-                  {page.lastYear && (
+                  {page.previousTerm && (
                     <Button size="sm" onClick={() => send({ intent: "fill", termId: term.id })}>
-                      Fill from last year
+                      Fill from last term
                     </Button>
                   )}
                   <Button size="sm" variant="secondary" onClick={() => setBlank(true)}>
@@ -204,9 +206,7 @@ function TermBody({ page }: { page: MilestonesPageData }) {
                   </Button>
                 </>
               }
-            >
-              Nothing planned for {term.label} yet.
-            </EmptyState>
+            />
           </div>
         )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11">
@@ -254,7 +254,7 @@ function WeekCard({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: weekId(week) });
   const summary = weekSummary(items, week);
-  const { startMs } = weekRange(term.startMs, week);
+  const { startMs } = weekRange(term, week);
   return (
     <button
       ref={setNodeRef}
@@ -265,7 +265,9 @@ function WeekCard({
       className={cn(
         "flex min-h-28 flex-col gap-1 rounded-os-card border p-2.5 text-left transition-colors",
         isCurrent ? "border-os-accent" : "border-transparent",
-        isSelected ? "bg-os-container" : "bg-os-card hover:bg-os-card-hover",
+        isSelected
+          ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,transparent)]"
+          : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,transparent)]",
         isOver && "ring-2 ring-os-accent",
       )}
     >
@@ -298,7 +300,7 @@ function WeekDetail({
   members: Member[];
   send: Send;
 }) {
-  const range = weekRange(term.startMs, week);
+  const range = weekRange(term, week);
   return (
     <section className={"rounded-os-card bg-os-card flex flex-col gap-6 p-5"}>
       <header>
@@ -311,7 +313,7 @@ function WeekDetail({
         </p>
       </header>
       {items.length > 0 && items.every((i) => i.week !== week) && (
-        <EmptyState className="py-4">Nothing for week {week} yet. Add a milestone or something to plan below.</EmptyState>
+        <NothingForWeek week={week} />
       )}
       {(["Milestone", "Plan"] as const).map((kind) => (
         <Section
@@ -391,13 +393,13 @@ function DraftRow({
 }) {
   const [value, setValue] = useState("");
   return (
-    <input
+    <TextInput
+      size="sm"
       autoFocus
       value={value}
       onChange={(e) => setValue(e.target.value)}
       placeholder={isPlan ? "What needs to happen" : "What is the goal"}
       aria-label={isPlan ? "New plan item" : "New milestone"}
-      className="w-full rounded-md bg-os-well px-2.5 py-1.5 text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
       onKeyDown={(e) => {
         if (e.key === "Escape") onCancel();
         if (e.key === "Enter" && value.trim()) {
@@ -416,10 +418,8 @@ function DraftRow({
 function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member[]; send: Send }) {
   const dialog = useDialog();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
-  const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.notes ?? "");
   const [showNotes, setShowNotes] = useState(Boolean(item.notes));
-  useEffect(() => setTitle(item.title), [item.title]);
   useEffect(() => setNotes(item.notes ?? ""), [item.notes]);
 
   const savedNotes = useRef(item.notes ?? "");
@@ -430,12 +430,6 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [notes]);
-
-  function commitTitle() {
-    const next = title.trim();
-    if (next === item.title) return;
-    send({ intent: "update", id: item.id, title: next });
-  }
 
   async function moveToWeek() {
     const picked = await dialog.choice({
@@ -453,27 +447,24 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
       style={{ transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : undefined }}
       className="rounded-md bg-os-well px-2 py-1.5"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
         <button
           type="button"
           aria-label="Drag to reorder"
-          className="cursor-grab text-os-muted hover:text-os-grey"
+          className="cursor-grab touch-none text-os-muted hover:text-os-grey touch:-m-1.5 touch:p-1.5"
           {...attributes}
           {...listeners}
         >
           <GripVertical className="h-4 w-4" aria-hidden />
         </button>
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={commitTitle}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
-          }}
-          aria-label="Title"
-          className="min-w-0 flex-1 bg-transparent text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
+        <InlineEdit
+          variant="quiet"
+          value={item.title}
+          onSave={(next) => send({ intent: "update", id: item.id, title: next })}
+          ariaLabel="Title"
+          className="flex-1 text-sm"
         />
-        <div className="w-44 shrink-0">
+        <div className="order-last w-full shrink-0 sm:order-none sm:w-44">
           <MultiSelect
             values={item.owners.map((o) => o.id)}
             options={members.map((m) => ({ value: m.id, label: m.name }))}
@@ -490,6 +481,15 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         >
           <MenuItem onSelect={moveToWeek}>Move to week…</MenuItem>
           <MenuItem onSelect={() => setShowNotes(true)}>Add notes</MenuItem>
+          {!isPlan && (
+            <MenuItem
+              onSelect={() =>
+                send({ intent: "update", id: item.id, showOnProjects: item.showOnProjects ? "false" : "true" })
+              }
+            >
+              {item.showOnProjects ? "Hide from projects" : "Show on projects"}
+            </MenuItem>
+          )}
           <MenuItem onSelect={() => send({ intent: "update", id: item.id, kind: isPlan ? "Milestone" : "Plan" })}>
             {isPlan ? "Make it a milestone" : "Make it a plan item"}
           </MenuItem>
@@ -499,13 +499,14 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
         </Menu>
       </div>
       {showNotes && (
-        <textarea
+        <TextArea
+          size="sm"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           placeholder="Notes"
           aria-label="Notes"
           rows={2}
-          className="mt-1.5 w-full resize-y rounded-md bg-os-card px-2 py-1 text-sm text-os-fg outline-none focus:ring-2 focus:ring-os-accent"
+          className="mt-1.5"
         />
       )}
     </li>
@@ -514,18 +515,18 @@ function ItemRow({ item, members, send }: { item: MilestoneItem; members: Member
 
 function SideCards({ page, week, items }: { page: MilestonesPageData; week: number; items: MilestoneItem[] }) {
   const card = "rounded-os-card bg-os-card flex flex-col gap-2 p-4";
-  const lastYearItems = (page.lastYearItems ?? []).filter((i) => i.week === week);
+  const previousItems = (page.previousTermItems ?? []).filter((i) => i.week === week);
   const next = [week + 1, week + 2].filter((w) => w <= 10);
   return (
     <aside className="flex flex-col gap-4">
       <div className={card}>
         <h3 className="text-xs font-semibold uppercase tracking-wide text-os-grey">
-          Same week last year{page.lastYear ? ` · ${page.lastYear.label}` : ""}
+          Same week last term{page.previousTerm ? ` · ${page.previousTerm.label}` : ""}
         </h3>
-        {!page.lastYear && <p className="text-sm text-os-muted">No term from last year.</p>}
-        {page.lastYear && lastYearItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
+        {!page.previousTerm && <p className="text-sm text-os-muted">No earlier term.</p>}
+        {page.previousTerm && previousItems.length === 0 && <p className="text-sm text-os-muted">Nothing planned.</p>}
         {(["Milestone", "Plan"] as const).map((kind) =>
-          lastYearItems
+          previousItems
             .filter((i) => i.kind === kind)
             .map((i) => (
               <p key={i.id} className={cn("text-sm", kind === "Plan" ? "text-os-grey" : "text-os-fg")}>

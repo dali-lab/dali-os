@@ -99,7 +99,7 @@ describe("MemberFormFillView with a tile strip", () => {
     expect(strip()?.dataset.phase).toBe("settled");
     expect(tileCount()).toBe(1);
     expect(text()).toContain("Thanks for submitting!");
-    expect(text()).toContain("Your response to “Winter Demo Day RSVP” has been recorded.");
+    expect(text()).toContain('Your response to "Winter Demo Day RSVP" has been recorded.');
     expect(container.querySelector("form")).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe("MemberFormFillView with a tile strip", () => {
     mount({ tileSeed: seed });
     await submit();
     expect(strip()?.dataset.phase).toBe("idle");
-    expect(text()).toContain("Network error");
+    expect(text()).toContain("Network error. Try again.");
   });
 
   it("does not fold when a required answer is missing", async () => {

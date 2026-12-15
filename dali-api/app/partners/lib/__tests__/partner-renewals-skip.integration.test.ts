@@ -252,15 +252,15 @@ describe("renewals: maintenance plans", () => {
   it("changes the tier from planning with the tier's price, or keeps the fee when no price is set", async () => {
     const s = await seed();
     await maintain(s, "Hosting", 20000);
-    expect(await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Mild" })).toBe("ok");
+    expect(await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Mild", actorId: s.user.id })).toBe("ok");
     expect((await openPlans(s))[0]).toMatchObject({ plan: "Mild", feeCents: 20000 });
     await prisma.partnerCrmSettings.create({ data: { id: "default", maintenanceMediumCents: 300000 } });
-    await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Medium" });
+    await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Medium", actorId: s.user.id });
     expect((await openPlans(s))[0]).toMatchObject({ plan: "Medium", feeCents: 300000 });
   });
 
   it("refuses to change the tier of a project that is not on a plan", async () => {
     const s = await seed();
-    expect(await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Mild" })).toBe("not-on-plan");
+    expect(await setMaintenancePlan(prisma, { projectId: s.project.id, plan: "Mild", actorId: s.user.id })).toBe("not-on-plan");
   });
 });

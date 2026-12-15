@@ -4,8 +4,13 @@ vi.mock("~/lib/db.server");
 vi.mock("~/education/lib/notifications.server", () => ({
   notifyApplicationStatus: vi.fn(),
 }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 
 import { prisma } from "~/lib/db.server";
+import { emit } from "~/lib/events/emit.server";
 import { submitApplication } from "~/education/lib/apply.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -90,6 +95,12 @@ describe("submitApplication", () => {
         data: expect.objectContaining({ status: "Approved", waitlistRank: null }),
       }),
     );
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({
+      type: "form.response_submitted",
+      entityId: "form-1",
+      actor: { kind: "member", userId: "user-1" },
+      data: { submissionId: "sub-1", submitterId: "user-1", enteredById: null },
+    }));
   });
 
   it("waitlists past capacity with the next FIFO rank", async () => {
@@ -241,5 +252,69 @@ describe("submitApplication with rules", () => {
     prime();
     expect(await apply({ diet: "Other" })).toMatchObject({ status: 400 });
     expect(mockPrisma.formSubmission.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("submitApplication events", () => {
+  const actor = { kind: "member", userId: "user-1" };
+
+  it("emits application.submitted for a new application with the decided status", async () => {
+    primeOfferingAndForm(offeringRow());
+    mockPrisma.educationApplication.count.mockResolvedValue(0);
+    const request = new Request("http://x");
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" }, request });
+    expect(emit).toHaveBeenCalledTimes(2);
+    expect(emit).toHaveBeenCalledWith(prisma, expect.objectContaining({ type: "form.response_submitted", request }));
+    expect(emit).toHaveBeenCalledWith(prisma, {
+      type: "education.application.submitted",
+      entityId: "app-1",
+      actor,
+      data: { offeringId: "off-1", status: "Approved" },
+      request,
+    });
+  });
+
+  it("emits for a resubmission against the existing application id", async () => {
+    primeOfferingAndForm(offeringRow({ requiresReview: true }));
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({
+      id: "app-7",
+      status: "Submitted",
+      formSubmissionId: "sub-1",
+    });
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.application.submitted",
+      entityId: "app-7",
+      data: { offeringId: "off-1", status: "Submitted" },
+    }));
+  });
+
+  it("emits nothing when validation, the window or a prior decision stops the submit", async () => {
+    primeOfferingAndForm(offeringRow());
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: {} });
+    primeOfferingAndForm(offeringRow({ status: "Draft" }));
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } });
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it("emits nothing when the insert throws", async () => {
+    primeOfferingAndForm(offeringRow());
+    mockPrisma.educationApplication.create.mockRejectedValueOnce(new Error("db"));
+    await expect(
+      submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } }),
+    ).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ type: "education.application.submitted" }));
+  });
+
+  it("uses a passed tx instead of opening a transaction", async () => {
+    primeOfferingAndForm(offeringRow());
+    const tx = {
+      $queryRaw: vi.fn().mockResolvedValue([]),
+      educationApplication: { count: vi.fn().mockResolvedValue(0), create: vi.fn().mockResolvedValue({ id: "t1" }) },
+      formSubmission: { create: vi.fn().mockResolvedValue({ id: "s1" }) },
+    };
+    await submitApplication({ offeringId: "off-1", userId: "user-1", answers: { q1: "hi" } }, tx as never);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledWith(tx, expect.objectContaining({ entityId: "t1" }));
   });
 });

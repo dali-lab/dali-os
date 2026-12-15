@@ -5,17 +5,20 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
   requireCore: vi.fn(),
   requireCoreOrDomainLead: vi.fn(),
-  requireMemberSession: vi.fn(),
+  requireLabMemberSession: vi.fn(),
   forbidden: vi.fn((_req: Request) =>
     Response.json({ error: "Forbidden" }, { status: 403 }),
   ),
   unauthorized: vi.fn((_req: Request) =>
     Response.json({ error: "Unauthorized" }, { status: 401 }),
   ),
-  redirectNonMemberToPortal: vi.fn(async () => null),
+  redirectToPortalUnlessLabMember: vi.fn(async () => null),
 }));
 vi.mock("~/lib/roles");
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/core-cycle.server", () => ({
   // Tests treat the cycle as a single term ("term-1"); fan-out behavior is
   // exercised through the count of writes, not the cycle math.
@@ -24,9 +27,9 @@ vi.mock("~/lib/core-cycle.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit } from "~/lib/events/emit.server";
 import { requireAuth } from "~/lib/auth";
-import { isAdmin, isCore, currentTerm } from "~/lib/roles";
+import { isAdmin, isCore, isLabMember, currentTerm } from "~/lib/roles";
 import { action } from "~/admin/routes/admin.members";
 
 const CORE_ID = "core-1";
@@ -58,6 +61,7 @@ const mockPrisma = prisma as unknown as {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   (mockPrisma as any).adminMembership = {
     findUnique: vi.fn().mockResolvedValue(null),
     upsert: vi.fn(),
@@ -78,6 +82,7 @@ beforeEach(() => {
     delete: vi.fn(),
   };
   vi.mocked(currentTerm).mockResolvedValue({ id: TERM_ID } as any);
+  vi.mocked(isLabMember).mockResolvedValue(true);
 });
 
 function asCore() {
@@ -129,9 +134,9 @@ describe("admin.members action — gate", () => {
   });
 });
 
-describe("admin.members action — add-core-title (Core or Admin)", () => {
+describe("admin.members action — add-core-title", () => {
   it("materializes a CoreAssignment for every term in the cycle", async () => {
-    asCore();
+    asAdmin();
     await action({
       request: postForm({ intent: "add-core-title", userId: USER_ID, leadTitle: "Design Lead" }),
       params: {},
@@ -152,7 +157,7 @@ describe("admin.members action — add-core-title (Core or Admin)", () => {
   });
 
   it("is a no-op when the cycle is already fully covered", async () => {
-    asCore();
+    asAdmin();
     mockPrisma.coreAssignment.findMany.mockResolvedValueOnce([{ termId: TERM_ID }]);
     await action({
       request: postForm({ intent: "add-core-title", userId: USER_ID, leadTitle: "PM" }),
@@ -163,7 +168,7 @@ describe("admin.members action — add-core-title (Core or Admin)", () => {
   });
 
   it("treats an empty title as a null (untitled Core) row", async () => {
-    asCore();
+    asAdmin();
     await action({
       request: postForm({ intent: "add-core-title", userId: USER_ID, leadTitle: "   " }),
       params: {},
@@ -185,7 +190,7 @@ describe("admin.members action — add-core-title (Core or Admin)", () => {
 
 describe("admin.members action — remove-core-title", () => {
   it("clears the (userId, leadTitle) across every term in the cycle", async () => {
-    asCore();
+    asAdmin();
     // The action looks up the assignment first to resolve (userId, termId, leadTitle).
     mockPrisma.coreAssignment.findUnique.mockResolvedValueOnce({
       userId: USER_ID,
@@ -284,144 +289,146 @@ function run(body: Record<string, string>) {
   return action({ request: postForm(body), params: {}, context: {} } as any);
 }
 
-describe("admin.members action — audit trail", () => {
-  it("set-admin on logs role.change from none to Admin", async () => {
-    asAdmin();
-    await run({ intent: "set-admin", userId: USER_ID, value: "true" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "role.change",
-        userId: ADMIN_ID,
-        targetId: USER_ID,
-        metadata: { before: [], after: ["Admin"], targetUserId: USER_ID },
-      }),
-    );
+const memberActor = (userId: string) => ({ kind: "member", userId });
+const roleChanged = (before: string[], after: string[], actor = ADMIN_ID) =>
+  expect.objectContaining({
+    type: "member.role.changed",
+    entityId: USER_ID,
+    actor: memberActor(actor),
+    data: { before, after },
+    auditMetadata: { targetUserId: USER_ID },
   });
 
-  it("set-admin off logs the removal", async () => {
+describe("admin.members action — events", () => {
+  it("set-admin on emits member.role.changed from none to Admin", async () => {
+    asAdmin();
+    await run({ intent: "set-admin", userId: USER_ID, value: "true" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged([], ["Admin"]));
+  });
+
+  it("set-admin off emits the removal", async () => {
     asAdmin();
     mockPrisma.adminMembership.findUnique.mockResolvedValue({ isStaff: false });
     await run({ intent: "set-admin", userId: USER_ID, value: "false" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "role.change",
-        metadata: { before: ["Admin"], after: [], targetUserId: USER_ID },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged(["Admin"], []));
   });
 
-  it("set-admin does not log when nothing changed", async () => {
+  it("set-admin emits nothing when nothing changed", async () => {
     asAdmin();
     mockPrisma.adminMembership.findUnique.mockResolvedValue({ isStaff: false });
     await run({ intent: "set-admin", userId: USER_ID, value: "true" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("set-staff logs Staff being added on top of Admin", async () => {
+  it("set-staff emits Staff being added on top of Admin", async () => {
     asAdmin();
     mockPrisma.adminMembership.findUnique.mockResolvedValue({ isStaff: false });
     await run({ intent: "set-staff", userId: USER_ID, value: "true" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "role.change",
-        targetId: USER_ID,
-        metadata: {
-          before: ["Admin"],
-          after: ["Admin", "Staff"],
-          targetUserId: USER_ID,
-        },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged(["Admin"], ["Admin", "Staff"]));
   });
 
-  it("set-staff off logs Staff being cleared", async () => {
+  it("set-staff off emits Staff being cleared", async () => {
     asAdmin();
     mockPrisma.adminMembership.findUnique.mockResolvedValue({ isStaff: true });
     await run({ intent: "set-staff", userId: USER_ID, value: "false" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        metadata: {
-          before: ["Admin", "Staff"],
-          after: ["Admin"],
-          targetUserId: USER_ID,
-        },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged(["Admin", "Staff"], ["Admin"]));
   });
 
-  it("set-staff does not log when already unset", async () => {
+  it("set-staff emits nothing when already unset", async () => {
     asAdmin();
     await run({ intent: "set-staff", userId: USER_ID, value: "false" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("add-core-title logs the title, and nothing when already covered", async () => {
-    asCore();
+  it("add-core-title emits the title, and nothing when already covered", async () => {
+    asAdmin();
     await run({ intent: "add-core-title", userId: USER_ID, leadTitle: "PM" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "role.change",
-        userId: CORE_ID,
-        targetId: USER_ID,
-        metadata: { before: [], after: ["Core: PM"], targetUserId: USER_ID },
-      }),
-    );
-    vi.mocked(logAuditEvent).mockClear();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged([], ["Core: PM"], ADMIN_ID));
+    vi.mocked(emit).mockClear();
     mockPrisma.coreAssignment.findMany.mockResolvedValueOnce([{ termId: TERM_ID }]);
     await run({ intent: "add-core-title", userId: USER_ID, leadTitle: "PM" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("remove-core-title logs the removed title against the assignee", async () => {
-    asCore();
+  it("remove-core-title emits the removed title against the assignee", async () => {
+    asAdmin();
     mockPrisma.coreAssignment.findUnique.mockResolvedValueOnce({
       userId: USER_ID,
       termId: TERM_ID,
       leadTitle: "PM",
     });
     await run({ intent: "remove-core-title", assignmentId: "ca-1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: "role.change",
-        userId: CORE_ID,
-        targetId: USER_ID,
-        metadata: { before: ["Core: PM"], after: [], targetUserId: USER_ID },
-      }),
-    );
+    expect(emit).toHaveBeenCalledExactlyOnceWith(mockPrisma, roleChanged(["Core: PM"], [], ADMIN_ID));
   });
 
-  it("add-domain-lead logs domain.lead.add only for a new assignment", async () => {
-    asCore();
+  it("add-domain-lead emits domain.lead.assigned only for a new assignment", async () => {
+    asAdmin();
     await run({ intent: "add-domain-lead", userId: USER_ID, domainId: "d1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      mockPrisma,
       expect.objectContaining({
-        action: "domain.lead.add",
-        userId: CORE_ID,
-        targetId: USER_ID,
-        metadata: { domainId: "d1", assignmentId: "dla-1", termId: TERM_ID },
+        type: "domain.lead.assigned",
+        entityId: "dla-1",
+        actor: memberActor(ADMIN_ID),
+        data: { userId: USER_ID, domainId: "d1", termId: TERM_ID },
+        auditTargetId: USER_ID,
       }),
     );
-    vi.mocked(logAuditEvent).mockClear();
+    vi.mocked(emit).mockClear();
     mockPrisma.domainLeadAssignment.findUnique.mockResolvedValueOnce({ id: "dla-1" });
     await run({ intent: "add-domain-lead", userId: USER_ID, domainId: "d1" });
-    expect(logAuditEvent).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 
-  it("remove-domain-lead logs domain.lead.remove against the lead", async () => {
-    asCore();
+  it("remove-domain-lead emits domain.lead.removed against the lead", async () => {
+    asAdmin();
     mockPrisma.domainLeadAssignment.delete.mockResolvedValueOnce({
       userId: USER_ID,
       domainId: "d1",
       termId: TERM_ID,
     });
     await run({ intent: "remove-domain-lead", assignmentId: "dla-1" });
-    expect(logAuditEvent).toHaveBeenCalledWith(
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      mockPrisma,
       expect.objectContaining({
-        action: "domain.lead.remove",
-        userId: CORE_ID,
-        targetId: USER_ID,
-        metadata: { domainId: "d1", assignmentId: "dla-1", termId: TERM_ID },
+        type: "domain.lead.removed",
+        entityId: "dla-1",
+        actor: memberActor(ADMIN_ID),
+        data: { userId: USER_ID, domainId: "d1", termId: TERM_ID },
+        auditTargetId: USER_ID,
       }),
     );
+  });
+});
+
+describe("admin.members action — role grants are Admin-only", () => {
+  it.each<Record<string, string>>([
+    { intent: "add-core-title", userId: USER_ID, leadTitle: "PM" },
+    { intent: "add-core-title", userId: CORE_ID, leadTitle: "" },
+    { intent: "remove-core-title", assignmentId: "ca-1" },
+    { intent: "add-domain-lead", userId: CORE_ID, domainId: "d1" },
+    { intent: "remove-domain-lead", assignmentId: "dla-1" },
+  ])("refuses $intent from a Core member who is not an Admin", async (body) => {
+    asCore();
+    const res = (await run(body)) as Response;
+    expect(res.status).toBe(403);
+    expect(mockPrisma.coreAssignment.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.coreAssignment.deleteMany).not.toHaveBeenCalled();
+    expect(mockPrisma.domainLeadAssignment.upsert).not.toHaveBeenCalled();
+    expect(mockPrisma.domainLeadAssignment.delete).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it.each<Record<string, string>>([
+    { intent: "add-core-title", userId: "not-a-member", leadTitle: "PM" },
+    { intent: "add-domain-lead", userId: "not-a-member", domainId: "d1" },
+    { intent: "add-core-title", leadTitle: "PM" },
+  ])("refuses $intent for a target who is not a lab member", async (body) => {
+    asAdmin();
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = (await run(body)) as Response;
+    expect(res.status).toBe(400);
+    expect(mockPrisma.coreAssignment.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.domainLeadAssignment.upsert).not.toHaveBeenCalled();
   });
 });

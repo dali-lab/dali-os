@@ -16,9 +16,9 @@ import { releaseSlot, type TemplateSlot, type DecisionSlotType } from "~/hiring/
 import { loadLeadCycle } from "~/hiring/lib/lead-cycle.server";
 import { LEAD_CYCLE_ACTIONS, cycleRedirect } from "~/hiring/lib/lead-cycle-actions.server";
 import { useDialog } from "~/components/ui/dialog";
-import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, AlertCircle } from "lucide-react";
+import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, AlertCircle, Circle } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
-import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { PageTabRow } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
 import { OpenApplicationsConfirmModal } from "~/hiring/components/cycle-setup/OpenApplicationsConfirmModal";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
@@ -32,6 +32,7 @@ import { SetupTab } from "~/hiring/components/lead-cycle/SetupTab";
 import { ReviewTab, InterviewersSection } from "~/hiring/components/lead-cycle/ReviewTab";
 import { InterviewsTab } from "~/hiring/components/lead-cycle/InterviewsTab";
 import { DecisionsTab, DecisionList, usePendingDecisions, type DecisionListContext } from "~/hiring/components/lead-cycle/DecisionsTab";
+import { canAcceptAfterCycle } from "~/hiring/lib/post-cycle-accept";
 
 export const meta: Route.MetaFunction = ({ data }) => {
   const name = data && "cycle" in data ? data.cycle.name : null;
@@ -57,7 +58,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!cycleRow) return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
   const memberResult = isMemberApplicants(cycleRow.applicants)
-    ? await handleMemberSetupIntent(intent, formData, params.id, cycleRow.applicants)
+    ? await handleMemberSetupIntent(intent, formData, params.id, cycleRow.applicants, { userId: actorId, request })
     : null;
   if (memberResult) return memberResult;
 
@@ -123,8 +124,9 @@ export default function HiringLeadCycleDetails() {
     tab,
     confidentialityRequired: loaderData.confidentialityRequired,
     hiringEmails: loaderData.hiringEmails,
-    termOptions: loaderData.termOptions,
     termId: cycle.termId ?? null,
+    startTermIds: cycle.startTermIds ?? [],
+    startTermCandidates: isMemberCycle ? [] : loaderData.startTermCandidates,
     offerRespondBy: cycle.offerRespondBy ?? null,
     waitlistRespondBy: cycle.waitlistRespondBy ?? null,
     activeRoundInterviewRoundId: activeRound?.interviewRoundId,
@@ -187,7 +189,7 @@ export default function HiringLeadCycleDetails() {
       </span>
     </Tooltip>
   )
-  const phaseIcon = { done: CheckCircle2, current: CircleDot, overdue: AlertCircle, upcoming: undefined } as const
+  const phaseIcon = { done: CheckCircle2, current: CircleDot, overdue: AlertCircle, upcoming: Circle } as const
 
   const page = (
     <div className="flex flex-col gap-6">
@@ -242,9 +244,9 @@ export default function HiringLeadCycleDetails() {
         </div>
       )}
 
-      <SegmentedTabButtons
+      <PageTabRow
         label="Phases"
-        items={phaseTabs.map(p => ({
+        tabs={phaseTabs.map(p => ({
           label: p.label,
           icon: phaseIcon[p.status],
           active: p.key === tab,
@@ -323,6 +325,7 @@ export default function HiringLeadCycleDetails() {
           decisions={decisions}
           ctx={decisionCtx}
           onComplete={() => setShowCompleteConfirm(true)}
+          acceptAfterCycle={canAcceptAfterCycle({ applicants: cycle.applicants, status: cycleStatus }) ? loaderData.addedAfterCycle : null}
         />
       )}
       </SectionNavLayout>

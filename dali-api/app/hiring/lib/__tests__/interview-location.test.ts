@@ -7,16 +7,16 @@ const ZOOM = "https://dartmouth.zoom.us/j/123";
 const pod = { name: "Pod Appa" };
 
 describe("interviewLocationVars", () => {
-  it("puts the Meet link in the location for an online interview", () => {
+  it("says Online and carries the Meet link separately for an online interview", () => {
     expect(interviewLocationVars({ room: null, videoUrl: MEET, zoomJoinUrl: null })).toEqual({
-      location: `Online: ${MEET}`,
+      location: "Online",
       meetingUrl: MEET,
     });
   });
 
   it("falls back to a legacy Zoom link for an online interview", () => {
     expect(interviewLocationVars({ room: null, videoUrl: null, zoomJoinUrl: ZOOM })).toEqual({
-      location: `Online: ${ZOOM}`,
+      location: "Online",
       meetingUrl: ZOOM,
     });
   });
@@ -24,18 +24,20 @@ describe("interviewLocationVars", () => {
   it("says Online with no link when none has been minted", () => {
     expect(interviewLocationVars({ room: null, videoUrl: null, zoomJoinUrl: null })).toEqual({
       location: "Online",
+      meetingUrl: "",
     });
   });
 
   it("names the pod and carries no link for an in-person interview", () => {
     expect(interviewLocationVars({ room: pod, videoUrl: null, zoomJoinUrl: null })).toEqual({
       location: "Pod Appa, DALI Lab",
+      meetingUrl: "",
     });
   });
 
   it("drops a stale link left on an in-person interview", () => {
     const vars = interviewLocationVars({ room: pod, videoUrl: MEET, zoomJoinUrl: ZOOM });
-    expect(vars).toEqual({ location: "Pod Appa, DALI Lab" });
+    expect(vars).toEqual({ location: "Pod Appa, DALI Lab", meetingUrl: "" });
     expect(vars.location).not.toContain("http");
   });
 });

@@ -1,8 +1,10 @@
 ---
 title: Signing documents
 summary: Sign the agreements DALI asks you for, find your signed copy, and download it as a PDF.
+audience: [alumni]
 paths: [/sign, /sign/:bindingId, /sign/:bindingId/pdf]
 keywords: [sign, signature, agreement, documents to sign, term agreement, countersign, mentee, receipt, signed copy, pdf]
+questions: ["Where do I find the documents I need to sign?","How do I download my signed copy?","What happens after I sign?"]
 ---
 
 DALI asks members to sign agreements such as the member agreement each term or the mentor agreement. This article covers signing as a member. Core people who create and track agreements should read [Agreements](/help/articles/agreements).
@@ -44,6 +46,6 @@ Some mentor agreements also need the mentee to sign.
 
 ## Things to know
 
-- You can't sign the same version twice. If Core publishes a new version, you are asked to sign that one.
+- You can't sign the same version twice. If Core publishes a new version, you are asked to sign that one, and your signed copy of the earlier version is kept.
 - You can only open signing pages for agreements that apply to you. A link to one that doesn't apply to you sends you back to the home page, and a link that no longer exists sends you to **Documents to sign**.
 - If you can't sign something you think you should, or a document looks wrong, tell Core. Only Core can change or reissue an agreement.

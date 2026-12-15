@@ -8,6 +8,7 @@ import { Segmented } from "~/components/ui/Segmented";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { FormField } from "~/components/ui/FormField";
+import { TextInput } from "~/components/ui/TextInput";
 
 const TYPES: { value: QuizQuestionType; label: string }[] = [
   { value: "multiple-choice", label: "Multiple choice" },
@@ -62,8 +63,7 @@ export function QuestionEditor({
                     onChange={() => onChange({ ...question, correctOptionId: opt.id })}
                     aria-label={`Mark option ${i + 1} correct`}
                   />
-                  <input
-                    type="text"
+                  <TextInput
                     value={opt.text}
                     placeholder={`Option ${i + 1}`}
                     aria-label={`Option ${i + 1}`}
@@ -73,7 +73,7 @@ export function QuestionEditor({
                         options: question.options.map((o) => (o.id === opt.id ? { ...o, text: e.target.value } : o)),
                       })
                     }
-                    className={cn("min-w-0 flex-1", correct && "border-os-accent/60")}
+                    className={cn("flex-1", correct && "border-os-accent/60")}
                   />
                   <span className={cn("w-14 shrink-0 text-xs", correct ? "text-os-accent" : "invisible")} aria-hidden={!correct}>
                     Correct
@@ -110,8 +110,7 @@ export function QuestionEditor({
           <ul className="mt-3 space-y-2">
             {question.acceptedAnswers.map((answer, i) => (
               <li key={i} className="flex items-center gap-3">
-                <input
-                  type="text"
+                <TextInput
                   value={answer}
                   placeholder={i === 0 ? "e.g. flexbox" : "Another accepted answer"}
                   aria-label={`Accepted answer ${i + 1}`}
@@ -121,7 +120,7 @@ export function QuestionEditor({
                       acceptedAnswers: question.acceptedAnswers.map((a, j) => (j === i ? e.target.value : a)),
                     })
                   }
-                  className="min-w-0 flex-1"
+                  className="flex-1"
                 />
                 <IconButton
                   label={`Remove accepted answer ${i + 1}`}

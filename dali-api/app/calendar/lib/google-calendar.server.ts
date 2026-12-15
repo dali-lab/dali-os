@@ -4,6 +4,7 @@ import { decrypt, encrypt } from "~/calendar/lib/calendar-crypto.server";
 import { GoogleOAuthError, refreshGoogleToken } from "~/lib/google-oauth";
 import { APPLICATION_TZ } from "~/lib/timezone";
 import { getEnv } from "~/lib/env.server";
+import { FAKE_GCAL_TOKEN, fakeCalendarList, fakeEventById, fakeEventPages, fakeGcalEnabled, setFakeCalendarColor } from "~/calendar/lib/fake-gcal.server";
 
 interface BusyEvent {
   start: string; // ISO
@@ -24,6 +25,7 @@ interface BusyEvent {
   /** Google Meet (or other conferencing) join URL, when the event has one. */
   meetingUrl?: string;
   organizerName?: string;
+  organizerEmail?: string;
 }
 
 /** One invitee on an external event, as shown in the detail popover. */
@@ -73,6 +75,13 @@ function serializeStoredTokens(t: StoredTokens): string {
   return encrypt(JSON.stringify(t));
 }
 
+export class GoogleLinkRevokedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GoogleLinkRevokedError";
+  }
+}
+
 async function refreshAndPersist(linkId: string, refreshToken: string): Promise<string> {
   let data;
   try {
@@ -83,7 +92,9 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
     });
   } catch (err) {
     if (err instanceof GoogleOAuthError) {
-      throw new Error(`Google token refresh failed (${err.upstreamStatus ?? "?"})`);
+      const message = `Google token refresh failed (${err.upstreamStatus ?? "?"})`;
+      if (err.upstreamBody?.includes("invalid_grant")) throw new GoogleLinkRevokedError(message);
+      throw new Error(message);
     }
     throw err;
   }
@@ -101,6 +112,7 @@ async function refreshAndPersist(linkId: string, refreshToken: string): Promise<
 }
 
 export async function getValidAccessTokenForLink(linkId: string): Promise<string> {
+  if (fakeGcalEnabled()) return FAKE_GCAL_TOKEN;
   const link = await prisma.userCalendarLink.findUnique({
     where: { id: linkId },
     select: { oauthTokens: true },
@@ -135,6 +147,13 @@ export async function listCalendarsForLink(
   linkId: string,
   prefetchedToken?: string,
 ): Promise<GoogleCalendarListEntry[]> {
+  if (fakeGcalEnabled()) {
+    const link = await prisma.userCalendarLink.findUnique({
+      where: { id: linkId },
+      select: { externalEmail: true },
+    });
+    return fakeCalendarList(link?.externalEmail ?? "fake@example.com");
+  }
   const token = prefetchedToken ?? await getValidAccessTokenForLink(linkId);
   const res = await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList", {
     headers: { Authorization: `Bearer ${token}` },
@@ -364,6 +383,9 @@ async function listEventPages<E>(
   params: URLSearchParams,
   report?: EventReadReport,
 ): Promise<E[]> {
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    return fakeEventPages(calendarId, params) as E[];
+  }
   const items: E[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
@@ -440,6 +462,7 @@ async function fetchEventsForCalendar(
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
     });
   }
   return out;
@@ -581,6 +604,7 @@ export interface CalendarEvent {
   location?: string;
   attendees?: EventAttendee[];
   organizerName?: string;
+  organizerEmail?: string;
   htmlLink?: string;
   meetingUrl?: string;
   recurringEventId?: string;
@@ -673,6 +697,7 @@ async function fetchAllEventsForCalendar(
         optional: a.optional,
       })),
       organizerName: ev.organizer?.displayName?.trim() || ev.organizer?.email || undefined,
+      organizerEmail: ev.organizer?.email || undefined,
       htmlLink: ev.htmlLink,
       meetingUrl: conferenceUrl(ev),
       recurringEventId: (ev as { recurringEventId?: string }).recurringEventId,
@@ -845,6 +870,10 @@ export type CreateGoogleEventInput = GoogleCalendarAuth & {
   // owns invite delivery itself (interviews send their own templated emails and
   // create the event only to host the Meet link).
   sendUpdates?: "all" | "none";
+  // false hides the guest list from the guests themselves (office hours).
+  guestsCanSeeOtherGuests?: boolean;
+  // Private extended properties stored on the event, readable by anyone with edit access.
+  privateProperties?: Record<string, string>;
 };
 
 export async function createGoogleCalendarEvent(
@@ -871,6 +900,8 @@ export async function createGoogleCalendarEvent(
     body.recurrence = [rule];
   }
   if (input.attendees.length > 0) body.attendees = input.attendees;
+  if (input.guestsCanSeeOtherGuests !== undefined) body.guestsCanSeeOtherGuests = input.guestsCanSeeOtherGuests;
+  if (input.privateProperties) body.extendedProperties = { private: input.privateProperties };
   if (input.addMeet) {
     body.conferenceData = {
       createRequest: {
@@ -945,8 +976,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
   summary?: string;
-  description?: string;
-  location?: string;
+  description?: string | null;
+  location?: string | null;
   startIso?: string;
   endIso?: string;
   allDay?: boolean;
@@ -967,8 +998,8 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
   const timeZone = input.timeZone ?? APPLICATION_TZ;
   const body: Record<string, unknown> = {};
   if (input.summary !== undefined) body.summary = input.summary;
-  if (input.description !== undefined) body.description = input.description;
-  if (input.location !== undefined) body.location = input.location;
+  if (input.description !== undefined) body.description = input.description?.trim() ? input.description : null;
+  if (input.location !== undefined) body.location = input.location?.trim() ? input.location : null;
   if (input.startIso) body.start = input.allDay ? { date: input.startIso.slice(0, 10) } : { dateTime: input.startIso, timeZone };
   if (input.endIso) body.end = input.allDay ? { date: input.endIso.slice(0, 10) } : { dateTime: input.endIso, timeZone };
   if (input.attendees !== undefined) body.attendees = input.attendees;
@@ -1010,11 +1041,12 @@ export async function patchGoogleCalendarEvent(input: GoogleCalendarAuth & {
 export async function deleteGoogleCalendarEvent(opts: GoogleCalendarAuth & {
   calendarId?: string;
   eventId: string;
+  sendUpdates?: "all" | "none";
 }): Promise<void> {
   const token = await tokenFor(opts);
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const res = await fetch(
-    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}`,
+    `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events/${encodeURIComponent(opts.eventId)}${opts.sendUpdates ? `?sendUpdates=${opts.sendUpdates}` : ""}`,
     { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
   );
   if (!res.ok && res.status !== 404 && res.status !== 410) {
@@ -1078,6 +1110,10 @@ export async function patchCalendar(opts: {
   summary?: string;
   color?: string;
 }): Promise<void> {
+  if (fakeGcalEnabled()) {
+    if (opts.color !== undefined) setFakeCalendarColor(opts.calendarId, opts.color);
+    return;
+  }
   const token = await getValidAccessTokenForLink(opts.linkId);
   const encodedId = encodeURIComponent(opts.calendarId);
 
@@ -1163,6 +1199,27 @@ export async function getGoogleEvent(opts: {
   status: string | null;
 }> {
   const token = await getValidAccessTokenForLink(opts.linkId);
+  if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
+    const ev = fakeEventById(opts.calendarId ?? "primary", opts.eventId);
+    if (!ev) throw new Error(`Fake event not found: ${opts.eventId}`);
+    return {
+      id: ev.id,
+      iCalUID: ev.iCalUID ?? null,
+      recurrence: [],
+      startIso: ev.start.dateTime ?? null,
+      startDate: ev.start.date ?? null,
+      summary: ev.summary ?? null,
+      endIso: ev.end.dateTime ?? null,
+      endDate: ev.end.date ?? null,
+      location: ev.location ?? null,
+      description: ev.description ?? null,
+      attendeeEmails: (ev.attendees ?? []).map((a) => a.email).filter((e): e is string => Boolean(e)),
+      viewerInvited: Boolean(ev.organizer?.self || ev.attendees?.some((a) => a.self)),
+      organizerEmail: ev.organizer?.email ?? null,
+      creatorEmail: ev.organizer?.email ?? null,
+      status: ev.status ?? null,
+    };
+  }
   const calendarId = encodeURIComponent(opts.calendarId ?? "primary");
   const params = new URLSearchParams({
     fields:

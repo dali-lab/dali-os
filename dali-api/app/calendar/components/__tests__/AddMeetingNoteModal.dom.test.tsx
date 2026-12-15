@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, useState } from "react";
+import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -13,31 +13,9 @@ vi.mock("~/calendar/lib/useFiledNoteToast", () => ({ useFiledNoteToast: () => vi
 vi.mock("~/calendar/lib/useSeriesNotebook", () => ({
   useSeriesNotebook: () => ({ offerFutureFiling: vi.fn() }),
 }));
-vi.mock("~/calendar/components/MeetingNoteFields", async () => {
-  const { NotebookPicker } = await import("~/components/notebooks/NotebookPicker");
-  return {
-    useMeetingNote: () => ({ state: {}, setEnabled: () => {} }),
-    meetingNoteValid: () => false,
-    meetingNotePayload: () => ({ notebook: null }),
-    inviteOf: () => ({}),
-    MeetingNoteFields: () => {
-      const [open, setOpen] = useState(false);
-      return createElement(
-        "div",
-        null,
-        createElement("button", { type: "button", onClick: () => setOpen(true) }, "Search notebooks"),
-        createElement(NotebookPicker, {
-          open,
-          onClose: () => setOpen(false),
-          onPick: () => {},
-          preloaded: { rows: [], status: "ready" },
-        }),
-      );
-    },
-  };
-});
 
 const { AddMeetingNoteButton } = await import("~/calendar/components/AddMeetingNoteModal");
+const { FeatureFlagsProvider } = await import("~/components/FeatureFlags");
 
 let container: HTMLDivElement;
 let root: Root;
@@ -46,11 +24,9 @@ const button = (label: string) =>
   Array.from(document.body.querySelectorAll("button")).find((b) => b.textContent?.trim() === label);
 const heading = (text: string) =>
   Array.from(document.body.querySelectorAll("h2")).find((h) => h.textContent === text);
-const zOf = (el: Element) => Number(/(?:^|\s)z-\[?(\d+)\]?(?:\s|$)/.exec(el.className)?.[1]);
-const hostOverlay = () => heading("Add meeting notes")!.closest(".fixed") as HTMLElement;
-const pickerOverlay = () => heading("Add to a notebook")?.closest(".os-modal-overlay") as HTMLElement | undefined;
+const overlays = () => document.body.querySelectorAll(".os-modal-overlay").length;
 
-async function click(el: HTMLElement | undefined) {
+async function click(el: HTMLElement | undefined | null) {
   await act(async () => el!.click());
 }
 function pressEscape() {
@@ -61,15 +37,18 @@ function pressEscape() {
   });
 }
 
-beforeEach(async () => {
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+async function mount(fetchImpl: () => Promise<unknown> | Promise<never>) {
+  vi.stubGlobal("fetch", vi.fn(fetchImpl));
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   act(() => root.render(createElement(AddMeetingNoteButton, { meetingId: "m1" })));
-  await click(button("Add meeting notes"));
+  await click(button("Add meeting note"));
   await act(async () => {});
-  await click(button("Search notebooks"));
+}
+
+beforeEach(async () => {
+  await mount(async () => ({ ok: false, json: async () => ({}) }));
 });
 afterEach(() => {
   act(() => root.unmount());
@@ -77,36 +56,82 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("AddMeetingNoteModal with the notebook picker open", () => {
-  it("stacks the picker above the Add meeting notes modal", () => {
-    expect(pickerOverlay()).toBeTruthy();
-    expect(zOf(pickerOverlay()!)).toBeGreaterThan(zOf(hostOverlay()));
+describe("AddMeetingNoteModal", () => {
+  it("opens as the notebook chooser: one card, no stacked dialog", () => {
+    expect(heading("Choose a notebook")).toBeTruthy();
+    expect(heading("Add meeting note")).toBeUndefined();
+    expect(overlays()).toBe(1);
+    expect(button("New notebook…")).toBeTruthy();
   });
 
-  it("closes only the picker on Escape", () => {
+  it("backs out of the whole flow on Escape from the chooser", () => {
     pressEscape();
-    expect(pickerOverlay()).toBeUndefined();
-    expect(heading("Add meeting notes")).toBeTruthy();
+    expect(heading("Choose a notebook")).toBeUndefined();
+    expect(overlays()).toBe(0);
   });
 
-  it("closes the Add meeting notes modal on a second Escape", () => {
-    pressEscape();
-    pressEscape();
-    expect(heading("Add meeting notes")).toBeUndefined();
+  it("turns the same card into the form when New notebook is picked", async () => {
+    await click(button("New notebook…"));
+    expect(heading("Add meeting note")).toBeTruthy();
+    expect(heading("Choose a notebook")).toBeUndefined();
+    expect(overlays()).toBe(1);
+    expect(document.body.querySelector("#meeting-notebook-name")).toBeTruthy();
+    expect(button("Add note")).toBeTruthy();
+  });
+
+  it("returns the card to the chooser from the back chevron", async () => {
+    await click(button("New notebook…"));
+    await click(document.body.querySelector<HTMLButtonElement>("[aria-label='Back to notebooks']"));
+    expect(heading("Choose a notebook")).toBeTruthy();
+    expect(heading("Add meeting note")).toBeUndefined();
+  });
+
+  it("shows the chooser without waiting for the meeting context", async () => {
+    act(() => root.unmount());
+    container.remove();
+    await mount(() => new Promise<never>(() => {}));
+    expect(heading("Choose a notebook")).toBeTruthy();
+    expect(button("New notebook…")).toBeTruthy();
   });
 });
 
-describe("AddMeetingNoteModal while the meeting context is still loading", () => {
-  it("shows the notebook fields without waiting for it", async () => {
+describe("AddMeetingNoteModal with simple filing on", () => {
+  beforeEach(async () => {
     act(() => root.unmount());
     container.remove();
-    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+    document.body.innerHTML = "";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => ({
+        ok: String(url).startsWith("/api/notebooks/default"),
+        json: async () => ({ kind: "new", notebook: null, newPath: "General ▸ Meetings" }),
+      })),
+    );
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => root.render(createElement(AddMeetingNoteButton, { meetingId: "m1" })));
-    await click(button("Add meeting notes"));
-    expect(button("Search notebooks")).toBeTruthy();
-    expect(document.body.textContent).not.toContain("Loading");
+    act(() =>
+      root.render(
+        createElement(FeatureFlagsProvider, {
+          flags: { "meeting-notes-simple-filing": true },
+          children: createElement(AddMeetingNoteButton, { meetingId: "m1", meetingTitle: "Weekly sync" }),
+        }),
+      ),
+    );
+    await click(button("Add meeting note"));
+    await act(async () => {});
+  });
+
+  it("opens straight on the form: no chooser first", () => {
+    expect(heading("Add meeting note")).toBeTruthy();
+    expect(heading("Choose a notebook")).toBeUndefined();
+    expect(button("New notebook…")).toBeUndefined();
+  });
+
+  it("says who can open the notes and where they are saved, and can be added", () => {
+    expect(document.body.textContent).toContain("Only the people invited can open them.");
+    expect(document.body.textContent).toContain("Saved in General › Meetings.");
+    expect(button("Change")).toBeTruthy();
+    expect(button("Add note")!.hasAttribute("disabled")).toBe(false);
   });
 });

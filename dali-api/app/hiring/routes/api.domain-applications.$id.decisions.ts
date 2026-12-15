@@ -1,16 +1,16 @@
 import type { Route } from "./+types/api.domain-applications.$id.decisions";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, forbidden } from "~/lib/auth";
-import { logAuditEvent } from "~/lib/audit";
-import { isCycleAdmin, isDomainLeadForCycle, hasCycleAccess } from "~/lib/roles";
+import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
+import { createDecision } from "~/hiring/lib/decisions.server";
+import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain, hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { nextInterviewRoundId, parseTimeline } from "~/hiring/lib/cycle-timeline";
 
 const DecisionSchema = z.object({
   type: z.enum(["Rejected", "InvitedToInterview", "Accepted", "Waitlisted"]),
-  stage: z.enum(["Draft", "Final", "Released"]),
+  stage: z.enum(["Draft", "Final"]),
   notes: z.string().max(5_000).optional(),
   waitlistRank: z.number().int().min(0).max(10_000).optional(),
 });
@@ -78,65 +78,36 @@ export async function action({ request, params }: Route.ActionArgs) {
   );
   if (gate) return gate;
 
-  const member = await prisma.dALIMember.findUnique({
-    where: { userId: auth.user.sub },
-  });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
 
-  // Stage-based authorization:
-  // Draft/Final = domain lead or hiring lead
-  // Released = hiring lead only
-  if (stage === "Released") {
-    if (!(await isCycleAdmin(auth.user.sub, da.application.applicationCycleId))) {
-      return Response.json({ error: "Only hiring leads can release decisions" }, { status: 403 });
-    }
-  } else {
-    const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
-    // A domain lead decides for their OWN domain only: leading Design is no
-    // warrant to write a decision on a Web application.
-    const domainLead =
-      (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
-      da.domainId != null &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: da.domainId },
-        select: { id: true },
-      })) != null;
-    if (!hiringLead && !domainLead) {
-      return forbidden(request);
-    }
+  const hiringLead = await isCycleAdmin(auth.user.sub, da.application.applicationCycleId);
+  // A domain lead decides for their OWN domain only: leading Design is no
+  // warrant to write a decision on a Web application.
+  const domainLead =
+    (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
+    da.domainId != null &&
+    (await isLeadOfDomain(auth.user.sub, da.domainId));
+  if (!hiringLead && !domainLead) {
+    return forbidden(request);
   }
 
-  const decision = await prisma.decision.create({
-    data: {
-      domainApplicationId: params.id,
-      type,
-      stage,
-      madeById: auth.user.sub,
-      notes: notes ?? null,
-      waitlistRank: waitlistRank ?? null,
-      interviewRoundId:
-        type === "InvitedToInterview"
-          ? nextInterviewRoundId(
-              parseTimeline(da.application.applicationCycle.timeline),
-              new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
-            )
-          : null,
-    },
-  });
-
-  await logAuditEvent({
-    action: "decision.create",
-    userId: auth.user.sub,
-    targetId: decision.id,
-    metadata: {
-      cycleId: da.application.applicationCycleId,
-      domainApplicationId: params.id!,
-      type,
-      stage,
-      ...(waitlistRank != null ? { waitlistRank } : {}),
-    },
+  const decision = await createDecision({
+    cycleId: da.application.applicationCycleId,
+    domainApplicationId: params.id!,
+    actorId: auth.user.sub,
+    type,
+    stage,
+    notes: notes ?? null,
+    waitlistRank: waitlistRank ?? null,
+    interviewRoundId:
+      type === "InvitedToInterview"
+        ? nextInterviewRoundId(
+            parseTimeline(da.application.applicationCycle.timeline),
+            new Set([...da.interviews, ...da.decisions].map((x) => x.interviewRoundId).filter((x) => x != null)),
+          )
+        : null,
     request,
   });
 

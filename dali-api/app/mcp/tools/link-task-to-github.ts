@@ -5,6 +5,7 @@
 
 import { prisma } from "~/lib/db.server";
 import { canEditProject } from "./access";
+import { isAllowedRepo } from "~/lib/github-repo-policy.server";
 import {
   createIssueForTask,
   normalizeRepo,
@@ -54,7 +55,7 @@ export async function runLinkTaskToGithub(callerId: string, input: Input) {
   const allowed = task.project.repoUrls
     .map(normalizeRepo)
     .filter((r): r is string => !!r);
-  if (!allowed.includes(normalized)) {
+  if (!allowed.includes(normalized) || !isAllowedRepo(normalized)) {
     throw new LinkTaskToGithubError(
       "Repo is not one of the project's repoUrls",
       400,

@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.files.$id.partner-visible";
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
-import { logAuditEvent } from "~/lib/audit";
+import { updateFile } from "~/drive/lib/file-lifecycle.server";
 
 // POST /api/files/:id/partner-visible — toggle a project file's partner
 // sharing. Body: { partnerVisible: boolean }. Team-editable (same gate as the
@@ -50,16 +50,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     return withCors(request, Response.json({ error: "Invalid body" }, { status: 400 }));
   }
 
-  await prisma.projectFile.update({
-    where: { id: fileId },
-    data: { partnerVisible: body.partnerVisible },
-  });
-  await logAuditEvent({
-    action: "projectFile.partner-visibility",
-    userId: gate.auth.user.sub,
-    targetId: fileId,
-    metadata: { projectId: file.projectId, partnerVisible: body.partnerVisible },
+  await updateFile({
+    fileId,
+    actorId: gate.auth.user.sub,
     request,
+    data: { partnerVisible: body.partnerVisible },
+    auditMetadata: { projectId: file.projectId },
   });
   return withCors(request, Response.json({ ok: true }));
 }

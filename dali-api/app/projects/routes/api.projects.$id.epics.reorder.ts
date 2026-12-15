@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.projects.$id.epics.reorder";
 import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { reorderEpics } from "../lib/epics.server";
 
 // POST /api/projects/:id/epics/reorder
 //
@@ -56,11 +57,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     );
   }
 
-  await prisma.$transaction(
-    body.epicIds.map((id, index) =>
-      prisma.epic.update({ where: { id }, data: { position: index } }),
-    ),
-  );
+  await reorderEpics({
+    projectId: params.id!,
+    epicIds: body.epicIds,
+    actorId: gate.auth.user.sub,
+    request,
+  });
 
   return withCors(request, Response.json({ ok: true }));
 }

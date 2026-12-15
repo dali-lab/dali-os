@@ -4,12 +4,9 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, currentTerm } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { parseJson } from "~/lib/validate";
-import { logDomainLeadChange } from "~/admin/lib/access-audit.server";
-
-// Phase 2: domain-lead body uses `userId` (not `memberId`). The User must
-// exist and (per the admin UI convention) be a lab member, though we only
-// enforce the FK at the DB layer.
+import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
 
 const AddLeadSchema = z.object({
   userId: z.string().min(1).max(100),
@@ -41,12 +38,15 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (!(await isAdmin(auth.user.sub))) return forbidden(request);
+  if (!(await canGrantRoles(auth.user.sub))) return forbidden(request);
 
   if (request.method === "POST") {
     const postBody = await parseJson(request, AddLeadSchema);
     if (postBody instanceof Response) return withCors(request, postBody);
     const { userId } = postBody;
+    if (!(await isRoleGrantTarget(userId))) {
+      return withCors(request, Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 }));
+    }
 
     const term = await currentTerm();
     if (!term) {
@@ -59,17 +59,11 @@ export async function action({ request, params }: Route.ActionArgs) {
       );
     }
 
-    const assignment = await prisma.domainLeadAssignment.create({
-      data: { userId, domainId: params.domainId!, termId: term.id },
-      include: { user: true, domain: true, term: true },
-    });
-    await logDomainLeadChange({
-      kind: "add",
-      actorId: auth.user.sub,
-      targetUserId: userId,
-      domainId: params.domainId,
-      assignmentId: assignment.id,
+    const assignment = await addDomainLead({
+      userId,
+      domainId: params.domainId!,
       termId: term.id,
+      actorId: auth.user.sub,
       request,
     });
     return withCors(request, Response.json(assignment, { status: 201 }));
@@ -79,18 +73,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     const delBody = await parseJson(request, RemoveLeadSchema);
     if (delBody instanceof Response) return withCors(request, delBody);
     const { assignmentId } = delBody;
-    const removed = await prisma.domainLeadAssignment.delete({
-      where: { id: assignmentId },
-    });
-    await logDomainLeadChange({
-      kind: "remove",
-      actorId: auth.user.sub,
-      targetUserId: removed.userId,
-      domainId: params.domainId,
-      assignmentId,
-      termId: removed.termId,
-      request,
-    });
+    await removeDomainLead({ assignmentId, actorId: auth.user.sub, request });
     return withCors(request, Response.json({ ok: true }));
   }
 

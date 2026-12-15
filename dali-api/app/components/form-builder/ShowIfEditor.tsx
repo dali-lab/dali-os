@@ -24,6 +24,7 @@ import {
   type Rule,
   type ShowIfOp,
 } from '~/forms/lib/form-logic'
+import { TextInput } from "~/components/ui/TextInput";
 
 type Props = {
   subject: 'question' | 'page'
@@ -279,13 +280,11 @@ function ConditionRow({
           </div>
         )}
         {input === 'number' && (
-          <input
-            type="text"
+          <TextInput
             inputMode="decimal"
             aria-label="Number"
             value={condition.values[0] ?? ''}
             onChange={(e) => setValues([e.target.value.trim()])}
-            className="block w-full"
             placeholder="e.g. 3"
           />
         )}
@@ -302,12 +301,10 @@ function ConditionRow({
           </div>
         )}
         {input === 'text' && (
-          <input
-            type="text"
+          <TextInput
             aria-label="Text"
             value={condition.values[0] ?? ''}
             onChange={(e) => setValues([e.target.value])}
-            className="block w-full"
             placeholder="Text"
           />
         )}

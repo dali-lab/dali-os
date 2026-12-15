@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
+import { PAGE_ACCESS_SELECT, resolvePageGeneralAccess, type PageShape } from "~/lib/pageAccess.server";
 
 // "Anyone with the link" documents render the same shell-free read-only view
 // to every visitor who has no member access: signed out, applicant, partner,
@@ -7,11 +8,10 @@ import { prisma } from "~/lib/db.server";
 // /documents/:pageId URL, so the gates that would otherwise bounce such a
 // visitor (login, /portal, /partner) fall through here first.
 
-export function isPublicDoc(page: {
-  linkAccess: string | null;
-  archivedAt: Date | null;
-}): boolean {
-  return page.archivedAt === null && page.linkAccess === "Public";
+export async function isPublicDoc(page: PageShape): Promise<boolean> {
+  if (page.archivedAt != null) return false;
+  if (page.linkAccess !== "Public" && page.linkAccess !== "Inherit") return false;
+  return (await resolvePageGeneralAccess(page)).linkAccess === "Public";
 }
 
 export function publicDocPath(pageId: string): string {
@@ -23,7 +23,7 @@ export async function publicDocRedirectForPath(pathname: string): Promise<Respon
   if (!match) return null;
   const page = await prisma.page.findUnique({
     where: { id: match[1] },
-    select: { linkAccess: true, archivedAt: true },
+    select: PAGE_ACCESS_SELECT,
   });
-  return page && isPublicDoc(page) ? redirect(publicDocPath(match[1])) : null;
+  return page && (await isPublicDoc(page)) ? redirect(publicDocPath(match[1])) : null;
 }

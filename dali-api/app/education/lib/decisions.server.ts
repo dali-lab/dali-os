@@ -1,6 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { lockOffering, approvedCount, nextWaitlistRank } from "./apply.server";
 import { notifyApplicationStatus } from "./notifications.server";
 
@@ -29,7 +29,9 @@ export async function decideApplication(args: {
   offeringId: string;
   status: EduApplicationStatus;
   actorId: string;
-}): Promise<DecisionResult> {
+  selfWithdraw?: boolean;
+  request?: Request;
+}, tx?: EventTx): Promise<DecisionResult> {
   if (!DECIDABLE.includes(args.status)) {
     return { error: "Invalid decision.", status: 400 };
   }
@@ -52,25 +54,25 @@ export async function decideApplication(args: {
 
   let promotedApplicationId: string | null = null;
   try {
-    promotedApplicationId = await prisma.$transaction(async (tx) => {
-      await lockOffering(tx, application.offeringId);
+    promotedApplicationId = await withEventsTx(tx, async (db) => {
+      await lockOffering(db, application.offeringId);
 
       const previous = application.status;
       const previousRank = application.waitlistRank;
 
       let waitlistRank: number | null = null;
       if (args.status === "Approved") {
-        const approved = await approvedCount(tx, application.offeringId);
+        const approved = await approvedCount(db, application.offeringId);
         if (approved >= application.offering.capacity) {
           throw new DecisionError(
             "This offering is at capacity — raise the capacity or waitlist instead.",
           );
         }
       } else if (args.status === "Waitlisted") {
-        waitlistRank = await nextWaitlistRank(tx, application.offeringId);
+        waitlistRank = await nextWaitlistRank(db, application.offeringId);
       }
 
-      await tx.educationApplication.update({
+      await db.educationApplication.update({
         where: { id: application.id },
         data: {
           status: args.status,
@@ -79,10 +81,27 @@ export async function decideApplication(args: {
           reviewedBy: args.actorId,
         },
       });
+      if (args.selfWithdraw && args.status === "Withdrawn") {
+        await emit(db, {
+          type: "education.application.withdrawn",
+          entityId: application.id,
+          actor: memberActor(args.actorId),
+          data: { offeringId: application.offeringId, from: previous },
+          request: args.request,
+        });
+      } else {
+        await emit(db, {
+          type: "education.application.decided",
+          entityId: application.id,
+          actor: memberActor(args.actorId),
+          data: { offeringId: application.offeringId, from: previous, to: args.status },
+          request: args.request,
+        });
+      }
 
       // Leaving the waitlist compacts the FIFO ranks behind the departure.
       if (previous === "Waitlisted" && previousRank != null) {
-        await decrementRanksAbove(tx, application.offeringId, previousRank);
+        await decrementRanksAbove(db, application.offeringId, previousRank);
       }
 
       // Any move off an approved seat frees it — pull the front of the waitlist
@@ -92,13 +111,30 @@ export async function decideApplication(args: {
       // seat they were moved out of; the person who's been waiting longest
       // takes it instead. If they're the only one waiting, nobody is promoted.
       if (previous === "Approved" && args.status !== "Approved") {
-        return promoteFromWaitlist(
-          tx,
+        const promoted = await promoteFromWaitlist(
+          db,
           application.offeringId,
           application.offering.capacity,
           application.id,
         );
+        if (promoted) {
+          await emit(db, {
+            type: "education.waitlist.promoted",
+            entityId: promoted,
+            actor: memberActor(args.actorId),
+            data: { offeringId: application.offeringId, freedByApplicationId: application.id },
+            request: args.request,
+          });
+        }
+        afterCommit(() => {
+          void notifyApplicationStatus(args.applicationId).catch(logNotifyFailure);
+          if (promoted) void notifyApplicationStatus(promoted, { promoted: true }).catch(logNotifyFailure);
+        });
+        return promoted;
       }
+      afterCommit(() => {
+        void notifyApplicationStatus(args.applicationId).catch(logNotifyFailure);
+      });
       return null;
     });
   } catch (err) {
@@ -106,22 +142,6 @@ export async function decideApplication(args: {
     throw err;
   }
 
-  await logAuditEvent({
-    action: "education.application.decision",
-    userId: args.actorId,
-    targetId: args.applicationId,
-    metadata: { status: args.status, offeringId: application.offeringId },
-  });
-  await notifyApplicationStatus(args.applicationId);
-  if (promotedApplicationId) {
-    await logAuditEvent({
-      action: "education.waitlist.promote",
-      userId: args.actorId,
-      targetId: promotedApplicationId,
-      metadata: { offeringId: application.offeringId },
-    });
-    await notifyApplicationStatus(promotedApplicationId, { promoted: true });
-  }
   return { ok: true, status: args.status, promotedApplicationId };
 }
 
@@ -133,6 +153,7 @@ export async function decideApplication(args: {
 export async function approveAllPending(args: {
   offeringId: string;
   actorId: string;
+  request?: Request;
 }): Promise<{ approved: number; skipped: number }> {
   const pending = await prisma.educationApplication.findMany({
     where: { offeringId: args.offeringId, status: "Submitted" },
@@ -146,6 +167,7 @@ export async function approveAllPending(args: {
       offeringId: args.offeringId,
       status: "Approved",
       actorId: args.actorId,
+      request: args.request,
     });
     if ("ok" in result) approved += 1;
     else break; // at capacity (or error) — leave the remainder for review
@@ -154,6 +176,8 @@ export async function approveAllPending(args: {
 }
 
 class DecisionError extends Error {}
+
+const logNotifyFailure = (err: unknown) => console.error("application status notify failed", err);
 
 async function decrementRanksAbove(
   tx: Prisma.TransactionClient,
@@ -215,7 +239,8 @@ export async function moveWaitlistEntry(args: {
   offeringId: string;
   direction: "up" | "down";
   actorId: string;
-}): Promise<DecisionResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<DecisionResult> {
   const application = await prisma.educationApplication.findUnique({
     where: { id: args.applicationId },
     select: { id: true, status: true, offeringId: true },
@@ -227,16 +252,16 @@ export async function moveWaitlistEntry(args: {
     return { error: "Only waitlisted applicants can be reordered.", status: 400 };
   }
 
-  await prisma.$transaction(async (tx) => {
-    await lockOffering(tx, args.offeringId);
+  await withEventsTx(tx, async (db) => {
+    await lockOffering(db, args.offeringId);
     // Re-read the rank under the lock — it shifts as others are promoted/removed.
-    const self = await tx.educationApplication.findUnique({
+    const self = await db.educationApplication.findUnique({
       where: { id: application.id },
       select: { status: true, waitlistRank: true },
     });
     if (!self || self.status !== "Waitlisted" || self.waitlistRank == null) return;
 
-    const neighbour = await tx.educationApplication.findFirst({
+    const neighbour = await db.educationApplication.findFirst({
       where: {
         offeringId: args.offeringId,
         status: "Waitlisted",
@@ -252,21 +277,21 @@ export async function moveWaitlistEntry(args: {
 
     // Swap the two ranks. No unique constraint on waitlistRank, so the direct
     // two-step swap needs no scratch value.
-    await tx.educationApplication.update({
+    await db.educationApplication.update({
       where: { id: application.id },
       data: { waitlistRank: neighbour.waitlistRank },
     });
-    await tx.educationApplication.update({
+    await db.educationApplication.update({
       where: { id: neighbour.id },
       data: { waitlistRank: self.waitlistRank },
     });
-  });
-
-  await logAuditEvent({
-    action: "education.waitlist.reorder",
-    userId: args.actorId,
-    targetId: args.applicationId,
-    metadata: { offeringId: args.offeringId, direction: args.direction },
+    await emit(db, {
+      type: "education.waitlist.reordered",
+      entityId: application.id,
+      actor: memberActor(args.actorId),
+      data: { offeringId: args.offeringId, direction: args.direction },
+      request: args.request,
+    });
   });
   return { ok: true, status: "Waitlisted", promotedApplicationId: null };
 }
@@ -275,6 +300,7 @@ export async function moveWaitlistEntry(args: {
 export async function withdrawApplication(args: {
   userId: string;
   offeringId: string;
+  request?: Request;
 }): Promise<DecisionResult> {
   const application = await prisma.educationApplication.findUnique({
     where: {
@@ -294,14 +320,8 @@ export async function withdrawApplication(args: {
     offeringId: args.offeringId,
     status: "Withdrawn",
     actorId: args.userId,
+    selfWithdraw: true,
+    request: args.request,
   });
-  if ("ok" in result) {
-    await logAuditEvent({
-      action: "education.application.withdraw",
-      userId: args.userId,
-      targetId: application.id,
-      metadata: { offeringId: args.offeringId },
-    });
-  }
   return result;
 }

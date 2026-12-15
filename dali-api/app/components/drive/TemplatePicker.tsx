@@ -8,7 +8,7 @@ import { Modal } from "~/components/Modal";
 // Where a "From template" create lands: whichever scope you're browsing,
 // wherever the template itself lives.
 export type TemplateTarget = {
-  targetWorkspaceType: "Lab" | "Project";
+  targetWorkspaceType: "Lab" | "Core" | "Project";
   targetWorkspaceId?: string;
   targetParentPageId?: string;
 };

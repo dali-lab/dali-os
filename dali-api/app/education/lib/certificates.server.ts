@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
-import { logAuditEvent } from "~/lib/audit";
+import { afterCommit, emit, emitMany, memberActor, withEventsTx, MAX_EMIT_MANY, type EventTx } from "~/lib/events/emit.server";
+import { grantTeachingCredits } from "./ce-credits.server";
 import { requestInstructorExitSurveys } from "./feedback.server";
 import { lockOffering } from "./apply.server";
 import { resolveCertificateTemplateId } from "./certificate-templates.server";
@@ -43,7 +44,8 @@ export async function closeOutOffering(args: {
   // stranded an offering in "Past offerings" before it happened. Callers that
   // genuinely mean to close an offering early (e.g. a cancellation) pass this.
   allowEarly?: boolean;
-}): Promise<CloseOutResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<CloseOutResult> {
   const offering = await prisma.educationOffering.findUnique({
     where: { id: args.offeringId },
     select: {
@@ -95,18 +97,19 @@ export async function closeOutOffering(args: {
   const firstCloseOut = offering.closedOutAt === null;
   const totalSessions = offering._count.sessions;
 
-  let issued = 0;
   let alreadyIssued = 0;
   let ineligible = 0;
-  const toNotify: {
-    applicantId: string;
-    certificateId: string;
+  const toIssue: {
+    applicationId: string;
     applicant: (typeof offering.applications)[number]["applicant"];
   }[] = [];
 
   // Which template new certificates get stamped with (per-offering binding →
   // lab-wide default → null = built-in design). Resolved once for the batch.
   const certificateTemplateId = await resolveCertificateTemplateId(args.offeringId);
+  // Teaching earns a CE credit too — but only on the FIRST close-out, since
+  // manual-style rows (sessionId null) have no uniqueness to lean on.
+  const term = firstCloseOut ? await currentTerm() : null;
 
   for (const application of offering.applications) {
     if (application.certificate) {
@@ -119,91 +122,107 @@ export async function closeOutOffering(args: {
       ineligible += 1;
       continue;
     }
-    const certificate = await prisma.educationCertificate.create({
-      data: {
-        applicationId: application.id,
-        issuedById: args.actorId,
-        templateId: certificateTemplateId,
-      },
-      select: { id: true },
-    });
-    issued += 1;
-    toNotify.push({
-      applicantId: application.applicant.id,
-      certificateId: certificate.id,
-      applicant: application.applicant,
-    });
+    toIssue.push({ applicationId: application.id, applicant: application.applicant });
   }
 
-  // Teaching earns a CE credit too — but only on the FIRST close-out, since
-  // manual-style rows (sessionId null) have no uniqueness to lean on. Grant the
-  // credits and stamp closedOutAt atomically under the offering row lock: a
-  // concurrent or retried close-out re-reads closedOutAt inside the lock and
-  // bails, so instructors can never be double-granted.
-  if (firstCloseOut) {
-    const term = await currentTerm();
-    await prisma.$transaction(async (tx) => {
-      await lockOffering(tx, args.offeringId);
-      const fresh = await tx.educationOffering.findUnique({
+  // Grant the credits and stamp closedOutAt atomically under the offering row
+  // lock: a concurrent or retried close-out re-reads closedOutAt inside the
+  // lock and skips, so instructors can never be double-granted.
+  const issuedCertificates = await withEventsTx(tx, async (db) => {
+    await lockOffering(db, args.offeringId);
+    const actor = memberActor(args.actorId);
+    const created: { certificateId: string; applicantId: string; applicant: (typeof toIssue)[number]["applicant"] }[] = [];
+    for (const item of toIssue) {
+      const certificate = await db.educationCertificate.create({
+        data: {
+          applicationId: item.applicationId,
+          issuedById: args.actorId,
+          templateId: certificateTemplateId,
+        },
+        select: { id: true },
+      });
+      created.push({ certificateId: certificate.id, applicantId: item.applicant.id, applicant: item.applicant });
+    }
+    for (let i = 0; i < created.length; i += MAX_EMIT_MANY) {
+      await emitMany(
+        db,
+        created.slice(i, i + MAX_EMIT_MANY).map((c) => ({
+          type: "education.certificate.issued" as const,
+          entityId: c.certificateId,
+          actor,
+          data: { offeringId: args.offeringId, userId: c.applicantId },
+          request: args.request,
+        })),
+      );
+    }
+    if (firstCloseOut) {
+      const fresh = await db.educationOffering.findUnique({
         where: { id: args.offeringId },
         select: { closedOutAt: true },
       });
-      if (fresh?.closedOutAt) return; // another close-out won the race
-      if (term) {
-        for (const instructor of offering.instructors) {
-          await tx.cECredit.create({
-            data: {
-              userId: instructor.userId,
-              termId: term.id,
-              grantedById: args.actorId,
-              reason: `Taught ${offering.title}`,
-            },
+      if (!fresh?.closedOutAt) {
+        if (term) {
+          await grantTeachingCredits(db, {
+            userIds: offering.instructors.map((i) => i.userId),
+            termId: term.id,
+            offeringId: args.offeringId,
+            offeringTitle: offering.title,
+            actorId: args.actorId,
+            request: args.request,
           });
         }
+        await db.educationOffering.update({
+          where: { id: args.offeringId },
+          data: {
+            closedOutAt: new Date(),
+            closedOutById: args.actorId,
+            // Closing out and archiving are one action: a finished course is
+            // hidden from the hub and closed to new applications, which is what
+            // Archived means. Reopening puts it back.
+            status: "Archived",
+          },
+        });
       }
-      await tx.educationOffering.update({
+    } else if (offering.status !== "Archived") {
+      // A re-run of close-out on a course someone re-published: bring the status
+      // back in line without touching the original close-out stamp.
+      await db.educationOffering.update({
         where: { id: args.offeringId },
-        data: {
-          closedOutAt: new Date(),
-          closedOutById: args.actorId,
-          // Closing out and archiving are one action: a finished course is
-          // hidden from the hub and closed to new applications, which is what
-          // Archived means. Reopening puts it back.
-          status: "Archived",
-        },
+        data: { status: "Archived" },
       });
+    }
+    await emit(db, {
+      type: "education.offering.closed_out",
+      entityId: args.offeringId,
+      actor,
+      data: { issued: created.length, alreadyIssued, ineligible, firstCloseOut },
+      request: args.request,
     });
-  } else if (offering.status !== "Archived") {
-    // A re-run of close-out on a course someone re-published: bring the status
-    // back in line without touching the original close-out stamp.
-    await prisma.educationOffering.update({
-      where: { id: args.offeringId },
-      data: { status: "Archived" },
-    });
-  }
+    return created;
+  });
+  const issued = issuedCertificates.length;
 
   // Notifications + emails after the writes; best-effort. education.certificate
   // defaults to Instant email, matching the old everyone-gets-email behavior.
-  if (toNotify.length > 0) {
-    try {
-      await notify({
-        eventType: "education.certificate",
-        createdByUserId: args.actorId,
-        message: {
-          vars: { itemTitle: offering.title },
-        },
-        recipients: toNotify.map((n) => ({
-          userId: n.applicantId,
-          link: `/education/certificates/${n.certificateId}`,
-        })),
-      });
-    } catch (err) {
+  afterCommit(() => {
+    if (issuedCertificates.length === 0) return;
+    void notify({
+      eventType: "education.certificate",
+      createdByUserId: args.actorId,
+      message: {
+        vars: { itemTitle: offering.title },
+      },
+      recipients: issuedCertificates.map((n) => ({
+        userId: n.applicantId,
+        link: `/education/certificates/${n.certificateId}`,
+      })),
+    }).catch((err) => {
       console.error("certificate notifications failed", {
         offeringId: args.offeringId,
         error: err instanceof Error ? err.message : String(err),
       });
-    }
-  }
+    });
+  });
 
   // Exit surveys for instructors (deduped inside; no-op without a binding).
   await requestInstructorExitSurveys(args.offeringId).catch((err) => {
@@ -213,20 +232,6 @@ export async function closeOutOffering(args: {
     });
   });
 
-  await logAuditEvent({
-    action: "education.offering.close-out",
-    userId: args.actorId,
-    targetId: args.offeringId,
-    metadata: { issued, alreadyIssued, ineligible, firstCloseOut },
-  });
-  if (issued > 0) {
-    await logAuditEvent({
-      action: "education.certificate.issue",
-      userId: args.actorId,
-      targetId: args.offeringId,
-      metadata: { count: issued },
-    });
-  }
   return { ok: true, issued, alreadyIssued, ineligible };
 }
 
@@ -244,7 +249,8 @@ export type ReopenResult = { ok: true } | { error: string; status: number };
 export async function reopenOffering(args: {
   offeringId: string;
   actorId: string;
-}): Promise<ReopenResult> {
+  request?: Request;
+}, tx?: EventTx): Promise<ReopenResult> {
   const offering = await prisma.educationOffering.findUnique({
     where: { id: args.offeringId },
     select: { id: true, status: true, closedOutAt: true },
@@ -252,20 +258,24 @@ export async function reopenOffering(args: {
   if (!offering) return { error: "Offering not found", status: 404 };
   if (offering.closedOutAt === null) return { ok: true }; // already open
 
-  await prisma.educationOffering.update({
-    where: { id: args.offeringId },
-    data: {
-      closedOutAt: null,
-      closedOutById: null,
-      // Close-out archived it, so reopening publishes it again. A course that
-      // was left in Draft before close-out stays a draft.
-      ...(offering.status === "Archived" ? { status: "Published" as const } : {}),
-    },
-  });
-  await logAuditEvent({
-    action: "education.offering.reopen",
-    userId: args.actorId,
-    targetId: args.offeringId,
+  await withEventsTx(tx, async (db) => {
+    await db.educationOffering.update({
+      where: { id: args.offeringId },
+      data: {
+        closedOutAt: null,
+        closedOutById: null,
+        // Close-out archived it, so reopening publishes it again. A course that
+        // was left in Draft before close-out stays a draft.
+        ...(offering.status === "Archived" ? { status: "Published" as const } : {}),
+      },
+    });
+    await emit(db, {
+      type: "education.offering.reopened",
+      entityId: args.offeringId,
+      actor: memberActor(args.actorId),
+      data: {},
+      request: args.request,
+    });
   });
   return { ok: true };
 }

@@ -1,0 +1,223 @@
+import { describe, it, expect, beforeEach, vi } from "vitest";
+
+vi.mock("~/lib/db.server");
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("~/lib/promotion-notify.server", () => ({ notifyAdminsOfPromotion: vi.fn() }));
+vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId: vi.fn() }));
+vi.mock("~/education/lib/access.server", () => ({
+  isOfferingManager: vi.fn(),
+  manageableOfferingIds: vi.fn(),
+}));
+vi.mock("~/education/lib/notifications.server", () => ({ notifyExternalInstructorInvite: vi.fn() }));
+vi.mock("~/education/lib/application-form.server", () => ({ createOfferingApplicationForm: vi.fn() }));
+
+import { prisma } from "~/lib/db.server";
+import { isCore, currentTerm } from "~/lib/roles";
+import { emit } from "~/lib/events/emit.server";
+import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
+import { peopleByNetId } from "~/lib/dartmouth-people";
+import { isOfferingManager } from "~/education/lib/access.server";
+import { notifyExternalInstructorInvite } from "~/education/lib/notifications.server";
+import { createOfferingApplicationForm } from "~/education/lib/application-form.server";
+import { runOfferingAction } from "~/education/lib/offerings.server";
+
+const m = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>> & {
+  $transaction: ReturnType<typeof vi.fn>;
+};
+const actor = { kind: "member", userId: "core-1" };
+const request = new Request("http://x");
+
+function fd(entries: Record<string, string | string[]>) {
+  const f = new FormData();
+  for (const [k, v] of Object.entries(entries)) for (const x of Array.isArray(v) ? v : [v]) f.append(k, x);
+  return f;
+}
+const run = (entries: Record<string, string | string[]>) =>
+  runOfferingAction(fd({ offeringId: "off-1", ...entries }), "core-1", request);
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(isCore).mockResolvedValue(true);
+  vi.mocked(isOfferingManager).mockResolvedValue(true);
+  vi.mocked(currentTerm).mockResolvedValue({ id: "term-1" } as never);
+  vi.mocked(notifyAdminsOfPromotion).mockResolvedValue(undefined as never);
+  vi.mocked(notifyExternalInstructorInvite).mockResolvedValue(undefined);
+  m.educationOffering.findUnique.mockResolvedValue({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [] });
+  m.educationSession.findMany.mockResolvedValue([]);
+  m.educationOffering.update.mockResolvedValue({});
+});
+
+describe("create-offering", () => {
+  const valid = {
+    intent: "create-offering",
+    type: "Workshop",
+    title: " Git ",
+    capacity: "10",
+    registrationOpensAt: "2026-09-01T09:00",
+    registrationClosesAt: "2026-09-10T09:00",
+  };
+
+  it("creates the offering and its description room in one transaction, then builds the form after commit", async () => {
+    m.educationOffering.create.mockResolvedValue({ id: "off-9" });
+    const order: string[] = [];
+    m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      const out = await fn(prisma);
+      order.push("commit");
+      return out;
+    });
+    vi.mocked(createOfferingApplicationForm).mockImplementation((async () => {
+      order.push("form");
+    }) as never);
+    await run(valid);
+    expect(order).toEqual(["commit", "form"]);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, expect.objectContaining({
+      type: "education.offering.created",
+      entityId: "off-9",
+      data: { type: "Workshop", clonedFromId: null },
+    }));
+  });
+
+  it("emits nothing and builds no form when the insert throws", async () => {
+    m.educationOffering.create.mockRejectedValueOnce(new Error("db"));
+    await expect(run(valid)).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(createOfferingApplicationForm).not.toHaveBeenCalled();
+  });
+});
+
+describe("duplicate-offering", () => {
+  it("emits offering.created pointing at the source and copying instructors in the same transaction", async () => {
+    m.educationOffering.findUnique
+      .mockResolvedValueOnce({ id: "off-1", title: "Git", type: "Workshop", status: "Draft", sessions: [] })
+      .mockResolvedValueOnce({
+        type: "Workshop", title: "Git", capacity: 5, requiresReview: false, calendarEmail: null,
+        completionThreshold: 0.8, completionMinSessions: null,
+        registrationOpensAt: new Date("2026-09-01"), registrationClosesAt: new Date("2026-09-10"),
+        sessions: [], instructors: [{ userId: "i1" }],
+      });
+    m.educationOffering.create.mockResolvedValue({ id: "off-2" });
+    await run({ intent: "duplicate-offering" });
+    expect(m.instructorAssignment.createMany).toHaveBeenCalledWith({
+      data: [{ userId: "i1", offeringId: "off-2", termId: "term-1" }],
+      skipDuplicates: true,
+    });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.offering.created",
+      entityId: "off-2",
+      actor,
+      data: { type: "Workshop", clonedFromId: "off-1" },
+      request,
+      auditMetadata: { title: "Git (copy)" },
+    });
+  });
+});
+
+describe("update-session", () => {
+  it("emits session.updated with the written fields and recomputes dates in the same transaction", async () => {
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
+    await run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00", title: "Intro" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.session.updated",
+      entityId: "s1",
+      actor,
+      data: { offeringId: "off-1", fields: ["title", "datetime", "endsAt", "location", "notes", "recordingUrl"] },
+      request,
+    });
+    expect(m.educationOffering.update).toHaveBeenCalled();
+  });
+
+  it("emits nothing when the update throws", async () => {
+    m.educationSession.findUnique.mockResolvedValue({ offeringId: "off-1" });
+    m.educationSession.update.mockRejectedValueOnce(new Error("db"));
+    await expect(run({ intent: "update-session", sessionId: "s1", datetime: "2026-09-01T10:00" })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("set-instructors", () => {
+  it("emits instructors.changed and tells admins about new instructors only after the transaction commits", async () => {
+    m.instructorAssignment.findMany.mockResolvedValue([{ userId: "old" }]);
+    let committed = false;
+    m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      const out = await fn(prisma);
+      expect(notifyAdminsOfPromotion).not.toHaveBeenCalled();
+      committed = true;
+      return out;
+    });
+    await run({ intent: "set-instructors", userIds: ["old", "new"] });
+    expect(committed).toBe(true);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.instructors.changed",
+      entityId: "off-1",
+      actor,
+      data: { userIds: ["old", "new"] },
+      request,
+    });
+    expect(notifyAdminsOfPromotion).toHaveBeenCalledTimes(1);
+    expect(notifyAdminsOfPromotion).toHaveBeenCalledWith(expect.objectContaining({ userId: "new" }));
+  });
+
+  it("emits and notifies nothing when the write throws", async () => {
+    m.instructorAssignment.findMany.mockResolvedValue([]);
+    m.instructorAssignment.createMany.mockRejectedValueOnce(new Error("db"));
+    await expect(run({ intent: "set-instructors", userIds: ["new"] })).rejects.toThrow("db");
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyAdminsOfPromotion).not.toHaveBeenCalled();
+  });
+});
+
+describe("invite-external-instructor", () => {
+  const invite = { intent: "invite-external-instructor", netId: "F00ABC", firstName: "Ada", lastName: "Lovelace" };
+  const person = { dartmouthAffiliation: "DART", isAlum: false, isStudent: true, classYear: 2027, departmentClass: "'27", email: null, name: null };
+  const user = { id: "u1", firstName: "Ada", dartmouthEmail: "f00abc@dartmouth.edu", netId: "f00abc" };
+
+  it("emits instructors.invited with the NetID kept to audit metadata, and emails after", async () => {
+    vi.mocked(peopleByNetId).mockResolvedValue(person as never);
+    m.user.upsert.mockResolvedValue(user);
+    m.instructorAssignment.findFirst.mockResolvedValue(null);
+    await run(invite);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.instructors.invited",
+      entityId: "off-1",
+      actor,
+      data: { userId: "u1" },
+      request,
+      auditMetadata: { netId: "f00abc" },
+    });
+    expect(notifyExternalInstructorInvite).toHaveBeenCalled();
+  });
+
+  it("emits and emails nothing when already assigned", async () => {
+    vi.mocked(peopleByNetId).mockResolvedValue(person as never);
+    m.user.upsert.mockResolvedValue(user);
+    m.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
+    await run(invite);
+    expect(emit).not.toHaveBeenCalled();
+    expect(notifyExternalInstructorInvite).not.toHaveBeenCalled();
+  });
+});
+
+describe("remove-external-instructor", () => {
+  it("emits external_removed only when an assignment was removed", async () => {
+    m.instructorAssignment.deleteMany.mockResolvedValue({ count: 1 });
+    await run({ intent: "remove-external-instructor", userId: "ext-1" });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(prisma, {
+      type: "education.instructors.external_removed",
+      entityId: "off-1",
+      actor,
+      data: { userId: "ext-1" },
+      request,
+    });
+    vi.mocked(emit).mockClear();
+    m.instructorAssignment.deleteMany.mockResolvedValue({ count: 0 });
+    await run({ intent: "remove-external-instructor", userId: "ext-1" });
+    expect(emit).not.toHaveBeenCalled();
+  });
+});

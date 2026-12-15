@@ -6,14 +6,17 @@ import { humanDuration, EMAIL_OTP_TTL_SECONDS } from "~/email/lib/auth-email";
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import {
+  loginLandingUrl,
   pickSafeLoginNext,
   setLoginNextCookie,
 } from "~/lib/login-next";
 import { resolveLoginIdentifier } from "~/lib/user-email.server";
 import { auth } from "~/lib/betterauth.server";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
+import { alumniLandingFor } from "~/alumni/lib/alumni-onboarding.server";
+import { needsMemberOnboarding } from "~/members/lib/member-onboarding";
 import { AuthButton } from "~/components/auth/AuthButton";
-import { CodeInput } from "~/components/auth/CodeInput";
+import { CodeInput } from "~/components/ui/CodeInput";
 import { AuthInput, AuthNotice, AuthShellV2 } from "~/components/auth/v2";
 import { cn } from "~/lib/cn";
 
@@ -37,14 +40,17 @@ export async function loader({ request }: Route.LoaderArgs) {
       where: { userId: auth.user.sub },
       select: {
         onboardedAt: true,
-        // Full-time staff skip the student onboarding flow.
-        user: { select: { adminMembership: { select: { isStaff: true } } } },
+        user: { select: { membershipStatus: true, adminMembership: { select: { isStaff: true } } } },
       },
     });
     if (member) {
-      const isStaff = member.user.adminMembership?.isStaff === true;
-      if (!(member.onboardedAt || isStaff)) return redirect("/onboarding");
-      return redirect(next ?? "/");
+      const pending = needsMemberOnboarding({
+        onboardedAt: member.onboardedAt,
+        membershipStatus: member.user.membershipStatus,
+        isStaff: member.user.adminMembership?.isStaff === true,
+      });
+      if (pending) return redirect("/onboarding");
+      return redirect(await alumniLandingFor(auth.user.sub, next ?? "/", request));
     }
     // Signed-in partners land in their portal, not the applicant one.
     const partnerContact = await prisma.partnerContact.findUnique({
@@ -113,7 +119,7 @@ export async function action({ request }: Route.ActionArgs) {
       String(formData.get("displayEmail") ?? "").trim().toLowerCase() || identifier;
     const otp = String(formData.get("otp") ?? "").trim();
     try {
-      const { headers: baHeaders } = await auth.api.signInEmailOTP({
+      const { headers: baHeaders, response: signedIn } = await auth.api.signInEmailOTP({
         body: { email: identifier, otp },
         headers: request.headers,
         returnHeaders: true,
@@ -128,7 +134,7 @@ export async function action({ request }: Route.ActionArgs) {
       // First-time passkey nudge: route a successful code sign-in through the
       // passkey offer, then on to where they were headed. /welcome gates it —
       // no prompt if they already have a passkey or dismissed the offer.
-      const dest = next ?? "/";
+      const dest = await alumniLandingFor(signedIn.user.id, next ?? "/", request);
       return redirect(
         `/welcome?step=passkey&next=${encodeURIComponent(dest)}`,
         { headers: responseHeaders },
@@ -201,7 +207,7 @@ function LoginBetterAuth({ next, actionData }: {
         return;
       }
       // Session cookie is set; full reload so every loader sees the new session.
-      window.location.href = next ?? "/";
+      window.location.href = loginLandingUrl(next);
     } catch {
       setPasskeyError("Couldn't sign in with a passkey. Try again, or use your email.");
     } finally {
@@ -222,7 +228,7 @@ function LoginBetterAuth({ next, actionData }: {
         if (!available || cancelled) return;
         const { authClient } = await import("~/lib/auth-client");
         const { error } = await authClient.signIn.passkey({ autoFill: true });
-        if (!error && !cancelled) window.location.href = next ?? "/";
+        if (!error && !cancelled) window.location.href = loginLandingUrl(next);
       } catch {
         // No conditional mediation / user dismissed — ignore.
       }
@@ -254,7 +260,7 @@ function LoginBetterAuth({ next, actionData }: {
           <input type="hidden" name="displayEmail" value={codeSent.email} />
           {next && <input type="hidden" name="next" value={next} />}
           <div key={`code-${shakeCount}`} className={shakeCount > 0 ? "motion-safe:animate-auth-shake" : undefined}>
-            <CodeInput name="otp" invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
+            <CodeInput name="otp" autoFocus submitOnComplete invalid={Boolean(actionError)} disabled={submittingProvider === "verify-code"} />
           </div>
           <AuthButton
             type="submit"

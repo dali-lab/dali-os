@@ -13,6 +13,8 @@
 import { BadRequestError } from "~/lib/http-error";
 import { prisma } from "~/lib/db.server";
 import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
+import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import type { SharePrincipalType, SharePermission } from "~/generated/prisma/client";
 
@@ -58,7 +60,7 @@ export async function groupIdsForUser(userId: string, request?: Request): Promis
   // re-derives this once per page, so the sidebar Favorites/Recents read (dozens
   // of pages) would otherwise repeat it per page.
   if (request) {
-    return cachedForRequest(request, `groupIdsForUser:${userId}`, () =>
+    return cachedForRequest(request, `groupIdsForUser:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`, () =>
       computeGroupIdsForUser(userId, request),
     );
   }
@@ -221,6 +223,8 @@ export async function addPageShare(
   principalType: SharePrincipalType,
   principalId: string,
   permission: SharePermission = "View",
+  tx?: EventTx,
+  request?: Request,
 ): Promise<{ ok: true; alreadyShared: boolean; changed: boolean }> {
   await assertSharePrincipal(principalType, principalId);
 
@@ -230,25 +234,52 @@ export async function addPageShare(
     },
     select: { id: true, permission: true },
   });
-  if (existing) {
-    if (existing.permission === permission) {
-      return { ok: true, alreadyShared: true, changed: false };
-    }
-    await prisma.pageShare.update({
-      where: { id: existing.id },
-      data: { permission },
-    });
-    return { ok: true, alreadyShared: true, changed: true };
+  if (existing && existing.permission === permission) {
+    return { ok: true, alreadyShared: true, changed: false };
   }
 
-  await prisma.pageShare.create({
-    data: { pageId, principalType, principalId, permission, createdById: actorId },
+  await withEventsTx(tx, async (db) => {
+    if (existing) {
+      await db.pageShare.update({ where: { id: existing.id }, data: { permission } });
+    } else {
+      await db.pageShare.create({
+        data: { pageId, principalType, principalId, permission, createdById: actorId },
+      });
+    }
+    await emit(db, {
+      type: "document.shared",
+      entityId: pageId,
+      actor: memberActor(actorId),
+      data: { principalType, principalId, permission },
+      request,
+    });
   });
-  return { ok: true, alreadyShared: false, changed: true };
+  return { ok: true, alreadyShared: existing !== null, changed: true };
 }
 
 /** Scoped by pageId as well as shareId so a stale id can't remove someone
  *  else's grant on a different page. */
-export async function removePageShare(pageId: string, shareId: string): Promise<void> {
-  await prisma.pageShare.deleteMany({ where: { id: shareId, pageId } });
+export async function removePageShare(
+  pageId: string,
+  shareId: string,
+  actorId: string,
+  tx?: EventTx,
+  request?: Request,
+): Promise<boolean> {
+  const share = await prisma.pageShare.findFirst({
+    where: { id: shareId, pageId },
+    select: { principalType: true, principalId: true },
+  });
+  if (!share) return false;
+  await withEventsTx(tx, async (db) => {
+    await db.pageShare.deleteMany({ where: { id: shareId, pageId } });
+    await emit(db, {
+      type: "document.unshared",
+      entityId: pageId,
+      actor: memberActor(actorId),
+      data: { principalType: share.principalType, principalId: share.principalId },
+      request,
+    });
+  });
+  return true;
 }

@@ -4,7 +4,7 @@ import {
   MAX_ANCESTOR_WALK,
   getPageAccess,
   getPageAccessBulk,
-  governingScopeMap,
+  layerRowsById,
 } from "~/lib/pageAccess.server";
 import { loadAncestorChains, type LocationChainRow } from "~/drive/lib/page-ancestry.server";
 import { rootKeyFor } from "~/drive/lib/drive-roots.server";
@@ -16,7 +16,7 @@ import { rootKeyFor } from "~/drive/lib/drive-roots.server";
 //
 // The scope is the folder's workspace: Member → "mine", Project → "projects",
 // EducationOffering → "education". Within the Lab workspace, the nearest
-// Root-typed ancestor decides ("core", "hiring" or "mentorship") and is not a
+// Root-typed ancestor decides ("mentorship"); the Core workspace is "core" and is not a
 // crumb itself. A top-level folder shared with the Core group that has not been
 // moved under the Core root yet still counts as Core. A folder that is archived (or deleted) collapses to the General root,
 // matching where the listing surfaces its items.
@@ -31,7 +31,7 @@ import { rootKeyFor } from "~/drive/lib/drive-roots.server";
 export type DriveCrumb = { id: string; title: string; iconEmoji: string | null; folderType?: string | null };
 
 export type DriveCrumbs = {
-  /** Drive scope the item lives in: "lab" | "core" | "hiring" | "mentorship" (Lab workspace) or
+  /** Drive scope the item lives in: "lab" | "mentorship" (Lab workspace), "core" (Core workspace) or
    *  "mine" | "projects" | "education" (Member / Project / EducationOffering). */
   scope: string;
   /** Ancestor folders, top-most first (excludes the scoped root itself). */
@@ -93,7 +93,7 @@ function crumbPathFromRows(rows: ReadonlyArray<CrumbRow>, coreGroupId: string | 
       scopeRootId = p.id;
       continue;
     }
-    if (scope === "lab" && coreGroupId && p.scopeKind === "Group" && p.scopeGroupId === coreGroupId) {
+    if (scope === "lab" && coreGroupId && p.scopeKind !== null && p.scopeGroupId === coreGroupId) {
       scope = "core";
       scopeRootId = p.id;
     }
@@ -186,7 +186,7 @@ export async function driveFolderCrumbsBulk(
     [...checked].map((id) => rowsById.get(id)!),
     request,
     undefined,
-    governingScopeMap([...rowsById.values()]),
+    layerRowsById([...rowsById.values()]),
   );
 
   const canView = (id: string) => access.get(id)?.canView === true;

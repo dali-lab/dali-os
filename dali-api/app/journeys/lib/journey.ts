@@ -120,6 +120,10 @@ export function moduleTitle(mod: Pick<JourneyModule, "title">): string {
   return mod.title.trim() || "Untitled module";
 }
 
+export function moduleItemCount(mod: Pick<JourneyModule, "pages" | "slides" | "lab" | "studio" | "quiz">): number {
+  return mod.pages.length + (mod.slides?.length ? 1 : 0) + (mod.lab || mod.studio ? 1 : 0) + (mod.quiz ? 1 : 0);
+}
+
 /** Structural equality that ignores key order (Postgres jsonb reorders keys). */
 export function sameContent(a: unknown, b: unknown): boolean {
   if (a === b) return true;

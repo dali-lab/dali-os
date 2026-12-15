@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/auth", () => ({ requireMemberSession: vi.fn() }));
+vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
 vi.mock("~/lib/tunnel-scores.server", () => ({
   MAX_SCORE: 999_999,
   MAX_DURATION_MS: 86_400_000,
@@ -11,9 +11,10 @@ vi.mock("~/lib/tunnel-scores.server", () => ({
   logRun: vi.fn(),
 }));
 
-import { requireMemberSession } from "~/lib/auth";
+import { requireLabMemberSession } from "~/lib/auth";
+import { _resetForTests } from "~/lib/rate-limit";
 import { logRun, readLeaderboard, recordScore } from "~/lib/tunnel-scores.server";
-import { action, loader } from "~/routes/api.landing.tunnel-scores";
+import { action, loader, TUNNEL_RUN_LIMIT } from "~/routes/api.landing.tunnel-scores";
 
 const URL = "http://os.test/api/landing/tunnel-scores";
 
@@ -25,7 +26,8 @@ function post(body: string, method = "POST") {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(requireMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
+  _resetForTests();
+  vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u1" } } } as never);
   vi.mocked(readLeaderboard).mockResolvedValue({ entries: [], you: null });
   vi.mocked(recordScore).mockResolvedValue({ entries: [], you: null, personalBest: true });
 });
@@ -38,7 +40,7 @@ describe("GET /api/landing/tunnel-scores", () => {
   });
 
   it("turns away anyone who isn't a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const res = (await loader({ request: new Request(URL) } as never)) as Response;
     expect(res.status).toBe(403);
     expect(readLeaderboard).not.toHaveBeenCalled();
@@ -79,7 +81,7 @@ describe("POST /api/landing/tunnel-scores", () => {
   });
 
   it("turns away anyone who isn't a member without recording", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
     expect((await post(JSON.stringify({ score: 5 }))).status).toBe(401);
     expect(recordScore).not.toHaveBeenCalled();
   });
@@ -122,8 +124,32 @@ describe("the run log", () => {
   });
 
   it("logs nothing for someone who isn't a member", async () => {
-    vi.mocked(requireMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
     await post(JSON.stringify({ score: 5 }));
     expect(logRun).not.toHaveBeenCalled();
+  });
+});
+
+describe("the run rate limit", () => {
+  it("answers 429 once a member passes the limit, without logging or recording", async () => {
+    for (let i = 0; i < TUNNEL_RUN_LIMIT.max; i++) expect((await post(JSON.stringify({ score: 1 }))).status).toBe(200);
+    vi.mocked(logRun).mockClear();
+    vi.mocked(recordScore).mockClear();
+    const res = await post(JSON.stringify({ score: 1 }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBeTruthy();
+    expect(logRun).not.toHaveBeenCalled();
+    expect(recordScore).not.toHaveBeenCalled();
+  });
+
+  it("counts each member separately", async () => {
+    for (let i = 0; i < TUNNEL_RUN_LIMIT.max; i++) await post(JSON.stringify({ score: 1 }));
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: true, auth: { user: { sub: "u2" } } } as never);
+    expect((await post(JSON.stringify({ score: 1 }))).status).toBe(200);
+  });
+
+  it("does not count requests turned away before the limit check", async () => {
+    vi.mocked(requireLabMemberSession).mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
+    for (let i = 0; i < TUNNEL_RUN_LIMIT.max + 1; i++) expect((await post(JSON.stringify({ score: 1 }))).status).toBe(401);
   });
 });

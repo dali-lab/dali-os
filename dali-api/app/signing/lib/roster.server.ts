@@ -49,7 +49,7 @@ export function computeRoster(
   const outstanding = audience
     ? audience
         .filter((u) => !signedIds.has(u.id))
-        .map((u) => `${u.firstName} ${u.lastName}`.trim())
+        .map((u) => fullName(u))
         .sort()
     : null;
   return { signed, outstanding };

@@ -1,12 +1,12 @@
 // GET /admin/authorize-gmail?purpose=Hiring|Education|Partners|General
 // Initiates the one-time OAuth flow to authorize a Gmail send-as identity
 // for the given purpose (default Hiring — the historical applications@
-// integration). Must be visited while logged in as Core.
+// integration). Admin only.
 // After Google redirects back, /admin/authorize-gmail/callback stores the
 // refresh token on the purpose's GmailIntegration row.
 
 import { requireAuth } from "~/lib/auth";
-import { isCore } from '~/lib/roles'
+import { isAdmin } from '~/lib/roles'
 import { getApiBaseUrl, APPLICATIONS_FROM_EMAIL } from '~/lib/app-env'
 import { buildGoogleAuthUrl, GMAIL_READONLY_SCOPE, GMAIL_SEND_SCOPE, GOOGLE_CALENDAR_SCOPE } from '~/lib/google-oauth'
 import { isEmailPurpose, type EmailPurposeKey } from '~/lib/email-identities'
@@ -34,7 +34,7 @@ export async function loader({ request }: { request: Request }) {
     return new Response(null, { status: 302, headers: { Location: '/login' } })
   }
 
-  if (!(await isCore(auth.user.sub))) {
+  if (!(await isAdmin(auth.user.sub))) {
     return new Response(null, { status: 302, headers: { Location: '/' } })
   }
 
@@ -45,8 +45,6 @@ export async function loader({ request }: { request: Request }) {
   const apiBase = getApiBaseUrl()
   const clientId = getEnv().GMAIL_CLIENT_ID ?? getEnv().GOOGLE_CLIENT_ID!
 
-  // The purpose rides the state (nonce.purpose) so the callback knows which
-  // integration row to write; the cookie pins the whole value for CSRF.
   const state = `${randomBytes(16).toString('hex')}.${purpose}`
   const authUrl = buildGoogleAuthUrl({
     clientId,
@@ -60,7 +58,7 @@ export async function loader({ request }: { request: Request }) {
     loginHint: purpose === 'Hiring' ? APPLICATIONS_FROM_EMAIL : undefined,
   })
 
-  const stateCookie = `${GMAIL_STATE_COOKIE}=${state}; Path=/admin/authorize-gmail; Max-Age=600; HttpOnly; SameSite=Lax`
+  const stateCookie = `${GMAIL_STATE_COOKIE}=${state}.${auth.user.sub}; Path=/admin/authorize-gmail; Max-Age=600; HttpOnly; SameSite=Lax`
 
   return new Response(null, {
       status: 302,

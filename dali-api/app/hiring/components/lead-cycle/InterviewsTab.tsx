@@ -12,6 +12,7 @@ import { buttonClasses } from "~/components/ui/Button";
 import { NavSection } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
+import { NoInterviewsState } from "~/hiring/components/HiringEmptyStates";
 import { ConfidentialityGate } from "~/hiring/components/ConfidentialityGate";
 import { DURATION_OPTIONS, BUFFER_OPTIONS, HOUR_OPTIONS, formatHour, BookableSlotsCard, FilterSelect, CoverageHeatmap } from "~/hiring/components/lead-cycle/InterviewCoverage";
 import { RoomHoldConflictModal } from "~/hiring/components/lead-cycle/LeadCycleModals";
@@ -209,7 +210,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
         title="Schedule"
         description={
           totalAll === 0
-            ? 'No interviews scheduled yet.'
+            ? undefined
             : filtersActive
               ? `Showing ${totalRows} of ${totalAll}.`
               : `${totalAll} applicant${totalAll === 1 ? '' : 's'}.`
@@ -240,6 +241,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
             />
           </div>
         )}
+        {!hasAnyRows && <NoInterviewsState filtered={false} />}
         {hasAnyRows && (
           <div className="flex flex-col gap-2">
             {filteredPending.map(p => {
@@ -388,11 +390,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
                 </div>
               )
             })}
-            {tableEmpty && (
-              <p className={cn(os.bodyText, 'py-3 text-center')}>
-                {totalAll === 0 ? 'No interviews scheduled yet.' : 'No interviews match these filters.'}
-              </p>
-            )}
+            {tableEmpty && <NoInterviewsState filtered={totalAll > 0} />}
           </div>
         )}
       </SetupCard>

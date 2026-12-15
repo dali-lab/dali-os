@@ -2,6 +2,8 @@ import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
 import { logAuditEvent } from "~/lib/audit";
+import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { emitOfferingUpdated } from "./offering-events.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 
 // Session feedback + instructor exit surveys, built on the shared Forms
@@ -134,6 +136,11 @@ async function boundPublishedForm(offeringId: string, slot: string) {
   return form;
 }
 
+export type SessionFeedbackOutcome =
+  | { status: "no-form" }
+  | { status: "missing" }
+  | { status: "done"; asked: number; skipped: number; failures: { userId: string; error: unknown }[] };
+
 /**
  * Ask everyone marked Present at a session for feedback. Called after each
  * attendance save; deduped per (user, form, session link) so later-marked
@@ -143,10 +150,10 @@ export async function requestSessionFeedback(args: {
   offeringId: string;
   sessionId: string;
   presentUserIds: string[];
-}): Promise<void> {
-  if (args.presentUserIds.length === 0) return;
+}): Promise<SessionFeedbackOutcome> {
+  if (args.presentUserIds.length === 0) return { status: "done", asked: 0, skipped: 0, failures: [] };
   const form = await boundPublishedForm(args.offeringId, SESSION_FEEDBACK_SLOT);
-  if (!form) return;
+  if (!form) return { status: "no-form" };
 
   const [offering, session, users] = await Promise.all([
     prisma.educationOffering.findUnique({
@@ -162,15 +169,16 @@ export async function requestSessionFeedback(args: {
       select: { id: true },
     }),
   ]);
-  if (!offering || !session) return;
+  if (!offering || !session) return { status: "missing" };
 
   const linkQuery = `?session=${args.sessionId}`;
   const link = `/forms/fill/${form.publicToken}${linkQuery}`;
 
+  let asked = 0;
+  let skipped = 0;
+  const failures: { userId: string; error: unknown }[] = [];
   for (const user of users) {
     try {
-      // Skip anyone already asked for this session (or who already submitted —
-      // their todo is closed but a submission row exists).
       const [existingTodo, existingSubmission] = await Promise.all([
         prisma.notification.findFirst({
           where: {
@@ -189,7 +197,10 @@ export async function requestSessionFeedback(args: {
           select: { id: true },
         }),
       ]);
-      if (existingTodo || existingSubmission) continue;
+      if (existingTodo || existingSubmission) {
+        skipped += 1;
+        continue;
+      }
 
       await notify({
         eventType: "education.feedback_request",
@@ -203,21 +214,25 @@ export async function requestSessionFeedback(args: {
         },
         recipients: [{ userId: user.id }],
       });
+      asked += 1;
     } catch (err) {
       console.error("session feedback request failed", {
         userId: user.id,
         sessionId: args.sessionId,
         error: err instanceof Error ? err.message : String(err),
       });
+      failures.push({ userId: user.id, error: err });
     }
   }
 
-  if (!session.feedbackRequestedAt) {
+  // Left unstamped after a failure so the sweep retries; the per-user dedupe skips anyone already asked.
+  if (!session.feedbackRequestedAt && failures.length === 0) {
     await prisma.educationSession.update({
       where: { id: args.sessionId },
       data: { feedbackRequestedAt: new Date() },
     });
   }
+  return { status: "done", asked, skipped, failures };
 }
 
 /** Exit-survey todos for every instructor, fired from course close-out. */
@@ -354,15 +369,13 @@ export async function setFormBinding(args: {
   slot: string;
   formId: string | null;
   actorId: string;
-}): Promise<{ ok: true } | { error: string; status: number }> {
+  request?: Request;
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
   if (args.slot !== SESSION_FEEDBACK_SLOT && args.slot !== INSTRUCTOR_EXIT_SLOT)
     return { error: "Unknown feedback slot", status: 400 };
-  if (!args.formId) {
-    await prisma.educationFormBinding.deleteMany({
-      where: { offeringId: args.offeringId, slot: args.slot },
-    });
-  } else {
-    const form = await prisma.form.findUnique({
+  let form: { id: string; published: boolean; publicToken: string | null } | null = null;
+  if (args.formId) {
+    form = await prisma.form.findUnique({
       where: { id: args.formId },
       select: { id: true, published: true, publicToken: true },
     });
@@ -372,19 +385,33 @@ export async function setFormBinding(args: {
         error: "Publish the form first — feedback links use its public token",
         status: 400,
       };
-    await prisma.educationFormBinding.upsert({
-      where: {
-        offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
-      },
-      create: {
-        offeringId: args.offeringId,
-        slot: args.slot,
-        formId: args.formId,
-        updatedById: args.actorId,
-      },
-      update: { formId: args.formId, updatedById: args.actorId },
-    });
   }
+  await withEventsTx(tx, async (db) => {
+    if (!args.formId) {
+      await db.educationFormBinding.deleteMany({
+        where: { offeringId: args.offeringId, slot: args.slot },
+      });
+    } else {
+      await db.educationFormBinding.upsert({
+        where: {
+          offeringId_slot: { offeringId: args.offeringId, slot: args.slot },
+        },
+        create: {
+          offeringId: args.offeringId,
+          slot: args.slot,
+          formId: args.formId,
+          updatedById: args.actorId,
+        },
+        update: { formId: args.formId, updatedById: args.actorId },
+      });
+    }
+    await emitOfferingUpdated(db, {
+      offeringId: args.offeringId,
+      fields: [`formBinding:${args.slot}`],
+      actorId: args.actorId,
+      request: args.request,
+    });
+  });
   await logAuditEvent({
     action: "education.form-binding.set",
     userId: args.actorId,

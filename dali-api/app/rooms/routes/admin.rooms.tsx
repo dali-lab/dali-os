@@ -17,6 +17,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { parseForm } from "~/lib/validate";
 import { formatUserCode } from "~/lib/pairing.server";
 import { createDisplaySetupCode } from "~/rooms/lib/room-display.server";
+import { createRoom, updateRoom } from "~/rooms/lib/rooms.server";
 import { getActiveDisplayScan, stopDisplayScan } from "~/lib/display-scan.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { AdminSectionHeader, adminHandle } from "~/admin/adminNav";
@@ -29,6 +30,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Pill } from "~/components/ui/Pill";
 import { timeAgo } from "~/components/infra/format";
+import { TextInput } from "~/components/ui/TextInput";
 
 export const handle = adminHandle("rooms");
 
@@ -167,34 +169,22 @@ export async function action({ request }: Route.ActionArgs) {
 
   switch (body.intent) {
     case "create-room": {
-      const room = await prisma.room.create({
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.create", userId, targetId: room.id, request });
+      await createRoom({ name: body.name, description: body.description, capacity: body.capacity }, userId, request);
       return { ok: true };
     }
     case "update-room": {
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { name: body.name, description: body.description, capacity: body.capacity },
-      });
-      await logAuditEvent({ action: "room.update", userId, targetId: body.id, request });
+      await updateRoom(
+        body.id,
+        { name: body.name, description: body.description, capacity: body.capacity },
+        userId,
+        request,
+      );
       return { ok: true };
     }
     case "archive-room":
     case "unarchive-room": {
       const archive = body.intent === "archive-room";
-      await prisma.room.update({
-        where: { id: body.id },
-        data: { archivedAt: archive ? new Date() : null },
-      });
-      await logAuditEvent({
-        action: "room.update",
-        userId,
-        targetId: body.id,
-        metadata: { archived: archive },
-        request,
-      });
+      await updateRoom(body.id, { archived: archive }, userId, request);
       return { ok: true };
     }
     case "add-display": {
@@ -523,12 +513,11 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         {existing && <input type="hidden" name="id" value={existing.id} />}
         <label className="os-field-group">
           <span>Name</span>
-          <input type="text" name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
+          <TextInput name="name" required maxLength={100} defaultValue={existing?.name ?? ""} />
         </label>
         <label className="os-field-group">
           <span>Where it is</span>
-          <input
-            type="text"
+          <TextInput
             name="description"
             maxLength={300}
             placeholder="Sudikoff, 1st floor"
@@ -537,7 +526,7 @@ function RoomModal({ room, onClose }: { room: LoaderRoom | "new" | null; onClose
         </label>
         <label className="os-field-group">
           <span>Seats</span>
-          <input type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
+          <TextInput type="number" name="capacity" min={1} max={1000} defaultValue={existing?.capacity ?? ""} />
         </label>
         <ModalFooter onCancel={onClose}>
           <button type="submit" className="os-btn-primary" disabled={busy}>
@@ -597,8 +586,7 @@ function DisplayModal({
         )}
         <label className="os-field-group">
           <span>Display name</span>
-          <input
-            type="text"
+          <TextInput
             name="label"
             required
             maxLength={100}

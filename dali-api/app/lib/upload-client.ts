@@ -18,9 +18,21 @@ export async function uploadFileToS3(
   accept?: string,
   presignUrl = "/api/upload/presign",
 ): Promise<UploadedFileMeta> {
+  return uploadFileToS3AtKey(file, newUploadKey(keyPrefix, file.name), accept, presignUrl);
+}
+
+export function newUploadKey(keyPrefix: string, fileName: string): string {
+  const safeName = fileName.replace(/[^A-Za-z0-9._-]/g, "_");
+  return `${keyPrefix.replace(/^\/+|\/+$/g, "")}/${crypto.randomUUID()}-${safeName}`;
+}
+
+export async function uploadFileToS3AtKey(
+  file: File,
+  key: string,
+  accept?: string,
+  presignUrl = "/api/upload/presign",
+): Promise<UploadedFileMeta> {
   const contentType = file.type || "application/octet-stream";
-  const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, "_");
-  const key = `${keyPrefix.replace(/^\/+|\/+$/g, "")}/${crypto.randomUUID()}-${safeName}`;
 
   // The cap depends on where the file goes: 100 MB for project files and the
   // Drive, 50 MB for form uploads, 10 MB for everything else. Read off the built key, not the prefix —

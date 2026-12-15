@@ -7,12 +7,11 @@ import { Link, redirect, useLoaderData } from "react-router";
 import { Check, Handshake, Rocket, Snowflake } from "lucide-react";
 import type { Route } from "./+types/core.partners.referrals";
 import { useFilteredList } from "~/hooks/useFilteredList";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
 import { useSearchParamState } from "~/hooks/useSearchParamState";
-import { SearchInput } from "~/components/ui/SearchInput";
-import { PartnerCrmNav } from "../components/PartnerCrmNav";
+import { PageRowControls } from "~/components/os-page";
 import {
   REFERRAL_TIER_LABEL,
   REFERRAL_TIER_PAYOUT_USD,
@@ -21,20 +20,21 @@ import {
   listReferralsForCore,
   type ReferralListRow,
 } from "~/partners/lib/referrals.server";
+import { REFERRAL_STATUS_LABEL } from "~/partners/lib/referral-status";
 import { relativeTime } from "~/lib/relative-time";
 import { cn } from "~/lib/cn";
+import { ReferralsEmpty } from "~/partners/components/PartnerEmptyStates";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Referrals · DALI OS" },
 ];
 
-// Shell owns the subnav; this page draws its own PartnerCrmNav.
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (await isNonMember(auth, request)) return redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) return redirect("/portal");
   if (!(await isCore(auth.user.sub))) return redirect("/");
   const referrals = await listReferralsForCore();
   return { referrals };
@@ -62,19 +62,12 @@ export default function PartnerReferralsList() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <PartnerCrmNav className="shrink-0" />
-        <SearchInput
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by partner, email, or referrer"
-          aria-label="Search referrals"
-          containerClassName="flex-1 min-w-[180px] max-w-[360px]"
-        />
-      </div>
+      <PageRowControls
+        controls={[{ kind: "search", key: "search", label: "Search referrals", value: search, onChange: setSearch }]}
+      />
 
       {filtered.length === 0 ? (
-        <EmptyState anyExist={referrals.length > 0} />
+        <ReferralsEmpty filtered={referrals.length > 0} />
       ) : (
         <div className="overflow-hidden rounded-os-card bg-os-card">
           <table className="w-full text-sm">
@@ -136,28 +129,13 @@ function ReferralRow({ row }: { row: ReferralListRow }) {
         <span
           className={cn(
             "inline-flex items-center gap-1 text-xs",
-            row.reachedOutAt ? "text-foreground" : "text-os-amber",
+            row.status === "Sent" ? "text-os-amber" : "text-foreground",
           )}
         >
-          {row.reachedOutAt ? (
-            <>
-              <Check className="h-3 w-3" /> Reached out
-            </>
-          ) : (
-            <>New</>
-          )}
+          {row.status !== "Sent" && <Check className="h-3 w-3" />}
+          {REFERRAL_STATUS_LABEL[row.status]}
         </span>
       </td>
     </tr>
-  );
-}
-
-function EmptyState({ anyExist }: { anyExist: boolean }) {
-  return (
-    <div className="rounded-os-card bg-os-card px-6 py-12 text-center text-sm text-muted-foreground">
-      {anyExist
-        ? "No referrals match your search."
-        : "No referrals yet. When members refer partners at /refer they'll show up here."}
-    </div>
   );
 }

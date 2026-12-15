@@ -9,6 +9,8 @@ import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { formatUsd } from "~/lib/money";
 import type { PartnerInvoiceStatus } from "~/generated/prisma/enums";
+import { TextArea } from "~/components/ui/TextArea";
+import { TextInput } from "~/components/ui/TextInput";
 
 const STATUS_OPTIONS: { value: PartnerInvoiceStatus; label: string }[] = [
   { value: "Draft", label: "Draft" },
@@ -103,19 +105,18 @@ export function InvoicesPanel({
             <div className="grid grid-cols-2 gap-3">
               <label className={os.fieldLabel}>
                 <span>Amount *</span>
-                <input
+                <TextInput
                   type="number"
                   name="amount"
                   min="0"
                   step="0.01"
                   required
                   placeholder="0.00"
-                  className="w-full"
                 />
               </label>
               <label className={os.fieldLabel}>
                 <span>Reference</span>
-                <input name="reference" type="text" placeholder="INV-001" className="w-full" />
+                <TextInput name="reference" type="text" placeholder="INV-001" />
               </label>
               <label className={os.fieldLabel}>
                 <span>Issued</span>
@@ -128,7 +129,7 @@ export function InvoicesPanel({
             </div>
             <label className={os.fieldLabel}>
               <span>Note</span>
-              <textarea name="note" rows={2} placeholder="Internal note…" className="w-full resize-none" />
+              <TextArea resize="none" name="note" rows={2} placeholder="Internal note…" />
             </label>
             <div className="flex gap-2">
               <Button type="submit" variant="primary" size="sm">

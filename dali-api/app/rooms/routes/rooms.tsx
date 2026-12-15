@@ -9,8 +9,9 @@ import { redirect, useLoaderData, useSearchParams } from "react-router";
 import { ChevronLeft, ChevronRight, Repeat } from "lucide-react";
 import type { Route } from "./+types/rooms";
 import { prisma } from "~/lib/db.server";
-import { requireAuth, isNonMember } from "~/lib/auth";
+import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
+import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { useOsChrome } from "~/components/os-chrome";
 import { DateField } from "~/components/ui/DateField";
@@ -20,7 +21,9 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { BookingDetailPopover, bookingWhen } from "~/rooms/components/BookingDetailPopover";
+import { NoRoomsState } from "~/rooms/components/NoRoomsState";
 import { BookingModal, type BookingDraft } from "~/rooms/components/BookingModal";
+import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { requestCancel, withoutCancelled, type CancelScope } from "~/rooms/lib/optimistic-cancel";
 import {
   atTime,
@@ -49,17 +52,19 @@ export const handle = {
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) throw redirectToLogin(request);
-  if (await isNonMember(auth, request)) throw redirect("/portal");
+  if (!(await isLabMemberSession(auth, request))) throw redirect("/portal");
+  if ((await readOnlyRoles(auth.user.sub, request)).hasAlumniView) throw redirect("/community");
 
-  const [rooms, core] = await Promise.all([
+  const [rooms, core, repeatTerms] = await Promise.all([
     prisma.room.findMany({
       where: { archivedAt: null },
       select: { id: true, name: true, description: true, capacity: true },
       orderBy: { name: "asc" },
     }),
     isCore(auth.user.sub),
+    repeatTermOptions(),
   ]);
-  return { rooms, userId: auth.user.sub, core };
+  return { rooms, userId: auth.user.sub, core, repeatTerms };
 }
 
 const HOUR_PX = 56;
@@ -81,7 +86,7 @@ const itemKey = (item: ScheduleItem) => `${item.kind}-${item.id}-${item.start}`;
 const organizerName = (item: ScheduleItem) => `${item.organizer.firstName} ${item.organizer.lastName}`;
 
 export default function RoomsPage() {
-  const { rooms, userId, core } = useLoaderData<typeof loader>();
+  const { rooms, userId, core, repeatTerms } = useLoaderData<typeof loader>();
   const chrome = useOsChrome();
   const toast = useToast();
   const dialog = useDialog();
@@ -221,15 +226,15 @@ export default function RoomsPage() {
   if (rooms.length === 0) {
     return (
       <div className="flex flex-col gap-4">
-        <h1 className={chrome.pageTitle}>Rooms</h1>
-        <p className={chrome.bodyText}>No rooms can be booked yet.</p>
+        <h1 className="sr-only">Rooms</h1>
+        <NoRoomsState />
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className={chrome.pageTitle}>Rooms</h1>
+      <h1 className="sr-only">Rooms</h1>
 
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
@@ -281,6 +286,7 @@ export default function RoomsPage() {
 
       <BookingModal
         rooms={rooms}
+        terms={repeatTerms}
         initial={draft}
         onClose={() => setDraft(null)}
         onSaved={(date) => {

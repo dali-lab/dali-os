@@ -6,18 +6,22 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("~/components/ui/floating", () => ({
+vi.mock("~/components/ui/floating", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/ui/floating")>()),
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
   Select: () => null,
   MultiSelect: () => null,
   Popover: () => null,
 }));
-vi.mock("~/components/os-chrome", () => ({ useOsChrome: () => ({ iconBtn: "" }), modalCardClass: () => "" }));
+vi.mock("~/components/os-chrome", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/components/os-chrome")>()),
+  useOsChrome: () => ({ iconBtn: "" }),
+}));
 vi.mock("~/components/Modal", () => ({
   Modal: ({ open, children }: { open: boolean; children: React.ReactNode }) => (open ? children : null),
-  ModalHeader: ({ subtitle }: { subtitle?: string }) => createElement("p", { "data-testid": "subtitle" }, subtitle),
   MODAL_TITLE_CLASS: "",
   ModalFooter: ({ children }: { children: React.ReactNode }) => children,
+  ModalHeader: ({ title }: { title: string }) => title,
 }));
 
 import { VersionResults } from "~/forms/components/VersionResults";
@@ -31,6 +35,7 @@ const response = (over: Record<string, unknown> = {}) => ({
   createdAt: "2026-05-20T10:00:00.000Z",
   edited: false,
   deleteBlocked: null,
+  editBlocked: null,
   deleteEffects: [],
   name: "Ada",
   email: "ada@example.edu",
@@ -53,6 +58,7 @@ async function open(over: Record<string, unknown> = {}) {
     page: 1,
     hasNext: false,
     columns: [],
+    hiddenColumns: [],
     slotOptions: [],
     filterQuestions: [],
     responses: [response(over)],
@@ -106,11 +112,26 @@ describe("VersionResults delete and edited marker", () => {
   it("marks an edited response in the table and the detail", async () => {
     await open({ edited: true });
     expect(container.querySelector("td")!.parentElement!.textContent).toContain("Edited");
-    expect(container.querySelector('[data-testid="subtitle"]')!.textContent).toContain("Edited");
+    expect(container.textContent!.match(/Edited/g)!.length).toBeGreaterThanOrEqual(2);
   });
 
   it("shows no marker on an untouched response", async () => {
     await open();
     expect(container.querySelector("tbody tr")!.textContent).not.toContain("Edited");
+  });
+
+  it("offers Edit response next to Delete, and opens the editor for that response", async () => {
+    const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await open();
+    const edit = [...container.querySelectorAll("button")].find((b) => b.textContent === "Edit response")!;
+    await act(async () => edit.click());
+    expect(fetchMock).toHaveBeenCalledWith("/api/forms/responses/s1/edit");
+    vi.unstubAllGlobals();
+  });
+
+  it("hides Edit response when the response fed an application", async () => {
+    await open({ editBlocked: "Linked to an application or survey." });
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit response")).toBe(false);
   });
 });

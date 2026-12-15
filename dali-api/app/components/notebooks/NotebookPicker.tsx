@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Plus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
@@ -9,6 +9,7 @@ import { Z } from "~/components/ui/z";
 import {
   fetchNotebookRows,
   notebookStats,
+  notebookWhoLabel,
   type NotebookListState,
   type NotebookRow,
   type PickedNotebook,
@@ -32,6 +33,9 @@ export function NotebookPicker({
   heading = "Add to a notebook",
   excludeId,
   preloaded,
+  variant = "dialog",
+  fileable = false,
+  showWho,
 }: {
   open: boolean;
   onClose: () => void;
@@ -47,6 +51,13 @@ export function NotebookPicker({
   excludeId?: string;
   /** The list for an empty search, already loaded by the caller; a typed search still fetches. */
   preloaded?: NotebookListState;
+  /** "panel" renders the picker as a plain pane for a host that grows
+   *  sideways (ModalSidePanel) instead of stacking a dialog. */
+  variant?: "dialog" | "panel";
+  /** Lists only notebooks the viewer could also share, each with who can open it. */
+  fileable?: boolean;
+  /** Shows who can open each notebook; on by default for a fileable list. */
+  showWho?: boolean;
 }) {
   const titleId = useId();
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -60,7 +71,7 @@ export function NotebookPicker({
     setFetched((f) => ({ ...f, status: "loading" }));
     const timer = setTimeout(async () => {
       try {
-        const rows = await fetchNotebookRows(query, { projectId, meetingId, space });
+        const rows = await fetchNotebookRows(query, { projectId, meetingId, space, fileable });
         if (!cancelled) setFetched({ rows, status: "ready" });
       } catch {
         if (!cancelled) setFetched((f) => ({ ...f, status: "error" }));
@@ -70,7 +81,12 @@ export function NotebookPicker({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [open, usePreloaded, query, projectId, meetingId, space?.workspaceType, space?.workspaceId]);
+  }, [open, usePreloaded, query, projectId, meetingId, space?.workspaceType, space?.workspaceId, fileable]);
+
+  // A pane has no Modal to take initialFocusRef, so it focuses its own search.
+  useEffect(() => {
+    if (variant === "panel") searchRef.current?.focus();
+  }, [variant]);
 
   const { rows, status } = usePreloaded ? preloaded : fetched;
   const offered = rows.filter((r) => r.id !== excludeId);
@@ -78,6 +94,59 @@ export function NotebookPicker({
   const recent = offered.filter((r) => !r.suggested);
 
   if (typeof document === "undefined") return null;
+
+  const listBody = (
+    <div className="min-h-[8rem] flex-1 overflow-y-auto rounded-md border border-border">
+      {newRow && (
+        <button
+          type="button"
+          onClick={newRow.onNew}
+          className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+        >
+          <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+          {newRow.label}
+        </button>
+      )}
+      {status === "loading" && rows.length === 0 && (
+        <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading notebooks</p>
+      )}
+      {status === "error" && (
+        <p className="px-3 py-6 text-center text-sm text-destructive">Couldn't load notebooks. Close this and try again.</p>
+      )}
+      {status === "ready" && offered.length === 0 && (
+        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+          {query.trim() ? "No notebooks match." : "You have no notebooks yet."}
+        </p>
+      )}
+      <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} showWho={showWho ?? fileable} />
+      <NotebookGroup label="Recent" rows={recent} onPick={onPick} showWho={showWho ?? fileable} />
+    </div>
+  );
+
+  const body = (
+    <>
+      <SearchInput
+        ref={searchRef}
+        size="sm"
+        containerClassName="mb-3"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search notebooks"
+        aria-label="Search notebooks"
+      />
+      {listBody}
+    </>
+  );
+
+  if (variant === "panel") {
+    // No header of its own: the hosting card's header carries the title, and
+    // closing the host is how the chooser is dismissed.
+    return (
+      <section aria-label={heading} className="flex h-full min-h-0 flex-col">
+        {body}
+      </section>
+    );
+  }
 
   return createPortal(
     <Modal
@@ -89,40 +158,7 @@ export function NotebookPicker({
       containerClassName={modalCardClass("max-w-md flex flex-col max-h-[80vh]")}
     >
       <ModalHeader titleId={titleId} title={heading} onClose={onClose} />
-      <SearchInput
-        ref={searchRef}
-        size="sm"
-        containerClassName="mb-3"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search notebooks"
-        aria-label="Search notebooks"
-      />
-      <div className="min-h-[8rem] flex-1 overflow-y-auto rounded-md border border-border">
-        {newRow && (
-          <button
-            type="button"
-            onClick={newRow.onNew}
-            className="flex w-full items-center gap-2 border-b border-border px-3 py-2 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
-          >
-            <Plus className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-            {newRow.label}
-          </button>
-        )}
-        {status === "loading" && rows.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading notebooks</p>
-        )}
-        {status === "error" && (
-          <p className="px-3 py-6 text-center text-sm text-destructive">Couldn't load notebooks. Close this and try again.</p>
-        )}
-        {status === "ready" && offered.length === 0 && (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            {query.trim() ? "No notebooks match." : "You have no notebooks yet."}
-          </p>
-        )}
-        <NotebookGroup label="Suggested" rows={suggested} onPick={onPick} />
-        <NotebookGroup label="Recent" rows={recent} onPick={onPick} />
-      </div>
+      {body}
       <div className="mt-4 flex items-center justify-end gap-3">
         <button type="button" onClick={onClose} className={buttonClasses("ghost", "sm")}>
           Cancel
@@ -133,14 +169,34 @@ export function NotebookPicker({
   );
 }
 
+/** The slim header a picker wears inside a side pane, where the pane's host
+ *  owns the dialog chrome. */
+export function PanelHeader({ title, onClose }: { title: string; onClose: () => void }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-2">
+      <h3 className="font-heading text-sm font-semibold text-foreground">{title}</h3>
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Close"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        <X className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
 function NotebookGroup({
   label,
   rows,
   onPick,
+  showWho,
 }: {
   label: string;
   rows: NotebookRow[];
   onPick: (notebook: PickedNotebook) => void;
+  showWho: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
@@ -159,6 +215,7 @@ function NotebookGroup({
                   workspaceType: row.workspaceType,
                   workspaceId: row.workspaceId,
                   parentPageId: row.parentPageId,
+                  ...(row.who ? { who: row.who } : {}),
                 })
               }
               className="flex w-full flex-col px-3 py-2 text-left text-sm text-foreground transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
@@ -167,6 +224,9 @@ function NotebookGroup({
               <span className="truncate text-xs text-muted-foreground">
                 {row.path} · {notebookStats(row)}
               </span>
+              {showWho && notebookWhoLabel(row.who) && (
+                <span className="truncate text-xs text-muted-foreground">{notebookWhoLabel(row.who)}</span>
+              )}
             </button>
           </li>
         ))}

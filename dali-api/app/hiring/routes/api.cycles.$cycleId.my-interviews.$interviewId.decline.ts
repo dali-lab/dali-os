@@ -1,10 +1,9 @@
 import type { Route } from "./+types/api.cycles.$cycleId.my-interviews.$interviewId.decline";
 import { prisma } from "~/lib/db.server";
-import { requireAuth } from "~/lib/auth";
+import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { reassignInterviewer, isNoReplacementError } from "~/hiring/lib/scheduling";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { logAuditEvent } from "~/lib/audit";
 
 export async function action({ request, params }: Route.ActionArgs) {
   const preflight = handlePreflight(request);
@@ -20,8 +19,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireApiSignedOrForbidden(auth.user.sub, params.cycleId!);
   if (gate) return withCors(request, gate);
 
-  const member = await prisma.dALIMember.findUnique({ where: { userId: auth.user.sub } });
-  if (!member) {
+  if (!(await hasLabMemberRecord(auth))) {
     return withCors(request, Response.json({ error: "Not a DALI member" }, { status: 403 }));
   }
 
@@ -49,17 +47,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   try {
-    const result = await reassignInterviewer(params.interviewId!, assignment.id);
-    await logAuditEvent({
-      action: "interview.decline",
-      userId: auth.user.sub,
-      targetId: params.interviewId,
-      metadata: {
-        cycleId: params.cycleId,
-        declinedAssignmentId: assignment.id,
-      },
-      request,
-    });
+    const result = await reassignInterviewer(params.interviewId!, assignment.id, { userId: auth.user.sub, request });
     return withCors(request, Response.json(result));
   } catch (err) {
     if (isNoReplacementError(err)) {

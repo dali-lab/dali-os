@@ -11,6 +11,7 @@ export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);
 
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
     const mql = window.matchMedia(query);
     // Sync immediately so we flip on the first paint after mount.
     setMatches(mql.matches);

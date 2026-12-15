@@ -2,11 +2,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/calendar/lib/google-reconcile.server", () => ({ reconcileBeforeSend: vi.fn(async () => false) }));
 vi.mock("~/calendar/lib/google-calendar.server", () => ({ isGoogleEventCancelled: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { isGoogleEventCancelled } from "~/calendar/lib/google-calendar.server";
+import { reconcileBeforeSend } from "~/calendar/lib/google-reconcile.server";
 import { meetingOccurrenceHref } from "~/calendar/lib/meeting-href";
 import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 
@@ -15,6 +17,7 @@ const mockPrisma = prisma as unknown as Record<
   Record<string, ReturnType<typeof vi.fn>>
 >;
 const mockNotify = notify as unknown as ReturnType<typeof vi.fn>;
+const mockReconcile = reconcileBeforeSend as unknown as ReturnType<typeof vi.fn>;
 const mockIsGoogleEventCancelled = isGoogleEventCancelled as unknown as ReturnType<typeof vi.fn>;
 
 const NOW = new Date("2026-07-15T15:00:00Z");
@@ -46,7 +49,11 @@ beforeEach(() => {
   mockPrisma.meetingRecording.findFirst.mockResolvedValue(null);
   mockPrisma.meetingReminderLog = {
     create: vi.fn().mockResolvedValue({}),
+    count: vi.fn().mockResolvedValue(1),
+    deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   } as never;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockReconcile.mockResolvedValue(false);
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
   mockIsGoogleEventCancelled.mockResolvedValue(false);
 });
@@ -58,7 +65,6 @@ describe("runMeetingRecordPrompts", () => {
       expect.objectContaining({
         where: expect.objectContaining({
           status: "Confirmed",
-          selectedAt: { not: null },
           recordPrompt: true,
         }),
       }),
@@ -82,6 +88,7 @@ describe("runMeetingRecordPrompts", () => {
           vars: { itemTitle: "Standup" },
           scheduledMeetingId: "m1",
           occurrenceStart: IN_30_SEC,
+          dedupKey: `meeting.RecordPrompt:m1:${IN_30_SEC.toISOString()}`,
         }),
       }),
     );
@@ -249,6 +256,49 @@ describe("runMeetingRecordPrompts", () => {
       expect(mockNotify).toHaveBeenCalledTimes(1);
     });
 
+    it("reads Google before prompting when the prompt is unclaimed, and drops it if the occurrence moved away", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([googleBacked()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(0);
+      mockReconcile.mockResolvedValue(true);
+      mockPrisma.scheduledMeeting.findUnique = vi.fn().mockResolvedValue({
+        status: "Confirmed",
+        selectedAt: IN_30_SEC,
+        durationMinutes: 30,
+        recurrenceRule: null,
+        exceptions: [{ originalStart: IN_30_SEC, overrideStart: new Date(IN_30_SEC.getTime() + 86_400_000), overrideDurationMin: null, cancelled: false }],
+      });
+
+      const result = await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
+
+      expect(mockReconcile).toHaveBeenCalledWith("m1", true);
+      expect(result.items).toBe(0);
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
+    it("drops the prompt when the refreshed meeting is cancelled", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([googleBacked()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(0);
+      mockReconcile.mockResolvedValue(true);
+      mockPrisma.scheduledMeeting.findUnique = vi.fn().mockResolvedValue({ status: "Cancelled" });
+      expect((await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } })).items).toBe(0);
+    });
+
+    it("prompts on database state when Google could not be read", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([googleBacked()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(0);
+      mockReconcile.mockResolvedValue(false);
+      expect((await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } })).items).toBe(1);
+    });
+
+    it("does not read Google when the prompt was already claimed or the meeting is not Google-backed", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([googleBacked()]);
+      mockPrisma.meetingReminderLog.count.mockResolvedValue(1);
+      await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting()]);
+      await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
+      expect(mockReconcile).not.toHaveBeenCalled();
+    });
+
     it("still prompts when Google can't be reached", async () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       mockPrisma.scheduledMeeting.findMany.mockResolvedValue([googleBacked()]);
@@ -274,5 +324,31 @@ describe("runMeetingRecordPrompts", () => {
     mockPrisma.meetingRecording.findFirst.mockResolvedValue({ id: "rec1" });
     await runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
     expect(mockIsGoogleEventCancelled).not.toHaveBeenCalled();
+  });
+
+  describe("failures", () => {
+    const run = () => runMeetingRecordPrompts({ now: NOW, lastSuccessAt: null, settings: { leadMinutes: 1 } });
+
+    it("releases the claim and counts a failed send so the next run retries it", async () => {
+      mockNotify.mockRejectedValue(new Error("outbox down"));
+      const result = await run();
+      expect(result).toMatchObject({ items: 0, failed: 1 });
+      expect(result.errors).toEqual([`record prompt m1/${IN_30_SEC.toISOString()}/org: outbox down`]);
+      expect(mockPrisma.meetingReminderLog.deleteMany).toHaveBeenCalledExactlyOnceWith({
+        where: { scheduledMeetingId: "m1", occurrenceStart: IN_30_SEC, userId: "org", kind: "RecordPrompt" },
+      });
+    });
+
+    it("keeps going after a failed prompt", async () => {
+      mockPrisma.scheduledMeeting.findMany.mockResolvedValue([meeting(), meeting({ id: "m2" })]);
+      mockNotify.mockRejectedValueOnce(new Error("outbox down"));
+      expect(await run()).toMatchObject({ items: 1, failed: 1 });
+    });
+
+    it("does not count a prompt that reached no channel", async () => {
+      mockNotify.mockResolvedValue({ inApp: 0, emailed: 0, slackDmed: 0 });
+      expect(await run()).toMatchObject({ items: 0, failed: 0 });
+      expect(mockPrisma.meetingReminderLog.deleteMany).not.toHaveBeenCalled();
+    });
   });
 });

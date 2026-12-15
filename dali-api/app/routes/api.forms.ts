@@ -28,7 +28,7 @@ export async function action({ request }: Route.ActionArgs) {
       return forbidden(request);
   }
 
-  const result = await runFormsAction(formData, auth.user.sub);
+  const result = await runFormsAction(formData, auth.user.sub, request);
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
   return Response.json(result);

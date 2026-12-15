@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
+import { IconButton } from "~/components/ui/IconButton";
 import { useDesktopVersion } from "~/lib/desktop";
 import { Button } from "~/components/ui/Button";
 import { movePosition, samePosition, type DeckPosition } from "~/components/slides/deck/builds";
@@ -24,12 +25,13 @@ export interface PresentStageProps {
   onExit?: () => void;
   navigable?: boolean;
   hasCustomCode?: boolean;
+  touchControls?: boolean;
   children?: React.ReactNode;
 }
 
 const ASPECT = 16 / 9;
 
-export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, isAuto, onPositionChange, renderSlide, transitions, onExit, navigable = true, hasCustomCode = false, children }: PresentStageProps) {
+export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, isAuto, onPositionChange, renderSlide, transitions, onExit, navigable = true, hasCustomCode = false, touchControls = false, children }: PresentStageProps) {
   const root = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const desktop = useDesktopVersion() != null;
@@ -109,6 +111,13 @@ export function PresentStage({ slideIds, index, onIndexChange, step, stepsOf, is
           )
         )}
       </div>
+      {touchControls && (
+        <div data-testid="present-touch-controls" className="absolute left-3 top-3 z-10 hidden items-center gap-1 rounded-os-item bg-os-card p-1 shadow-lg touch:flex">
+          {navigable && <IconButton label="Previous slide" icon={ChevronLeft} onClick={() => go("prev")} className="min-h-10 min-w-10" />}
+          {navigable && <IconButton label="Next slide" icon={ChevronRight} onClick={() => go("next")} className="min-h-10 min-w-10" />}
+          {onExit && <IconButton label="End presentation" icon={X} onClick={() => go("exit")} className="min-h-10 min-w-10" />}
+        </div>
+      )}
       {children}
     </div>
   );

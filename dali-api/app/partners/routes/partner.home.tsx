@@ -1,183 +1,35 @@
 import { Link, useLoaderData } from "react-router";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Home } from "lucide-react";
 import type { Route } from "./+types/partner.home";
-import { prisma } from "~/lib/db.server";
 import { requirePartnerAccount } from "~/partners/lib/partner-auth.server";
-import { partnerProjectsWhereForOrgs } from "~/partners/lib/partner-access";
-import { resolvePhotoUrl } from "~/lib/photo";
-import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
+import { loadPartnerHome } from "~/partners/lib/partner-home.server";
 import { buttonClasses } from "~/components/ui/Button";
 import {
-  PARTNER_STAGE_LABELS,
-  PARTNER_STAGE_PILL,
-  PARTNER_TRACK_NODES,
-  partnerTrackIndex,
-  type PartnerStage,
-} from "../lib/partner-application";
+  ApplicationRows,
+  ProjectCards,
+  SectionHeading,
+  WaitingOnYou,
+} from "~/partners/components/PartnerHomeSections";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Partner Portal · DALI OS" },
 ];
 
-// The DALI Lab's public partners page — linked from the portal home so a
+export const handle = {
+  breadcrumbTrail: () => [{ label: "Home", icon: <Home className="h-3.5 w-3.5" /> }],
+};
+
+// The DALI Lab's public partners page, linked from the portal home so a
 // partner can read the full pitch/case studies without leaving to search.
 const DALI_PARTNERS_URL = "https://dali.dartmouth.edu/partners";
 
 export async function loader({ request }: Route.LoaderArgs) {
   const ctx = await requirePartnerAccount(request);
-  const orgIds = ctx.memberships.map((m) => m.orgId);
-
-  const [applications, projects] = await Promise.all([
-    prisma.partnerApplication.findMany({
-      where: { applicantContactId: ctx.contact.id },
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        title: true,
-        stage: true,
-        createdAt: true,
-        resultingProjectId: true,
-      },
-    }),
-    // Skip the project query entirely when there are no org memberships yet
-    // (fresh applicant). partnerProjectsWhereForOrgs([]) would return zero rows
-    // anyway, but skipping avoids a vacuous DB round-trip.
-    orgIds.length > 0
-      ? prisma.project.findMany({
-          where: partnerProjectsWhereForOrgs(orgIds),
-          orderBy: { name: "asc" },
-          select: { id: true, name: true, description: true, imageUrl: true },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  return {
-    firstName: ctx.auth.user.firstName,
-    applications,
-    projects: await Promise.all(
-      projects.map(async (p) => ({
-        id: p.id,
-        name: p.name,
-        description: p.description,
-        imageUrl: await resolvePhotoUrl(p.imageUrl),
-      })),
-    ),
-  };
-}
-
-// Partner-safe journey: the four pipeline stages collapse to the four public
-// milestones in PARTNER_TRACK_NODES, so the track only ever moves forward.
-const DECISION_NODE = PARTNER_TRACK_NODES.indexOf("Decision");
-
-function stageHint(stage: PartnerStage, resultingProjectId: string | null): string {
-  if (resultingProjectId) return "Your project is live. See it under Projects.";
-  switch (stage) {
-    case "New":
-      return "We've received your pitch and will be in touch to schedule a meeting.";
-    case "Interview":
-      return "A meeting with the DALI team is being arranged.";
-    case "Deciding":
-      return "We've met and are making our decision. We'll be in touch soon.";
-    case "Accepted":
-      return "Accepted! We'll draft a statement of work together.";
-    case "Rejected":
-      return "Not selected this cycle. Thank you for pitching.";
-    default:
-      return "";
-  }
-}
-
-function ProgressTrack({
-  stage,
-  resultingProjectId,
-}: {
-  stage: PartnerStage;
-  resultingProjectId: string | null;
-}) {
-  const current = partnerTrackIndex({ stage, resultingProjectId });
-  const declined = stage === "Rejected";
-  return (
-    <ol className="flex" aria-label="Application progress">
-      {PARTNER_TRACK_NODES.map((label, i) => {
-        const done = i < current;
-        const isCurrent = i === current;
-        const declinedNode = declined && i === DECISION_NODE;
-        const last = i === PARTNER_TRACK_NODES.length - 1;
-        return (
-          <li
-            key={label}
-            className="relative flex flex-1 flex-col items-center text-center"
-          >
-            {!last && (
-              <span
-                className={`absolute left-1/2 top-[7px] h-0.5 w-full ${
-                  done ? "bg-os-accent" : "bg-border"
-                }`}
-              />
-            )}
-            <span
-              className={`relative z-10 h-3.5 w-3.5 rounded-full border-2 ${
-                declinedNode
-                  ? "border-destructive bg-destructive"
-                  : done || isCurrent
-                    ? "border-os-accent bg-os-accent"
-                    : "border-border bg-card"
-              } ${isCurrent && !declinedNode ? "ring-2 ring-os-accent/30" : ""}`}
-            />
-            <span
-              className={`mt-2 text-[11px] leading-tight ${
-                done || isCurrent ? "text-foreground" : "text-muted-foreground"
-              }`}
-            >
-              {label}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-type AppRow = {
-  id: string;
-  title: string;
-  stage: PartnerStage;
-  createdAt: string | Date;
-  resultingProjectId: string | null;
-};
-
-function ApplicationCard({ app }: { app: AppRow }) {
-  return (
-    <Link
-      to={`/partner/applications/${app.id}`}
-      className="block rounded-os-card bg-os-card p-4 transition-colors hover:bg-os-card-hover"
-    >
-      <div className="flex items-start justify-between gap-3 mb-4">
-        <div className="min-w-0">
-          <span className="text-sm font-medium text-foreground block truncate">
-            {app.title}
-          </span>
-          <span className="text-xs text-muted-foreground">
-            Submitted{" "}
-            {new Date(app.createdAt).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </span>
-        </div>
-        <span
-          className={`text-xs rounded-full px-2 py-0.5 flex-shrink-0 ${PARTNER_STAGE_PILL[app.stage]}`}
-        >
-          {PARTNER_STAGE_LABELS[app.stage]}
-        </span>
-      </div>
-      <ProgressTrack stage={app.stage} resultingProjectId={app.resultingProjectId} />
-      <p className="mt-4 text-xs text-muted-foreground">
-        {stageHint(app.stage, app.resultingProjectId)}
-      </p>
-    </Link>
-  );
+  const home = await loadPartnerHome({
+    contactId: ctx.contact.id,
+    orgIds: ctx.memberships.map((m) => m.orgId),
+  });
+  return { firstName: ctx.auth.user.firstName, ...home };
 }
 
 const STEPS = [
@@ -237,28 +89,23 @@ function LearnMoreLink({ muted }: { muted?: boolean }) {
 }
 
 export default function PartnerHome() {
-  const { firstName, applications, projects } = useLoaderData<typeof loader>();
+  const { firstName, applications, projects, waiting } = useLoaderData<typeof loader>();
   const hasProjects = projects.length > 0;
   const hasApplications = applications.length > 0;
   const isFresh = !hasProjects && !hasApplications;
 
   return (
-    <div className="flex flex-col gap-8 max-w-5xl">
-      <div>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
-          Welcome{firstName ? `, ${firstName}` : ""}
-        </h1>
-        <p className="text-os-grey mt-1">
-          Your projects and applications with the DALI Lab.
-        </p>
-      </div>
+    <div className="flex max-w-5xl flex-col gap-8">
+      <h1 className="font-heading text-4xl font-medium text-foreground">
+        Welcome{firstName ? `, ${firstName}` : ""}
+      </h1>
 
       {isFresh && (
-        <section className="rounded-os-card bg-os-card p-8 sm:p-10 flex flex-col items-center text-center">
+        <section className="flex flex-col items-center rounded-os-card bg-os-card p-8 text-center sm:p-10">
           <h2 className="font-heading text-2xl font-bold text-foreground">
             Have an idea?
           </h2>
-          <p className="text-os-grey mt-2 max-w-md">
+          <p className="mt-2 max-w-md text-os-grey">
             Partner with the DALI Lab to design and build software with a student
             team. Pitch a project and we'll take it from there.
           </p>
@@ -271,72 +118,32 @@ export default function PartnerHome() {
         </section>
       )}
 
-      {hasProjects && (
-        <section>
-          <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">
-            Your projects
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {projects.map((p) => (
-              <Link
-                key={p.id}
-                to={`/partner/projects/${p.id}`}
-                className="group rounded-os-card bg-os-card overflow-hidden transition-colors hover:bg-os-card-hover"
-              >
-                <ProjectCoverImage
-                  name={p.name}
-                  imageUrl={p.imageUrl}
-                  className="w-full h-32 object-cover"
-                  placeholderClassName="w-full h-32"
-                />
-                <div className="p-4">
-                  <span className="font-heading font-semibold text-foreground group-hover:text-os-accent transition-colors">
-                    {p.name}
-                  </span>
-                  {p.description && (
-                    <p className="text-sm text-os-grey mt-1 line-clamp-2">
-                      {p.description}
-                    </p>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      <WaitingOnYou items={waiting} />
+      <ProjectCards projects={projects} />
 
       {hasApplications && (
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-heading text-[19px] font-semibold text-foreground">
-              Applications
-            </h2>
-            <Link
-              to="/partner/apply"
-              className="text-sm font-medium text-os-accent hover:underline"
-            >
-              + Pitch a project
-            </Link>
-          </div>
-          <div className="grid gap-4">
-            {applications.map((a) => (
-              <ApplicationCard key={a.id} app={a} />
-            ))}
-          </div>
+          <SectionHeading
+            aside={
+              <Link to="/partner/apply" className="text-sm font-medium text-os-accent hover:underline">
+                + Pitch a project
+              </Link>
+            }
+          >
+            Applications
+          </SectionHeading>
+          <ApplicationRows applications={applications} />
           {!hasProjects && (
-            <p className="text-xs text-os-muted mt-3">
-              Once an application is accepted and a team is staffed, your project
+            <p className="mt-3 text-xs text-os-muted">
+              Once an application is accepted and a team is staffed, the project
               will appear here.
             </p>
           )}
         </section>
       )}
 
-      {/* Orientation for anyone without a live project (fresh or applicant). */}
       {!hasProjects && <HowItWorks />}
 
-      {/* The fresh hero already carries the learn-more link; other states get
-          it as a subtle footer. */}
       {!isFresh && (
         <div className="pt-2">
           <LearnMoreLink muted />

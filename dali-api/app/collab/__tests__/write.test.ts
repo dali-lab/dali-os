@@ -21,7 +21,7 @@ vi.mock("../agent-presence.server", () => ({
   changedTextRange,
 }));
 
-const { replaceCollabDocContent, clearFormDraftRoom, transactCollabDoc } = await import("../write");
+const { replaceCollabDocContent, clearFormDraftRoom, replaceFormDraftRoom, transactCollabDoc } = await import("../write");
 const Y = await import("yjs");
 
 function fakeServer() {
@@ -194,5 +194,30 @@ describe("transactCollabDoc", () => {
     expect(await transactCollabDoc("doc:p1:body", "u", (doc) => doc.getMap("m").get("k"))).toBe("saved");
     expect(loadDocument).not.toHaveBeenCalled();
     expect(maybeSnapshot).not.toHaveBeenCalled();
+  });
+});
+
+describe("replaceFormDraftRoom", () => {
+  it("swaps the room's saved questions for the given ones", async () => {
+    getCollabServer.mockReturnValue(null);
+    const saved = new Y.Doc();
+    const old = new Y.Map<unknown>();
+    old.set("key", "stale");
+    saved.getArray("items").push([old]);
+    findUnique.mockResolvedValue({ state: Y.encodeStateAsUpdate(saved) });
+    let stored: unknown;
+    storeDocument.mockImplementation(async (_name: string, doc: InstanceType<typeof Y.Doc>) => {
+      stored = doc.getArray("items").toJSON();
+      return null;
+    });
+    const questions = [
+      { key: "a", type: "text", required: false, data: { label: "A" } },
+      { key: "b", type: "reference", required: true, data: { label: "B", referenceExcludedProjectIds: ["p"] } },
+    ];
+
+    await replaceFormDraftRoom("f1", questions, "u1");
+
+    expect(storeDocument).toHaveBeenCalledWith("form:f1:draft", expect.any(Y.Doc));
+    expect(stored).toEqual(questions);
   });
 });

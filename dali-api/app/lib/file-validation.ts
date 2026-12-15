@@ -31,17 +31,10 @@ export function isFormUploadKeyFor(key: string, questionKey: string): boolean {
   return name !== "" && !name.includes("/");
 }
 
-const RELEASE_NOTE_PREFIX = "release-notes/";
 
 // Gallery originals are kept untouched for printing; camera files run large.
 const GALLERY_ORIGINAL_PREFIX = "gallery-originals/";
 
-// Key prefixes (under uploads/) that land in the ProjectFile store: the project
-// Files tab and task attachments, a non-project file's new version, and the
-// Drive hub (Lab and My Drive share one prefix). Keyed by prefix rather than by
-// caller permission on purpose — any signed-in member can already create a My
-// Drive file, so a permission check at presign time would narrow nothing;
-// access is decided where the file is registered.
 const FILE_STORE_PREFIXES = ["project-files/", "lab-files/", "drive-files/"];
 
 export type UploadCap = { maxBytes: number; label: string; expiresIn: number };
@@ -111,12 +104,17 @@ export function uploadCapForKey(key: string): UploadCap {
   if (unscoped.startsWith(CUSTOM_EMOJI_PREFIX)) return CUSTOM_EMOJI_UPLOAD_CAP;
   if (
     unscoped.startsWith(FORM_UPLOAD_PREFIX) ||
-    unscoped.startsWith(RELEASE_NOTE_PREFIX) ||
     unscoped.startsWith(GALLERY_ORIGINAL_PREFIX)
   ) {
     return FORM_UPLOAD_CAP;
   }
   return DEFAULT_UPLOAD_CAP;
+}
+
+/** Anyone who can edit a Drive may upload to it, but only lab members get the large file-store cap. */
+export async function uploadCapForUploader(key: string, isLabMember: () => Promise<boolean>): Promise<UploadCap> {
+  const cap = uploadCapForKey(key);
+  return cap === FILE_STORE_UPLOAD_CAP && !(await isLabMember()) ? DEFAULT_UPLOAD_CAP : cap;
 }
 
 // Defense-in-depth: known-dangerous types/extensions rejected regardless of

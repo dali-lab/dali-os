@@ -10,7 +10,7 @@ vi.mock("~/partners/lib/partner-email.server");
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, getActiveCoreCycleTermIds } from "~/lib/roles";
+import { isCore, getCoreAccessTermIds } from "~/lib/roles";
 import { getPartnerContactEmailThreads } from "~/partners/lib/partner-email.server";
 import { loader } from "~/partners/routes/api.partner-applications.$id";
 
@@ -60,7 +60,7 @@ beforeEach(() => {
     user: { sub: "core-1", type: "member", email: "c@dali" },
   });
   (isCore as any).mockResolvedValue(true);
-  (getActiveCoreCycleTermIds as any).mockResolvedValue([]);
+  (getCoreAccessTermIds as any).mockResolvedValue([]);
   (getPartnerContactEmailThreads as any).mockResolvedValue([]);
   db.partnerApplication.findUnique.mockResolvedValue(baseApplication);
   db.partnerActivity.findMany.mockResolvedValue([]);
@@ -97,7 +97,7 @@ describe("GET /api/partner-applications/:id — payload", () => {
   });
 
   it("returns the active cycle's Core members, name-sorted, for the manual log form", async () => {
-    (getActiveCoreCycleTermIds as any).mockResolvedValue(["term-1"]);
+    (getCoreAccessTermIds as any).mockResolvedValue(["term-1"]);
     db.coreAssignment.findMany.mockResolvedValue([
       { userId: "u-2", user: { firstName: "Zoe", lastName: "Zhang", daliEmail: "zoe@dali" } },
       { userId: "u-1", user: { firstName: "Ada", lastName: "Lovelace", daliEmail: "ada@dali" } },

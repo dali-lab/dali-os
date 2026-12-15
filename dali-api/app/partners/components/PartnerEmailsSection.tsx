@@ -1,0 +1,84 @@
+import { useState } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
+
+export type PartnerEmailItem = {
+  id: string;
+  subject: string;
+  body: string;
+  sentAt: string;
+  fromName: string | null;
+};
+
+const dateLabel = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+
+function replyHref(email: string, subject: string) {
+  return `mailto:${email}?subject=${encodeURIComponent(`Re: ${subject}`)}`;
+}
+
+function EmailRow({
+  item,
+  replyTo,
+  open,
+  onToggle,
+}: {
+  item: PartnerEmailItem;
+  replyTo: string | null;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const byline = [item.fromName, dateLabel(item.sentAt)].filter(Boolean).join(" · ");
+  return (
+    <li className="py-3">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-2 text-left"
+      >
+        {open ? (
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-os-grey" />
+        )}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.subject}</span>
+        {!open && <span className="shrink-0 text-xs text-os-grey">{dateLabel(item.sentAt)}</span>}
+      </button>
+      {open && (
+        <div className="mt-2 pl-[22px]">
+          <div className="text-xs text-os-grey">{byline}</div>
+          <p className="mt-2 whitespace-pre-wrap text-sm text-foreground">{item.body}</p>
+          {replyTo && (
+            <a
+              href={replyHref(replyTo, item.subject)}
+              className="mt-3 inline-block text-sm font-medium text-os-accent hover:underline"
+            >
+              Reply by email
+            </a>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function PartnerEmailsSection({ emails, replyTo }: { emails: PartnerEmailItem[]; replyTo: string | null }) {
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(emails[0] ? [emails[0].id] : []));
+  if (emails.length === 0) return null;
+  const toggle = (id: string) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  return (
+    <section className="rounded-os-card bg-os-card p-5">
+      <h2 className="mb-1 font-heading text-[19px] font-semibold text-foreground">From the DALI team</h2>
+      <ul className="divide-y divide-os-container">
+        {emails.map((e) => (
+          <EmailRow key={e.id} item={e} replyTo={replyTo} open={openIds.has(e.id)} onToggle={() => toggle(e.id)} />
+        ))}
+      </ul>
+    </section>
+  );
+}

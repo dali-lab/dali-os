@@ -3,10 +3,12 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/log.server", () => ({ logError: vi.fn() }));
 vi.mock("~/lib/announcements.server", () => ({ sendAnnouncement: vi.fn() }));
+vi.mock("~/lib/announcement-records.server", () => ({ recordAnnouncementSent: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { logError } from "~/lib/log.server";
 import { sendAnnouncement } from "~/lib/announcements.server";
+import { recordAnnouncementSent } from "~/lib/announcement-records.server";
 import { runScheduledAnnouncements } from "~/jobs/scheduled-announcements.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -67,10 +69,12 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1", sentAt: null, canceledAt: null },
       data: { sentAt: NOW },
     });
-    expect(mockPrisma.scheduledAnnouncement.update).toHaveBeenCalledWith({
-      where: { id: "sa1" },
-      data: { sentCount: 12, lastError: null },
-    });
+    expect(recordAnnouncementSent).toHaveBeenCalledExactlyOnceWith(
+      "sa1",
+      12,
+      expect.objectContaining({ createdByUserId: "core-1", title: "Lab meeting moved" }),
+      null,
+    );
     expect(result.items).toBe(1);
   });
 
@@ -116,7 +120,12 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1" },
       data: { lastError: "Attach a published form (publish it first)." },
     });
-    expect(result.items).toBe(0);
+    expect(recordAnnouncementSent).not.toHaveBeenCalled();
+    expect(result).toMatchObject({
+      items: 0,
+      failed: 1,
+      errors: ["announcement sa1: Attach a published form (publish it first)."],
+    });
   });
 
   it("records a thrown error on the claimed row", async () => {
@@ -126,7 +135,14 @@ describe("runScheduledAnnouncements", () => {
       where: { id: "sa1" },
       data: { lastError: "db down" },
     });
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 1, errors: ["announcement sa1: db down"] });
+  });
+
+  it("counts fired and failed rows separately", async () => {
+    mockPrisma.scheduledAnnouncement.findMany.mockResolvedValue([row(), row({ id: "sa2" })]);
+    mockSend.mockResolvedValueOnce({ ok: true, count: 3 }).mockRejectedValueOnce(new Error("boom"));
+    const result = await runScheduledAnnouncements({ now: NOW, lastSuccessAt: null, settings: {} });
+    expect(result).toMatchObject({ items: 1, failed: 1, errors: ["announcement sa2: boom"] });
   });
 
   it("logs when recording the error itself fails, and keeps going", async () => {
@@ -135,6 +151,6 @@ describe("runScheduledAnnouncements", () => {
     mockPrisma.scheduledAnnouncement.update.mockRejectedValue(writeFailure);
     const result = await runScheduledAnnouncements({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(logError).toHaveBeenCalledWith("jobs.scheduled-announcement.record-error", writeFailure, { id: "sa1" });
-    expect(result.items).toBe(0);
+    expect(result).toMatchObject({ items: 0, failed: 1 });
   });
 });

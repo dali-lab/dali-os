@@ -5,34 +5,48 @@ vi.mock("~/lib/db.server", () => {
   return {
     prisma: {
       educationOffering: model("findUnique", "findMany", "create", "update", "delete", "count"),
-      educationSession: model("findUnique", "findFirst", "findMany", "create", "createMany", "update", "delete", "deleteMany"),
+      educationSession: model("findUnique", "findFirst", "findMany", "create", "createManyAndReturn", "update", "delete", "deleteMany"),
       educationApplication: model("findMany", "groupBy"),
+      educationInviteCancellation: model("createMany"),
       educationAssignment: model("findMany"),
       educationSubmission: model("findMany"),
-      instructorAssignment: model("deleteMany"),
+      instructorAssignment: model("deleteMany", "createMany", "findMany", "findFirst", "create"),
+      user: model("upsert"),
       $transaction: vi.fn(),
     },
   };
 });
-vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
+vi.mock("~/lib/events/emit.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/events/emit.server")>()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitMany: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), currentTerm: vi.fn() }));
 vi.mock("~/lib/promotion-notify.server", () => ({ notifyAdminsOfPromotion: vi.fn() }));
 vi.mock("~/lib/photo", () => ({
   resolvePhotoUrl: vi.fn(async (raw: string | null) => (raw ? `resolved:${raw}` : null)),
 }));
 vi.mock("~/lib/dartmouth-people", () => ({ peopleByNetId: vi.fn() }));
+vi.mock("~/lib/reference-cache.server", () => ({
+  cachedTerms: vi.fn(async () => [
+    { id: "t26w", code: "26W", startDate: new Date("2026-01-05"), endDate: new Date("2026-03-15") },
+    { id: "t25f", code: "25F", startDate: new Date("2025-09-15"), endDate: new Date("2025-11-25") },
+  ]),
+}));
 vi.mock("~/education/lib/access.server", () => ({
   isOfferingManager: vi.fn(),
   manageableOfferingIds: vi.fn(),
 }));
 vi.mock("~/education/lib/notifications.server", () => ({ notifyExternalInstructorInvite: vi.fn() }));
 vi.mock("~/education/lib/application-form.server", () => ({ createOfferingApplicationForm: vi.fn() }));
+vi.mock("~/education/lib/journey-link.server", () => ({ checkSessionJourneyModules: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import { emit, emitMany } from "~/lib/events/emit.server";
 import { isCore } from "~/lib/roles";
 import { isOfferingManager, manageableOfferingIds } from "~/education/lib/access.server";
 import { createOfferingApplicationForm } from "~/education/lib/application-form.server";
+import { checkSessionJourneyModules } from "~/education/lib/journey-link.server";
 import {
   runOfferingAction,
   registrationOpen,
@@ -65,7 +79,14 @@ beforeEach(() => {
   vi.mocked(isOfferingManager).mockResolvedValue(true);
   sessionDb.findMany.mockResolvedValue([]);
   offeringDb.update.mockResolvedValue({});
+  vi.mocked(emit).mockResolvedValue(undefined);
+  vi.mocked(emitMany).mockResolvedValue(undefined);
+  sessionDb.createManyAndReturn.mockImplementation(async ({ data }: { data: unknown[] }) =>
+    data.map((_, i) => ({ id: `s${i + 1}` })),
+  );
 });
+
+const actor = (userId: string) => ({ kind: "member", userId });
 
 describe("registrationOpen", () => {
   const o = {
@@ -141,11 +162,13 @@ describe("runOfferingAction: create-offering", () => {
       data: { descriptionDocId: "eduoffering:off-9:description" },
     });
     expect(createOfferingApplicationForm).toHaveBeenCalledWith("off-9", "U-Ada");
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.create",
-      userId: "U-Ada",
-      targetId: "off-9",
-      metadata: { title: "Design Basics", type: "Miniseries" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.created",
+      entityId: "off-9",
+      actor: actor("U-Ada"),
+      data: { type: "Miniseries", clonedFromId: null },
+      request: undefined,
+      auditMetadata: { title: "Design Basics" },
     });
   });
 
@@ -254,10 +277,12 @@ describe("runOfferingAction: update-offering", () => {
       calendarEmail: "cal@example.edu",
       completionMinSessions: 3,
     });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.update",
-      userId: "U-Ada",
-      targetId: "o1",
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.updated",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { fields: expect.arrayContaining(["title", "capacity", "completionMinSessions"]) },
+      request: undefined,
     });
   });
 
@@ -267,6 +292,95 @@ describe("runOfferingAction: update-offering", () => {
     const data = offeringDb.update.mock.calls[0][0].data;
     expect(data).not.toHaveProperty("completionMinSessions");
     expect(data).not.toHaveProperty("completionThreshold");
+  });
+});
+
+describe("runOfferingAction: cover and photos", () => {
+  const update = {
+    intent: "update-offering",
+    offeringId: "o1",
+    title: "T",
+    capacity: "20",
+    registrationOpensAt: "2026-09-01T09:00",
+    registrationClosesAt: "2026-09-10T09:00",
+  };
+  beforeEach(() => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", type: "Workshop", status: "Draft", title: "Old", sessions: [] });
+  });
+
+  it.each([
+    ["pattern:dots", "pattern:dots"],
+    ["uploads/offering-covers/abc.png", "uploads/offering-covers/abc.png"],
+    ["", null],
+  ])("saves a cover of %j", async (coverUrl, saved) => {
+    expect(await runOfferingAction(fd({ ...update, coverUrl }), "U")).toEqual({ ok: true, id: "o1" });
+    expect(offeringDb.update.mock.calls[0][0].data.coverUrl).toBe(saved);
+  });
+
+  it("rejects a cover outside the offering covers folder", async () => {
+    expect(
+      await runOfferingAction(fd({ ...update, coverUrl: "uploads/project-images/p1/x.png" }), "U"),
+    ).toEqual({ error: "Invalid cover", status: 400 });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it("leaves the cover and emoji alone when the form doesn't send them", async () => {
+    await runOfferingAction(fd(update), "U");
+    const data = offeringDb.update.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty("coverUrl");
+    expect(data).not.toHaveProperty("iconEmoji");
+  });
+
+  it("rejects a cover on create too", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    const created = await runOfferingAction(
+      fd({
+        intent: "create-offering",
+        type: "Workshop",
+        title: "T",
+        capacity: "10",
+        registrationOpensAt: "2026-09-01T09:00",
+        registrationClosesAt: "2026-09-10T09:00",
+        coverUrl: "https://example.com/x.png",
+      }),
+      "U",
+    );
+    expect(created).toEqual({ error: "Invalid cover", status: 400 });
+    expect(offeringDb.create).not.toHaveBeenCalled();
+  });
+
+  it("saves the photo list in order for a manager", async () => {
+    const keys = ["uploads/offering-photos/a.png", "uploads/offering-photos/b.png"];
+    expect(await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: keys }), "U")).toEqual({
+      ok: true,
+      id: "o1",
+    });
+    expect(offeringDb.update.mock.calls[0][0]).toEqual({ where: { id: "o1" }, data: { photoKeys: keys } });
+  });
+
+  it("clears the photos when none are sent", async () => {
+    await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1" }), "U");
+    expect(offeringDb.update.mock.calls[0][0].data).toEqual({ photoKeys: [] });
+  });
+
+  it("rejects photos outside the offering photos folder, and more than 20", async () => {
+    expect(
+      await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: ["uploads/other/x.png"] }), "U"),
+    ).toEqual({ error: "Invalid photo", status: 400 });
+    const many = Array.from({ length: 21 }, (_, i) => `uploads/offering-photos/${i}.png`);
+    expect(await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: many }), "U")).toEqual({
+      error: "Up to 20 photos",
+      status: 400,
+    });
+    expect(offeringDb.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses photos from someone who doesn't manage the offering", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    expect(
+      await runOfferingAction(fd({ intent: "set-photos", offeringId: "o1", photoKey: ["uploads/offering-photos/a.png"] }), "U"),
+    ).toEqual({ error: "Forbidden", status: 403 });
+    expect(offeringDb.update).not.toHaveBeenCalled();
   });
 });
 
@@ -326,11 +440,12 @@ describe("runOfferingAction: set-status", () => {
     expect(await go("Published")).toEqual({ ok: true, id: "o1" });
     expect(sessionDb.findMany).toHaveBeenCalled();
     expect(offeringDb.update).toHaveBeenLastCalledWith({ where: { id: "o1" }, data: { status: "Published" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.status",
-      userId: "U-Ada",
-      targetId: "o1",
-      metadata: { from: "Draft", to: "Published" },
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.status_changed",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { from: "Draft", to: "Published" },
+      request: undefined,
     });
   });
 
@@ -354,16 +469,35 @@ describe("runOfferingAction: delete-offering", () => {
   });
 
   it("removes instructors and sessions with the offering, then audits", async () => {
-    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", title: "T", sessions: [] });
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
     expect(await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U-Ada")).toEqual({ ok: true });
     expect(p.instructorAssignment.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(sessionDb.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "o1" } });
     expect(offeringDb.delete).toHaveBeenCalledWith({ where: { id: "o1" } });
-    expect(logAuditEvent).toHaveBeenCalledWith({
-      action: "education.offering.delete",
-      userId: "U-Ada",
-      targetId: "o1",
-      metadata: { title: "T" },
+    expect(p.educationInviteCancellation.createMany).not.toHaveBeenCalled();
+    expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+      type: "education.offering.deleted",
+      entityId: "o1",
+      actor: actor("U-Ada"),
+      data: { type: "Workshop" },
+      request: undefined,
+      auditMetadata: { title: "T" },
+    });
+  });
+});
+
+describe("runOfferingAction: delete-offering invites", () => {
+  it("queues calendar invites of a draft that was published before", async () => {
+    offeringDb.findUnique.mockResolvedValue({ id: "o1", status: "Draft", type: "Workshop", title: "T", sessions: [] });
+    sessionDb.findMany.mockResolvedValue([{ inviteEventId: "ev1" }, { inviteEventId: "ev2" }]);
+    await runOfferingAction(fd({ intent: "delete-offering", offeringId: "o1" }), "U-Ada");
+    expect(sessionDb.findMany).toHaveBeenCalledWith({
+      where: { offeringId: "o1", inviteEventId: { not: null } },
+      select: { inviteEventId: true },
+    });
+    expect(p.educationInviteCancellation.createMany).toHaveBeenCalledWith({
+      data: [{ eventId: "ev1" }, { eventId: "ev2" }],
+      skipDuplicates: true,
     });
   });
 });
@@ -400,11 +534,12 @@ describe("runOfferingAction: sessions", () => {
       const data = sessionDb.create.mock.calls[0][0].data;
       expect(data).toMatchObject({ offeringId: "o1", sequence: 5, title: "Kickoff", location: null, notes: "bring laptop" });
       expect(data.endsAt.getTime() - data.datetime.getTime()).toBe(3600_000);
-      expect(logAuditEvent).toHaveBeenCalledWith({
-        action: "education.session.create",
-        userId: "U-Ada",
-        targetId: "s9",
-        metadata: { offeringId: "o1" },
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "education.session.created",
+        entityId: "s9",
+        actor: actor("U-Ada"),
+        data: { offeringId: "o1" },
+        request: undefined,
       });
       expect(sessionDb.findMany).toHaveBeenCalled();
     });
@@ -414,6 +549,43 @@ describe("runOfferingAction: sessions", () => {
       sessionDb.create.mockResolvedValue({ id: "s1" });
       await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
       expect(sessionDb.create.mock.calls[0][0].data.sequence).toBe(1);
+    });
+
+    it("expands a repeat into one session per occurrence, numbered in order and keeping the ET wall time", async () => {
+      sessionDb.findFirst.mockResolvedValue({ sequence: 2 });
+      const result = await run({
+        intent: "add-session",
+        datetime: "2026-10-28T18:30",
+        endsAt: "2026-10-28T20:00",
+        title: "Studio",
+        location: "Sudikoff 007",
+        recordingUrl: " https://rec.example/x ",
+        recurrence: "RRULE:FREQ=WEEKLY;COUNT=3",
+      });
+      expect(result).toEqual({ ok: true, id: "s1", count: 3 });
+      expect(sessionDb.create).not.toHaveBeenCalled();
+      const rows = sessionDb.createManyAndReturn.mock.calls[0][0].data;
+      expect(rows.map((r: { sequence: number }) => r.sequence)).toEqual([3, 4, 5]);
+      expect(rows.map((r: { datetime: Date }) => r.datetime.toISOString())).toEqual([
+        "2026-10-28T22:30:00.000Z",
+        "2026-11-04T23:30:00.000Z",
+        "2026-11-11T23:30:00.000Z",
+      ]);
+      for (const r of rows) {
+        expect(r).toMatchObject({ offeringId: "o1", title: "Studio", location: "Sudikoff 007", recordingUrl: "https://rec.example/x" });
+        expect(r.endsAt.getTime() - r.datetime.getTime()).toBe(90 * 60_000);
+      }
+      expect(emitMany).toHaveBeenCalledOnce();
+      expect(vi.mocked(emitMany).mock.calls[0][1]).toHaveLength(3);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it("rejects a repeat that produces no sessions", async () => {
+      expect(
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", recurrence: "FREQ=HOURLY" }),
+      ).toEqual({ error: "That repeat doesn't produce any sessions", status: 400 });
+      expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
+      expect(sessionDb.create).not.toHaveBeenCalled();
     });
   });
 
@@ -429,12 +601,12 @@ describe("runOfferingAction: sessions", () => {
         weeks: "2",
         ...over,
       });
-    const rows = () => sessionDb.createMany.mock.calls[0][0].data as any[];
+    const rows = () => sessionDb.createManyAndReturn.mock.calls[0][0].data as any[];
 
     it("requires a well-formed start date and time", async () => {
       expect(await gen({ startDate: "9/2/2026" })).toEqual({ error: "Start date is required", status: 400 });
       expect(await gen({ startTime: "2pm" })).toEqual({ error: "Start time is required", status: 400 });
-      expect(sessionDb.createMany).not.toHaveBeenCalled();
+      expect(sessionDb.createManyAndReturn).not.toHaveBeenCalled();
     });
 
     it("creates every selected weekday for each week, in order, numbered after the existing sessions", async () => {
@@ -445,8 +617,15 @@ describe("runOfferingAction: sessions", () => {
       expect(rows().map((r) => r.sequence)).toEqual([3, 4, 5, 6]);
       expect(rows().every((r) => r.offeringId === "o1")).toBe(true);
       expect(rows()[0].endsAt.getTime() - rows()[0].datetime.getTime()).toBe(90 * 60_000);
-      expect(logAuditEvent).toHaveBeenCalledWith(
-        expect.objectContaining({ metadata: { offeringId: "o1", count: 4, weekdays: [1, 3], bulk: true } }),
+      expect(emitMany).toHaveBeenCalledExactlyOnceWith(
+        p,
+        ["s1", "s2", "s3", "s4"].map((id) => ({
+          type: "education.session.created",
+          entityId: id,
+          actor: actor("U-Ada"),
+          data: { offeringId: "o1" },
+          request: undefined,
+        })),
       );
     });
 
@@ -480,10 +659,52 @@ describe("runOfferingAction: sessions", () => {
       });
       sessionDb.findFirst.mockResolvedValue(null);
       await run({ intent: "generate-sessions", startDatetime: "2026-09-01T10:00", count: "99", intervalDays: "99" });
-      const data = sessionDb.createMany.mock.calls[0][0].data as any[];
+      const data = sessionDb.createManyAndReturn.mock.calls[0][0].data as any[];
       expect(data).toHaveLength(30);
       const gap = data[1].datetime.getTime() - data[0].datetime.getTime();
       expect(Math.round(gap / 86_400_000)).toBe(30);
+    });
+  });
+
+  describe("add-session journey modules", () => {
+    it("links the chosen modules to the new session", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: ["m1", "m2"] });
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.create.mockResolvedValue({ id: "s1" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: ["m1", "m2"] });
+      expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", ["m1", "m2"]);
+      expect(sessionDb.create.mock.calls[0][0].data.journeyModuleIds).toEqual(["m1", "m2"]);
+    });
+
+    it("links the modules to every repeat", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: ["m1"] });
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.createManyAndReturn.mockResolvedValue([{ id: "s1" }, { id: "s2" }]);
+      await run({
+        intent: "add-session",
+        datetime: "2026-10-28T18:30",
+        recurrence: "RRULE:FREQ=WEEKLY;COUNT=2",
+        journeyModulesField: "1",
+        journeyModuleId: "m1",
+      });
+      const rows = sessionDb.createManyAndReturn.mock.calls[0][0].data;
+      expect(rows.map((r: { journeyModuleIds: string[] }) => r.journeyModuleIds)).toEqual([["m1"], ["m1"]]);
+    });
+
+    it("refuses modules that fail the journey check and creates nothing", async () => {
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ error: "That module isn't in this offering's journey.", status: 400 });
+      expect(
+        await run({ intent: "add-session", datetime: "2026-09-01T10:00", journeyModulesField: "1", journeyModuleId: "nope" }),
+      ).toEqual({ error: "That module isn't in this offering's journey.", status: 400 });
+      expect(sessionDb.create).not.toHaveBeenCalled();
+    });
+
+    it("leaves modules alone when the form has no module field", async () => {
+      sessionDb.findFirst.mockResolvedValue(null);
+      sessionDb.create.mockResolvedValue({ id: "s1" });
+      await run({ intent: "add-session", datetime: "2026-09-01T10:00" });
+      expect(checkSessionJourneyModules).not.toHaveBeenCalled();
+      expect(sessionDb.create.mock.calls[0][0].data).not.toHaveProperty("journeyModuleIds");
     });
   });
 
@@ -522,6 +743,35 @@ describe("runOfferingAction: sessions", () => {
       });
       expect(sessionDb.findMany).toHaveBeenCalled();
     });
+
+    it("replaces the session's modules, including clearing them all", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ ids: [] });
+      expect(await upd({ journeyModulesField: "1" })).toEqual({ ok: true, id: "s1" });
+      expect(checkSessionJourneyModules).toHaveBeenCalledWith("o1", []);
+      expect(sessionDb.update.mock.calls[0][0].data.journeyModuleIds).toEqual([]);
+      expect(emit).toHaveBeenCalledWith(p, expect.objectContaining({
+        type: "education.session.updated",
+        data: expect.objectContaining({ fields: expect.arrayContaining(["journeyModuleIds"]) }),
+      }));
+    });
+
+    it("refuses modules that fail the journey check and saves nothing", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      vi.mocked(checkSessionJourneyModules).mockResolvedValue({ error: "Pair a journey with this offering first.", status: 400 });
+      expect(await upd({ journeyModulesField: "1", journeyModuleId: "m1" })).toEqual({
+        error: "Pair a journey with this offering first.",
+        status: 400,
+      });
+      expect(sessionDb.update).not.toHaveBeenCalled();
+    });
+
+    it("keeps the session's modules when the form has no module field", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1" });
+      await upd();
+      expect(checkSessionJourneyModules).not.toHaveBeenCalled();
+      expect(sessionDb.update.mock.calls[0][0].data).not.toHaveProperty("journeyModuleIds");
+    });
   });
 
   describe("delete-session", () => {
@@ -546,16 +796,28 @@ describe("runOfferingAction: sessions", () => {
       sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", _count: { attendances: 0 } });
       expect(await del()).toEqual({ ok: true });
       expect(sessionDb.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
-      expect(logAuditEvent).toHaveBeenCalledWith({
-        action: "education.session.delete",
-        userId: "U-Ada",
-        targetId: "s1",
-        metadata: { offeringId: "o1" },
+      expect(emit).toHaveBeenCalledExactlyOnceWith(p, {
+        type: "education.session.deleted",
+        entityId: "s1",
+        actor: actor("U-Ada"),
+        data: { offeringId: "o1" },
+        request: undefined,
       });
       expect(offeringDb.update).toHaveBeenCalledWith({
         where: { id: "o1" },
         data: { startsAt: null, endsAt: null },
       });
+      expect(p.educationInviteCancellation.createMany).not.toHaveBeenCalled();
+    });
+
+    it("queues the session's calendar invite for cancellation", async () => {
+      sessionDb.findUnique.mockResolvedValue({ offeringId: "o1", inviteEventId: "ev1", _count: { attendances: 0 } });
+      expect(await del()).toEqual({ ok: true });
+      expect(p.educationInviteCancellation.createMany).toHaveBeenCalledWith({
+        data: [{ eventId: "ev1" }],
+        skipDuplicates: true,
+      });
+      expect(sessionDb.delete).toHaveBeenCalledWith({ where: { id: "s1" } });
     });
   });
 });
@@ -592,6 +854,8 @@ describe("reads", () => {
     type: "Miniseries",
     title: `T-${id}`,
     iconEmoji: null,
+    coverUrl: null,
+    photoKeys: [],
     status: "Published",
     capacity: 10,
     requiresReview: true,
@@ -618,6 +882,33 @@ describe("reads", () => {
       expect(out[0].instructors[0]).toEqual({ userId: "i1", name: "Grace Hopper", photoUrl: "resolved:k1" });
       expect(out[0].instructorNames).toEqual(["Grace Hopper"]);
       expect(appDb.findMany).not.toHaveBeenCalled();
+    });
+
+    it("adds archived offerings when asked, for the member catalog's Past section", async () => {
+      offeringDb.findMany.mockResolvedValue([]);
+      appDb.groupBy.mockResolvedValue([]);
+      await listCatalog(undefined, { includeArchived: true });
+      expect(offeringDb.findMany.mock.calls[0][0].where).toEqual({
+        status: { in: ["Published", "Archived"] },
+      });
+    });
+
+    it("returns a viewable cover and each distinct session location", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("o1", {
+          coverUrl: "uploads/offering-covers/c.png",
+          sessions: [
+            { id: "s1", datetime: new Date(), location: " DALI Lab " },
+            { id: "s2", datetime: new Date(), location: "DALI Lab" },
+            { id: "s3", datetime: new Date(), location: null },
+          ],
+        }),
+        offeringRow("o2", { coverUrl: "pattern:dots" }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      const out = await listCatalog();
+      expect(out[0]).toMatchObject({ coverSrc: "resolved:uploads/offering-covers/c.png", locations: ["DALI Lab"] });
+      expect(out[1]).toMatchObject({ coverSrc: "pattern:dots", locations: [] });
     });
 
     it("counts only unsubmitted, not-yet-due assignments for offerings the user is Approved in", async () => {
@@ -671,6 +962,36 @@ describe("reads", () => {
         ["a1", "o1", "c1"],
         ["a2", "o2", null],
       ]);
+    });
+  });
+
+  describe("term tags", () => {
+    const at = (iso: string) => new Date(iso);
+
+    it("tags each offering with the term its first session falls in, or the next one after a break", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("fall", { startsAt: at("2025-10-01T18:00:00Z") }),
+        offeringRow("winter", { startsAt: at("2026-02-01T18:00:00Z") }),
+        offeringRow("break", { startsAt: at("2025-12-20T18:00:00Z") }),
+        offeringRow("later", { startsAt: at("2026-05-01T18:00:00Z") }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      const out = await listCatalog();
+      expect(out.map((o) => [o.id, o.termCode])).toEqual([
+        ["fall", "25F"],
+        ["winter", "26W"],
+        ["break", "26W"],
+        ["later", null],
+      ]);
+    });
+
+    it("falls back to when registration opens for an offering without sessions", async () => {
+      offeringDb.findMany.mockResolvedValue([
+        offeringRow("draft", { startsAt: null, registrationOpensAt: at("2026-01-10T00:00:00Z"), sessions: [] }),
+      ]);
+      appDb.groupBy.mockResolvedValue([]);
+      vi.mocked(manageableOfferingIds).mockResolvedValue("all");
+      expect((await listManageable("U"))[0].termCode).toBe("26W");
     });
   });
 

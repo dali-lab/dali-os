@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
+import type { Prisma } from "~/generated/prisma/client";
+import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
+import { removePartnerApplication } from "~/partners/lib/partner-application-delete.server";
 import type { Question } from "~/types";
 import {
   buildPublicForm,
@@ -10,6 +12,7 @@ import {
   type PublicForm,
 } from "./public-form";
 import { formUsages, managingUsage } from "./form-usages.server";
+import { isFormOpen } from "./form-publish.server";
 import {
   RESPONSE_LOCK_SELECT,
   responseDeletePlan,
@@ -17,6 +20,10 @@ import {
 } from "./response-lock";
 
 type Failure = { error: string; status: number };
+
+function presentOnly(fields: Record<string, string | null>): Record<string, Prisma.InputJsonValue> {
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null)) as Record<string, string>;
+}
 
 const NOT_FOUND: Failure = { error: "Response not found.", status: 404 };
 
@@ -46,7 +53,7 @@ export async function deleteFormResponse(args: {
   const { userId, staffingCycleId, slot } = submission;
   const partnerApplicationId = submission.partnerApplication?.id ?? null;
   const educationApplicationId = submission.educationApplication?.id ?? null;
-  await prisma.$transaction(async (tx) => {
+  await withEvents(async (tx) => {
     if (userId && staffingCycleId && slot === "project-bids") {
       await tx.staffingPreference.deleteMany({ where: { userId, staffingCycleId } });
     }
@@ -54,7 +61,7 @@ export async function deleteFormResponse(args: {
       await tx.intentToWork.deleteMany({ where: { userId, staffingCycleId } });
     }
     if (partnerApplicationId) {
-      await tx.partnerApplication.delete({ where: { id: partnerApplicationId } });
+      await removePartnerApplication(tx, partnerApplicationId, args.actorId, args.request);
     }
     if (educationApplicationId) {
       await tx.educationApplicationAnswer.deleteMany({
@@ -63,21 +70,21 @@ export async function deleteFormResponse(args: {
       await tx.educationApplication.delete({ where: { id: educationApplicationId } });
     }
     await tx.formSubmission.delete({ where: { id: submission.id } });
-  });
-  await logAuditEvent({
-    action: "form.response.delete",
-    userId: args.actorId,
-    targetId: args.formId,
-    metadata: {
-      submissionId: submission.id,
-      respondentId: userId,
-      formVersionId: submission.formVersionId,
-      staffingCycleId,
-      slot,
-      partnerApplicationId,
-      educationApplicationId,
-    },
-    request: args.request,
+    await emit(tx, {
+      type: "form.response_deleted",
+      entityId: args.formId,
+      actor: memberActor(args.actorId),
+      data: { submissionId: submission.id },
+      auditMetadata: presentOnly({
+        respondentId: userId,
+        formVersionId: submission.formVersionId,
+        staffingCycleId,
+        slot,
+        partnerApplicationId,
+        educationApplicationId,
+      }),
+      request: args.request,
+    });
   });
   return { ok: true };
 }
@@ -95,6 +102,7 @@ async function formForEdit(token: string) {
       id: true,
       name: true,
       published: true,
+      closesAt: true,
       oneResponsePerMember: true,
       allowResponseEdit: true,
       page: { select: { iconEmoji: true } },
@@ -111,7 +119,7 @@ export async function loadEditableResponse(args: {
   request?: Request;
 }): Promise<({ ok: true } & EditableResponse) | Failure> {
   const form = await formForEdit(args.token);
-  if (!form || !form.published) {
+  if (!form || !isFormOpen(form)) {
     return { error: "Form not found for this link.", status: 404 };
   }
   if (!args.userId) return { error: "Sign in to edit your response.", status: 401 };
@@ -216,19 +224,40 @@ export async function editOwnResponse(args: {
   const bad = await validateAnswers(questions, merged, args.userId, stored);
   if (bad) return bad;
 
-  await prisma.formSubmission.update({
-    where: { id: loaded.submission.id },
-    data: { answers: merged as object },
-  });
-  await logAuditEvent({
-    action: "form.response.edit",
-    userId: args.userId,
-    targetId: loaded.form.id,
-    metadata: {
+  await withEvents(async (tx) => {
+    await tx.formSubmission.update({
+      where: { id: loaded.submission.id },
+      data: { answers: merged as object },
+    });
+    await emitResponseEdited(tx, {
+      formId: loaded.form.id,
+      actorId: args.userId!,
       submissionId: loaded.submission.id,
       formVersionId: loaded.version.id,
-    },
-    request: args.request,
+      request: args.request,
+    });
   });
   return { ok: true };
+}
+
+/** The one place a response edit is recorded, for respondents and managers. */
+export async function emitResponseEdited(
+  tx: Parameters<typeof emit>[0],
+  args: {
+    formId: string;
+    actorId: string;
+    submissionId: string;
+    formVersionId: string;
+    auditMetadata?: Record<string, unknown>;
+    request?: Request;
+  },
+): Promise<void> {
+  await emit(tx, {
+    type: "form.response_edited",
+    entityId: args.formId,
+    actor: memberActor(args.actorId),
+    data: { submissionId: args.submissionId, formVersionId: args.formVersionId },
+    ...(args.auditMetadata ? { auditMetadata: args.auditMetadata as never } : {}),
+    request: args.request,
+  });
 }

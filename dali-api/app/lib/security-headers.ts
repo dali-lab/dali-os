@@ -3,6 +3,7 @@ import { VIDEO_EMBED_ORIGINS } from "./video-embed";
 import { MAP_TILES_ORIGIN } from "~/members/lib/community";
 
 const isDeployed = getAppEnv() !== "dev";
+const isProd = getAppEnv() === "prod";
 
 type Directives = Record<string, string[] | true>;
 
@@ -117,6 +118,10 @@ export function securityHeaders(): Record<string, string> {
 
   if (isDeployed) {
     headers["Strict-Transport-Security"] = "max-age=63072000; includeSubDomains";
+  }
+
+  if (!isProd) {
+    headers["X-Robots-Tag"] = "noindex, nofollow";
   }
 
   return headers;

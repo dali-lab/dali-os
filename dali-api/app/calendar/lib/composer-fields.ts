@@ -102,4 +102,14 @@ export function currentDestinationValue(c: MemberClassDTO): string {
   return `google:${c.linkId}:cal:${c.calendarId}`;
 }
 
+// A moved occurrence is shown at its new time but keyed by its original start.
+export function occurrenceKey(ev: { startIso?: string; meeting?: { occurrenceStart?: string } | null } | null | undefined) {
+  return ev?.meeting?.occurrenceStart ?? ev?.startIso;
+}
+
+export type EventScope = "this" | "following" | "all";
+
+// A one-off has no series to scope: deleting it takes the whole meeting.
+export const deleteScope = (isRecurring: boolean, picked: EventScope): EventScope => (isRecurring ? picked : "all");
+
 // ── ComposerState type ─────────────────────────────────────────────────────

@@ -38,12 +38,20 @@ export const SERIES_CHANGE_CONFIRM = {
   confirmLabel: "Change",
 } as const;
 
-/** The notebook the organizer picked by hand when it differs from the series' current one; null when nothing changed. */
+export const SERIES_UNSET_CONFIRM = {
+  title: "Stop filing this meeting in a notebook?",
+  description: "Notes already taken stay in it. Later meetings file by their usual rules.",
+  confirmLabel: "Unset",
+} as const;
+
+/** What the organizer did to the series' notebook by hand: picked another (`notebookId`), cleared it (`null`), or nothing (`undefined`). */
 export function changedSeriesNotebook(
   place: { kind: "existing"; notebook: { id: string } } | { kind: "new" } | null,
   auto: boolean,
   currentId: string | null,
-): string | null {
-  if (!place || place.kind !== "existing" || auto) return null;
-  return place.notebook.id === currentId ? null : place.notebook.id;
+): { notebookId: string | null } | undefined {
+  if (auto) return undefined;
+  if (!place) return currentId ? { notebookId: null } : undefined;
+  if (place.kind !== "existing" || place.notebook.id === currentId) return undefined;
+  return { notebookId: place.notebook.id };
 }
