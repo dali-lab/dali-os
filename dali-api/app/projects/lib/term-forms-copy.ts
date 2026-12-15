@@ -208,3 +208,29 @@ export function splitLocal(iso: string | null, fallbackTime: string): { date: st
     time: `${p(d.getHours())}:${p(d.getMinutes())}`,
   };
 }
+
+export function changeFormWarning(responded: number, formName: string): string {
+  const who = responded === 1 ? "1 member already responded. Their answers stay" : `${responded} members already responded. Their answers stay`;
+  return `${who} under ${formName}'s questions. Members who haven't responded get the new form.`;
+}
+
+export function lockMissingNote(missing: number | null): string | null {
+  if (!missing) return null;
+  return missing === 1 ? "1 member hasn't responded yet." : `${missing} members haven't responded yet.`;
+}
+
+export function undoOpeningDescription(formName: string): string {
+  return `Nobody has responded yet. ${formName} goes back to not open and leaves members' Paperwork. You can open it again later.`;
+}
+
+const LOCK_WHO: Record<string, string> = {
+  Group: "everyone active",
+  Members: "returning members",
+  NewMembers: "new members",
+  Mentors: "mentors",
+};
+
+export function lockPillLabel(gateAudience: string | null): string | null {
+  const who = gateAudience ? LOCK_WHO[gateAudience] : undefined;
+  return who ? `Required for ${who}` : null;
+}

@@ -100,7 +100,7 @@ function Loaded<R extends Row>({
     <div className="flex flex-col gap-4">
       {!termForm && <Header label={label} />}
 
-      {!data.isAll && (
+      {!data.isAll && !termForm && (
         <BoardSettings
           slotLabel={label}
           binding={data.binding}

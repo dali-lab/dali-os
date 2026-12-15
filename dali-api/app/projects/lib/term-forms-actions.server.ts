@@ -8,10 +8,11 @@ import { setFormPublished } from "~/forms/lib/form-publish.server";
 import { updateFormFields } from "~/forms/lib/form-page.server";
 import { createFormVersion } from "~/forms/lib/form-version.server";
 import { sendFormReminder } from "~/forms/lib/form-tracker.server";
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { ensureStaffingCycle } from "./staffing-cycle";
 import { loadTermIntents } from "./bid-intent.server";
 import { isIntentFilter, matchesIntentFilter } from "./bid-intent";
-import { isSlot, SLOTS, type Slot } from "./form-slots";
+import { isGateAudience, isSlot, setSlotGate, SLOTS, type GateAudience, type Slot } from "./form-slots";
 import {
   bindingState,
   isRosterSlot,
@@ -27,15 +28,16 @@ export type TermFormWindow = {
   remindBeforeClose?: boolean;
 };
 
-type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string; status: number };
+type Failure = { ok: false; error: string; status: number; needsMove?: boolean };
+type Result<T = object> = ({ ok: true } & T) | Failure;
 
-const fail = (error: string, status = 400): { ok: false; error: string; status: number } => ({
+const fail = (error: string, status = 400): Failure => ({
   ok: false,
   error,
   status,
 });
 
-async function guard(actorId: string): Promise<{ ok: false; error: string; status: number } | null> {
+async function guard(actorId: string): Promise<Failure | null> {
   return (await canManageStaffing(actorId)) ? null : fail("Forbidden", 403);
 }
 
@@ -234,6 +236,171 @@ export async function reopenTermForm(args: {
   return publishForTerm(found.binding, args.window ?? {}, args.now ?? new Date(), args.actorId, "reopen");
 }
 
+/** Swap the form a term collects with. Responses already in stay under the
+ *  old form's questions; the new form gets the old one's open state and dates. */
+export async function changeTermForm(args: {
+  actorId: string;
+  slot: string;
+  termId: string;
+  formId: string;
+  allowMove?: boolean;
+}): Promise<Result> {
+  const denied = await guard(args.actorId);
+  if (denied) return denied;
+  const found = await collectingFor(args.slot, args.termId);
+  if (!found.ok) return found;
+  const { binding } = found;
+  if (!args.formId) return fail("Pick a form.");
+  if (args.formId === binding.formId) return fail("That's already this term's form.");
+
+  const source = await prisma.formVersion.findFirst({
+    where: { formId: args.formId, form: { archivedAt: null } },
+    orderBy: { versionNumber: "desc" },
+    select: { versionNumber: true, questions: true, intro: true },
+  });
+  if (!source) return fail("That form has no questions yet.");
+
+  const otherSlot = await prisma.staffingCycleFormBinding.findFirst({
+    where: { formId: args.formId, slot: { not: binding.slot } },
+    select: { slot: true },
+  });
+  if (otherSlot) {
+    const name = isSlot(otherSlot.slot) ? SLOTS[otherSlot.slot] : otherSlot.slot;
+    return fail(`That form is already used for ${name}. Pick a different form.`, 409);
+  }
+  const claimed = await claimForm({
+    formId: args.formId,
+    selfKey: `staffing:${binding.cycleId}:${binding.slot}`,
+    allowMove: args.allowMove,
+    actorId: args.actorId,
+    ignoreKind: "staffing",
+  });
+  if (!claimed.ok) return { ok: false, error: claimed.error, status: claimed.status, needsMove: claimed.needsMove };
+
+  const earlier = await prisma.staffingCycleFormBinding.findFirst({
+    where: { formId: args.formId, slot: binding.slot },
+    orderBy: { updatedAt: "desc" },
+    select: { columnMapping: true },
+  });
+
+  return withEvents(async (tx) => {
+    const version = await createFormVersion(
+      {
+        actorId: args.actorId,
+        data: {
+          formId: args.formId,
+          versionNumber: source.versionNumber + 1,
+          questions: source.questions as object,
+          intro: source.intro,
+          createdById: args.actorId,
+        },
+      },
+      tx,
+    );
+    await tx.staffingCycleFormBinding.update({
+      where: { id: binding.id },
+      data: {
+        formId: args.formId,
+        formVersionId: version.id,
+        updatedById: args.actorId,
+        ...(earlier?.columnMapping ? { columnMapping: earlier.columnMapping as object } : {}),
+      },
+    });
+    const actor = memberActor(args.actorId);
+    if (binding.published) {
+      const closed = await setFormPublished(binding.formId, false, { actor, tx });
+      if ("error" in closed) throw new Error(closed.error);
+    }
+    const opened = await setFormPublished(args.formId, binding.published, {
+      actor,
+      window: { opensAt: binding.opensAt, closesAt: binding.closesAt },
+      tx,
+    });
+    if ("error" in opened) throw new Error(opened.error);
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot: binding.slot, cycleId: binding.cycleId },
+      change: "bound",
+      actor,
+    });
+    return { ok: true as const };
+  }).catch((e: unknown) => fail(e instanceof Error ? e.message : "Couldn't change the form."));
+}
+
+/** Move or clear the close date without opening or closing the form. */
+export async function setTermFormCloseDate(args: {
+  actorId: string;
+  slot: string;
+  termId: string;
+  closesAt: Date | null;
+  now?: Date;
+}): Promise<Result> {
+  const denied = await guard(args.actorId);
+  if (denied) return denied;
+  const found = await collectingFor(args.slot, args.termId);
+  if (!found.ok) return found;
+  const now = args.now ?? new Date();
+  const state = bindingState(found.binding, true, now);
+  if (state !== "open" && state !== "scheduled") return fail("Reopen the form to give it a new close date.", 409);
+  if (args.closesAt && args.closesAt <= now) return fail("Pick a close date in the future.");
+  const saved = await setFormPublished(found.binding.formId, found.binding.published, {
+    actor: memberActor(args.actorId),
+    window: { closesAt: args.closesAt },
+  });
+  return "error" in saved ? fail(saved.error, saved.status) : { ok: true };
+}
+
+/** Lock the app for an audience until they fill this term's form, or unlock it. */
+export async function setTermFormLock(args: {
+  actorId: string;
+  slot: string;
+  termId: string;
+  audience: string;
+}): Promise<Result> {
+  const denied = await guard(args.actorId);
+  if (denied) return denied;
+  if (args.audience && !isGateAudience(args.audience)) return fail("Pick who the lock applies to.");
+  const found = await collectingFor(args.slot, args.termId);
+  if (!found.ok) return found;
+  const slot = found.binding.slot as Slot;
+  const saved = await setSlotGate(
+    found.binding.cycleId,
+    slot,
+    args.audience ? (args.audience as GateAudience) : null,
+    null,
+    args.actorId,
+  );
+  return saved.ok ? { ok: true } : fail(saved.error);
+}
+
+/** Take back an opening nobody has responded to: the term goes back to not open. */
+export async function undoTermFormOpening(args: {
+  actorId: string;
+  slot: string;
+  termId: string;
+}): Promise<Result> {
+  const denied = await guard(args.actorId);
+  if (denied) return denied;
+  const found = await collectingFor(args.slot, args.termId);
+  if (!found.ok) return found;
+  const { binding } = found;
+  const responses = await prisma.formSubmission.count({
+    where: { staffingCycleId: binding.cycleId, slot: binding.slot },
+  });
+  if (responses > 0) return fail("Members have already responded, so close the form instead.", 409);
+  return withEvents(async (tx) => {
+    const actor = memberActor(args.actorId);
+    const closed = await setFormPublished(binding.formId, false, { actor, tx });
+    if ("error" in closed) return fail(closed.error, closed.status);
+    await tx.staffingCycleFormBinding.delete({ where: { id: binding.id } });
+    await emitTermFormBindingChanged(tx, {
+      binding: { id: binding.id, slot: binding.slot, cycleId: binding.cycleId },
+      change: "cleared",
+      actor,
+    });
+    return { ok: true as const };
+  });
+}
+
 const MAX_OTHER_BID_FORMS = 10;
 
 /** Other forms whose responses also count as a bid for this term. Each must be
@@ -307,7 +474,6 @@ function windowFrom(form: FormData): TermFormWindow {
   };
 }
 
-/** One action for every Term forms route. Intents: open, close, reopen, dismiss, remind, other-bid-forms. */
 export async function handleTermFormsAction(request: Request): Promise<Response> {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
@@ -323,7 +489,9 @@ export async function handleTermFormsAction(request: Request): Promise<Response>
   const slot = String(form.get("slot") ?? "");
   const termId = String(form.get("termId") ?? "");
   const respond = (r: Result<object>) =>
-    r.ok ? Response.json(r) : Response.json({ error: r.error }, { status: r.status });
+    r.ok
+      ? Response.json(r)
+      : Response.json(r.needsMove ? { error: r.error, needsMove: true } : { error: r.error }, { status: r.status });
 
   if (intent === "open") {
     return respond(
@@ -338,6 +506,26 @@ export async function handleTermFormsAction(request: Request): Promise<Response>
   }
   if (intent === "close") return respond(await closeTermForm({ actorId, slot, termId }));
   if (intent === "reopen") return respond(await reopenTermForm({ actorId, slot, termId, window: windowFrom(form) }));
+  if (intent === "change-form") {
+    return respond(
+      await changeTermForm({
+        actorId,
+        slot,
+        termId,
+        formId: String(form.get("formId") ?? ""),
+        allowMove: form.get("allowMove") === "1",
+      }),
+    );
+  }
+  if (intent === "set-close-date") {
+    const closesAt = parseDate(form.get("closesAt"));
+    if (closesAt === undefined) return Response.json({ error: "That date isn't valid." }, { status: 400 });
+    return respond(await setTermFormCloseDate({ actorId, slot, termId, closesAt }));
+  }
+  if (intent === "set-lock") {
+    return respond(await setTermFormLock({ actorId, slot, termId, audience: String(form.get("gateAudience") ?? "") }));
+  }
+  if (intent === "undo-open") return respond(await undoTermFormOpening({ actorId, slot, termId }));
   if (intent === "dismiss") {
     return respond(await dismissLevelUpRequest({ actorId, submissionId: String(form.get("submissionId") ?? "") }));
   }
