@@ -38,11 +38,11 @@ import { SlidesTab } from "./SlidesTab";
 import { PageDocumentWorkspace } from "./pages/PageDocumentWorkspace";
 
 type Panel = "slides" | "lab" | "quiz";
-const ICON = "h-[18px] w-[18px]";
+const ICON = "h-4 w-4";
 
 function Row({ icon, kind, children, actions }: { icon: ReactNode; kind: string; children: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[15px] transition-colors hover:bg-os-hover focus-within:bg-os-hover">
+    <div className="group flex items-center gap-3 rounded-os-item px-2 py-1.5 text-[13px] transition-colors hover:bg-os-hover focus-within:bg-os-hover">
       <span className="shrink-0 text-os-muted">{icon}</span>
       <span className="shrink-0 font-semibold text-foreground">{kind}:</span>
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
@@ -132,7 +132,7 @@ function ModuleCard({
         >
           <ChevronDown className={cn("h-4 w-4 transition-transform", !open && "-rotate-90")} aria-hidden />
         </button>
-        <span className="w-6 shrink-0 text-center text-base font-semibold tabular-nums text-os-grey">{index + 1}</span>
+        <span className="w-6 shrink-0 text-center text-sm font-semibold tabular-nums text-os-grey">{index + 1}</span>
         <span className="h-6 w-px shrink-0 bg-os-container" aria-hidden />
         <TextInput
           variant="bare"
@@ -140,9 +140,9 @@ function ModuleCard({
           value={mod.title}
           placeholder="Untitled module"
           onChange={(e) => update((m) => ({ ...m, title: e.target.value }))}
-          className="min-w-0 flex-1 text-base font-semibold"
+          className="min-w-0 flex-1 text-sm font-semibold"
         />
-        <span className="shrink-0 text-sm text-os-grey">
+        <span className="shrink-0 text-xs text-os-grey">
           {count} {count === 1 ? "item" : "items"}
         </span>
         {issues.length > 0 && (
@@ -154,7 +154,7 @@ function ModuleCard({
       </div>
 
       {open && (
-        <div className="space-y-5 border-t border-os-container px-5 pb-5 pt-4">
+        <div className="space-y-5 border-t border-os-container px-4 pb-4 pt-3">
           <div className="space-y-2 px-2">
             <TextArea
               variant="bare"
@@ -164,7 +164,7 @@ function ModuleCard({
               value={mod.summary}
               placeholder="Add a summary learners see on the map"
               onChange={(e) => update((m) => ({ ...m, summary: e.target.value }))}
-              className="w-full text-[15px] leading-6 text-os-grey"
+              className="w-full text-[13px] leading-5 text-os-grey"
             />
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-os-grey">
               <label className="flex items-center gap-2">
