@@ -26,6 +26,7 @@ const {
   fetchBusyEvents,
   searchCalendarEvents,
   MAX_EVENT_PAGES,
+  EVENTS_PAGE_SIZE,
   buildEncryptedTokens,
   createGoogleCalendarEvent,
   patchGoogleCalendarEvent,
@@ -656,6 +657,23 @@ describe("events.list paging", () => {
       where: { id: "L1" },
       data: { syncError: expect.stringContaining("Google events.list failed (500)") },
     });
+  });
+
+  // A `fields` mask that leaves nextPageToken out makes Google omit it, so a
+  // mocked token above would page while the real API stopped at page one.
+  it("asks Google for nextPageToken and its largest page on every events.list read", async () => {
+    linkWithToken();
+    const busyFetch = mockFetchSequence([{ items: [] }, { items: [] }]);
+    await fetchBusyEvents("userX", ...range);
+    linkWithToken();
+    const searchFetch = mockFetchSequence([{ items: [] }, { items: [] }]);
+    await searchCalendarEvents("userX", "sync", ...range);
+
+    for (const call of [busyFetch.mock.calls[1], searchFetch.mock.calls[1]]) {
+      const params = new URL(String(call[0])).searchParams;
+      expect(params.get("fields")).toMatch(/(^|,)nextPageToken$/);
+      expect(params.get("maxResults")).toBe(String(EVENTS_PAGE_SIZE));
+    }
   });
 
   it("pages search results and flags truncation too", async () => {
