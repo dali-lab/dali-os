@@ -6,6 +6,7 @@ import type { Level } from "~/lib/level";
 import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "./staffing-events.server";
 import { dedupeLiveAssignments } from "./staffing-board";
+import { possibleHireProblem } from "./staffing-waitlist.server";
 
 export class StaffingWriteError extends Error {
   constructor(
@@ -53,6 +54,8 @@ export async function assignStaffing(a: {
     if (found !== new Set(domains.map((d) => d.domainId)).size) {
       throw new StaffingWriteError("One or more domainIds do not exist or can't be staffed", 400);
     }
+    const problem = await possibleHireProblem({ userId, termId: cycle.termId, domains });
+    if (problem) throw new StaffingWriteError(problem, 400);
   }
 
   const ctx = { actorId, request: a.request };

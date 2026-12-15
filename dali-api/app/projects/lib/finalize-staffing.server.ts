@@ -31,10 +31,11 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
 import { notifyAdminsOfPromotion, isLevelAdvance } from "~/lib/promotion-notify.server";
 import type { Level } from "~/lib/level";
-import { dedupeLiveAssignments } from "./staffing-board";
+import { dedupeLiveAssignments, listNames } from "./staffing-board";
 import { publishCycleChange } from "./staffing-events.server";
 import { derivePairings, findDomainsMissingMentors } from "./mentorship-pairings";
 import { grantTeamRepos } from "./github-team-sync";
+import { possibleHireBlockers } from "./staffing-waitlist.server";
 
 const AUTOMATIONS = ["assignments", "slack", "gmail", "github"] as const;
 type Automation = (typeof AUTOMATIONS)[number];
@@ -116,6 +117,13 @@ export async function finalizeStaffing(
       await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
     }
     return { saved: true };
+  }
+
+  const blockers = await possibleHireBlockers(cycle.id, project.id);
+  if (blockers.length > 0) {
+    throw new FinalizeInputError(
+      `Accept or remove ${listNames(blockers)} first. Possible hires aren't members yet, so ${project.name} can't be finalized.`,
+    );
   }
 
   const results: Record<Automation, StepResult> = {} as Record<Automation, StepResult>;

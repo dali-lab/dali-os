@@ -68,6 +68,7 @@ vi.mock("~/lib/promotion-notify.server", () => {
   };
 });
 vi.mock("../staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
+vi.mock("../staffing-waitlist.server", () => ({ possibleHireBlockers: vi.fn() }));
 vi.mock("../mentorship-pairings", () => ({
   derivePairings: vi.fn(),
   findDomainsMissingMentors: vi.fn(),
@@ -91,6 +92,7 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { notify } from "~/lib/notify.server";
 import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { publishCycleChange } from "../staffing-events.server";
+import { possibleHireBlockers } from "../staffing-waitlist.server";
 import { derivePairings, findDomainsMissingMentors } from "../mentorship-pairings";
 import { grantTeamRepos } from "../github-team-sync";
 
@@ -150,6 +152,7 @@ beforeEach(() => {
   vi.mocked(notifyAdminsOfPromotion).mockResolvedValue(undefined as never);
   vi.mocked(externalFinalizeAllowed).mockReturnValue(true);
   vi.mocked(grantTeamRepos).mockResolvedValue([]);
+  vi.mocked(possibleHireBlockers).mockResolvedValue([]);
 });
 
 describe("finalizeStaffing guards", () => {
@@ -164,6 +167,23 @@ describe("finalizeStaffing guards", () => {
     prismaMock.project.findUnique.mockResolvedValue(null);
     await expect(run()).rejects.toThrow(FinalizeNotFoundError);
     await expect(run()).rejects.toThrow("Project not found");
+  });
+
+  it("refuses to finalize while possible hires are on the project, before any write", async () => {
+    vi.mocked(possibleHireBlockers).mockResolvedValue(["Ada Lovelace", "Alan Turing"]);
+    await expect(run()).rejects.toThrow(FinalizeInputError);
+    await expect(run()).rejects.toThrow(/Ada Lovelace/);
+    expect(possibleHireBlockers).toHaveBeenCalledWith(CYCLE.id, PROJECT.id);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(upsertProjectAssignment).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+    expect(publishCycleChange).not.toHaveBeenCalled();
+  });
+
+  it("does not check possible hires when only saving fields", async () => {
+    vi.mocked(possibleHireBlockers).mockResolvedValue(["Ada Lovelace"]);
+    await expect(run({ saveFieldsOnly: true })).resolves.toEqual({ saved: true });
+    expect(possibleHireBlockers).not.toHaveBeenCalled();
   });
 
   it.each([[[]], [["bogus"]]])(

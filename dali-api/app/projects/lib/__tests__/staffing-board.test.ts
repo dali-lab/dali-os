@@ -7,8 +7,15 @@ import {
   projectFinalizeState,
   projectsInView,
   resolveAssignmentDomains,
+  groupWaitlistByUser,
+  listNames,
+  possibleHireNames,
+  POSSIBLE_HIRE_LEVEL,
   UNASSIGNED,
+  waitlistMember,
+  waitlistMembersInView,
   type Assignment,
+  type BoardWaitlistEntry,
   type MemberInput,
 } from "../staffing-board";
 
@@ -532,5 +539,126 @@ describe("countStaffed", () => {
 
   it("leaves projects with nobody out", () => {
     expect(countStaffed([])).toEqual({});
+  });
+});
+
+function wl(over: Partial<BoardWaitlistEntry> = {}): BoardWaitlistEntry {
+  return {
+    domainApplicationId: "da1",
+    userId: "u-ada",
+    firstName: "Ada",
+    lastName: "Lovelace",
+    email: "ada@example.edu",
+    domainId: "d1",
+    domainName: "Development",
+    rank: 3,
+    cycleName: "26F Students",
+    ...over,
+  };
+}
+
+describe("waitlistMember", () => {
+  it("builds a P1 member per waitlisted domain with entries sorted by rank", () => {
+    const m = waitlistMember(
+      [
+        wl({ domainApplicationId: "a", domainId: "d2", domainName: "Design", rank: 5 }),
+        wl({ domainApplicationId: "b", domainId: "d1", domainName: "Development", rank: 1 }),
+      ],
+      ["d9"],
+    );
+    expect(POSSIBLE_HIRE_LEVEL).toBe("P1");
+    expect(m).toMatchObject({ userId: "u-ada", firstName: "Ada", isAdmin: false, preferences: [], photoUrl: null });
+    expect(m.domainLevels).toEqual([
+      { domainId: "d2", domainName: "Design", level: "P1" },
+      { domainId: "d1", domainName: "Development", level: "P1" },
+    ]);
+    expect(m.possibleHire?.entries.map((e) => e.domainApplicationId)).toEqual(["b", "a"]);
+    expect(m.possibleHire?.staleDomainIds).toEqual(["d9"]);
+  });
+});
+
+describe("groupWaitlistByUser", () => {
+  it("groups entries by user", () => {
+    const g = groupWaitlistByUser([wl(), wl({ domainApplicationId: "x" }), wl({ userId: "u-alan" })]);
+    expect(g.get("u-ada")).toHaveLength(2);
+    expect(g.get("u-alan")).toHaveLength(1);
+  });
+});
+
+describe("waitlistMembersInView", () => {
+  const entries = [
+    wl(),
+    wl({ domainApplicationId: "t", userId: "u-alan", firstName: "Alan", lastName: "Turing", domainId: "d2", domainName: "Design" }),
+  ];
+  const none = new Set<string>();
+
+  it("shows nobody without a domain or search", () => {
+    expect(waitlistMembersInView(entries, { domainId: null, query: "  ", onBoardUserIds: none })).toEqual([]);
+  });
+
+  it("filters by domain", () => {
+    const out = waitlistMembersInView(entries, { domainId: "d2", query: "", onBoardUserIds: none });
+    expect(out.map((m) => m.userId)).toEqual(["u-alan"]);
+  });
+
+  it("filters by search across all domains", () => {
+    const out = waitlistMembersInView(entries, { domainId: null, query: "lovelace", onBoardUserIds: none });
+    expect(out.map((m) => m.userId)).toEqual(["u-ada"]);
+  });
+
+  it("combines domain and search", () => {
+    expect(waitlistMembersInView(entries, { domainId: "d2", query: "lovelace", onBoardUserIds: none })).toEqual([]);
+  });
+
+  it("leaves out people already on the board", () => {
+    const out = waitlistMembersInView(entries, { domainId: "d1", query: "", onBoardUserIds: new Set(["u-ada"]) });
+    expect(out).toEqual([]);
+  });
+});
+
+describe("possibleHireNames", () => {
+  const members = [
+    { userId: "u1", firstName: "Alan", lastName: "Turing", possibleHire: { entries: [], staleDomainIds: [] } },
+    { userId: "u2", firstName: "Ada", lastName: "Lovelace", possibleHire: { entries: [], staleDomainIds: [] } },
+    { userId: "u3", firstName: "Grace", lastName: "Hopper" },
+  ];
+
+  it("names possible hires on the project, sorted", () => {
+    const assignments = [
+      { userId: "u1", projectId: "p1" },
+      { userId: "u2", projectId: "p1" },
+      { userId: "u3", projectId: "p1" },
+    ];
+    expect(possibleHireNames(members, assignments, "p1")).toEqual(["Ada Lovelace", "Alan Turing"]);
+  });
+
+  it("ignores assignments on other projects", () => {
+    expect(possibleHireNames(members, [{ userId: "u1", projectId: "p2" }], "p1")).toEqual([]);
+  });
+});
+
+describe("buildBoard possible hires", () => {
+  it("sorts possible hires first in Unassigned by lowest waitlist rank", () => {
+    const hire = (userId: string, lastName: string, ranks: number[]) =>
+      waitlistMember(ranks.map((rank, i) => wl({ userId, lastName, domainApplicationId: `${userId}${i}`, domainId: `d${i}`, rank })));
+    const board = buildBoard({
+      projectIds: [],
+      members: [member({ userId: "m", lastName: "Aaron" }), hire("h2", "Zed", [4, 2]), hire("h1", "Yan", [1])],
+      assignments: [],
+    });
+    expect(board[UNASSIGNED].map((c) => c.userId)).toEqual(["h1", "h2", "m"]);
+    expect(board[UNASSIGNED][0].possibleHire).toBeDefined();
+    expect(board[UNASSIGNED][2].possibleHire).toBeUndefined();
+  });
+});
+
+describe("listNames", () => {
+  it.each([
+    [[], ""],
+    [["Ada Lovelace"], "Ada Lovelace"],
+    [["Ada Lovelace", "Alan Turing"], "Ada Lovelace and Alan Turing"],
+    [["Ada Lovelace", "Alan Turing", "Grace Hopper"], "Ada Lovelace, Alan Turing and Grace Hopper"],
+  ])("formats %j", (names, expected) => {
+    expect(listNames(names)).toBe(expected);
   });
 });

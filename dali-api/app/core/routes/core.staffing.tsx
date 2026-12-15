@@ -17,7 +17,14 @@ import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
 import { StaffingBoard } from "~/projects/components/StaffingBoard";
-import { dedupeLiveAssignments, matchesDomainFilter } from "~/projects/lib/staffing-board";
+import {
+  dedupeLiveAssignments,
+  groupWaitlistByUser,
+  matchesDomainFilter,
+  POSSIBLE_HIRE_LEVEL,
+  waitlistMember,
+} from "~/projects/lib/staffing-board";
+import { listBoardWaitlist, nonMemberIds } from "~/projects/lib/staffing-waitlist.server";
 import type {
   Assignment,
   BidField,
@@ -223,9 +230,15 @@ export async function loader({ request }: Route.LoaderArgs) {
     ]),
   ).filter((id) => !columnProjectIds.has(id));
 
+  const [waitlist, possibleHireIdSet] = await Promise.all([
+    listBoardWaitlist(selectedTerm.id),
+    nonMemberIds([...new Set(assignmentRows.map((a) => a.userId))]),
+  ]);
+  const possibleHireIds = [...possibleHireIdSet];
+
   const [users, stagedProjects] = await Promise.all([
     prisma.user.findMany({
-      where: { id: { in: [...memberUserIds, ...bidSubmitterIds, ...boardMemberIds] } },
+      where: { id: { in: [...memberUserIds, ...bidSubmitterIds, ...boardMemberIds, ...possibleHireIds] } },
       select: STAFFING_MEMBER_SELECT,
     }),
     stagedProjectIds.length > 0
@@ -303,6 +316,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   });
 
   const usersById = new Map(users.map((u) => [u.id, u]));
+  const waitlistByUser = groupWaitlistByUser(waitlist);
+  const domainNameById = new Map(domains.map((d) => [d.id, d.displayName]));
   const usersFor = (ids: string[]) =>
     ids.flatMap((id) => {
       const u = usersById.get(id);
@@ -316,6 +331,27 @@ export async function loader({ request }: Route.LoaderArgs) {
       ...(await toMemberInput(u, [], false)),
       manuallyAdded: true,
     })),
+    ...usersFor(possibleHireIds).map(async (u) => {
+      const base = await toMemberInput(u, [], false);
+      const entries = waitlistByUser.get(u.id) ?? [];
+      const listed = new Set(entries.map((e) => e.domainId));
+      const staleDomainIds = [
+        ...new Set(assignmentRows.filter((a) => a.userId === u.id && !listed.has(a.domainId)).map((a) => a.domainId)),
+      ];
+      const fromWaitlist = entries.length > 0 ? waitlistMember(entries, staleDomainIds) : null;
+      return {
+        ...base,
+        domainLevels: [
+          ...(fromWaitlist?.domainLevels ?? []),
+          ...staleDomainIds.map((domainId) => ({
+            domainId,
+            domainName: domainNameById.get(domainId) ?? "",
+            level: POSSIBLE_HIRE_LEVEL,
+          })),
+        ],
+        possibleHire: fromWaitlist?.possibleHire ?? { entries: [], staleDomainIds },
+      };
+    }),
   ]);
 
   // Apply the domain filter to the member pool — see matchesDomainFilter for
@@ -390,6 +426,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     cardOrder: cardOrders,
     projectNames,
     domainNames,
+    waitlist,
     bidsFormBound,
     ...presence,
   };
@@ -437,6 +474,7 @@ export default function StaffingPage() {
         cardOrder={data.cardOrder}
         projectNames={data.projectNames}
         domainNames={data.domainNames}
+        waitlist={data.waitlist}
         canManage={data.canManage}
       />
     </div>
