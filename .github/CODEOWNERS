@@ -1,0 +1,18 @@
+# Changes to these paths need a review from a code owner once "Require review from Code Owners"
+# is switched on for the staging and prod branch rules. The last matching line wins.
+
+/.github/workflows/ @Kiran-Jones
+/.github/CODEOWNERS @Kiran-Jones
+
+/dali-api/app/lib/auth* @Kiran-Jones
+/dali-api/app/lib/betterauth* @Kiran-Jones
+/dali-api/app/lib/roles.ts @Kiran-Jones
+/dali-api/app/lib/elevated-roles.server.ts @Kiran-Jones
+/dali-api/app/lib/request-origin.server.ts @Kiran-Jones
+/dali-api/app/lib/upload-keys.ts @Kiran-Jones
+/dali-api/app/lib/s3.server.ts @Kiran-Jones
+/dali-api/app/mcp/tool-policy.ts @Kiran-Jones
+/dali-api/prisma/migrations/ @Kiran-Jones
+
+# Guard tests, their allowlists and baselines (see /docs/contributing/security-guards).
+/dali-api/app/__tests__/guards/ @Kiran-Jones

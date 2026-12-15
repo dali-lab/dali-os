@@ -33,6 +33,7 @@
           "title": "Shipping",
           "pages": [
             "contributing/testing",
+            "contributing/security-guards",
             "contributing/deploy-and-ci",
             "contributing/external-contracts",
             "contributing/other-packages"
