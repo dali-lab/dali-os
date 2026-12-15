@@ -440,6 +440,7 @@ model User {
 
   // ─── Onboarding journeys ──────────────────────────────────────────────────
   journeysCreated       OnboardingJourney[]
+  journeyRevisions      OnboardingJourneyRevision[]
   journeyCollaborations OnboardingJourneyCollaborator[]
   journeyProgress       OnboardingJourneyProgress[]
   labSubmissions        OnboardingLabSubmission[]       @relation("LabSubmissionLearner")
@@ -8441,6 +8442,7 @@ model OnboardingJourney {
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
   versions      OnboardingJourneyVersion[]
+  revisions     OnboardingJourneyRevision[]
   offering      EducationOffering?
 
   @@index([domainId])
@@ -8460,6 +8462,24 @@ model OnboardingJourneyVersion {
   progress OnboardingJourneyProgress[]
 
   @@unique([journeyId, number])
+}
+
+// One point in a journey draft's edit history: who changed it and the content
+// after the change. Edits by the same person close together share one row.
+model OnboardingJourneyRevision {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  journeyId     String
+  authorId      String?
+  // "edit", "publish" or "restore".
+  kind          String
+  versionNumber Int?
+  content       Json
+
+  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  author  User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([journeyId, createdAt])
 }
 
 model OnboardingJourneyCollaborator {

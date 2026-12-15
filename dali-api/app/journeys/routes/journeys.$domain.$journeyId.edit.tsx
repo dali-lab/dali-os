@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { data, Link, redirect, useFetcher, useNavigate, useRevalidator, useSearchParams } from "react-router";
-import { Check, Eye, MonitorPlay, Plus, Unlink2 } from "lucide-react";
+import { Check, Eye, History, MonitorPlay, Plus, Unlink2 } from "lucide-react";
 import { z } from "zod";
 import type { Route } from "./+types/journeys.$domain.$journeyId.edit";
 import { buttonClasses } from "~/components/ui/Button";
 import { Segmented } from "~/components/ui/Segmented";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { parseJson } from "~/lib/validate";
 import { NoEditAccess } from "~/journeys/components/NoEditAccess";
 import { EditorGraph, parseEdgeId } from "~/journeys/components/graph/EditorGraph";
 import { EditorModuleList } from "~/journeys/components/editor/EditorModuleList";
+import { HistoryDrawer } from "~/journeys/components/editor/HistoryDrawer";
+import { MergeConflictDrawer } from "~/journeys/components/editor/MergeConflictDrawer";
 import { JourneyOverviewPanel } from "~/journeys/components/editor/JourneyOverviewPanel";
 import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPanel";
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
@@ -22,6 +25,7 @@ import {
   loadEditorJourney,
   publishJourney,
   requireJourneyViewer,
+  restoreRevision,
   saveDraft,
   toDomain,
   unpublishJourney,
@@ -51,8 +55,9 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 const MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 const bodySchema = z.discriminatedUnion("intent", [
-  z.object({ intent: z.literal("save"), draft: journeyContentSchema, version: z.string() }),
+  z.object({ intent: z.literal("save"), draft: journeyContentSchema, version: z.string(), base: journeyContentSchema.optional() }),
   z.object({ intent: z.literal("publish"), draft: journeyContentSchema, version: z.string() }),
+  z.object({ intent: z.literal("restore"), revisionId: z.string() }),
   z.object({ intent: z.literal("unpublish") }),
   z.object({ intent: z.literal("discard") }),
   z.object({ intent: z.literal("delete") }),
@@ -68,10 +73,14 @@ export async function action({ request, params }: Route.ActionArgs) {
       case "publish": {
         const draft = parseJourneyContent(body.draft);
         if (!draft) return { ok: false as const, status: 400, error: "That draft couldn't be read." };
-        return body.intent === "save"
-          ? saveDraft(viewer, params.journeyId, draft, body.version)
-          : publishJourney(viewer, params.journeyId, draft, body.version, request);
+        if (body.intent === "save") {
+          const base = body.base ? parseJourneyContent(body.base) : undefined;
+          return saveDraft(viewer, params.journeyId, draft, body.version, base ?? undefined);
+        }
+        return publishJourney(viewer, params.journeyId, draft, body.version, request);
       }
+      case "restore":
+        return restoreRevision(viewer, params.journeyId, body.revisionId);
       case "unpublish":
         return unpublishJourney(viewer, params.journeyId, request);
       case "discard":
@@ -232,7 +241,12 @@ function JourneyEditor({
   const dialog = useDialog();
   const navigate = useNavigate();
   const { revalidate } = useRevalidator();
-  const { draft, edit, state, error, publish, retry, publishing, published: publishCount } = useDraftAutosave(initialDraft, version);
+  const { draft, edit, state, error, publish, retry, publishing, published: publishCount, pending, resolve, mergedCount } = useDraftAutosave(initialDraft, version);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const toast = useToast();
+  useEffect(() => {
+    if (mergedCount > 0) toast.info("Merged in changes someone else saved.");
+  }, [mergedCount, toast]);
   const lifecycle = useFetcher<{ ok: boolean; intent?: string; error?: string }>();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -306,7 +320,7 @@ function JourneyEditor({
   // The fetcher goes idle only after the loaders have reloaded, so the fresh
   // draft is already in hand when the editor remounts.
   useEffect(() => {
-    if (lifecycle.state === "idle" && lifecycle.data?.ok && lifecycle.data.intent === "discard") onDiscarded();
+    if (lifecycle.state === "idle" && lifecycle.data?.ok && (lifecycle.data.intent === "discard" || lifecycle.data.intent === "restore")) onDiscarded();
   }, [lifecycle.state, lifecycle.data, onDiscarded]);
 
   return (
@@ -321,7 +335,7 @@ function JourneyEditor({
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <AccessButton journeyId={draft.id} variant="button" />
-          {state === "conflict" && (
+          {state === "conflict" && !pending && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload
             </button>
@@ -336,6 +350,10 @@ function JourneyEditor({
               Discard
             </button>
           )}
+          <button type="button" onClick={() => setHistoryOpen(true)} className={buttonClasses("secondary", "md")}>
+            <History className="h-4 w-4" aria-hidden />
+            History
+          </button>
           <button
             type="button"
             onClick={() => navigate(previewPath(domain.slug, draft.id))}
