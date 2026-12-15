@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Eye, Lock, Trash2, Users, X } from "lucide-react";
 import { LabAudienceGlyph } from "~/components/drive/AudienceSignal";
-import { SearchInput } from "~/components/ui/SearchInput";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { Radio } from "~/components/ui/Radio";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { buttonClasses } from "~/components/ui/Button";
@@ -47,7 +47,6 @@ export function NoteShareModal({
   const [groups, setGroups] = useState<Option[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const searchRef = useRef<HTMLInputElement | null>(null);
   const dialog = useDialog();
 
   useEffect(() => {
@@ -99,7 +98,6 @@ export function NoteShareModal({
       open={open}
       onClose={onClose}
       labelledBy="note-share-title"
-      initialFocusRef={searchRef}
       containerClassName={modalCardClass("max-w-lg")}
     >
       <ModalHeader
@@ -196,48 +194,31 @@ export function NoteShareModal({
           </ul>
         )}
 
-        <SearchInput
-          ref={searchRef}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+        <PersonPicker
+          value={null}
+          autoFocus
+          filterLocally={false}
+          ariaLabel="Search members by name"
           placeholder="Search members by name"
-          size="sm"
-          containerClassName="w-full"
+          people={members.map((m) => ({
+            id: m.id,
+            name: m.label,
+            secondary: alreadyShared.has(`User:${m.id}`) ? "Already shared" : null,
+          }))}
+          disabled={busy}
+          onQueryChange={setQuery}
+          onChange={(id) => {
+            if (!id || alreadyShared.has(`User:${id}`)) return;
+            void run(
+              { intent: "share-add", pageId: note.id, principalType: "User", principalId: id },
+              () => {
+                setQuery("");
+                setMembers([]);
+                void refreshShares();
+              },
+            );
+          }}
         />
-
-        {members.length > 0 && (
-          <ul className="flex flex-col gap-0.5 border border-border rounded-md p-1">
-            {members.map((m) => {
-              const shared = alreadyShared.has(`User:${m.id}`);
-              return (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    disabled={busy || shared}
-                    onClick={() =>
-                      void run(
-                        {
-                          intent: "share-add",
-                          pageId: note.id,
-                          principalType: "User",
-                          principalId: m.id,
-                        },
-                        () => {
-                          setQuery("");
-                          void refreshShares();
-                        },
-                      )
-                    }
-                    className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-muted/40 disabled:opacity-50 disabled:hover:bg-transparent"
-                  >
-                    {m.label}
-                    {shared && <span className="text-xs text-muted-foreground"> — already shared</span>}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
 
         {groups.length > 0 && (
           <label className="flex flex-col gap-1 text-xs">

@@ -39,6 +39,7 @@ import {
 import { Button } from "~/components/ui/Button";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { Radio } from "~/components/ui/Radio";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import {
@@ -609,21 +610,12 @@ function GroupCard({
   const confirmSubmit = useConfirmSubmit();
   const [expanded, setExpanded] = useState(false);
   const [addingMember, setAddingMember] = useState(false);
-  const [query, setQuery] = useState("");
 
   const isSystem = group.systemKey !== null;
   const editable = canEdit;
   const available = members.filter(
     (m) => m.isCurrentMember && !group.memberIds.includes(m.id),
   );
-  const filtered = available.filter((m) => {
-    if (!query) return true;
-    const q = query.toLowerCase();
-    return (
-      `${m.firstName} ${m.lastName}`.toLowerCase().includes(q) ||
-      (m.daliEmail ?? "").toLowerCase().includes(q)
-    );
-  });
 
   return (
     <div
@@ -804,42 +796,27 @@ function GroupCard({
                 "rounded-os-item",
               )}
             >
-              <SearchInput
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search…"
-                size="sm"
-                containerClassName="w-full"
+              <PersonPicker
+                value={null}
+                autoFocus
+                ariaLabel="Add member"
+                placeholder="Search members"
+                people={available.map((m) => ({
+                  id: m.id,
+                  name: memberLabel(m),
+                  secondary: m.daliEmail,
+                  photoUrl: m.photoUrl,
+                }))}
+                onChange={(id) => {
+                  if (!id) return;
+                  fetcher.submit({ intent: "add-member", groupId: group.id, userId: id }, { method: "post" });
+                  setAddingMember(false);
+                }}
               />
-              <div className="max-h-40 overflow-y-auto">
-                {filtered.slice(0, 30).map((m) => (
-                  <fetcher.Form
-                    key={m.id}
-                    method="post"
-                    onSubmit={() => {
-                      setAddingMember(false);
-                      setQuery("");
-                    }}
-                  >
-                    <input type="hidden" name="intent" value="add-member" />
-                    <input type="hidden" name="groupId" value={group.id} />
-                    <input type="hidden" name="userId" value={m.id} />
-                    <button
-                      type="submit"
-                      className="w-full text-left px-2 py-1 text-sm hover:bg-muted/50 rounded"
-                    >
-                      {memberLabel(m)}
-                    </button>
-                  </fetcher.Form>
-                ))}
-              </div>
               <div className="flex justify-end">
                 <button
                   type="button"
-                  onClick={() => {
-                    setAddingMember(false);
-                    setQuery("");
-                  }}
+                  onClick={() => setAddingMember(false)}
                   className="text-xs text-muted-foreground hover:text-foreground"
                 >
                   Cancel
