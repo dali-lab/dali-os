@@ -1,3 +1,4 @@
+import { useOsChrome } from "~/components/os-chrome";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { HubCard } from "~/components/resources/HubCard";
 import { HubCoverStudio } from "~/components/resources/HubCoverStudio";
@@ -74,6 +75,7 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function ResourcesIndex() {
+  const chrome = useOsChrome();
   const { cards, domains } = useLoaderData<typeof loader>();
   const fetcher = useFetcher<{ error?: string }>();
   const [studio, setStudio] = useState(false);
@@ -86,7 +88,7 @@ export default function ResourcesIndex() {
   return (
     <div className="min-h-dvh bg-card px-6 pb-16 sm:px-10">
       <header className="border-b border-os-container pb-4 pt-8">
-        <h1 className="font-heading text-4xl font-semibold tracking-tight text-foreground">
+        <h1 className={chrome.pageTitle}>
           Resources
         </h1>
       </header>
