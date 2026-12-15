@@ -1,3 +1,4 @@
+import { useOsChrome } from "~/components/os-chrome";
 import { useLoaderData, useSearchParams, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
@@ -182,6 +183,7 @@ const TYPE_FILTERS: {
 // ── Template picker ────────────────────────────────────────────────────────────
 
 export default function DriveHub() {
+  const chrome = useOsChrome();
   const {
     driveScopes: listedScopes,
     allTags,
@@ -677,7 +679,7 @@ export default function DriveHub() {
               chooser — the Finder move of clicking the window's own title to step
               out of the volume. The breadcrumb starts at the drive itself, so
               without this a top-level folder listing had no click path back. */}
-          <h1 className="font-heading text-4xl font-medium text-foreground">
+          <h1 className={chrome.pageTitle}>
             {effectiveScopeId && !isHiringLibrary ? (
               <button
                 type="button"

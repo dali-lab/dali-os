@@ -125,7 +125,7 @@ function NotebookControls({
     const ok = await dialog.confirm({
       title: "Move this notebook to Trash?",
       description: "The notebook and all of its notes go to Trash.",
-      confirmLabel: "Move to Trash",
+      confirmLabel: "Move to trash",
       tone: "destructive",
     });
     if (ok) {
@@ -208,7 +208,7 @@ function NotebookControls({
             <Menu.Item onSelect={() => void dissolve()}>Dissolve</Menu.Item>
             <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trash()}>
-              Move to Trash
+              Move to trash
             </Menu.Item>
           </Menu>
         )}
@@ -526,7 +526,7 @@ function TabMenu({
     const ok = await dialog.confirm({
       title: "Move this note to Trash?",
       description: `“${tab.label}” goes to Trash. You can restore it from there.`,
-      confirmLabel: "Move to Trash",
+      confirmLabel: "Move to trash",
       tone: "destructive",
     });
     if (!ok) return;
@@ -573,7 +573,7 @@ function TabMenu({
           <>
             <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trashNote()}>
-              Move to Trash
+              Move to trash
             </Menu.Item>
           </>
         )}
@@ -791,7 +791,7 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
         type="button"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
       >
         <List className="h-4 w-4" aria-hidden />
         <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">

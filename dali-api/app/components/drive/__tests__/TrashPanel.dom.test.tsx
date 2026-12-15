@@ -135,7 +135,7 @@ describe("TrashPanel", () => {
     await click(byTestId("trash-empty"));
     expect(posts()).toHaveLength(0);
     await click(byTestId("trash-empty"));
-    expect(dialog.confirm.mock.calls[1][0]).toMatchObject({ title: "Empty Trash?", tone: "destructive" });
+    expect(dialog.confirm.mock.calls[1][0]).toMatchObject({ title: "Empty trash?", tone: "destructive" });
     expect(posts()[0][1].body.get("intent")).toBe("empty");
     expect(posts()[0][1].body.has("drive")).toBe(false);
     expect(toast.success).toHaveBeenCalledWith("Deleted 9 items permanently");

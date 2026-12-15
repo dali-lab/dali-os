@@ -167,7 +167,7 @@ export function SlidesTab({
                 type="button"
                 onClick={() => setOpenAt(s.id)}
                 aria-label={`Edit slide ${i + 1}${s.title.trim() ? `: ${s.title}` : ""}`}
-                className="w-full overflow-hidden rounded-lg ring-1 ring-os-container transition-shadow hover:ring-2 hover:ring-os-accent"
+                className="w-full overflow-hidden rounded-lg ring-1 ring-os-container transition-shadow hover:ring-2 hover:ring-os-accent-ink"
               >
                 <SlideCanvas slide={s} className="pointer-events-none" />
               </button>

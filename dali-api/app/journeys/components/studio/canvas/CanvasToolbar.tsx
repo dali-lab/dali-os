@@ -134,7 +134,7 @@ export function CanvasToolbar({
                 onClick={() => onTool(id)}
                 className={cn(
                   "grid h-10 w-10 place-items-center rounded-os-item transition-colors",
-                  tool === id ? "bg-os-accent text-os-bg" : "text-os-grey hover:bg-os-hover-strong hover:text-foreground",
+                  tool === id ? "bg-os-accent text-os-on-accent" : "text-os-grey hover:bg-os-hover-strong hover:text-foreground",
                 )}
               >
                 <Icon className="h-[18px] w-[18px]" />

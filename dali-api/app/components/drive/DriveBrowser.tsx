@@ -1004,7 +1004,7 @@ export function DriveBrowser({
               data-drive-pane
               onKeyDown={onPaneKeyDown}
               className={cn(
-                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-accent/30",
+                "min-w-0 overflow-x-auto rounded-os-item border border-border focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-os-focus",
                 // Room under the columns for the floating selection bar.
                 showBulk && "pb-14",
               )}
@@ -1130,7 +1130,7 @@ export function DriveBrowser({
                 className={cn(
                   "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item select-none",
                   !spacesLayout && "border border-border",
-                  "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-accent/30",
+                  "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-focus",
                   // Room under the last row for the floating selection bar.
                   // Padding below the content moves nothing above it.
                   showBulk && "pb-14",

@@ -96,7 +96,7 @@ function GapMarks({ gaps, stage }: { gaps: Gap[]; stage: Stage }) {
           }
         >
           <span className="absolute bg-os-accent" style={g.axis === "x" ? { left: 0, right: 0, height: 1 } : { top: 0, bottom: 0, width: 1 }} />
-          <span className="relative rounded-full bg-os-accent px-1.5 text-[10px] font-semibold leading-4 text-os-bg">{g.value}</span>
+          <span className="relative rounded-full bg-os-accent px-1.5 text-[10px] font-semibold leading-4 text-os-on-accent">{g.value}</span>
         </span>
       ))}
     </>
@@ -455,7 +455,7 @@ export function FreeformLayer({
               )}
               {!cropping && rotatable && <span aria-hidden className="pointer-events-none absolute w-px bg-os-accent" style={{ left: "50%", top: -18, height: 18 }} />}
               {kind === "rotate" && live && (
-                <span data-rotate-badge className="absolute -translate-x-1/2 whitespace-nowrap rounded-md bg-os-accent px-1.5 py-0.5 text-[11px] font-medium text-os-bg" style={{ left: "50%", top: -52 }}>
+                <span data-rotate-badge className="absolute -translate-x-1/2 whitespace-nowrap rounded-md bg-os-accent px-1.5 py-0.5 text-[11px] font-medium text-os-on-accent" style={{ left: "50%", top: -52 }}>
                   {signed(Math.round(live.rot))}°
                 </span>
               )}
@@ -466,7 +466,7 @@ export function FreeformLayer({
       {singleItem && singleItem.element.slot !== null && explicitPlacement(singleItem.element) && !frame && (
         <span
           data-freeform-badge
-          className="pointer-events-none absolute whitespace-nowrap rounded-md bg-os-accent px-1.5 py-0.5 text-[11px] font-medium text-os-bg"
+          className="pointer-events-none absolute whitespace-nowrap rounded-md bg-os-accent px-1.5 py-0.5 text-[11px] font-medium text-os-on-accent"
           style={{ left: pct(singleItem.placed.x, stage.w), top: pct(singleItem.placed.y, stage.h), transform: "translateY(-150%)" }}
         >
           {singleItem.placed.rot ? `Freeform ${signed(Math.round(singleItem.placed.rot))}°` : "Freeform"}
