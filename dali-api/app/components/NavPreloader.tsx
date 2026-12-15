@@ -51,7 +51,7 @@ function preloadAllowed(): boolean {
   return !(conn.effectiveType ?? '').includes('2g')
 }
 
-function whenIdle(fn: () => void): () => void {
+export function whenIdle(fn: () => void): () => void {
   const win = window as IdleWindow
   if (typeof win.requestIdleCallback === 'function') {
     const id = win.requestIdleCallback(fn, { timeout: IDLE_TIMEOUT_MS })
