@@ -1,6 +1,6 @@
 # DALI OS
 
-Internal operations platform for DALI Lab. One React Router 7 app (`dali-api/`) serves the UI, the JSON API, the MCP server, and the Hocuspocus realtime collab server. Native clients (desktop, iOS, the mobile member app, two Chrome extensions) and a Modal transcription service live alongside it in this repo.
+Internal operations platform for DALI Lab. One React Router 7 app (`dali-api/`) serves the UI, the JSON API, the MCP server, and the Hocuspocus realtime collab server. Native clients (desktop, iOS, the mobile member app, a Chrome extension) and a Modal transcription service live alongside it in this repo.
 
 Covers hiring, projects and sprints, members and mentorship, alumni, partners, calendar, rooms and booking links, education and journeys, Drive (docs and files), forms, signing, expenses, payroll, and lab-wide notifications.
 
@@ -33,7 +33,6 @@ dali-api/               the app (see dali-api/README.md)
     calendar/           meetings, scheduling, check-in
     booking/            public booking links
     rooms/              room bookings, iPad door displays
-    ems/                booking sources for the EMS extension
     education/          offerings, sessions, assignments
     journeys/           self-paced learning journeys
     forms/              form builder and responses
@@ -65,7 +64,6 @@ desktop/                Tauri v2 shell (macOS, Linux, Windows)
 ios/                    SwiftUI app (iPad room display, iPhone placeholder)
 mobile/                 Expo React Native member app (iOS and Android)
 jobx-extension/         Chrome extension: fill JobX timesheets from DALI OS
-ems-extension/          Chrome extension: book EMS rooms for course sessions
 specs/                  design docs; specs/archive/ holds superseded plans
 .github/workflows/      CI/CD
 docker-compose.yml      local Postgres + app + Prisma Studio
@@ -171,7 +169,6 @@ Documents are CRDT-synced through the Hocuspocus server (`app/collab/server.ts`)
 - `ios/`: SwiftUI iPad door display and wallet-pass check-in. See `ios/README.md`.
 - `mobile/`: Expo React Native member app (iOS and Android) reading `/api/mobile/*`. `mobile-release.yml` ships an EAS build or OTA update from `prod`. See `mobile/README.md`.
 - `jobx-extension/`: Chrome extension that fills Dartmouth JobX timesheets from logged hours. See its README.
-- `ems-extension/`: Chrome extension for Core and Admin that books Dartmouth EMS rooms for course sessions. See its README.
 
 ## Pointers
 

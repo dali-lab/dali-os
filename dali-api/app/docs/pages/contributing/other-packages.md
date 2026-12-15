@@ -1,6 +1,6 @@
 ---
 title: "Other packages"
-description: "The inference service, iOS app, mobile app, desktop app and Chrome extensions that live beside the API."
+description: "The inference service, iOS app, mobile app, desktop app and JobX extension that live beside the API."
 questions: ["What lives beside the API in the repo?","How do I run the mobile app?","What does the inference service do?"]
 ---
 
@@ -56,7 +56,3 @@ It needs Rust (stable), Node 22, and the platform toolchain. The main window loa
 ## jobx-extension
 
 `jobx-extension/` is a Chrome extension that fills the Dartmouth JobX timesheet from hours logged in DALI OS. It adds a **Fill from DALI** button on the JobX timesheet page, never submits the timesheet, and always talks to production. It calls `/api/timesheets/export`, so that route is an [external contract](/contributing/external-contracts).
-
-## ems-extension
-
-`ems-extension/` is a Chrome extension for Core and Admin that books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS. It adds a **Book rooms from DALI OS** button on the EMS Create A Reservation page. It calls `/api/ems/sources/*`, so those routes are an [external contract](/contributing/external-contracts).

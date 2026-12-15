@@ -10,7 +10,7 @@ See the [README](README.md) for local dev setup, commands, and environments. Add
 
 - All PRs target `staging`, not `prod`.
 - Branch names: `feat/<short-description>` or `fix/<short-description>`. Claude's branches use `claude/issue-<N>`.
-- Write a clear PR description. Call out data-losing migrations, collab schema changes, and changes to the routes the desktop app depends on (`/auth/pair/*`, `/auth/handoff`, `/link`, `/api/notifications*` including `/api/notifications/:id/read` and `/rsvp`, `/api/desktop/*`, `/calendar/meeting/:id`). The mobile, iOS, JobX, EMS extension and other client contracts are listed under "External API consumers" in `CLAUDE.md`; changes to them must be additive.
+- Write a clear PR description. Call out data-losing migrations, collab schema changes, and changes to the routes the desktop app depends on (`/auth/pair/*`, `/auth/handoff`, `/link`, `/api/notifications*` including `/api/notifications/:id/read` and `/rsvp`, `/api/desktop/*`, `/calendar/meeting/:id`). The mobile, iOS and JobX contracts are listed under "External API consumers" in `CLAUDE.md`; changes to them must be additive.
 
 **Promotion to prod**
 

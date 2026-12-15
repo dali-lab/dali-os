@@ -11,7 +11,6 @@ Some routes serve clients that cannot be hot-fixed. Changes to them must be addi
 | Mobile app | `/api/mobile/*`, `/api/meeting-recordings/*`, and `/api/tasks/:id/move`, `/api/notebooks`, `/api/notebooks/:id`, `/api/notifications/:id/rsvp`, `/api/wallet/google/save-url`, `/auth/handoff`, `/documents/:id?embed=1` | Additive only. Builds already on phones keep the old shape until people update. |
 | iOS room display | `/api/room-display/*` | Additive only |
 | JobX extension | `/api/timesheets/export` | Additive only |
-| EMS booking extension | `/api/ems/sources/:kind`, `/api/ems/sources/:kind/:id`, `/api/ems/sources/:kind/:id/bookings` | Additive only |
 | dali-kiosk | `TaskStatusChange` table, read directly from Postgres | Do not rename or reshape the table or its columns |
 | dali.website | `/api/v1/public/*` | Additive only. See [Public API](/building/public-api). |
 | MCP clients | Tool names and input schemas in `app/mcp/` | Renames and merges are allowed outright. Clients refetch `tools/list`. A new tool, or a change to what one does, gets a [changelog](/changelog) line. |
