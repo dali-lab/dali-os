@@ -716,15 +716,12 @@ export default function HiringOnboarding() {
   };
 
   const cycleValue = selectedCycleId ?? "";
-  const { bodyText, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const remindCycle = cycleValue === "all" ? "all" : cycleValue;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="sr-only">Onboarding</h1>
-        <p className={bodyText}>Accepted applicants and their onboarding progress.</p>
-      </div>
+      <h1 className="sr-only">Onboarding</h1>
 
       <div className={cn(panel, "p-4")}>
         <FormBindingRow

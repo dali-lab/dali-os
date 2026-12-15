@@ -45,7 +45,7 @@ export function Breadcrumb({
     <nav
       aria-label="Breadcrumb"
       data-testid="drive-breadcrumb"
-      className="flex flex-wrap items-center gap-2 min-w-0 min-h-[1.75rem] text-base"
+      className="flex flex-wrap items-center gap-1 min-w-0 min-h-[1.75rem] text-base"
     >
       {showRoot && (
         <button

@@ -7,6 +7,7 @@ import { Pill } from "~/components/ui/Pill";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { EmptyState } from "~/components/ui/empty-state/EmptyState";
 import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 import { relativeTime } from "~/lib/relative-time";
 import {
   FileSignature,
@@ -95,33 +96,7 @@ export function AgreementsConsole() {
           }))}
         />
       )}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="sr-only">Agreements</h1>
-          <p className={`mt-1 ${chrome.bodyText}`}>
-            Signing status across every agreement
-            {termCode ? ` · ${termCode}` : ""}. Author versions, place fields and publish in the{" "}
-            <Link to="/drive?type=agreement" className="text-os-accent hover:underline">
-              Drive
-            </Link>
-            ; issue, track completion and nudge signers here.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap shrink-0">
-          {terms.length > 0 && termId && (
-            <TermFilter terms={terms} selected={selected} includeAll={false} replace />
-          )}
-          {termId && (
-            <IssueTermAgreementsButton
-              termId={termId}
-              label={`Issue all${termCode ? ` for ${termCode}` : ""}`}
-            />
-          )}
-          <Link to="/drive?type=agreement" className={buttonClasses("secondary", "sm")}>
-            <FileSignature className="w-4 h-4" /> Open in Drive
-          </Link>
-        </div>
-      </div>
+      <h1 className="sr-only">Agreements</h1>
 
       {needsAttention.length > 0 && (
         <section className="space-y-3">
@@ -140,11 +115,26 @@ export function AgreementsConsole() {
             Completion
             <InfoTip content="Percentage of the audience who have signed each in-force version. Only enumerable audiences (returning members, mentors, new members) show a progress bar; non-enumerable ones show a raw count." />
           </h2>
-          {pastCount > 0 && (
-            <Button variant="ghost" size="xs" onClick={() => setShowPast((v) => !v)}>
-              {showPast ? "Hide past terms" : `Show past terms (${pastCount})`}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {pastCount > 0 && (
+              <Button variant="ghost" size="xs" onClick={() => setShowPast((v) => !v)}>
+                {showPast ? "Hide past terms" : `Show past terms (${pastCount})`}
+              </Button>
+            )}
+            {terms.length > 0 && termId && (
+              <TermFilter terms={terms} selected={selected} includeAll={false} replace />
+            )}
+            {termId && (
+              <IssueTermAgreementsButton
+                termId={termId}
+                className="h-9"
+                label={`Issue all${termCode ? ` for ${termCode}` : ""}`}
+              />
+            )}
+            <Link to="/drive?type=agreement" className={cn(buttonClasses("secondary", "sm"), "h-9")}>
+              <FileSignature className="w-4 h-4" /> Open in Drive
+            </Link>
+          </div>
         </div>
         {rows.length === 0 ? (
           <EmptyState art="page-seal" title={`Nothing in force${termCode ? ` for ${termCode}` : ""} yet`}>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRevalidator } from "react-router";
 import { ChevronLeft, UserPlus, X } from "lucide-react";
-import { PersonPicker } from "~/components/ui/PersonPicker";
+import { SearchInput } from "~/components/ui/SearchInput";
 import { OS_SURFACE_CLASS, filterPillClass } from "~/components/ui/floating/styles";
 import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -226,28 +226,45 @@ export function AddMemberFlow({
 
       {open && (
         <div
-          className={cn("absolute right-0 mt-1 w-80 max-w-[calc(100vw-1rem)] z-50 p-2", OS_SURFACE_CLASS)}
+          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] z-50 p-3", OS_SURFACE_CLASS)}
         >
           {!selected ? (
             // ── Step 1: pick a person ──────────────────────────────────────
             <>
-              <PersonPicker
-                people={results.map((p) => ({
-                  id: p.userId,
-                  name: p.name,
-                  secondary: [p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · "),
-                }))}
-                value={null}
-                onChange={(id) => setSelected(results.find((p) => p.userId === id) ?? null)}
-                onQueryChange={setQ}
-                filterLocally={false}
+              <SearchInput
+                variant="bare"
+                size="sm"
                 autoFocus
-                ariaLabel="Search members"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
                 placeholder="Search members by name or email…"
-                noMatchesLabel={
-                  q.trim().length < 2 ? "Type two letters to search." : loading ? "Searching…" : "No members found."
-                }
+                aria-label="Search members"
+                containerClassName="border-b border-os-container px-1 pb-2"
               />
+              <ul role="listbox" aria-label="Members" className="mt-1 flex max-h-64 flex-col overflow-y-auto">
+                {results.length === 0 ? (
+                  <li className="px-3 py-2 text-sm text-muted-foreground">
+                    {q.trim().length < 2 ? "Type two letters to search." : loading ? "Searching…" : "No members found."}
+                  </li>
+                ) : (
+                  results.map((p) => (
+                    <li key={p.userId} role="none">
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={false}
+                        onClick={() => setSelected(p)}
+                        className="flex w-full flex-col rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-os-container"
+                      >
+                        <span className="font-medium text-foreground">{p.name}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {[p.email, p.onBoard ? "On board" : "Not on board"].filter(Boolean).join(" · ")}
+                        </span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
               {error && <p className="text-xs text-destructive mt-1.5">{error}</p>}
             </>
           ) : (

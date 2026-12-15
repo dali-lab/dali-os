@@ -23,7 +23,7 @@ export function StepEditor({
   passesWithStarter?: boolean;
 }) {
   return (
-    <li className="rounded-os-item bg-os-well p-3">
+    <li className="os-glass-well rounded-os-item p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs font-medium tabular-nums text-os-grey">
           Step {index + 1}

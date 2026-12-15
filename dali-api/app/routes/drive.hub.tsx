@@ -1,7 +1,7 @@
 import { useLoaderData, useSearchParams, useNavigate, useLocation, redirect } from "react-router";
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/drive.hub";
-import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Tag as TagIcon, Trash2, MoreHorizontal, X, Shapes, Presentation, NotebookPen } from "lucide-react";
+import { FileText, ClipboardList, FileSignature, Paperclip, Plus, ChevronDown, LayoutTemplate, Trash2, MoreHorizontal, Shapes, Presentation, NotebookPen } from "lucide-react";
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -10,14 +10,13 @@ import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { useDriveScopes } from "~/components/drive/use-drive-scopes";
 import { useDriveFavorites } from "~/components/drive/use-drive-favorites";
-import { TermFilter } from "~/components/TermFilter";
 import { loadAllDocTags, loadItemTagIds } from "~/drive/lib/drive-hub.server";
 import { buildDriveScopeArgs } from "~/drive/lib/drive-scope-args.server";
 import { loadDriveScopeContents, loadDriveScopeList } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { FileDropOptions, RowActions } from "~/components/drive/DriveBrowser";
-import { DriveTagFilter } from "~/components/drive/DriveTagFilter";
+import { DriveFilters } from "~/components/drive/DriveFilters";
 import { DRIVE_TOOLBAR_BTN, DRIVE_TOOLBAR_ICON_BTN } from "~/components/drive/toolbar";
 import { FolderPicker } from "~/components/drive/FolderPicker";
 import { driveShellTrail, publishDriveScopes } from "~/components/drive/drive-trail";
@@ -38,6 +37,7 @@ import { useToast } from "~/components/ui/toast";
 import { driveNoticeMessage } from "~/drive/lib/drive-notices";
 import { Menu, Select } from "~/components/ui/floating";
 import { parseTypeFilter, type DriveTypeFilter } from "~/components/drive/type-filter";
+import { listingAt } from "~/components/drive/browser-items";
 import { cn } from "~/lib/cn";
 import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { ALL_PROJECTS_SPACE_KEY, isProcessRootSpace, isVirtualSpace, sharedSpaceItems, SHARED_SPACE_KEY } from "~/drive/lib/drive-spaces";
@@ -61,6 +61,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Drive · DALI OS" }];
 // per route. Every project scope collapses to one `drive.project` guide (the
 // default branch) to avoid a near-identical guide per project.
 export const handle = {
+  flushPane: true,
   /** The open space and folder, for the page bar's trail. */
   shellTrail: (data: unknown, params: URLSearchParams) =>
     driveShellTrail((data as { driveScopes?: LocatableScope[] } | undefined)?.driveScopes, params),
@@ -118,10 +119,11 @@ export async function loader({ request }: Route.LoaderArgs) {
     throw redirect(`${url.pathname}?${next}`);
   }
 
-  const spacesOn = !url.pathname.startsWith("/hiring/library") && (await isFeatureEnabled("drive-spaces", userId, roles, request));
+  const inHiringLibrary = url.pathname.startsWith("/hiring/library");
+  const spacesOn = !inHiringLibrary && (await isFeatureEnabled("drive-spaces", userId, roles, request));
   const termId = termFilter.isAll ? null : termFilter.termId;
   const [args, allTags, spaces] = await Promise.all([
-    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: spacesOn }),
+    buildDriveScopeArgs({ auth, isCore: roles.isCore, termId, request, withOwners: spacesOn || inHiringLibrary }),
     loadAllDocTags(),
     spacesOn ? loadSpacesColumn({ userId, isCore: roles.isCore, termId }) : null,
   ]);
@@ -551,11 +553,6 @@ export default function DriveHub() {
     [selectedTagIds, toggleTag],
   );
 
-  const clearTags = useCallback(() => {
-    patchParams((p) => p.delete("tag"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   // Undefined when nothing is selected — DriveBrowser reads the absence of this
   // as "tag filter off" rather than taking a separate flag.
   const tagFilter = useMemo(() => {
@@ -564,78 +561,39 @@ export default function DriveHub() {
       (itemTagIds[item.id] ?? []).some((id) => selectedTagIds.has(id));
   }, [selectedTagIds, itemTagIds]);
 
-  // The active tags as removable chips. The picker itself is the compact
-  // DriveTagFilter dropdown in the toolbar (below); this strip only shows what's
-  // currently filtering, so it stays empty — and takes no vertical space — until
-  // a tag is selected.
-  const selectedTags = allTags.filter((t) => selectedTagIds.has(t.id));
-  const tagChips =
-    selectedTags.length > 0 ? (
-      <div className="flex items-center gap-2 flex-wrap pb-1">
-        <TagIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-        {selectedTags.map((tag) => (
-          <button
-            key={tag.id}
-            type="button"
-            onClick={() => toggleTag(tag.id)}
-            aria-label={`Remove ${tag.label} filter`}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border font-medium transition-colors",
-              "px-3.5 py-1.5 text-sm",
-              "border-os-accent bg-os-accent/15 text-os-accent hover:bg-os-accent/25",
-            )}
-          >
-            {tag.label}
-            <X className="w-3 h-3" />
-          </button>
-        ))}
-        <button
-          type="button"
-          onClick={clearTags}
-          className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground text-sm"
-        >
-          Clear
-        </button>
-      </div>
-    ) : null;
-
   const caps = { canManageAgreements };
   const visibleFilters = TYPE_FILTERS.filter((f) => !f.requiresCap || caps[f.requiresCap]);
 
-  // Type filter as the site's Select dropdown (matches members/forms filters),
-  // collapsing the old chip row into one compact control.
+  const folderItems = useMemo(
+    () => (currentScope ? listingAt(currentScope.items, currentFolderId, "all", { key: "name", dir: "asc" }) : []),
+    [currentScope, currentFolderId],
+  );
+  const setTagIds = useCallback(
+    (next: string[]) => {
+      patchParams((p) => {
+        p.delete("tag");
+        for (const id of next) p.append("tag", id);
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
   const filterControl = (
     <>
-      <div data-testid="drive-filter">
-        <Select<DriveTypeFilter>
-          value={typeFilter}
-          onChange={setTypeFilter}
-          ariaLabel="Filter by type"
-          align="right"
-          options={visibleFilters.map((f) => ({ value: f.value, label: f.label, icon: f.icon }))}
-          buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-        />
-      </div>
-      {/* Scopes the term-aware spaces — Projects and Education. My Drive /
-          General / Core are never term-bound. */}
-      {terms.length > 0 && (
-        <div data-testid="drive-term-filter">
-          <TermFilter terms={terms} selected={selectedTerm} searchable />
-        </div>
-      )}
-      {/* Multi-select tag filter. Shown only when the lab has tags — otherwise
-          the pill would open onto an empty list. Selection lives in the URL
-          (?tag=), shared with the removable chips under the toolbar. */}
-      {allTags.length > 0 && (
-        <div data-testid="drive-tag-filter">
-          <DriveTagFilter
-            tags={allTags}
-            selectedIds={selectedTagIds}
-            onToggle={toggleTag}
-            onClear={clearTags}
-          />
-        </div>
-      )}
+      <DriveFilters
+        items={folderItems}
+        typeOptions={visibleFilters.filter((f) => f.value !== "all").map((f) => ({ value: f.value as Exclude<DriveTypeFilter, "all">, label: f.label, icon: f.icon }))}
+        typeValue={typeFilter}
+        onTypeChange={setTypeFilter}
+        tags={allTags}
+        itemTagIds={itemTagIds}
+        selectedTagIds={selectedTagIds}
+        onTagsChange={setTagIds}
+        terms={terms}
+        selectedTerm={selectedTerm}
+        onTermChange={(term) => patchParams((p) => p.set("term", term))}
+      />
     </>
   );
 
@@ -712,7 +670,8 @@ export default function DriveHub() {
 
   const body = (
     <>
-      {!spaces && (
+      {isHiringLibrary && <h1 className="sr-only">Library</h1>}
+      {!spaces && !isHiringLibrary && (
         <header className="flex items-start justify-between gap-3 flex-wrap">
           {/* Inside a drive the title doubles as the way back out to the drive
               chooser — the Finder move of clicking the window's own title to step
@@ -768,11 +727,6 @@ export default function DriveHub() {
           filterControl={filterControl}
           newMenu={spaces ? null : toolbarActions}
           overflowMenu={overflowMenu}
-          tagChips={
-            <>
-              {tagChips}
-            </>
-          }
           tagFilter={tagFilter}
           onTagClick={applyTag}
           receiverViewer={{ isCore: canManageAgreements, isProjectMember: true }}
@@ -821,7 +775,7 @@ export default function DriveHub() {
 
   return (
     <DriveHistoryContext.Provider value={history}>
-      <SpacesLayoutContext.Provider value={!!spaces}>
+      <SpacesLayoutContext.Provider value={!!spaces || isHiringLibrary}>
         {spaces ? (
           <div className="flex w-full gap-6">
             <SpacesColumn
@@ -837,10 +791,10 @@ export default function DriveHub() {
                 else onNavigate(target.kind === "all-projects" ? ALL_PROJECTS_SPACE_KEY : target.kind, null);
               }}
             />
-            <div className="flex min-w-0 flex-1 flex-col gap-4">{body}</div>
+            <div key={`${activeSpace.kind}:${"id" in activeSpace ? activeSpace.id : ""}`} className="os-enter-rise flex min-w-0 flex-1 flex-col gap-4">{body}</div>
           </div>
         ) : (
-          <div className="w-full flex flex-col gap-4">{body}</div>
+          <div className={cn("w-full flex flex-col gap-4", isHiringLibrary && "os-enter-rise")}>{body}</div>
         )}
       </SpacesLayoutContext.Provider>
     </DriveHistoryContext.Provider>

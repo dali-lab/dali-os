@@ -225,7 +225,7 @@ export function Select<T extends string = string>({
             <span className={`min-w-0 truncate ${current ? "" : "text-muted-foreground"}`}>
               {current?.label ?? placeholder ?? ""}
             </span>
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`} />
           </>
         )}
       </button>
@@ -255,7 +255,7 @@ export function Select<T extends string = string>({
                       ref={(node) => {
                         listRef.current[i] = node;
                       }}
-                      className={`flex w-full items-start gap-2 text-left text-sm transition-colors disabled:opacity-50 rounded-lg px-3 py-2 ${
+                      className={`flex w-full items-start gap-2 text-left text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] disabled:opacity-50 rounded-lg px-3 py-2 ${
                         // The design's own row fill, not a translucent wash
                         // of it — 50% muted over the card reads as a muddy
                         // tint rather than a selected row.

@@ -66,13 +66,13 @@ export function useCalendarView(timezone: string): CalendarViewState {
     1,
     Math.round((rangeEnd.getTime() - rangeStart.getTime()) / 86_400_000),
   );
-  const days = buildGridDays(rangeStart.toISOString(), dayCount);
+  const days = buildGridDays(rangeStart.toISOString(), dayCount, timezone);
   // For month view rangeStart is the Sunday before the 1st, so +14d lands
   // mid-month. Agenda shares the month window, so its focus tracks the month too.
   const focusDate =
     view === "month" || view === "agenda"
       ? new Date(rangeStart.getTime() + 14 * 86_400_000)
-      : rangeStart;
+      : days[0].dateUtc;
   const anchorMonth = { year: focusDate.getUTCFullYear(), month: focusDate.getUTCMonth() + 1 };
 
   const setParams = (mut: (p: URLSearchParams) => void) =>

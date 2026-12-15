@@ -15,13 +15,11 @@ import { ModuleListView } from "~/journeys/components/ModuleListView";
 import { ModulePreviewPanel } from "~/journeys/components/ModulePreviewPanel";
 import { Segmented } from "~/components/ui/Segmented";
 import {
-  canCreateIn,
   findDomain,
   loadLearnerJourney,
   requireJourneyViewer,
   toDomain,
 } from "~/journeys/lib/journeys.server";
-import { DuplicateJourneyButton } from "~/journeys/components/DuplicateJourneyButton";
 import { progressAction } from "~/journeys/lib/progress-action.server";
 import { getJourneyProgress, journeyTitle, nextAvailableModule } from "~/journeys/lib/journey";
 import { domainPath, editPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
@@ -42,8 +40,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const slug = toDomain(domain).slug;
   const found = await loadLearnerJourney(viewer, domain.id, params.journeyId);
   if (!found) throw redirect(domainPath(slug));
-  const canDuplicate = !found.role && !found.preview && found.isLive && canCreateIn(viewer, domain.id);
-  return { domain: toDomain(domain), ...found, canDuplicate };
+  return { domain: toDomain(domain), ...found };
 }
 
 export async function action({ request, params }: Route.ActionArgs) {
@@ -58,7 +55,7 @@ const LEGEND = [
 ];
 
 export default function JourneyMap({ loaderData }: Route.ComponentProps) {
-  const { domain, journey, role, creator, completed: completedKeys, preview, updateAvailable, canDuplicate } = loaderData;
+  const { domain, journey, role, creator, completed: completedKeys, preview, updateAvailable } = loaderData;
   const { pageTitle, bodyText } = useOsChrome();
   const dialog = useDialog();
   const reset = useFetcher();
@@ -126,7 +123,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
     <div className="flex flex-col gap-6">
       {preview && <PreviewBanner editHref={editPath(domain.slug, journey.id)} />}
       {updateAvailable && (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 rounded-os-card bg-os-card px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 os-glass rounded-os-card px-5 py-3">
           <p className="text-sm text-os-grey">
             <span className="font-medium text-foreground">This journey was updated.</span> You're still on the version
             you started.
@@ -156,11 +153,6 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
                 Edit journey
               </Link>
               <AccessButton journeyId={journey.id} variant="button" />
-            </div>
-          )}
-          {canDuplicate && (
-            <div className="flex shrink-0 items-center gap-2">
-              <DuplicateJourneyButton domainSlug={domain.slug} journeyId={journey.id} size="sm" />
             </div>
           )}
         </div>
@@ -219,7 +211,7 @@ export default function JourneyMap({ loaderData }: Route.ComponentProps) {
       <div className={cn("flex flex-col gap-4", fullscreen && `fixed inset-0 ${Z.takeover} overflow-y-auto bg-os-bg p-4 sm:p-6`)}>
         <div
           className={cn(
-            "relative overflow-hidden rounded-os-card bg-os-well",
+            "os-glass-well relative overflow-hidden rounded-os-card",
             fullscreen ? "min-h-[60vh] flex-1" : "h-[60vh] min-h-[360px]",
           )}
         >

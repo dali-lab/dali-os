@@ -17,7 +17,7 @@ import { Z } from "../z";
 export const OS_SURFACE_CLASS =
   "rounded-os-card border border-os-container bg-os-card shadow-[0_16px_40px_var(--color-os-shadow)]";
 
-export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none motion-safe:animate-panel-in`;
+export const OS_PANEL_CLASS = `${Z.popover} overflow-y-auto ${OS_SURFACE_CLASS} p-1.5 focus:outline-none motion-safe:animate-panel-in origin-top`;
 
 // No text colour: cn() has no tailwind-merge, so a row's own colour
 // (destructive, muted) would race a base text-foreground on stylesheet order.
@@ -33,7 +33,7 @@ export const OS_SELECT_TRIGGER_CLASS =
  * a width alongside it (`cn(filterPillClass(), "w-full sm:w-40")`).
  */
 export const OS_FILTER_PILL_CLASS =
-  "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-sm text-foreground transition-colors hover:bg-muted/40";
+  "inline-flex h-9 items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 text-sm text-foreground transition-[background-color,transform] duration-150 hover:bg-muted/40 active:scale-[0.98]";
 
 export function filterPillClass() {
   return OS_FILTER_PILL_CLASS;

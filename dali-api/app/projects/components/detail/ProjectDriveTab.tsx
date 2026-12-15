@@ -30,6 +30,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
 import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
@@ -409,16 +410,12 @@ export function ProjectDriveTab({
   );
 
   const filterControl = (
-    <div data-testid="drive-filter">
-      <Select<ProjectDriveTypeFilter>
-        value={typeFilter}
-        onChange={setTypeFilter}
-        ariaLabel="Filter by type"
-        align="right"
-        options={PROJECT_TYPE_FILTERS.map((f) => ({ value: f.value, label: f.label, icon: f.icon }))}
-        buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-      />
-    </div>
+    <DriveFilters
+      items={projectDriveScope.items}
+      typeOptions={PROJECT_TYPE_FILTERS.filter((f) => f.value !== "all") as TypeOption<Exclude<ProjectDriveTypeFilter, "all">>[]}
+      typeValue={typeFilter}
+      onTypeChange={setTypeFilter}
+    />
   );
 
   // The same New control the unified Drive wears — this tab is the same

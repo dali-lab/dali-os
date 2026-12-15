@@ -37,7 +37,7 @@ export function ReviewDetail({ entry }: { entry: ReviewEntry }) {
   };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-os-card border border-os-container bg-os-card">
+    <div className="flex flex-col overflow-hidden os-glass rounded-os-card">
       <header className="flex shrink-0 items-center justify-between gap-4 border-b border-os-container px-4 py-3">
         <div className="flex min-w-0 items-center gap-3">
           <Avatar photoUrl={learner.photoUrl} name={learner.name} size="sm" />

@@ -9,7 +9,7 @@ import { STICKY_COLORS } from "~/journeys/lib/studio";
 import type { StickyColor } from "~/journeys/lib/studio-types";
 import { toolAllowed, type BoardMode, type CanvasTool } from "./canvas-geometry";
 
-export const PANEL = "rounded-os-card border border-os-container bg-os-card shadow-[0_8px_24px_var(--color-os-shadow)]";
+export const PANEL = "os-glass rounded-os-card shadow-[0_8px_24px_var(--color-os-shadow)]";
 
 const TOOLS: { id: CanvasTool; label: string; key: string; icon: LucideIcon }[] = [
   { id: "select", label: "Select", key: "V", icon: MousePointer2 },

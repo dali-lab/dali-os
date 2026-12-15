@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { click, getButton, renderDom } from "~/test-utils/render";
-import { AllExpensesFilters, activeFilterCount, toggleListValue } from "../AllExpensesFilters";
+import { click, renderDom } from "~/test-utils/render";
+import { AllExpensesFilters, expenseFilterChanges, expenseFilterState } from "../AllExpensesFilters";
 
 const cards = [{ id: "c1", nickname: "Design", last4: "4242" }] as never[];
 const categories = [{ id: "cat1", label: "Food" }] as never[];
@@ -15,83 +15,77 @@ function mount(query: string) {
   return { container, onChange };
 }
 
-function openPanel(container: HTMLElement) {
-  click(Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.startsWith("Filters"))!);
-  return document.querySelector<HTMLElement>("[aria-label='Filters']")!;
-}
+const byText = (sel: string, text: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(sel)).find((e) => e.textContent?.trim().startsWith(text))!;
 
-describe("activeFilterCount", () => {
-  it("counts each filter key with a value once", () => {
-    expect(activeFilterCount(new URLSearchParams("status=DRAFT,PAID&cardId=c1&noReceipt=1"))).toBe(3);
+describe("expenseFilterState", () => {
+  it("turns the params into one filter per column", () => {
+    expect(expenseFilterState(new URLSearchParams("status=DRAFT,PAID&cardId=c1&termId=t1&noReceipt=1"))).toEqual([
+      { columnKey: "status", values: ["DRAFT", "PAID"] },
+      { columnKey: "card", values: ["c1"] },
+      { columnKey: "term", values: ["t1"] },
+      { columnKey: "flag", values: ["noReceipt"] },
+    ]);
+  });
+
+  it("shows the purchase dates as one range filter", () => {
+    expect(expenseFilterState(new URLSearchParams("from=2026-01-01&to=2026-02-01"))).toEqual([
+      { columnKey: "purchased", values: ["from:2026-01-01", "to:2026-02-01"] },
+    ]);
   });
 
   it("ignores params that aren't filters", () => {
-    expect(activeFilterCount(new URLSearchParams("tab=all&expense=e1"))).toBe(0);
+    expect(expenseFilterState(new URLSearchParams("tab=all&expense=e1"))).toEqual([]);
   });
 });
 
-describe("toggleListValue", () => {
-  it("adds a value to the list", () => {
-    expect(toggleListValue("DRAFT", "PAID")).toBe("DRAFT,PAID");
+describe("expenseFilterChanges", () => {
+  it("adds a status without touching other params", () => {
+    const params = new URLSearchParams("status=RETURNED&cardId=c1");
+    const next = [
+      { columnKey: "status", values: ["RETURNED", "PAID"] },
+      { columnKey: "card", values: ["c1"] },
+    ];
+    expect(expenseFilterChanges(next, params)).toEqual({ status: "RETURNED,PAID" });
   });
 
-  it("removes a value already in the list", () => {
-    expect(toggleListValue("DRAFT,PAID", "DRAFT")).toBe("PAID");
+  it("keeps the newest pick for a single-value column", () => {
+    expect(expenseFilterChanges([{ columnKey: "category", values: ["cat1", "cat2"] }], new URLSearchParams("categoryId=cat1"))).toEqual({
+      categoryId: "cat2",
+    });
   });
 
-  it("clears the param when the last value goes", () => {
-    expect(toggleListValue("DRAFT", "DRAFT")).toBeNull();
-    expect(toggleListValue(null, "DRAFT")).toBe("DRAFT");
+  it("clears a param when its column is removed", () => {
+    expect(expenseFilterChanges([], new URLSearchParams("termId=t1&outstanding=1"))).toEqual({ termId: null, outstanding: null });
+  });
+
+  it("sets and clears the date bounds from the range filter", () => {
+    expect(expenseFilterChanges([{ columnKey: "purchased", values: ["from:2026-03-01"] }], new URLSearchParams("from=2026-01-01&to=2026-02-01"))).toEqual({
+      from: "2026-03-01",
+      to: null,
+    });
+  });
+
+  it("turns flags on and off", () => {
+    expect(expenseFilterChanges([{ columnKey: "flag", values: ["noReceipt", "outstanding"] }], new URLSearchParams("noReceipt=1"))).toEqual({
+      outstanding: "1",
+    });
   });
 });
 
 describe("AllExpensesFilters", () => {
-  it("shows how many filters are on in the trigger", () => {
+  it("shows each active filter as a pill", () => {
     const { container } = mount("status=RETURNED&termId=t1");
-    const trigger = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.startsWith("Filters"))!;
-    expect(trigger.textContent).toBe("Filters2");
+    expect(container.querySelector("button[aria-label^='Status: Returned']")).not.toBeNull();
+    expect(container.querySelector("button[aria-label^='Term: 26F']")).not.toBeNull();
   });
 
-  it("marks the selected status, card and term pills", () => {
-    const { container } = mount("status=RETURNED&cardId=c1&termId=t1");
-    const panel = openPanel(container);
-    expect(getButton(panel, "Returned").getAttribute("aria-pressed")).toBe("true");
-    expect(getButton(panel, "Paid").getAttribute("aria-pressed")).toBe("false");
-    expect(getButton(panel, "Design ··4242").getAttribute("aria-pressed")).toBe("true");
-    expect(getButton(panel, "26F").getAttribute("aria-pressed")).toBe("true");
-  });
-
-  it("adds a status to the existing selection", () => {
+  it("changes only the picked column", () => {
     const { container, onChange } = mount("status=RETURNED");
-    click(getButton(openPanel(container), "Paid"));
-    expect(onChange).toHaveBeenCalledWith({ status: "RETURNED,PAID" });
-  });
-
-  it("clears a single-value filter when its selected pill is pressed again", () => {
-    const { container, onChange } = mount("categoryId=cat1");
-    click(getButton(openPanel(container), "Food"));
-    expect(onChange).toHaveBeenCalledWith({ categoryId: null });
-  });
-
-  it("resets every filter at once", () => {
-    const { container, onChange } = mount("status=DRAFT&outstanding=1");
-    click(getButton(openPanel(container), "Reset"));
-    expect(onChange).toHaveBeenCalledWith({
-      status: null,
-      cardId: null,
-      categoryId: null,
-      termId: null,
-      from: null,
-      to: null,
-      noReceipt: null,
-      outstanding: null,
-    });
-  });
-
-  it("hides the Reset button when nothing is filtered", () => {
-    const { container } = mount("");
-    const panel = openPanel(container);
-    expect(Array.from(panel.querySelectorAll("button")).some((b) => b.textContent === "Reset")).toBe(false);
+    click(container.querySelector("button[aria-haspopup='menu']")!);
+    click(byText("[role='menuitem']", "Category"));
+    click(byText("[role='option']", "Food"));
+    expect(onChange).toHaveBeenCalledExactlyOnceWith({ categoryId: "cat1" });
   });
 
   it("keeps the export links carrying the current filters", () => {

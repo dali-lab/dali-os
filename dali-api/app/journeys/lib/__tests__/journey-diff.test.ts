@@ -1,0 +1,55 @@
+import { describe, expect, it } from "vitest";
+import { describeChanges } from "../journey-diff";
+import type { JourneyContent, JourneyModule } from "../types";
+import { diamond, mod } from "./fixtures";
+
+const content = (): JourneyContent => {
+  const { id: _id, ...rest } = diamond();
+  return rest;
+};
+const edit = (j: JourneyContent, id: string, patch: Partial<JourneyModule>): JourneyContent => ({
+  ...j,
+  modules: j.modules.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+});
+
+describe("describeChanges", () => {
+  it("says what the first version started with", () => {
+    expect(describeChanges(null, content())).toEqual(["Started with 4 modules"]);
+  });
+
+  it("is empty when nothing changed", () => {
+    expect(describeChanges(content(), content())).toEqual([]);
+  });
+
+  it("names renames, summary and time edits", () => {
+    const next = edit(content(), "a", { title: "Welcome", summary: "New", duration: "5 min" });
+    expect(describeChanges(content(), next)).toEqual([
+      "Renamed “Module a” to “Welcome”",
+      "Edited the summary of “Welcome”",
+      "Changed the time for “Welcome”",
+    ]);
+  });
+
+  it("counts pages added, removed and edited", () => {
+    const base = edit(content(), "a", { pages: [{ id: "p1", title: "One", content: [] }, { id: "p2", title: "Two", content: [] }] });
+    const next = edit(base, "a", { pages: [{ id: "p1", title: "One v2", content: [] }, { id: "p3", title: "New", content: [] }] });
+    expect(describeChanges(base, next)).toEqual([
+      "Added 1 page to “Module a”",
+      "Removed 1 page from “Module a”",
+      "Edited 1 page in “Module a”",
+    ]);
+  });
+
+  it("names added and removed modules and reordering", () => {
+    const base = content();
+    const next = { ...base, modules: [base.modules[1], base.modules[0], base.modules[2], mod("e")] };
+    expect(describeChanges(base, next)).toEqual(["Added the module “Module e”", "Removed the module “Module d”", "Reordered the modules"]);
+  });
+
+  it("notes a lab, slides or quiz that was added or removed", () => {
+    const base = content();
+    const quiz = { title: "Q", intro: "", passingScore: 70, questions: [] };
+    expect(describeChanges(base, edit(base, "a", { quiz }))).toEqual(["Added a quiz to “Module a”"]);
+    expect(describeChanges(edit(base, "a", { quiz }), base)).toEqual(["Removed the quiz from “Module a”"]);
+  });
+});

@@ -136,13 +136,7 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
     "rounded-full border border-os-container px-3 py-1 text-sm text-os-grey transition-colors hover:border-os-container-hi hover:text-foreground";
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-end gap-4">
-        <h1 className="sr-only">Opportunities</h1>
-        <Button className="shrink-0" onClick={() => setComposing(defaultKind)}>
-          <Plus className="h-4 w-4" aria-hidden />
-          Share
-        </Button>
-      </div>
+      <h1 className="sr-only">Opportunities</h1>
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="order-2 flex min-w-0 flex-1 flex-col gap-4 lg:order-1 lg:max-w-[744px]">
           <div className={cn(card, panelPad, "flex flex-wrap items-center gap-3")}>
@@ -165,7 +159,11 @@ export function OpportunitiesView({ data }: { data: OpportunitiesPageData }) {
           </div>
           <Feed key={data.show} data={data} />
         </div>
-        <div className="order-1 lg:order-2">
+        <div className="order-1 flex flex-col gap-4 lg:order-2">
+          <Button className="w-full" onClick={() => setComposing(defaultKind)}>
+            <Plus className="h-4 w-4" aria-hidden />
+            Share
+          </Button>
           <SideColumn data={data} />
         </div>
       </div>

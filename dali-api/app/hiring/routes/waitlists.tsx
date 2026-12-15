@@ -77,7 +77,6 @@ function fullName(e: WaitlistEntry): string {
 
 export default function WaitlistsPage() {
   const { entries, continuedInterestEmail } = useLoaderData<typeof loader>();
-  const { bodyText } = useOsChrome();
   const [cycleFilter, setCycleFilter] = useState<string>("all");
   const [removingAll, setRemovingAll] = useState(false);
 
@@ -132,10 +131,6 @@ export default function WaitlistsPage() {
             )}
           </div>
         </div>
-        <p className={cn(bodyText, "max-w-2xl")}>
-          Everyone waitlisted, in one order per domain across cycles. Drag to
-          reorder.
-        </p>
       </div>
 
       {cycleOptions.length > 1 && (

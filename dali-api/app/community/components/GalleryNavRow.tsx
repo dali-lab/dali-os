@@ -49,6 +49,9 @@ export function GalleryNavRow({
             { value: "albums", label: "Albums" },
           ]}
         />
+      </div>
+      <GallerySearch filters={{ by, term }} results={results} />
+      <div className="flex flex-wrap items-center gap-2">
         <GalleryFilterMenu active={{ by, term, q }} userId={userId} />
         {(person || term) && (
           <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
@@ -71,7 +74,6 @@ export function GalleryNavRow({
           </div>
         )}
       </div>
-      <GallerySearch filters={{ by, term }} results={results} />
       <GalleryPostButton onClick={onPost} label={postLabel} className="ml-auto" />
     </div>
   );
