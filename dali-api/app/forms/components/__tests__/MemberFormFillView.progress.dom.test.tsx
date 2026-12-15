@@ -132,7 +132,7 @@ describe("MemberFormFillView save progress", () => {
     localStorage.setItem(KEY, saved());
     render();
     expect(input().value).toBe("Ada");
-    expect(text()).toContain("We saved your answers");
+    expect(text()).toContain("Your answers from last time are filled in");
   });
 
   it("restores the page and clamps an index past the last page", () => {
@@ -148,7 +148,7 @@ describe("MemberFormFillView save progress", () => {
 
   it("shows no banner when nothing was restored", () => {
     render();
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
   });
 
   it("Start over clears answers, page, banner and storage", () => {
@@ -157,7 +157,7 @@ describe("MemberFormFillView save progress", () => {
     click("Start over");
     flush(1000);
     expect(text()).toContain("Step 1 of 2");
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
     expect(input().value).toBe("");
     expect(localStorage.getItem(KEY)).toBeNull();
   });
@@ -166,7 +166,7 @@ describe("MemberFormFillView save progress", () => {
     localStorage.setItem(KEY, saved({ versionUpdatedAt: "2026-09-01T00:00:00.000Z" }));
     render();
     expect(input().value).toBe("");
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
@@ -215,7 +215,7 @@ describe("MemberFormFillView save progress", () => {
     });
     render();
     expect(input().value).toBe("");
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
   });
 
   it("does not throw when storage throws on write", () => {
@@ -232,7 +232,7 @@ describe("MemberFormFillView save progress", () => {
     localStorage.setItem(KEY, saved());
     render({ userId: "u2" });
     expect(input().value).toBe("");
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
     act(() => root.unmount());
     root = createRoot(container);
     render({ userId: null });
@@ -254,7 +254,7 @@ describe("MemberFormFillView save progress", () => {
     type("Grace");
     flush(1000);
     expect(JSON.parse(localStorage.getItem(KEY)!).answers).toEqual({ name: "Ada" });
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
   });
 
   it("is not active when editing a response", () => {
@@ -264,7 +264,7 @@ describe("MemberFormFillView save progress", () => {
     type("Grace Hopper");
     flush(1000);
     expect(JSON.parse(localStorage.getItem(KEY)!).answers).toEqual({ name: "Ada" });
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
   });
 
   it("does nothing when the flag is off", () => {
@@ -274,6 +274,6 @@ describe("MemberFormFillView save progress", () => {
     type("Grace");
     flush(1000);
     expect(JSON.parse(localStorage.getItem(KEY)!).answers).toEqual({ name: "Ada" });
-    expect(text()).not.toContain("We saved your answers");
+    expect(text()).not.toContain("Your answers from last time are filled in");
   });
 });
