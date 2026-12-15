@@ -160,7 +160,7 @@ function ChangeCoverDialog({
             >
               <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />
               {picked === p.id && (
-                <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-bg">
+                <span className="absolute right-1.5 top-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
                   <Check className="h-3 w-3" aria-hidden />
                 </span>
               )}

@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useLocation } from "react-router";
 import { Modal } from "~/components/Modal";
@@ -90,15 +91,16 @@ export function PasskeyEnrollmentPrompt() {
         </p>
       )}
       <div className="mt-5 flex flex-col gap-2">
-        <button
+        <Button
           ref={setUpRef}
-          type="button"
+          variant="primary"
+          size="md"
           onClick={() => void setUpPasskey()}
           disabled={busy}
-          className="w-full rounded-xl bg-os-accent text-os-bg font-heading font-semibold py-3 hover:opacity-90 transition disabled:opacity-50"
+          className="w-full"
         >
           {busy ? "Waiting for passkey…" : "Set up a passkey"}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={dismiss}

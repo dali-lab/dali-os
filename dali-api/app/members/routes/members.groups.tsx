@@ -535,7 +535,7 @@ function CreateGroupForm({
                     aria-pressed={on}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors ${
                       on
-                        ? "bg-os-accent text-os-bg border-os-accent"
+                        ? "bg-os-accent text-os-on-accent border-os-accent"
                         : "bg-background text-foreground border-border hover:bg-muted/50"
                     }`}
                   >

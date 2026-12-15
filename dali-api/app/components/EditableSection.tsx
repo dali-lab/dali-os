@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 // Reusable "section with its own edit toggle" wrapper. Wraps a section
 // header + body; the body gets a render-prop `editing` flag so it can swap
 // between read-only and input rendering. Save/Cancel buttons appear in
@@ -112,19 +113,19 @@ export function EditableSection({
                   </button>
                 </Tooltip>
                 <Tooltip content="Save changes" disabled={true}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
+                    size="sm"
                     onClick={() => void save()}
                     disabled={busy}
                     aria-label="Save changes"
-                    className="inline-flex items-center gap-1.5 rounded-full bg-os-accent px-4 py-1.5 text-[13px] font-semibold text-os-bg transition-colors hover:bg-os-accent-hover disabled:opacity-60"
                   >
                     {busy ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       "Save"
                     )}
-                  </button>
+                  </Button>
                 </Tooltip>
               </>
             ) : (

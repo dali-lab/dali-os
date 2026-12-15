@@ -91,7 +91,7 @@ export function FilterBar({
           <ListFilter className="h-4 w-4" aria-hidden />
           Filter
           {activeCount > 0 && (
-            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-bg">
+            <span className="-mr-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-xs font-bold text-os-on-accent">
               {activeCount}
             </span>
           )}
