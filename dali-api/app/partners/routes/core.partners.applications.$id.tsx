@@ -39,6 +39,7 @@ import { isCore } from "~/lib/roles";
 import { coreHandle } from "~/core/coreNav";
 import { PARTNER_STAGE_LABELS as STAGE_LABEL, isPartnerStage, isPartnerRejectReason } from "../lib/partner-application";
 import { PROJECT_FUNDING_TYPES } from "~/lib/chart-string";
+import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { DocEditor } from "~/components/doc";
@@ -879,7 +880,7 @@ export default function PartnerApplicationDetail() {
           {formAnswers.map((row) => (
             <div key={row.key}>
               <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
-              <p className="whitespace-pre-wrap text-sm text-foreground">{row.value || "—"}</p>
+              <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
             </div>
           ))}
         </div>
