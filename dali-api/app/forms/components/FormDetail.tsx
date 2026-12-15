@@ -401,7 +401,7 @@ export function FormDetail() {
       }
     >
       <Button variant="primary" size="sm" disabled={busySaving} onClick={() => void publishEdits()}>
-        {publishingEdits ? "Publishing…" : "Publish"}
+        {publishingEdits ? (managing ? "Saving…" : "Publishing…") : managing ? "Save version" : "Publish"}
       </Button>
     </Tooltip>
   ) : managing ? null : !form.published && form.versions.length > 0 ? (
