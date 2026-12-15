@@ -23,6 +23,7 @@ import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/
 import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
+import { listOfferingEmsBookings } from "~/education/lib/ems-booking.server";
 
 
 export async function loadManageOffering(request: Request, offeringId: string) {
@@ -73,6 +74,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     assignments,
     announcements,
     favoriteIds,
+    emsBookings,
   ] = await Promise.all([
     core
       ? prisma.user.findMany({
@@ -91,6 +93,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     listAssignments(offeringId),
     listDiscussion(offeringId),
     favoritePageIds(gate.auth.user.sub),
+    listOfferingEmsBookings(offeringId),
   ]);
 
   // Uploaded file materials for this offering (S3-backed, not Page records).
@@ -296,6 +299,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
       educationEmails.map((e) => [e.slot, { subject: e.subject, body: e.body }]),
     ) as Record<string, { subject: string; body: string }>,
     isCore: core,
+    emsBookings,
     certificateTemplates: certificateTemplates.map((t) => ({
       id: t.id,
       name: t.name,

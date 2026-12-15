@@ -81,4 +81,4 @@ Each key is limited to 120 calls a minute. Failed key checks are limited per IP 
 
 ## Activity log
 
-Creating, revoking and expiring a key are recorded as `api_key.create`, `api_key.revoke` and `api_key.expire`. Every tool call made with a key is recorded as `mcp.tool_called` with `origin: "api"` and the key id.
+Creating, revoking and expiring a key are recorded as `api_key.create`, `api_key.revoke` and `api_key.expire`. Every tool call made with a key is recorded with `origin: "api"` and the key id, as `mcp.tool_read` for a read tool and `mcp.tool_called` for a write tool.

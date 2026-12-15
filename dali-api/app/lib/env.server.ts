@@ -23,7 +23,6 @@ const shape = {
   GMAIL_CLIENT_ID: text,
   GMAIL_CLIENT_SECRET: text,
   GMAIL_SENDER_ALLOWLIST: text,
-  ONBOARDING_EMAIL_OVERRIDE: text,
   FRONTEND_URL: url,
   API_BASE_URL: url,
   DALI_APP_ENV: z.enum(["dev", "staging", "prod"]),

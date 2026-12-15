@@ -5,8 +5,7 @@
 // state a freshly-accepted applicant would: DALIMember with onboardedAt=null,
 // P1 eligibility in a domain, and a "complete your profile" notification.
 //
-// Welcome emails are redirected to a single inbox by welcome.server's
-// ONBOARDING_EMAIL_OVERRIDE (defaults to sophie.park@dali.dartmouth.edu), so
+// Outside prod, sendEmail skips (dev) or redirects (staging) every send, so
 // running this won't email the seeded fake people.
 //
 // Idempotent: users are upserted by daliEmail; promoteToMember and sendWelcome

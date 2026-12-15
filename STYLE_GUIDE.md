@@ -89,7 +89,7 @@ and a card is a quiet cool step **darker** than it.
 | `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
 
-`text-destructive` / `bg-destructive` (the shadcn alias, 254 files) is **not**
+`text-destructive` / `bg-destructive` (the shadcn alias, about 260 files) is **not**
 remapped inside the shell: it is `hsl(0 84% 60%)` in light and `hsl(0 72% 60%)`
 in dark, a different red from `os-red`. Prefer `os-red` in new code.
 

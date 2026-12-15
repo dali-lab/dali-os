@@ -17,7 +17,7 @@ import { defineConfig, env } from "prisma/config";
 //   2. Else, if DATABASE_URL is a Neon pooled host
 //      (`<endpoint>-pooler.<region>.aws.neon.tech`), strip `-pooler` to get
 //      the non-pooled twin.
-//   3. Else (local Docker, CI postgres:16 — no pooler), use DATABASE_URL as-is.
+//   3. Else (local Docker, CI pgvector/pgvector:pg16, no pooler), use DATABASE_URL as-is.
 function resolveCliUrl(): string | undefined {
   if (process.env.DIRECT_URL) return process.env.DIRECT_URL;
   const databaseUrl = process.env.DATABASE_URL;

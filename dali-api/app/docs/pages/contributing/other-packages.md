@@ -8,7 +8,7 @@ Each package has its own README with full detail. This page is the map.
 
 ## inference
 
-`inference/` is the Modal app `dali-asr`, which does batch meeting transcription and speaker diarization on a T4 GPU that scales to zero. It is Python managed with uv.
+`inference/` holds two Modal apps. `dali-asr` (`modal_app.py`) does batch meeting transcription and speaker diarization on a T4 GPU that scales to zero. `dali-gallery-embed` (`embed_app.py`) makes gallery photo and search embeddings on CPU. It is Python managed with uv.
 
 ```bash
 cd inference
@@ -17,7 +17,7 @@ uv run modal deploy modal_app.py --env staging
 uv run pytest    # pure logic only, no GPU needed
 ```
 
-`deploy-inference.yml` deploys it on pushes to `staging` or `prod` that touch `inference/**`. The `DIARIZE_SECRET` in the Modal secret must match the one on the matching `dali-api` Fly app, and the endpoint URL goes into the Fly app as `DIARIZE_URL`.
+`deploy-inference.yml` deploys both apps on pushes to `staging` or `prod` that touch `inference/**`. The `DIARIZE_SECRET` in the Modal secret must match the one on the matching `dali-api` Fly app, and the endpoint URL goes into the Fly app as `DIARIZE_URL`.
 
 ## ios
 

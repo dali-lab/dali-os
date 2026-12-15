@@ -451,8 +451,7 @@ export default [
   route("dev-login-as", "routes/dev-login-as.ts"),
   route("logout", "routes/logout.tsx"),
 
-  // Desktop device pairing (GitHub-CLI style). Additive — OAuth + login
-  // untouched. /link is the only new web UI surface. See specs/archive/TAURI_DESKTOP_PLAN.md.
+  // Device pairing for the desktop and mobile apps; /link is where a signed-in user approves the code.
   route("auth/pair/start", "routes/auth.pair.start.ts"),
   route("auth/pair/approve", "routes/auth.pair.approve.ts"),
   route("auth/pair/poll", "routes/auth.pair.poll.ts"),
@@ -753,6 +752,10 @@ export default [
     "api/education/sessions/:sessionId/check-in",
     "education/routes/api.education.sessions.$sessionId.check-in.ts",
   ),
+  // EMS room booking extension (ems-extension/): bookable records by source kind
+  route("api/ems/sources/:kind", "ems/routes/api.ems.sources.$kind.ts"),
+  route("api/ems/sources/:kind/:id", "ems/routes/api.ems.sources.$kind.$id.ts"),
+  route("api/ems/sources/:kind/:id/bookings", "ems/routes/api.ems.sources.$kind.$id.bookings.ts"),
   // Lab-wide documents (collab Pages scoped to the Lab workspace)
   route("api/lab-documents", "routes/api.lab-documents.ts"),
   route("api/documents/emojis", "projects/routes/api.documents.emojis.ts"),

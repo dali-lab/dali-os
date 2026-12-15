@@ -67,7 +67,7 @@ How to use it:
 
 Positions are strings that hold big integers. Compare them as numbers, and never as text. Events are numbered in order by a job that runs every minute, so an event can appear a minute or so after its change. Position order is the order to process in.
 
-`next` advances past events you were not allowed to see and events a `types` filter dropped, so a page can come back with fewer events than `limit`, or none, and still move the cursor forward.
+`next` advances past events you were not allowed to see, so a page can come back with fewer events than `limit`, or none, and still move the cursor forward.
 
 A malformed `after` or a `limit` that is not a positive integer answers `400`.
 
@@ -75,8 +75,8 @@ A malformed `after` or a `limit` that is not a positive integer answers `400`.
 
 You only receive events you could see in the app. Each event type has a visibility rule, for example a task event is visible to people who can read that board. The rule runs for every event, so losing access to something stops its events immediately.
 
-Events are kept for 30 days by default, an operator setting. Start from a position within that window.
+Events are kept for 30 days by default, an operator setting. Start from a position within that window. If `after` is older than the oldest event still kept, the response also carries `"gap": true`: events between your cursor and the first one returned were deleted.
 
 ## Same thing as a tool
 
-`list_events` is a tool, and the route is a convenience over it. `POST /api/v1/tools/list_events` with the same parameters in the body returns the same result. Keys with the `member_read` or `project` policy can read events. A `public_site` key cannot.
+`list_events` is a tool, and the route is a convenience over it. `POST /api/v1/tools/list_events` with the same parameters in the body returns the same result; there `types` is an array of strings. Keys with the `member_read` or `project` policy can read events. A `public_site` key cannot.
