@@ -5,14 +5,11 @@
 
   function clock(hhmm) {
     const [h, m] = hhmm.split(":").map(Number);
-    const suffix = h >= 12 ? "PM" : "AM";
-    return { text: `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}`, suffix };
+    return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""}${h >= 12 ? "pm" : "am"}`;
   }
 
   function timeRange(start, end) {
-    const a = clock(start);
-    const b = clock(end);
-    return a.suffix === b.suffix ? `${a.text} to ${b.text} ${b.suffix}` : `${a.text} ${a.suffix} to ${b.text} ${b.suffix}`;
+    return `${clock(start)} to ${clock(end)}`;
   }
 
   function dayLabel(ymd) {
@@ -21,24 +18,42 @@
     return `${DOW[date.getUTCDay()]} ${MON[m - 1]} ${d}`;
   }
 
+  const shortDate = (ymd) => dayLabel(ymd).slice(4);
+
+  function listDates(dates) {
+    if (dates.length <= 3) return dates.map(shortDate).join(", ");
+    return `${dates.slice(0, 3).map(shortDate).join(", ")} +${dates.length - 3}`;
+  }
+
+  // "Every Mon 1pm to 2:30pm · 1 exception" when one slot covers most sessions, otherwise "Dates vary".
+  function patternLabel(sessions, pattern) {
+    if (!sessions.length) return "";
+    const regular = sessions.length - pattern.exceptions.length;
+    if (pattern.start && regular >= Math.ceil(sessions.length * 0.6) && regular >= 2) {
+      const ex = pattern.exceptions.length;
+      return `Every ${pattern.dayLabels.join(" and ")} ${timeRange(pattern.start, pattern.end)}${ex ? ` · ${ex} ${ex === 1 ? "exception" : "exceptions"}` : ""}`;
+    }
+    const times = new Set(sessions.map((s) => `${s.start}|${s.end}`)).size;
+    const range = sessions.length > 1 ? `${shortDate(sessions[0].date)} to ${shortDate(sessions[sessions.length - 1].date)}` : shortDate(sessions[0].date);
+    return `Dates vary · ${range}${times > 1 ? ` · ${times} different times` : ""}`;
+  }
+
   function sessionWhen(s) {
-    return `${dayLabel(s.date)} · ${timeRange(s.start, s.end)}`;
+    return `${dayLabel(s.date)}, ${timeRange(s.start, s.end)}`;
   }
 
   function todayYmd(now = new Date()) {
     return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   }
 
-  function needsRoom(s, today) {
-    return s.date >= today && (!s.emsApprovalStatus || s.emsApprovalStatus === "denied");
+  // "YYYY-MM-DD HH:MM" in Eastern time, comparable with a session's date and end.
+  function nowStamp(now = new Date()) {
+    const time = new Intl.DateTimeFormat("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(now);
+    return `${todayYmd(now)} ${time}`;
   }
 
-  function sessionStatus(s, today = "") {
-    if (s.emsApprovalStatus === "confirmed") return { tone: "booked", label: `Booked · ${s.roomName}` };
-    if (s.emsApprovalStatus === "pending") return { tone: "pending", label: `Needs approval · ${s.roomName}` };
-    if (s.date < today) return { tone: "past", label: "Past" };
-    if (s.emsApprovalStatus === "denied") return { tone: "denied", label: `Denied · ${s.roomName}` };
-    return { tone: "open", label: "Not booked" };
+  function needsRoom(s, now) {
+    return `${s.date} ${s.end ?? ""}` > now && (!s.emsApprovalStatus || s.emsApprovalStatus === "denied");
   }
 
   function offeringOption(item) {
@@ -52,5 +67,5 @@
     return /create a reservation/i.test(headingText || "");
   }
 
-  globalThis.EmsFormat = { timeRange, dayLabel, sessionWhen, todayYmd, needsRoom, sessionStatus, offeringOption, isReservationPage };
+  globalThis.EmsFormat = { timeRange, dayLabel, shortDate, listDates, patternLabel, sessionWhen, todayYmd, nowStamp, needsRoom, offeringOption, isReservationPage };
 })();

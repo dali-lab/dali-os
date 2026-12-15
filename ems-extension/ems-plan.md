@@ -127,10 +127,9 @@ Built to take more sources than education (calendar events next). Each source pl
 
 ### Phase 4: Recommendation and modal
 
-- [ ] `plan.js` (pure function, unit tested): group by time slot, filter rooms, pick a room per session (one room for all if possible, otherwise the fewest rooms)
-- [ ] Modal: series picker, filters, availability map, a room dropdown per session, detected pattern and flagged exceptions
-
-* [ ] Tag request rooms as **Needs approval** and rank reserve rooms first when otherwise equal
+- [x] `lib/plan.js` (pure, unit tested): rank rooms by sessions covered, start with the top room (never a fee room), each session goes to the first picked room free for it, suggest rooms for the leftover sessions; `cartGroups` (same room and time = one cart step with Recurrence, one per session without); `detectPattern` (usual weekday and time, plus exceptions)
+- [x] Panel, following the "3a · Room cards pick, then fill the rest" design: series picker, headcount and building filters applied to results already pulled from EMS, "N to book" and the pattern, **Your rooms** cards with sessions covered, cards for rooms that fill the rest (or to swap in), and a disabled **Add N sessions to cart** until Phase 5
+- [x] Request rooms are tagged **needs approval** and ranked after reserve rooms
 
 ### Phase 5: Booking (write)
 

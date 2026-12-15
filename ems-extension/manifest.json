@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DALI OS → EMS Room Booking",
-  "version": "0.3.0",
+  "version": "0.5.4",
   "description": "Books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS.",
   "permissions": [
     "storage"
@@ -34,6 +34,7 @@
       "js": [
         "lib/format.js",
         "lib/ems.js",
+        "lib/plan.js",
         "content.js"
       ],
       "run_at": "document_idle"
