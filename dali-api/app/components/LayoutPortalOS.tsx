@@ -239,10 +239,12 @@ export function LayoutPortalOS({
               <Settings className="h-4 w-4 flex-shrink-0 text-os-grey" />
               Settings
             </button>
-            <a href="/logout" role="menuitem" className={osMenuItemClass}>
-              <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
-              Log out
-            </a>
+            <form method="post" action="/logout" className="contents">
+              <button type="submit" role="menuitem" className={osMenuItemClass}>
+                <LogOut className="h-4 w-4 flex-shrink-0 text-os-grey" />
+                Log out
+              </button>
+            </form>
           </div>
         )}
         <Tooltip content={collapsed ? `${user.firstName ?? user.email} — account menu` : ''} placement="right">

@@ -111,15 +111,16 @@ export async function getBetterAuthCollabToken(
   return session?.session.token ?? null;
 }
 
-// Validate a BetterAuth bearer token presented over the collab WS handshake and
-// return the userId, or null when it is missing/invalid. Mirrors the MCP
-// provider's auth path (app/lib/mcp-auth.ts): the bearer() plugin converts the
-// Authorization header into the session cookie getSession reads.
+// Validate a BetterAuth bearer token presented over the collab WS handshake.
+// The bearer() plugin converts the Authorization header into the session
+// cookie getSession reads.
 export async function verifyBetterAuthBearerToken(
   token: string,
-): Promise<string | null> {
+): Promise<{ userId: string; impersonated: boolean } | null> {
   if (!token) return null;
   const headers = new Headers({ authorization: `Bearer ${token}` });
   const session = await auth.api.getSession({ headers });
-  return session?.user.id ?? null;
+  if (!session) return null;
+  const impersonatedBy = (session.session as { impersonatedBy?: string | null }).impersonatedBy;
+  return { userId: session.user.id, impersonated: Boolean(impersonatedBy) };
 }

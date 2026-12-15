@@ -1,8 +1,8 @@
-export async function verifyCollabToken(rawToken: string): Promise<{ sub: string }> {
+export async function verifyCollabToken(rawToken: string): Promise<{ sub: string; impersonated: boolean }> {
   try {
     const { verifyBetterAuthBearerToken } = await import("~/lib/betterauth-compat.server");
-    const sub = await verifyBetterAuthBearerToken(rawToken);
-    if (sub) return { sub };
+    const session = await verifyBetterAuthBearerToken(rawToken);
+    if (session) return { sub: session.userId, impersonated: session.impersonated };
   } catch {
     // a BetterAuth fault must read as an invalid token, not a 500
   }

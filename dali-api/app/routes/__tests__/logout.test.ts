@@ -7,16 +7,17 @@ vi.mock("~/lib/impersonation-restore.server", () => ({
 }));
 
 import { auth } from "~/lib/betterauth.server";
-import { loader } from "~/routes/logout";
+import { action, loader } from "~/routes/logout";
 
-const run = () => loader({ request: new Request("http://localhost/logout") } as never) as Promise<Response>;
+const run = () =>
+  action({ request: new Request("http://localhost/logout", { method: "POST" }) } as never) as Promise<Response>;
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(auth.api.signOut).mockResolvedValue({ headers: new Headers({ "set-cookie": "dali.session_token=; Max-Age=0" }) } as never);
 });
 
-describe("GET /logout", () => {
+describe("POST /logout", () => {
   it("clears admin_session so signing out mid-impersonation can't restore the admin", async () => {
     const res = await run();
     expect(res.headers.get("Location")).toBe("/login");
@@ -29,5 +30,31 @@ describe("GET /logout", () => {
     vi.mocked(auth.api.signOut).mockRejectedValue(new Error("down"));
     const res = await run();
     expect(res.headers.getSetCookie()).toContain("dali.admin_session=; Max-Age=0");
+  });
+});
+
+describe("GET /logout", () => {
+  const get = (headers: Record<string, string>) =>
+    loader({ request: new Request("http://localhost/logout", { headers }) } as never);
+
+  it("does not sign out a cookie session", async () => {
+    expect(await get({ cookie: "dali.session_token=abc" })).toBeNull();
+    expect(auth.api.signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not sign out when a cookie rides along with a bearer token", async () => {
+    expect(await get({ cookie: "dali.session_token=abc", authorization: "Bearer tok" })).toBeNull();
+    expect(auth.api.signOut).not.toHaveBeenCalled();
+  });
+
+  it("does not sign out a request with no credentials", async () => {
+    expect(await get({})).toBeNull();
+    expect(auth.api.signOut).not.toHaveBeenCalled();
+  });
+
+  it("still signs out a bearer-only client", async () => {
+    const res = (await get({ authorization: "Bearer tok" })) as Response;
+    expect(res.status).toBe(302);
+    expect(auth.api.signOut).toHaveBeenCalledTimes(1);
   });
 });

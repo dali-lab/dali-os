@@ -271,6 +271,17 @@ describe("Rail", () => {
     expect(q("[role='menu']")?.textContent).toContain("Settings");
     expect(q("[role='menu']")?.textContent).toContain("Log out");
   });
+
+  it("logs out with a POST, never a link", async () => {
+    await mount();
+    await act(async () => {
+      q("button[aria-haspopup='menu']")!.click();
+    });
+    const form = q("[role='menu'] form[action='/logout']") as HTMLFormElement;
+    expect(form.method).toBe("post");
+    expect(form.querySelector("button[type='submit']")?.textContent).toContain("Log out");
+    expect(q("a[href='/logout']")).toBeNull();
+  });
 });
 
 describe("Rail menu placement", () => {

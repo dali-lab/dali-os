@@ -15,11 +15,11 @@ vi.mock("~/lib/impersonation-restore.server", () => ({
   clearAdminSessionCookieHeader: async () => "admin=; Max-Age=0",
 }));
 
-import { loader } from "./logout";
+import { action } from "./logout";
 
 function run(cookie?: string) {
-  const request = new Request("http://localhost/logout", cookie ? { headers: { cookie } } : {});
-  return loader({ request } as never);
+  const request = new Request("http://localhost/logout", { method: "POST", ...(cookie ? { headers: { cookie } } : {}) });
+  return action({ request } as never);
 }
 
 describe("logout", () => {

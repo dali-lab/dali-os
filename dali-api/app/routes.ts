@@ -449,7 +449,7 @@ export default [
   route("login/dartmouth/set-password", "routes/login.dartmouth.set-password.tsx"),
   route("dev-login", "routes/dev-login.ts"),
   route("dev-login-as", "routes/dev-login-as.ts"),
-  route("logout", "routes/logout.ts"),
+  route("logout", "routes/logout.tsx"),
 
   // Desktop device pairing (GitHub-CLI style). Additive — OAuth + login
   // untouched. /link is the only new web UI surface. See specs/archive/TAURI_DESKTOP_PLAN.md.

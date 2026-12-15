@@ -5,6 +5,7 @@ const mockGetBetterAuthUser = vi.hoisted(() => vi.fn());
 const mockCaptureDartmouthIdentity = vi.hoisted(() => vi.fn());
 const mockUserUpdate = vi.hoisted(() => vi.fn());
 const mockPasskeyCount = vi.hoisted(() => vi.fn());
+const impersonation = vi.hoisted(() => ({ by: undefined as string | undefined }));
 
 vi.mock("~/lib/db.server", () => ({
   prisma: {
@@ -17,6 +18,11 @@ vi.mock("~/lib/db.server", () => ({
 
 vi.mock("~/lib/betterauth-compat.server", () => ({
   getBetterAuthUser: mockGetBetterAuthUser,
+  resolveBetterAuthAuth: async (request: Request) => {
+    const user = await mockGetBetterAuthUser(request);
+    if (!user) return null;
+    return { user, sessionId: "s1", ...(impersonation.by ? { impersonatedBy: impersonation.by } : {}) };
+  },
 }));
 
 
@@ -65,6 +71,7 @@ function makePostRequest(body: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  impersonation.by = undefined;
   mockGetBetterAuthUser.mockResolvedValue(DARTMOUTH_USER);
   mockCaptureDartmouthIdentity.mockResolvedValue({ netIdCaptured: false });
   mockUserUpdate.mockResolvedValue({});
@@ -175,6 +182,16 @@ describe("POST /welcome action — guards", () => {
     } as any)) as Response;
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/login");
+  });
+
+  it("refuses to write on a session an admin started as this user", async () => {
+    impersonation.by = "admin-1";
+    const res = (await action({
+      request: makePostRequest({ door: "dartmouth", fullName: "Ada Lovelace" }),
+    } as any)) as Response;
+    expect(res.status).toBe(403);
+    expect(mockCaptureDartmouthIdentity).not.toHaveBeenCalled();
+    expect(mockUserUpdate).not.toHaveBeenCalled();
   });
 });
 
