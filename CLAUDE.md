@@ -39,7 +39,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 | Dev server | `npm run dev` |
 | Seed DB (dangerous, local only) | `npm run db:reset:local` |
 
-`npm run lint` runs ESLint with `react-hooks` rules only (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`). No Prettier; don't invent other lint commands.
+`npm run lint` runs ESLint with `react-hooks` rules (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`) and `no-restricted-syntax` rules that block native form controls (`eslint.config.js`). No Prettier; don't invent other lint commands.
 
 ## Local dev
 

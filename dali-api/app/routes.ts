@@ -451,8 +451,7 @@ export default [
   route("dev-login-as", "routes/dev-login-as.ts"),
   route("logout", "routes/logout.ts"),
 
-  // Desktop device pairing (GitHub-CLI style). Additive — OAuth + login
-  // untouched. /link is the only new web UI surface. See specs/archive/TAURI_DESKTOP_PLAN.md.
+  // Device pairing for the desktop and mobile apps; /link is where a signed-in user approves the code.
   route("auth/pair/start", "routes/auth.pair.start.ts"),
   route("auth/pair/approve", "routes/auth.pair.approve.ts"),
   route("auth/pair/poll", "routes/auth.pair.poll.ts"),

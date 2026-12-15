@@ -2,7 +2,7 @@
 
 Members add a DALI membership pass to their phone wallet; an organizer scans its
 QR at a meeting to mark attendance. The QR carries the same signed token on both
-platforms (`app/lib/wallet-token.ts`), so one scanner works for iPhone and
+platforms (`app/wallet/lib/wallet-token.server.ts`), so one scanner works for iPhone and
 Android alike.
 
 The **code** for both platforms is complete. Turning a platform on is purely a
@@ -107,7 +107,7 @@ so it already has that environment's wallet credentials, database, and
 `API_BASE_URL`. Idempotent — safe to click again. Counts land in the run logs; the
 Jobs row shows Success / the error on failure.
 
-The broadcast lives in `app/lib/wallet-broadcast.server.ts`; Admin → Jobs → wallet-restyle-broadcast → Run now is the only way to start it.
+The broadcast lives in `app/wallet/lib/wallet-broadcast.server.ts`; Admin → Jobs → wallet-restyle-broadcast → Run now is the only way to start it.
 The Google patch also refreshes each pass's barcode to the member's current token,
 so it self-heals passes whose secret rotated since they were saved.
 
