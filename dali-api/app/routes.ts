@@ -753,6 +753,10 @@ export default [
     "api/education/sessions/:sessionId/check-in",
     "education/routes/api.education.sessions.$sessionId.check-in.ts",
   ),
+  // EMS room booking extension (ems-extension/): bookable records by source kind
+  route("api/ems/sources/:kind", "ems/routes/api.ems.sources.$kind.ts"),
+  route("api/ems/sources/:kind/:id", "ems/routes/api.ems.sources.$kind.$id.ts"),
+  route("api/ems/sources/:kind/:id/bookings", "ems/routes/api.ems.sources.$kind.$id.bookings.ts"),
   // Lab-wide documents (collab Pages scoped to the Lab workspace)
   route("api/lab-documents", "routes/api.lab-documents.ts"),
   route("api/documents/emojis", "projects/routes/api.documents.emojis.ts"),
