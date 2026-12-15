@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("~/lib/db.server", () => ({ prisma: {} }));
+
 vi.mock("~/lib/env.server", () => ({ getEnv: () => ({}) }));
 
 import { FlyApiError } from "~/lib/infra/fly.server";
