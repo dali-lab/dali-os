@@ -22,7 +22,7 @@ const CLIENT_UUID = "0b6f8a52-1c1e-4d38-9a51-2f3c6d7e8f90";
 const KEY = `applications/shots/${CLIENT_UUID}-a.png`;
 const MINTED = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const minted = (question: string, rest: string) =>
-  expect.stringMatching(new RegExp(`^uploads/applications/${question}/${MINTED}${rest.replace(/\./g, "\\.")}$`));
+  expect.stringMatching(new RegExp(`^uploads/applications/${question}/${MINTED}${rest.replace(/[.\\]/g, "\\$&")}$`));
 
 function form(over: Record<string, unknown> = {}) {
   return {

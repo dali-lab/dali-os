@@ -23,7 +23,7 @@ const USER_ID = "user-1";
 const TAG = "u_user-002d1";
 const MINTED = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const minted = (dir: string, rest: string) =>
-  expect.stringMatching(new RegExp(`^uploads/${dir}/${MINTED}${rest.replace(/\./g, "\\.")}$`));
+  expect.stringMatching(new RegExp(`^uploads/${dir}/${MINTED}${rest.replace(/[.\\]/g, "\\$&")}$`));
 const lastSignedKey = () => vi.mocked(getUploadPost).mock.calls.at(-1)![0];
 const OTHER_USER_ID = "user-2";
 
