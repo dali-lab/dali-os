@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
+import { AnswerValue } from "~/forms/components/AnswerValue";
+import { ResponseDrawer } from "~/forms/components/ResponseDrawer";
 import { Pill } from "~/components/ui/Pill";
 import { Select } from "~/components/ui/floating";
 import { modalCardClass, useOsChrome } from "~/components/os-chrome";
@@ -25,7 +27,6 @@ export function TermFormStatus({
   personName: string;
 }) {
   const [open, setOpen] = useState(false);
-  const titleId = useId();
   if (!response) {
     return (
       <Pill size="sm" dot="neutral">
@@ -44,22 +45,13 @@ export function TermFormStatus({
           Submitted
         </Pill>
       </button>
-      <Modal open={open} onClose={() => setOpen(false)} labelledBy={titleId} containerClassName={modalCardClass("max-w-lg")}>
-        <ModalHeader
-          titleId={titleId}
-          title={formName}
-          subtitle={`${personName} · ${new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-          onClose={() => setOpen(false)}
-        />
-        <dl className="flex flex-col gap-3">
-          {response.rows.map((row) => (
-            <div key={row.key}>
-              <dt className="text-xs font-medium text-muted-foreground mb-0.5">{row.label}</dt>
-              <dd className="text-sm text-foreground whitespace-pre-wrap">{row.value || "None"}</dd>
-            </div>
-          ))}
-        </dl>
-      </Modal>
+      <ResponseDrawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title={formName}
+        subtitle={`${personName} · ${new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
+        fields={response.rows}
+      />
     </>
   );
 }
@@ -153,7 +145,9 @@ export function WeekFormsDialog({
                 {s.response.rows.map((row) => (
                   <div key={row.key}>
                     {row.label && <dt className="text-xs font-medium text-muted-foreground mb-0.5">{row.label}</dt>}
-                    <dd className="text-sm text-foreground whitespace-pre-wrap">{row.value || "None"}</dd>
+                    <dd className="text-sm text-foreground whitespace-pre-wrap">
+                      <AnswerValue value={row.value} files={row.files} kind={row.kind} />
+                    </dd>
                   </div>
                 ))}
               </dl>
