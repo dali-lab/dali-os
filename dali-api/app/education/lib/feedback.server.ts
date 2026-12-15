@@ -5,6 +5,9 @@ import { logAuditEvent } from "~/lib/audit";
 import { withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { emitOfferingUpdated } from "./offering-events.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
+import type { Question } from "~/types";
+import { buildAnswerLabelMaps, buildResponseGrid, unionQuestions } from "~/forms/lib/answer-rows.server";
+import { summarizeResponses } from "~/forms/lib/version-summary";
 
 // Session feedback + instructor exit surveys, built on the shared Forms
 // system via EducationFormBinding (mirrors StaffingCycleFormBinding). Slots:
@@ -302,19 +305,7 @@ export async function listFeedbackResults(args: {
 }) {
   const binding = await prisma.educationFormBinding.findUnique({
     where: { offeringId_slot: { offeringId: args.offeringId, slot: args.slot } },
-    select: {
-      form: {
-        select: {
-          id: true,
-          name: true,
-          versions: {
-            orderBy: { versionNumber: "desc" },
-            take: 1,
-            select: { questions: true },
-          },
-        },
-      },
-    },
+    select: { form: { select: { id: true, name: true } } },
   });
   if (!binding) return null;
 
@@ -328,9 +319,23 @@ export async function listFeedbackResults(args: {
     select: {
       id: true,
       answers: true,
+      formVersion: { select: { versionNumber: true, questions: true } },
       user: { select: { firstName: true, lastName: true } },
     },
   });
+  const graded = submissions.map((s) => ({
+    formVersion: {
+      versionNumber: s.formVersion.versionNumber,
+      questions: (s.formVersion.questions as unknown as Question[]) ?? [],
+    },
+    answers: (s.answers as Record<string, unknown>) ?? {},
+  }));
+  const grid = await buildResponseGrid(graded);
+  const questions = unionQuestions(graded.map((g) => g.formVersion));
+  const refLabels = await buildAnswerLabelMaps(
+    questions,
+    graded.map((g) => g.answers),
+  );
 
   // Response rate: who was asked vs who answered. Session feedback goes to
   // attendees marked Present; the instructor exit survey goes to instructors.
@@ -345,16 +350,19 @@ export async function listFeedbackResults(args: {
     });
   }
 
+  const rowsById = new Map(submissions.map((s, i) => [s.id, grid.rowsBySubmission[i]]));
   return {
     formName: binding.form.name,
     responded: submissions.length,
     eligible,
-    questions: (binding.form.versions[0]?.questions as unknown as
-      | { key: string; type: string; data: { label: string } }[]
-      | undefined) ?? [],
+    summary: summarizeResponses(
+      questions,
+      graded.map((g) => g.answers),
+      refLabels,
+    ),
     submissions: submissions.sort(anonymousOrder).map((s) => ({
       id: s.id,
-      answers: (s.answers as Record<string, unknown>) ?? {},
+      rows: rowsById.get(s.id) ?? [],
       submitterName:
         args.includeIdentities && s.user
           ? `${s.user.firstName} ${s.user.lastName}`.trim()

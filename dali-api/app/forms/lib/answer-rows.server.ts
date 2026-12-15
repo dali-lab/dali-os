@@ -144,6 +144,24 @@ export function unionResponseColumns(
   return columns;
 }
 
+// Every question any version asked, as the full Question: newest version's
+// definition and order first, older-only questions appended.
+export function unionQuestions(
+  versions: ReadonlyArray<{ versionNumber: number; questions: Question[] }>,
+): Question[] {
+  const seen = new Set<string>();
+  const out: Question[] = [];
+  const newestFirst = [...versions].sort((a, b) => b.versionNumber - a.versionNumber);
+  for (const v of newestFirst) {
+    for (const q of v.questions) {
+      if (isLayoutOnly(q.type) || seen.has(q.key)) continue;
+      seen.add(q.key);
+      out.push(q);
+    }
+  }
+  return out;
+}
+
 // Shared path for the responses table loader and the CSV export. Each
 // submission's rows come from its OWN version's questions, so a key a version
 // never asked simply has no row — grid cells fall back to blank.
