@@ -4795,7 +4795,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "s3Key": {
         "type": "string",
         "minLength": 1,
-        "description": "S3 object key (must start with 'uploads/')."
+        "description": "S3 object key the upload endpoint issued to the caller for a Drive file (under 'uploads/drive-files/')."
       },
       "title": {
         "type": "string",
