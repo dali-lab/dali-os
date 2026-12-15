@@ -32,7 +32,14 @@ export type BoardRow = {
   name: string;
   email: string | null;
   cells: Record<string, string>;
-  detailFields: { key: string; label: string; value: string; mapped: boolean }[];
+  detailFields: {
+    key: string;
+    label: string;
+    value: string;
+    mapped: boolean;
+    files?: { name: string; key: string }[];
+    kind?: "url" | "skills";
+  }[];
 };
 
 
@@ -216,6 +223,8 @@ export function BoardTable<R extends BoardRow>({
           key: f.key,
           label: f.label,
           value: f.value,
+          ...(f.files ? { files: f.files } : {}),
+          ...(f.kind ? { kind: f.kind } : {}),
           ...(f.mapped ? {} : { note: "Not in the table" }),
         }))}
         footer={

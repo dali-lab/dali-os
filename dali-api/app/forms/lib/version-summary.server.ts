@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { buildReferenceLabelMaps } from "~/forms/lib/answer-rows.server";
+import { buildAnswerLabelMaps, buildReferenceLabelMaps } from "~/forms/lib/answer-rows.server";
 import { versionResponsesWhere } from "~/forms/lib/version-responses.server";
 import { filterableQuestions, type AnswerFilter } from "~/forms/lib/answer-filters";
 import { summarizeResponses } from "~/forms/lib/version-summary";
@@ -24,15 +24,18 @@ export async function loadVersionSummary(
     }),
     buildReferenceLabelMaps(version.questions),
   ]);
+  const answerSets = submissions.map((s) => (s.answers as Record<string, unknown>) ?? {});
+  const answered = await buildAnswerLabelMaps(version.questions, answerSets);
+  for (const [key, labels] of answered) {
+    const merged = new Map(refLabels.get(key));
+    for (const [id, label] of labels) if (!merged.has(id)) merged.set(id, label);
+    refLabels.set(key, merged);
+  }
   return {
     versionId: version.id,
     slotOptions: slots.flatMap((s) => (s.slot ? [s.slot] : [])),
     filterQuestions: filterableQuestions(version.questions, refLabels),
-    summary: summarizeResponses(
-      version.questions,
-      submissions.map((s) => (s.answers as Record<string, unknown>) ?? {}),
-      refLabels,
-    ),
+    summary: summarizeResponses(version.questions, answerSets, refLabels),
   };
 }
 

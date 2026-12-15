@@ -269,3 +269,23 @@ export async function resolveReferenceOptions(
   if (!excluded || excluded.size === 0) return options;
   return options.filter((o) => !excluded.has(o.value));
 }
+
+// Labels for the ids a set of answers actually holds, looked up by id so a
+// member-scoped source, an archived project or a private project still reads
+// as its name for whoever is viewing the answer.
+export async function resolveReferenceLabelsById(
+  key: string | undefined | null,
+  ids: ReadonlyArray<string>,
+): Promise<Map<string, string>> {
+  const labels = new Map<string, string>();
+  if (!isReferenceSourceKey(key) || ids.length === 0) return labels;
+  const where = { id: { in: [...ids] } };
+  if (key.startsWith("projects:")) {
+    const rows = await prisma.project.findMany({ where, select: { id: true, name: true } });
+    for (const r of rows) labels.set(r.id, r.name);
+  } else if (key.startsWith("domains:")) {
+    const rows = await prisma.domain.findMany({ where, select: { id: true, displayName: true } });
+    for (const r of rows) labels.set(r.id, r.displayName);
+  }
+  return labels;
+}
