@@ -136,7 +136,7 @@ function ScheduleSection({ hiringEmails, state }: { hiringEmails: LeadCycleData[
       !(await dialog.confirm({
         title: 'Change interview location?',
         description: 'Emails the applicant and both interviewers a location-change notice.',
-        confirmLabel: 'Change Location',
+        confirmLabel: 'Change location',
         tone: 'destructive',
       }))
     )

@@ -47,7 +47,7 @@ export function DelibsView({
   return (
     <>
       <Section
-        title="Delibs View"
+        title="Delibs view"
         icon={<ListOrdered className="w-4 h-4 text-os-accent" />}
         badge={
           (delibsSessions?.length ?? 0) > 0 ? (

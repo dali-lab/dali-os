@@ -22,7 +22,7 @@ export const STATUS_TONES: Record<string, PillTone> = {
 export const STATUS_LABELS: Record<string, string> = {
   Draft: "Draft",
   Open: "Open",
-  UnderReview: "Under Review",
+  UnderReview: "Under review",
   Completed: "Completed",
 };
 

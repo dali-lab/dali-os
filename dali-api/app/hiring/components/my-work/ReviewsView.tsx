@@ -109,7 +109,7 @@ export function ReviewsView({
 // column reads the same in both places and in both themes.
 const COLUMNS: { status: ReviewStatus; label: string; token: string; empty: string }[] = [
   { status: 'notStarted', label: 'Pending', token: 'todo', empty: 'No pending reviews' },
-  { status: 'inProgress', label: 'In Progress', token: 'progress', empty: 'None in progress' },
+  { status: 'inProgress', label: 'In progress', token: 'progress', empty: 'None in progress' },
   { status: 'submitted', label: 'Submitted', token: 'done', empty: 'No submitted reviews' },
 ]
 
