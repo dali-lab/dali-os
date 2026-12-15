@@ -365,7 +365,7 @@ export function mappingEntryProblem(
     } else {
       const q = byKey.get(e.questionKey);
       if (!q) {
-        return "The form was changed and the column mapping is out of date — re-map its questions.";
+        return "This form's questions changed since its columns were matched.";
       }
       if (conditional.has(q.key)) {
         return `Question "${q.data.label}" is only shown sometimes, so it can't fill the "${def.defaultLabel}" column.`;

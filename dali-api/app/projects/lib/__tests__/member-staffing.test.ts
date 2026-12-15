@@ -125,7 +125,7 @@ describe("listMemberStaffingForms", () => {
     expect(
       mockPrisma.staffingCycleFormBinding.findFirst,
     ).toHaveBeenCalledWith(
-      expect.objectContaining({ orderBy: { updatedAt: "desc" } }),
+      expect.objectContaining({ orderBy: [{ staffingCycle: { term: { sortKey: "desc" } } }, { updatedAt: "desc" }] }),
     );
     expect(mockPrisma.formSubmission.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({

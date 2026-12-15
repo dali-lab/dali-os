@@ -1,7 +1,6 @@
 import { useLoaderData, type ShouldRevalidateFunctionArgs } from "react-router";
 import type { Route } from "./+types/core.term-forms.$slot";
 import { skipClientOnlySearchChange } from "~/lib/should-revalidate";
-import { resyncIntentSets } from "~/projects/lib/intent-validation";
 import { slotBoardAction } from "~/projects/lib/slot-board-page.server";
 import { levelUpMemberIntent } from "~/projects/lib/level-up-board.server";
 import { loadTermFormBoardPage, slotFromParams } from "~/projects/lib/term-forms-page.server";
@@ -36,7 +35,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   const slot = slotFromParams(params.slot);
   return slotBoardAction(request, slot, {
     managersOnly: true,
-    onMappingSaved: slot === "intent-to-work" ? (cycleId, mapping) => resyncIntentSets(cycleId, mapping) : undefined,
     extraIntent: slot === "level-up" ? levelUpMemberIntent : undefined,
   });
 }

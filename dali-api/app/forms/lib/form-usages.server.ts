@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { SLOTS, isSlot } from "~/projects/lib/form-slots";
+import { parseColumnMapping, type ColumnMappingEntry } from "~/projects/lib/slot-roles";
 import { slotBoardPath } from "~/projects/lib/term-forms-copy";
 import { applicantPortalPath } from "~/lib/applicant-portal-path";
 
@@ -28,6 +29,7 @@ export type FormUsage = {
   slot?: string;
   /** The feature's cycle, term or offering is over, so another feature can take the form without releasing this link. */
   ended: boolean;
+  columns?: ColumnMappingEntry[] | null;
 };
 
 export const MOVE_HINT = "Move it here to take it off that feature.";
@@ -124,6 +126,7 @@ export async function formUsages(
       select: {
         slot: true,
         staffingCycleId: true,
+        columnMapping: true,
         staffingCycle: { select: { term: { select: { id: true, code: true, endDate: true } } } },
       },
     }),
@@ -186,6 +189,7 @@ export async function formUsages(
       termCode: b.staffingCycle.term.code,
       slot: b.slot,
       ended: termEnded(b.staffingCycle.term, now),
+      columns: parseColumnMapping(b.columnMapping)?.entries ?? null,
     });
   }
   if (partnerBinding) {
