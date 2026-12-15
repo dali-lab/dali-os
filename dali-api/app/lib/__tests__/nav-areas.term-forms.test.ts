@@ -37,6 +37,7 @@ describe("Core nav with core-term-forms", () => {
       "/core/term-forms",
       "/core/agreements",
       "/core/expenses",
+      "/core/alumni",
       "/core/communications",
       "/core/settings",
     ]);
@@ -49,8 +50,8 @@ describe("Core nav with core-term-forms", () => {
     }
   });
 
-  it("keeps Alumni when its flag is on", () => {
-    expect(hrefs({ ...ON, "alumni-outreach": true })).toContain("/core/alumni");
+  it("keeps Alumni", () => {
+    expect(hrefs(ON)).toContain("/core/alumni");
   });
 
   it("with the flag off keeps today's list, without Term forms or Core settings", () => {

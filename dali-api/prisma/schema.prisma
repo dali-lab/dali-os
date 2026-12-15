@@ -6682,13 +6682,43 @@ model ScheduledJob {
   lastStatus      JobRunStatus?
   lastError       String?
   lastDurationMs  Int?
+  lastStartedAt   DateTime?
+  lastItems       Int?
+  lastFailed      Int?
+  lastNote        String?
+  runs            JobRun[]
   updatedAt       DateTime      @updatedAt
   createdAt       DateTime      @default(now())
 }
 
 enum JobRunStatus {
   Success
+  Warning
   Error
+}
+
+enum JobRunTrigger {
+  Schedule
+  Kick
+  Manual
+}
+
+model JobRun {
+  id         String        @id @default(cuid())
+  jobName    String
+  job        ScheduledJob  @relation(fields: [jobName], references: [name], onDelete: Cascade)
+  trigger    JobRunTrigger
+  status     JobRunStatus
+  startedAt  DateTime
+  finishedAt DateTime
+  durationMs Int
+  items      Int           @default(0)
+  failed     Int           @default(0)
+  note       String?
+  error      String?
+
+  @@index([jobName, startedAt(sort: Desc)])
+  @@index([startedAt])
 }
 
 // A UI-configurable feature flag. The registry (app/lib/feature-flags.ts) is

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { prisma } from "~/lib/db.server";
-import { INDEX_MAX_CHARS, indexPageBody, searchPageContent } from "~/lib/doc-search.server";
+import { INDEX_MAX_CHARS, indexPageBody, markPageIndexed, searchPageContent } from "~/lib/doc-search.server";
 import { makePage, makeUser } from "./integration-fixtures.docs";
 
 async function indexed(title: string, body: string, over: { archivedAt?: Date } = {}) {
@@ -24,10 +24,32 @@ describe("indexPageBody", () => {
     expect(row.sourceUpdatedAt).toEqual(stamp);
   });
 
-  it("drops the row when the body becomes empty", async () => {
-    const page = await indexed("Notes", "something here");
-    await indexPageBody(page.id, "  \n\n ", new Date());
-    expect(await prisma.pageSearchIndex.count()).toBe(0);
+  it("keeps an emptied page stamped with no content, matching no exact or fuzzy query", async () => {
+    const page = await indexed("Quarterly", "something here");
+    const stamp = new Date("2026-06-01T00:00:00Z");
+    await indexPageBody(page.id, "  \n\n ", stamp);
+    const row = await prisma.pageSearchIndex.findUniqueOrThrow({ where: { pageId: page.id } });
+    expect(row).toMatchObject({ content: "", sourceUpdatedAt: stamp });
+    expect(await searchPageContent("something", 10)).toEqual([]);
+    expect(await searchPageContent("somethng here", 10)).toEqual([]);
+  });
+
+  it("markPageIndexed stamps an existing row without touching its content", async () => {
+    const page = await indexed("Notes", "budget review");
+    const stamp = new Date("2026-06-01T00:00:00Z");
+    await markPageIndexed(page.id, stamp);
+    const row = await prisma.pageSearchIndex.findUniqueOrThrow({ where: { pageId: page.id } });
+    expect(row).toMatchObject({ content: "budget review", sourceUpdatedAt: stamp });
+    expect((await searchPageContent("budget", 10)).map((h) => h.pageId)).toEqual([page.id]);
+  });
+
+  it("markPageIndexed creates an empty stamped row for a page never indexed", async () => {
+    const user = await makeUser();
+    const page = await makePage(user.id);
+    const stamp = new Date("2026-06-01T00:00:00Z");
+    await markPageIndexed(page.id, stamp);
+    const row = await prisma.pageSearchIndex.findUniqueOrThrow({ where: { pageId: page.id } });
+    expect(row).toMatchObject({ content: "", sourceUpdatedAt: stamp });
   });
 
   it("truncates stored content to the cap", async () => {

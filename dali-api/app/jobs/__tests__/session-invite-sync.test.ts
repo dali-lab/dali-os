@@ -78,17 +78,16 @@ describe("session-invite-sync", () => {
     expect(db.educationSession.findMany).not.toHaveBeenCalled();
   });
 
-  it("does nothing until the Education sender has calendar access", async () => {
+  it("fails in prod when the Education sender has no calendar access", async () => {
     vi.mocked(getCalendarSender).mockResolvedValue(null);
-    const result = await runSessionInviteSync(ctx);
-    expect(result.note).toMatch(/Education sender/);
+    await expect(runSessionInviteSync(ctx)).rejects.toThrow(/Education sender/);
     expect(getCalendarSender).toHaveBeenCalledWith("Education");
     expect(db.educationSession.findMany).not.toHaveBeenCalled();
   });
 
   it("creates an invite as the Education sender, with guests hidden from each other, and stores it", async () => {
     db.educationSession.findMany.mockResolvedValue([row()]);
-    expect(await runSessionInviteSync(ctx)).toEqual({ items: 1, note: undefined });
+    expect(await runSessionInviteSync(ctx)).toEqual({ items: 1, failed: 0, errors: [] });
     expect(createGoogleCalendarEvent).toHaveBeenCalledWith({
       accessToken: "tok",
       summary: "UI/UX: 1. Kickoff",
@@ -149,9 +148,10 @@ describe("session-invite-sync", () => {
   it("cancels invites for deleted sessions and clears them once Google confirms", async () => {
     db.educationInviteCancellation.findMany.mockResolvedValue([{ eventId: "ev9" }, { eventId: "ev10" }]);
     vi.mocked(deleteGoogleCalendarEvent).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("Google events.delete failed (500)"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await runSessionInviteSync(ctx);
     expect(db.educationInviteCancellation.delete).toHaveBeenCalledExactlyOnceWith({ where: { eventId: "ev9" } });
-    expect(result).toEqual({ items: 1, note: "1 failed, retrying next run" });
+    expect(result).toEqual({ items: 1, failed: 1, errors: ["cancel ev10: Google events.delete failed (500)"] });
     expect(noteSenderHealth).toHaveBeenCalledWith("g1", "1 session invite updates failed");
   });
 
@@ -160,7 +160,12 @@ describe("session-invite-sync", () => {
     vi.mocked(createGoogleCalendarEvent)
       .mockRejectedValueOnce(new Error("Google events.insert failed (500)"))
       .mockResolvedValueOnce({ eventId: "ev2", iCalUID: null, htmlLink: null, meetUrl: null });
-    expect(await runSessionInviteSync(ctx)).toEqual({ items: 1, note: "1 failed, retrying next run" });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await runSessionInviteSync(ctx)).toEqual({
+      items: 1,
+      failed: 1,
+      errors: ["session s1: Google events.insert failed (500)"],
+    });
     expect(db.educationSession.update).toHaveBeenCalledOnce();
     expect(db.educationSession.update.mock.calls[0][0].where).toEqual({ id: "s2" });
   });
@@ -169,7 +174,22 @@ describe("session-invite-sync", () => {
     db.educationSession.findMany.mockResolvedValue([
       row({ datetime: new Date("2027-01-10T10:00:00Z"), endsAt: new Date("2027-01-10T11:00:00Z") }),
     ]);
-    expect(await runSessionInviteSync(ctx)).toEqual({ items: 0, note: undefined });
+    expect(await runSessionInviteSync(ctx)).toEqual({ items: 0, failed: 0, errors: [] });
     expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
+  });
+
+  it("reports zero items when every update fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    db.educationSession.findMany.mockResolvedValue([row()]);
+    vi.mocked(createGoogleCalendarEvent).mockRejectedValue(new Error("Google events.insert failed (403)"));
+    expect(await runSessionInviteSync(ctx)).toMatchObject({ items: 0, failed: 1 });
+  });
+
+  it("notes when the per-run Google call cap left sessions for next run", async () => {
+    db.educationInviteCancellation.findMany.mockResolvedValue(Array.from({ length: 60 }, (_, i) => ({ eventId: `c${i}` })));
+    db.educationSession.findMany.mockResolvedValue([row()]);
+    const result = await runSessionInviteSync(ctx);
+    expect(createGoogleCalendarEvent).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ items: 60, note: "stopped at 60 calendar calls, the rest go next run" });
   });
 });

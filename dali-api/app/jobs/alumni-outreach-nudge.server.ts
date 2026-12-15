@@ -4,6 +4,7 @@ import { notify } from "~/lib/notify.server";
 import { taskHref } from "~/lib/task-href";
 import { NUDGE_AFTER_DAYS } from "~/alumni/lib/outreach-model";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/lib/job-failures.server";
 
 const DAY_MS = 86_400_000;
 export const NUDGE_BATCH = 200;
@@ -32,12 +33,14 @@ export async function runAlumniOutreachNudge({ now }: JobContext): Promise<JobRe
     select: {
       id: true,
       projectId: true,
+      lastContactedAt: true,
       story: { select: { title: true } },
       alum: { select: { firstName: true, lastName: true } },
       assignees: { select: { userId: true } },
     },
   });
 
+  const failures = jobFailures("alumni-outreach-nudge");
   let sent = 0;
   for (const card of cards) {
     try {
@@ -49,14 +52,15 @@ export async function runAlumniOutreachNudge({ now }: JobContext): Promise<JobRe
             contextName: card.story?.title ?? "this role",
           },
           link: taskHref({ id: card.id, projectId: card.projectId, projectKind: "AlumniOutreach" }),
+          dedupKey: `alumni-outreach-nudge:${card.id}:${card.lastContactedAt?.toISOString()}`,
         },
         recipients: card.assignees.map((a) => ({ userId: a.userId })),
       });
       await prisma.task.update({ where: { id: card.id }, data: { nudgedAt: now } });
       sent += 1;
     } catch (err) {
-      console.error(`[jobs] alumni outreach nudge for ${card.id} failed:`, err);
+      failures.record(`card ${card.id}`, err);
     }
   }
-  return { items: sent };
+  return { items: sent, ...failures.result() };
 }

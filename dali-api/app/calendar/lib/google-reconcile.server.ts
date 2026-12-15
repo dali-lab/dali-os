@@ -20,6 +20,7 @@ import {
 import type { GoogleEventView } from "~/calendar/lib/google-event-reads.server";
 import { occurrenceKeysOf } from "~/calendar/lib/occurrence-keys.server";
 import type { FoldChild, GoogleReadResult, PlanContext, ReconcileNotice, Snapshot } from "~/calendar/lib/google-reconcile-plan";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
 export const STALE_AFTER_MS = 5 * 60_000;
@@ -191,7 +192,7 @@ async function sendNotices(meetingId: string, title: string, organizerId: string
   }
 }
 
-export type ReconcileResult = { status: "applied" | "unreadable" | "skipped"; changes: number; foldFlagged?: boolean };
+export type ReconcileResult = { status: "applied" | "unreadable" | "skipped"; changes: number; foldFlagged?: boolean; error?: string };
 
 export async function reconcileMeeting(
   meetingId: string,
@@ -231,7 +232,9 @@ export async function reconcileMeeting(
   for (const reason of foldFlags) console.warn(`[google-reconcile] ${meetingId} not folded: ${reason}`);
   await afterCommit(applied, now);
   await sendNotices(meetingId, meeting.title, meeting.organizerId, applied.notices, runId, now);
-  return { status: outcome.result.ok ? "applied" : "unreadable", changes: applied.changes.length, foldFlagged: foldFlags.length > 0 };
+  const foldFlagged = foldFlags.length > 0;
+  if (!outcome.result.ok) return { status: "unreadable", changes: applied.changes.length, foldFlagged, error: outcome.result.error };
+  return { status: "applied", changes: applied.changes.length, foldFlagged };
 }
 
 const isStale = (readAt: Date | null, now: Date, ms = STALE_AFTER_MS) => !readAt || now.getTime() - readAt.getTime() > ms;
@@ -309,7 +312,7 @@ export async function markPushPending(meetingId: string): Promise<void> {
   await prisma.scheduledMeeting.update({ where: { id: meetingId }, data: { googlePushPending: true } });
 }
 
-async function retryPendingPushes(limit: number): Promise<number> {
+async function retryPendingPushes(limit: number, failures: JobFailures): Promise<number> {
   const rows = await prisma.scheduledMeeting.findMany({
     where: { googlePushPending: true, status: "Confirmed", externalEventId: { not: null }, organizerCalendarLinkId: { not: null } },
     select: {
@@ -348,7 +351,7 @@ async function retryPendingPushes(limit: number): Promise<number> {
       });
       pushed += 1;
     } catch (err) {
-      console.error(`[google-reconcile] push retry for ${m.id} failed`, err);
+      failures.record(`push ${m.id}`, err);
     }
   }
   return pushed;
@@ -370,7 +373,17 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
   const revoked = new Set<string>();
   const limit = settings.maxMeetings ?? 40;
 
+  const failures = jobFailures("google-meeting-sync");
   const discovery = await discoverCalendarChanges(now, revoked);
+  let needsReconnect = 0;
+  for (const e of discovery.errors) {
+    if (e.error.kind === "revoked") {
+      needsReconnect += 1;
+      console.warn(`[google-reconcile] calendar link ${e.linkId} needs reconnecting: ${e.error.message}`);
+    } else {
+      failures.record(`calendar ${e.linkId}/${e.calendarId}`, e.error);
+    }
+  }
 
   const windowed = await listMeetingsWithOccurrenceIn({
     windowStart: new Date(now.getTime() - WINDOW_BEFORE_MS),
@@ -414,18 +427,23 @@ export async function runGoogleMeetingSync({ now, settings }: JobContext): Promi
   const batch = ordered.filter((m) => isDirty(m) || !fresh(m)).slice(0, limit);
 
   let changes = 0;
+  let read = 0;
   for (const m of batch) {
     try {
       const res = await reconcileMeeting(m.id, { now, splits: splitsFor.get(m.id), revoked });
       changes += res.changes;
+      if (res.status === "unreadable") failures.record(`meeting ${m.id}`, res.error ?? "unreadable");
+      else read += 1;
     } catch (err) {
-      console.error(`[google-reconcile] ${m.id} failed`, err);
+      failures.record(`meeting ${m.id}`, err);
     }
   }
   const dirtyTotal = ordered.filter(isDirty).length;
   const dirtyDone = batch.filter(isDirty).length;
   if (dirtyDone >= dirtyTotal) await discovery.commit();
 
-  const pushed = await retryPendingPushes(10);
-  return { items: changes + pushed, note: `${batch.length} read, ${changes} changes, ${pushed} pushed` };
+  const pushed = await retryPendingPushes(10, failures);
+  const notes = [`${read} read, ${changes} changes, ${pushed} pushed`];
+  if (needsReconnect > 0) notes.push(`${needsReconnect} calendar link(s) need reconnecting`);
+  return { items: read + pushed, ...failures.result(), note: notes.join("; ") };
 }

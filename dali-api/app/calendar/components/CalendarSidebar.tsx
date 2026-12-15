@@ -7,7 +7,6 @@ import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { IconButton } from "~/components/ui/IconButton";
-import { useFeatureFlag } from "~/components/FeatureFlags";
 import { LinkArtIcon } from "~/components/LinkArt";
 import { copyText } from "~/lib/clipboard";
 import { MiniMonth } from "~/calendar/components/MiniMonth";
@@ -240,8 +239,7 @@ function BookingLinkRow({ link }: { link: SidebarBookingLink }) {
 
 /** The sidebar's booking links: one row per link with a copy button, and a link to the manage page. */
 export function BookingLinksSection({ links }: { links: LoaderData["bookingLinks"] }) {
-  const flagOn = useFeatureFlag("booking-links");
-  if (!flagOn || !links) return null;
+  if (!links) return null;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between px-1">

@@ -6,7 +6,6 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: (...a: unknown[]) => mockRoles(...a) }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: (...a: unknown[]) => mockFlag(...a) }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: (...a: unknown[]) => mockRequireAuth(...a),
   isImpersonating: (...a: unknown[]) => mockImpersonating(...a),
@@ -56,7 +55,6 @@ beforeEach(() => {
 });
 
 const mockRoles = vi.hoisted(() => vi.fn());
-const mockFlag = vi.hoisted(() => vi.fn());
 const mockRequireAuth = vi.hoisted(() => vi.fn());
 const mockImpersonating = vi.hoisted(() => vi.fn());
 const mockWrites = vi.hoisted(() => vi.fn());
@@ -66,7 +64,6 @@ const requestFor = () => new Request("https://os.example/login");
 describe("alumniLandingFor", () => {
   beforeEach(() => {
     mockRoles.mockResolvedValue({ hasAlumniView: true });
-    mockFlag.mockResolvedValue(true);
     mockRequireAuth.mockResolvedValue({ ok: false });
     mockImpersonating.mockReturnValue(false);
     mockWrites.mockReturnValue(false);
@@ -77,17 +74,11 @@ describe("alumniLandingFor", () => {
     expect(await alumniLandingFor("u1", "/projects?x=1", requestFor())).toBe(
       "/alumni/onboarding?next=%2Fprojects%3Fx%3D1",
     );
-    expect(mockFlag).toHaveBeenCalledWith("alumni-onboarding-v5", "u1", { hasAlumniView: true }, expect.any(Request));
   });
 
   it("reads onboarding state fresh from the user row", async () => {
     await alumniLandingFor("u1", "/", requestFor());
     expect(db.user.findUnique).toHaveBeenCalledWith({ where: { id: "u1" }, select: { alumniOnboardedAt: true } });
-  });
-
-  it("lands on the requested page when the flag is off", async () => {
-    mockFlag.mockResolvedValue(false);
-    expect(await alumniLandingFor("u1", "/projects", requestFor())).toBe("/projects");
   });
 
   it("lands on the requested page for someone who is not an alum, including Core and Admin alumni", async () => {

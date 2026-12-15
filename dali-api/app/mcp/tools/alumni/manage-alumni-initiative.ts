@@ -111,5 +111,4 @@ export async function runManageAlumniInitiative(ctx: McpCtx, args: Args) {
 export const MANAGE_ALUMNI_INITIATIVE_MCP_TOOL: McpTool = {
   def: MANAGE_ALUMNI_INITIATIVE_TOOL,
   run: (ctx, args) => runManageAlumniInitiative(ctx, args as Args),
-  featureFlag: "alumni-outreach",
 };

@@ -348,6 +348,20 @@ describe("discoverCalendarChanges", () => {
     await d.commit();
     expect(revoked.has("tracker")).toBe(true);
     expect(db.googleSyncCursor.upsert).not.toHaveBeenCalled();
+    expect(d.errors).toEqual([{ linkId: "tracker", calendarId: "primary", error: expect.any(GoogleReadError) }]);
+  });
+
+  it("returns a failed calendar read instead of dropping it", async () => {
+    mockChanges.mockRejectedValue(new GoogleReadError("rate_limited", "slow down", 429));
+    const revoked = new Set<string>();
+    const d = await discoverCalendarChanges(NOW, revoked);
+    expect(d.errors.map((e) => [e.linkId, e.error.kind, e.error.message])).toEqual([["tracker", "rate_limited", "slow down"]]);
+    expect(revoked.size).toBe(0);
+  });
+
+  it("still throws errors that are not Google read errors", async () => {
+    mockChanges.mockRejectedValue(new Error("db down"));
+    await expect(discoverCalendarChanges(NOW, new Set())).rejects.toThrow("db down");
   });
 
   it("skips links already revoked this tick", async () => {

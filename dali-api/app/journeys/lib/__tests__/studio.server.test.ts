@@ -35,8 +35,8 @@ import type { JourneyViewer } from "../journeys.server";
 import type { StudioLab } from "../studio-types";
 import { mod } from "./fixtures";
 
-const learner: JourneyViewer = { id: "learner", isCore: false, leadDomainIds: [] };
-const mentor: JourneyViewer = { id: "mentor", isCore: false, leadDomainIds: [] };
+const learner: JourneyViewer = { id: "learner", isCore: false, isInstructor: false, leadDomainIds: [] };
+const mentor: JourneyViewer = { id: "mentor", isCore: false, isInstructor: false, leadDomainIds: [] };
 
 const studio: StudioLab = {
   kind: "canvas",
@@ -171,7 +171,7 @@ describe("reviewing", () => {
 
   it("only lets the journey's editors review, never their own work", async () => {
     db.onboardingLabSubmission.findUnique.mockResolvedValue(pending());
-    const outsider: JourneyViewer = { id: "x", isCore: false, leadDomainIds: [] };
+    const outsider: JourneyViewer = { id: "x", isCore: false, isInstructor: false, leadDomainIds: [] };
     expect(await reviewSubmission(outsider, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" })).toMatchObject({ status: 404 });
     db.onboardingLabSubmission.findUnique.mockResolvedValue(pending("mentor"));
     expect(await reviewSubmission(mentor, "sub1", { mentorChecks: { m: true }, note: "", decision: "approved" })).toMatchObject({ status: 404 });
@@ -247,7 +247,7 @@ describe("queue and approval", () => {
 
   it("scopes Core viewers to every journey", async () => {
     db.onboardingLabSubmission.findMany.mockResolvedValue([]);
-    await listWaitingReviews({ id: "core", isCore: true, leadDomainIds: [] });
+    await listWaitingReviews({ id: "core", isCore: true, isInstructor: false, leadDomainIds: [] });
     expect(db.onboardingLabSubmission.findMany.mock.calls[0][0].where.journey).toEqual({});
   });
 

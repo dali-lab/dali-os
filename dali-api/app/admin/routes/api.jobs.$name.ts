@@ -1,9 +1,3 @@
-// Admin controls for a background job: PATCH { enabled?, intervalMinutes?,
-// settings? } edits it, POST { action: "run" } force-runs it (respecting the
-// in-flight lease). intervalMinutes and settings are validated against the
-// registry's declared bounds — the row is authoritative at runtime, so bad
-// values must not be storable.
-
 import type { Route } from "./+types/api.jobs.$name";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
@@ -38,6 +32,36 @@ function validateSettings(
     }
   }
   return null;
+}
+
+const HISTORY_LIMIT = 20;
+
+export async function loader({ request, params }: Route.LoaderArgs) {
+  const auth = await requireAuth(request);
+  if (!auth.ok) return auth.response;
+  if (!(await isCore(auth.user.sub))) return forbidden(request);
+
+  const name = params.name!;
+  if (!jobByName(name)) {
+    return Response.json({ error: "Unknown job" }, { status: 404 });
+  }
+  const runs = await prisma.jobRun.findMany({
+    where: { jobName: name },
+    orderBy: { startedAt: "desc" },
+    take: HISTORY_LIMIT,
+    select: {
+      id: true,
+      trigger: true,
+      status: true,
+      startedAt: true,
+      durationMs: true,
+      items: true,
+      failed: true,
+      note: true,
+      error: true,
+    },
+  });
+  return Response.json({ runs });
 }
 
 export async function action({ request, params }: Route.ActionArgs) {

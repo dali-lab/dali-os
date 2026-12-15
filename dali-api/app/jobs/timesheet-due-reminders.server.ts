@@ -95,5 +95,8 @@ export async function runTimesheetDueReminders({
     },
     recipients: userIds.map((userId) => ({ userId })),
   });
-  return { items: result.inApp };
+  return {
+    items: result.inApp,
+    note: `${result.emailed} emailed, ${result.slackDmed} Slack DMs`,
+  };
 }

@@ -2,7 +2,6 @@ import { redirect } from "react-router";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
 export type AlumniGate =
   | { ok: true; userId: string; userName: string; isAdmin: boolean }
@@ -12,7 +11,7 @@ export async function gateAlumniOutreach(request: Request): Promise<AlumniGate> 
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, kind: "login" };
   const roles = await getUserRoles(auth.user.sub, request);
-  if (!roles.isCore || !(await isFeatureEnabled("alumni-outreach", auth.user.sub, roles, request))) {
+  if (!roles.isCore) {
     return { ok: false, kind: "forbidden" };
   }
   return {

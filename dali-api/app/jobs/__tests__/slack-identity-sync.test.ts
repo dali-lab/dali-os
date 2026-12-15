@@ -7,10 +7,12 @@ vi.mock("~/slack/lib/slack-sync.server", () => ({
 vi.mock("~/slack/lib/slack-client", () => ({
   slackConfigured: vi.fn(() => true),
 }));
+vi.mock("~/lib/app-env", () => ({ getAppEnv: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 import { slackConfigured } from "~/slack/lib/slack-client";
+import { getAppEnv } from "~/lib/app-env";
 import { runSlackIdentitySync } from "~/jobs/slack-identity-sync.server";
 
 const mockPrisma = prisma as unknown as Record<
@@ -30,6 +32,8 @@ const ctx = (maxApiPerRun = 200) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   mockConfigured.mockReturnValue(true);
+  vi.mocked(getAppEnv).mockReturnValue("prod");
+  vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("runSlackIdentitySync", () => {
@@ -42,18 +46,14 @@ describe("runSlackIdentitySync", () => {
 
     const result = await runSlackIdentitySync(ctx());
 
-    expect(result.items).toBe(2);
-    expect(result.note).toBe("3 checked, 2 newly linked");
-    // Already-linked users are excluded in the query, not re-checked in code —
-    // that's what keeps the Slack API cost proportional to the backlog.
+    expect(result).toEqual({ items: 3, failed: 0, errors: [], note: "3 checked, 2 newly linked" });
+    expect(mockSync).toHaveBeenCalledWith("u1", { throwOnLookupError: true });
     const where = mockPrisma.user.findMany.mock.calls[0][0].where;
     expect(where.slackUserId).toBeNull();
-    // Members and provisioned hires only; applicants/partners are out of scope.
     expect(where.OR).toEqual([
       { daliMember: { isNot: null } },
       { daliEmail: { not: null } },
     ]);
-    // Someone with no email at all has nothing to look up.
     expect(where.NOT).toEqual({
       daliEmail: null,
       dartmouthEmail: null,
@@ -71,24 +71,42 @@ describe("runSlackIdentitySync", () => {
     expect(result.note).toContain("hit the per-run cap");
   });
 
-  it("keeps sweeping when one lookup throws", async () => {
+  it("counts a failed lookup and keeps sweeping", async () => {
     mockPrisma.user.findMany.mockResolvedValue([{ id: "u1" }, { id: "u2" }]);
     mockSync
-      .mockRejectedValueOnce(new Error("slack blew up"))
+      .mockRejectedValueOnce(new Error("An API error occurred: ratelimited"))
       .mockResolvedValueOnce({ status: "ok", slackUserId: "U2" });
 
     const result = await runSlackIdentitySync(ctx());
 
     expect(mockSync).toHaveBeenCalledTimes(2);
-    expect(result.items).toBe(1);
+    expect(result).toEqual({
+      items: 1,
+      failed: 1,
+      errors: ["user u1: An API error occurred: ratelimited"],
+      note: "1 checked, 1 newly linked",
+    });
   });
 
-  it("no-ops without a bot token instead of burning a tick on failed lookups", async () => {
+  it("reports a revoked token as every lookup failing", async () => {
+    mockPrisma.user.findMany.mockResolvedValue([{ id: "u1" }, { id: "u2" }]);
+    mockSync.mockRejectedValue(new Error("An API error occurred: invalid_auth"));
+
+    expect(await runSlackIdentitySync(ctx())).toMatchObject({ items: 0, failed: 2 });
+  });
+
+  it("fails the run in prod without a bot token", async () => {
     mockConfigured.mockReturnValue(false);
 
-    const result = await runSlackIdentitySync(ctx());
+    await expect(runSlackIdentitySync(ctx())).rejects.toThrow("SLACK_BOT_TOKEN is not set");
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+  });
 
-    expect(result).toEqual({ items: 0, note: "SLACK_BOT_TOKEN not set — skipped." });
+  it.each(["staging", "dev"])("skips with a note on %s without a bot token", async (env) => {
+    mockConfigured.mockReturnValue(false);
+    vi.mocked(getAppEnv).mockReturnValue(env as "staging" | "dev");
+
+    expect(await runSlackIdentitySync(ctx())).toEqual({ items: 0, note: "SLACK_BOT_TOKEN not set, skipped" });
     expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
   });
 });

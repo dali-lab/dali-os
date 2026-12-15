@@ -172,9 +172,12 @@ export async function readGoogleForMeeting(
   };
 }
 
+export type DiscoveryReadError = { linkId: string; calendarId: string; error: GoogleReadError };
+
 export type Discovery = {
   dirtyKeys: Set<string>;
   splits: GoogleEventView[];
+  errors: DiscoveryReadError[];
   commit: () => Promise<void>;
 };
 
@@ -188,7 +191,8 @@ export async function discoverCalendarChanges(now: Date, revoked: Set<string>): 
   const dirtyKeys = new Set<string>();
   const splits: GoogleEventView[] = [];
   const done: { linkId: string; calendarId: string }[] = [];
-  if (fakeGcalEnabled()) return { dirtyKeys, splits, commit: async () => {} };
+  const errors: DiscoveryReadError[] = [];
+  if (fakeGcalEnabled()) return { dirtyKeys, splits, errors, commit: async () => {} };
 
   for (const row of rows) {
     const linkId = row.organizerCalendarLinkId!;
@@ -206,12 +210,14 @@ export async function discoverCalendarChanges(now: Date, revoked: Set<string>): 
     } catch (err) {
       if (!(err instanceof GoogleReadError)) throw err;
       if (err.kind === "revoked") revoked.add(linkId);
+      errors.push({ linkId, calendarId, error: err });
     }
   }
 
   return {
     dirtyKeys,
     splits,
+    errors,
     commit: async () => {
       for (const d of done) {
         await prisma.googleSyncCursor.upsert({

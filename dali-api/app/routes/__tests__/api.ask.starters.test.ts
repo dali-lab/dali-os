@@ -3,14 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   findUser: vi.fn(),
   buildStarterIndex: vi.fn(),
 }));
 
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.isFeatureEnabled }));
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findUnique: h.findUser } } }));
 vi.mock("~/ask/starters.server", () => ({ buildStarterIndex: h.buildStarterIndex }));
 
@@ -23,7 +21,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   h.getUserRoles.mockResolvedValue({ isLabMember: true });
-  h.isFeatureEnabled.mockResolvedValue(true);
   h.findUser.mockResolvedValue({ createdAt: new Date("2026-11-30T00:00:00Z") });
   h.buildStarterIndex.mockResolvedValue({ audience: "new", articles: [], docs: [] });
 });
@@ -35,11 +32,8 @@ describe("GET /api/ask/starters", () => {
     expect(await call()).toBe(denied);
   });
 
-  it("is closed to non-members and while the ask-dali flag is off", async () => {
+  it("is closed to non-members", async () => {
     h.getUserRoles.mockResolvedValue({ isLabMember: false });
-    expect((await call()).status).toBe(403);
-    h.getUserRoles.mockResolvedValue({ isLabMember: true });
-    h.isFeatureEnabled.mockResolvedValue(false);
     expect((await call()).status).toBe(403);
     expect(h.buildStarterIndex).not.toHaveBeenCalled();
   });

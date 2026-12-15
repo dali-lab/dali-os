@@ -228,15 +228,12 @@ export function LayoutOS({
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    resources: useFeatureFlag('resources'),
     'refer-a-partner': useFeatureFlag('refer-a-partner'),
     expenses: useFeatureFlag('expenses'),
     paperwork: useFeatureFlag('paperwork'),
-    'alumni-outreach': useFeatureFlag('alumni-outreach'),
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }
-  const askEnabled = useFeatureFlag('ask-dali')
   const { openAsk } = useOpenAsk()
   const emailUnread = useEmailUnread(path)
   const areas = visibleAreas(roleFlags, navFlags)
@@ -564,7 +561,7 @@ export function LayoutOS({
         flags={navFlags}
         onOpen={openFromPalette}
         onOpenInDesktop={browserDesktop ? openCurrentPageInDesktop : undefined}
-        onAsk={askEnabled ? openAsk : undefined}
+        onAsk={openAsk}
       />
       <OpenInDesktopRedirect />
       <NewTaskAnywhere />

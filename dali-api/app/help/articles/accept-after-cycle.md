@@ -2,7 +2,6 @@
 title: Accepting an applicant after the cycle
 summary: Add someone who applied outside the portal to a finished Students cycle and accept them, with the same email and account setup as any acceptance.
 audience: [core]
-flag: accept-after-cycle
 paths: [/hiring/lead/cycle/:id]
 keywords: [late accept, post-cycle, after the cycle, add applicant, manual accept, short domain, accept after close]
 questions: ["How do I accept someone after the cycle closed?","How do I add an applicant who didn't apply in the portal?"]

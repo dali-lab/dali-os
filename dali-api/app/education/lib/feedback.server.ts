@@ -136,6 +136,11 @@ async function boundPublishedForm(offeringId: string, slot: string) {
   return form;
 }
 
+export type SessionFeedbackOutcome =
+  | { status: "no-form" }
+  | { status: "missing" }
+  | { status: "done"; asked: number; skipped: number; failures: { userId: string; error: unknown }[] };
+
 /**
  * Ask everyone marked Present at a session for feedback. Called after each
  * attendance save; deduped per (user, form, session link) so later-marked
@@ -145,10 +150,10 @@ export async function requestSessionFeedback(args: {
   offeringId: string;
   sessionId: string;
   presentUserIds: string[];
-}): Promise<void> {
-  if (args.presentUserIds.length === 0) return;
+}): Promise<SessionFeedbackOutcome> {
+  if (args.presentUserIds.length === 0) return { status: "done", asked: 0, skipped: 0, failures: [] };
   const form = await boundPublishedForm(args.offeringId, SESSION_FEEDBACK_SLOT);
-  if (!form) return;
+  if (!form) return { status: "no-form" };
 
   const [offering, session, users] = await Promise.all([
     prisma.educationOffering.findUnique({
@@ -164,15 +169,16 @@ export async function requestSessionFeedback(args: {
       select: { id: true },
     }),
   ]);
-  if (!offering || !session) return;
+  if (!offering || !session) return { status: "missing" };
 
   const linkQuery = `?session=${args.sessionId}`;
   const link = `/forms/fill/${form.publicToken}${linkQuery}`;
 
+  let asked = 0;
+  let skipped = 0;
+  const failures: { userId: string; error: unknown }[] = [];
   for (const user of users) {
     try {
-      // Skip anyone already asked for this session (or who already submitted —
-      // their todo is closed but a submission row exists).
       const [existingTodo, existingSubmission] = await Promise.all([
         prisma.notification.findFirst({
           where: {
@@ -191,7 +197,10 @@ export async function requestSessionFeedback(args: {
           select: { id: true },
         }),
       ]);
-      if (existingTodo || existingSubmission) continue;
+      if (existingTodo || existingSubmission) {
+        skipped += 1;
+        continue;
+      }
 
       await notify({
         eventType: "education.feedback_request",
@@ -205,21 +214,25 @@ export async function requestSessionFeedback(args: {
         },
         recipients: [{ userId: user.id }],
       });
+      asked += 1;
     } catch (err) {
       console.error("session feedback request failed", {
         userId: user.id,
         sessionId: args.sessionId,
         error: err instanceof Error ? err.message : String(err),
       });
+      failures.push({ userId: user.id, error: err });
     }
   }
 
-  if (!session.feedbackRequestedAt) {
+  // Left unstamped after a failure so the sweep retries; the per-user dedupe skips anyone already asked.
+  if (!session.feedbackRequestedAt && failures.length === 0) {
     await prisma.educationSession.update({
       where: { id: args.sessionId },
       data: { feedbackRequestedAt: new Date() },
     });
   }
+  return { status: "done", asked, skipped, failures };
 }
 
 /** Exit-survey todos for every instructor, fired from course close-out. */

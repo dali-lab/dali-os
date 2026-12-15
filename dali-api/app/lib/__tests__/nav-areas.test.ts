@@ -592,7 +592,7 @@ describe("alumni nav", () => {
 
   it("pins nothing for alumni, so they have no Drive", () => {
     expect(pinnedNavItems(ALUM)).toEqual([]);
-    expect(pinnedNavItems(NOBODY).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NOBODY).map((i) => i.href)).toEqual(["/drive", "/resources"]);
   });
 
   it("keeps Home at / for everyone", () => {
@@ -602,14 +602,14 @@ describe("alumni nav", () => {
 
 describe("pinnedNavItems", () => {
   it("pins Drive, which no area carries", () => {
-    expect(pinnedNavItems().map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems().map((i) => i.href)).toContain("/drive");
     for (const flags of [REGROUP, COMMUNITY]) {
       expect(areasFor(flags).flatMap((a) => a.subtabs.map((t) => t.href))).not.toContain("/drive");
     }
   });
 
-  it("pins Resources at /resources behind its flag, apart from Stories in Community", () => {
-    const pinned = pinnedNavItems(NOBODY, { resources: true });
+  it("pins Resources at /resources after Drive with no flag, apart from Stories in Community", () => {
+    const pinned = pinnedNavItems(NOBODY);
     expect(pinned.map((i) => [i.label, i.href])).toEqual([
       ["Drive", "/drive"],
       ["Resources", "/resources"],
@@ -640,13 +640,13 @@ describe("onboarding placement", () => {
   const eduHrefs = (r: RoleFlags, flags: object) => areaHrefs("education", r, flags);
 
   it("is hidden everywhere while the flag is off", () => {
-    expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NEW, {}).map((i) => i.href)).toEqual(["/drive", "/resources"]);
     expect(eduHrefs(NOBODY, {})).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack", {}, NOBODY)).toBeUndefined();
   });
 
   it("pins Journeys under Drive for a first-term member", () => {
-    expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Journeys"]);
+    expect(pinnedNavItems(NEW, ON).map((i) => i.label)).toEqual(["Drive", "Resources", "Journeys"]);
     expect(eduHrefs(NEW, ON)).not.toContain("/journeys");
   });
 
@@ -656,7 +656,7 @@ describe("onboarding placement", () => {
   });
 
   it("puts Journeys in the Education area for everyone else", () => {
-    expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive"]);
+    expect(pinnedNavItems(NOBODY, ON).map((i) => i.href)).toEqual(["/drive", "/resources"]);
     expect(eduHrefs(NOBODY, ON)).toContain("/journeys");
     expect(areaHrefs("projects", NOBODY, ON)).not.toContain("/journeys");
     expect(areaForPath("/journeys/fullstack/j1", ON, NOBODY)?.key).toBe("education");
@@ -838,25 +838,21 @@ describe("alumni tab", () => {
   const hrefs = (flags: Parameters<typeof areasFor>[0], roles: RoleFlags) =>
     visibleSubtabs(coreArea(flags), roles).map((t) => t.href);
 
-  it("is hidden while the flag is off, even for Core", () => {
-    expect(hrefs({}, CORE)).not.toContain("/core/alumni");
-  });
-
-  it("sits right after Partners for Core once the flag is on", () => {
-    const all = hrefs({ "alumni-outreach": true }, CORE);
+  it("sits right after Partners for Core", () => {
+    const all = hrefs({}, CORE);
     expect(all[all.indexOf("/core/partners") + 1]).toBe("/core/alumni");
   });
 
   it("is labelled Alumni", () => {
-    expect(coreArea({ "alumni-outreach": true }).subtabs.find((t) => t.href === "/core/alumni")?.label).toBe("Alumni");
+    expect(coreArea({}).subtabs.find((t) => t.href === "/core/alumni")?.label).toBe("Alumni");
   });
 
   it("never shows in the Core area to a member who is not Core", () => {
-    expect(visibleAreas(NOBODY, { "alumni-outreach": true }).map((a) => a.key)).not.toContain("core");
+    expect(visibleAreas(NOBODY, {}).map((a) => a.key)).not.toContain("core");
   });
 
   it("lights up on its own path", () => {
-    expect(areaForPath("/core/alumni", { "alumni-outreach": true })?.key).toBe("core");
+    expect(areaForPath("/core/alumni", {})?.key).toBe("core");
   });
 });
 

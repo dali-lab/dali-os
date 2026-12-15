@@ -42,10 +42,10 @@ beforeEach(() => {
 });
 
 describe("manage_outreach_alum registration", () => {
-  it("is a write tool behind the flag, Core-only, destructive-by-default and not open world", () => {
+  it("is a write tool with no flag, Core-only, destructive-by-default and not open world", () => {
     expect(MANAGE_OUTREACH_ALUM_TOOL.requiredScope).toBe("mcp:write");
     const tool = ALUMNI_TOOLS.find((t) => t.def.name === "manage_outreach_alum");
-    expect(tool?.featureFlag).toBe("alumni-outreach");
+    expect(tool?.featureFlag).toBeUndefined();
     expect(REGISTRY_TOOLS).toContain(tool);
     expect(audienceAllows("manage_outreach_alum", { isCore: false } as never)).toBe(false);
     expect(audienceAllows("manage_outreach_alum", { isCore: true } as never)).toBe(true);

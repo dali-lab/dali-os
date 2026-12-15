@@ -73,19 +73,27 @@ describe("embedImages", () => {
     expect((await embedImages(["https://a"]))?.vectors).toEqual([null]);
   });
 
-  it("returns null when unconfigured without calling out", async () => {
+  it("throws when unconfigured without calling out", async () => {
     vi.stubEnv("GALLERY_EMBED_IMAGE_URL", "");
-    expect(await embedImages(["https://a"])).toBeNull();
+    await expect(embedImages(["https://a"])).rejects.toThrow("GALLERY_EMBED_IMAGE_URL or GALLERY_EMBED_SECRET is not set");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("returns null on an error status, a network failure or a mismatched count", async () => {
-    fetchMock.mockResolvedValueOnce({ ok: false, json: async () => ({}) });
-    expect(await embedImages(["https://a"])).toBeNull();
-    fetchMock.mockRejectedValueOnce(new Error("down"));
-    expect(await embedImages(["https://a"])).toBeNull();
+  it("throws with the HTTP status on an error status", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) });
+    await expect(embedImages(["https://a"])).rejects.toThrow("embedding service answered HTTP 401");
+  });
+
+  it("throws with the cause on a network failure", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("connect ECONNREFUSED"));
+    await expect(embedImages(["https://a"])).rejects.toThrow("embedding service unreachable: connect ECONNREFUSED");
+  });
+
+  it("throws on a malformed body or a mismatched count", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ vectors: [] }));
+    await expect(embedImages(["https://a"])).rejects.toThrow("sent no model or vectors");
     fetchMock.mockResolvedValueOnce(ok({ model: "m@1", vectors: [] }));
-    expect(await embedImages(["https://a"])).toBeNull();
+    await expect(embedImages(["https://a"])).rejects.toThrow("sent 0 vectors for 1 photos");
   });
 });
 

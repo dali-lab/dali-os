@@ -35,10 +35,10 @@ beforeEach(() => {
 });
 
 describe("manage_alumni_initiative registration", () => {
-  it("is a write tool behind the flag, Core-only and registered", () => {
+  it("is a write tool with no flag, Core-only and registered", () => {
     expect(MANAGE_ALUMNI_INITIATIVE_TOOL.requiredScope).toBe("mcp:write");
     const tool = ALUMNI_TOOLS.find((t) => t.def.name === "manage_alumni_initiative");
-    expect(tool?.featureFlag).toBe("alumni-outreach");
+    expect(tool?.featureFlag).toBeUndefined();
     expect(REGISTRY_TOOLS).toContain(tool);
     expect(audienceAllows("manage_alumni_initiative", { isCore: false } as never)).toBe(false);
     expect(audienceAllows("manage_alumni_initiative", { isCore: true } as never)).toBe(true);

@@ -21,11 +21,13 @@
 //      crossings) with no API cost. Also backfills status on first run.
 //
 // Idempotent + bounded: writes only when a status changes, the API phases are
-// capped per run, per-user sync failures are swallowed, and force-sync of an
-// already-fresh row is harmless.
+// capped per run, and force-sync of an already-fresh row is harmless.
 
 import { prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
+import { readRecentFailures, writeRecentFailures } from "~/lib/job-failure-memory.server";
+import { getAppEnv } from "~/lib/app-env";
 import { currentTermPhase } from "~/lib/roles";
 import {
   resolveMembershipStatus,
@@ -43,18 +45,12 @@ function graduatedCohortCutoff(now: Date): number {
   return postCommencement ? y : y - 1;
 }
 
-export async function runMembershipStatusSync({
-  now,
-  settings,
-}: JobContext): Promise<JobResult> {
-  const maxApiPerRun = settings.maxApiPerRun ?? 200;
+export const MEMBERSHIP_STATUS_SYNC_JOB = "membership-status-sync";
+export const REFRESH_RETRY_DAYS = 3;
 
-  let synced = 0;
-
-  // ── Phases A + B: API refresh for members that need it ──────────────────
-  // refreshDartmouthSignals swallows its own errors, so a transient API outage
-  // (or a missing key) degrades to Phase C's recompute per user rather than
-  // failing the run.
+async function refreshCandidates(now: Date, maxApiPerRun: number, failures: JobFailures): Promise<{ refreshed: number; held: number }> {
+  const recent = await readRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, now, REFRESH_RETRY_DAYS);
+  const held = Object.keys(recent);
   const phase = await currentTermPhase();
   const termStart =
     phase.state === "in-term"
@@ -68,6 +64,7 @@ export async function runMembershipStatusSync({
     where: {
       daliMember: { isNot: null },
       netId: { not: null },
+      ...(held.length > 0 ? { id: { notIn: held } } : {}),
       OR: [
         // A: never synced, or not synced since this term started.
         { dartmouthPeopleSyncedAt: null },
@@ -94,10 +91,32 @@ export async function runMembershipStatusSync({
     take: maxApiPerRun,
   });
 
+  let refreshed = 0;
+  const stamp = now.toISOString();
+  let failedNow = 0;
   for (const u of candidates) {
-    await syncAndRecomputeMembershipStatus(u.id, { force: true });
-    synced++;
+    try {
+      if (await syncAndRecomputeMembershipStatus(u.id, { force: true, swallow: false })) refreshed++;
+    } catch (err) {
+      failures.record(`user ${u.id}`, err);
+      recent[u.id] = stamp;
+      failedNow++;
+    }
   }
+  if (failedNow > 0) await writeRecentFailures(MEMBERSHIP_STATUS_SYNC_JOB, recent, maxApiPerRun * 5);
+  return { refreshed, held: held.length };
+}
+
+export async function runMembershipStatusSync({
+  now,
+  settings,
+}: JobContext): Promise<JobResult> {
+  const failures = jobFailures(MEMBERSHIP_STATUS_SYNC_JOB);
+  const apiConfigured = Boolean(process.env.DARTMOUTH_API_KEY);
+  if (!apiConfigured && getAppEnv() === "prod") throw new Error("DARTMOUTH_API_KEY is not set");
+  const { refreshed, held } = apiConfigured
+    ? await refreshCandidates(now, settings.maxApiPerRun ?? 200, failures)
+    : { refreshed: 0, held: 0 };
 
   // ── Phase C: DB-only recompute of every member (catches time crossings,
   // reconciles, and backfills on first run) ───────────────────────────────
@@ -121,17 +140,24 @@ export async function runMembershipStatusSync({
   for (const m of members) {
     const status = resolveMembershipStatus(m, now);
     if (status !== m.membershipStatus || m.membershipStatusComputedAt == null) {
-      await writeMembershipStatus({ userId: m.id, from: m.membershipStatus, to: status, at: now });
-      recomputed++;
+      try {
+        await writeMembershipStatus({ userId: m.id, from: m.membershipStatus, to: status, at: now });
+        recomputed++;
+      } catch (err) {
+        failures.record(`status write ${m.id}`, err);
+      }
     }
   }
 
   const parts: string[] = [];
-  if (synced > 0) parts.push(`${synced} refreshed`);
+  if (!apiConfigured) parts.push("Dartmouth API key not set, recompute only");
+  if (refreshed > 0) parts.push(`${refreshed} refreshed`);
+  if (held > 0) parts.push(`${held} skipped after a recent failure`);
   if (recomputed > 0) parts.push(`${recomputed} status change(s)`);
 
   return {
-    items: recomputed,
+    items: refreshed + recomputed,
+    ...failures.result(),
     note: parts.length > 0 ? parts.join("; ") : undefined,
   };
 }

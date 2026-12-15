@@ -179,24 +179,45 @@ describe("sendInterviewInviteEmails", () => {
 
 describe("sendInterviewReminderEmails", () => {
   it("sends the applicant and interviewers their own reminder slot and returns the count", async () => {
-    const count = await sendInterviewReminderEmails("iv1");
-
-    expect(count).toBe(3);
+    expect(await sendInterviewReminderEmails("iv1")).toEqual({ enqueued: 3, missingSlots: [] });
     expect(msgs().map((m) => [m.target, m.subject.split("|")[0]])).toEqual([
       ["Lin@example.edu", "InterviewReminderApplicant"],
       ["ada@example.edu", "InterviewReminderInterviewer"],
       ["grace@example.edu", "InterviewReminderInterviewer"],
     ]);
+    expect(drainNow).toHaveBeenCalledWith(["out-Lin@example.edu", "out-ada@example.edu", "out-grace@example.edu"]);
   });
 
-  it("sends no calendar attachment and no dedup key, since the job's ledger row is the guard", async () => {
+  it("keys each reminder per interview, audience and recipient so a retried run never sends twice", async () => {
     await sendInterviewReminderEmails("iv1");
 
+    expect(msgs().map((m) => m.dedupKey)).toEqual([
+      "hiring.interview.reminder:iv1:InterviewReminderApplicant:lin@example.edu",
+      "hiring.interview.reminder:iv1:InterviewReminderInterviewer:ada@example.edu",
+      "hiring.interview.reminder:iv1:InterviewReminderInterviewer:grace@example.edu",
+    ]);
     for (const m of msgs()) {
       expect(m.ics).toBeUndefined();
-      expect(m.dedupKey).toBeUndefined();
       expect(m.eventType).toBe("hiring.interview.reminder");
     }
+  });
+
+  it("sends both reminders to someone who is the applicant and an interviewer", async () => {
+    mockApplicant({ firstName: "Ada", dartmouthEmail: "ada@example.edu", netId: null });
+
+    await sendInterviewReminderEmails("iv1");
+
+    const keys = msgs().filter((m) => m.target === "ada@example.edu").map((m) => m.dedupKey);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it("does not count a recipient whose keyed send was already claimed", async () => {
+    vi.mocked(enqueueOutbound)
+      .mockResolvedValueOnce({ id: null, deduped: true } as any)
+      .mockResolvedValue({ id: "x" } as any);
+
+    expect(await sendInterviewReminderEmails("iv1")).toEqual({ enqueued: 2, missingSlots: [] });
   });
 
   it.each(["Completed", "CancelledByApplicant", "CancelledByAdmin"])(
@@ -204,30 +225,38 @@ describe("sendInterviewReminderEmails", () => {
     async (status) => {
       db.interview.findUnique.mockResolvedValue({ ...baseInterview, status });
 
-      expect(await sendInterviewReminderEmails("iv1")).toBe(0);
+      expect(await sendInterviewReminderEmails("iv1")).toEqual({ enqueued: 0, missingSlots: [] });
       expect(enqueueOutbound).not.toHaveBeenCalled();
     },
   );
 
-  it("returns 0 when the interview does not exist", async () => {
+  it("sends nothing when the interview does not exist", async () => {
     db.interview.findUnique.mockResolvedValue(null);
 
-    expect(await sendInterviewReminderEmails("iv1")).toBe(0);
+    expect(await sendInterviewReminderEmails("iv1")).toEqual({ enqueued: 0, missingSlots: [] });
   });
 
-  it("only counts audiences whose email exists", async () => {
+  it("reports audiences whose email is not set and sends the rest", async () => {
     vi.mocked(getHiringEmail).mockImplementation((async (slot: string) =>
       slot === "InterviewReminderInterviewer" ? null : { subject: slot, body: "b" }) as any);
 
-    expect(await sendInterviewReminderEmails("iv1")).toBe(1);
+    expect(await sendInterviewReminderEmails("iv1")).toEqual({
+      enqueued: 1,
+      missingSlots: ["InterviewReminderInterviewer"],
+    });
     expect(msgs().map((m) => m.target)).toEqual(["Lin@example.edu"]);
   });
 
-  it("returns 0 instead of throwing when a lookup fails", async () => {
+  it("throws when a lookup fails so the job can retry", async () => {
     db.interview.findUnique.mockRejectedValue(new Error("db down"));
-    vi.spyOn(console, "error").mockImplementation(() => {});
 
-    expect(await sendInterviewReminderEmails("iv1")).toBe(0);
+    await expect(sendInterviewReminderEmails("iv1")).rejects.toThrow("db down");
+  });
+
+  it("throws when an enqueue fails", async () => {
+    vi.mocked(enqueueOutbound).mockRejectedValueOnce(new Error("outbox down"));
+
+    await expect(sendInterviewReminderEmails("iv1")).rejects.toThrow("outbox down");
   });
 });
 

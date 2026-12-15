@@ -26,14 +26,14 @@ export async function runFormWindows({
   // gap ends closed.
   const toOpen = await prisma.form.findMany({
     where: { published: false, opensAt: { gt: since, lte: now } },
-    select: { id: true, publicToken: true, _count: { select: { versions: true } } },
+    select: { id: true, name: true, publicToken: true, _count: { select: { versions: true } } },
   });
   let opened = 0;
-  let skipped = 0;
+  const noVersions: string[] = [];
   for (const f of toOpen) {
-    // Same rule as manual publish: no versions, nothing to serve.
     if (f._count.versions === 0) {
-      skipped++;
+      console.warn(`[jobs] form-windows: form "${f.name}" (${f.id}) reached its open time with no versions; left unpublished`);
+      noVersions.push(f.name);
       continue;
     }
     const latest = await latestVersionId(f.id);
@@ -84,7 +84,7 @@ export async function runFormWindows({
     items: opened + closedCount,
     note:
       `opened=${opened} closed=${closedCount}` +
-      (skipped > 0 ? ` skippedNoVersions=${skipped}` : ""),
+      (noVersions.length > 0 ? `; not opened, no saved version: ${noVersions.join(", ")}` : ""),
   };
 }
 

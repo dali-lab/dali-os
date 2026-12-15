@@ -6,7 +6,6 @@ const p = vi.hoisted(() => ({
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: p, Prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/booking/lib/route-helpers.server", () => ({ bookingFlagOn: vi.fn() }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 vi.mock("~/booking/lib/slots.server", () => ({
   calendarCoverage: vi.fn(async () => ({ connected: true, syncError: false })),

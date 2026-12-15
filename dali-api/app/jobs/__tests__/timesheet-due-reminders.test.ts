@@ -121,6 +121,16 @@ describe("runTimesheetDueReminders", () => {
     expect(result.items).toBe(5);
   });
 
+  it("reports emailed and Slack counts in the note", async () => {
+    mockNotify.mockResolvedValue({ inApp: 5, emailed: 2, slackDmed: 3 });
+    const result = await runTimesheetDueReminders({
+      now: FRIDAY_1030_ET,
+      lastSuccessAt: null,
+      settings: DEFAULTS,
+    });
+    expect(result).toEqual({ items: 5, note: "2 emailed, 3 Slack DMs" });
+  });
+
   it("does nothing on days other than the reminder day", async () => {
     for (const now of [THURSDAY_1030_ET, SATURDAY_1030_ET]) {
       const result = await runTimesheetDueReminders({

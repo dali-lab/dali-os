@@ -166,19 +166,26 @@ export async function inviteToWorkspace(
   }
 }
 
-// Resolve a Slack user id from an email via users.lookupByEmail (needs the bot
-// token's users:read.email scope). Returns null when the email isn't a Slack
-// user or the scope/token is missing — callers treat that as "no Slack account
-// yet" rather than an error. Used by the onboarding Slack-account sync.
-export async function lookupSlackUserByEmail(email: string): Promise<string | null> {
-  if (!getEnv().SLACK_BOT_TOKEN) return null;
+function isUserNotFound(err: unknown): boolean {
+  const code = (err as { data?: { error?: string } } | null)?.data?.error;
+  if (code) return code === "users_not_found";
+  return /\busers_not_found\b/.test(err instanceof Error ? err.message : String(err));
+}
+
+export async function findSlackUserByEmail(email: string): Promise<string | null> {
   try {
     const res = await client().users.lookupByEmail({ email });
     return res.user?.id ?? null;
-  } catch {
-    // users_not_found / missing_scope / etc. — no id resolvable.
-    return null;
+  } catch (err) {
+    if (isUserNotFound(err)) return null;
+    throw err;
   }
+}
+
+// Best-effort variant for interactive callers that show "not found" either way.
+export async function lookupSlackUserByEmail(email: string): Promise<string | null> {
+  if (!getEnv().SLACK_BOT_TOKEN) return null;
+  return findSlackUserByEmail(email).catch(() => null);
 }
 
 // Get-or-create a public channel and return its id + final name. Slack lowercases

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   getUserRoles: vi.fn(),
   user: { findUnique: vi.fn() },
   resolveLink: vi.fn(),
@@ -30,7 +29,6 @@ const h = vi.hoisted(() => ({
 vi.mock("~/lib/db.server", () => ({ prisma: { user: h.user }, Prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth, unauthorized: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.isFeatureEnabled }));
 vi.mock("~/booking/lib/links.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/booking/lib/links.server")>()),
   resolveLink: h.resolveLink,
@@ -116,7 +114,6 @@ beforeEach(() => {
   _resetForTests();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "host1" } });
   h.getUserRoles.mockResolvedValue({ isLabMember: true });
-  h.isFeatureEnabled.mockResolvedValue(true);
   h.user.findUnique.mockResolvedValue({ firstName: "Grace", lastName: "Hopper", email: "grace@example.edu", daliEmail: null, dartmouthEmail: null });
   h.resolveLink.mockResolvedValue({ found: true, link: linkRow(), renamedFrom: null });
   h.findOwnerByHandle.mockResolvedValue(owner);
@@ -127,7 +124,6 @@ describe("error statuses", () => {
   it("maps booking errors to HTTP statuses the guest page can branch on", () => {
     expect(statusForError("paused")).toBe(404);
     expect(statusForError("not_found")).toBe(404);
-    expect(statusForError("flag_off")).toBe(404);
     expect(statusForError("members_only")).toBe(403);
     expect(statusForError("slot_taken")).toBe(409);
     expect(statusForError("rate_limited")).toBe(429);
@@ -136,7 +132,7 @@ describe("error statuses", () => {
   });
 });
 
-describe("host routes: flag and ownership", () => {
+describe("host routes: sign-in and ownership", () => {
   const hostRoutes: [string, () => Promise<{ status: number; body: unknown }>][] = [
     ["list", () => call(links.loader, req("/api/booking-links"))],
     ["create", () => call(links.action, post("/api/booking-links", { title: "x" }))],
@@ -148,26 +144,12 @@ describe("host routes: flag and ownership", () => {
     ["host cancel", () => call(hostCancel.action, post("/x", {}), { bookingId: "b1" })],
   ];
 
-  it.each(hostRoutes)("%s is a 404 with the flag off", async (_name, run) => {
-    h.isFeatureEnabled.mockResolvedValue(false);
-    const res = await run();
-    expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ ok: false, error: "flag_off" });
-    for (const fn of [h.listHostLinks, h.createLink, h.updateLink, h.deleteLink, h.duplicateLink, h.setLinkPaused, h.cancelBookingByHost, h.listHostBookings]) {
-      expect(fn).not.toHaveBeenCalled();
-    }
-  });
-
   it.each(hostRoutes)("%s needs a signed-in session", async (_name, run) => {
     h.requireAuth.mockResolvedValue({ ok: false, response: new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401 }) });
     expect((await run()).status).toBe(401);
-    expect(h.isFeatureEnabled).not.toHaveBeenCalled();
-  });
-
-  it("checks the flag for the signed-in user", async () => {
-    h.listHostLinks.mockResolvedValue([]);
-    await call(links.loader, req("/api/booking-links"));
-    expect(h.isFeatureEnabled).toHaveBeenCalledWith("booking-links", "host1", expect.anything(), expect.anything());
+    for (const fn of [h.listHostLinks, h.createLink, h.updateLink, h.deleteLink, h.duplicateLink, h.setLinkPaused, h.cancelBookingByHost, h.listHostBookings]) {
+      expect(fn).not.toHaveBeenCalled();
+    }
   });
 
   it("only ever lists, edits, deletes and acts on the session user's links", async () => {
@@ -260,13 +242,6 @@ describe("guest link page", () => {
     expect(res.body).toMatchObject({ renamedFrom: "general", link: { slug: "intro" } });
   });
 
-  it("is a 404 when the host does not have the flag, with no host details", async () => {
-    h.isFeatureEnabled.mockResolvedValue(false);
-    const res = await call(linkPage.loader, req("/x"), { handle: "ada", slug: "general" });
-    expect(res).toEqual({ status: 404, body: { ok: false, error: "flag_off" } });
-    expect(h.isFeatureEnabled).toHaveBeenCalledWith("booking-links", "host1", expect.anything(), expect.anything());
-  });
-
   it("is a 404 for an unknown or deleted link", async () => {
     h.resolveLink.mockResolvedValue({ found: false });
     expect(await call(linkPage.loader, req("/x"), { handle: "ada", slug: "nope" })).toEqual({
@@ -288,14 +263,14 @@ describe("guest link page", () => {
     });
   });
 
-  it("lists a host's listed links, and hides the host when the flag is off", async () => {
+  it("lists a host's listed links, and is a 404 for an unknown handle", async () => {
     h.listPublicLinks.mockResolvedValue({ host: owner, links: [{ id: "l1" }] });
     expect(await call(hostPage.loader, req("/x"), { handle: "ada" })).toEqual({
       status: 200,
       body: { ok: true, host: { name: "Ada Lovelace", photoUrl: null }, links: [{ id: "l1" }] },
     });
-    h.isFeatureEnabled.mockResolvedValue(false);
-    expect((await call(hostPage.loader, req("/x"), { handle: "ada" })).status).toBe(404);
+    h.findOwnerByHandle.mockResolvedValue(null);
+    expect((await call(hostPage.loader, req("/x"), { handle: "nobody" })).status).toBe(404);
   });
 });
 
@@ -327,12 +302,9 @@ describe("slots route", () => {
     expect(h.loadSlots).not.toHaveBeenCalled();
   });
 
-  it("does not serve slots for a paused link or with the flag off", async () => {
+  it("does not serve slots for a paused link", async () => {
     h.resolveLink.mockResolvedValue({ found: true, link: linkRow({ pausedAt: new Date() }), renamedFrom: null });
     expect((await run(range)).body).toMatchObject({ error: "paused" });
-    h.resolveLink.mockResolvedValue({ found: true, link: linkRow(), renamedFrom: null });
-    h.isFeatureEnabled.mockResolvedValue(false);
-    expect((await run(range)).body).toMatchObject({ error: "flag_off" });
     expect(h.loadSlots).not.toHaveBeenCalled();
   });
 });
@@ -405,11 +377,9 @@ describe("hold, verify and resend", () => {
 describe("manage routes", () => {
   const confirmed = { id: "b1", durationMinutes: 30, status: "Confirmed", link: linkRow() };
 
-  it("is a 404 for an unknown token or with the host's flag off", async () => {
+  it("is a 404 for an unknown token", async () => {
     h.findBookingByToken.mockResolvedValue(null);
     expect((await call(manage.loader, req("/x"), { token: "t" })).status).toBe(404);
-    h.findBookingByToken.mockResolvedValue(confirmed);
-    h.isFeatureEnabled.mockResolvedValue(false);
     expect((await call(manage.loader, req("/x"), { token: "t" })).body).toMatchObject({ error: "not_found" });
     expect((await call(manage.action, post("/x", { action: "cancel" }), { token: "t" })).status).toBe(404);
     expect(h.cancelBookingByGuest).not.toHaveBeenCalled();

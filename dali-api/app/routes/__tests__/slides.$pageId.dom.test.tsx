@@ -14,7 +14,6 @@ const m = vi.hoisted(() => ({
   token: vi.fn(),
   canManage: vi.fn(),
   transact: vi.fn(),
-  slidesLive: vi.fn(),
   isCore: vi.fn(),
 }));
 
@@ -24,7 +23,6 @@ vi.mock("~/lib/db.server", () => ({ prisma: { page: { findUnique: m.pageFind, fi
 vi.mock("~/lib/user-pages.server", () => ({ recordPageVisit: vi.fn() }));
 vi.mock("~/lib/slide-decks.server", () => ({ deckAccess: m.deckAccess, readDeckModel: m.readDeckModel }));
 vi.mock("~/drive/lib/drive-page-trail.server", () => ({ loadDrivePageAncestry: vi.fn(async () => ({ title: "Deck", iconEmoji: null, workspaceType: "Lab" })) }));
-vi.mock("~/lib/slide-live.server", () => ({ slidesLiveEnabled: m.slidesLive }));
 vi.mock("~/collab/deck-live.server", () => ({ transactDeck: m.transact }));
 vi.mock("~/lib/roles", () => ({ isCore: m.isCore, getUserRoles: vi.fn(async () => ({})) }));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: m.token }));
@@ -83,13 +81,12 @@ beforeEach(() => {
   m.readDeckModel.mockResolvedValue(live().read);
   m.token.mockResolvedValue("tok");
   m.canManage.mockResolvedValue(true);
-  m.slidesLive.mockResolvedValue(false);
 });
 
 describe("loader", () => {
   it("a live deck opens the collaborative editor for someone who can edit", async () => {
     const out = await run();
-    expect(out).toMatchObject({ canEdit: true, canManageAccess: true, unknownVersion: false, deck: null });
+    expect(out).toMatchObject({ canEdit: true, canManageAccess: true, unknownVersion: false });
     expect(out.collab).toEqual({ token: "tok", userId: "u1", userName: "Ada Lovelace", photoUrl: null });
   });
 
@@ -117,7 +114,7 @@ describe("loader", () => {
   it("someone who can only view gets the live read-only connection", async () => {
     m.deckAccess.mockResolvedValue({ ok: true, canEdit: false, page: {} });
     const out = await run();
-    expect(out).toMatchObject({ canEdit: false, deck: null });
+    expect(out).toMatchObject({ canEdit: false });
     expect(out.collab).toMatchObject({ token: "tok", userId: "u1" });
   });
 
@@ -156,16 +153,9 @@ describe("loader", () => {
     expect(out.deck.slides).toHaveLength(1);
   });
 
-  it("with slides-live off, nothing about presenting reaches the page", async () => {
+  it("gives an editor the deck copy followers fall back to", async () => {
     const out = await run();
-    expect(out.slidesLive).toBe(false);
-    expect(out.deck).toBeNull();
-  });
-
-  it("with slides-live on, an editor also gets the deck copy followers fall back to", async () => {
-    m.slidesLive.mockResolvedValue(true);
-    const out = await run();
-    expect(out).toMatchObject({ slidesLive: true, viewerId: "u1" });
+    expect(out).toMatchObject({ viewerId: "u1" });
     expect(out.deck.slides[0].id).toBe("a");
   });
 
@@ -210,12 +200,9 @@ describe("page", () => {
     expect(el.querySelector("[data-testid=download-pptx]")!.getAttribute("href")).toBe("/slides/p1/export.pptx");
   });
 
-  it("adds the Present button and the follow layer only when slides-live is on", () => {
+  it("gives an editor the Present button and the follow layer", () => {
     const editor = { ...base, canManageAccess: true, workspaceType: "Lab", unknownVersion: false, viewerId: "u", deck: { themeId: "dali-dark", slides: [] }, collab: { token: "t", userId: "u", userName: "A", photoUrl: null } };
-    const off = render({ ...editor, slidesLive: false });
-    expect(off.querySelector("[data-testid=follow-layer]")).toBeNull();
-    expect(off.querySelector("[data-testid=live-editor]")!.getAttribute("data-actions")).toBe("no");
-    const on = render({ ...editor, slidesLive: true });
+    const on = render(editor);
     const layer = on.querySelector("[data-testid=follow-layer]")!;
     expect(layer.getAttribute("data-can-edit")).toBe("true");
     expect(layer.getAttribute("data-token")).toBe("t");
@@ -223,13 +210,13 @@ describe("page", () => {
   });
 
   it("gives a viewer the follow layer but no Present button", () => {
-    const el = render({ ...base, canEdit: false, canManageAccess: false, workspaceType: "Lab", unknownVersion: false, slidesLive: true, viewerId: "v", deck: { themeId: "dali-dark", slides: [] }, collab: { token: "t", userId: "v", userName: "V", photoUrl: null } });
+    const el = render({ ...base, canEdit: false, canManageAccess: false, workspaceType: "Lab", unknownVersion: false, viewerId: "v", deck: { themeId: "dali-dark", slides: [] }, collab: { token: "t", userId: "v", userName: "V", photoUrl: null } });
     expect(el.querySelector("[data-testid=follow-layer]")!.getAttribute("data-can-edit")).toBe("false");
     expect(el.querySelector("[data-testid=live-editor]")!.getAttribute("data-actions")).toBe("no");
   });
 
   it("wraps a read-only deck without a token in the follow layer", () => {
-    const el = render({ ...base, canEdit: false, canManageAccess: false, workspaceType: "Lab", unknownVersion: false, slidesLive: true, viewerId: "v", collab: null, deck: { themeId: "dali-dark", slides: [] } });
+    const el = render({ ...base, canEdit: false, canManageAccess: false, workspaceType: "Lab", unknownVersion: false, viewerId: "v", collab: null, deck: { themeId: "dali-dark", slides: [] } });
     const layer = el.querySelector("[data-testid=follow-layer]")!;
     expect(layer.getAttribute("data-token")).toBe("");
     expect(layer.querySelector("[data-testid=read-only]")).not.toBeNull();

@@ -32,6 +32,7 @@ import {
   getPermalink,
   inviteToWorkspace,
   lookupSlackUserByEmail,
+  findSlackUserByEmail,
   ensureChannel,
   inviteUsersToChannel,
   slackErrorMessage,
@@ -144,6 +145,43 @@ describe("lookupSlackUserByEmail", () => {
     expect(c.users.lookupByEmail).toHaveBeenCalledWith({ email: "ada@example.edu" });
     c.users.lookupByEmail.mockRejectedValue(new Error("users_not_found"));
     expect(await lookupSlackUserByEmail("ada@example.edu")).toBeNull();
+    c.users.lookupByEmail.mockRejectedValue(platformError("invalid_auth"));
+    expect(await lookupSlackUserByEmail("ada@example.edu")).toBeNull();
+  });
+});
+
+function platformError(code: string) {
+  return Object.assign(new Error(`An API error occurred: ${code}`), {
+    code: "slack_webapi_platform_error",
+    data: { ok: false, error: code },
+  });
+}
+
+describe("findSlackUserByEmail", () => {
+  it("resolves the user id", async () => {
+    c.users.lookupByEmail.mockResolvedValue({ user: { id: "U9" } });
+    expect(await findSlackUserByEmail("ada@example.edu")).toBe("U9");
+  });
+
+  it("returns null only when Slack has no user for the email", async () => {
+    c.users.lookupByEmail.mockRejectedValue(platformError("users_not_found"));
+    expect(await findSlackUserByEmail("ada@example.edu")).toBeNull();
+  });
+
+  it.each(["invalid_auth", "missing_scope", "ratelimited", "account_inactive"])("throws on %s", async (code) => {
+    c.users.lookupByEmail.mockRejectedValue(platformError(code));
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow(code);
+  });
+
+  it("throws on a network error", async () => {
+    c.users.lookupByEmail.mockRejectedValue(Object.assign(new Error("connect ECONNRESET"), { code: "slack_webapi_request_error" }));
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow("ECONNRESET");
+  });
+
+  it("throws when the bot token is unset", async () => {
+    __setSlackClientForTests(null);
+    delete process.env.SLACK_BOT_TOKEN;
+    await expect(findSlackUserByEmail("ada@example.edu")).rejects.toThrow("SLACK_BOT_TOKEN is not set");
   });
 });
 

@@ -1,10 +1,12 @@
 import type { JobContext, JobResult } from "~/jobs/registry";
-import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
 import { isRoot } from "~/drive/lib/drive-roots";
 import { purgePage } from "~/drive/lib/page-trash.server";
 import { purgeFile } from "~/drive/lib/file-lifecycle.server";
+import { jobFailures } from "~/lib/job-failures.server";
+import { deleteObjects } from "~/lib/s3.server";
+import { readRecentFailures, writeRecentFailures } from "~/lib/job-failure-memory.server";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const DRIVE_TRASH_PURGE_JOB = "drive-trash-purge";
@@ -26,52 +28,46 @@ export const FAILURE_RETRY_DAYS = 7;
 export const MAX_TRACKED_FAILURES = 500;
 const PAGE_PASSES = 8;
 const PURGEABLE_KINDS = DRIVE_PAGE_KINDS.filter((k) => k !== "Form");
+const OBJECT_PREFIX = "object:";
 
-type Failures = Record<string, string>;
-
-async function readFailures(now: Date): Promise<Failures> {
-  const row = await prisma.scheduledJob.findUnique({ where: { name: DRIVE_TRASH_PURGE_JOB }, select: { state: true } });
-  const raw = (row?.state as { failed?: unknown } | null)?.failed;
-  if (!raw || typeof raw !== "object") return {};
-  const since = now.getTime() - FAILURE_RETRY_DAYS * DAY_MS;
-  const kept: Failures = {};
-  for (const [id, at] of Object.entries(raw as Record<string, unknown>)) {
-    if (typeof at === "string" && new Date(at).getTime() > since) kept[id] = at;
+async function retryLeftoverObjects(keys: string[]): Promise<{ deleted: string[]; error?: unknown }> {
+  if (keys.length === 0) return { deleted: [] };
+  const stillUsed = new Set(
+    (await prisma.projectFileVersion.findMany({ where: { s3Key: { in: keys } }, select: { s3Key: true } })).map(
+      (v) => v.s3Key,
+    ),
+  );
+  const orphaned = keys.filter((k) => !stillUsed.has(k));
+  try {
+    await deleteObjects(orphaned);
+    return { deleted: keys };
+  } catch (error) {
+    return { deleted: keys.filter((k) => stillUsed.has(k)), error };
   }
-  return kept;
 }
 
-async function writeFailures(failures: Failures) {
-  const newest = Object.entries(failures)
-    .sort((a, b) => b[1].localeCompare(a[1]))
-    .slice(0, MAX_TRACKED_FAILURES);
-  await prisma.scheduledJob.updateMany({
-    where: { name: DRIVE_TRASH_PURGE_JOB },
-    data: { state: { failed: Object.fromEntries(newest) } satisfies Prisma.InputJsonObject },
-  });
-}
-
-/**
- * Deletes Drive items that have sat in the trash past the retention period:
- * files first, then pages from the leaves up, so a folder goes once everything
- * inside it has. Forms and Drive roots are never touched, and a folder that
- * still holds a form or a live item stays. Each tick handles at most
- * `batchSize` items; the next tick carries on, and a repeat run finds nothing
- * new to do. An item that fails is skipped for a week, so one stuck item at the
- * front of the queue cannot starve the rest.
- */
 export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
   const cutoff = new Date(ctx.now.getTime() - ctx.settings.days * DAY_MS);
   let budget = ctx.settings.batchSize;
   let purged = 0;
-  let failed = 0;
-  const failures = await readFailures(ctx.now);
+  const errors = jobFailures(DRIVE_TRASH_PURGE_JOB);
+  const failures = await readRecentFailures(DRIVE_TRASH_PURGE_JOB, ctx.now, FAILURE_RETRY_DAYS);
   const before = JSON.stringify(failures);
-  const skip = Object.keys(failures);
-  const markFailed = (id: string) => {
+  const skip = Object.keys(failures).filter((k) => !k.startsWith(OBJECT_PREFIX));
+  const markFailed = (id: string, label: string, err: unknown) => {
     failures[id] = ctx.now.toISOString();
-    failed += 1;
+    errors.record(label, err);
   };
+
+  const leftover = Object.keys(failures)
+    .filter((k) => k.startsWith(OBJECT_PREFIX))
+    .map((k) => k.slice(OBJECT_PREFIX.length));
+  const retried = await retryLeftoverObjects(leftover);
+  for (const key of retried.deleted) delete failures[OBJECT_PREFIX + key];
+  if (retried.error) {
+    for (const key of leftover) if (!retried.deleted.includes(key)) failures[OBJECT_PREFIX + key] = ctx.now.toISOString();
+    errors.record(`${leftover.length - retried.deleted.length} stored objects left from earlier purges`, retried.error);
+  }
 
   const files = await prisma.projectFile.findMany({
     where: { archivedAt: { lt: cutoff }, ...(skip.length ? { id: { notIn: skip } } : {}) },
@@ -80,13 +76,19 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
     select: { id: true },
   });
   for (const file of files) {
+    let result: Awaited<ReturnType<typeof purgeFile>>;
     try {
-      await purgeFile({ fileId: file.id, actorId: null });
-      purged += 1;
+      result = await purgeFile({ fileId: file.id, actorId: null });
     } catch (err) {
-      markFailed(file.id);
-      console.error("drive-trash-purge: file", file.id, err);
+      markFailed(file.id, `file ${file.id}`, err);
+      continue;
     }
+    if (await result.storageDeleted) {
+      purged += 1;
+      continue;
+    }
+    for (const key of result.objectKeys) failures[OBJECT_PREFIX + key] = ctx.now.toISOString();
+    errors.record(`file ${file.id} stored objects`, new Error("could not delete from storage, retrying next run"));
   }
   budget -= files.length;
 
@@ -120,14 +122,17 @@ export async function runDriveTrashPurge(ctx: JobContext): Promise<JobResult> {
         await purgePage({ pageId: page.id, actorId: null });
         purged += 1;
       } catch (err) {
-        markFailed(page.id);
-        console.error("drive-trash-purge: page", page.id, err);
+        markFailed(page.id, `page ${page.id}`, err);
       }
     }
     budget -= leaves.length;
   }
 
-  if (JSON.stringify(failures) !== before) await writeFailures(failures);
+  if (JSON.stringify(failures) !== before) await writeRecentFailures(DRIVE_TRASH_PURGE_JOB, failures, MAX_TRACKED_FAILURES);
 
-  return { items: purged, ...(failed > 0 ? { note: `${failed} could not be deleted` } : {}) };
+  return {
+    items: purged,
+    ...errors.result(),
+    ...(errors.count > 0 ? { note: `${errors.count} could not be deleted` } : {}),
+  };
 }

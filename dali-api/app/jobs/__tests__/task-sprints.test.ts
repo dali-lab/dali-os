@@ -206,12 +206,16 @@ describe("rollover", () => {
     const result = await runTaskSprints(ctx());
     expect(emitMany).not.toHaveBeenCalled();
     expect(result.note).toContain("1 board(s) failed");
+    expect(result.failed).toBe(1);
+    expect(result.items).toBe(0);
+    expect(result.errors).toEqual(["board p1 rollover: boom"]);
   });
 
   it("is a no-op on a re-run once everything sits in the current sprint", async () => {
     mockPrisma.project.findMany.mockResolvedValueOnce([board()]);
     const result = await runTaskSprints(ctx());
     expect(result.items).toBe(0);
+    expect(result.failed).toBe(0);
     expect(result.note).toBeUndefined();
   });
 
@@ -242,6 +246,8 @@ describe("rollover", () => {
     const result = await runTaskSprints(ctx());
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(2);
     expect(result.items).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.errors?.[0]).toMatch(/^board p1 rollover: boom/);
     expect(result.note).toContain("1 board(s) failed");
   });
 

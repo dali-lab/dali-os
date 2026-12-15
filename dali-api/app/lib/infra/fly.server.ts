@@ -122,8 +122,13 @@ export async function listApps(token: string, orgSlug: string): Promise<RawApp[]
   return res?.apps ?? [];
 }
 
-// Full read sweep for one org: apps + their machines + volumes. Per-app failures
-// degrade to empty lists so one broken app doesn't blank the whole fleet.
+function emptyOnFailure<T>(what: string, appName: string): (err: unknown) => T[] {
+  return (err) => {
+    console.error(`infra fly ${what} read failed`, appName, err instanceof Error ? err.message : err);
+    return [];
+  };
+}
+
 export async function getFlyInventory(token: string, orgSlug: string): Promise<FlyInventory> {
   const apps = await listApps(token, orgSlug);
   const detailed: FlyApp[] = [];
@@ -131,8 +136,8 @@ export async function getFlyInventory(token: string, orgSlug: string): Promise<F
     const name = a.name ?? "";
     if (!name) continue;
     const [machines, volumes] = await Promise.all([
-      listMachines(token, name).catch(() => [] as FlyMachine[]),
-      listVolumes(token, name).catch(() => [] as FlyVolume[]),
+      listMachines(token, name).catch(emptyOnFailure<FlyMachine>("machines", name)),
+      listVolumes(token, name).catch(emptyOnFailure<FlyVolume>("volumes", name)),
     ]);
     detailed.push({
       id: a.id ?? name,
