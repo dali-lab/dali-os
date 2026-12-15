@@ -126,6 +126,16 @@ describe("claimForm", () => {
     expect(result).toMatchObject({ ok: false, status: 409 });
     expect((result as { error: string }).error).toContain("can't be moved");
   });
+
+  it("releases nothing when any one of the other bindings can't be released", async () => {
+    vi.mocked(formUsages).mockResolvedValue([
+      usage({ label: "27W Project Bids", kind: "staffing", key: "staffing:cyc1:project-bids" }),
+      usage({ kind: "education", key: "education-application:o1", label: "Intro application form" }),
+    ] as never);
+    const result = await claimForm({ ...base, allowMove: true });
+    expect(result).toMatchObject({ ok: false, status: 409 });
+    expect(clearSlotBinding).not.toHaveBeenCalled();
+  });
 });
 
 describe("releaseUsage", () => {

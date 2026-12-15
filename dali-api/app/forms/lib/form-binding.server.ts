@@ -53,6 +53,10 @@ export async function claimForm(args: {
     };
   }
   for (const usage of others) {
+    const blocked = await releaseRefusal(usage);
+    if (blocked) return { ok: false, error: blocked, status: 409 };
+  }
+  for (const usage of others) {
     const refused = await releaseUsage(usage, args.formId, args.actorId, args.request);
     if (refused) return { ok: false, error: refused, status: 409 };
   }
@@ -66,6 +70,17 @@ async function hiringCycleIsDraft(cycleId: string): Promise<boolean> {
     select: { newStatus: true },
   });
   return (latest?.newStatus ?? "Draft") === "Draft";
+}
+
+export async function releaseRefusal(usage: FormUsage): Promise<string | null> {
+  const [kind, a] = usage.key.split(":");
+  if (kind === "education-application") {
+    return `${usage.label} can't be moved. Its application form belongs to the offering.`;
+  }
+  if (kind === "hiring-application" && !(await hiringCycleIsDraft(a))) {
+    return `${usage.label} can only change while the cycle is a draft.`;
+  }
+  return null;
 }
 
 export async function releaseUsage(
