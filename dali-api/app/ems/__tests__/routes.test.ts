@@ -79,15 +79,27 @@ describe("access, on every route", () => {
 
 describe("GET /api/ems/sources/:kind", () => {
   it("returns the caller's contact details and the bookable items", async () => {
-    db.user.findUnique.mockResolvedValue({ firstName: "Joyce", lastName: "Zou", email: "j@x.edu", phoneNumber: "603" });
+    db.user.findUnique.mockResolvedValue({ firstName: "Alex", lastName: "Doe", email: "login@x.edu", phoneNumber: "603" });
     source.list.mockResolvedValue([{ id: "o1", title: "Web", type: "Miniseries", sessionCount: 6, unbookedCount: 6, firstSessionAt: null }]);
     const res = await list();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      me: { firstName: "Joyce", lastName: "Zou", email: "j@x.edu", phone: "603" },
+      me: { firstName: "Alex", lastName: "Doe", email: "login@x.edu", phone: "603" },
       items: [{ id: "o1", title: "Web", type: "Miniseries", sessionCount: 6, unbookedCount: 6, firstSessionAt: null }],
     });
     expect(db.user.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "u1" } }));
+  });
+
+  it.each([
+    [{ preferredEmail: "pref@x.edu", dartmouthEmail: "d@dartmouth.edu", daliEmail: "a@dali.edu", personalEmail: "p@gmail.com" }, "pref@x.edu"],
+    [{ preferredEmail: null, dartmouthEmail: "d@dartmouth.edu", daliEmail: "a@dali.edu", personalEmail: null }, "d@dartmouth.edu"],
+    [{ preferredEmail: null, dartmouthEmail: null, daliEmail: "a@dali.edu", personalEmail: "p@gmail.com" }, "a@dali.edu"],
+    [{ preferredEmail: null, dartmouthEmail: null, daliEmail: null, personalEmail: null }, "login@x.edu"],
+  ])("fills the contact email from the DALI profile (%o)", async (emails, email) => {
+    db.user.findUnique.mockResolvedValue({ firstName: "Alex", lastName: "Doe", email: "login@x.edu", phoneNumber: null, ...emails });
+    source.list.mockResolvedValue([]);
+    const res = await list();
+    expect((await res.json()).me.email).toBe(email);
   });
 });
 
