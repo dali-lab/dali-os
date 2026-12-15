@@ -31,7 +31,12 @@ export function AnswerDisplay({ question, answer, presigned = true, referenceLab
         }))
       : undefined;
   const shownAnswer =
-    question.type === "reference" ? (referenceLabels?.[answer] ?? answer ?? "") : (answer ?? "");
+    question.type === "reference"
+      ? (referenceLabels?.[answer] ??
+        question.data.referenceOptions?.find((o) => o.value === answer)?.label ??
+        answer ??
+        "")
+      : (answer ?? "");
   const kind = URL_TYPES.includes(question.type)
     ? "url"
     : question.type === "skills_rating"

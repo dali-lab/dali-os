@@ -261,4 +261,16 @@ describe("AnswerDisplay reference answers", () => {
     );
     expect(html).toContain("Design");
   });
+
+  it("names the answer from the question's own options while the applicant reviews before submitting", () => {
+    const withOptions: Question = {
+      ...refQ,
+      data: { ...refQ.data, referenceOptions: [{ value: "d1", label: "Design" }] },
+    };
+    const html = renderToStaticMarkup(
+      createElement(QuestionList, { questions: [withOptions], answers: { domain: "d1" }, presigned: false }),
+    );
+    expect(html).toContain("Design");
+    expect(html).not.toContain("d1");
+  });
 });

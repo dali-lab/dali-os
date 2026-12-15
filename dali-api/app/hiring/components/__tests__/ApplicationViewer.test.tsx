@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApplicationViewer, answerEntries } from "../ApplicationViewer";
+import { ApplicationViewer, answerEntries, answerShown } from "../ApplicationViewer";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { Question } from "~/types";
 
@@ -236,5 +236,27 @@ describe("ApplicationViewer reference answers", () => {
       }),
     );
     expect(html).toContain("p-gone");
+  });
+
+  it("names each id of a multi-pick reference answer", () => {
+    expect(answerShown(refQ, ["p1", "p2"], { p1: "Atlas", p2: "Beacon" })).toBe("Atlas, Beacon");
+  });
+
+  it("doesn't offer highlighting on a reference answer", () => {
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application: {
+          answers: { project: "p1" },
+          generalChallengeVersion: { questions: [refQ] },
+          domainApplications: [],
+        },
+        questionLabels: {},
+        referenceLabels: { p1: "Atlas" },
+        initialAnnotations: [{ id: "a1", fieldKey: "project", start: 0, end: 2, color: "yellow", comment: "old" }],
+      }),
+    );
+    expect(html).toContain("Atlas");
+    expect(html).not.toContain("<mark");
+    expect(html).not.toContain("data-annotation");
   });
 });

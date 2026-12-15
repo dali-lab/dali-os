@@ -17,11 +17,8 @@ import {
   PANEL_TITLE as CARD_TITLE,
 } from '~/components/ApplicantPanel'
 
-// Question types where the answer is a URL or structured value rather than
-// freeform prose. We render these via AnswerDisplay (download links, etc.)
-// instead of AnnotatableField — annotating an S3 path or a github URL is
-// never useful.
 const NON_ANNOTATABLE_TYPES: ReadonlyArray<Question['type']> = [
+  'reference',
   'file',
   'github_url',
   'figma_url',
@@ -417,8 +414,9 @@ export function answerShown(
   value: unknown,
   referenceLabels?: Record<string, string>,
 ): string {
-  const text = answerText(value)
-  return question?.type === 'reference' ? (referenceLabels?.[text] ?? text) : text
+  if (question?.type !== 'reference') return answerText(value)
+  const ids = Array.isArray(value) ? value.map(String) : [answerText(value)]
+  return ids.map((id) => referenceLabels?.[id] ?? id).join(', ')
 }
 
 function buildQuestionMap(questions: Question[]): Record<string, Question> {
