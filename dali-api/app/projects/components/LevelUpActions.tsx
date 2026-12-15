@@ -1,4 +1,5 @@
-import { useRevalidator } from "react-router";
+import { useFetcher, useRevalidator } from "react-router";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -104,29 +105,20 @@ export function LevelUpAction({
 
 export function useLevelUpTable(canManage: boolean, canDismiss: boolean) {
   const { confirm } = useDialog();
-  const revalidator = useRevalidator();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  useActionErrorToast(fetcher.data);
 
   async function levelUp(target: LevelUpTarget) {
     const ok = await confirm({
       title: `Level up ${target.name} to ${target.targetLevel}?`,
       description: `${target.name} moves to ${target.targetLevel} in ${target.domainName}.`,
       confirmLabel: "Level up",
-      onConfirm: async () => {
-        const body = new FormData();
-        body.set("intent", "level-up-member");
-        body.set("userId", target.userId);
-        body.set("domainId", target.domainId);
-        body.set("targetLevel", target.targetLevel);
-        try {
-          const res = await fetch(`${window.location.pathname}${window.location.search}`, { method: "POST", body, credentials: "include" });
-          const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-          if (!res.ok || !json.ok) return json.error ?? "Something went wrong.";
-        } catch {
-          return "Something went wrong. Try again.";
-        }
-      },
     });
-    if (ok) revalidator.revalidate();
+    if (!ok) return;
+    fetcher.submit(
+      { intent: "level-up-member", userId: target.userId, domainId: target.domainId, targetLevel: target.targetLevel },
+      { method: "post" },
+    );
   }
 
   const tableProps = canManage
