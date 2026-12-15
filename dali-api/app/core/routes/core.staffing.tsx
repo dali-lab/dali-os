@@ -7,6 +7,8 @@ import { STAFFING_MEMBER_SELECT } from "~/lib/prisma-shapes";
 import { primaryEmail } from "~/lib/display";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
+import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
+import type { PiPerson } from "~/projects/lib/pi-options";
 import { cachedDomains, cachedTerms } from "~/lib/reference-cache.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -125,6 +127,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     bidsBinding,
     bidSubmitterRows,
     boardMemberRows,
+    piRows,
+    coreMembers,
   ] = await Promise.all([
     prisma.staffingPreference.findMany({
       where: { staffingCycleId: cycle.id },
@@ -196,6 +200,14 @@ export async function loader({ request }: Route.LoaderArgs) {
       where: { staffingCycleId: cycle.id },
       select: { userId: true },
     }),
+    prisma.projectTerm.findMany({
+      where: { termId: selectedTerm.id, piUserId: { not: null } },
+      select: {
+        projectId: true,
+        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true } },
+      },
+    }),
+    canManage ? listActiveCoreMembers(request) : Promise.resolve([]),
   ]);
 
   const memberUserIds = Array.from(new Set(preferences.map((p) => p.userId)));
@@ -418,6 +430,10 @@ export async function loader({ request }: Route.LoaderArgs) {
     selectedDomainId: domainFilterActive ? selectedDomainId : "",
     canManage,
     projects,
+    pisByProject: Object.fromEntries(
+      piRows.flatMap((r) => (r.pi ? [[r.projectId, { userId: r.pi.id, name: personName(r.pi) }]] : [])),
+    ) as Record<string, PiPerson>,
+    coreMembers,
     members,
     initialAssignments,
     // Manual card order rows (userId, columnKey, sortKey). buildBoard applies a
@@ -476,6 +492,8 @@ export default function StaffingPage() {
         domainNames={data.domainNames}
         waitlist={data.waitlist}
         canManage={data.canManage}
+        pisByProject={data.pisByProject}
+        coreMembers={data.coreMembers}
       />
     </div>
   );

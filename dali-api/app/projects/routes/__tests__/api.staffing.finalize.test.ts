@@ -94,6 +94,7 @@ describe("POST /api/staffing/finalize", () => {
     ["non-string githubTeamSlug", { cycleId: "c", projectId: "p", automations: [], githubTeamSlug: 3 }],
     ["non-boolean promoteMentors", { cycleId: "c", projectId: "p", automations: [], promoteMentors: "yes" }],
     ["non-boolean saveFieldsOnly", { cycleId: "c", projectId: "p", automations: [], saveFieldsOnly: 1 }],
+    ["non-string piUserId", { cycleId: "c", projectId: "p", automations: [], piUserId: 3 }],
   ])("rejects an invalid body: %s", async (_name, body) => {
     const res = await call(body);
     expect(res.status).toBe(400);
@@ -120,6 +121,13 @@ describe("POST /api/staffing/finalize", () => {
     const res = await call(valid);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ results });
+  });
+
+  it.each([["u-grace"], [null]])("passes piUserId %j through on a fields-only save", async (piUserId) => {
+    const body = { ...valid, automations: [], saveFieldsOnly: true, piUserId };
+    const request = makeRequest(body);
+    await action({ request } as any);
+    expect(finalizeStaffing).toHaveBeenCalledWith(ACTOR, body, request);
   });
 
   it("returns { saved: true } for a fields-only save", async () => {

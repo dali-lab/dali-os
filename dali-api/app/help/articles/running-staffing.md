@@ -71,12 +71,13 @@ A project with a possible hire can't be finalized until you accept or remove the
 Finalizing locks in a project's roster. Each project column has a finalize check icon in its header. Hover it to see the state: not finalized, finalized, or a count of changes made since the last finalize. A banner above the board lists projects with unfinalized changes.
 
 1. Choose the icon to open **Finalize** for the project.
-2. Pick the steps to run:
+2. Check the project's **PI** for the term. Picking someone else saves right away, the same as on the project page.
+3. Pick the steps to run:
    - **Propagate assignments** confirms proposed placements. Members are notified, and any promotions are noted for Admins.
-   - **Post roster to Slack**, with a channel name.
+   - **Post roster to Slack**, with a channel name. The welcome post names the PI above the team.
    - **Set up GitHub teams**, with a team name.
    - **Create team email group**.
-3. Choose **Finalize** and confirm. It is safe to run again, for example if a placement changes later.
+4. Choose **Finalize** and confirm. It is safe to run again, for example if a placement changes later.
 
 The Slack, GitHub and email steps only run in production. On staging they are skipped. If a mentor on the project is not yet P3, the modal names them and offers to promote them, and you can uncheck that. Nobody is promoted unless they are named there.
 
