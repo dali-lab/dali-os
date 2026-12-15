@@ -213,15 +213,18 @@ describe("open state", () => {
     expect((await listOpenSlotForms(now)).map((f) => f.slot)).toContain("project-bids");
   });
 
-  it("the most recently updated binding collects whatever version it pins", async () => {
+  it("the newest term collects even after an older term's link is edited", async () => {
     setup([
-      binding({ id: "old", slot: "intent-to-work", term: T26F, formId: "f", versionId: "v2", latest: "v3", published: true, updatedAt: "2026-11-30" }),
-      binding({ id: "new", slot: "intent-to-work", term: T27W, formId: "f", versionId: "v3", latest: "v3", published: true, updatedAt: "2026-10-01" }),
+      binding({ id: "old", slot: "level-up", term: T26F, formId: "f", versionId: "v2", latest: "v3", published: true, updatedAt: "2026-12-15" }),
+      binding({ id: "new", slot: "level-up", term: T27W, formId: "f", versionId: "v3", latest: "v3", published: true, updatedAt: "2026-11-20" }),
     ]);
-    const past = await loadTermFormPage("intent-to-work", "t26f", new Date("2026-12-04"));
-    expect(past!.row).toMatchObject({ collecting: true });
-    const next = await loadTermFormPage("intent-to-work", "t27w", new Date("2026-12-04"));
-    expect(next!.row).toMatchObject({ collecting: false });
+    const now = new Date("2026-12-15T12:00:00Z");
+    const past = await loadTermFormPage("level-up", "t26f", now);
+    expect(past!.row).toMatchObject({ collecting: false, state: "closed" });
+    const next = await loadTermFormPage("level-up", "t27w", now);
+    expect(next!.row).toMatchObject({ collecting: true, state: "open" });
+    const defaulted = await loadTermFormPage("level-up", null, now);
+    expect(defaulted!.row.term).toMatchObject({ code: "27W" });
   });
 
   it("carries the per-term dates from the binding", async () => {

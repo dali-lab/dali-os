@@ -39,11 +39,15 @@ export function BoardSettings({
   binding,
   forms,
   canManage,
+  pastTerm = false,
+  inTermForm = false,
 }: {
   slotLabel: string;
   binding: Binding;
   forms: SelectableForm[];
   canManage: boolean;
+  pastTerm?: boolean;
+  inTermForm?: boolean;
 }) {
   const { confirm } = useDialog();
   const action = useBoardAction();
@@ -83,9 +87,11 @@ export function BoardSettings({
   }
 
   const gateLabel = GATE_OPTIONS.find((o) => o.value === gate)?.label;
+  const editable = canManage && !pastTerm;
+  const showMenu = editable || (canManage && !!binding);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      {binding ? (
+      {binding && !inTermForm && (
         <>
           <span>
             Collecting with{" "}
@@ -95,50 +101,57 @@ export function BoardSettings({
           </span>
           <span aria-hidden>·</span>
           <span>{published ? "Open" : "Closed"}</span>
-          {gate && (
-            <>
-              <span aria-hidden>·</span>
-              <span>Locks the app for {gateLabel?.toLowerCase()}</span>
-            </>
-          )}
         </>
-      ) : (
-        <span>No {slotLabel} form is connected for this term.</span>
       )}
-      {canManage && (
+      {binding && gate && (
+        <>
+          {!inTermForm && <span aria-hidden>·</span>}
+          <span>Locks the app for {gateLabel?.toLowerCase()}</span>
+        </>
+      )}
+      {!binding && <span>No {slotLabel} form is connected for this term.</span>}
+      {showMenu && (
         <Menu
           ariaLabel={`${slotLabel} settings`}
           trigger={<IconButton label={`${slotLabel} settings`} icon={MoreHorizontal} />}
         >
-          <Menu.Sub label={binding ? "Change form" : "Choose a form"}>
-            {forms.map((f) => (
-              <Menu.Item key={f.id} checked={f.id === binding?.formId} onSelect={() => pickForm(f)}>
-                {f.name + (f.published ? "" : " (unpublished)")}
-              </Menu.Item>
-            ))}
-          </Menu.Sub>
+          {editable && (
+            <Menu.Sub label={binding ? "Change form" : "Choose a form"}>
+              {forms.map((f) => (
+                <Menu.Item key={f.id} checked={f.id === binding?.formId} onSelect={() => pickForm(f)}>
+                  {f.name + (f.published ? "" : " (unpublished)")}
+                </Menu.Item>
+              ))}
+            </Menu.Sub>
+          )}
           {binding && (
             <>
-              <Menu.Item onSelect={() => void removeForm()}>Remove form</Menu.Item>
-              <Menu.Item
-                checked={published}
-                onSelect={() => action.submit({ intent: "set-slot-published", published: published ? "0" : "1" })}
-              >
-                Open for submissions
-              </Menu.Item>
-              <Menu.Sub label="Lock the app">
-                {GATE_OPTIONS.map((o) => (
-                  <Menu.Item
-                    key={o.value}
-                    checked={o.value === gate}
-                    onSelect={() => action.submit({ intent: "set-slot-gate", gateAudience: o.value })}
-                  >
-                    {o.label}
-                  </Menu.Item>
-                ))}
-              </Menu.Sub>
-              <Menu.Separator />
-              {published && (
+              {editable && (
+                <>
+                  <Menu.Item onSelect={() => void removeForm()}>Remove form</Menu.Item>
+                  {!inTermForm && (
+                    <Menu.Item
+                      checked={published}
+                      onSelect={() => action.submit({ intent: "set-slot-published", published: published ? "0" : "1" })}
+                    >
+                      Open for submissions
+                    </Menu.Item>
+                  )}
+                  <Menu.Sub label="Lock the app">
+                    {GATE_OPTIONS.map((o) => (
+                      <Menu.Item
+                        key={o.value}
+                        checked={o.value === gate}
+                        onSelect={() => action.submit({ intent: "set-slot-gate", gateAudience: o.value })}
+                      >
+                        {o.label}
+                      </Menu.Item>
+                    ))}
+                  </Menu.Sub>
+                </>
+              )}
+              {editable && <Menu.Separator />}
+              {published && !pastTerm && (
                 <Menu.LinkItem
                   to={`/core/communications/announcements?formId=${encodeURIComponent(binding.formId)}&audience=all`}
                   icon={<Send className="h-3.5 w-3.5" />}

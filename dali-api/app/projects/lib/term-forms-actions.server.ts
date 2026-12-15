@@ -1,3 +1,4 @@
+import { PAST_TERM_LOCKED } from "./term-forms-copy";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
 import { canManageStaffing, getUserRoles } from "~/lib/roles";
@@ -193,7 +194,7 @@ async function collectingFor(slot: string, termId: string): Promise<Result<{ bin
   if (!binding) return fail("That term has no form to change.", 404);
   const all = await loadSlotBindings([slot]);
   if (pickCollecting(all, slot)?.id !== binding.id) {
-    return fail("A newer term is collecting this form now, so this term's form can't be changed.", 409);
+    return fail(PAST_TERM_LOCKED, 409);
   }
   return { ok: true, binding };
 }

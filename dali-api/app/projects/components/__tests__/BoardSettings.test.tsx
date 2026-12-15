@@ -127,6 +127,29 @@ describe("BoardSettings", () => {
     expect(container.textContent).not.toContain("Open for submissions");
   });
 
+  it("on a past term, offers only links, no form, lock or open changes", async () => {
+    await render({ pastTerm: true });
+    expect(container.querySelector("[data-sub='Change form']")).toBeNull();
+    expect(container.querySelector("[data-sub='Lock the app']")).toBeNull();
+    expect(container.textContent).not.toContain("Remove form");
+    expect(container.textContent).not.toContain("Open for submissions");
+    expect(container.textContent).not.toContain("Send to members");
+    expect(container.textContent).toContain("Open form");
+  });
+
+  it("on a past term with no form, shows no menu", async () => {
+    await render({ pastTerm: true, binding: null });
+    expect(container.querySelector("[data-menu]")).toBeNull();
+  });
+
+  it("on the term form page, drops the status line and the open switch the page already has", async () => {
+    await render({ inTermForm: true, binding: { ...BINDING, gateAudience: "Mentors" } });
+    expect(container.textContent).not.toContain("Collecting with");
+    expect(container.textContent).not.toContain("Open for submissions");
+    expect(container.textContent).toContain("Locks the app for mentors (staffed this term)");
+    expect(container.querySelector("[data-sub='Change form']")).not.toBeNull();
+  });
+
   it("gives viewers no menu", async () => {
     await render({ canManage: false });
     expect(container.textContent).toContain("Collecting with Bids form");

@@ -2,13 +2,13 @@ import { prisma } from "~/lib/db.server";
 import type { SlotBinding } from "~/projects/lib/form-slots";
 import type { Level } from "~/lib/level";
 
-// Parses a level string to Level enum. Accepts "P1"/"P2"/"P3" and their full
-// names "Learner"/"Doer"/"Mentor" (case-insensitive).
-function parseLevel(raw: string): Level | null {
-  const s = raw.trim().toLowerCase();
-  if (s === "p1" || s === "learner") return "P1";
-  if (s === "p2" || s === "doer") return "P2";
-  if (s === "p3" || s === "mentor") return "P3";
+export function parseLevel(raw: string): Level | null {
+  const s = raw.toLowerCase();
+  const code = s.match(/\bp([123])\b/);
+  if (code) return `P${code[1]}` as Level;
+  if (/\blearner\b/.test(s)) return "P1";
+  if (/\bdoer\b/.test(s)) return "P2";
+  if (/\bmentor\b/.test(s)) return "P3";
   return null;
 }
 

@@ -46,32 +46,32 @@ export function isSlot(value: string): value is Slot {
   return value in SLOTS;
 }
 
-// Which of a form's cycle bindings a submission should feed. A form is bound
-// per-cycle, so the binding names the cycle. Bound forms always serve the
-// latest version; a form held by several cycles (legacy rows) routes fills to
-// the most recently bound one.
-export function pickStaffingBinding<B extends { slot: string; updatedAt: Date }>(
-  bindings: B[],
-): B | undefined {
+// A form linked to several terms collects for the newest one. Edit time is
+// only a tie-break across slots in the same term.
+export function pickStaffingBinding<
+  B extends { slot: string; updatedAt: Date; staffingCycle: { term: { sortKey: number } } },
+>(bindings: B[]): B | undefined {
   return bindings
-    .filter(
-      (b) =>
-        b.slot === "project-bids" ||
-        b.slot === "intent-to-work" ||
-        b.slot === "level-up",
-    )
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
+    .filter((b) => isSlot(b.slot))
+    .sort(
+      (a, b) =>
+        b.staffingCycle.term.sortKey - a.staffingCycle.term.sortKey ||
+        b.updatedAt.getTime() - a.updatedAt.getTime(),
+    )[0];
 }
 
-// The cycle a fill of this form for one slot records against: the most
-// recently bound staffing binding, when it is on this slot.
 export async function boundSlotCycleIds(
   formId: string,
   slot: string,
 ): Promise<string[]> {
   const rows = await prisma.staffingCycleFormBinding.findMany({
     where: { formId, slot: { in: Object.keys(SLOTS) } },
-    select: { staffingCycleId: true, slot: true, updatedAt: true },
+    select: {
+      staffingCycleId: true,
+      slot: true,
+      updatedAt: true,
+      staffingCycle: { select: { term: { select: { sortKey: true } } } },
+    },
   });
   const picked = pickStaffingBinding(rows);
   return picked && picked.slot === slot ? [picked.staffingCycleId] : [];

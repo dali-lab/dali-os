@@ -33,6 +33,8 @@ Opening copies the current form's questions and columns for the new term, so las
 
 If last term's form is still open, opening the next term stops it collecting. The dialog tells you.
 
+New responses always go to the newest term that has a form. Once a newer term has one, an earlier term is closed: you can still read its responses and match its columns, but you can't change its form, open it or lock the app with it.
+
 A form that is still open once its term has started shows **Still open** with a **Close** button. It stays on that term until you close it.
 
 ## Responses and missing members

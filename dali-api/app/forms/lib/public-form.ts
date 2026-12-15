@@ -98,13 +98,15 @@ function applyFormVariables(
 export const TERM_BINDING_SELECT = {
   slot: true,
   updatedAt: true,
-  staffingCycle: { select: { term: { select: { code: true } } } },
+  staffingCycle: { select: { term: { select: { code: true, sortKey: true } } } },
 } as const;
 
 // The questions as a filler sees them. Submit validation must check this same
 // text: an option written "Off in {{term}}" reaches the server as "Off in 27S".
 // {{term}} resolves from the binding that collects for this form.
-export function questionsAsServed<B extends { slot: string; updatedAt: Date; staffingCycle: { term: { code: string } } }>(
+export function questionsAsServed<
+  B extends { slot: string; updatedAt: Date; staffingCycle: { term: { code: string; sortKey: number } } },
+>(
   questions: Question[],
   cycleBindings: B[] | undefined,
 ): Question[] {
@@ -405,7 +407,7 @@ export async function ordinaryFillBlock(
         select: {
           slot: true,
           updatedAt: true,
-          staffingCycle: { select: { id: true, termId: true } },
+          staffingCycle: { select: { id: true, termId: true, term: { select: { sortKey: true } } } },
         },
       },
     },
@@ -850,7 +852,7 @@ const BOUND_CYCLE_BINDING_SELECT = {
       id: true,
       termId: true,
       maxPreferencesPerMember: true,
-      term: { select: { code: true } },
+      term: { select: { code: true, sortKey: true } },
     },
   },
 } as const;
@@ -863,7 +865,7 @@ type BoundCycleBinding = {
     id: string;
     termId: string;
     maxPreferencesPerMember: number;
-    term: { code: string };
+    term: { code: string; sortKey: number };
   };
 };
 

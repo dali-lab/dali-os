@@ -139,6 +139,8 @@ export function rowActions(rows: CopyRow[]): RowAction[] {
   });
 }
 
+export const PAST_TERM_LOCKED = "Only the newest term's form can be changed.";
+
 export function formsSummary(rows: CopyRow[]): string {
   const open = rows.filter((r) => r.state === "open").length;
   if (open > 0) return `${open} open`;

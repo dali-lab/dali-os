@@ -40,6 +40,12 @@ const mockPrisma = prisma as unknown as Record<
 
 const armTx = () => mockPrisma.$transaction.mockImplementation(async (fn: unknown) => (fn as (t: unknown) => unknown)(mockPrisma));
 
+const SEASON_ORDER: Record<string, number> = { W: 1, S: 2, X: 3, F: 4 };
+const sortKeyOf = (termId: string) => {
+  const [, yy, season] = termId.match(/^t-(\d{2})([WSXF])$/)!;
+  return Number(yy) * 10 + SEASON_ORDER[season];
+};
+
 // Shape mirrors the subset of StaffingCycleFormBinding that submitMemberForm
 // selects on. Dates are explicit so the tie-break order is unambiguous.
 function binding(opts: {
@@ -57,7 +63,7 @@ function binding(opts: {
     updatedAt: new Date(opts.updatedAt),
     formVersionId: opts.formVersionId ?? null,
     formVersion: pinned ? { versionNumber: Number(pinned[1]) } : null,
-    staffingCycle: { id: `cyc-${opts.termId}`, termId: opts.termId },
+    staffingCycle: { id: `cyc-${opts.termId}`, termId: opts.termId, term: { sortKey: sortKeyOf(opts.termId) } },
   };
 }
 
@@ -76,7 +82,7 @@ describe("pickStaffingBinding", () => {
     expect(pickStaffingBinding(bindings)?.termId).toBe("t-26S");
   });
 
-  it("breaks a multi-cycle tie on the most recent binding, whatever the input order", () => {
+  it("picks the newest term, whatever the input order", () => {
     const bindings = [
       binding({ slot: "intent-to-work", termId: "t-27W", updatedAt: "2026-09-29" }),
       binding({ slot: "intent-to-work", termId: "t-26F", updatedAt: "2026-09-20" }),
@@ -85,12 +91,20 @@ describe("pickStaffingBinding", () => {
     expect(pickStaffingBinding([...bindings].reverse())?.termId).toBe("t-27W");
   });
 
-  it("ignores the version a binding pinned", () => {
+  it("keeps the newest term when an older term's link was edited later", () => {
     const bindings = [
-      binding({ slot: "level-up", termId: "t-26F", updatedAt: "2026-10-01", formVersionId: "v-1" }),
-      binding({ slot: "level-up", termId: "t-27W", updatedAt: "2026-09-20", formVersionId: "v-2" }),
+      binding({ slot: "level-up", termId: "t-26F", updatedAt: "2026-12-15" }),
+      binding({ slot: "level-up", termId: "t-27W", updatedAt: "2026-11-20" }),
     ];
-    expect(pickStaffingBinding(bindings)?.termId).toBe("t-26F");
+    expect(pickStaffingBinding(bindings)?.termId).toBe("t-27W");
+  });
+
+  it("breaks a same-term tie across slots on the most recent edit", () => {
+    const bindings = [
+      binding({ slot: "project-bids", termId: "t-27W", updatedAt: "2026-11-01" }),
+      binding({ slot: "intent-to-work", termId: "t-27W", updatedAt: "2026-11-05" }),
+    ];
+    expect(pickStaffingBinding(bindings)?.slot).toBe("intent-to-work");
   });
 
   it("considers intent-to-work bindings too, ignoring unrelated slots", () => {
@@ -310,12 +324,12 @@ describe("listSelectableForms", () => {
 });
 
 describe("boundSlotCycleIds", () => {
-  it("returns the most recently bound cycle when it is on that slot", async () => {
+  it("returns the newest term's cycle even when an older term's link was edited later", async () => {
     vi.resetAllMocks();
     armTx();
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
-      { staffingCycleId: "cyc-26F", slot: "intent-to-work", updatedAt: new Date("2026-09-01") },
-      { staffingCycleId: "cyc-27W", slot: "intent-to-work", updatedAt: new Date("2026-10-01") },
+      { staffingCycleId: "cyc-26F", slot: "intent-to-work", updatedAt: new Date("2026-12-01"), staffingCycle: { term: { sortKey: 264 } } },
+      { staffingCycleId: "cyc-27W", slot: "intent-to-work", updatedAt: new Date("2026-10-01"), staffingCycle: { term: { sortKey: 271 } } },
     ]);
     expect(await boundSlotCycleIds("form-1", "intent-to-work")).toEqual(["cyc-27W"]);
   });
@@ -324,7 +338,7 @@ describe("boundSlotCycleIds", () => {
     vi.resetAllMocks();
     armTx();
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
-      { staffingCycleId: "cyc-27W", slot: "level-up", updatedAt: new Date("2026-10-01") },
+      { staffingCycleId: "cyc-27W", slot: "level-up", updatedAt: new Date("2026-10-01"), staffingCycle: { term: { sortKey: 271 } } },
     ]);
     expect(await boundSlotCycleIds("form-1", "project-bids")).toEqual([]);
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);

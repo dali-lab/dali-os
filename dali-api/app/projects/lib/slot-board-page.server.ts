@@ -26,7 +26,7 @@ import { buildSubmissionView, type ResolvedRow } from "~/projects/lib/submission
 import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "~/projects/lib/slot-board.server";
 import { OPEN_PARAM } from "~/projects/lib/board-filters";
 import { termFormsEnabled } from "./term-forms-flag.server";
-import { slotBoardPath } from "./term-forms-copy";
+import { PAST_TERM_LOCKED, slotBoardPath } from "./term-forms-copy";
 import type { Question } from "~/types";
 import { conditionalKeys } from "~/forms/lib/form-logic";
 
@@ -61,6 +61,7 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
   ]);
 
   const noFormConnected = !isAll && !binding;
+  const pastTerm = singleCycleId ? await newerTermHasForm(singleCycleId, slot) : false;
 
   const view = await buildSubmissionView({
     cycleIds,
@@ -134,6 +135,7 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
     binding,
     selectableForms,
     noFormConnected,
+    pastTerm,
     formQuestions,
     mappingWarning,
     allTerms,
@@ -161,6 +163,21 @@ const SETTINGS_INTENTS = new Set([
 
 const isSlotBoardIntent = (intent: string) => SETTINGS_INTENTS.has(intent);
 
+const NEWEST_TERM_INTENTS = new Set(["set-slot-form", "set-slot-gate", "set-slot-published"]);
+
+export async function newerTermHasForm(cycleId: string, slot: Slot): Promise<boolean> {
+  const cycle = await prisma.staffingCycle.findUnique({
+    where: { id: cycleId },
+    select: { term: { select: { sortKey: true } } },
+  });
+  if (!cycle?.term) return false;
+  const newer = await prisma.staffingCycleFormBinding.findFirst({
+    where: { slot, staffingCycle: { term: { sortKey: { gt: cycle.term.sortKey } } } },
+    select: { id: true },
+  });
+  return newer !== null;
+}
+
 async function resolveActionCycle(request: Request) {
   const { terms: termOptions, termId: filterTermId } = await resolveTermFilter(request);
   const fallbackTerm = await currentTerm();
@@ -183,6 +200,10 @@ type IntentCtx = {
 
 async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Response | null> {
   const { request, form, cycleId, slot, userId } = ctx;
+
+  if (NEWEST_TERM_INTENTS.has(intent) && (await newerTermHasForm(cycleId, slot))) {
+    return Response.json({ error: PAST_TERM_LOCKED }, { status: 409 });
+  }
 
   if (intent === "set-slot-form") {
     const formId = String(form.get("formId") ?? "");
