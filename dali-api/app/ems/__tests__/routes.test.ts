@@ -91,8 +91,8 @@ describe("GET /api/ems/sources/:kind", () => {
   });
 
   it.each([
-    [{ preferredEmail: "pref@x.edu", dartmouthEmail: "d@dartmouth.edu", daliEmail: "a@dali.edu", personalEmail: "p@gmail.com" }, "pref@x.edu"],
-    [{ preferredEmail: null, dartmouthEmail: "d@dartmouth.edu", daliEmail: "a@dali.edu", personalEmail: null }, "d@dartmouth.edu"],
+    [{ preferredEmail: "pref@x.edu", dartmouthEmail: "d@dartmouth.edu", daliEmail: "a@dali.edu", personalEmail: "p@gmail.com" }, "d@dartmouth.edu"],
+    [{ preferredEmail: "pref@x.edu", dartmouthEmail: null, daliEmail: "a@dali.edu", personalEmail: null }, "pref@x.edu"],
     [{ preferredEmail: null, dartmouthEmail: null, daliEmail: "a@dali.edu", personalEmail: "p@gmail.com" }, "a@dali.edu"],
     [{ preferredEmail: null, dartmouthEmail: null, daliEmail: null, personalEmail: null }, "login@x.edu"],
   ])("fills the contact email from the DALI profile (%o)", async (emails, email) => {

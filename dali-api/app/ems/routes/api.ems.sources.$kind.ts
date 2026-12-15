@@ -43,5 +43,5 @@ type ContactEmails = {
 
 function contactEmail(user: ContactEmails | null): string | null {
   if (!user) return null;
-  return user.preferredEmail || user.dartmouthEmail || user.daliEmail || user.personalEmail || user.email || null;
+  return user.dartmouthEmail || user.preferredEmail || user.daliEmail || user.personalEmail || user.email || null;
 }
