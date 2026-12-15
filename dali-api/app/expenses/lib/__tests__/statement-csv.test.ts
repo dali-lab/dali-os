@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { countPendingRows, parseStatementCsv, parseStatementDate, readStatementHeaders } from "../statement-csv";
+import { countPendingRows, parseStatementCsv, parseStatementDate, readStatementHeaders, type StatementMapping } from "../statement-csv";
 import { parseStatementWithFingerprints, rowFingerprint } from "../statement-csv.server";
 
-const map = { date: "Date", merchant: "Description", amount: "Amount" };
+const map: StatementMapping = { date: "Date", merchant: "Description", amount: "Amount" };
 const csv = (...lines: string[]) => ["Date,Description,Amount", ...lines].join("\n");
 
 describe("parseStatementDate", () => {

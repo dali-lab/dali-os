@@ -123,7 +123,7 @@ describe("computeFormTracker", () => {
   });
 
   it("is null for a managed form and for a missing one", async () => {
-    vi.mocked(managingUsage).mockReturnValue({ kind: "hiring", label: "x" });
+    vi.mocked(managingUsage).mockReturnValue({ kind: "hiring", label: "x", key: "hiring-application:c1", controlsOpen: true, oneResponse: true, ended: false });
     expect(await computeFormTracker("f1")).toBeNull();
     vi.mocked(managingUsage).mockReturnValue(null);
     db.form.findUnique.mockResolvedValue(null);
@@ -255,7 +255,7 @@ describe("sendFormReminder", () => {
   });
 
   it("refuses a managed form", async () => {
-    vi.mocked(managingUsage).mockReturnValue({ kind: "hiring", label: "x" });
+    vi.mocked(managingUsage).mockReturnValue({ kind: "hiring", label: "x", key: "hiring-application:c1", controlsOpen: true, oneResponse: true, ended: false });
     expect(await send()).toMatchObject({ status: 400 });
     expect(notify).not.toHaveBeenCalled();
   });
@@ -335,7 +335,7 @@ describe("sendCloseReminder", () => {
     db.form.findUnique.mockResolvedValue(formRow({ closesAt: null }));
     expect(await run()).toBe(0);
     db.form.findUnique.mockResolvedValue(formRow());
-    vi.mocked(managingUsage).mockReturnValue({ kind: "staffing", label: "x" });
+    vi.mocked(managingUsage).mockReturnValue({ kind: "staffing", label: "x", key: "staffing:sc1:project-bids", controlsOpen: true, oneResponse: true, ended: false });
     expect(await run()).toBe(0);
     expect(notify).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
@@ -18,7 +18,7 @@ import { domainApplicationBlindLabel } from "~/hiring/lib/anonymization.server";
 import { loader } from "~/hiring/routes/api.domain-applications.$id.full-context";
 
 const mockPrisma = prisma as unknown as {
-  domainApplication: { findUnique: ReturnType<typeof vi.fn> };
+  domainApplication: { findUnique: Mock<(...args: unknown[]) => Promise<Record<string, unknown> | null>> };
   domainApplicationCycle: { findUnique: ReturnType<typeof vi.fn> };
   rubricVersion: {
     findUnique: ReturnType<typeof vi.fn>;

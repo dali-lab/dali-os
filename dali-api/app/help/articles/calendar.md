@@ -3,7 +3,7 @@ title: Calendar
 summary: Link Google accounts, choose which calendars count as busy, set working hours, and use the calendar views.
 audience: [member]
 paths: [/calendar, /settings/connections]
-keywords: [google calendar, busy, availability, working hours, buffer, views, month, week, day, agenda, link account, main calendar]
+keywords: [google calendar, busy, availability, working hours, buffer, views, month, week, day, agenda, link account, main calendar, search, find event]
 questions: ["How do I link my Google account?","Which calendars count as busy and how do I choose?","How do I set my working hours?"]
 ---
 
@@ -64,6 +64,7 @@ DALI OS does not edit events on calendars you cannot write to.
 - **Add event** creates an event. Add guests and it becomes a meeting. See [Meetings](/help/articles/meetings).
 - On a phone or tablet, swipe the grid to scroll. To start an event at a time, press and hold that spot on the grid, then drag to set its length.
 - The door icon (**Room booking**) opens [Rooms](/rooms).
+- The magnifying glass (**Search events**), or the **/** key, finds events by title. DALI OS meetings you were invited to are searched across all dates. Google events are searched two weeks either side of the dates you are viewing; click **Search all Google calendars** to look further. Click a result to open that day.
 - Click any event to see its details, answer an invite, propose a new time, edit it or delete it.
 - Shaded bands on the Week and Day views are your working hours.
 - If you delete a repeating event, you choose **This event**, **This & following** or **All events**.

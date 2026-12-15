@@ -361,6 +361,7 @@ export default function ReviewerApplicationReview() {
     currentUserId,
     presencePhotoUrl,
     presenceSubtitle,
+    referenceLabels,
   } = useLoaderData<typeof loader>()
   const submit = useSubmit()
   const revalidator = useRevalidator()

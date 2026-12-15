@@ -5,9 +5,6 @@ import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import type { CalendarSearchHit } from "~/calendar/lib/search";
 import { TextInput } from "~/components/ui/TextInput";
 
-// ── Helpers ───────────────────────────────────────────────────────────────
-
-
 export type SearchResponse = {
   local: CalendarSearchHit[];
   google: CalendarSearchHit[];
@@ -188,4 +185,3 @@ export function CalendarSearchBar({
   );
 }
 
-// ── WorkingHoursPopover ────────────────────────────────────────────────────
