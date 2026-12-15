@@ -25,9 +25,9 @@ describe("status meanings use the os status tokens", () => {
     expect(src).not.toMatch(/accent-(teal|green|yellow)/);
   });
 
-  it("draws unread counts in the accent with page-colour text", () => {
+  it("draws unread counts in the accent with the on-accent label", () => {
     expect(read("email/components/UnreadBadge.tsx")).toContain("bg-os-accent px-1.5");
-    expect(read("email/components/UnreadBadge.tsx")).toContain("text-os-bg");
+    expect(read("email/components/UnreadBadge.tsx")).toContain("text-os-on-accent");
   });
 });
 

@@ -1,7 +1,7 @@
 import { test, expect } from './fixtures';
 
 // Payroll: Reconcile — admin uploads a synthetic TimesheetX CSV, sees the
-// reconciled Payroll Data row, edits a Budget revenue cell (totals update),
+// reconciled Payroll data row, edits a Budget revenue cell (totals update),
 // exports a CSV, and confirms a non-admin is bounced to /admin/members.
 //
 // PII rule: every name/netid here is synthetic (Ada Lovelace / f00pay01, the
@@ -118,8 +118,8 @@ test.describe('payroll: reconcile', () => {
     await page.getByRole('button', { name: 'Close' }).last().click();
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // Payroll Data tab: the reconciled row for our student appears.
-    await page.getByRole('tab', { name: 'Payroll Data' }).click();
+    // Payroll data tab: the reconciled row for our student appears.
+    await page.getByRole('tab', { name: 'Payroll data' }).click();
     const dataRow = page.getByRole('row', { name: new RegExp(STUDENT_NETID) });
     await expect(dataRow).toBeVisible();
     await expect(dataRow.getByText('Ada Lovelace')).toBeVisible();

@@ -274,7 +274,7 @@ export function PartnersSection({
           />
           <button
             type="submit"
-            className="h-9 rounded-lg bg-os-accent text-os-bg text-sm font-medium px-4 hover:opacity-90 transition"
+            className="h-9 rounded-lg bg-os-accent text-os-on-accent text-sm font-medium px-4 hover:opacity-90 transition"
           >
             Link
           </button>

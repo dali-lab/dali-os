@@ -32,7 +32,7 @@ export function AuthButton({
         "group flex w-full items-center justify-center gap-2 text-sm font-semibold outline-none transition-[background-color,border-color,color,opacity,transform] duration-150 ease-out active:scale-[0.98] disabled:cursor-default disabled:opacity-50",
         "h-10 rounded-lg font-os focus-visible:ring-2 focus-visible:ring-os-focus",
         variant === "primary"
-          ? "bg-os-accent text-os-bg hover:bg-os-accent-hover"
+          ? "bg-os-accent text-os-on-accent hover:bg-os-accent-hover"
           : "border border-os-container bg-transparent text-foreground hover:border-os-container-hi hover:bg-os-hover",
         className,
       )}

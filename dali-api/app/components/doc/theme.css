@@ -1295,7 +1295,7 @@ body[data-modal-open] .bn-side-menu {
 
 /* Cancel / Done sit where Edit does. */
 .dali-cmp-foot { position: absolute; right: 0; z-index: 3; display: flex; align-items: center; gap: 6px; }
-.dali-cmp-foot .os-btn-primary--sm, .dali-cmp-cancel { height: 28px; padding: 0 14px; font-size: 13px; line-height: 1; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
+.dali-cmp-foot .dali-btn--primary, .dali-cmp-cancel { height: 28px; padding: 0 14px; font-size: 13px; line-height: 1; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; }
 .dali-cmp-cancel { font-weight: 500; }
 
 /* Vertical / Horizontal toggle. */
@@ -1379,7 +1379,7 @@ svg.lucide-plus.dali-cmp-ico { width: 11px; height: 11px; }
 .dali-cmp-toggle button svg { fill: none; }
 .dali-cmp-pop-error { font-size: 11px; font-weight: 400; }
 .dali-cmp-cancel, .dali-cmp-cancel:hover { height: 28px; padding: 0 14px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1; }
-.dali-cmp .os-btn-primary--sm.dali-cmp-done { height: 28px; padding: 0 14px; line-height: 1; border-radius: 999px; }
+.dali-cmp .dali-btn--primary.dali-cmp-done { height: 28px; padding: 0 14px; line-height: 1; border-radius: 999px; }
 .dali-cmp-timeline-edit { padding: 16px; }
 .dali-cmp-steps--edit { scrollbar-width: thin; padding-top: 10px; }
 .dali-cmp-step__numwrap { display: flex; }
@@ -1424,7 +1424,7 @@ svg.lucide-plus.dali-cmp-ico { width: 11px; height: 11px; }
 .dali-doc .bn-block-content.ProseMirror-selectednode > .dali-cmp::before, .dali-doc .ProseMirror-selectednode > .bn-block-content > .dali-cmp::before,
 .bn-editor[contenteditable="true"] .dali-cmp:hover::before { border-radius: 13px; }
 /* Buttons in the component editors: rounded rectangles, not pills. */
-.dali-cmp .dali-cmp-cancel, .dali-cmp .dali-cmp-cancel:hover, .dali-cmp .os-btn-primary--sm.dali-cmp-done { border-radius: 8px; }
+.dali-cmp .dali-cmp-cancel, .dali-cmp .dali-cmp-cancel:hover, .dali-cmp .dali-btn--primary.dali-cmp-done { border-radius: 8px; }
 
 /* One hover shade for every component kind: same reach (12px), radius and tint. */
 .dali-cmp[data-component="timeline"]:hover::before { border-radius: 13px; }

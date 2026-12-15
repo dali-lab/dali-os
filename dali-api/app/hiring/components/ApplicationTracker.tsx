@@ -367,7 +367,7 @@ export function RejectedView({ cycleName }: { cycleName: string }) {
         ) : (
           <button
             onClick={() => setFeedbackRequested(true)}
-            className="px-5 py-2 rounded-full border-2 border-os-accent text-os-accent text-sm font-semibold hover:bg-os-accent hover:text-white transition"
+            className="px-5 py-2 rounded-full border-2 border-os-accent text-os-accent text-sm font-semibold hover:bg-os-accent hover:text-os-on-accent transition"
           >
             Request Feedback
           </button>

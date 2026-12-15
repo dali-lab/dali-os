@@ -462,7 +462,7 @@ function DomainLevelStrip({
               setNewDomainId("");
               setNewLevel("P1");
             }}
-            className="rounded px-1.5 py-0.5 text-[10px] font-medium disabled:opacity-50 bg-os-accent text-os-bg"
+            className="rounded px-1.5 py-0.5 text-[10px] font-medium disabled:opacity-50 bg-os-accent text-os-on-accent"
           >
             Add
           </button>

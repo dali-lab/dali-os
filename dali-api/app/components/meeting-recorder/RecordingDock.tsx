@@ -176,7 +176,7 @@ export function RecordingDock({ rec, onDismiss }: { rec: UseMeetingRecording; on
             disabled={rec.busy || rec.enhanceBusy}
             className={cn(
               PILL,
-              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-[13px] font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-60",
+              "gap-1.5 whitespace-nowrap bg-os-accent px-3.5 text-[13px] font-semibold text-os-on-accent hover:bg-os-accent-hover disabled:opacity-60",
             )}
           >
             {rec.enhanceBusy ? <Spinner label="Enhancing" className="text-current" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden />}
