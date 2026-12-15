@@ -6,6 +6,7 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { ToastProvider } from "~/components/ui/toast";
 import { DialogProvider } from "~/components/ui/dialog";
 import { ProgressTab } from "../ProgressTab";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import type { BoardKind, ProgressBoardData } from "../types";
 import { defaultOptions, task } from "./harness";
 
@@ -56,6 +57,7 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
         element: (
           <ToastProvider>
             <DialogProvider>
+              <SidePanelSlotProvider>
               <ProgressTab
                 data={data(kind)}
                 tasks={tasks}
@@ -65,6 +67,7 @@ async function render(kind: BoardKind, url = "/", canEdit = true) {
                 currentUserName="Ada"
                 timeline={{ epics: [], terms: [] }}
               />
+              </SidePanelSlotProvider>
             </DialogProvider>
           </ToastProvider>
         ),

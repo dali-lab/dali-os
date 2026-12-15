@@ -11,6 +11,7 @@ import { TASK_STATUS_LABELS, type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { applyFilters } from "../state";
 import { useDueFilter, useSidePanel } from "../hooks";
+import { useRegisterTaskOrder } from "../task-order";
 import { offeringNames } from "../offerings";
 import { InlineAdd } from "../board/InlineAdd";
 import { MilestoneBanner } from "../board/MilestoneBanner";
@@ -88,6 +89,11 @@ export function BoardView({ allTasks, sprint, filters, display, openTask }: Boar
     () => items.filter((t) => t.status === "Backlog").sort((a, b) => a.position - b.position),
     [items],
   );
+  const visibleOrder = useMemo(
+    () => [...(railOpen ? railTasks : []), ...groups.flatMap((g) => g.cards)].map((t) => t.id),
+    [railOpen, railTasks, groups],
+  );
+  useRegisterTaskOrder(visibleOrder);
   const wrapUp = useMemo(
     () =>
       wrapUpFor({
