@@ -142,6 +142,7 @@ const TWO_WAY_DOMAIN_ALLOWLIST: string[] = [
   "community <-> partners", // referral status writes opportunity posts; split or redirect-table follow-up
   "core <-> projects", // board loader reads Core milestones; split or redirect-table follow-up
   "forms <-> hiring", // form links update hiring cycles; split or redirect-table follow-up
+  "forms <-> members", // onboarding form binding claims forms; public fill marks members onboarded
   "forms <-> partners", // form response delete removes partner applications; split or redirect-table follow-up
   "forms <-> projects", // split or redirect-table follow-up
   "hiring <-> signing", // split or redirect-table follow-up

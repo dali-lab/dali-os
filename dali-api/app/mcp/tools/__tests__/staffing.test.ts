@@ -8,14 +8,14 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/projects/lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
-vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
+vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { publishCycleChange } from "~/projects/lib/staffing-events.server";
-import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
+import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { validateInput } from "~/lib/mcp-input";
 import { MANAGE_STAFFING_TOOL } from "~/mcp/tools/projects-extra/manage-staffing";
 import {
@@ -300,7 +300,7 @@ describe("set_domain_eligibility", () => {
       level: "P3",
     });
     expect(res).toEqual({ ok: true, created: true });
-    expect(addOrUpdateEligibility).toHaveBeenCalledWith({
+    expect(applyEligibilityWithNotify).toHaveBeenCalledWith({
       userId: "u1",
       domainId: "d1",
       level: "P3",
@@ -318,7 +318,7 @@ describe("set_domain_eligibility", () => {
       level: "P1",
     });
     expect(res).toEqual({ ok: true, created: false });
-    expect(addOrUpdateEligibility).toHaveBeenCalledWith(expect.objectContaining({ level: "P1", actorId: ME }));
+    expect(applyEligibilityWithNotify).toHaveBeenCalledWith(expect.objectContaining({ level: "P1", actorId: ME }));
   });
 
   it("404s on an unknown member or domain", async () => {
