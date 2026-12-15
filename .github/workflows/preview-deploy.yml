@@ -197,12 +197,6 @@ jobs:
           fi
           echo "::add-mask::$DATABASE_URL"
 
-          # Preview JWT is per-deploy: the DB is wiped on every push, so
-          # stability across deploys doesn't matter. Keeps us from depending
-          # on a PREVIEW_JWT_SECRET repo secret that isn't set.
-          JWT_SECRET=$(openssl rand -hex 32)
-          echo "::add-mask::$JWT_SECRET"
-
           # Fly's API is eventually consistent — the app may not be
           # queryable immediately after creation. Retry up to 4 times
           # with exponential backoff.
@@ -210,10 +204,8 @@ jobs:
           until flyctl secrets set -a "$APP" --stage \
             DATABASE_URL="$DATABASE_URL" \
             NODE_ENV=development \
-            JWT_SECRET="$JWT_SECRET" \
             API_BASE_URL="$URL" \
             GOOGLE_CLIENT_ID="preview-placeholder.apps.googleusercontent.com" \
-            CAS_BASE_URL="https://login.dartmouth.edu/cas" \
             AWS_REGION="us-east-1" \
             AWS_ACCESS_KEY_ID="${{ secrets.AWS_ACCESS_KEY_ID }}" \
             AWS_SECRET_ACCESS_KEY="${{ secrets.AWS_SECRET_ACCESS_KEY }}" \

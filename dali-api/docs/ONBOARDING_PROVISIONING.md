@@ -31,8 +31,7 @@ the below configured; configure each to turn the real integration on.
 Acceptance emails go to the **real candidate only in prod**
 (`getAppEnv() === "prod"`). `sendEmail` (`app/lib/gmail.ts`) skips the send in
 dev and redirects it to `STAGING_REDIRECT_EMAIL` (`app/lib/app-env.ts`) in
-staging. `ONBOARDING_EMAIL_OVERRIDE` is still accepted in the env schema but no
-code reads it.
+staging.
 
 | Env var | Default | Notes |
 |---|---|---|

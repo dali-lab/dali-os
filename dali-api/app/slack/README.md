@@ -39,11 +39,11 @@ Slack retries are de-duped — if Slack re-delivers the same `app_mention` event
 1. Create at https://api.slack.com/apps.
 2. **Bot Token Scopes**: `app_mentions:read`, `channels:history`, `chat:write` (add `groups:history` for private channels).
 3. **Event Subscriptions** → enable. Request URL per env:
-   - dev: `https://os-dev.dali.dartmouth.edu/api/slack/events`
+   - local: a tunnel (for example ngrok) to `http://localhost:3001`, then `https://<tunnel-host>/api/slack/events`
    - staging: `https://os-staging.dali.dartmouth.edu/api/slack/events`
    - prod: `https://os.dali.dartmouth.edu/api/slack/events`
    Subscribed bot events: `app_mention` (only — no reactions needed).
-4. **Interactivity & Shortcuts** → enable. Request URL: `…/api/slack/interactivity` (same hosts). Just reserves the slot for v2 features.
+4. **Interactivity & Shortcuts** → enable. Request URL: `…/api/slack/interactivity` (same hosts, or your tunnel). Just reserves the slot for v2 features.
 5. Install to workspace. Invite the bot to your bug-report channel.
 
 Slack will verify the request URL once on save — the route returns the `challenge` token automatically.
