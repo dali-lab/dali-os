@@ -24,6 +24,7 @@ export const SIGNED_URL_CALLERS = [
   "lib/transcription/chunks.server.ts",
   "mcp/tools/admin/payroll-import.ts",
   "mcp/tools/community/gallery.ts",
+  "mcp/tools/docs/upload-drive-file.ts",
   "mcp/tools/expenses/export.ts",
   "mcp/tools/projects-extra/get-project-file.ts",
   "mcp/tools/projects-extra/project-file-upload.ts",
