@@ -13,14 +13,12 @@ import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
 import { getAdminUserIdsFromEnv } from "~/lib/roles";
 import type { Level } from "~/lib/level";
-import { LEVEL_RANK } from "~/projects/lib/level-rules";
+import { isLevelAdvance } from "~/projects/lib/level-rules";
 
 // True only for a genuine upward move from a known prior level. A brand-new
 // eligibility row (from === null) is an initial grant, not an advancement, and
 // stays silent — that's the "not the initial P1 on hire" rule.
-export function isLevelAdvance(from: Level | null, to: Level): boolean {
-  return from !== null && LEVEL_RANK[to] > LEVEL_RANK[from];
-}
+export { isLevelAdvance } from "~/projects/lib/level-rules";
 
 export async function adminRecipientIds(excludeUserId?: string): Promise<string[]> {
   const rows = await prisma.adminMembership.findMany({ select: { userId: true } });
