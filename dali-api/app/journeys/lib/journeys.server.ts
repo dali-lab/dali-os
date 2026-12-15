@@ -10,6 +10,8 @@ import { ACTIVE_LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shap
 import { createJourneyContent } from "./journey-edit";
 import { activityKey, getModule, getModuleStatus, hasLab, progressKeys, sameContent } from "./journey";
 import { labApproved } from "./studio.server";
+import { describeChanges } from "./journey-diff";
+import { mergeJourney, type MergeConflict } from "./journey-merge";
 import { validateJourney } from "./journey-validation";
 import { parseJourneyContent } from "./content-schema";
 import type { Journey, JourneyContent, JourneyDomain, JourneyRole } from "./types";
@@ -468,23 +470,156 @@ export async function duplicateJourney(
  * Saves the draft only if nobody else saved since `baseVersion`, so two
  * editors can't silently overwrite each other.
  */
+export interface DraftConflict {
+  /** The draft as it is now on the server. */
+  theirs: JourneyContent;
+  /** Both sides' changes merged, every conflict resolved to theirs. */
+  merged: JourneyContent;
+  conflicts: MergeConflict[];
+  version: string;
+}
+
+export type SaveDraftResult =
+  | JourneyResult<{ version: string; merged?: JourneyContent }>
+  | { ok: false; status: 409; error: string; conflict: DraftConflict };
+
 export async function saveDraft(
   viewer: JourneyViewer,
   journeyId: string,
   draft: JourneyContent,
   baseVersion: string,
-): Promise<JourneyResult<{ version: string }>> {
+  base?: JourneyContent,
+): Promise<SaveDraftResult> {
   const found = await editableRow(viewer, journeyId);
   if (!found) return fail(404, "Journey not found.");
   if (found.row.published) return fail(409, "This journey is live. Unpublish it to edit.");
-  const base = new Date(baseVersion);
-  if (Number.isNaN(base.getTime())) return fail(400, "Missing version.");
+  const baseDate = new Date(baseVersion);
+  if (Number.isNaN(baseDate.getTime())) return fail(400, "Missing version.");
   const { count } = await prisma.onboardingJourney.updateMany({
-    where: { id: journeyId, updatedAt: base },
+    where: { id: journeyId, updatedAt: baseDate },
     data: { draft: asJson(draft) },
   });
-  if (count === 0) return fail(409, "Someone else changed this journey. Reload to get their changes.");
+  if (count === 0) return mergeStaleSave(viewer, journeyId, draft, base);
   const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
+  await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: draft });
+  return { ok: true, version: version(saved.updatedAt) };
+}
+
+const STALE = "Someone else changed this journey. Reload to get their changes.";
+
+/** A save based on an old version: merge it into the current draft when it can be, otherwise hand back the conflicts. */
+async function mergeStaleSave(viewer: JourneyViewer, journeyId: string, mine: JourneyContent, base?: JourneyContent): Promise<SaveDraftResult> {
+  if (!base) return fail(409, STALE);
+  const fresh = await editableRow(viewer, journeyId);
+  if (!fresh || fresh.row.published) return fail(409, STALE);
+  const theirs = content(fresh.row.draft);
+  const { merged, conflicts } = mergeJourney(base, mine, theirs);
+  const valid = parseJourneyContent(JSON.parse(JSON.stringify(merged)));
+  if (!valid) return fail(409, STALE);
+  const currentVersion = version(fresh.row.updatedAt);
+  if (conflicts.length > 0) {
+    return { ok: false, status: 409, error: "Some changes overlap with someone else's.", conflict: { theirs, merged: valid, conflicts, version: currentVersion } };
+  }
+  const { count } = await prisma.onboardingJourney.updateMany({
+    where: { id: journeyId, updatedAt: fresh.row.updatedAt },
+    data: { draft: asJson(valid) },
+  });
+  if (count === 0) return fail(409, STALE);
+  const saved = await prisma.onboardingJourney.findUniqueOrThrow({ where: { id: journeyId }, select: { updatedAt: true } });
+  await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "edit", content: valid });
+  return { ok: true, version: version(saved.updatedAt), merged: valid };
+}
+
+// ─── History ─────────────────────────────────────────────────────────────────
+
+const REVISION_WINDOW_MS = 10 * 60 * 1000;
+const REVISION_LIMIT = 200;
+
+type RevisionDb = Pick<typeof prisma, "onboardingJourneyRevision">;
+
+/** Notes a new state of the draft. A person's edits close together share one entry; publishing and restoring always get their own. */
+async function recordRevision(
+  db: RevisionDb,
+  input: { journeyId: string; authorId: string; kind: "edit" | "publish" | "restore"; content: JourneyContent; versionNumber?: number },
+) {
+  const latest = await db.onboardingJourneyRevision.findFirst({
+    where: { journeyId: input.journeyId },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, kind: true, authorId: true, createdAt: true, content: true },
+  });
+  if (input.kind === "edit" && latest) {
+    if (sameContent(latest.content, input.content)) return;
+    if (latest.kind === "edit" && latest.authorId === input.authorId && Date.now() - latest.createdAt.getTime() < REVISION_WINDOW_MS) {
+      await db.onboardingJourneyRevision.update({ where: { id: latest.id }, data: { content: asJson(input.content), createdAt: new Date() } });
+      return;
+    }
+  }
+  await db.onboardingJourneyRevision.create({
+    data: {
+      journeyId: input.journeyId,
+      authorId: input.authorId,
+      kind: input.kind,
+      versionNumber: input.versionNumber ?? null,
+      content: asJson(input.content),
+    },
+  });
+  const stale = await db.onboardingJourneyRevision.findMany({
+    where: { journeyId: input.journeyId },
+    orderBy: { createdAt: "desc" },
+    skip: REVISION_LIMIT,
+    select: { id: true },
+  });
+  if (stale.length > 0) {
+    await (db as typeof prisma).onboardingJourneyRevision.deleteMany({ where: { id: { in: stale.map((r) => r.id) } } });
+  }
+}
+
+export interface RevisionEntry {
+  id: string;
+  createdAt: string;
+  kind: "edit" | "publish" | "restore";
+  versionNumber: number | null;
+  author: JourneyCreator | null;
+  changes: string[];
+}
+
+/** The draft's edit history, newest first, each with a plain list of what it changed. */
+export async function listRevisions(viewer: JourneyViewer, journeyId: string, limit = 50): Promise<JourneyResult<{ revisions: RevisionEntry[] }>> {
+  const found = await editableRow(viewer, journeyId);
+  if (!found) return fail(404, "Journey not found.");
+  const rows = await prisma.onboardingJourneyRevision.findMany({
+    where: { journeyId },
+    orderBy: { createdAt: "desc" },
+    take: limit + 1,
+    select: { id: true, createdAt: true, kind: true, versionNumber: true, content: true, ...CREATOR_SELECT, authorId: true },
+  });
+  const revisions: RevisionEntry[] = [];
+  for (let i = 0; i < Math.min(rows.length, limit); i++) {
+    const r = rows[i];
+    const before = rows[i + 1];
+    revisions.push({
+      id: r.id,
+      createdAt: r.createdAt.toISOString(),
+      kind: r.kind as RevisionEntry["kind"],
+      versionNumber: r.versionNumber,
+      author: await creatorOf({ createdBy: r.createdBy }),
+      changes: before ? describeChanges(content(before.content), content(r.content)) : [],
+    });
+  }
+  return { ok: true, revisions };
+}
+
+/** Puts an earlier state back as the draft, as a new entry in the history. */
+export async function restoreRevision(viewer: JourneyViewer, journeyId: string, revisionId: string): Promise<JourneyResult<{ version: string }>> {
+  const found = await editableRow(viewer, journeyId);
+  if (!found) return fail(404, "Journey not found.");
+  if (found.row.published) return fail(409, "This journey is live. Unpublish it to edit.");
+  const revision = await prisma.onboardingJourneyRevision.findFirst({ where: { id: revisionId, journeyId }, select: { content: true } });
+  if (!revision) return fail(404, "That version no longer exists.");
+  const restored = parseJourneyContent(revision.content);
+  if (!restored) return fail(400, "That version can't be restored.");
+  const saved = await prisma.onboardingJourney.update({ where: { id: journeyId }, data: { draft: asJson(restored) }, select: { updatedAt: true } });
+  await recordRevision(prisma, { journeyId, authorId: viewer.id, kind: "restore", content: restored });
   return { ok: true, version: version(saved.updatedAt) };
 }
 
@@ -512,6 +647,7 @@ export async function publishJourney(
     const last = await db.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
     const number = (last?.number ?? 0) + 1;
     await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(draft) } });
+    await recordRevision(db, { journeyId, authorId: viewer.id, kind: "publish", versionNumber: number, content: draft });
     await emit(db, {
       type: "journey.published",
       entityId: journeyId,
@@ -666,6 +802,35 @@ export async function deleteJourney(
   if (found.role !== "owner") return fail(403, "Only owners can delete a journey.");
   await removeJourney(viewer, journeyId, found.row.domainId, request, tx);
   return { ok: true };
+}
+
+/** Moves a journey to another domain. Owners only, and only into a domain the viewer can start journeys in. */
+export async function moveJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  toDomainId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult<{ domainId: string }>> {
+  const found = await editableRow(viewer, journeyId);
+  if (!found) return fail(404, "Journey not found.");
+  if (found.role !== "owner") return fail(403, "Only owners can move a journey.");
+  if (!canCreateIn(viewer, toDomainId)) return fail(403, "You can't move journeys into this domain.");
+  const fromDomainId = found.row.domainId;
+  if (fromDomainId === toDomainId) return fail(400, "It's already in this domain.");
+  const target = await prisma.domain.findUnique({ where: { id: toDomainId }, select: { id: true } });
+  if (!target) return fail(404, "Domain not found.");
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourney.update({ where: { id: journeyId }, data: { domainId: toDomainId } });
+    await emit(db, {
+      type: "journey.moved",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { fromDomainId, toDomainId },
+      request,
+    });
+  });
+  return { ok: true, domainId: toDomainId };
 }
 
 // ─── Progress ────────────────────────────────────────────────────────────────

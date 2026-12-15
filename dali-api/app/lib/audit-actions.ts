@@ -361,6 +361,7 @@ export const AUDIT_ACTIONS = [
   "mentorship.pair.update",
   "mentorship.pair.delete",
   "journey.delete",
+  "journey.move",
   "journey.access.grant",
   "journey.access.role",
   "journey.access.remove",

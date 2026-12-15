@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
+import { mergeJourney, resolveConflicts, type MergeConflict } from "~/journeys/lib/journey-merge";
 import type { Journey, JourneyContent } from "~/journeys/lib/types";
 
 export type SaveState = "saved" | "unsaved" | "saving" | "conflict" | "error";
 
-type SaveResponse = { ok: true; intent: string; version?: string } | { ok: false; status: number; error: string };
+export interface PendingConflict {
+  theirs: JourneyContent;
+  merged: JourneyContent;
+  conflicts: MergeConflict[];
+  version: string;
+}
+
+type SaveResponse =
+  | { ok: true; intent: string; version?: string; merged?: JourneyContent }
+  | { ok: false; status: number; error: string; conflict?: PendingConflict };
 
 const SAVE_DELAY_MS = 800;
 
@@ -30,6 +40,10 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
   const timer = useRef<number | undefined>(undefined);
   const [inFlight, setInFlight] = useState<"save" | "publish" | null>(null);
   const [published, setPublished] = useState(0);
+  // The draft as the server last had it: what a stale save is merged against.
+  const baseRef = useRef<JourneyContent>(contentOf(initial));
+  const [pending, setPending] = useState<PendingConflict | null>(null);
+  const [mergedCount, setMergedCount] = useState(0);
 
   const send = useCallback(
     (intent: "save" | "publish") => {
@@ -38,7 +52,7 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
       setInFlight(intent);
       setState("saving");
       fetcher.submit(
-        { intent, draft: contentOf(latest.current), version: version.current } as never,
+        { intent, draft: contentOf(latest.current), version: version.current, ...(intent === "save" ? { base: baseRef.current } : {}) } as never,
         { method: "post", encType: "application/json" },
       );
     },
@@ -64,12 +78,39 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
       if (res.version) version.current = res.version;
       if (res.intent === "publish") setPublished((n) => n + 1);
       setError(null);
-      setState(sentRef.current === latest.current ? "saved" : "unsaved");
+      if (res.merged) {
+        const edited = sentRef.current !== null && sentRef.current !== latest.current;
+        // Anything typed while the save was in flight is merged over the result.
+        const next = edited ? mergeJourney(contentOf(sentRef.current!), contentOf(latest.current), res.merged).merged : res.merged;
+        baseRef.current = res.merged;
+        setDraft({ ...next, id: latest.current.id } as Journey);
+        setMergedCount((n) => n + 1);
+        setState(edited ? "unsaved" : "saved");
+      } else {
+        if (sentRef.current) baseRef.current = contentOf(sentRef.current);
+        setState(sentRef.current === latest.current ? "saved" : "unsaved");
+      }
+    } else if (res.status === 409 && res.conflict) {
+      setError(res.error);
+      setPending(res.conflict);
+      setState("conflict");
     } else {
       setError(res.error);
       setState(res.status === 409 ? "conflict" : "error");
     }
   }, [fetcher.state, fetcher.data]);
+
+  /** Settles an overlap: the listed conflicts keep the viewer's side, the rest take the other person's. Then saves. */
+  const resolve = useCallback((keepMine: ReadonlySet<string>) => {
+    if (!pending) return;
+    const resolved = resolveConflicts(pending.merged, pending.conflicts, keepMine);
+    version.current = pending.version;
+    baseRef.current = pending.theirs;
+    setPending(null);
+    setError(null);
+    setDraft({ ...resolved, id: latest.current.id } as Journey);
+    setState("unsaved");
+  }, [pending]);
 
   useEffect(() => {
     if (state === "saved") return;
@@ -89,5 +130,10 @@ export function useDraftAutosave(initial: Journey, initialVersion: string) {
     publishing: inFlight === "publish",
     /** Bumps after each successful publish. */
     published,
+    /** Overlapping changes waiting for the editor to choose a side. */
+    pending,
+    resolve,
+    /** Bumps each time a stale save merged cleanly with someone else's changes. */
+    mergedCount,
   };
 }
