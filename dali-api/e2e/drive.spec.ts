@@ -659,7 +659,8 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page).toHaveURL(/scope=past/);
     await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
     await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
-    await expect(page.getByTestId('past-filters').getByRole('combobox')).toHaveCount(3);
+    await page.getByTestId('past-filters').getByRole('button', { name: 'Filter' }).click();
+    await expect(page.getByTestId('past-filters').getByRole('menuitem')).toHaveText(['Term', 'Kind', 'Membership']);
   });
 
   test('Trash opens from the column', async ({ page }) => {

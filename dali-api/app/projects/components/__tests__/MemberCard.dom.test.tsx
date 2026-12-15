@@ -58,3 +58,11 @@ describe("MemberCard Move to", () => {
     expect(moveButton(container)).toBeNull();
   });
 });
+
+describe("MemberCard domain strip", () => {
+  it("only covers its chips, so a click beside them opens the bid", () => {
+    const { container } = mount({ canEditDomains: true, allDomains: [], onAddDomain: vi.fn() });
+    const strip = container.querySelector("[data-testid='member-domain-strip']")!;
+    expect(strip.className.split(" ")).toContain("self-start");
+  });
+});
