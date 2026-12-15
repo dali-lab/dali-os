@@ -54,6 +54,7 @@ export async function applyEligibilityWithNotify(
     domainId: string;
     level: Level;
     actorId: string;
+    cycleId?: string | null;
     request?: Request;
   },
   tx?: EventTx,

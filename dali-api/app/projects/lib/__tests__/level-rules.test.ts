@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVEL_RANK, isDemotion, levelChangeBlock } from "../level-rules";
+import { LEVEL_RANK, isDemotion, isLevelAdvance, levelChangeBlock, promotionConfirm } from "../level-rules";
 
 describe("LEVEL_RANK", () => {
   it("orders P1 < P2 < P3", () => {
@@ -54,5 +54,33 @@ describe("levelChangeBlock", () => {
 
   it("reports the ceiling before the mentees when both apply", () => {
     expect(levelChangeBlock({ ...base, ceiling: null, activeMenteeCount: 2 })).toBe("ceiling");
+  });
+});
+
+describe("isLevelAdvance", () => {
+  it("is true only for a step up from an existing level", () => {
+    expect(isLevelAdvance("P1", "P2")).toBe(true);
+    expect(isLevelAdvance("P1", "P3")).toBe(true);
+    expect(isLevelAdvance("P2", "P2")).toBe(false);
+    expect(isLevelAdvance("P3", "P1")).toBe(false);
+    expect(isLevelAdvance(null, "P3")).toBe(false);
+  });
+});
+
+describe("promotionConfirm", () => {
+  const base = { name: "Ada Lovelace", domainName: "Fullstack Dev" };
+
+  it("asks before a promotion, naming the member, domain and both levels", () => {
+    expect(promotionConfirm({ ...base, from: "P1", to: "P2" })).toEqual({
+      title: "Promote Ada Lovelace to P2 in Fullstack Dev?",
+      description: "This changes their level from P1 to P2 now, not at finalize. Admins get a notice.",
+      confirmLabel: "Promote",
+    });
+  });
+
+  it("does not ask for a lower level, the same level or a first grant", () => {
+    expect(promotionConfirm({ ...base, from: "P3", to: "P1" })).toBeNull();
+    expect(promotionConfirm({ ...base, from: "P2", to: "P2" })).toBeNull();
+    expect(promotionConfirm({ ...base, from: null, to: "P3" })).toBeNull();
   });
 });

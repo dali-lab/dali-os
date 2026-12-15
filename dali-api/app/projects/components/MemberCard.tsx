@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRightLeft, GraduationCap, Plus } from "lucide-react";
+import { ArrowRightLeft, ArrowUp, GraduationCap, Plus } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { fullName as buildFullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
@@ -7,6 +7,7 @@ import { ALL_LEVELS, type Level } from "~/lib/level";
 import { UNASSIGNED, type DomainLevel, type MemberCardModel } from "../lib/staffing-board";
 import { Menu, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { isLevelAdvance } from "../lib/level-rules";
 
 const LEVEL_BADGE: Record<Level, string> = {
   P1: "bg-background/70 text-foreground",
@@ -15,6 +16,21 @@ const LEVEL_BADGE: Record<Level, string> = {
 };
 
 type DomainOption = { id: string; name: string };
+
+export function hiredLevelOptions(hired: Level) {
+  return ALL_LEVELS.map((l) =>
+    l === hired
+      ? { value: l, label: l, description: "Hired level" }
+      : isLevelAdvance(hired, l)
+        ? {
+            value: l,
+            label: l,
+            description: "Promotion",
+            icon: <ArrowUp aria-hidden className="h-3.5 w-3.5 text-os-amber" />,
+          }
+        : { value: l, label: l, description: "Lower level" },
+  );
+}
 
 type Props = {
   card: MemberCardModel;
@@ -529,7 +545,7 @@ function DomainLevelChip({
           value={domain.level}
           ariaLabel={`Level for ${domain.domainName}`}
           onChange={(value) => onChangeLevel(value as Level)}
-          options={ALL_LEVELS.map((l) => ({ value: l, label: l }))}
+          options={hiredLevelOptions(domain.level)}
           buttonClassName={cn(
             "rounded border-0 px-1 py-0 text-[10px] font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
             "focus:ring-os-accent/40",
