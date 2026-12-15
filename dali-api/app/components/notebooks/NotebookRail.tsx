@@ -125,7 +125,7 @@ function NotebookControls({
     const ok = await dialog.confirm({
       title: "Move this notebook to Trash?",
       description: "The notebook and all of its notes go to Trash.",
-      confirmLabel: "Move to Trash",
+      confirmLabel: "Move to trash",
       tone: "destructive",
     });
     if (ok) {
@@ -208,7 +208,7 @@ function NotebookControls({
             <Menu.Item onSelect={() => void dissolve()}>Dissolve</Menu.Item>
             <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trash()}>
-              Move to Trash
+              Move to trash
             </Menu.Item>
           </Menu>
         )}
@@ -526,7 +526,7 @@ function TabMenu({
     const ok = await dialog.confirm({
       title: "Move this note to Trash?",
       description: `“${tab.label}” goes to Trash. You can restore it from there.`,
-      confirmLabel: "Move to Trash",
+      confirmLabel: "Move to trash",
       tone: "destructive",
     });
     if (!ok) return;
@@ -573,7 +573,7 @@ function TabMenu({
           <>
             <Menu.Separator />
             <Menu.Item destructive onSelect={() => void trashNote()}>
-              Move to Trash
+              Move to trash
             </Menu.Item>
           </>
         )}

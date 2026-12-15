@@ -255,7 +255,7 @@ describe("NotebookRail manage authority", () => {
 
   it("shows every structure item to a manager", async () => {
     await rail();
-    expect(await openMenu("Notebook options")).toEqual(["Set template…", "Merge into…", "Dissolve", "Move to Trash"]);
+    expect(await openMenu("Notebook options")).toEqual(["Set template…", "Merge into…", "Dissolve", "Move to trash"]);
     expect(byLabel("Notebook title")).toBeTruthy();
     expect(await openMenu("Options for Oct 6")).toEqual(
       expect.arrayContaining(["Detach from meeting", "Remove from notebook"]),
@@ -266,19 +266,19 @@ describe("NotebookRail manage authority", () => {
 describe("NotebookRail move a note to Trash", () => {
   const confirm = () =>
     click([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-      (b) => b.textContent?.trim() === "Move to Trash",
+      (b) => b.textContent?.trim() === "Move to trash",
     )!);
 
-  it("offers Move to Trash on each note and asks first", async () => {
+  it("offers Move to trash on each note and asks first", async () => {
     await rail();
-    await menuItem("Options for Agenda", "Move to Trash");
+    await menuItem("Options for Agenda", "Move to trash");
     expect(document.body.querySelector('[role="dialog"]')?.textContent).toContain("Move this note to Trash?");
     expect(posts).toEqual([]);
   });
 
   it("trashes the open note and opens the next one", async () => {
     await rail();
-    await menuItem("Options for Oct 6", "Move to Trash");
+    await menuItem("Options for Oct 6", "Move to trash");
     await confirm();
     expect(posts).toEqual([{ url: "/api/notebooks/nb1", body: { intent: "trash-note", pageId: "nb1" } }]);
     expect(container.textContent).toContain("opened");
@@ -286,7 +286,7 @@ describe("NotebookRail move a note to Trash", () => {
 
   it("stays on the open note when another note is trashed", async () => {
     await rail();
-    await menuItem("Options for Agenda", "Move to Trash");
+    await menuItem("Options for Agenda", "Move to trash");
     await confirm();
     expect(posts).toEqual([{ url: "/api/notebooks/nb1", body: { intent: "trash-note", pageId: "p3" } }]);
     expect(container.textContent).not.toContain("opened");
@@ -296,14 +296,14 @@ describe("NotebookRail move a note to Trash", () => {
   it("goes to the Drive when the notebook went with its last note", async () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(JSON.stringify({ ok: true, notebookTrashed: true })));
     await rail({ tabs: [notebook.tabs[2]] });
-    await menuItem("Options for Agenda", "Move to Trash");
+    await menuItem("Options for Agenda", "Move to trash");
     await confirm();
     expect(container.textContent).toContain("drive");
   });
 
   it("keeps the note when the dialog is cancelled", async () => {
     await rail();
-    await menuItem("Options for Agenda", "Move to Trash");
+    await menuItem("Options for Agenda", "Move to trash");
     await click([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
       (b) => b.textContent?.trim() === "Cancel",
     )!);
@@ -643,7 +643,7 @@ describe("NotebookRail Move to notebook", () => {
   it("is offered to a manager, above Remove from notebook", async () => {
     await rail();
     const items = await openMenu("Options for Oct 6");
-    expect(items).toEqual(["Rename…", "Detach from meeting", "Move to notebook…", "Remove from notebook", "Move to Trash"]);
+    expect(items).toEqual(["Rename…", "Detach from meeting", "Move to notebook…", "Remove from notebook", "Move to trash"]);
   });
 
   it("is not offered to someone who cannot manage", async () => {
@@ -996,7 +996,7 @@ describe("NoteLocationLine", () => {
         "Move to notebook…",
         "Detach from meeting",
         "Set template…",
-        "Move to Trash",
+        "Move to trash",
       ]);
     });
 
@@ -1005,7 +1005,7 @@ describe("NoteLocationLine", () => {
       await line({ notebook: plain });
       await click(byLabel("Options for Agenda")!);
       const labels = [...document.body.querySelectorAll('[role="menuitem"]')].map((el) => el.textContent?.trim());
-      expect(labels).toEqual(["Rename…", "Set date…", "Move to notebook…", "Set template…", "Move to Trash"]);
+      expect(labels).toEqual(["Rename…", "Set date…", "Move to notebook…", "Set template…", "Move to trash"]);
     });
 
     it("opens the template dialog from the menu", async () => {
@@ -1021,9 +1021,9 @@ describe("NoteLocationLine", () => {
 
     it("trashes the note and leaves for the Drive, as the server trashes the empty notebook with it", async () => {
       await line({ notebook: lone });
-      await menuItem("Options for Oct 6", "Move to Trash");
+      await menuItem("Options for Oct 6", "Move to trash");
       await click([...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-        (b) => b.textContent?.trim() === "Move to Trash",
+        (b) => b.textContent?.trim() === "Move to trash",
       )!);
       expect(posts).toEqual([{ url: "/api/notebooks/nb1", body: { intent: "trash-note", pageId: "nb1" } }]);
       expect(container.textContent).toContain("drive");
