@@ -7,6 +7,7 @@ import {
 } from "./slot-roles";
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
 import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { emitTermFormBindingChanged, emitTermFormClosed, emitTermFormPublished } from "./term-form-events.server";
@@ -46,77 +47,34 @@ export function isSlot(value: string): value is Slot {
 }
 
 // Which of a form's cycle bindings a submission should feed. A form is bound
-// per-cycle (one binding per cycle+slot), so the binding names the cycle — we
-// pick from the form's own bindings rather than re-deriving the cycle from the
-// calendar's current term, which would silently drop submissions for any term
-// that isn't "live" today.
-//
-// Fills always serve the form's latest version, so when `servedVersionId` is
-// given, bindings pinned to that version (or to none) win over bindings still
-// pinned to an older one — those belong to a past round and keep their
-// submissions without collecting new ones. Among candidates the most recently
-// bound one wins. When none pins the served version, the binding on the newest
-// version wins: recency alone let a column edit on a past term's board pull
-// 27W Level Up responses into 26F.
-//
-// Deliberately NOT "the live term's binding wins": intent-to-work for the
-// next term is collected during this one, so preferring the current term sent
-// 27W intent to the 26F cycle for every form bound to both.
-export function pickStaffingBinding<
-  B extends {
-    slot: string;
-    updatedAt: Date;
-    formVersionId?: string | null;
-    formVersion: { versionNumber: number } | null;
-  },
->(bindings: B[], servedVersionId?: string | null): B | undefined {
-  const staffing = bindings.filter(
-    (b) =>
-      b.slot === "project-bids" ||
-      b.slot === "intent-to-work" ||
-      b.slot === "level-up",
-  );
-  const current = servedVersionId
-    ? staffing.filter(
-        (b) => b.formVersionId == null || b.formVersionId === servedVersionId,
-      )
-    : staffing;
-  const byRecency = (a: B, b: B) => b.updatedAt.getTime() - a.updatedAt.getTime();
-  if (current.length > 0) return current.sort(byRecency)[0];
-  return staffing.sort(
-    (a, b) =>
-      (b.formVersion?.versionNumber ?? 0) - (a.formVersion?.versionNumber ?? 0) ||
-      byRecency(a, b),
-  )[0];
+// per-cycle, so the binding names the cycle. Bound forms always serve the
+// latest version; a form held by several cycles (legacy rows) routes fills to
+// the most recently bound one.
+export function pickStaffingBinding<B extends { slot: string; updatedAt: Date }>(
+  bindings: B[],
+): B | undefined {
+  return bindings
+    .filter(
+      (b) =>
+        b.slot === "project-bids" ||
+        b.slot === "intent-to-work" ||
+        b.slot === "level-up",
+    )
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0];
 }
 
-// Every cycle this form is bound to for one slot WITH its current (latest)
-// version. The one-and-done gate spans all of them: which cycle a fill records
-// against is decided per-fill by pickStaffingBinding, so keying the gate on a
-// single cycle lets a re-bind reopen a form the member already filled under
-// another cycle. Bindings pinned to an older version are a different round —
-// a member who filled that round still owes the new one.
+// The cycle a fill of this form for one slot records against: the most
+// recently bound staffing binding, when it is on this slot.
 export async function boundSlotCycleIds(
   formId: string,
   slot: string,
 ): Promise<string[]> {
-  const [latest, rows] = await Promise.all([
-    prisma.formVersion.findFirst({
-      where: { formId },
-      orderBy: { versionNumber: "desc" },
-      select: { id: true },
-    }),
-    prisma.staffingCycleFormBinding.findMany({
-      where: { formId, slot },
-      select: { staffingCycleId: true, formVersionId: true },
-    }),
-  ]);
-  return rows
-    .filter(
-      (r) =>
-        r.formVersionId == null || !latest || r.formVersionId === latest.id,
-    )
-    .map((r) => r.staffingCycleId);
+  const rows = await prisma.staffingCycleFormBinding.findMany({
+    where: { formId, slot: { in: Object.keys(SLOTS) } },
+    select: { staffingCycleId: true, slot: true, updatedAt: true },
+  });
+  const picked = pickStaffingBinding(rows);
+  return picked && picked.slot === slot ? [picked.staffingCycleId] : [];
 }
 
 // The form bound to a slot for a cycle, with just enough of its latest
@@ -252,18 +210,14 @@ export async function setSlotBinding(
   formId: string,
   userId: string,
   opts?: { allowMove?: boolean },
-): Promise<{ ok: true; movedFrom?: string } | { ok: false; error: string }> {
-  // SlotFormPicker's "— No form selected —" posts an empty formId: that's an
-  // unbind, not a form lookup. Submissions keep the staffingCycleId and slot
-  // they were filled under — unbinding stops new fills reaching this cycle, it
-  // doesn't rewrite what's already recorded.
+): Promise<{ ok: true; movedFrom?: string } | { ok: false; error: string; needsMove?: boolean }> {
   if (!formId.trim()) {
     await clearSlotBinding(staffingCycleId, slot, userId);
     return { ok: true };
   }
 
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
+  const form = await prisma.form.findFirst({
+    where: { id: formId, archivedAt: null },
     select: {
       id: true,
       versions: {
@@ -276,24 +230,13 @@ export async function setSlotBinding(
   if (!form) return { ok: false, error: "That form no longer exists." };
   const versionId = form.versions[0]?.id ?? null;
 
-  // ONE staffing binding per form VERSION, across every slot — not one per
-  // slot. pickStaffingBinding chooses among a form's slot bindings on the
-  // version being served, so a form on 26F Project Bids and 27W Intent to Work
-  // with the SAME version is ambiguous: a fill is addressed by the form's
-  // token and carries neither cycle nor slot. Binding the same version here
-  // MOVES the form. A binding holding an older version isn't collecting
-  // anymore (fills serve the latest version), so it stays put and keeps its
-  // cycle's submissions.
   const held = await prisma.staffingCycleFormBinding.findFirst({
     where: {
       formId,
       slot: { in: Object.keys(SLOTS) },
       NOT: { staffingCycleId, slot },
-      OR: [
-        { formVersionId: null },
-        ...(versionId ? [{ formVersionId: versionId }] : []),
-      ],
     },
+    orderBy: { updatedAt: "desc" },
     select: {
       id: true,
       slot: true,
@@ -314,9 +257,18 @@ export async function setSlotBinding(
   if (held && !opts?.allowMove) {
     return {
       ok: false,
-      error: `This form is already collecting for ${heldLabel}. Confirm the move, or pick a different form.`,
+      error: `This form is already used by ${heldLabel}. Move it here to use it for this instead, or pick a different form.`,
+      needsMove: true,
     };
   }
+  const claimed = await claimForm({
+    formId,
+    selfKey: `staffing:${staffingCycleId}:${slot}`,
+    allowMove: opts?.allowMove,
+    actorId: userId,
+    ignoreKind: "staffing",
+  });
+  if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
 
   // The mapping and app lock only travel within the same slot: a mapping's
   // roles are slot-shaped (a project-bids mapping can't validate as
@@ -451,78 +403,5 @@ export async function clearSlotBinding(
   });
 }
 
-// Forms an admin can pick for any slot: every form that has at least one
-// version (an empty form can't be filled). id + name, ordered by name.
-// `boundToCycleName` is set when another cycle holds this form for the slot —
-// picking it there is a move, so the picker warns before saving.
-export type SelectableForm = {
-  id: string;
-  name: string;
-  published: boolean;
-  boundToCycleName?: string;
-};
-
-export async function listSelectableForms(opts?: {
-  slot: Slot;
-  exceptCycleId: string;
-}): Promise<SelectableForm[]> {
-  const rows = await prisma.form.findMany({
-    where: { versions: { some: {} } },
-    orderBy: { name: "asc" },
-    select: {
-      id: true,
-      name: true,
-      published: true,
-      versions: {
-        orderBy: { versionNumber: "desc" },
-        take: 1,
-        select: { id: true },
-      },
-    },
-  });
-  const forms = rows.map(({ versions, ...f }) => ({
-    ...f,
-    latestVersionId: versions[0]?.id ?? null,
-  }));
-  if (!opts)
-    return forms.map(({ latestVersionId: _latestVersionId, ...f }) => f);
-
-  const held = await prisma.staffingCycleFormBinding.findMany({
-    where: {
-      slot: { in: Object.keys(SLOTS) },
-      NOT: { staffingCycleId: opts.exceptCycleId, slot: opts.slot },
-    },
-    select: {
-      formId: true,
-      formVersionId: true,
-      slot: true,
-      staffingCycle: { select: { name: true } },
-    },
-  });
-  const latestByForm = new Map(forms.map((f) => [f.id, f.latestVersionId]));
-  // Only a binding holding the form's CURRENT version blocks picking it here —
-  // binding would re-pin to the latest version, so only that one would move.
-  const heldBy = new Map(
-    held
-      .filter((b) => {
-        const latest = latestByForm.get(b.formId);
-        return (
-          b.formVersionId == null ||
-          latest == null ||
-          b.formVersionId === latest
-        );
-      })
-      .map((b) => [
-        b.formId,
-        `${b.staffingCycle.name}${
-          b.slot === opts.slot
-            ? ""
-            : ` (${isSlot(b.slot) ? SLOTS[b.slot] : b.slot})`
-        }`,
-      ]),
-  );
-  return forms.map(({ latestVersionId: _latestVersionId, ...f }) => {
-    const cycleName = heldBy.get(f.id);
-    return cycleName ? { ...f, boundToCycleName: cycleName } : f;
-  });
-}
+export { listBindableForms as listSelectableForms } from "~/forms/lib/form-binding.server";
+export type { BindableForm as SelectableForm } from "~/forms/lib/form-binding.server";

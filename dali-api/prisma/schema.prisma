@@ -4011,6 +4011,7 @@ model MentorshipTermForm {
   role     String
   formId   String
   form     Form   @relation(fields: [formId], references: [id], onDelete: Cascade)
+  submissions FormSubmission[]
 
   @@unique([termId, domainId, role])
   @@index([domainId])
@@ -5902,6 +5903,11 @@ model FormSubmission {
   educationSessionId  String?
   educationSession    EducationSession?  @relation(fields: [educationSessionId], references: [id], onDelete: SetNull)
 
+  // Mentorship context, set when this submission was filled through a term
+  // form binding. Null for every other submission.
+  mentorshipTermFormId String?
+  mentorshipTermForm   MentorshipTermForm? @relation(fields: [mentorshipTermFormId], references: [id], onDelete: SetNull)
+
   answers Json
 
   partnerApplication   PartnerApplication?
@@ -5919,6 +5925,7 @@ model FormSubmission {
   @@index([formVersionId])
   @@index([staffingCycleId, slot])
   @@index([educationOfferingId, slot])
+  @@index([mentorshipTermFormId])
 }
 
 // The answers a response held before one manager edit, so an edit can be

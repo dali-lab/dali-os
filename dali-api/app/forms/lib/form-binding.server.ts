@@ -1,0 +1,134 @@
+import { prisma } from "~/lib/db.server";
+import { formUsages, isExclusiveUsage, usageNames, type FormUsage } from "./form-usages.server";
+
+export type BindableForm = { id: string; name: string; published: boolean };
+
+export const FORM_GONE = "That form no longer exists.";
+
+export function bindableFormLabel(f: { name: string; published: boolean }): string {
+  return f.published ? f.name : `${f.name} (unpublished)`;
+}
+
+export async function listBindableForms(): Promise<BindableForm[]> {
+  return prisma.form.findMany({
+    where: { archivedAt: null, versions: { some: {} } },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true, published: true },
+  });
+}
+
+export async function assertBindableForm(formId: string): Promise<string | null> {
+  const form = await prisma.form.findFirst({
+    where: { id: formId, archivedAt: null },
+    select: { id: true },
+  });
+  return form ? null : FORM_GONE;
+}
+
+export type ClaimResult =
+  | { ok: true; movedFrom: string[] }
+  | { ok: false; error: string; status: number; needsMove?: boolean };
+
+export async function claimForm(args: {
+  formId: string;
+  selfKey: string;
+  allowMove?: boolean;
+  actorId: string;
+  request?: Request;
+  ignoreKind?: FormUsage["kind"];
+}): Promise<ClaimResult> {
+  const gone = await assertBindableForm(args.formId);
+  if (gone) return { ok: false, error: gone, status: 404 };
+
+  const others = (await formUsages(args.formId)).filter(
+    (u) => isExclusiveUsage(u) && u.key !== args.selfKey && u.kind !== args.ignoreKind,
+  );
+  if (others.length === 0) return { ok: true, movedFrom: [] };
+  if (!args.allowMove) {
+    return {
+      ok: false,
+      error: `This form is already used by ${usageNames(others)}. Move it here to use it for this instead, or pick a different form.`,
+      status: 409,
+      needsMove: true,
+    };
+  }
+  for (const usage of others) {
+    const refused = await releaseUsage(usage, args.formId, args.actorId, args.request);
+    if (refused) return { ok: false, error: refused, status: 409 };
+  }
+  return { ok: true, movedFrom: others.map((u) => u.label) };
+}
+
+async function hiringCycleIsDraft(cycleId: string): Promise<boolean> {
+  const latest = await prisma.applicationCycleStatusUpdate.findFirst({
+    where: { applicationCycleId: cycleId },
+    orderBy: { createdAt: "desc" },
+    select: { newStatus: true },
+  });
+  return (latest?.newStatus ?? "Draft") === "Draft";
+}
+
+export async function releaseUsage(
+  usage: FormUsage,
+  formId: string,
+  actorId: string,
+  request?: Request,
+): Promise<string | null> {
+  const [kind, a, b, c] = usage.key.split(":");
+  switch (usage.kind) {
+    case "staffing": {
+      const { clearSlotBinding } = await import("~/projects/lib/form-slots");
+      await clearSlotBinding(a, b as never, actorId);
+      return null;
+    }
+    case "partner-application":
+      await prisma.partnerApplicationFormBinding.deleteMany({});
+      return null;
+    case "partner-survey":
+      await prisma.partnerSurveyFormBinding.deleteMany({});
+      return null;
+    case "onboarding-profile": {
+      const { clearOnboardingFormBinding } = await import("~/members/lib/onboarding-form.server");
+      await clearOnboardingFormBinding(actorId, request);
+      return null;
+    }
+    case "mentorship": {
+      const { setTermForm } = await import("~/mentorship/lib/term-forms.server");
+      await setTermForm(a, b, c as "mentor" | "mentee", null, actorId, request);
+      return null;
+    }
+    case "education": {
+      if (kind === "education-application") {
+        return `${usage.label} can't be moved. Its application form belongs to the offering.`;
+      }
+      const { setFormBinding } = await import("~/education/lib/feedback.server");
+      const result = await setFormBinding({ offeringId: a, slot: b, formId: null, actorId, request });
+      return "error" in result ? result.error : null;
+    }
+    case "hiring": {
+      if (kind === "hiring-challenge") {
+        const link = await prisma.cycleDomainForm.findFirst({
+          where: { applicationCycleId: a, domainId: b, formId },
+          select: { id: true },
+        });
+        if (!link) return null;
+        const { removeDomainChallenge } = await import("~/hiring/lib/application-form.server");
+        const refused = await removeDomainChallenge(link.id, a, { actorId, request });
+        return refused ? `${usage.label} can't be removed right now.` : null;
+      }
+      if (kind === "hiring-application" && !(await hiringCycleIsDraft(a))) {
+        return `${usage.label} can only change while the cycle is a draft.`;
+      }
+      const { updateCycle } = await import("~/hiring/lib/cycle-update.server");
+      await updateCycle({
+        cycleId: a,
+        data: kind === "hiring-application" ? { applicationFormId: null } : { continuedInterestFormId: null },
+        actorId,
+        request,
+      });
+      return null;
+    }
+    default:
+      return null;
+  }
+}

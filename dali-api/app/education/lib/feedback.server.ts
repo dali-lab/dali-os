@@ -1,3 +1,4 @@
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
@@ -80,6 +81,36 @@ export async function educationFillContext(args: {
   }
 
   return null;
+}
+
+export async function existingEducationSubmission(args: {
+  formId: string;
+  userId: string;
+  context: EducationFillContext;
+}): Promise<{ id: string; createdAt: Date } | null> {
+  return prisma.formSubmission.findFirst({
+    where: {
+      formId: args.formId,
+      userId: args.userId,
+      slot: args.context.slot,
+      educationOfferingId: args.context.offeringId,
+      educationSessionId: args.context.sessionId,
+    },
+    orderBy: { createdAt: "asc" },
+    select: { id: true, createdAt: true },
+  });
+}
+
+export async function educationFillBlock(args: {
+  formId: string;
+  userId: string;
+  sessionId?: string | null;
+  offeringId?: string | null;
+}): Promise<{ at: Date } | null> {
+  const context = await educationFillContext(args);
+  if (!context) return null;
+  const existing = await existingEducationSubmission({ formId: args.formId, userId: args.userId, context });
+  return existing ? { at: existing.createdAt } : null;
 }
 
 /**
@@ -377,22 +408,20 @@ export async function setFormBinding(args: {
   slot: string;
   formId: string | null;
   actorId: string;
+  allowMove?: boolean;
   request?: Request;
-}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number }> {
+}, tx?: EventTx): Promise<{ ok: true } | { error: string; status: number; needsMove?: boolean }> {
   if (args.slot !== SESSION_FEEDBACK_SLOT && args.slot !== INSTRUCTOR_EXIT_SLOT)
     return { error: "Unknown feedback slot", status: 400 };
-  let form: { id: string; published: boolean; publicToken: string | null } | null = null;
   if (args.formId) {
-    form = await prisma.form.findUnique({
-      where: { id: args.formId },
-      select: { id: true, published: true, publicToken: true },
+    const claimed = await claimForm({
+      formId: args.formId,
+      selfKey: `education-feedback:${args.offeringId}:${args.slot}`,
+      allowMove: args.allowMove,
+      actorId: args.actorId,
+      request: args.request,
     });
-    if (!form) return { error: "Form not found", status: 404 };
-    if (!form.published || !form.publicToken)
-      return {
-        error: "Publish the form first — feedback links use its public token",
-        status: 400,
-      };
+    if (!claimed.ok) return { error: claimed.error, status: claimed.status, needsMove: claimed.needsMove };
   }
   await withEventsTx(tx, async (db) => {
     if (!args.formId) {

@@ -1,3 +1,4 @@
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { buildResponseGrid } from "~/forms/lib/answer-rows.server";
@@ -10,14 +11,23 @@ import {
   type TermForms,
 } from "./term-forms";
 
+export async function currentTermFormId(formId: string, now: Date = new Date()): Promise<string | null> {
+  const link = await prisma.mentorshipTermForm.findFirst({
+    where: { formId, term: { startDate: { lte: now } } },
+    orderBy: { term: { startDate: "desc" } },
+    select: { id: true },
+  });
+  return link?.id ?? null;
+}
+
 export async function loadTermForms(
-  term: { id: string; startDate: Date },
+  term: { id: string },
   userIds: string[],
 ): Promise<TermForms> {
   const result: TermForms = {};
   const links = await prisma.mentorshipTermForm.findMany({
     where: { termId: term.id },
-    select: { domainId: true, role: true, form: { select: { id: true, name: true } } },
+    select: { id: true, domainId: true, role: true, form: { select: { id: true, name: true } } },
   });
 
   await Promise.all(
@@ -26,13 +36,11 @@ export async function loadTermForms(
       const slot = (result[link.domainId] ??= emptyDomainTermForms())[link.role];
       slot.form = link.form;
       if (userIds.length === 0) return;
-      // A form reused across terms keeps its older answers out of this one.
       const submissions = latestPerUser(
         await prisma.formSubmission.findMany({
           where: {
-            formId: link.form.id,
+            mentorshipTermFormId: link.id,
             userId: { in: userIds },
-            createdAt: { gte: term.startDate },
           },
           orderBy: { createdAt: "desc" },
           select: {
@@ -71,10 +79,21 @@ export async function setTermForm(
   actorId: string,
   request?: Request,
   tx?: EventTx,
-) {
+  opts?: { allowMove?: boolean },
+): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
   const where = { termId_domainId_role: { termId, domainId, role } };
   const existing = await prisma.mentorshipTermForm.findUnique({ where, select: { formId: true } });
-  if ((existing?.formId ?? null) === formId) return;
+  if ((existing?.formId ?? null) === formId) return { ok: true };
+  if (formId) {
+    const claimed = await claimForm({
+      formId,
+      selfKey: `mentorship:${termId}:${domainId}:${role}`,
+      allowMove: opts?.allowMove,
+      actorId,
+      request,
+    });
+    if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
+  }
   await withEventsTx(tx, async (db) => {
     if (!formId) {
       await db.mentorshipTermForm.deleteMany({ where: { termId, domainId, role } });
@@ -89,4 +108,5 @@ export async function setTermForm(
       request,
     });
   });
+  return { ok: true };
 }

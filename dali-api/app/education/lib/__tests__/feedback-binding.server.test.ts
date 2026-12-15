@@ -7,7 +7,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+
 import { prisma } from "~/lib/db.server";
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { setFormBinding } from "../feedback.server";
@@ -23,7 +26,7 @@ beforeEach(() => {
   m.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(prisma));
   vi.mocked(emit).mockResolvedValue(undefined);
   m.educationFormBinding.deleteMany ??= vi.fn();
-  m.form.findUnique.mockResolvedValue({ id: "f1", published: true, publicToken: "tok" });
+  vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
 });
 
 describe("setFormBinding", () => {
@@ -43,18 +46,30 @@ describe("setFormBinding", () => {
   it("unbinds when no form is given and still emits", async () => {
     await setFormBinding({ ...args, formId: null });
     expect(m.educationFormBinding.deleteMany).toHaveBeenCalledWith({ where: { offeringId: "off-1", slot: "session-feedback" } });
-    expect(m.form.findUnique).not.toHaveBeenCalled();
+    expect(claimForm).not.toHaveBeenCalled();
     expect(emit).toHaveBeenCalledTimes(1);
   });
 
-  it("refuses unknown slots, missing forms and unpublished forms without emitting", async () => {
+  it("binds an unpublished form", async () => {
+    expect(await setFormBinding(args)).toEqual({ ok: true });
+    expect(claimForm).toHaveBeenCalledWith(
+      expect.objectContaining({ formId: "f1", selfKey: "education-feedback:off-1:session-feedback", allowMove: undefined }),
+    );
+  });
+
+  it("refuses unknown slots, missing forms and forms used elsewhere without emitting", async () => {
     expect(await setFormBinding({ ...args, slot: "nope" })).toMatchObject({ status: 400 });
-    m.form.findUnique.mockResolvedValue(null);
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "That form no longer exists.", status: 404 });
     expect(await setFormBinding(args)).toMatchObject({ status: 404 });
-    m.form.findUnique.mockResolvedValue({ id: "f1", published: false, publicToken: null });
-    expect(await setFormBinding(args)).toMatchObject({ status: 400 });
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+    expect(await setFormBinding(args)).toEqual({ error: "Used elsewhere", status: 409, needsMove: true });
     expect(emit).not.toHaveBeenCalled();
     expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("passes the move acknowledgement through", async () => {
+    await setFormBinding({ ...args, allowMove: true });
+    expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ allowMove: true }));
   });
 
   it("emits and audits nothing when the write throws, and uses a passed tx", async () => {

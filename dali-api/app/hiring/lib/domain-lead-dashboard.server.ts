@@ -1,5 +1,6 @@
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { activeDomainLeadWhere, getUserRoles } from "~/lib/roles";
 import { requireAuth } from "~/lib/auth";
@@ -88,7 +89,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   });
 
   const [allForms, domainData] = await Promise.all([
-    prisma.form.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    listBindableForms(),
     Promise.all(
     assignments.map(async (assignment) => {
       // Narrow the shared fetch to exactly what a per-domain query would

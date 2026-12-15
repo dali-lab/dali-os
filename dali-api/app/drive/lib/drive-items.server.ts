@@ -790,6 +790,8 @@ async function trashPageItem({
   if (page.archivedAt !== null) return { ok: true, alreadyInTrash: true, archivedDescendants: 0, archivedFiles: 0 };
 
   if (isForm) {
+    const blocker = await (await import("~/forms/lib/form-usages.server")).formTrashBlocker(pageId);
+    if (blocker) return fail(409, blocker);
     await (await formWrites()).setFormArchived(pageId, new Date(), userId, { request });
     return { ok: true, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 0 };
   }

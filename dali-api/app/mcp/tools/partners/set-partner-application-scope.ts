@@ -30,6 +30,11 @@ export const SET_PARTNER_APPLICATION_SCOPE_TOOL = {
       },
       applicationId: { type: "string", description: "Required for add_domain." },
       formId: { type: "string", description: "Required for set_form." },
+      allowMove: {
+        type: "boolean",
+        description:
+          "set_form: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused.",
+      },
       domainId: { type: "string", description: "Required for add_domain." },
       applicationDomainId: {
         type: "string",
@@ -72,7 +77,7 @@ export async function runSetPartnerApplicationScope(
   });
 
   if (action === "set_form") {
-    const result = await setApplicationFormBinding(input.formId as string, callerId);
+    const result = await setApplicationFormBinding(input.formId as string, callerId, { allowMove: input.allowMove === true });
     if (!result.ok) throw new McpInvalidError(result.error);
     return { ok: true };
   }

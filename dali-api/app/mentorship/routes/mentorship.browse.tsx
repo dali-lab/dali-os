@@ -95,7 +95,7 @@ type LoaderData = {
   // Core only: each domain's week 5 forms for the selected term, and the forms
   // that can be linked. Mentees' answers may be about their mentor.
   termForms: TermForms | null;
-  formOptions: { id: string; name: string }[];
+  formOptions: { id: string; name: string; published: boolean }[];
   isCore: boolean;
   viewerId: string;
   collabToken: string | null;
@@ -276,7 +276,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     grid,
     nudgeRecipients,
     termForms,
-    formOptions: formOptions.map((f) => ({ id: f.id, name: f.name })),
+    formOptions,
     isCore: viewerIsCore,
     viewerId: auth.user.sub,
     collabToken: await getCollabToken(request),
@@ -307,7 +307,12 @@ export async function action({ request }: Route.ActionArgs) {
   ) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
-  await setTermForm(termId, domainId, role, formId || null, auth.user.sub, request);
+  const result = await setTermForm(termId, domainId, role, formId || null, auth.user.sub, request, undefined, {
+    allowMove: form.get("allowMove") === "1",
+  });
+  if (!result.ok) {
+    return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+  }
   return { ok: true };
 }
 

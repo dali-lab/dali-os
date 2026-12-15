@@ -3,18 +3,13 @@ import { SLOTS, isSlot } from "~/projects/lib/form-slots";
 import { slotBoardPath } from "~/projects/lib/term-forms-copy";
 import { applicantPortalPath } from "~/lib/applicant-portal-path";
 
-// Central answer to "where is this form used?". Each surface keeps its own
-// binding (StaffingCycleFormBinding, PartnerApplicationFormBinding,
-// Notification.formId, OnboardingProfileFormBinding); this
-// registry unions them so the forms admin can show usage and refuse
-// destructive actions instead of silently breaking a live surface.
-
 export type FormUsageKind =
   | "staffing"
   | "partner-application"
   | "partner-survey"
   | "hiring"
   | "education"
+  | "mentorship"
   | "notification"
   | "banner"
   | "onboarding-profile";
@@ -22,48 +17,50 @@ export type FormUsageKind =
 export type FormUsage = {
   kind: FormUsageKind;
   label: string;
-  /** Where this usage is managed — the feature surface that owns the form.
-   *  Absent when there's no single meaningful target. */
+  /** Identifies the binding row, so a bind action can tell its own binding from another feature's. */
+  key: string;
   href?: string;
-  /** Staffing usages only: the term code of the cycle this form collects for,
-   *  which is what {{term}} in the form's question text resolves to. Lets the
-   *  builder show an author the real value instead of the token. */
+  /** The feature opens and closes the form, so the form's own publish, schedule and audience settings do not apply. */
+  controlsOpen: boolean;
+  /** The feature allows one response per member. */
+  oneResponse: boolean;
   termCode?: string;
-  /** Staffing usages only: the slot key (intent-to-work, project-bids, level-up). */
   slot?: string;
 };
 
-// A form is "managed" by a feature when that feature owns who fills it and
-// when — so the generic Form distribution settings (publish/public link,
-// schedule window, audience, listed, one-response, notify) don't apply and are
-// hidden in the builder. An announcement attachment ("notification") does NOT
-// count: those forms are still distributed by the form's own settings.
-const MANAGED_KINDS: ReadonlySet<FormUsageKind> = new Set([
-  "staffing",
-  "partner-application",
-  "partner-survey",
-  "hiring",
-  "education",
-  "onboarding-profile",
-]);
+export const MOVE_HINT = "Move it here to take it off that feature.";
 
-/** The feature managing this form, if any (first managed usage wins). */
-export function managingUsage(usages: FormUsage[]): FormUsage | null {
-  return usages.find((u) => MANAGED_KINDS.has(u.kind)) ?? null;
+export function isExclusiveUsage(u: FormUsage): boolean {
+  return u.kind !== "notification" && u.kind !== "banner";
 }
 
-/** The staffing slot binding, if this form drives one. Carries the term code,
- *  so an author can be told what {{term}} reads as and a reader can be told
- *  the slot's one-and-done rule. */
+export function managingUsage(usages: FormUsage[]): FormUsage | null {
+  return usages.find((u) => u.controlsOpen) ?? null;
+}
+
+export function schedulesApply(usages: FormUsage[]): boolean {
+  return !managingUsage(usages) || usages.some((u) => u.kind === "staffing");
+}
+
 export function staffingUsage(usages: FormUsage[]): FormUsage | null {
   return usages.find((u) => u.kind === "staffing") ?? null;
 }
+
+export function usageNames(usages: FormUsage[]): string {
+  return usages.map((u) => u.label).join(", ");
+}
+
+const EDUCATION_SLOT_LABELS: Record<string, string> = {
+  "session-feedback": "session feedback",
+  "instructor-exit": "instructor exit survey",
+};
 
 export async function formUsages(
   formId: string,
   { termForms = false }: { termForms?: boolean } = {},
 ): Promise<FormUsage[]> {
   const [
+    mentorshipLinks,
     onboardingBinding,
     staffingBindings,
     partnerBinding,
@@ -77,6 +74,16 @@ export async function formUsages(
     openTodoCount,
     banners,
   ] = await Promise.all([
+    prisma.mentorshipTermForm.findMany({
+      where: { formId },
+      select: {
+        termId: true,
+        domainId: true,
+        role: true,
+        term: { select: { code: true } },
+        domain: { select: { displayName: true } },
+      },
+    }),
     prisma.onboardingProfileFormBinding.findFirst({
       where: { formId },
       select: { id: true },
@@ -85,6 +92,7 @@ export async function formUsages(
       where: { formId },
       select: {
         slot: true,
+        staffingCycleId: true,
         staffingCycle: { select: { term: { select: { id: true, code: true } } } },
       },
     }),
@@ -109,7 +117,7 @@ export async function formUsages(
       where: { formId },
       select: {
         applicationCycle: { select: { id: true, name: true } },
-        domain: { select: { displayName: true } },
+        domain: { select: { id: true, displayName: true } },
       },
     }),
     // Education: offering application form + other education form bindings.
@@ -119,7 +127,7 @@ export async function formUsages(
     }),
     prisma.educationFormBinding.findMany({
       where: { formId },
-      select: { offering: { select: { id: true, title: true } } },
+      select: { slot: true, offering: { select: { id: true, title: true } } },
     }),
     prisma.notification.count({ where: { formId } }),
     prisma.notification.count({
@@ -136,10 +144,13 @@ export async function formUsages(
     const slotName = isSlot(b.slot) ? SLOTS[b.slot] : b.slot;
     usages.push({
       kind: "staffing",
+      key: `staffing:${b.staffingCycleId}:${b.slot}`,
       label: `${b.staffingCycle.term.code} ${slotName}`,
       href: isSlot(b.slot)
         ? `${slotBoardPath(b.slot, termForms)}?term=${encodeURIComponent(b.staffingCycle.term.id)}&settings=1`
         : "/core/staffing",
+      controlsOpen: true,
+      oneResponse: true,
       termCode: b.staffingCycle.term.code,
       slot: b.slot,
     });
@@ -147,57 +158,91 @@ export async function formUsages(
   if (partnerBinding) {
     usages.push({
       kind: "partner-application",
-      label: "Partner application (/partner/apply)",
+      key: "partner-application",
+      label: "Partner application",
       href: "/core/partners?settings=1",
+      controlsOpen: true,
+      oneResponse: false,
     });
   }
   if (partnerSurveyBinding) {
     usages.push({
       kind: "partner-survey",
-      label: "Post-project survey (/partner/survey)",
+      key: "partner-survey",
+      label: "Partner post-project survey",
       href: "/core/partners?settings=1",
+      controlsOpen: true,
+      oneResponse: false,
     });
   }
   for (const c of hiringCycles) {
     usages.push({
       kind: "hiring",
-      label: `${c.name} — application form`,
+      key: `hiring-application:${c.id}`,
+      label: `${c.name}, application form`,
       href: `/hiring/lead/cycle/${c.id}`,
+      controlsOpen: true,
+      oneResponse: true,
     });
   }
   for (const c of hiringContinuedInterestCycles) {
     usages.push({
       kind: "hiring",
-      label: `${c.name} — continued interest form`,
+      key: `hiring-continued-interest:${c.id}`,
+      label: `${c.name}, continued interest form`,
       href: `/hiring/lead/cycle/${c.id}`,
+      controlsOpen: true,
+      oneResponse: true,
     });
   }
   for (const ch of hiringChallenges) {
     usages.push({
       kind: "hiring",
-      label: `${ch.applicationCycle.name} — ${ch.domain.displayName} challenge`,
+      key: `hiring-challenge:${ch.applicationCycle.id}:${ch.domain.id}`,
+      label: `${ch.applicationCycle.name}, ${ch.domain.displayName} challenge`,
       href: `/hiring/lead/cycle/${ch.applicationCycle.id}`,
+      controlsOpen: true,
+      oneResponse: false,
     });
   }
   for (const o of educationOfferings) {
     usages.push({
       kind: "education",
-      label: `${o.title} — application form`,
+      key: `education-application:${o.id}`,
+      label: `${o.title}, application form`,
       href: `/education/manage/${o.id}`,
+      controlsOpen: true,
+      oneResponse: true,
     });
   }
   for (const b of educationBindings) {
     usages.push({
       kind: "education",
-      label: `${b.offering.title} (education)`,
+      key: `education-feedback:${b.offering.id}:${b.slot}`,
+      label: `${b.offering.title}, ${EDUCATION_SLOT_LABELS[b.slot] ?? b.slot}`,
       href: `/education/manage/${b.offering.id}`,
+      controlsOpen: false,
+      oneResponse: true,
+    });
+  }
+  for (const m of mentorshipLinks) {
+    usages.push({
+      kind: "mentorship",
+      key: `mentorship:${m.termId}:${m.domainId}:${m.role}`,
+      label: `${m.term.code} ${m.domain.displayName} ${m.role} form`,
+      href: "/mentorship/browse",
+      controlsOpen: false,
+      oneResponse: false,
     });
   }
   if (onboardingBinding) {
     usages.push({
       kind: "onboarding-profile",
-      label: "New-member onboarding profile",
+      key: "onboarding-profile",
+      label: "New member onboarding profile",
       href: "/hiring/onboarding",
+      controlsOpen: true,
+      oneResponse: false,
     });
   }
   if (attachedCount > 0) {
@@ -207,6 +252,9 @@ export async function formUsages(
         : "";
     usages.push({
       kind: "notification",
+      key: "notification",
+      controlsOpen: false,
+      oneResponse: false,
       label: `Attached to ${attachedCount} announcement${attachedCount === 1 ? "" : "s"}${todos}`,
       href: "/core/communications/announcements",
     });
@@ -214,6 +262,9 @@ export async function formUsages(
   for (const b of banners) {
     usages.push({
       kind: "banner",
+      key: `banner:${b.id}`,
+      controlsOpen: false,
+      oneResponse: false,
       label: `Banner: ${b.name}`,
       href: `/core/communications/banners/${b.id}`,
     });
@@ -301,4 +352,10 @@ export async function applicantFillRedirect(
     select: { id: true },
   });
   return partner ? "/partner/apply" : null;
+}
+
+export async function formTrashBlocker(formId: string): Promise<string | null> {
+  const usages = (await formUsages(formId)).filter(isExclusiveUsage);
+  if (usages.length === 0) return null;
+  return `This form is used by ${usageNames(usages)}. Remove it there before moving it to trash.`;
 }

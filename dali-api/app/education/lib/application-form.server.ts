@@ -144,7 +144,7 @@ export async function createOfferingApplicationForm(
   const folderPageId = await ensureOfferingFormsFolder(offering.id, actorId);
   const form = await createForm(
     {
-      name: `${offering.title} — Application`,
+      name: `${offering.title} application`,
       folderPageId,
       createdById: actorId,
       versions: {

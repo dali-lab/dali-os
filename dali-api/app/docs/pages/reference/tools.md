@@ -2784,11 +2784,12 @@ Create, update, publish or archive, duplicate or delete an education offering, o
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"set_status"`, `"delete"`, `"duplicate"`, `"set_form_binding"`. |
+| `allowMove` | boolean | No | set_form_binding: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused. |
 | `calendarEmail` | string | No | Optional calendar invite email. |
 | `capacity` | number | No | Max approved enrollments. |
 | `endsAt` | string | No | ISO datetime. |
 | `firstSessionDate` | string | No | duplicate: ISO datetime of the first session in the new run. All other sessions and registration dates are shifted by the same delta. Omit to copy dates as-is. |
-| `formId` | string | No | set_form_binding: ID of the published form to bind. Omit or null to unbind. |
+| `formId` | string | No | set_form_binding: ID of the form to bind. Omit or null to unbind. |
 | `offeringId` | string | No | Required for all actions except create. |
 | `registrationClosesAt` | string | No | ISO datetime. |
 | `registrationOpensAt` | string | No | ISO datetime. |
@@ -4492,6 +4493,7 @@ Set what a partner application covers (Core only): the application form binding 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | What to do. One of `"set_form"`, `"clear_form"`, `"add_domain"`, `"update_domain_scope"`, `"remove_domain"`. |
+| `allowMove` | boolean | No | set_form: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused. |
 | `applicationDomainId` | string | No | Required for update_domain_scope and remove_domain (PartnerApplicationDomain.id). |
 | `applicationId` | string | No | Required for add_domain. |
 | `domainId` | string | No | Required for add_domain. |
