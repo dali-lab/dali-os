@@ -11,10 +11,11 @@ import {
   archiveCategory,
   createCard,
   createCategory,
+  applyCardDefaultCategory,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
-  deleteDraft,
+  deleteExpense,
   importStatement,
   markPaid,
   matchCharge,
@@ -104,6 +105,7 @@ async function applyLastChoice(viewer: ExpenseViewer, id: string): Promise<void>
   if (!last?.paidWith) return;
   try {
     await updateExpense(viewer, id, { paidWith: last.paidWith, cardId: last.cardId });
+    if (last.cardId) await applyCardDefaultCategory(viewer, id);
   } catch (e) {
     if (!(e instanceof ExpenseError)) throw e;
   }
@@ -178,8 +180,8 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
       return ok({ expenseId: id, message: "Withdrawn. It's a draft again." });
     }
     case "delete": {
-      await deleteDraft(viewer, requireId(form));
-      return ok({ message: "Draft deleted." });
+      await deleteExpense(viewer, requireId(form));
+      return ok({ message: "Expense deleted." });
     }
     case "decide": {
       const id = requireId(form);

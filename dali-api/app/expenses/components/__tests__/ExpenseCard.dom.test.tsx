@@ -201,6 +201,16 @@ describe("ExpenseCard as the filer", () => {
     expect(actions.submit).toHaveBeenCalledWith("delete", { id: "e1" });
   });
 
+  it("lets the filer delete a returned expense with its own wording", async () => {
+    dialog.confirm.mockResolvedValue(true);
+    const actions = makeActions();
+    mount({ actions, expense: view({ status: "RETURNED" }) });
+    expect(button("Delete draft")).toBeFalsy();
+    await act(async () => button("Delete expense")!.click());
+    expect(dialog.confirm).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete this expense?", confirmLabel: "Delete expense" }));
+    expect(actions.submit).toHaveBeenCalledWith("delete", { id: "e1" });
+  });
+
   it("does not delete when the confirm is dismissed", async () => {
     dialog.confirm.mockResolvedValue(false);
     const actions = makeActions();

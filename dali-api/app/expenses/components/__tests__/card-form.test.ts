@@ -62,8 +62,13 @@ describe("permissionsFor", () => {
   it("lets the filer edit, submit, and delete a draft", () => {
     expect(permissionsFor(view(), viewer())).toMatchObject({ canEdit: true, canDelete: true, canDecide: false, canWithdraw: false });
   });
-  it("lets the filer edit a returned expense but not delete it", () => {
-    expect(permissionsFor(view({ status: "RETURNED" }), viewer())).toMatchObject({ canEdit: true, canDelete: false });
+  it("lets the filer edit and delete a returned expense", () => {
+    expect(permissionsFor(view({ status: "RETURNED" }), viewer())).toMatchObject({ canEdit: true, canDelete: true });
+  });
+  it("keeps delete away from submitted, approved and paid expenses", () => {
+    for (const status of ["SUBMITTED", "APPROVED", "PAID"] as const) {
+      expect(permissionsFor(view({ status }), viewer()).canDelete).toBe(false);
+    }
   });
   it("lets the filer withdraw but not approve a submitted expense", () => {
     expect(permissionsFor(view({ status: "SUBMITTED" }), viewer())).toMatchObject({ canWithdraw: true, canDecide: false, canEdit: false });

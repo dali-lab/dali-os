@@ -17,7 +17,7 @@ const m = vi.hoisted(() => {
     loadExpenseViewer: fn(),
     lib: {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
-      createNoReceipt: fn(), decideExpense: fn(), deleteDraft: fn(), getExpense: fn(), importStatement: fn(),
+      createNoReceipt: fn(), decideExpense: fn(), deleteExpense: fn(), applyCardDefaultCategory: fn(), getExpense: fn(), importStatement: fn(),
       countExpenses: fn(), listCards: fn(), listCategories: fn(), listCharges: fn(), listExpenses: fn(), markPaid: fn(), matchCharge: fn(),
       submitExpense: fn(), addReceipts: fn(), countAwaitingReview: fn(), unmatchCharge: fn(), undoStatementImport: fn(), latestImportBatch: fn(), updateCard: fn(), updateCategory: fn(), updateExpense: fn(), withdrawExpense: fn(),
     },
@@ -339,7 +339,7 @@ describe("action gating", () => {
   it("404s when the flag is off", async () => {
     m.isFeatureEnabled.mockResolvedValue(false);
     expect((await post({ intent: "delete", id: "e1" })).status).toBe(404);
-    expect(m.lib.deleteDraft).not.toHaveBeenCalled();
+    expect(m.lib.deleteExpense).not.toHaveBeenCalled();
   });
   it("401s when signed out", async () => {
     m.requireAuth.mockResolvedValue({ ok: false });
@@ -396,12 +396,20 @@ describe("create", () => {
     m.prisma.expense.findFirst.mockResolvedValue({ paidWith: "STAFF_CARD", cardId: "k7" });
     await post({ intent: "create", keys: '["k1"]' });
     expect(m.lib.updateExpense).toHaveBeenCalledWith(expect.anything(), "e9", { paidWith: "STAFF_CARD", cardId: "k7" });
+    expect(m.lib.applyCardDefaultCategory).toHaveBeenCalledWith(expect.anything(), "e9");
+  });
+  it("doesn't look for a default category when the last way they paid had no card", async () => {
+    m.lib.createFromReceipts.mockResolvedValue({ id: "e9", paidWith: null });
+    m.prisma.expense.findFirst.mockResolvedValue({ paidWith: "OWN_CARD", cardId: null });
+    await post({ intent: "create", keys: '["k1"]' });
+    expect(m.lib.applyCardDefaultCategory).not.toHaveBeenCalled();
   });
   it("keeps the new expense when the last card can't be used any more", async () => {
     m.lib.createFromReceipts.mockResolvedValue({ id: "e9", paidWith: null });
     m.prisma.expense.findFirst.mockResolvedValue({ paidWith: "STAFF_CARD", cardId: "k7" });
     m.lib.updateExpense.mockRejectedValue(new ExpenseError("invalid", "You can't file on that card."));
     expect((await post({ intent: "create", keys: '["k1"]' })).status).toBe(200);
+    expect(m.lib.applyCardDefaultCategory).not.toHaveBeenCalled();
   });
   it("doesn't override a payment the receipt settled", async () => {
     m.lib.createFromReceipts.mockResolvedValue({ id: "e9", paidWith: "STAFF_CARD" });
@@ -496,7 +504,7 @@ describe("edit, submit and decide", () => {
     await post({ intent: "delete", id: "e1" });
     await post({ intent: "mark-paid", id: "e1" });
     expect(m.lib.withdrawExpense).toHaveBeenCalledWith(expect.anything(), "e1");
-    expect(m.lib.deleteDraft).toHaveBeenCalledWith(expect.anything(), "e1");
+    expect(m.lib.deleteExpense).toHaveBeenCalledWith(expect.anything(), "e1");
     expect(m.lib.markPaid).toHaveBeenCalledWith(expect.anything(), "e1");
   });
   it("approves after the approver's category edit", async () => {

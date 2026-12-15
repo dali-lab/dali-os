@@ -1,3 +1,4 @@
+import { AnswerValue } from "~/forms/components/AnswerValue";
 import { groupBidFields } from "../lib/bid-fields";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
@@ -167,7 +168,9 @@ export function BidPanelBody({
                       {g.fields.map((f, k) => (
                         <div key={k} className="grid grid-cols-[6rem_1fr] gap-3 text-sm">
                           <dt className="text-muted-foreground">{f.label}</dt>
-                          <dd className="whitespace-pre-wrap font-medium text-foreground">{f.value}</dd>
+                          <dd className="whitespace-pre-wrap font-medium text-foreground">
+                            <AnswerValue value={f.value} files={f.files} kind={f.kind} />
+                          </dd>
                         </div>
                       ))}
                     </dl>

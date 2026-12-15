@@ -6,6 +6,7 @@ import { jobFailures } from "~/lib/job-failures.server";
 import { cardHolderIds } from "./card-holders.server";
 import { canImportStatement, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
+import { approverUserIds, expenseLink } from "./expenses.server";
 import { formatCents, parseMoneyToCents } from "./money";
 
 const DAY_MS = 86_400_000;
@@ -108,5 +109,131 @@ export async function runUnpaidExpenseReminders({ now, settings }: JobContext): 
     }
   }
   const note = expenses.length === UNPAID_CAP ? `checked only the oldest ${UNPAID_CAP} expenses` : undefined;
+  return { items, ...failures.result(), note };
+}
+
+const FLAG_OFF = { items: 0, note: "expenses flag is off" };
+const REMINDER_CAP = 200;
+const titleFor = (e: { merchant: string | null; total: { toString(): string } | null }) => {
+  const cents = e.total === null ? null : parseMoneyToCents(e.total.toString());
+  return [e.merchant ?? "Expense", cents === null ? null : formatCents(cents)].filter(Boolean).join(" ");
+};
+const atLeast1 = (v: number | undefined, fallback: number) => Math.max(1, Math.floor(v ?? fallback));
+
+export async function runReviewReminders({ now, settings }: JobContext): Promise<JobResult> {
+  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
+  const afterDays = atLeast1(settings.afterDays, 3);
+  const everyDays = atLeast1(settings.everyDays, 7);
+  const expenses = await prisma.expense.findMany({
+    where: { status: "SUBMITTED", submittedAt: { lte: new Date(now.getTime() - afterDays * DAY_MS) } },
+    select: {
+      id: true,
+      submitterId: true,
+      paidWith: true,
+      merchant: true,
+      total: true,
+      submittedAt: true,
+      card: { select: { ownerId: true, archivedAt: true } },
+    },
+    orderBy: { submittedAt: "asc" },
+    take: REMINDER_CAP,
+  });
+
+  const failures = jobFailures("expense-review-reminders");
+  let items = 0;
+  for (const e of expenses) {
+    const waited = Math.floor((now.getTime() - (e.submittedAt as Date).getTime()) / DAY_MS);
+    const bucket = Math.floor((waited - afterDays) / everyDays);
+    try {
+      const approvers = await approverUserIds(e);
+      if (approvers.length === 0) continue;
+      const res = await notify({
+        eventType: "expense.review_reminder",
+        message: {
+          title: `Waiting for review: ${titleFor(e)}`,
+          body: `This expense has been waiting ${waited} days for a decision.`,
+          link: expenseLink(e.id),
+          dedupKey: `expense-review:${e.id}:${bucket}`,
+        },
+        recipients: approvers.map((userId) => ({ userId })),
+      });
+      if (res.inApp + res.emailed + res.slackDmed > 0) items += 1;
+    } catch (err) {
+      failures.record(`expense ${e.id}`, err);
+    }
+  }
+  const note = expenses.length === REMINDER_CAP ? `checked only the oldest ${REMINDER_CAP} expenses` : undefined;
+  return { items, ...failures.result(), note };
+}
+
+export async function runFilerNudges({ now, settings }: JobContext): Promise<JobResult> {
+  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
+  const idleDays = atLeast1(settings.idleDays, 7);
+  const expenses = await prisma.expense.findMany({
+    where: { status: { in: ["DRAFT", "RETURNED"] }, updatedAt: { lte: new Date(now.getTime() - idleDays * DAY_MS) } },
+    select: { id: true, submitterId: true, status: true, merchant: true, total: true, updatedAt: true },
+    orderBy: { updatedAt: "asc" },
+    take: REMINDER_CAP,
+  });
+
+  const failures = jobFailures("expense-filer-nudges");
+  let items = 0;
+  for (const e of expenses) {
+    const bucket = Math.floor((now.getTime() - e.updatedAt.getTime()) / (idleDays * DAY_MS));
+    const returned = e.status === "RETURNED";
+    try {
+      const res = await notify({
+        eventType: "expense.idle_nudge",
+        message: {
+          title: `${returned ? "Still returned" : "Not submitted yet"}: ${titleFor(e)}`,
+          body: returned
+            ? "Fix what the approver asked for and submit it again, or delete it."
+            : "Finish it and submit it for review, or delete it if you don't need it.",
+          link: expenseLink(e.id),
+          dedupKey: `expense-idle:${e.id}:${e.updatedAt.getTime()}:${bucket}`,
+        },
+        recipients: [{ userId: e.submitterId }],
+      });
+      if (res.inApp + res.emailed + res.slackDmed > 0) items += 1;
+    } catch (err) {
+      failures.record(`expense ${e.id}`, err);
+    }
+  }
+  const note = expenses.length === REMINDER_CAP ? `checked only the ${REMINDER_CAP} longest idle expenses` : undefined;
+  return { items, ...failures.result(), note };
+}
+
+export async function runStatementReminders({ now, settings }: JobContext): Promise<JobResult> {
+  if (!(await isFeatureEnabledForEveryone("expenses"))) return FLAG_OFF;
+  const day = Math.min(28, atLeast1(settings.dayOfMonth, 5));
+  if (now.getUTCDate() < day) return { items: 0 };
+  const month = now.toISOString().slice(0, 7);
+  const cards = await prisma.expenseCard.findMany({
+    where: { archivedAt: null },
+    select: { id: true, nickname: true, last4: true, ownerId: true },
+    orderBy: { createdAt: "asc" },
+    take: REMINDER_CAP,
+  });
+
+  const failures = jobFailures("expense-statement-reminders");
+  let items = 0;
+  for (const c of cards) {
+    try {
+      const res = await notify({
+        eventType: "expense.statement_reminder",
+        message: {
+          title: `Upload this month's statement for ${c.nickname} \u00b7\u00b7${c.last4}`,
+          body: "Importing the statement lets charges match their expenses.",
+          link: `/core/expenses?tab=cards&card=${c.id}`,
+          dedupKey: `expense-statement:${c.id}:${month}`,
+        },
+        recipients: [{ userId: c.ownerId }],
+      });
+      if (res.inApp + res.emailed + res.slackDmed > 0) items += 1;
+    } catch (err) {
+      failures.record(`card ${c.id}`, err);
+    }
+  }
+  const note = cards.length === REMINDER_CAP ? `checked only the first ${REMINDER_CAP} cards` : undefined;
   return { items, ...failures.result(), note };
 }

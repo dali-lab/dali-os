@@ -102,7 +102,7 @@ function PanelFrameInner({
   const [bar, setBar] = useState({ top: 0, height: DEFAULT_BAR_HEIGHT });
   const asideRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{ startX: number; startW: number } | null>(null);
+  const dragRef = useRef<{ startX: number; startW: number; next: number; frame: number } | null>(null);
   const navRef = useRef(nav);
   navRef.current = nav;
   const lastStep = useRef(Number.NEGATIVE_INFINITY);
@@ -153,28 +153,53 @@ function PanelFrameInner({
 
   useEffect(() => {
     const root = document.documentElement;
-    root.style.setProperty(SIDE_PANEL_WIDTH_VAR, `${width}px`);
     root.dataset.sidePanelOpen = record ? "lg" : "md";
     return () => {
       root.style.removeProperty(SIDE_PANEL_WIDTH_VAR);
       delete root.dataset.sidePanelOpen;
     };
-  }, [width, record]);
+  }, [record]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty(SIDE_PANEL_WIDTH_VAR, `${width}px`);
+  }, [width]);
+
+  const writeWidth = (next: number) => {
+    const px = `${next}px`;
+    asideRef.current?.style.setProperty(SIDE_PANEL_WIDTH_VAR, px);
+    document.documentElement.style.setProperty(SIDE_PANEL_WIDTH_VAR, px);
+  };
+
+  useEffect(
+    () => () => {
+      if (dragRef.current?.frame) cancelAnimationFrame(dragRef.current.frame);
+    },
+    [],
+  );
 
   const onPointerDown = (e: React.PointerEvent) => {
-    dragRef.current = { startX: e.clientX, startW: width };
+    dragRef.current = { startX: e.clientX, startW: width, next: width, frame: 0 };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
     if (!drag) return;
-    setWidth(clampPanelWidth(drag.startW + drag.startX - e.clientX, window.innerWidth));
+    drag.next = clampPanelWidth(drag.startW + drag.startX - e.clientX, window.innerWidth);
+    if (drag.frame) return;
+    drag.frame = requestAnimationFrame(() => {
+      drag.frame = 0;
+      writeWidth(drag.next);
+    });
   };
   const onPointerUp = () => {
-    if (!dragRef.current) return;
+    const drag = dragRef.current;
+    if (!drag) return;
     dragRef.current = null;
+    if (drag.frame) cancelAnimationFrame(drag.frame);
+    writeWidth(drag.next);
+    setWidth(drag.next);
     try {
-      window.localStorage.setItem(shareKey, String(width / window.innerWidth));
+      window.localStorage.setItem(shareKey, String(drag.next / window.innerWidth));
     } catch {
       // the width just won't be remembered
     }
@@ -205,6 +230,7 @@ function PanelFrameInner({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
         className={cn("absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize", record ? "lg:block" : "md:block")}
       />
       <div

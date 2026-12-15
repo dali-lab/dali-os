@@ -116,7 +116,7 @@ import { runMeetingRecordPrompts } from "~/jobs/meeting-record-prompts.server";
 import { runMeetingNotesNudge } from "~/jobs/meeting-notes-nudge.server";
 import { runOpportunitiesFreshness } from "~/jobs/opportunities-freshness.server";
 import { runAlumniOutreachNudge } from "~/jobs/alumni-outreach-nudge.server";
-import { runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
+import { runFilerNudges, runReviewReminders, runStatementReminders, runUnpaidExpenseReminders } from "~/expenses/lib/reminders.server";
 import { EVENTS_DISPATCH_SETTINGS, registerFanOut, runEventsDispatch } from "~/lib/events/dispatch.server";
 import { webhookFanOut } from "~/lib/webhooks/fan-out.server";
 import { WEBHOOK_DELIVER_SETTINGS, runWebhookDeliver } from "~/jobs/webhook-deliver.server";
@@ -641,6 +641,33 @@ export const JOBS: JobDefinition[] = [
       },
     ],
     handler: runUnpaidExpenseReminders,
+  },
+  {
+    name: "expense-review-reminders",
+    description:
+      "Reminds approvers about submitted expenses that have waited for a decision, once per interval per expense. Does nothing while the Expenses flag is off.",
+    intervalMinutes: 1440,
+    settings: [
+      { key: "afterDays", label: "Remind after submitted for", unit: "days", min: 1, max: 60, default: 3 },
+      { key: "everyDays", label: "Then remind every", unit: "days", min: 1, max: 60, default: 7 },
+    ],
+    handler: runReviewReminders,
+  },
+  {
+    name: "expense-filer-nudges",
+    description:
+      "Nudges people about draft and returned expenses they have not touched for a while, once per idle window. Does nothing while the Expenses flag is off.",
+    intervalMinutes: 1440,
+    settings: [{ key: "idleDays", label: "Nudge after untouched for", unit: "days", min: 1, max: 90, default: 7 }],
+    handler: runFilerNudges,
+  },
+  {
+    name: "expense-statement-reminders",
+    description:
+      "Reminds each card owner once a month to upload the card statement, on or after the chosen day. Does nothing while the Expenses flag is off.",
+    intervalMinutes: 1440,
+    settings: [{ key: "dayOfMonth", label: "Remind on day of month", unit: "day", min: 1, max: 28, default: 5 }],
+    handler: runStatementReminders,
   },
   {
     name: "partner-request-expiry",

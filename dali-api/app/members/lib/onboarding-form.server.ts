@@ -1,3 +1,4 @@
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
@@ -42,14 +43,21 @@ export async function isOnboardingProfileForm(formId: string): Promise<boolean> 
   return Boolean(row);
 }
 
-export async function setOnboardingFormBinding(
+async function bindOnboardingForm(
   formId: string,
   userId: string,
   request?: Request,
   tx?: EventTx,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
-  if (!form) return { ok: false, error: "That form no longer exists." };
+  opts?: { allowMove?: boolean },
+): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
+  const claimed = await claimForm({
+    formId,
+    selfKey: "onboarding-profile",
+    allowMove: opts?.allowMove,
+    actorId: userId,
+    request,
+  });
+  if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
   await withEventsTx(tx, async (db) => {
     await db.onboardingProfileFormBinding.deleteMany({});
     await db.onboardingProfileFormBinding.create({ data: { formId, updatedById: userId } });
@@ -62,6 +70,12 @@ export async function setOnboardingFormBinding(
     });
   });
   return { ok: true };
+}
+
+export async function setOnboardingFormBinding(
+  ...args: Parameters<typeof bindOnboardingForm>
+): ReturnType<typeof bindOnboardingForm> {
+  return withFormLock(args[0], () => bindOnboardingForm(...args));
 }
 
 export async function clearOnboardingFormBinding(actorId: string, request?: Request, tx?: EventTx): Promise<void> {

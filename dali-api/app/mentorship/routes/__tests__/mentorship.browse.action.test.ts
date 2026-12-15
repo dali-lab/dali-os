@@ -31,13 +31,25 @@ beforeEach(() => {
 
 describe("mentorship browse action", () => {
   it("links a form for Core", async () => {
+    vi.mocked(setTermForm).mockResolvedValue({ ok: true });
     expect(await post(LINK)).toEqual({ ok: true });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1", expect.any(String), expect.any(Request));
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", "f1", expect.any(String), expect.any(Request), undefined, { allowMove: false });
+  });
+
+  it("answers a form used elsewhere with a 409, and moves it when acknowledged", async () => {
+    vi.mocked(setTermForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", needsMove: true });
+    const res = (await post(LINK)) as Response;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+    vi.mocked(setTermForm).mockResolvedValueOnce({ ok: true });
+    await post({ ...LINK, allowMove: "1" });
+    expect(setTermForm).toHaveBeenLastCalledWith("term1", "dev", "mentee", "f1", expect.any(String), expect.any(Request), undefined, { allowMove: true });
   });
 
   it("unlinks when the form is cleared", async () => {
+    vi.mocked(setTermForm).mockResolvedValue({ ok: true });
     await post({ ...LINK, formId: "" });
-    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null, expect.any(String), expect.any(Request));
+    expect(setTermForm).toHaveBeenCalledWith("term1", "dev", "mentee", null, expect.any(String), expect.any(Request), undefined, { allowMove: false });
   });
 
   it("refuses anyone who isn't Core", async () => {

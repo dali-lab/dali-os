@@ -9,6 +9,7 @@ const m = vi.hoisted(() => {
       $transaction: fn(),
       adminMembership: { findMany: fn(), findFirst: fn() },
       expenseCard: { findUnique: fn(), findMany: fn() },
+      project: { findUnique: fn() },
       expenseCategory: { findMany: fn(), findFirst: fn() },
       term: { findFirst: fn() },
       cardStatementCharge: { findUnique: fn(), findFirst: fn(), findMany: fn() },
@@ -20,6 +21,7 @@ const m = vi.hoisted(() => {
     getDownloadUrl: vi.fn(),
     deleteObjects: vi.fn(),
     extractReceipts: vi.fn(),
+    runAutoMatch: vi.fn(),
   };
 });
 
@@ -43,18 +45,24 @@ vi.mock("../extract.server", async (orig) => ({
   extractReceipts: (...a: unknown[]) => m.extractReceipts(...a),
 }));
 
+vi.mock("../statements.server", async (orig) => ({
+  ...(await orig<typeof import("../statements.server")>()),
+  runAutoMatch: (...a: unknown[]) => m.runAutoMatch(...a),
+}));
+
 import { emit } from "~/lib/events/emit.server";
 import type { ExpenseViewer } from "../access";
 import { emptyExtraction } from "../extract.server";
 import {
   ExpenseError,
   addReceipts,
+  applyCardDefaultCategory,
   countAwaitingReview,
   countExpenses,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
-  deleteDraft,
+  deleteExpense,
   getExpense,
   listExpenses,
   markPaid,
@@ -138,6 +146,7 @@ beforeEach(() => {
   m.getDownloadUrl.mockResolvedValue("https://signed");
   m.notify.mockResolvedValue({});
   m.deleteObjects.mockResolvedValue(undefined);
+  m.runAutoMatch.mockResolvedValue(undefined);
 });
 
 describe("access to one expense", () => {
@@ -297,6 +306,17 @@ describe("updateExpense", () => {
       data: expect.objectContaining({ merchant: "Staples", total: "12.34", termId: "t1" }),
     });
   });
+  it("rejects a project that doesn't exist and accepts one that does", async () => {
+    setRecord();
+    m.prisma.project.findUnique.mockResolvedValue(null);
+    expect(await code(updateExpense(filer, "e1", { projectId: "nope" }))).toBe("invalid");
+    expect(m.prisma.expense.updateMany).not.toHaveBeenCalled();
+    m.prisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    await updateExpense(filer, "e1", { projectId: "p1" });
+    expect(m.prisma.expense.updateMany.mock.calls[0][0].data).toEqual({ projectId: "p1" });
+    await updateExpense(filer, "e1", { projectId: null });
+    expect(m.prisma.expense.updateMany.mock.calls[1][0].data).toEqual({ projectId: null });
+  });
   it("rejects edits by someone else, and edits once approved", async () => {
     setRecord();
     expect(await code(updateExpense(staff, "e1", { purpose: "x" }))).toBe("forbidden");
@@ -406,7 +426,7 @@ describe("submitExpense", () => {
   });
 });
 
-describe("withdrawExpense and deleteDraft", () => {
+describe("withdrawExpense and deleteExpense", () => {
   it("withdraws back to a clean draft", async () => {
     setRecord({ status: "SUBMITTED" });
     await withdrawExpense(filer, "e1");
@@ -425,15 +445,25 @@ describe("withdrawExpense and deleteDraft", () => {
   });
   it("deletes a draft and its receipts from storage", async () => {
     setRecord({ receipts: [{ s3Key: "k1" }, { s3Key: "k2" }] });
-    await deleteDraft(filer, "e1");
+    await deleteExpense(filer, "e1");
     expect(m.prisma.expense.deleteMany).toHaveBeenCalledWith({ where: { id: "e1", status: "DRAFT" } });
     expect(m.deleteObjects).toHaveBeenCalledWith(["k1", "k2"]);
   });
-  it("won't delete a submitted expense or someone else's draft", async () => {
-    setRecord({ status: "SUBMITTED" });
-    expect(await code(deleteDraft(filer, "e1"))).toBe("invalid_status");
+  it("deletes a returned expense, guarded on its status", async () => {
+    setRecord({ status: "RETURNED", receipts: [{ s3Key: "k1" }] });
+    await deleteExpense(filer, "e1");
+    expect(m.prisma.expense.deleteMany).toHaveBeenCalledWith({ where: { id: "e1", status: "RETURNED" } });
+    expect(m.deleteObjects).toHaveBeenCalledWith(["k1"]);
+  });
+  it("won't delete a submitted, approved or paid expense, or someone else's draft", async () => {
+    for (const status of ["SUBMITTED", "APPROVED", "PAID"]) {
+      setRecord({ status });
+      expect(await code(deleteExpense(filer, "e1"))).toBe("invalid_status");
+    }
+    setRecord({ status: "RETURNED" });
+    expect(await code(deleteExpense(staff, "e1"))).toBe("forbidden");
     setRecord();
-    expect(await code(deleteDraft(staff, "e1"))).toBe("forbidden");
+    expect(await code(deleteExpense(staff, "e1"))).toBe("forbidden");
     expect(m.deleteObjects).not.toHaveBeenCalled();
   });
 });
@@ -447,14 +477,38 @@ describe("decideExpense", () => {
       data: expect.objectContaining({ status: "APPROVED", approverId: "owner", chartString: "20.330.161028.128512.3200" }),
     });
   });
-  it("tells the filer a personal-card expense was approved, and stays quiet on a staff-card review", async () => {
+  it("tells the filer a personal-card expense was approved and a staff-card expense was reviewed", async () => {
     setRecord({ status: "SUBMITTED" });
     await decideExpense(owner, "e1", { decision: "approve" });
-    expect(m.notify).not.toHaveBeenCalled();
+    expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.reviewed", recipients: [{ userId: "filer" }] });
+    expect(m.notify.mock.calls[0][0].message.title).toMatch(/^Expense reviewed: /);
     setRecord({ status: "SUBMITTED", paidWith: "OWN_CARD", cardId: null, card: null });
     await decideExpense(staff, "e1", { decision: "approve" });
-    expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.approved", recipients: [{ userId: "filer" }] });
-    expect(m.notify.mock.calls[0][0].message.title).toMatch(/^Expense approved: /);
+    expect(m.notify.mock.calls[1][0]).toMatchObject({ eventType: "expense.approved", recipients: [{ userId: "filer" }] });
+    expect(m.notify.mock.calls[1][0].message.title).toMatch(/^Expense approved: /);
+  });
+  it("matches the card's charges after approving a staff-card expense", async () => {
+    setRecord({ status: "SUBMITTED" });
+    await decideExpense(owner, "e1", { decision: "approve" });
+    expect(m.runAutoMatch).toHaveBeenCalledWith("c1");
+  });
+  it("skips matching when the approval already linked its charge", async () => {
+    setRecord({ status: "SUBMITTED", noReceipt: true, extraction: { chargeId: "ch1" } });
+    m.prisma.cardStatementCharge.findFirst.mockResolvedValue({ id: "ch1" });
+    await decideExpense(owner, "e1", { decision: "approve" });
+    expect(m.runAutoMatch).not.toHaveBeenCalled();
+  });
+  it("does not match for a personal-card approval or a return", async () => {
+    setRecord({ status: "SUBMITTED", paidWith: "OWN_CARD", cardId: null, card: null });
+    await decideExpense(staff, "e1", { decision: "approve" });
+    setRecord({ status: "SUBMITTED" });
+    await decideExpense(owner, "e1", { decision: "return", note: "Need the slip" });
+    expect(m.runAutoMatch).not.toHaveBeenCalled();
+  });
+  it("keeps the approval when matching fails", async () => {
+    setRecord({ status: "SUBMITTED" });
+    m.runAutoMatch.mockRejectedValue(new Error("boom"));
+    expect(await code(decideExpense(owner, "e1", { decision: "approve" }))).toBe("ok");
   });
   it("still tells the filer when a staff-card expense is returned", async () => {
     setRecord({ status: "SUBMITTED" });
@@ -783,7 +837,7 @@ describe("events", () => {
     await withdrawExpense(filer, "e1");
     expect(last()).toEqual({ type: "expense.withdrawn", entityId: "e1", actor: sentTo("filer"), data: {} });
     setRecord({ receipts: [{ s3Key: "k1" }] });
-    await deleteDraft(filer, "e1");
+    await deleteExpense(filer, "e1");
     expect(last()).toEqual({
       type: "expense.deleted",
       entityId: "e1",
@@ -796,7 +850,7 @@ describe("events", () => {
   it("emits nothing and keeps the receipt files when the draft changed under the delete", async () => {
     setRecord({ receipts: [{ s3Key: "k1" }] });
     m.prisma.expense.deleteMany.mockResolvedValue({ count: 0 });
-    expect(await code(deleteDraft(filer, "e1"))).toBe("conflict");
+    expect(await code(deleteExpense(filer, "e1"))).toBe("conflict");
     expect(emit).not.toHaveBeenCalled();
     expect(m.deleteObjects).not.toHaveBeenCalled();
   });
@@ -884,7 +938,7 @@ describe("events", () => {
   it("emits nothing when the action is refused", async () => {
     setRecord({ status: "SUBMITTED" });
     await code(decideExpense(filer, "e1", { decision: "approve" }));
-    await code(deleteDraft(filer, "e1"));
+    await code(deleteExpense(filer, "e1"));
     await code(markPaid(filer, "e1"));
     expect(emit).not.toHaveBeenCalled();
   });
@@ -948,5 +1002,34 @@ describe("countAwaitingReview", () => {
   it("is zero without a query for someone who approves nothing", async () => {
     expect(await countAwaitingReview(core)).toBe(0);
     expect(m.prisma.expense.count).not.toHaveBeenCalled();
+  });
+});
+
+describe("applyCardDefaultCategory", () => {
+  const withDefault = { ...card, defaultCategoryId: "cat9" };
+
+  it("sets the card's default category and says why", async () => {
+    setRecord({ categoryId: null, category: null, card: withDefault, extraction: { suggestion: null } });
+    m.prisma.expenseCategory.findFirst.mockResolvedValue({ id: "cat9" });
+    await applyCardDefaultCategory(filer, "e1");
+    expect(m.prisma.expenseCategory.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "cat9", archivedAt: null } }));
+    expect(m.prisma.expense.updateMany).toHaveBeenCalledWith({
+      where: { id: "e1", status: "DRAFT", categoryId: null },
+      data: expect.objectContaining({
+        categoryId: "cat9",
+        extraction: expect.objectContaining({ suggestion: { categoryId: "cat9", reason: "Default for Programs Visa" } }),
+      }),
+    });
+  });
+
+  it("leaves an expense that already has a category, a card without a default, or an archived default", async () => {
+    setRecord({ card: withDefault });
+    await applyCardDefaultCategory(filer, "e1");
+    setRecord({ categoryId: null, category: null });
+    await applyCardDefaultCategory(filer, "e1");
+    setRecord({ categoryId: null, category: null, card: withDefault });
+    m.prisma.expenseCategory.findFirst.mockResolvedValue(null);
+    await applyCardDefaultCategory(filer, "e1");
+    expect(m.prisma.expense.updateMany).not.toHaveBeenCalled();
   });
 });

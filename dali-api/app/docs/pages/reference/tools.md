@@ -2785,11 +2785,12 @@ Create, update, publish or archive, duplicate or delete an education offering, o
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"set_status"`, `"delete"`, `"duplicate"`, `"set_form_binding"`. |
+| `allowMove` | boolean | No | set_form_binding: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused. |
 | `calendarEmail` | string | No | Optional calendar invite email. |
 | `capacity` | number | No | Max approved enrollments. |
 | `endsAt` | string | No | ISO datetime. |
 | `firstSessionDate` | string | No | duplicate: ISO datetime of the first session in the new run. All other sessions and registration dates are shifted by the same delta. Omit to copy dates as-is. |
-| `formId` | string | No | set_form_binding: ID of the published form to bind. Omit or null to unbind. |
+| `formId` | string | No | set_form_binding: ID of the form to bind. Omit or null to unbind. |
 | `offeringId` | string | No | Required for all actions except create. |
 | `registrationClosesAt` | string | No | ISO datetime. |
 | `registrationOpensAt` | string | No | ISO datetime. |
@@ -2888,7 +2889,7 @@ Manage project epics. Pass `action` to select the operation:
 
 ### `manage_expense`
 
-Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as "12.50"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (a draft only), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.
+Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as "12.50"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (the filer, a draft or returned expense), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -4493,6 +4494,7 @@ Set what a partner application covers (Core only): the application form binding 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `action` | enum | Yes | What to do. One of `"set_form"`, `"clear_form"`, `"add_domain"`, `"update_domain_scope"`, `"remove_domain"`. |
+| `allowMove` | boolean | No | set_form: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused. |
 | `applicationDomainId` | string | No | Required for update_domain_scope and remove_domain (PartnerApplicationDomain.id). |
 | `applicationId` | string | No | Required for add_domain. |
 | `domainId` | string | No | Required for add_domain. |

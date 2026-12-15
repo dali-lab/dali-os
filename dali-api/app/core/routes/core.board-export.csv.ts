@@ -29,8 +29,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   const rows = filterBoardRows(view.rows, columns.map((c) => c.key), params);
 
   const csv = rowsToCsv([
-    ["Member", "Email", ...columns.map((c) => c.label)],
-    ...rows.map((r) => [r.name, r.email ?? "", ...columns.map((c) => r.cells[c.key] ?? "")]),
+    ["Member", "Email", "Submitted at", ...columns.map((c) => c.label)],
+    ...rows.map((r) => [r.name, r.email ?? "", r.submittedAt, ...columns.map((c) => r.cells[c.key] ?? "")]),
   ]);
   const term = cycles?.isAll ? "all-terms" : (cycles?.cycleName ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-");
   return csvResponse(csv, `${slot}-${term || "board"}-${new Date().toISOString().slice(0, 10)}.csv`, {

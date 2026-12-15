@@ -1,3 +1,4 @@
+import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 import { prisma } from "~/lib/db.server";
 import { createFormSubmission } from "~/forms/lib/form-submission.server";
 import type { Prisma, EduApplicationStatus } from "~/generated/prisma/client";
@@ -85,7 +86,7 @@ export async function submitApplication(args: {
   // keyed to questions that may no longer exist.
   if (args.versionUpdatedAt && args.versionUpdatedAt !== form.versionUpdatedAt) {
     return {
-      error: "This form was just updated — reload to continue.",
+      error: STALE_FORM_ERROR,
       status: 409,
     };
   }

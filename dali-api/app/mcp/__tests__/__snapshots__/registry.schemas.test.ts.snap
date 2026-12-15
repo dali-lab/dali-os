@@ -1548,7 +1548,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "formId": {
         "type": "string",
-        "description": "set_form_binding: ID of the published form to bind. Omit or null to unbind."
+        "description": "set_form_binding: ID of the form to bind. Omit or null to unbind."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_form_binding: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused."
       }
     },
     "required": [
@@ -2619,6 +2623,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "formId": {
         "type": "string",
         "description": "Required for set_form."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_form: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused."
       },
       "domainId": {
         "type": "string",
@@ -10542,7 +10550,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_expense",
-  "description": "Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as \\"12.50\\"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (a draft only), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.",
+  "description": "Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as \\"12.50\\"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (the filer, a draft or returned expense), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.",
   "inputSchema": {
     "type": "object",
     "properties": {

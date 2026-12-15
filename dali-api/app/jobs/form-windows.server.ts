@@ -8,6 +8,7 @@ import { prisma } from "~/lib/db.server";
 import { SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { emitTermFormClosed, emitTermFormPublished } from "~/projects/lib/term-form-events.server";
 import { closeFormsFromWindow, openFormFromWindow } from "~/forms/lib/form-publish.server";
+import { formUsages, schedulesApply } from "~/forms/lib/form-usages.server";
 import { isRosterSlot, loadExpectedRoster } from "~/projects/lib/term-forms.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 
@@ -24,10 +25,12 @@ export async function runFormWindows({
 
   // Opens before closes, so a window that opens and closes inside the same
   // gap ends closed.
-  const toOpen = await prisma.form.findMany({
-    where: { published: false, opensAt: { gt: since, lte: now } },
-    select: { id: true, name: true, publicToken: true, _count: { select: { versions: true } } },
-  });
+  const toOpen = await keepScheduled(
+    await prisma.form.findMany({
+      where: { published: false, opensAt: { gt: since, lte: now } },
+      select: { id: true, name: true, publicToken: true, _count: { select: { versions: true } } },
+    }),
+  );
   let opened = 0;
   const noVersions: string[] = [];
   for (const f of toOpen) {
@@ -59,10 +62,12 @@ export async function runFormWindows({
     opened++;
   }
 
-  const closing = await prisma.form.findMany({
-    where: { published: true, closesAt: { gt: since, lte: now } },
-    select: { id: true },
-  });
+  const closing = await keepScheduled(
+    await prisma.form.findMany({
+      where: { published: true, closesAt: { gt: since, lte: now } },
+      select: { id: true },
+    }),
+  );
   const closingIds = closing.map((f) => f.id);
   const snapshots = await planClosedBindings(closingIds);
   const closedCount = await withEvents(async (tx) => {
@@ -86,6 +91,11 @@ export async function runFormWindows({
       `opened=${opened} closed=${closedCount}` +
       (noVersions.length > 0 ? `; not opened, no saved version: ${noVersions.join(", ")}` : ""),
   };
+}
+
+async function keepScheduled<T extends { id: string }>(forms: T[]): Promise<T[]> {
+  const keep = await Promise.all(forms.map(async (f) => schedulesApply(await formUsages(f.id))));
+  return forms.filter((_, i) => keep[i]);
 }
 
 async function latestVersionId(formId: string): Promise<string | undefined> {

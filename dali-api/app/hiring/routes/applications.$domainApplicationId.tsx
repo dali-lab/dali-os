@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { setApplicationHiringNote } from "~/hiring/lib/application-status.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
@@ -559,6 +560,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application,
     applicationId: da.application.id,
     questionLabels,
+    referenceLabels: await applicationReferenceLabels(application),
     criterionLabels,
     reviews,
     interviews,
@@ -639,6 +641,7 @@ export default function ApplicationReadOnlyDetail() {
           <ApplicationViewer
             application={data.application}
             questionLabels={data.questionLabels}
+            referenceLabels={data.referenceLabels}
             initialAnnotations={selected?.annotations ?? []}
             readOnly
           />

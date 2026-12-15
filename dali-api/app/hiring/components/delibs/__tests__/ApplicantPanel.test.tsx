@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ReviewsSection, InterviewPrepNoteSection } from "../ApplicantPanel";
+import { AnswerSection, ReviewsSection, InterviewPrepNoteSection } from "../ApplicantPanel";
 
 function render(
   reviews: any[],
@@ -157,5 +157,34 @@ describe("InterviewPrepNoteSection", () => {
     expect(renderNote({ editable: false, note: "" })).toBe("");
     expect(renderNote({ editable: false, note: "   " })).toBe("");
     expect(renderNote({ editable: false, note: null })).toBe("");
+  });
+});
+
+describe("AnswerSection", () => {
+  it("shows the shared dash for a blank answer and links files by name", () => {
+    const html = renderToStaticMarkup(
+      createElement(AnswerSection, {
+        title: "General Application",
+        rows: [
+          { key: "a", label: "Why DALI?", value: "" },
+          {
+            key: "f",
+            label: "Resume",
+            value: "cv.pdf",
+            files: [{ name: "cv.pdf", key: "uploads/a/cv.pdf", href: "https://s3.example.com/signed/cv" }],
+          },
+          { key: "s", label: "Skills", value: "React: 4", kind: "skills" },
+        ],
+      }),
+    );
+    expect(html).toContain("Why DALI?");
+    expect(html).toContain("—");
+    expect(html).not.toContain("No answer provided");
+    expect(html).toContain('href="https://s3.example.com/signed/cv"');
+    expect(html).toContain(">4<");
+  });
+
+  it("renders nothing without answer rows", () => {
+    expect(renderToStaticMarkup(createElement(AnswerSection, { title: "T", rows: [] }))).toBe("");
   });
 });

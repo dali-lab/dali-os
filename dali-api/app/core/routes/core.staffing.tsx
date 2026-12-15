@@ -245,7 +245,13 @@ export async function loader({ request }: Route.LoaderArgs) {
       row.userId,
       row.detailFields
         .filter((f) => f.source === "question" && f.value.trim() !== "")
-        .map((f) => ({ label: f.label, value: f.value })),
+        .map((f) => ({
+          label: f.label,
+          value: f.value,
+          ...(f.group ? { group: f.group } : {}),
+          ...(f.files ? { files: f.files } : {}),
+          ...(f.kind ? { kind: f.kind } : {}),
+        })),
     );
   }
 

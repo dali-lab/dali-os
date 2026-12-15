@@ -27,7 +27,7 @@ const svc = vi.hoisted(() => ({
   submitExpense: vi.fn(),
   withdrawExpense: vi.fn(),
   markPaid: vi.fn(),
-  deleteDraft: vi.fn(),
+  deleteExpense: vi.fn(),
 }));
 vi.mock("~/expenses/lib/expenses.server", () => ({ ...svc, MAX_RECEIPTS_PER_EXPENSE: 12 }));
 
@@ -333,11 +333,11 @@ describe("DELETE /expenses/:id", () => {
   it("deletes a draft", async () => {
     const res = await call(detailAction, req("DELETE"), { id: "e1" });
     expect(await res.json()).toEqual({ ok: true });
-    expect(svc.deleteDraft).toHaveBeenCalledWith(viewer, "e1");
+    expect(svc.deleteExpense).toHaveBeenCalledWith(viewer, "e1");
   });
 
   it("surfaces a refusal", async () => {
-    svc.deleteDraft.mockRejectedValue(new ExpenseError("forbidden", "Only drafts can be deleted."));
+    svc.deleteExpense.mockRejectedValue(new ExpenseError("forbidden", "Only the person who filed it can delete it."));
     expect((await call(detailAction, req("DELETE"), { id: "e1" })).status).toBe(403);
   });
 });

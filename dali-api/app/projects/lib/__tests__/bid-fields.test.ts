@@ -21,4 +21,25 @@ describe("groupBidFields", () => {
       { title: "Choice 1", fields: [{ label: "Project", value: "A" }] },
     ]);
   });
+
+  it("groups by the form's ranked choice blocks when present, even when labels carry no choice prefix", () => {
+    expect(
+      groupBidFields([
+        { label: "Why DALI?", value: "Learning" },
+        { label: "Project", value: "DALI OS", group: "Choice 1" },
+        { label: "Why this one", value: "Fun", group: "Choice 1" },
+        { label: "Project", value: "Tuck", group: "Choice 2" },
+      ]),
+    ).toEqual([
+      { title: null, fields: [{ label: "Why DALI?", value: "Learning" }] },
+      {
+        title: "Choice 1",
+        fields: [
+          { label: "Project", value: "DALI OS", group: "Choice 1" },
+          { label: "Why this one", value: "Fun", group: "Choice 1" },
+        ],
+      },
+      { title: "Choice 2", fields: [{ label: "Project", value: "Tuck", group: "Choice 2" }] },
+    ]);
+  });
 });

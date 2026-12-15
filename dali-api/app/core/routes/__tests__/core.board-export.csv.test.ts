@@ -37,8 +37,8 @@ beforeEach(() => {
   vi.mocked(buildSubmissionView).mockResolvedValue({
     tableColumns: [{ key: "builtin:termsInLab", label: "Terms in lab" }],
     rows: [
-      { userId: "u1", name: "Ada Lovelace", email: "ada@example.edu", domainIds: ["eng"], cells: { "builtin:termsInLab": "2 terms: 26W, 26F" } },
-      { userId: "u2", name: "Grace Hopper", email: null, domainIds: ["des"], cells: {} },
+      { userId: "u1", submittedAt: "2026-11-01T12:00:00.000Z", name: "Ada Lovelace", email: "ada@example.edu", domainIds: ["eng"], cells: { "builtin:termsInLab": "2 terms: 26W, 26F" } },
+      { userId: "u2", submittedAt: "2026-11-02T12:00:00.000Z", name: "Grace Hopper", email: null, domainIds: ["des"], cells: {} },
     ],
   } as never);
 });
@@ -61,13 +61,13 @@ describe("board export.csv", () => {
     expect(buildSubmissionView).toHaveBeenCalledWith({ cycleIds: ["c1"], slot: "project-bids", formId: "f1" });
     expect(res.headers.get("Content-Disposition")).toMatch(/project-bids-26f-\d{4}-\d{2}-\d{2}\.csv/);
     expect(await res.text()).toBe(
-      'Member,Email,Terms in lab\r\nAda Lovelace,ada@example.edu,"2 terms: 26W, 26F"\r\nGrace Hopper,,\r\n',
+      'Member,Email,Submitted at,Terms in lab\r\nAda Lovelace,ada@example.edu,2026-11-01T12:00:00.000Z,"2 terms: 26W, 26F"\r\nGrace Hopper,,2026-11-02T12:00:00.000Z,\r\n',
     );
   });
 
   it("applies the board's search and filters", async () => {
     const res = await call("slot=project-bids&domain=des");
-    expect(await res.text()).toBe("Member,Email,Terms in lab\r\nGrace Hopper,,\r\n");
+    expect(await res.text()).toBe("Member,Email,Submitted at,Terms in lab\r\nGrace Hopper,,2026-11-02T12:00:00.000Z,\r\n");
   });
 
   it("reads no binding for all terms", async () => {

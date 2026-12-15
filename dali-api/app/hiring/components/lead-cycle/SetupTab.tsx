@@ -194,7 +194,8 @@ export function SetupTab({
                 swappable
                 createIntent="create-continued-interest-form"
                 setIntent="set-continued-interest-form"
-                ariaLabel="Continued interest form"
+                title="Continued interest form"
+                description="Returning waitlisters fill this in with their waitlisted application."
               />
             </div>
           </SetupCard>

@@ -9,6 +9,7 @@
 import type { Route } from "./+types/onboarding";
 import { redirect, useLoaderData } from "react-router";
 import { requireAuth } from "~/lib/auth";
+import { useOsShellRoot } from "~/lib/os-shell";
 import { redirectToLogin } from "~/lib/login-next";
 import { prisma } from "~/lib/db.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
@@ -54,23 +55,25 @@ export async function loader({ request }: Route.LoaderArgs) {
   };
 }
 
-export default function OnboardingPage({ loaderData }: Route.ComponentProps) {
+export default function OnboardingPage() {
+  useOsShellRoot(true);
   const { form, userId } = useLoaderData<typeof loader>();
   return (
-    <MemberFormShell>
-      {form ? (
-        <MemberFormFillView data={form} saveProgress progressUserId={userId} />
-      ) : (
-        <div className="py-10 text-center">
-          <h1 className="font-heading text-xl font-bold text-foreground">
-            Welcome to DALI!
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Your onboarding form isn't available yet. Please check back shortly,
-            or ask a lead if this persists.
-          </p>
-        </div>
-      )}
-    </MemberFormShell>
+    <div className="os-shell min-h-screen bg-os-bg text-foreground">
+      <MemberFormShell>
+        {form ? (
+          <MemberFormFillView data={form} saveProgress progressUserId={userId} />
+        ) : (
+          <div className="py-10 text-center">
+            <h1 className="font-heading text-xl font-bold text-foreground">
+              Your onboarding form isn't ready
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              The form hasn't been published yet. A lead can fix this if it stays this way.
+            </p>
+          </div>
+        )}
+      </MemberFormShell>
+    </div>
   );
 }

@@ -96,9 +96,9 @@ export function ExpenseCard({
 
   const remove = async () => {
     const yes = await dialog.confirm({
-      title: "Delete this draft?",
+      title: expense.status === "DRAFT" ? "Delete this draft?" : "Delete this expense?",
       description: "Its receipts are deleted too.",
-      confirmLabel: "Delete draft",
+      confirmLabel: expense.status === "DRAFT" ? "Delete draft" : "Delete expense",
       tone: "destructive",
     });
     if (yes) actions.submit("delete", { id: expense.id });
@@ -315,7 +315,7 @@ export function ExpenseCard({
           <div className="flex flex-wrap items-center justify-end gap-2">
             {perms.canDelete && (
               <Button variant="ghost" onClick={remove} disabled={busy} className="mr-auto">
-                Delete draft
+                {expense.status === "DRAFT" ? "Delete draft" : "Delete expense"}
               </Button>
             )}
             {perms.canEdit && (

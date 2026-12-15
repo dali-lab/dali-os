@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { ExternalLink, MoreHorizontal, Send } from "lucide-react";
 import { Menu } from "~/components/ui/floating";
@@ -7,7 +7,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { GATE_OPTIONS } from "./SlotGateControl";
 
-type SelectableForm = { id: string; name: string; published: boolean; boundToCycleName?: string };
+type SelectableForm = { id: string; name: string; published: boolean };
 
 type Binding = {
   formId: string;
@@ -17,16 +17,17 @@ type Binding = {
 } | null;
 
 function useBoardAction() {
-  const fetcher = useFetcher<{ ok?: boolean; error?: string; movedFrom?: string | null }>();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string; needsMove?: boolean; movedFrom?: string | null }>();
   const toast = useToast();
   const data = fetcher.state === "idle" ? fetcher.data : undefined;
   useEffect(() => {
-    if (data?.error) toast.error(data.error);
+    if (data?.error && !data.needsMove) toast.error(data.error);
     else if (data?.movedFrom) toast(`Moved off ${data.movedFrom}.`);
   }, [data, toast]);
   return {
     submit: (fields: Record<string, string>) => fetcher.submit(fields, { method: "post" }),
     pending: fetcher.formData,
+    refusal: data?.needsMove ? data : undefined,
   };
 }
 
@@ -51,21 +52,34 @@ export function BoardSettings({
   const pendingGate = action.pending?.get("gateAudience");
   const gate = pendingGate != null ? String(pendingGate) : (binding?.gateAudience ?? "");
 
-  async function pickForm(form: SelectableForm) {
-    if (form.boundToCycleName) {
-      const ok = await confirm({
-        title: `Move this form off ${form.boundToCycleName}?`,
-        description: `"${form.name}" is collecting for ${form.boundToCycleName}. Moving it here stops that, and brings its columns and app lock along. Submissions already recorded for ${form.boundToCycleName} stay with it.`,
-        confirmLabel: "Move it here",
-        tone: "destructive",
-      });
-      if (!ok) return;
-    }
-    action.submit({
-      intent: "set-slot-form",
-      formId: form.id,
-      ...(form.boundToCycleName ? { allowMove: "1" } : {}),
+  const [tried, setTried] = useState<string | null>(null);
+  const refusal = action.refusal;
+  useEffect(() => {
+    if (!refusal || !tried) return;
+    void confirm({
+      title: "Move this form here?",
+      description: refusal.error ?? "",
+      confirmLabel: "Move it here",
+      tone: "destructive",
+    }).then((ok) => {
+      if (ok) action.submit({ intent: "set-slot-form", formId: tried, allowMove: "1" });
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refusal]);
+
+  async function removeForm() {
+    const ok = await confirm({
+      title: "Remove the form?",
+      description: "Members won't see a form for this term until another is chosen. Submitted responses are kept.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) action.submit({ intent: "set-slot-form", formId: "" });
+  }
+
+  function pickForm(form: SelectableForm) {
+    setTried(form.id);
+    action.submit({ intent: "set-slot-form", formId: form.id });
   }
 
   const gateLabel = GATE_OPTIONS.find((o) => o.value === gate)?.label;
@@ -96,15 +110,16 @@ export function BoardSettings({
           ariaLabel={`${slotLabel} settings`}
           trigger={<IconButton label={`${slotLabel} settings`} icon={MoreHorizontal} />}
         >
-          <Menu.Sub label={binding ? "Change form" : "Connect a form"}>
+          <Menu.Sub label={binding ? "Change form" : "Choose a form"}>
             {forms.map((f) => (
-              <Menu.Item key={f.id} checked={f.id === binding?.formId} onSelect={() => void pickForm(f)}>
-                {f.name + (f.published ? "" : " (closed)") + (f.boundToCycleName ? ` · on ${f.boundToCycleName}` : "")}
+              <Menu.Item key={f.id} checked={f.id === binding?.formId} onSelect={() => pickForm(f)}>
+                {f.name + (f.published ? "" : " (unpublished)")}
               </Menu.Item>
             ))}
           </Menu.Sub>
           {binding && (
             <>
+              <Menu.Item onSelect={() => void removeForm()}>Remove form</Menu.Item>
               <Menu.Item
                 checked={published}
                 onSelect={() => action.submit({ intent: "set-slot-published", published: published ? "0" : "1" })}
@@ -132,7 +147,7 @@ export function BoardSettings({
                 </Menu.LinkItem>
               )}
               <Menu.LinkItem to={`/forms/edit/${binding.formId}`} icon={<ExternalLink className="h-3.5 w-3.5" />}>
-                Open the form
+                Open form
               </Menu.LinkItem>
             </>
           )}

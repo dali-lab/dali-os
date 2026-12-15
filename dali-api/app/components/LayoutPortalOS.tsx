@@ -19,6 +19,7 @@ import { ImpersonationBanner } from '~/components/ImpersonationBanner'
 import { cn } from '~/lib/cn'
 import { PageBarTrail, useHandleTrail } from '~/components/Breadcrumbs'
 import { readStorage, writeStorage } from '~/lib/safe-storage'
+import { Z } from '~/components/ui/z'
 
 /* ------------------------------------------------------------------ */
 /* The dali.os shell for non-members. Same rail, same material and the  */
@@ -91,7 +92,7 @@ export function LayoutPortalOS({
     setUserMenuOpen(false)
   }, [path])
 
-  // The rail sits in a `fixed z-20` stacking context, so an overlay would cover
+  // The rail sits in a fixed `Z.shell` stacking context, so an overlay would cover
   // the account menu and swallow its clicks — document listeners instead,
   // matching the member shell.
   useEffect(() => {
@@ -228,7 +229,7 @@ export function LayoutPortalOS({
           <div
             role="menu"
             style={userMenuStyle}
-            className={cn('fixed z-40 motion-safe:animate-area-menu', osMenuClass)}
+            className={cn(`fixed ${Z.chromeTop} motion-safe:animate-area-menu`, osMenuClass)}
           >
             <button
               type="button"
@@ -331,7 +332,7 @@ export function LayoutPortalOS({
   return (
     <div
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-14 text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
         // A *definite* height, not just a floor, so a `fitViewport` page's own
         // scrollports do the scrolling instead of the window. Desktop only —
         // below `md` the shell goes mobile and those pages fall back to page
@@ -341,7 +342,7 @@ export function LayoutPortalOS({
     >
       <aside
         className={cn(
-          'os-nav-edge-r fixed inset-y-0 left-0 z-20 hidden flex-col bg-os-nav transition-[width] duration-200 md:flex',
+          `os-nav-edge-r fixed inset-y-0 left-0 ${Z.shell} hidden flex-col bg-os-nav transition-[width] duration-200 md:flex`,
           sidebarWidth,
         )}
       >
@@ -349,7 +350,7 @@ export function LayoutPortalOS({
       </aside>
 
       {/* Mobile top bar */}
-      <div className="os-nav-edge-b fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between bg-os-nav px-4 md:hidden">
+      <div className={`os-nav-edge-b fixed inset-x-0 top-0 ${Z.shell} flex h-os-topbar items-center justify-between bg-os-nav px-4 md:hidden`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -405,13 +406,13 @@ export function LayoutPortalOS({
       {mobileNavOpen && (
         <>
           <div
-            className="fixed inset-0 z-30 bg-os-overlay md:hidden"
+            className={`fixed inset-0 ${Z.chrome} bg-os-overlay md:hidden`}
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
           <aside
             id="os-portal-mobile-nav"
-            className="os-nav-edge-r fixed inset-y-0 left-0 z-40 flex w-[276px] flex-col bg-os-nav shadow-xl md:hidden"
+            className={`os-nav-edge-r fixed inset-y-0 left-0 ${Z.chromeTop} flex w-[276px] flex-col bg-os-nav shadow-xl md:hidden`}
           >
             {renderSidebar(false)}
           </aside>

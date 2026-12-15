@@ -62,9 +62,10 @@ afterEach(() => {
 });
 
 describe("VersionSummary", () => {
-  it("says No responses yet. for an empty version", async () => {
+  it("shows the no responses empty state for an empty version", async () => {
     await mount(data([], { summary: { total: 0, questions: [] } }));
-    expect(container.textContent).toContain("No responses yet.");
+    expect(container.textContent).toContain("No responses yet");
+    expect(container.querySelector("[data-empty-state-art=\"answer-card\"]")).not.toBeNull();
   });
 
   it("shows the question number, label and answered line", async () => {
