@@ -46,13 +46,11 @@ beforeEach(() => {
 });
 
 describe("partner.apply loader", () => {
-  it("loads the form for the signed-in partner and passes prefill and confirmation through", async () => {
+  it("loads the form for the signed-in partner and passes prefill through", async () => {
     const data = await applyLoader({ request: new Request("http://x/partner/apply"), params: {}, context: {} } as any);
     expect(loadApplicationForm).toHaveBeenCalledWith("user-1");
     expect(data.applicationForm).toMatchObject({
-      name: "Application",
       prefill: { org: "Analytical Co" },
-      confirmationMessage: FORM.confirmationMessage,
       versionUpdatedAt: FORM.versionUpdatedAt,
     });
   });

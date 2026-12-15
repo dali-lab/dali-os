@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router";
 
 const nav = vi.hoisted(() => ({
   submit: vi.fn(),
-  actionData: undefined as { error?: string; ok?: boolean } | undefined,
+  actionData: undefined as { error?: string } | undefined,
 }));
 
 vi.mock("react-router", async (importOriginal) => ({
@@ -25,7 +25,6 @@ import { OfferingApplyForm } from "~/education/components/OfferingApplyForm";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const message = [{ type: "paragraph", content: [{ type: "text", text: "See you in class", styles: {} }] }];
 let container: HTMLDivElement;
 let root: Root;
 
@@ -41,9 +40,6 @@ function render(props: Partial<Parameters<typeof OfferingApplyForm>[0]> = {}) {
           defaultAnswers: { why: "Curious" },
           submitLabel: "Submit application",
           versionUpdatedAt: "2026-01-01T00:00:00.000Z",
-          formName: "Intro",
-          confirmationMessage: message,
-          backHref: "/education/o1",
           ...props,
         }),
       ),
@@ -89,14 +85,5 @@ describe("OfferingApplyForm", () => {
     nav.actionData = { error: "Registration isn't open for this offering." };
     render();
     expect(container.querySelector('[role="alert"]')!.textContent).toBe("Registration isn't open for this offering.");
-  });
-
-  it("shows the confirmation message and a link back once the application is in", () => {
-    nav.actionData = { ok: true };
-    render();
-    expect(container.textContent).toContain("Submitted");
-    expect(container.textContent).toContain(JSON.stringify(message));
-    expect(container.querySelector("form")).toBeNull();
-    expect(container.querySelector("a")!.getAttribute("href")).toBe("/education/o1");
   });
 });

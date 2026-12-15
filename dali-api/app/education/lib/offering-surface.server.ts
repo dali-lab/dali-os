@@ -57,8 +57,6 @@ export async function loadApply({ request, params }: OfferingArgs, surface: Offe
     myStatus: myApplication?.status ?? null,
     questions: form?.questions ?? [],
     versionUpdatedAt: form?.versionUpdatedAt,
-    formName: offering.title,
-    confirmationMessage: form?.confirmationMessage ?? null,
     description: ensureBlocks(form?.description ?? null),
     defaultAnswers:
       myApplication?.status === "Submitted"
@@ -91,7 +89,7 @@ export async function submitApplyAction({ request, params }: OfferingArgs, surfa
   });
   if ("error" in result)
     return Response.json({ error: result.error }, { status: result.status });
-  return Response.json({ ok: true });
+  return redirect(`${surface.base}/${params.offeringId}`);
 }
 
 export async function loadAssignment({ request, params }: AssignmentArgs, surface: OfferingSurface) {

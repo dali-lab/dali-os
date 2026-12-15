@@ -1,8 +1,6 @@
-import { Link, useSubmit, useActionData, useNavigation } from "react-router";
+import { useSubmit, useActionData, useNavigation } from "react-router";
 import { FormFillBody } from "~/forms/components/FormFillBody";
-import { FormDoneMessage } from "~/forms/components/FormDone";
 import { DocEditor, countWords } from "~/components/doc";
-import { buttonClasses } from "~/components/ui/Button";
 import type { Question } from "~/types";
 
 export function OfferingApplyForm({
@@ -11,33 +9,16 @@ export function OfferingApplyForm({
   defaultAnswers,
   submitLabel,
   versionUpdatedAt,
-  formName,
-  confirmationMessage,
-  backHref,
 }: {
   questions: Question[];
   description: unknown;
   defaultAnswers?: Record<string, string>;
   submitLabel: string;
   versionUpdatedAt?: string;
-  formName: string;
-  confirmationMessage?: unknown;
-  backHref: string;
 }) {
-  const actionData = useActionData<{ error?: string; ok?: boolean }>();
+  const actionData = useActionData<{ error?: string }>();
   const navigation = useNavigation();
   const submit = useSubmit();
-
-  if (actionData?.ok) {
-    return (
-      <div>
-        <FormDoneMessage name={formName} confirmationMessage={confirmationMessage} />
-        <Link to={backHref} className={buttonClasses("primary", "sm", "mt-6")}>
-          Back to offering
-        </Link>
-      </div>
-    );
-  }
 
   return (
     <FormFillBody

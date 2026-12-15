@@ -58,8 +58,9 @@ beforeEach(() => {
 
 describe("partner.apply action", () => {
   it("notifies Core of the new inquiry with a board deep link", async () => {
-    const res = await callAction({ pitch: "We'd love to build a kiosk" });
-    expect(res).toEqual({ submitted: { applicationId: "app-1" } });
+    const res = (await callAction({ pitch: "We'd love to build a kiosk" })) as Response;
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toBe("/partner/applications/app-1");
     expect(notifyPartners).toHaveBeenCalledWith(
       expect.objectContaining({
         eventType: "partner.inquiry_received",

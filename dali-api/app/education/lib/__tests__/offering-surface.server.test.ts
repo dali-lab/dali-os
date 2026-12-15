@@ -105,12 +105,13 @@ describe("submitApplyAction", () => {
     return args("http://x/y", {}, { method: "POST", body });
   };
 
-  it.each([[MEMBER_SURFACE], [PORTAL_SURFACE]])("answers ok so the page can show the confirmation (%o)", async (surface) => {
+  it.each([
+    [MEMBER_SURFACE, "/education/o1"],
+    [PORTAL_SURFACE, "/portal/education/o1"],
+  ])("redirects to the offering under %o base", async (surface, target) => {
     asUser("member");
     m.submitApplication.mockResolvedValue({ ok: true });
-    const res = (await submitApplyAction(post("{}"), surface)) as Response;
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true });
+    expect(loc(await submitApplyAction(post("{}"), surface))).toBe(target);
   });
 
   it("rejects a malformed answers payload without submitting", async () => {

@@ -1,4 +1,4 @@
-import { Link, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
 import type { Route } from "./+types/partner.apply";
 import { withEvents } from "~/lib/events/emit.server";
 import { insertPartnerApplication } from "~/partners/lib/partner-application-create.server";
@@ -10,7 +10,6 @@ import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 import { logPartnerActivity } from "~/partners/lib/partner-activity.server";
 import { notifyPartners } from "~/partners/lib/partner-notify.server";
 import { FormFillBody } from "~/forms/components/FormFillBody";
-import { FormDoneMessage } from "~/forms/components/FormDone";
 import { DocEditor } from "~/components/doc";
 import { isEmptyBlocks } from "~/lib/blocks";
 import type { Question } from "~/types";
@@ -28,10 +27,8 @@ export async function loader({ request }: Route.LoaderArgs) {
   return {
     applicationForm: applicationForm
       ? {
-          name: applicationForm.name,
           questions: applicationForm.questions,
           description: applicationForm.description,
-          confirmationMessage: applicationForm.confirmationMessage,
           prefill: applicationForm.prefill,
           versionUpdatedAt: applicationForm.versionUpdatedAt,
         }
@@ -162,7 +159,7 @@ export async function action({ request }: Route.ActionArgs) {
     });
   }
 
-  return { submitted: { applicationId: application.id } };
+  return redirect(`/partner/applications/${application.id}`);
 }
 
 export default function PartnerApply({ actionData }: Route.ComponentProps) {
@@ -181,23 +178,6 @@ export default function PartnerApply({ actionData }: Route.ComponentProps) {
       <div className="max-w-2xl mx-auto">
         {heading}
         <p className="text-muted-foreground">Applications aren't open right now.</p>
-      </div>
-    );
-  }
-
-  if (actionData && "submitted" in actionData) {
-    return (
-      <div className="max-w-2xl mx-auto">
-        <FormDoneMessage
-          name={applicationForm.name}
-          confirmationMessage={applicationForm.confirmationMessage}
-        />
-        <Link
-          to={`/partner/applications/${actionData.submitted.applicationId}`}
-          className={buttonClasses("primary", "sm", "mt-6")}
-        >
-          View application
-        </Link>
       </div>
     );
   }

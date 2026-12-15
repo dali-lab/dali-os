@@ -13,8 +13,6 @@ type ApplyViewProps = {
   description: Parameters<typeof OfferingApplyForm>[0]["description"];
   defaultAnswers?: Parameters<typeof OfferingApplyForm>[0]["defaultAnswers"];
   versionUpdatedAt?: Parameters<typeof OfferingApplyForm>[0]["versionUpdatedAt"];
-  formName?: string;
-  confirmationMessage?: unknown;
 };
 
 const FRAME = {
@@ -39,8 +37,6 @@ export function ApplyView({
   description,
   defaultAnswers,
   versionUpdatedAt,
-  formName,
-  confirmationMessage,
 }: ApplyViewProps) {
   const frame = FRAME[surface.kind];
   return (
@@ -62,9 +58,6 @@ export function ApplyView({
             description={description}
             defaultAnswers={defaultAnswers}
             versionUpdatedAt={versionUpdatedAt}
-            formName={formName ?? offering.title}
-            confirmationMessage={confirmationMessage}
-            backHref={`${surface.base}/${offering.id}`}
             submitLabel={
               myStatus === "Submitted"
                 ? "Update application"
