@@ -30,10 +30,11 @@ Previews are opt-in. Add the `preview` label to a pull request for an ephemeral 
 | `codeql.yml` | Static security scan |
 | `preview-deploy.yml` | The preview, only when the label is set |
 
-`typecheck-api` in `test.yml` is non-blocking while baseline errors remain. Run `npm run typecheck` yourself when you touch TypeScript.
+`typecheck-lint-api` in `test.yml` fails on any type error. Its lint step is non-blocking. The build does not typecheck, so run `npm run typecheck` yourself when you touch TypeScript.
 
 ## Other workflows
 
+- `satellites.yml` runs the mobile typecheck, the desktop Rust tests and the iOS unit tests on pull requests that touch those packages.
 - `deploy-inference.yml` deploys `inference/` to Modal.
 - `desktop-release.yml` builds the desktop app when `version` in `src-tauri/tauri.conf.json` changes on `prod`.
 - `mobile-release.yml` runs EAS build or update on `prod`.

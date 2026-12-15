@@ -14,7 +14,7 @@ Only Admins create and manage service accounts, in Admin under Accounts, **Servi
 - It can never sign in to the site. Browser sessions are refused for it.
 - It is never Core and never Admin.
 - Its **responsible member** gets expiry reminders and failed-delivery emails. If that member is off-boarded, the account is turned off and Admins are told.
-- Keys follow the same [expiry rules](/building/api-keys) as personal keys, with up to 10 active keys per account. Each account can also own up to 10 [webhooks](/building/webhooks).
+- Keys follow the [expiry rules](/building/api-keys#expiry) for service account keys, which can also last 1 year or never expire, with up to 10 active keys per account. Each account can also own up to 10 [webhooks](/building/webhooks).
 - A turned-off account's keys stop working.
 
 ## Policies

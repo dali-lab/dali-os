@@ -2,7 +2,7 @@
 
 Books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS. Core and Admin only. The build plan is in `ems-plan.md` and the EMS request reference in `ems-endpoints.md`.
 
-**Status: Phase 3.** The extension shows a **Book rooms from DALI OS** button on EMS's Create A Reservation page. The panel loads your courses and their sessions from DALI OS, then searches EMS for rooms for every upcoming session that still needs one. It only reads from EMS, so nothing gets booked yet.
+**Status: Phase 5.** The extension shows a **Book rooms from DALI OS** button on EMS's Create A Reservation page. The panel loads your courses and their sessions from DALI OS, then searches EMS for rooms for every upcoming session that still needs one. You pick rooms, review, and create the reservation from the panel. Dry run is on by default, so nothing gets booked until you turn it off.
 
 ## Install (load unpacked)
 
@@ -27,7 +27,7 @@ Click the extension's toolbar icon to choose **Production**, **Staging** or **Lo
 - With no template picked (`templateRules` missing or `Id` 0), the panel says **Pick a template in EMS first**. Sessions outside the template's first and last allowed booking dates aren't searched, and the panel warns when there are more sessions than the template's `MaxBookings`.
 - EMS signs you out after 20 minutes idle. A redirect or non-JSON response from any `ServerApi` call shows **EMS session expired, refresh the EMS page and sign in**.
 - `lib/plan.js` works from the rooms you pick. `rankRooms` lists every room free for at least one session, most sessions covered first. `pickPlan` starts with the top room (never one with a fee) and gives each session to the first picked room that's free for it; sessions no picked room covers are leftover. `suggestions` offers rooms for the leftover sessions, or every other room to swap in once all are covered. Rooms rank by needs-approval (request rooms last), then by alerts, then by how close the capacity is to the headcount, with ECSC preferred when it's close. Rooms with a fee are never picked automatically, but you can still choose them. With the EMS Recurrence button on the page, the same room at the same time is one cart step, whatever the dates (`cartGroups`); without it, each session is its own step. `detectPattern` finds the usual weekday and time and flags sessions that don't fit.
-- The panel follows the "3a · Room cards pick, then fill the rest" design: the mini-series picker, headcount (the course's capacity) and building filters, "N to book" with the weekly pattern, **Your rooms** cards with how many sessions each covers, and cards for the rooms that fill what's left, with **Add N sessions to cart** in the footer. EMS is searched once, with no capacity or building filter, when the panel opens or the series changes; headcount and building then filter those results without new EMS requests. Picked rooms stay picked through filter changes when they still fit. The cart button stays disabled until Phase 5.
+- The panel follows the "3a · Room cards pick, then fill the rest" design: the mini-series picker, headcount (the course's capacity) and building filters, "N to book" with the weekly pattern, **Your rooms** cards with how many sessions each covers, and cards for the rooms that fill what's left, with **Add N sessions to cart** in the footer. EMS is searched once, with no capacity or building filter, when the panel opens or the series changes; headcount and building then filter those results without new EMS requests. Picked rooms stay picked through filter changes when they still fit.
 - **Booking** (`lib/booking.js`): **Add N sessions to cart** sends one `AddToCartCheck` per cart step, the same check EMS's page runs when you click Add to cart; it doesn't book anything. The review screen shows each step and the Reservation Details, filled in from DALI OS (your phone is saved in `chrome.storage.local` once you type it). **Create reservation** sends one `SaveReservation` and saves the reservation ID and rooms to DALI OS. If the DALI save fails, it's kept and retried the next time the panel opens.
 - **From DALI OS:** **Book rooms in EMS** on a course's Sessions tab links to EMS's reservation page. Pick a template, then open the panel and choose the course.
 - **Dry run** is on by default (toolbar popup). It runs the cart checks, then shows the exact `SaveReservation` request instead of sending it. Real booking is only allowed for one room at one time across several dates, the only shape captured from EMS so far.
@@ -44,9 +44,9 @@ All three are Core and Admin only. They live in `dali-api/app/ems/` and are list
 | `get` | `GET /api/ems/sources/education/:offeringId`: `{ id, title, headcount, sessions }` |
 | `save` | `PATCH /api/ems/sources/education/:offeringId/bookings` |
 
-## Test the save call before Phase 5
+## Test the save call
 
-The panel doesn't save yet. To check that the worker's PATCH carries your DALI cookie, open the worker's console (the **service worker** link on the extension's card) and run:
+To check on its own that the worker's PATCH carries your DALI cookie, open the worker's console (the **service worker** link on the extension's card) and run:
 
 ```js
 const { data } = await daliDev.list();

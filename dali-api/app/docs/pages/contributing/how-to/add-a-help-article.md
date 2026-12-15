@@ -23,7 +23,7 @@ questions: ["How do I book a room?", "Can I cancel a booking?"]
 ```
 
 - `title` and `summary` are required. The summary is one sentence and is what Ask uses to pick articles.
-- `audience` limits who sees the article. Leave it out for every lab member.
+- `audience` limits who sees the article. Leave it out for every current member. The alumni view sees only articles that list `alumni`.
 - `flag` hides the article from anyone the flag is off for.
 - `paths` lists the app paths the article covers, as they appear in `app/routes.ts`.
 - `questions` holds two or three starter questions for Ask DALI, as a JSON list on one line. Each one is phrased the way a member would ask it and is answerable from the article. Developer docs pages take the same line.
