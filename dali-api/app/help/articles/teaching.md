@@ -31,7 +31,7 @@ The **Sessions** tab shows your sessions on a calendar. Switch between **Month**
 
 When Core turns on session invites, each approved student gets a calendar invite for every upcoming session, sent from the Education email. Invites update when you change a session and are cancelled when you delete one or unpublish the course.
 
-When Core books a room in EMS for a session, the session's location changes to that room, and in **List** view the session shows **Room booked**, **Room needs approval** or **Room denied**, with a link to the EMS reservation. Some EMS rooms need approval from EMS staff. When the approval email arrives, Core clicks the tag to mark the room booked or denied. A denied session can be booked again.
+When Core books a room in EMS for a session, the session's location changes to that room, and in **List** view the session shows **Room booked**, **Room needs approval** or **Room denied**, with a link to the EMS reservation. Some EMS rooms need approval from EMS staff. When the approval email arrives, Core clicks the tag to mark the room booked or denied. A denied session can be booked again. Click **Room bookings** at the top of the Sessions tab to see every session's room and status, with how many wait for approval. To book rooms, Core clicks **Book rooms in EMS** there. It opens the EMS reservation page. Pick a template, then click **Book rooms from DALI OS** and choose the course. To take a booking off a session, click its tag and choose **Remove booking**. That removes it from DALI OS only, so cancel the reservation in EMS yourself. If the session's location is still the EMS room, it's cleared.
 
 ## Course journey
 

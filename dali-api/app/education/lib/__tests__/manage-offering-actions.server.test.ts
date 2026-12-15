@@ -54,7 +54,7 @@ vi.mock("~/education/lib/journey-link.server", () => ({
   setJourneyPublicized: vi.fn(),
   setSessionJourneyModules: vi.fn(),
 }));
-vi.mock("~/education/lib/ems-booking.server", () => ({ setEducationEmsApproval: vi.fn() }));
+vi.mock("~/education/lib/ems-booking.server", () => ({ setEducationEmsApproval: vi.fn(), removeEducationEmsBooking: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { updatePage } from "~/drive/lib/page-update.server";
@@ -66,7 +66,7 @@ import { decideApplication } from "~/education/lib/decisions.server";
 import { saveAttendance } from "~/education/lib/attendance.server";
 import { bindOfferingCertificateTemplate } from "~/education/lib/certificate-templates.server";
 import { setSessionJourneyModules } from "~/education/lib/journey-link.server";
-import { setEducationEmsApproval } from "~/education/lib/ems-booking.server";
+import { removeEducationEmsBooking, setEducationEmsApproval } from "~/education/lib/ems-booking.server";
 import {
   MANAGE_CONTENT_ACTIONS,
   isManageContentIntent,
@@ -91,8 +91,8 @@ beforeEach(() => {
 });
 
 describe("content intents", () => {
-  it("registers the 30 content intents", () => {
-    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(30);
+  it("registers the 31 content intents", () => {
+    expect(Object.keys(MANAGE_CONTENT_ACTIONS)).toHaveLength(31);
     expect(Object.keys(MANAGE_CONTENT_ACTIONS).every(isManageContentIntent)).toBe(true);
     expect(["toString", "update-offering"].some(isManageContentIntent)).toBe(false);
   });
@@ -227,6 +227,29 @@ describe("set-ems-approval", () => {
   it("returns 404 for a booking outside this offering", async () => {
     vi.mocked(setEducationEmsApproval).mockResolvedValue(false);
     const res = (await run({ intent: "set-ems-approval", bookingId: "b9", status: "Pending" })) as Response;
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("remove-ems-booking", () => {
+  beforeEach(() => vi.mocked(isCore).mockResolvedValue(true));
+
+  it("removes a booking scoped to the URL offering", async () => {
+    vi.mocked(removeEducationEmsBooking).mockResolvedValue(true);
+    expect(await run({ intent: "remove-ems-booking", bookingId: "b1", offeringId: "other" })).toEqual({ ok: true });
+    expect(removeEducationEmsBooking).toHaveBeenCalledWith("off1", "b1");
+  });
+
+  it("is Core only, even for an instructor", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    const res = (await run({ intent: "remove-ems-booking", bookingId: "b1" })) as Response;
+    expect(res.status).toBe(403);
+    expect(removeEducationEmsBooking).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 for a booking outside this offering", async () => {
+    vi.mocked(removeEducationEmsBooking).mockResolvedValue(false);
+    const res = (await run({ intent: "remove-ems-booking", bookingId: "b9" })) as Response;
     expect(res.status).toBe(404);
   });
 });

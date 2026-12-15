@@ -41,3 +41,21 @@ export async function setEducationEmsApproval(
   });
   return count > 0;
 }
+
+export async function removeEducationEmsBooking(offeringId: string, bookingId: string): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const booking = await tx.emsBooking.findFirst({
+      where: { id: bookingId, educationSession: { offeringId } },
+      select: { id: true, roomName: true, educationSessionId: true },
+    });
+    if (!booking) return false;
+    await tx.emsBooking.delete({ where: { id: booking.id } });
+    if (booking.educationSessionId) {
+      await tx.educationSession.updateMany({
+        where: { id: booking.educationSessionId, location: booking.roomName },
+        data: { location: null },
+      });
+    }
+    return true;
+  });
+}

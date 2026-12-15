@@ -2,6 +2,7 @@ import { useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import { Pill, type PillTone } from "~/components/ui/Pill";
 import { Menu } from "~/components/ui/floating";
+import { useDialog } from "~/components/ui/dialog";
 import type { EmsApprovalStatus } from "~/generated/prisma/enums";
 import { EMS_APPROVAL_STATUSES, isEmsApprovalStatus, type OfferingEmsBooking } from "~/education/lib/ems-booking";
 
@@ -13,12 +14,23 @@ const STATUS: Record<EmsApprovalStatus, { label: string; tone: PillTone }> = {
 
 export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBooking; canEdit: boolean }) {
   const fetcher = useFetcher();
+  const { confirm } = useDialog();
   const pending = fetcher.formData?.get("status");
   const status = isEmsApprovalStatus(pending) ? pending : booking.approvalStatus;
   const { label, tone } = STATUS[status];
 
   const setStatus = (next: EmsApprovalStatus) =>
     fetcher.submit({ intent: "set-ems-approval", bookingId: booking.id, status: next }, { method: "post" });
+
+  const remove = async () => {
+    const ok = await confirm({
+      title: "Remove this room booking?",
+      description: `This removes the ${booking.roomName} booking from DALI OS only. Cancel the reservation in EMS yourself.`,
+      confirmLabel: "Remove booking",
+      tone: "destructive",
+    });
+    if (ok) fetcher.submit({ intent: "remove-ems-booking", bookingId: booking.id }, { method: "post" });
+  };
 
   return (
     <span className="inline-flex items-center gap-2">
@@ -38,6 +50,10 @@ export function SessionEmsTag({ booking, canEdit }: { booking: OfferingEmsBookin
               {STATUS[s].label}
             </Menu.Item>
           ))}
+          <Menu.Separator />
+          <Menu.Item destructive onSelect={remove}>
+            Remove booking
+          </Menu.Item>
         </Menu>
       ) : (
         <Pill size="sm" dot={tone}>

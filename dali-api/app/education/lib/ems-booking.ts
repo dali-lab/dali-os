@@ -15,3 +15,5 @@ export type OfferingEmsBooking = {
   roomName: string;
   approvalStatus: EmsApprovalStatus;
 };
+
+export const EMS_ROOM_REQUEST_URL = `${EMS_ORIGIN}/web/RoomRequest.aspx`;

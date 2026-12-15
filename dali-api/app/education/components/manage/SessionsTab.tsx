@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { CalendarCheck, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Pill } from "~/components/ui/Pill";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Segmented } from "~/components/ui/Segmented";
@@ -10,6 +11,7 @@ import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { formatSessionWhen } from "~/lib/display";
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 import { SessionEmsTag } from "./SessionEmsTag";
+import { RoomBookingsDialog, roomBookingCounts } from "./RoomBookingsDialog";
 import { SessionMaterials } from "./SessionMaterials";
 import { SessionModules } from "./SessionModules";
 import { SessionCalendar, type CalendarSession } from "./SessionCalendar";
@@ -36,6 +38,15 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
   const tz = useUserTimeZone();
   const [, setSearchParams] = useSearchParams();
   const today = toDatetimeLocal(new Date()).slice(0, 10);
+  const [roomsOpen, setRoomsOpen] = useState(false);
+  const roomSessions = offering.sessions.map((s) => ({
+    id: s.id,
+    label: sessionLabel(s),
+    datetime: s.datetime,
+    endsAt: s.endsAt,
+    location: s.location,
+  }));
+  const { pending: pendingRooms } = roomBookingCounts(roomSessions, emsBookings);
 
   const calendarSessions = useMemo<CalendarSession[]>(
     () =>
@@ -137,6 +148,17 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
               { value: "list", label: "List" },
             ]}
           />
+          {offering.sessions.length > 0 && (
+            <Button variant="secondary" onClick={() => setRoomsOpen(true)}>
+              <CalendarCheck className="h-4 w-4" aria-hidden />
+              Room bookings
+              {pendingRooms > 0 && (
+                <Pill size="sm" tone="warning">
+                  {pendingRooms} pending
+                </Pill>
+              )}
+            </Button>
+          )}
           <Button onClick={() => openNew(null)}>
             <Plus className="h-4 w-4" aria-hidden />
             Add session
@@ -189,6 +211,16 @@ export function SessionsTab({ data }: { data: ManageOfferingLoaderData }) {
             onNew={openNew}
           />
         </div>
+      )}
+
+      {roomsOpen && (
+        <RoomBookingsDialog
+          sessions={roomSessions}
+          bookings={emsBookings}
+          isCore={isCore}
+          tz={tz}
+          onClose={() => setRoomsOpen(false)}
+        />
       )}
 
       <SessionDialog
