@@ -1,8 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Prisma } from "~/generated/prisma/client";
 import { emit, memberActor, SYSTEM, withEvents } from "~/lib/events/emit.server";
 import { recordChargeMatch } from "./charge-match.server";
 import { prisma } from "~/lib/db.server";
-import { canImportStatement, canViewCard, type ExpenseViewer } from "./access";
+import { canApproveExpense, canImportStatement, canViewCard, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
 import { findRefundOriginal, matchCharges, type MatchCharge, type MatchExpense } from "./matching";
 import { centsToDecimalString, parseMoneyToCents } from "./money";
@@ -12,12 +13,16 @@ import { parseStatementWithFingerprints } from "./statement-csv.server";
 export type ImportSummary = {
   imported: number;
   skipped: number;
+  skippedPending: number;
+  batchId: string | null;
   matched: number;
   needsReceipt: number;
   notOnStatement: number;
   ambiguous: number;
   errors: { line: number; message: string }[];
 };
+
+const MATCHABLE_STATUSES: ("SUBMITTED" | "APPROVED")[] = ["SUBMITTED", "APPROVED"];
 
 const cents = (v: { toString(): string }) => parseMoneyToCents(v.toString()) ?? 0;
 
@@ -52,7 +57,7 @@ export async function runAutoMatch(cardId: string) {
   const [chargeRows, expenseRows] = await Promise.all([
     prisma.cardStatementCharge.findMany({ where: { cardId, expense: { is: null } } }),
     prisma.expense.findMany({
-      where: { cardId, paidWith: "STAFF_CARD", status: "APPROVED", statementChargeId: null },
+      where: { cardId, paidWith: "STAFF_CARD", status: { in: MATCHABLE_STATUSES }, statementChargeId: null },
       select: { id: true, cardId: true, merchant: true, purchasedAt: true, total: true, extraction: true },
     }),
   ]);
@@ -73,7 +78,7 @@ export async function runAutoMatch(cardId: string) {
       const didLink = await recordChargeMatch({
         expenseId: m.expenseId,
         chargeId: m.chargeId,
-        where: { status: "APPROVED", statementChargeId: null },
+        where: { status: { in: MATCHABLE_STATUSES }, statementChargeId: null },
         actor: SYSTEM,
       });
       if (didLink) {
@@ -103,7 +108,7 @@ export async function importStatement(
   await assertCard(cardId);
 
   const parsed = parseStatementWithFingerprints(csvText, mapping);
-  if (parsed.rows.length === 0) {
+  if (parsed.rows.length === 0 && parsed.skippedPending === 0) {
     throw new ExpenseError("invalid", parsed.errors[0]?.message ?? "No charges found in that file.");
   }
 
@@ -114,6 +119,7 @@ export async function importStatement(
   const known = new Set(existing.map((e) => e.fingerprint));
   const fresh = parsed.rows.filter((r) => !known.has(r.fingerprint));
 
+  const batchId = randomUUID();
   const created = await withEvents(async (db) => {
     const rows = await db.cardStatementCharge.createManyAndReturn({
       data: fresh.map((r) => ({
@@ -124,6 +130,7 @@ export async function importStatement(
         fingerprint: r.fingerprint,
         rawRow: r.rawRow as Prisma.InputJsonValue,
         importedById: actor.userId,
+        importBatchId: batchId,
       })),
       skipDuplicates: true,
     });
@@ -158,12 +165,42 @@ export async function importStatement(
   return {
     imported: created.length,
     skipped: parsed.rows.length - created.length,
+    skippedPending: parsed.skippedPending,
+    batchId: created.length > 0 ? batchId : null,
     errors: parsed.errors,
     ...match,
   };
 }
 
-export type ChargeState = "matched" | "needs_receipt" | "refund";
+export async function latestImportBatch(cardId: string): Promise<{ id: string; count: number; importedAt: Date } | null> {
+  const latest = await prisma.cardStatementCharge.findFirst({
+    where: { cardId, importBatchId: { not: null } },
+    orderBy: { importedAt: "desc" },
+    select: { importBatchId: true, importedAt: true },
+  });
+  if (!latest?.importBatchId) return null;
+  const count = await prisma.cardStatementCharge.count({ where: { cardId, importBatchId: latest.importBatchId } });
+  return { id: latest.importBatchId, count, importedAt: latest.importedAt };
+}
+
+export async function undoStatementImport(actor: ExpenseViewer, cardId: string, batchId: string): Promise<{ removed: number }> {
+  if (!canImportStatement(actor, cardId)) throw new ExpenseError("forbidden", "Only the card owner or Core can undo a statement upload.");
+  await assertCard(cardId);
+  const removed = await withEvents(async (db) => {
+    const r = await db.cardStatementCharge.deleteMany({ where: { cardId, importBatchId: batchId } });
+    if (r.count === 0) throw new ExpenseError("not_found", "That upload wasn't found.");
+    await emit(db, {
+      type: "expense.statement.undone",
+      entityId: cardId,
+      actor: memberActor(actor.userId),
+      data: { removed: r.count },
+    });
+    return r.count;
+  });
+  return { removed };
+}
+
+export type ChargeState = "matched" | "waiting" | "needs_receipt" | "refund";
 
 export async function listCharges(
   actor: ExpenseViewer,
@@ -173,14 +210,16 @@ export async function listCharges(
   if (!canViewCard(actor, cardId)) throw new ExpenseError("forbidden", "Only the card owner or Core can see a card's charges.");
   const rows = await prisma.cardStatementCharge.findMany({
     where: { cardId },
-    include: { expense: { select: { id: true, merchant: true, submitterId: true, status: true } } },
+    include: { expense: { select: { id: true, merchant: true, submitterId: true, status: true, paidWith: true, cardId: true } } },
     orderBy: { postedAt: "desc" },
     take: Math.min(opts.limit ?? 500, 1000),
   });
   const charges = rows.map(({ amount, rawRow: _raw, ...c }) => {
     const amountCents = cents(amount);
-    const state: ChargeState = amountCents < 0 ? "refund" : c.expense ? "matched" : "needs_receipt";
-    return { ...c, amountCents, state };
+    const state: ChargeState =
+      amountCents < 0 ? "refund" : c.expense ? (c.expense.status === "SUBMITTED" ? "waiting" : "matched") : "needs_receipt";
+    const canReview = state === "waiting" && c.expense !== null && canApproveExpense(actor, c.expense);
+    return { ...c, amountCents, state, canReview };
   });
   return opts.state ? charges.filter((c) => c.state === opts.state) : charges;
 }

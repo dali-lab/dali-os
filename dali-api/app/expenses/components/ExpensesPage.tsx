@@ -91,6 +91,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
       expense={data.expense}
       viewer={data.viewer}
       cards={data.fileableCards.length ? data.fileableCards : []}
+      filing={data.filing}
       categories={data.categories}
       actions={actions}
       onClose={close}

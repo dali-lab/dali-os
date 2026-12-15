@@ -3,18 +3,20 @@ import { prisma } from "~/lib/db.server";
 import { listAllGroups } from "~/lib/groups.server";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { parsePageParam } from "~/lib/pagination";
-import type { CardOption, CategoryOption, ChargeRow, ExpenseRow, ExpenseView, GroupRow, PersonRow } from "../components/types";
+import type { CardOption, CategoryOption, ChargeRow, ExpenseRow, ExpenseView, FilingOptions, GroupRow, PersonRow } from "../components/types";
 import { toExpenseRow, toExpenseView } from "../components/view";
 import { canFileOnCard, isCardHolderGroup, type ExpenseViewer } from "../lib/access";
 import { CARD_HOLDER_WHERE } from "../lib/cards.server";
 import { ExpenseError } from "../lib/errors";
-import { countExpenses, getExpense, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
+import { countExpenses, getExpense, latestImportBatch, listCards, listCategories, listCharges, listExpenses, type ChargeState } from "../lib/expenses.server";
+import { cardHolderIds } from "../lib/card-holders.server";
+import { listFilingOptions } from "../lib/filing-options.server";
 import { getChargeForFiling } from "../lib/charge-filing.server";
 import { parseExpenseFilters } from "../lib/filters";
 import { memberRedirect, pickTab, reviewRedirect, surfaceTabs, type ExpenseSurface, type ExpensesTab } from "../lib/surface";
 import { guardExpenses } from "./guard.server";
 
-const CHARGE_FILTERS: Record<string, ChargeState> = { needs: "needs_receipt", matched: "matched" };
+const CHARGE_FILTERS: Record<string, ChargeState> = { needs: "needs_receipt", waiting: "waiting", matched: "matched" };
 
 function notFound(e: unknown): never {
   if (e instanceof ExpenseError) throw new Response("Not found", { status: 404 });
@@ -51,7 +53,10 @@ async function namesFor(ids: string[]): Promise<Map<string, string>> {
 async function loadExpenseParam(viewer: ExpenseViewer, id: string | null): Promise<ExpenseView | null> {
   if (!id) return null;
   try {
-    return toExpenseView(await getExpense(viewer, id));
+    const view = toExpenseView(await getExpense(viewer, id));
+    if (view.attendeeIds.length === 0) return view;
+    const names = await namesFor(view.attendeeIds);
+    return { ...view, attendeeNames: view.attendeeIds.map((a) => names.get(a)).filter((n): n is string => Boolean(n)) };
   } catch (e) {
     if (e instanceof ExpenseError) return null;
     throw e;
@@ -62,28 +67,48 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
   const visible = cards.filter((c) => viewer.isCore || viewer.ownedCardIds.includes(c.id));
   const requested = params.get("card");
   const selected = visible.find((c) => c.id === requested) ?? visible.find((c) => !c.archived) ?? visible[0] ?? null;
-  const chargeFilter = params.get("charges") === "needs" || params.get("charges") === "matched" ? (params.get("charges") as string) : "all";
+  const chargeFilter = ["needs", "waiting", "matched"].includes(params.get("charges") ?? "") ? (params.get("charges") as string) : "all";
 
   let charges: ChargeRow[] = [];
+  let openCharges: ChargeRow[] = [];
   let candidates: ExpenseRow[] = [];
+  let holders: PersonRow[] = [];
+  let lastBatch: { id: string; count: number; importedAt: string } | null = null;
   if (selected) {
-    const rows = await listCharges(viewer, selected.id, { state: CHARGE_FILTERS[chargeFilter] });
-    const names = await namesFor(rows.flatMap((r) => (r.expense ? [r.expense.submitterId] : [])));
-    charges = rows.map((r) => ({
-      id: r.id,
-      postedAt: r.postedAt.toISOString().slice(0, 10),
-      merchant: r.merchant,
-      amountCents: r.amountCents,
-      state: r.state,
-      expenseId: r.expense?.id ?? null,
-      expenseMerchant: r.expense?.merchant ?? null,
-      filedBy: r.expense ? (names.get(r.expense.submitterId) ?? null) : null,
-    }));
     const approved = await listExpenses(viewer, viewer.isStaff || viewer.isCore ? "all" : "approvals", {
       status: ["APPROVED"],
       cardId: selected.id,
     });
     candidates = approved.filter((e) => !e.matched && e.paidWith === "STAFF_CARD").map(toExpenseRow);
+
+    const rows = await listCharges(viewer, selected.id, { state: CHARGE_FILTERS[chargeFilter] });
+    const needsRows =
+      chargeFilter === "needs" || chargeFilter === "all"
+        ? rows.filter((r) => r.state === "needs_receipt")
+        : candidates.length > 0
+          ? await listCharges(viewer, selected.id, { state: "needs_receipt" })
+          : [];
+    const holderIds = (await cardHolderIds(selected)).filter((id) => id !== viewer.userId);
+    const names = await namesFor([...[...rows, ...needsRows].flatMap((r) => (r.expense ? [r.expense.submitterId] : [])), ...holderIds]);
+    const toRow = (r: (typeof rows)[number]): ChargeRow => ({
+      id: r.id,
+      postedAt: r.postedAt.toISOString().slice(0, 10),
+      merchant: r.merchant,
+      amountCents: r.amountCents,
+      state: r.state,
+      canReview: r.canReview,
+      expenseId: r.expense?.id ?? null,
+      expenseMerchant: r.expense?.merchant ?? null,
+      filedBy: r.expense ? (names.get(r.expense.submitterId) ?? null) : null,
+    });
+    charges = rows.map(toRow);
+    openCharges = needsRows.map(toRow);
+    holders = holderIds
+      .map((id) => ({ id, name: names.get(id) ?? "" }))
+      .filter((h) => h.name)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const batch = (await latestImportBatch(selected.id)) ?? null;
+    lastBatch = batch ? { id: batch.id, count: batch.count, importedAt: batch.importedAt.toISOString() } : null;
   }
 
   const [people, allGroups] = viewer.isCore
@@ -103,7 +128,7 @@ async function loadCardsTab(viewer: ExpenseViewer, params: URLSearchParams, card
     name: g.name,
     memberCount: g.memberIds.length,
   }));
-  return { cards: visible, selectedCardId: selected?.id ?? null, chargeFilter, charges, candidates, members, staff, groups };
+  return { cards: visible, selectedCardId: selected?.id ?? null, chargeFilter, charges, openCharges, candidates, holders, lastBatch, members, staff, groups };
 }
 
 export const ALL_PAGE_SIZE = 50;
@@ -147,6 +172,11 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
     chargeId ? getChargeForFiling(viewer, chargeId).catch(notFound) : null,
   ]);
 
+  const filing: FilingOptions =
+    expense && expense.submitterId === viewer.userId && (expense.status === "DRAFT" || expense.status === "RETURNED")
+      ? await listFilingOptions(viewer)
+      : { people: [], projects: [] };
+
   const terms =
     tab === "all"
       ? (await prisma.term.findMany({ select: { id: true, code: true }, orderBy: { sortKey: "desc" } }))
@@ -161,6 +191,7 @@ export async function loadExpensesPage(request: Request, surface: ExpenseSurface
     expense,
     charge,
     fileableCards,
+    filing,
     allCards: tab === "all" ? allCards : [],
     categories,
     terms,

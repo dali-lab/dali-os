@@ -1,9 +1,9 @@
 import { prisma } from "~/lib/db.server";
-import { resolveGroupMembers } from "~/lib/groups.server";
 import { isFeatureEnabledForEveryone } from "~/lib/feature-flags.server";
 import { notify } from "~/lib/notify.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
 import { jobFailures } from "~/lib/job-failures.server";
+import { cardHolderIds } from "./card-holders.server";
 import { canImportStatement, type ExpenseViewer } from "./access";
 import { ExpenseError } from "./errors";
 import { approverUserIds, expenseLink } from "./expenses.server";
@@ -17,7 +17,12 @@ export function receiptRequestLink(chargeId: string): string {
   return `/expenses?charge=${chargeId}`;
 }
 
-export async function requestReceipt(actor: ExpenseViewer, chargeId: string, now: Date = new Date()): Promise<{ notified: number }> {
+export async function requestReceipt(
+  actor: ExpenseViewer,
+  chargeId: string,
+  now: Date = new Date(),
+  opts: { userId?: string | null } = {},
+): Promise<{ notified: number }> {
   const charge = await prisma.cardStatementCharge.findUnique({
     where: { id: chargeId },
     select: {
@@ -32,15 +37,17 @@ export async function requestReceipt(actor: ExpenseViewer, chargeId: string, now
   if (!charge || !canImportStatement(actor, charge.cardId)) throw new ExpenseError("not_found", "That charge wasn't found.");
   if (charge.expense) throw new ExpenseError("invalid", "That charge already has an expense.");
 
-  const link = receiptRequestLink(chargeId);
-  const recent = await prisma.notification.findFirst({
-    where: { eventType: "expense.needs_receipt", link, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
-    select: { id: true },
-  });
-  if (recent) return { notified: 0 };
+  const holders = await cardHolderIds(charge.card);
+  if (opts.userId && !holders.includes(opts.userId)) throw new ExpenseError("invalid", "That person doesn't hold this card.");
+  const candidates = (opts.userId ? [opts.userId] : holders).filter((id) => id !== actor.userId);
 
-  const groupMembers = (await Promise.all(charge.card.holderGroupIds.map(resolveGroupMembers))).flat();
-  const recipients = [...new Set([charge.card.ownerId, ...charge.card.holderIds, ...groupMembers])].filter((id) => id !== actor.userId);
+  const link = receiptRequestLink(chargeId);
+  const recent = await prisma.notification.findMany({
+    where: { eventType: "expense.needs_receipt", link, recipientUserId: { in: candidates }, createdAt: { gt: new Date(now.getTime() - DAY_MS) } },
+    select: { recipientUserId: true },
+  });
+  const alreadyAsked = new Set(recent.map((n) => n.recipientUserId));
+  const recipients = candidates.filter((id) => !alreadyAsked.has(id));
   if (recipients.length === 0) return { notified: 0 };
 
   const cents = parseMoneyToCents(charge.amount.toString());

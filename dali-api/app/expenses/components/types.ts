@@ -57,6 +57,11 @@ export type ExpenseView = {
   extractionError: "no_provider" | "quota" | "failed" | null;
   uncertain: ("merchant" | "date" | "total")[];
   chargeId: string | null;
+  teamMeal: boolean;
+  attendeeIds: string[];
+  attendeeNames: string[];
+  projectId: string | null;
+  projectName: string | null;
 };
 
 export type CardOption = {
@@ -88,11 +93,16 @@ export type ChargeRow = {
   postedAt: string;
   merchant: string;
   amountCents: number;
-  state: "matched" | "needs_receipt" | "refund";
+  state: "matched" | "waiting" | "needs_receipt" | "refund";
+  canReview: boolean;
   expenseId: string | null;
   expenseMerchant: string | null;
   filedBy: string | null;
 };
+
+export type ProjectOption = { id: string; name: string };
+
+export type FilingOptions = { people: PersonRow[]; projects: ProjectOption[] };
 
 export type ViewerSummary = {
   userId: string;
@@ -108,6 +118,8 @@ export type ActionResult =
 export type ImportSummaryView = {
   imported: number;
   skipped: number;
+  skippedPending: number;
+  batchId: string | null;
   matched: number;
   needsReceipt: number;
   notOnStatement: number;

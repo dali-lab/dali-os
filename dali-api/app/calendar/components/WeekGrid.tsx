@@ -43,18 +43,29 @@ import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHo
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
+/** Within this long of the last refresh, coming back to the tab reuses what's on screen. */
+export const REFRESH_ON_FOCUS_MIN_MS = 30_000;
+
 export function useRefreshOnFocus(refresh: () => void) {
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
   useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") refresh();
+    let last = Date.now();
+    const run = () => {
+      if (Date.now() - last < REFRESH_ON_FOCUS_MIN_MS) return;
+      last = Date.now();
+      refreshRef.current();
     };
-    window.addEventListener("focus", refresh);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") run();
+    };
+    window.addEventListener("focus", run);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", run);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [refresh]);
+  }, []);
 }
 
 // Ticking "current time" used to draw the now-line. Returns null on the first
@@ -1624,9 +1635,8 @@ export function WeekGrid({
     const onMove = (e: PointerEvent) => {
       if (!col) return;
       const rect = col.getBoundingClientRect();
-      setDrag((prev) =>
-        prev ? { ...prev, hover: hourFromOffsetY(e.clientY - rect.top) } : prev,
-      );
+      const hover = hourFromOffsetY(e.clientY - rect.top);
+      setDrag((prev) => (prev && prev.hover !== hover ? { ...prev, hover } : prev));
     };
     const onUp = () => {
       const lo = Math.min(drag.anchor, drag.hover);
@@ -1674,7 +1684,7 @@ export function WeekGrid({
       const rect = col.getBoundingClientRect();
       const h = hourFromOffsetY(e.clientY - rect.top);
       const next = resize.edge === "start" ? resizeStartEdge(h, resize.fixed) : resizeEndEdge(h, resize.fixed);
-      onSelectionResize(next.start, next.end);
+      if (next.start !== selection.startHour || next.end !== selection.endHour) onSelectionResize(next.start, next.end);
     };
     const onUp = () => setResize(null);
     window.addEventListener("pointermove", onMove);
@@ -1713,7 +1723,7 @@ export function WeekGrid({
       const rect = col.getBoundingClientRect();
       const pointerHour = hourFromOffsetY(e.clientY - rect.top);
       const start = clampMoveStart(pointerHour - move.grabOffset, move.duration);
-      onSelectionResize(start, start + move.duration);
+      if (start !== selection.startHour) onSelectionResize(start, start + move.duration);
     };
     const onUp = () => setMove(null);
     window.addEventListener("pointermove", onPointerMove);

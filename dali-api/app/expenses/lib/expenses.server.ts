@@ -37,6 +37,7 @@ const DETAIL_INCLUDE = {
   submitter: { select: { id: true, firstName: true, lastName: true } },
   approver: { select: { id: true, firstName: true, lastName: true } },
   statementCharge: { select: { id: true, postedAt: true, merchant: true, amount: true } },
+  project: { select: { id: true, name: true } },
 } satisfies Prisma.ExpenseInclude;
 
 type ExpenseRecord = Prisma.ExpenseGetPayload<{ include: typeof DETAIL_INCLUDE }>;
@@ -615,7 +616,7 @@ export async function withdrawExpense(actor: ExpenseViewer, id: string) {
   const e = await loadVisible(actor, id);
   authorize(e, "withdraw", actor);
   await withEvents(async (db) => {
-    await guardedUpdate(db, e, { status: "DRAFT", submittedAt: null, approverId: null, decidedAt: null, decisionNote: null });
+    await guardedUpdate(db, e, { status: "DRAFT", submittedAt: null, approverId: null, decidedAt: null, decisionNote: null, statementChargeId: null });
     await emit(db, { type: "expense.withdrawn", entityId: id, actor: memberActor(actor.userId), data: {} });
   });
   return toDetail(await load(id), { urls: false });
@@ -679,6 +680,8 @@ export async function decideExpense(actor: ExpenseViewer, id: string, input: Dec
       });
       if (charge) data.statementChargeId = charge.id;
     }
+  } else {
+    data.statementChargeId = null;
   }
   const reviewOnly = action === "approve" && e.paidWith === "STAFF_CARD";
   const record = (update: Prisma.ExpenseUncheckedUpdateManyInput) =>

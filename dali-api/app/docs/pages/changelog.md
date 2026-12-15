@@ -14,9 +14,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - [Webhooks](/building/webhooks) with signed deliveries, retries and test events.
 - [Service accounts](/building/service-accounts) with the `member_read`, `project` and `public_site` policies.
 - `create_drive_file_upload` returns an upload link and the key to pass to `upload_drive_file`.
+- `import_card_statement` accepts an optional `status` column in its mapping and returns `skippedPending`. The `expense.statement.undone` event fires when a statement upload is undone.
 
 ### Changed
 
+- `import_card_statement` skips a charge with the same date, merchant and amount as one already imported. `list_card_charges` has a `waiting` state for a charge whose expense is filed but not reviewed.
 - `manage_expense` `delete` also deletes a returned expense, not only a draft.
 - `manage_staffing` (`set_slot_form`), `set_partner_application_scope` (`set_form`) and `manage_education_offering` (`set_form_binding`) refuse a form that another feature already uses. Pass `allowMove` to take the form off that feature. Binding a form that is in Trash is refused. A hiring application form and a continued interest form can only be changed or moved while the cycle is a draft, and a hiring challenge only while its setup is editable and no applicant has picked it. A move releases nothing unless every form it takes the form off can be released. Links on ended features (a completed hiring cycle, a past term, an archived or finished offering) don't count as in use and are left in place when the form is bound elsewhere.
 - Service account keys can last 1 year or never expire (#3094).

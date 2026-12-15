@@ -28,6 +28,11 @@ export const view = (over: Partial<ExpenseView> = {}): ExpenseView => ({
   extractionError: null,
   uncertain: [],
   chargeId: null,
+  teamMeal: false,
+  attendeeIds: [],
+  attendeeNames: [],
+  projectId: null,
+  projectName: null,
   ...over,
 });
 

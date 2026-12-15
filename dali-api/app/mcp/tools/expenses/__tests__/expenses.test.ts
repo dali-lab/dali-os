@@ -114,6 +114,8 @@ describe("tool definitions", () => {
     expect(ok("list_expenses", { scope: "everyone" })).toBe(false);
     expect(ok("import_card_statement", { cardId: "c", key: "k", mapping: { date: "d" } })).toBe(false);
     expect(ok("manage_expense_card", { action: "create", last4: "12345" })).toBe(false);
+    expect(ok("list_card_charges", { cardId: "c", state: "waiting" })).toBe(true);
+    expect(ok("list_card_charges", { cardId: "c", state: "pending" })).toBe(false);
   });
 });
 
@@ -370,6 +372,18 @@ describe("statements", () => {
     expect(await call("import_card_statement", { cardId: "c1", key: ownKey, mapping })).toEqual({ imported: 3 });
     expect(svc.importStatement).toHaveBeenCalledWith(viewer, "c1", "Date,Desc,Amt\n", mapping);
     expect(s3.deleteObject).toHaveBeenCalledWith(ownKey);
+  });
+
+  it("import_card_statement passes an optional status column through, and checks its schema", async () => {
+    s3.headObject.mockResolvedValue({ sizeBytes: 10, contentType: "text/csv" });
+    s3.getObjectBytes.mockResolvedValue({ body: Buffer.from("Date,Desc,Amt,State\n") });
+    svc.importStatement.mockResolvedValue({ imported: 0, skippedPending: 2 });
+    const mapping = { date: "Date", merchant: "Desc", amount: "Amt", status: "State" };
+    expect(await call("import_card_statement", { cardId: "c1", key: ownKey, mapping })).toEqual({ imported: 0, skippedPending: 2 });
+    expect(svc.importStatement).toHaveBeenCalledWith(viewer, "c1", "Date,Desc,Amt,State\n", mapping);
+    const accepts = (m: Record<string, unknown>) => validateInput({ cardId: "c", key: "k", mapping: m }, tool("import_card_statement").def.inputSchema).ok;
+    expect(accepts({ date: "d", merchant: "m", amount: "a", status: "s" })).toBe(true);
+    expect(accepts({ date: "d", merchant: "m", amount: "a", status: "" })).toBe(false);
   });
 
   it("import_card_statement rejects another user's key without reading it", async () => {

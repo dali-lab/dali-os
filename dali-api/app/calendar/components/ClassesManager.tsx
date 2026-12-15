@@ -1,11 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
 import { Pencil, Trash2, RefreshCw, BookOpen, Plus, Check } from "lucide-react";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
 import { Select, Tooltip } from "~/components/ui/floating";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
 import { useDialog } from "~/components/ui/dialog";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Checkbox } from "~/components/ui/Checkbox";
@@ -140,8 +138,6 @@ export function QuickAddButton({
   );
 }
 
-// The classes editor itself. Rendered inline by the Availability tab, and
-// wrapped by ClassesManagerModal for the places that still open it as a dialog.
 export function ClassesManagerBody({ data }: { data: LoaderData }) {
   const fetcher = useFetcher<{ error?: string } | null>();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -605,15 +601,5 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           </div>
         )}
     </>
-  );
-}
-
-export function ClassesManagerModal({ data, onClose }: { data: LoaderData; onClose: () => void }) {
-  const titleId = useId();
-  return (
-    <Modal open onClose={onClose} labelledBy={titleId} containerClassName={modalCardClass("max-w-lg")}>
-      <ModalHeader titleId={titleId} title={`Classes${data.classTerm ? ` · ${data.classTerm.code}` : ""}`} onClose={onClose} />
-      <ClassesManagerBody data={data} />
-    </Modal>
   );
 }

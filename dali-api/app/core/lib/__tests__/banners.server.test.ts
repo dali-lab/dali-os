@@ -241,7 +241,7 @@ describe("untilFormError", () => {
 
   it("rejects a form another feature manages", async () => {
     db.form.findUnique.mockResolvedValue({ published: true, archivedAt: null });
-    vi.mocked(managingUsage).mockReturnValue({ kind: "staffing", label: "x" });
+    vi.mocked(managingUsage).mockReturnValue({ kind: "staffing", label: "x", key: "staffing:sc1:project-bids", controlsOpen: true, oneResponse: true, ended: false });
     expect(await untilFormError(input())).toBe("That form is managed by another feature and can't be linked");
   });
 });

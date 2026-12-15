@@ -436,6 +436,7 @@ describe("withdrawExpense and deleteExpense", () => {
       approverId: null,
       decidedAt: null,
       decisionNote: null,
+      statementChargeId: null,
     });
   });
   it("rejects withdrawing an approved expense", async () => {
@@ -519,6 +520,15 @@ describe("decideExpense", () => {
     await decideExpense(staff, "e1", { decision: "return", note: "Need the invoice" });
     expect(m.prisma.expense.updateMany.mock.calls[0][0].data).toMatchObject({ status: "RETURNED", decisionNote: "Need the invoice" });
     expect(m.notify.mock.calls[0][0]).toMatchObject({ eventType: "expense.returned", message: expect.objectContaining({ body: "Need the invoice" }) });
+  });
+  it("lets go of the charge when an expense is returned, and keeps it on approve", async () => {
+    setRecord({ status: "SUBMITTED", statementChargeId: "ch1" });
+    await decideExpense(staff, "e1", { decision: "return", note: "Need the invoice" });
+    expect(m.prisma.expense.updateMany.mock.calls[0][0].data.statementChargeId).toBeNull();
+    m.prisma.expense.updateMany.mockClear();
+    setRecord({ status: "SUBMITTED", statementChargeId: "ch1" });
+    await decideExpense(owner, "e1", { decision: "approve" });
+    expect(m.prisma.expense.updateMany.mock.calls[0][0].data).not.toHaveProperty("statementChargeId");
   });
   it("rejects a return without a note", async () => {
     setRecord({ status: "SUBMITTED" });
