@@ -22,11 +22,13 @@ A call to a tool without its scope answers `403` with `Missing required scope: <
 
 ## Audience
 
-Tools restricted to Core or Admin are hidden from everyone else in `tools/list` and `GET /api/v1/tools`. For a key they are hidden and uncallable even when the owner is Core, and the call answers `404` as an unknown tool. The [tools reference](/reference/tools) states each tool's audience.
+Tools restricted to Core or Admin are hidden from everyone else in `tools/list` and `GET /api/v1/tools`, and a call from anyone else answers `403` before the tool runs. For a key they are hidden and uncallable even when the owner is Core, and the call answers `404` as an unknown tool. The [tools reference](/reference/tools) states each tool's audience.
 
 ## Roles inside a tool
 
 Passing the first two checks gets a call to the tool. The tool then applies the same checks as the matching page: whether you can see this project, edit this task, read this document. A member never gets more through the API than in the app. A failed role check answers `403`.
+
+With an API key the role checks see an ordinary lab member: no Core, Admin, Staff, domain lead, instructor, lab mentor, reviewer or interviewer role, and no Core, Hiring or Mentors group. See [API keys](/building/api-keys#what-keys-cannot-reach).
 
 ## Service accounts
 

@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/auth";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
 
@@ -10,7 +11,7 @@ export async function canEditResourcesPage(
   page: { createdById: string | null; domainId: string | null },
 ): Promise<boolean> {
   if (page.createdById === userId || (await isCore(userId))) return true;
-  if (!page.domainId) return false;
+  if (!page.domainId || elevatedRolesWithheld()) return false;
   const term = await currentTerm();
   if (!term) return false;
   const lead = await prisma.domainLeadAssignment.findFirst({
@@ -22,6 +23,7 @@ export async function canEditResourcesPage(
 
 /** The domains this user leads this term (empty for anyone else). */
 export async function ledDomainIds(userId: string): Promise<string[]> {
+  if (elevatedRolesWithheld()) return [];
   const term = await currentTerm();
   if (!term) return [];
   const rows = await prisma.domainLeadAssignment.findMany({

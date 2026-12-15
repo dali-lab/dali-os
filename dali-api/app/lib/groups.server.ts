@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { activeDomainLeadWhere, currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { cachedGroupDefinitions, cachedTerms } from "~/lib/reference-cache.server";
 
@@ -627,16 +628,15 @@ async function deriveUserGroups(userId: string, request?: Request) {
   const userOfferingIds = new Set(userEducationApps.map((r) => r.offeringId));
 
   const coreCycleTermIdSet = new Set(coreCycleTermIds);
-  const isInCore = userCoreAssignments.some((r) => coreCycleTermIdSet.has(r.termId));
+  const withheld = elevatedRolesWithheld();
+  const isInCore = !withheld && userCoreAssignments.some((r) => coreCycleTermIdSet.has(r.termId));
   const isAlum = userRow?.membershipStatus === "Alumni" && userRow.daliMember != null;
   // Mirrors resolveDomainMembers' `user: ACTIVE_LAB_MEMBER_WHERE` gate.
   const isActiveLabMember =
     userRow?.membershipStatus === "Active" && userRow.daliMember != null;
   const isInHiring =
-    isInCore ||
-    userDomainLeads.length > 0 ||
-    userReviewers.length > 0 ||
-    userInterviewers.length > 0;
+    !withheld &&
+    (isInCore || userDomainLeads.length > 0 || userReviewers.length > 0 || userInterviewers.length > 0);
   // Core plus the per-user lab-mentor predicate: the inverse of resolveMentorMembers.
   const isInMentors =
     needsMentors && (isInCore || (await isLabMentor(userId, currentTermRow?.id, request)));

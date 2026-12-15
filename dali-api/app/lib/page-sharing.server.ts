@@ -14,6 +14,7 @@ import { BadRequestError } from "~/lib/http-error";
 import { prisma } from "~/lib/db.server";
 import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
 import type { SharePrincipalType, SharePermission } from "~/generated/prisma/client";
 
@@ -59,7 +60,7 @@ export async function groupIdsForUser(userId: string, request?: Request): Promis
   // re-derives this once per page, so the sidebar Favorites/Recents read (dozens
   // of pages) would otherwise repeat it per page.
   if (request) {
-    return cachedForRequest(request, `groupIdsForUser:${userId}`, () =>
+    return cachedForRequest(request, `groupIdsForUser:${userId}${elevatedRolesWithheld() ? ":withheld" : ""}`, () =>
       computeGroupIdsForUser(userId, request),
     );
   }

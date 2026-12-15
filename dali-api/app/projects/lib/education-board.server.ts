@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { currentTerm } from "~/lib/roles";
 
 const EDUCATION_BOARD_SELECT = { id: true, name: true } as const;
@@ -37,6 +38,7 @@ export async function currentTermInstructorIds(request?: Request): Promise<Set<s
 }
 
 export async function isCurrentTermInstructor(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const term = await currentTerm(request);
   if (!term) return false;
   const row = await prisma.instructorAssignment.findFirst({

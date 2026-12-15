@@ -1,4 +1,5 @@
 import { withCors } from "~/lib/cors";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { getUserRoles, isCoreCycle, isCycleAdmin, isLeadOfDomain } from "~/lib/roles";
 
 /**
@@ -8,6 +9,7 @@ import { getUserRoles, isCoreCycle, isCycleAdmin, isLeadOfDomain } from "~/lib/r
  * Lab members cycle. Without `domainId` only the cycle admin passes.
  */
 export async function canManageCycle(userId: string, cycleId: string, domainId?: string | null): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (await isCycleAdmin(userId, cycleId)) return true;
   if (!domainId || (await isCoreCycle(cycleId))) return false;
   return isLeadOfDomain(userId, domainId);
@@ -25,6 +27,7 @@ export async function requireCycleAccess(
 
 /** Reads every domain of a cycle. Anyone else with cycle access reads only the domains they review. */
 export async function seesAllCycleDomains(userId: string, cycleId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const roles = await getUserRoles(userId, request);
   if (roles.isAdmin) return true;
   if (await isCoreCycle(cycleId)) return false;

@@ -30,6 +30,7 @@ import {
 } from "~/lib/betterauth-email-alias.server";
 import { rejectBlockedIp, rejectDirectMagicLink, throttleOtpSend } from "~/lib/betterauth-otp-throttle.server";
 import { rejectAdminPluginRequest, rejectImpersonatedAuthRequest } from "~/lib/betterauth-impersonation-guard.server";
+import { rejectOAuthGrantAuthRequest } from "~/lib/betterauth-oauth-guard.server";
 import { getEnv } from "~/lib/env.server";
 
 // Deduplicate the trusted origins list — in single-server deployments
@@ -287,6 +288,7 @@ export const auth = betterAuth({
       await rejectBlockedIp(ctx);
       rejectDirectMagicLink(ctx);
       rejectAdminPluginRequest(ctx);
+      await rejectOAuthGrantAuthRequest(ctx);
       await rejectImpersonatedAuthRequest(ctx);
       await canonicalizeEmailBody(ctx);
       // After canonicalizing, so an alias and its canonical share one bucket.

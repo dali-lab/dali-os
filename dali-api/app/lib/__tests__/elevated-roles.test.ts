@@ -33,7 +33,7 @@ beforeEach(() => {
 });
 
 describe("member-only context", () => {
-  it("reports Core, Admin and Staff roles as false while keeping member-level roles", async () => {
+  it("reports every elevated role as false while keeping membership", async () => {
     const full = await getUserRoles("u1");
     expect(full).toMatchObject({ isCore: true, isAdmin: true, isStaff: true, canViewStaffing: true });
     const roles = await runWithoutElevatedRoles(() => getUserRoles("u1"));
@@ -43,9 +43,11 @@ describe("member-only context", () => {
       isAdmin: false,
       isStaff: false,
       canViewStaffing: false,
-      isDomainLead: true,
-      isInstructor: true,
-      canViewForms: true,
+      isLabMember: true,
+      isDomainLead: false,
+      isInstructor: false,
+      isInterviewer: false,
+      canViewForms: false,
     });
   });
 
