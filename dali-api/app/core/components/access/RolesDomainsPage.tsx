@@ -88,10 +88,7 @@ export function RolesDomainsPage({ data }: { data: Data }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <OsPageHeader
-        title="Roles & domains"
-        description="Who can do what in the lab: Admin and Staff access, Core titles, and each person's domain level and lead roles."
-      />
+      <OsPageHeader title="Roles & domains" />
 
       <section aria-labelledby="domains-heading" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-3 px-1">

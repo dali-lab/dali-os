@@ -60,7 +60,7 @@ export function FilterBar({
   columns: FilterBarColumn[];
   onClearAll: () => void;
   /** Right-aligned line, e.g. "12 of 49 responses". */
-  count: ReactNode;
+  count?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [stageKey, setStageKey] = useState<string | null>(null);
@@ -155,9 +155,11 @@ export function FilterBar({
         </Button>
       )}
 
-      <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
-        {count}
-      </p>
+      {count != null && (
+        <p className="ml-auto text-xs text-muted-foreground" aria-live="polite">
+          {count}
+        </p>
+      )}
     </div>
   );
 }

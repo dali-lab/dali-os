@@ -53,12 +53,8 @@ export default function Teaching() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="sr-only">Teaching</h1>
-          <p className="mt-1.5 text-sm text-os-grey">What you teach, and what each one needs from you.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/education/offerings" className={buttonClasses("ghost", "sm")}>
-            Browse offerings
-          </Link>
           {isCore && (
             <>
               <Link to="/education/certificate-templates" className={buttonClasses("secondary", "sm")}>

@@ -38,8 +38,7 @@ export default function PartnersCrmLayout() {
     <PageRowControlsScope>
       <div className="flex min-h-0 flex-1 flex-col gap-4">
         <header className="flex flex-col gap-1">
-          <h1 className={os.pageTitle}>Partners</h1>
-          <p className={os.bodyText}>Applications, renewals and term planning for partner projects</p>
+          <h1 className="sr-only">Partners</h1>
         </header>
         <PageTabRow
           label="Partners"

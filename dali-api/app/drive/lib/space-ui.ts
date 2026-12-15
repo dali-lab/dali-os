@@ -204,15 +204,6 @@ export type PastSpace = {
   scope: string;
 };
 
-export type PastFilters = { term: string; kind: "all" | "project" | "course"; onlyMine: boolean };
-export const NO_PAST_FILTERS: PastFilters = { term: "all", kind: "all", onlyMine: false };
-
-export function filterPast(spaces: PastSpace[], f: PastFilters): PastSpace[] {
-  return spaces.filter(
-    (s) => (f.term === "all" || s.endedTerm === f.term) && (f.kind === "all" || s.kind === f.kind) && (!f.onlyMine || s.mine),
-  );
-}
-
 export type PastGroup = { term: string | null; spaces: PastSpace[] };
 
 /** Newest term first, spaces by name inside it; spaces with no term last. */

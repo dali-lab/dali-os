@@ -1,18 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { Check } from "lucide-react";
+import { CalendarDays, Check, Shapes } from "lucide-react";
 import type { OfferingType } from "~/education/lib/offering-type";
 import { OfferingTypeTile } from "~/education/components/OfferingTypeTile";
 import { OfferingCoverArt } from "~/education/components/OfferingCover";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { FilterGroup, FilterPill, FiltersPopover } from "~/components/ui/filter-panel";
-import { TermFilter } from "~/components/TermFilter";
+import { ColumnFilters, type FilterColumn } from "~/projects/components/ColumnFilters";
+import type { ColumnFilter } from "~/projects/lib/submission-filters";
+import { pickedValue } from "~/projects/components/StaffingFilters";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { useOsChrome } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { UPCOMING, type TermOption } from "~/lib/terms.shared";
+import { UPCOMING, termFilterOrder, type TermOption } from "~/lib/terms.shared";
 import { cn } from "~/lib/cn";
 
 export type BrowseOffering = {
@@ -49,6 +50,53 @@ export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessi
     return `${day.format(start)} · ${time.format(start)}`;
   }
   return `${day.format(start)} to ${day.format(end)}`;
+}
+
+export function offeringFilterState(types: readonly OfferingType[], termId: string): ColumnFilter[] {
+  return [
+    ...(types.length ? [{ columnKey: "type", values: [...types] }] : []),
+    ...(termId ? [{ columnKey: "term", values: [termId] }] : []),
+  ];
+}
+
+function OfferingFilters({
+  types,
+  onTypesChange,
+  terms,
+  termId,
+  defaultTerm,
+  onTermChange,
+}: {
+  types: OfferingType[];
+  onTypesChange: (next: OfferingType[]) => void;
+  terms: TermOption[];
+  termId: string;
+  defaultTerm: string;
+  onTermChange: (id: string) => void;
+}) {
+  const termLabels = useMemo(() => new Map(termFilterOrder(terms, { includeUpcoming: true }).map((o) => [o.value, o.label])), [terms]);
+  const columns = useMemo<FilterColumn[]>(
+    () => [
+      { key: "type", label: "Type", icon: Shapes, hideCounts: true, order: TYPES.map((t) => t.value), optionLabel: (v) => TYPES.find((t) => t.value === v)?.label ?? v },
+      { key: "term", label: "Term", icon: CalendarDays, hideCounts: true, order: [...termLabels.keys()], optionLabel: (v) => termLabels.get(v) ?? v },
+    ],
+    [termLabels],
+  );
+  return (
+    <ColumnFilters
+      columns={columns}
+      rows={[]}
+      filters={offeringFilterState(types, termId)}
+      onChange={(next) => {
+        const values = (key: string) => next.find((f) => f.columnKey === key)?.values ?? [];
+        onTypesChange(values("type") as OfferingType[]);
+        const term = pickedValue(values("term"), termId, defaultTerm);
+        if (term !== termId) onTermChange(term);
+      }}
+      shownCount={0}
+      showCount={false}
+    />
+  );
 }
 
 function SignUpChip({ open }: { open: boolean }) {
@@ -224,9 +272,6 @@ export function OfferingsBrowser({
   const termChanged = selectedTerm !== defaultTerm;
   const anyFilter = q !== "" || types.length > 0 || termChanged;
 
-  const toggleType = (t: OfferingType) =>
-    setTypes((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
-
   const clearAll = () => {
     setQuery("");
     setTypes([]);
@@ -248,21 +293,18 @@ export function OfferingsBrowser({
           placeholder="Search by course name"
           containerClassName="flex-1 min-w-[240px] max-w-[420px]"
         />
-        <FiltersPopover count={types.length} onReset={() => setTypes([])} align="left">
-          <FilterGroup label="Type">
-            {TYPES.map((t) => (
-              <FilterPill
-                key={t.value}
-                selected={types.includes(t.value)}
-                onClick={() => toggleType(t.value)}
-              >
-                {t.label}
-              </FilterPill>
-            ))}
-          </FilterGroup>
-        </FiltersPopover>
-        <span aria-hidden className="hidden h-6 w-px bg-border sm:block" />
-        <TermFilter terms={terms} selected={selectedTerm} includeUpcoming replace />
+        <OfferingFilters
+          types={types}
+          onTypesChange={setTypes}
+          terms={terms}
+          termId={selectedTerm}
+          defaultTerm={defaultTerm}
+          onTermChange={(id) => {
+            const next = new URLSearchParams(searchParams);
+            next.set("term", id);
+            setSearchParams(next, { replace: true });
+          }}
+        />
         {anyFilter && (
           <button
             type="button"

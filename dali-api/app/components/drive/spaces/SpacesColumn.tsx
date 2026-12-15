@@ -1,7 +1,6 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { GraduationCap, HardDrive, Home, Lock, Trash2, Users, Shield } from "lucide-react";
 import { cn } from "~/lib/cn";
-import { areaInk } from "~/lib/nav-areas";
 import type { SpaceLink, SpacesColumnData } from "~/drive/lib/space-ui";
 import { SpaceTile } from "./SpaceTile";
 
@@ -15,13 +14,13 @@ export type ActiveSpace =
   | { kind: "project" | "course"; id: string };
 
 const ROW =
-  "flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] text-muted-foreground transition-colors hover:bg-os-hover hover:text-foreground";
-const ACTIVE =
-  "bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] font-semibold text-foreground hover:bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)]";
+  "relative flex h-8 w-full items-center gap-2 rounded-lg px-2 text-left text-[13px] transition-colors";
+const IDLE = "text-muted-foreground hover:bg-os-hover hover:text-foreground";
+const ACTIVE = "font-semibold text-foreground";
 
 function Row({ testid, active, onClick, children }: { testid: string; active: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" data-testid={testid} aria-current={active ? "page" : undefined} onClick={onClick} className={cn(ROW, active && ACTIVE)}>
+    <button type="button" data-testid={testid} aria-current={active ? "page" : undefined} onClick={onClick} className={cn(ROW, active ? ACTIVE : IDLE)}>
       {children}
     </button>
   );
@@ -55,6 +54,13 @@ export function SpacesColumn({
   onPast: () => void;
   onTrash: () => void;
 }) {
+  const navRef = useRef<HTMLElement | null>(null);
+  const [pill, setPill] = useState<{ top: number; height: number } | null>(null);
+  const activeKey = "id" in active ? `${active.kind}:${active.id}` : active.kind;
+  useLayoutEffect(() => {
+    const row = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    setPill(row ? { top: row.offsetTop, height: row.offsetHeight } : null);
+  }, [activeKey, data]);
   const spaceRows = (kind: "project" | "course", spaces: SpaceLink[]) =>
     spaces.map((s) => (
       <Row key={s.id} testid={`drive-space-${kind}-${s.id}`} active={isActive(active, kind, s.id)} onClick={() => onSpace({ kind, id: s.id })}>
@@ -65,9 +71,18 @@ export function SpacesColumn({
   return (
     <nav
       aria-label="Spaces"
+      ref={navRef}
       data-testid="drive-spaces-column"
-      className="flex w-[232px] shrink-0 flex-col gap-0.5 self-stretch overflow-y-auto border-r border-border pr-3"
+      className="relative flex w-[232px] shrink-0 flex-col gap-0.5 self-stretch overflow-y-auto border-r border-border pr-3"
     >
+      {pill && (
+        <span
+          aria-hidden
+          data-testid="drive-space-pill"
+          style={pill}
+          className="absolute left-0 right-3 rounded-lg bg-[color-mix(in_srgb,var(--area-tint)_var(--os-rail-pill-mix,16%),transparent)] transition-[top,height] duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+        />
+      )}
       <Row testid="drive-space-home" active={isActive(active, "home")} onClick={onHome}>
         <Home className="h-4 w-4 shrink-0" />
         Home
@@ -84,9 +99,7 @@ export function SpacesColumn({
         <Row testid="drive-space-core" active={isActive(active, "core")} onClick={() => onSpace({ kind: "core" })}>
           <Shield className="h-4 w-4 shrink-0" />
           Core
-          <span data-testid="drive-space-core-tag" className="ml-auto text-[10px] font-medium" style={{ color: areaInk("core") }}>
-            Core only
-          </span>
+          <Lock data-testid="drive-space-core-tag" aria-label="Core only" className="ml-auto h-3.5 w-3.5 shrink-0 text-os-muted" />
         </Row>
       )}
 

@@ -66,11 +66,12 @@ export function ScopeContents({
   const spaces = useSpacesLayout();
   if (scope.loaded === false) return <EmptyLine>Loading…</EmptyLine>;
   if (listing.length === 0) {
-    return isSharedSpace ? (
+    const empty = isSharedSpace ? (
       <EmptyLine>Documents shared with you by name appear here.</EmptyLine>
     ) : (
       <EmptyState art="folder-upload" title="This folder is empty">Files dropped here upload to this folder.</EmptyState>
     );
+    return spaces ? <div className="os-glass os-glass-gloss rounded-xl p-1.5">{empty}</div> : empty;
   }
 
   const bandFolders = atScopeTop && !spaces ? listing.filter((item) => item.type === "folder") : [];
@@ -134,7 +135,7 @@ export function ScopeContents({
       {band}
       {filesHeading}
       {files.length > 0 && (
-        <>
+        <div className={spaces ? "os-glass os-glass-gloss rounded-xl p-1.5" : undefined}>
           {/* Column header (sortable) */}
           <div
             data-testid="drive-list-header"
@@ -150,7 +151,7 @@ export function ScopeContents({
             {!spaces && <SortHeader label="Size" active={sort.key === "size"} dir={sort.dir} onClick={() => onToggleSort("size")} align="right" testid="drive-sort-size" className="hidden md:inline-flex" />}
             <span aria-hidden="true" />
           </div>
-          <div className="flex flex-col divide-y divide-border/50">
+          <div className={`flex flex-col ${spaces ? "" : "divide-y divide-border/50"}`}>
             {files.map((item) => (
               <ListRow
                 key={item.id}
@@ -165,7 +166,7 @@ export function ScopeContents({
               />
             ))}
           </div>
-        </>
+        </div>
       )}
     </div>
   );
@@ -291,7 +292,7 @@ export function ListRow({
                 : "hover:bg-os-hover"
       }`}
     >
-      <span className="flex items-center gap-2 min-w-0">
+      <span className={`flex items-center min-w-0 ${spaces ? "gap-4" : "gap-2"}`}>
         <ItemGlyphTip item={item} scopeId={scopeId} />
         {spaces ? (
           <span className="flex min-w-0 flex-col">
@@ -473,6 +474,7 @@ export function FolderCard({
   onTogglePartnerVisible?: (item: DriveItem, next: boolean) => void;
 }) {
   const t = useDriveText();
+  const spaces = useSpacesLayout();
   const drag = useDraggable({ id: `${scopeId}::${item.id}`, data: { item, scopeId }, disabled: !canDrag(item) });
   const drop = useDroppable({
     id: `${scopeId}::drop::${item.id}`,
@@ -497,7 +499,7 @@ export function FolderCard({
       onDoubleClick={(e) => handlers.onDoubleClick(item.id, e)}
       data-selected={selected}
       onContextMenu={() => handlers.onContext(item.id)}
-      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card border border-border p-3 touch-manipulation cursor-default select-none transition-colors ${
+      className={`group relative flex w-48 shrink-0 flex-col gap-3 rounded-os-card p-3 touch-manipulation cursor-default select-none transition-colors ${spaces ? "os-glass os-glass-gloss" : "border border-border"} ${
         drag.isDragging ? "opacity-40" : ""
       } ${
         drop.isOver || fileDrop.over
@@ -506,7 +508,9 @@ export function FolderCard({
             ? "bg-os-container"
             : focused
               ? "bg-os-hover"
-              : "bg-os-card hover:bg-os-card-hover"
+              : spaces
+                ? "hover:bg-os-hover/40"
+                : "bg-os-card hover:bg-os-card-hover"
       }`}
     >
       <div className="absolute right-1.5 top-1.5 flex items-center">

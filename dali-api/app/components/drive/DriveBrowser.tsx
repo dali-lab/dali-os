@@ -107,7 +107,6 @@ export type DriveBrowserProps = {
    *  the hub; sits at the end of the row, right of the search field. */
   overflowMenu?: ReactNode;
   /** Tag chip row, rendered under the toolbar. Owned by the hub. */
-  tagChips?: ReactNode;
   /**
    * Keep only items carrying a selected tag. Its *presence* means the filter is
    * on — the hub passes undefined when nothing is selected — so there is no
@@ -176,7 +175,6 @@ export function DriveBrowser({
   newMenu,
   rowControls,
   overflowMenu,
-  tagChips,
   tagFilter,
   onShareItem,
   onTagClick,
@@ -719,7 +717,7 @@ export function DriveBrowser({
   // nowhere to go greys out rather than disappearing, so the controls beside it
   // never shift sideways.
   const historyPair = (
-    <div data-testid="drive-history" className="inline-flex shrink-0 items-center gap-1">
+    <div data-testid="drive-history" className="inline-flex shrink-0 items-center">
       <Tooltip content="Back">
         <button
           type="button"
@@ -955,8 +953,6 @@ export function DriveBrowser({
           </div>
         </div>
 
-        {tagChips}
-
         <div className="flex gap-3 min-w-0 items-start">
           {/* The listing is a window: one surface whose header carries
               where you are (the trail), how you got there (< >), how you are
@@ -964,8 +960,8 @@ export function DriveBrowser({
               (search). The page title above no longer has a stray folder name
               hanging under it, and every control that acts on the table now
               sits on the table. */}
-          <div className="relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background p-3 md:p-5">
-            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <div className={cn("relative min-w-0 flex-1 overflow-hidden rounded-os-card bg-background", !spacesLayout && "p-3 md:p-5")}>
+            <div className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-2">
               {historyPair}
               <Breadcrumb
                 currentScope={currentScope}
@@ -1132,7 +1128,8 @@ export function DriveBrowser({
                 onDragLeave={onFileDragLeave}
                 onDrop={onFileDrop}
                 className={cn(
-                  "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item border border-border select-none",
+                  "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item select-none",
+                  !spacesLayout && "border border-border",
                   "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-accent/30",
                   // Room under the last row for the floating selection bar.
                   // Padding below the content moves nothing above it.

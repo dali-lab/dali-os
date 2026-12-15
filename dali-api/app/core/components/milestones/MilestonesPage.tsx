@@ -77,7 +77,7 @@ function useSend(): Send {
 export function MilestonesPage({ page }: { page: MilestonesPageData }) {
   return (
     <div className="flex flex-col gap-6">
-      <OsPageHeader title="Milestones" description="Goals and plans for each week of the term." />
+      <OsPageHeader title="Milestones" />
       <TermToolbar page={page} />
       {page.term ? (
         <TermBody key={page.term.id} page={page} />
@@ -265,7 +265,9 @@ function WeekCard({
       className={cn(
         "flex min-h-28 flex-col gap-1 rounded-os-card border p-2.5 text-left transition-colors",
         isCurrent ? "border-os-accent" : "border-transparent",
-        isSelected ? "bg-os-container" : "bg-os-card hover:bg-os-card-hover",
+        isSelected
+          ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,transparent)]"
+          : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,transparent)]",
         isOver && "ring-2 ring-os-accent",
       )}
     >

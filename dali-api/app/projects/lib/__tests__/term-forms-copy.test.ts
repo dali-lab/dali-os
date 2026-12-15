@@ -106,6 +106,13 @@ describe("rowChip and rowProgress", () => {
     });
   });
 
+  it("never shows more responses than expected as a fraction", () => {
+    expect(rowProgress(row({ state: "open", binding: binding(), counts: counts({ responded: 13, expected: 9 }) }))).toEqual({
+      text: "13 responded · 9 expected",
+      pct: 100,
+    });
+  });
+
   it("drops the total when it can't be known", () => {
     expect(rowProgress(row({ state: "closed", binding: binding(), counts: counts({ expected: null }) }))).toEqual({
       text: "58 responded",

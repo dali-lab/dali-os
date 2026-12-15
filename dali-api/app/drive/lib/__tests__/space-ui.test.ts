@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  filterPast,
   groupPastByTerm,
   itemSecondLine,
   meetingWhen,
   membersChipLabel,
-  NO_PAST_FILTERS,
   pastMembersLabel,
   pastRowLine,
   spaceHref,
@@ -169,13 +167,6 @@ describe("Past", () => {
     const groups = groupPastByTerm(spaces);
     expect(groups.map((g) => g.term)).toEqual(["26S", "25F", null]);
     expect(groups[0].spaces.map((s) => s.name)).toEqual(["Alpha", "Zeta"]);
-  });
-
-  it("filters by term, by project or course, and to only mine", () => {
-    expect(filterPast(spaces, { ...NO_PAST_FILTERS, term: "25F" }).map((s) => s.id)).toEqual(["c"]);
-    expect(filterPast(spaces, { ...NO_PAST_FILTERS, kind: "course" }).map((s) => s.id)).toEqual(["b"]);
-    expect(filterPast(spaces, { ...NO_PAST_FILTERS, onlyMine: true }).map((s) => s.id)).toEqual(["a", "c", "d"]);
-    expect(filterPast(spaces, NO_PAST_FILTERS)).toHaveLength(4);
   });
 
   it("words each row from what is known about it", () => {

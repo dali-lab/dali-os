@@ -137,7 +137,7 @@ export default function HiringLeadDashboard() {
   const { formClass, fieldLabel, formTrigger } = useOsChrome();
 
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-4">
       <header className="flex items-center justify-end gap-4">
         <h1 className="sr-only">Cycles</h1>
         <button type="button" className="os-add-btn" onClick={() => setShowModal(true)}>
