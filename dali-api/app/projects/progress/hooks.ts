@@ -277,9 +277,10 @@ export function useSidePanel(): {
 } {
   const [params] = useSearchParams();
   const write = useParamWriter();
-  const writeOpen = useParamWriter(recordPanelWriteOptions);
   const side = params.get(PARAMS.side);
   const alias = params.get(PARAMS.taskAlias);
+  const alreadyOpen = Boolean(side || alias);
+  const writeOpen = useParamWriter(useCallback(() => recordPanelWriteOptions(alreadyOpen), [alreadyOpen]));
   const panel = useMemo(
     () => parseSide(new URLSearchParams({ ...(side ? { side } : {}), ...(alias ? { task: alias } : {}) })),
     [side, alias],

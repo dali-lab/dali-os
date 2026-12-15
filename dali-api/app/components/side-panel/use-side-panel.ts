@@ -28,8 +28,8 @@ export function recordPanelCoversPage(): boolean {
   return window.matchMedia?.("(max-width: 1023.98px)")?.matches ?? false;
 }
 
-export function recordPanelWriteOptions() {
-  return { replace: !recordPanelCoversPage(), preventScrollReset: true };
+export function recordPanelWriteOptions(alreadyOpen = false) {
+  return { replace: alreadyOpen || !recordPanelCoversPage(), preventScrollReset: true };
 }
 
 export function useNamedRecordPanel() {
@@ -47,8 +47,8 @@ export function useRecordPanel(type: string) {
         const next = new URLSearchParams(prev);
         next.set(SIDE_PARAM, formatSidePanel({ type, id: nextId }));
         return next;
-      }, recordPanelWriteOptions()),
-    [setParams, type],
+      }, recordPanelWriteOptions(id !== null)),
+    [setParams, type, id],
   );
   const close = useCallback(
     () =>
