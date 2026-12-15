@@ -509,8 +509,8 @@ function DelibsCard({
         overlay
           ? "shadow-lg cursor-grabbing"
           : isClosed
-            ? "shadow-sm cursor-pointer"
-            : "shadow-sm cursor-grab hover:shadow-md active:cursor-grabbing"
+            ? "cursor-pointer"
+            : "cursor-grab active:cursor-grabbing"
       } ${isDragging ? "opacity-50" : ""}`}
     >
       <div className="flex items-start gap-2">
