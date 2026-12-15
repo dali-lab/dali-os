@@ -7,6 +7,8 @@ import { categorize } from "~/lib/file-type";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
 import { Modal } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
@@ -524,7 +526,7 @@ function SharedFilePreviewModal({
       open
       onClose={onClose}
       labelledBy="shared-file-preview-title"
-      containerClassName="os-modal-card max-w-3xl w-full my-auto max-h-[85vh] flex flex-col"
+      containerClassName={cn(modalCardClass("max-w-3xl"), "flex flex-col")}
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <h2
