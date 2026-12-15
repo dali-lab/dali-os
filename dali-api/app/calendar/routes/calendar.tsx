@@ -4,11 +4,9 @@ import type { ComposerState } from "~/calendar/components/composer";
 import {
   CalendarSearchBar,
   CalendarSettingsModal,
-  ClassesManagerModal,
   CreateEventModal,
   EditMeetingModal,
   EventComposer,
-  WorkingHoursPopover,
   preloadCalendarOverlays,
 } from "~/calendar/components/lazy-overlays";
 import { whenIdle } from "~/components/NavPreloader";
@@ -23,7 +21,6 @@ import {
   CalendarPlus,
   Clock3,
   Loader2,
-  Search,
   Settings,
   X,
 } from "lucide-react";
@@ -107,6 +104,7 @@ import { AgendaView } from "~/calendar/components/AgendaView";
 import { TimesheetEditPopover, TimesheetDragPopover, LogHoursDialog } from "~/calendar/components/timesheet";
 import { settingsSectionParam } from "~/calendar/lib/settings-section";
 import { CalendarSidebar } from "~/calendar/components/CalendarSidebar";
+import { SearchEventsButton } from "~/calendar/components/SearchEventsButton";
 import { fetchParticipantOptions, useParticipantOptions } from "~/calendar/lib/participant-options";
 import { useIsMobile } from "~/hooks/useIsMobile";
 import { usePersistedState, stringSetCodec } from "~/hooks/usePersistedState";
@@ -371,12 +369,7 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Search bar (anchored to its toolbar button). Null anchor = closed.
   const [searchAnchor, setSearchAnchor] = useState<DOMRect | null>(null);
-  // Anchored popover that replaced the old settings modal: working-hours edit
-  // (from the layer row). Null anchor = closed.
-  const [hoursAnchor, setHoursAnchor] = useState<DOMRect | null>(null);
-  const [classesOpen, setClassesOpen] = useState(false);
   const [composer, setComposer] = useState<ComposerState | null>(null);
   // A DALI meeting handed off from the edit popover to the full editor.
   const [editMeetingId, setEditMeetingId] = useState<string | null>(null);
@@ -556,10 +549,8 @@ function CalendarScreen({ data }: { data: LoaderData }) {
     Boolean(composer) ||
     Boolean(timesheetSel) ||
     Boolean(logHours) ||
-    classesOpen ||
     createModalOpen ||
-    Boolean(searchAnchor) ||
-    Boolean(hoursAnchor);
+    Boolean(searchAnchor);
   useEffect(() => {
     if (anyModalOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -886,6 +877,12 @@ function CalendarScreen({ data }: { data: LoaderData }) {
                 ]}
               />
 
+              <SearchEventsButton
+                open={Boolean(searchAnchor)}
+                onToggle={setSearchAnchor}
+                shortcutEnabled={!anyModalOpen && !settingsOpen && !editMeetingId}
+                className={iconPill}
+              />
               <Tooltip content={ROOM_BOOKING_NAV_ITEM.label}>
                 <Link
                   to={ROOM_BOOKING_NAV_ITEM.href}
@@ -1061,12 +1058,6 @@ function CalendarScreen({ data }: { data: LoaderData }) {
         />
       )}
       <Suspense fallback={null}>
-        {hoursAnchor && (
-          <WorkingHoursPopover data={data} anchor={hoursAnchor} onClose={() => setHoursAnchor(null)} />
-        )}
-        {classesOpen && (
-          <ClassesManagerModal data={data} onClose={() => setClassesOpen(false)} />
-        )}
         {composer && (
           <EventComposer
             data={data}
