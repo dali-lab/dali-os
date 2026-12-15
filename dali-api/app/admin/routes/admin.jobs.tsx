@@ -1,7 +1,7 @@
 import { formatMonthDayTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { redirect, useFetcher, useLoaderData, useRevalidator } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { Loader2, Play, RotateCw } from "lucide-react";
@@ -21,7 +21,8 @@ import { isCore, isAdmin } from "~/lib/roles";
 import { JOBS, resolveJobSettings } from "~/jobs/registry";
 import { jobHealth, lastRunSummary, type JobHealth } from "~/jobs/health";
 import { filterCounts, formatInterval, matchesJobFilter, matchesJobQuery, sortJobs, type JobFilter } from "~/admin/lib/jobs-list";
-import { Drawer } from "~/components/ui/Drawer";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { Segmented } from "~/components/ui/Segmented";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
@@ -246,7 +247,18 @@ function RunButton({ job, controls }: { job: JobView; controls: JobControls }) {
   );
 }
 
-function JobDetail({ job, controls, onClose }: { job: JobView; controls: JobControls; onClose: () => void }) {
+function JobPanel({
+  job,
+  position,
+  onStep,
+  onClose,
+}: {
+  job: JobView;
+  position: { text: string; prev: string | null; next: string | null };
+  onStep: (name: string) => void;
+  onClose: () => void;
+}) {
+  const controls = useJobControls(job);
   const timeZone = useUserTimeZone();
   const { actionBtnPrimary } = useOsChrome();
   const { saveFetcher } = controls;
@@ -257,6 +269,8 @@ function JobDetail({ job, controls, onClose }: { job: JobView; controls: JobCont
   const dirty =
     Number(interval) !== job.intervalMinutes ||
     job.settingDefs.some((s) => Number(settings[s.key]) !== job.settings[s.key]);
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
   const state = STATE[controls.health];
   const duration = formatDuration(job.lastDurationMs);
   const summary = lastRunSummary(job);
@@ -272,10 +286,21 @@ function JobDetail({ job, controls, onClose }: { job: JobView; controls: JobCont
   }
 
   return (
-    <Drawer
-      open
+    <SidePanelContent
+      type="job"
+      id={job.name}
+      title={job.name}
+      crumbs={[
+        { id: "jobs", label: "Jobs", onSelect: onClose },
+        { id: job.name, label: job.name },
+      ]}
+      nav={{
+        position: position.text,
+        prev: position.prev ? () => onStep(position.prev!) : undefined,
+        next: position.next ? () => onStep(position.next!) : undefined,
+      }}
+      isDirty={() => dirtyRef.current}
       onClose={onClose}
-      title={<span className="font-mono">{job.name}</span>}
       footer={
         <div className="flex items-center justify-end gap-3">
           {dirty && (
@@ -373,11 +398,11 @@ function JobDetail({ job, controls, onClose }: { job: JobView; controls: JobCont
           <JobHistory name={job.name} />
         </section>
       </div>
-    </Drawer>
+    </SidePanelContent>
   );
 }
 
-function JobRow({ job, open, onOpen, onClose }: { job: JobView; open: boolean; onOpen: () => void; onClose: () => void }) {
+function JobRow({ job, onOpen }: { job: JobView; onOpen: () => void }) {
   const timeZone = useUserTimeZone();
   const controls = useJobControls(job);
   const state = STATE[controls.health];
@@ -397,11 +422,6 @@ function JobRow({ job, open, onOpen, onClose }: { job: JobView; open: boolean; o
         >
           {job.name}
         </button>
-        {open && (
-          <span onClick={stop} className="contents">
-            <JobDetail job={job} controls={controls} onClose={onClose} />
-          </span>
-        )}
       </td>
       <td className={cn(adminTable.td, "whitespace-nowrap")}>
         <Pill tone={state.tone}>{state.label}</Pill>
@@ -447,9 +467,12 @@ export default function AdminJobs() {
   const { panel, bodyText } = useOsChrome();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<JobFilter>("all");
-  const [openJob, setOpenJob] = useState<string | null>(null);
+  const { id: openJob, open: openPanel, close: closePanel } = useRecordPanel("job");
   const counts = filterCounts(jobs);
   const visible = sortJobs(jobs).filter((j) => matchesJobFilter(j.health, filter) && matchesJobQuery(j, query));
+
+  const openIndex = openJob ? visible.findIndex((j) => j.name === openJob) : -1;
+  const openJobView = openIndex >= 0 ? visible[openIndex]! : null;
 
   return (
     <div className="flex flex-col gap-8">
@@ -503,17 +526,24 @@ export default function AdminJobs() {
             </thead>
             <tbody>
               {visible.map((job) => (
-                <JobRow
-                  key={job.name}
-                  job={job}
-                  open={openJob === job.name}
-                  onOpen={() => setOpenJob(job.name)}
-                  onClose={() => setOpenJob(null)}
-                />
+                <JobRow key={job.name} job={job} onOpen={() => openPanel(job.name)} />
               ))}
             </tbody>
           </table>
         </div>
+      )}
+      {openJobView && (
+        <JobPanel
+          key={openJobView.name}
+          job={openJobView}
+          position={{
+            text: `${openIndex + 1} of ${visible.length}`,
+            prev: visible[openIndex - 1]?.name ?? null,
+            next: visible[openIndex + 1]?.name ?? null,
+          }}
+          onStep={openPanel}
+          onClose={closePanel}
+        />
       )}
     </div>
   );

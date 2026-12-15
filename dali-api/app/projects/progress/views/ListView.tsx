@@ -15,6 +15,7 @@ import { type TaskStatus } from "~/projects/lib/task-board";
 import { useProgress } from "../context";
 import { flattenSprints, formatDay } from "../sprints";
 import { useDueFilter } from "../hooks";
+import { useRegisterTaskOrder } from "../task-order";
 import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
@@ -164,6 +165,7 @@ export function ListView({ tasks, sprint, display, openTask }: ListViewProps) {
 
   const filtered = tasks.length > 0;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
+  useRegisterTaskOrder(rowIds);
   const { selected, selectedIds, allSelected, clear, replace, toggleAll, onRowChange } = useRowSelection(rowIds, { enabled: canEdit });
 
   async function apply(req: BulkRequest) {

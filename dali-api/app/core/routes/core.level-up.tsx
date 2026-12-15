@@ -34,10 +34,8 @@ export async function action({ request }: Route.ActionArgs) {
 
 export default function LevelUpDatabase() {
   const data = useLoaderData<typeof loader>();
-  const { tableProps, dialog } = useLevelUpTable(data.gate === "ok" && data.canManage, false);
+  const { tableProps } = useLevelUpTable(data.gate === "ok" && data.canManage, false);
   return (
-    <StaffingBoardPage data={data} slot={SLOT} label="Level Up" emptyLabel="Level Up" tableProps={tableProps}>
-      {dialog}
-    </StaffingBoardPage>
+    <StaffingBoardPage data={data} slot={SLOT} label="Level Up" emptyLabel="Level Up" tableProps={tableProps} />
   );
 }

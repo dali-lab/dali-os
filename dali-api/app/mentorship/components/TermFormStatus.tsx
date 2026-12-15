@@ -3,7 +3,8 @@ import { Check, X } from "lucide-react";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { AnswerValue } from "~/forms/components/AnswerValue";
-import { ResponseDrawer } from "~/forms/components/ResponseDrawer";
+import { Drawer } from "~/components/ui/Drawer";
+import { ResponseAnswers } from "~/forms/components/ResponseAnswers";
 import { Pill } from "~/components/ui/Pill";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -44,13 +45,14 @@ export function TermFormStatus({
           Submitted
         </Pill>
       </button>
-      <ResponseDrawer
-        open={open}
-        onClose={() => setOpen(false)}
-        title={formName}
-        subtitle={`${personName} · ${new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`}
-        fields={response.rows}
-      />
+      <Drawer open={open} onClose={() => setOpen(false)} title={formName}>
+        <p className="shrink-0 px-6 pb-4 text-xs text-muted-foreground">
+          {personName} · {new Date(response.submittedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+        </p>
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+          <ResponseAnswers fields={response.rows} />
+        </div>
+      </Drawer>
     </>
   );
 }

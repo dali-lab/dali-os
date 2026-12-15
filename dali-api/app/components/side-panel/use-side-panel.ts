@@ -1,10 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import {
+  ASK_PANEL,
   SIDE_PARAM,
   formatSidePanel,
+  namedRecordPanel,
+  parseSidePanel,
+  rememberReplacedRecord,
+  takeReplacedRecord,
   getKeptSidePanel,
   getServerKeptSidePanel,
+  isGlobalSidePanel,
   setKeptSidePanel,
   sidePanelForUrl,
   subscribeKeptSidePanel,
@@ -18,6 +24,44 @@ export function panelCoversPage(): boolean {
   return window.matchMedia?.("(max-width: 767.98px)")?.matches ?? false;
 }
 
+export function recordPanelCoversPage(): boolean {
+  return window.matchMedia?.("(max-width: 1023.98px)")?.matches ?? false;
+}
+
+export function recordPanelWriteOptions(alreadyOpen = false) {
+  return { replace: alreadyOpen || !recordPanelCoversPage(), preventScrollReset: true };
+}
+
+export function useNamedRecordPanel() {
+  const { search } = useLocation();
+  return useMemo(() => namedRecordPanel(search), [search]);
+}
+
+export function useRecordPanel(type: string) {
+  const [params, setParams] = useSearchParams();
+  const parsed = parseSidePanel(params.get(SIDE_PARAM));
+  const id = parsed?.type === type ? parsed.id : null;
+  const open = useCallback(
+    (nextId: string) =>
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(SIDE_PARAM, formatSidePanel({ type, id: nextId }));
+        return next;
+      }, recordPanelWriteOptions(id !== null)),
+    [setParams, type, id],
+  );
+  const close = useCallback(
+    () =>
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete(SIDE_PARAM);
+        return next;
+      }, { replace: true, preventScrollReset: true }),
+    [setParams],
+  );
+  return { id, open, close };
+}
+
 export function useVisibleSidePanel(): SidePanel | null {
   const location = useLocation();
   const kept = useSyncExternalStore(subscribeKeptSidePanel, getKeptSidePanel, getServerKeptSidePanel);
@@ -26,7 +70,7 @@ export function useVisibleSidePanel(): SidePanel | null {
 
 export function useSidePanel() {
   const [params, setParams] = useSearchParams();
-  const { key } = useLocation();
+  const { key, pathname } = useLocation();
   const panel = useVisibleSidePanel();
   const urlNamesPanel = params.has(SIDE_PARAM);
   const open = useCallback(
@@ -41,20 +85,27 @@ export function useSidePanel() {
       }
       setParams(
         (prev) => {
+          const current = prev.get(SIDE_PARAM);
+          const replaced = parseSidePanel(current);
+          if (next.type === ASK_PANEL.type) {
+            rememberReplacedRecord(pathname, replaced && !isGlobalSidePanel(replaced) ? current : null);
+          }
           prev.set(SIDE_PARAM, formatSidePanel(next));
           return prev;
         },
         { replace: !panelCoversPage(), preventScrollReset: true },
       );
     },
-    [setParams, urlNamesPanel, key],
+    [setParams, urlNamesPanel, key, pathname],
   );
   const close = useCallback(() => {
     setKeptSidePanel(null);
     if (urlNamesPanel) {
+      const restore = panel?.type === ASK_PANEL.type ? takeReplacedRecord(pathname) : null;
       setParams(
         (prev) => {
-          prev.delete(SIDE_PARAM);
+          if (restore) prev.set(SIDE_PARAM, restore);
+          else prev.delete(SIDE_PARAM);
           return prev;
         },
         { replace: true, preventScrollReset: true },
@@ -64,7 +115,7 @@ export function useSidePanel() {
     const url = new URL(window.location.href);
     url.searchParams.delete(SIDE_PARAM);
     window.history.replaceState(window.history.state, "", url);
-  }, [setParams, urlNamesPanel]);
+  }, [setParams, urlNamesPanel, panel?.type, pathname]);
   return { panel, open, close };
 }
 

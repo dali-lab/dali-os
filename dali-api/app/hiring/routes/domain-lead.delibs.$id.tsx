@@ -16,7 +16,8 @@ import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/de
 import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
-import { ApplicantContextModal } from "~/hiring/components/delibs/ApplicantContextModal";
+import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
@@ -200,8 +201,8 @@ export default function DelibsKanban() {
   const [dragItem, setDragItem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [selectedDomainApplicationId, setSelectedDomainApplicationId] =
-    useState<string | null>(null);
+  const applicantPanel = useRecordPanel("applicant");
+  const order = useMemo(() => delibsOrder(columns, columnOrder), [columns, columnOrder]);
 
   // Resync local columnOrder from the loader after a revalidation, so concurrent
   // moves by other leads (or newly qualifying apps) show up without a reload.
@@ -364,15 +365,12 @@ export default function DelibsKanban() {
         </div>
       </div>
 
-      {selectedDomainApplicationId && (
-        <ApplicantContextModal
-          domainApplicationId={selectedDomainApplicationId}
-          onClose={() => setSelectedDomainApplicationId(null)}
-          collabToken={collabToken}
-          userName={userName}
-          editable={round?.index === 0}
-        />
-      )}
+      <ApplicantPanel
+        order={order}
+        collabToken={collabToken}
+        userName={userName}
+        editable={round?.index === 0}
+      />
 
       {/* Kanban Board. Migrated from native HTML5 drag to @dnd-kit via the
           shared KanbanBoard primitive: keyboard drag now works, the stray
@@ -396,7 +394,7 @@ export default function DelibsKanban() {
             isClosed={isClosed}
             isDragging={isDragging}
             dragHandleProps={dragHandleProps}
-            onOpen={() => setSelectedDomainApplicationId(da.id)}
+            onOpen={() => applicantPanel.open(da.id)}
           />
         )}
         // A floating copy of the dragged card, portaled above the grid. Without

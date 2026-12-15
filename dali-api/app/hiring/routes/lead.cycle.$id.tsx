@@ -20,7 +20,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, CircleDot, AlertCircle, Circle
 import { useOsChrome } from "~/components/os-chrome";
 import { PageTabRow } from "~/components/os-page";
 import { buttonClasses } from "~/components/ui/Button";
-import { OpenApplicationsConfirmModal } from "~/hiring/components/cycle-setup/OpenApplicationsConfirmModal";
+import { openApplicationsConfirm } from "~/hiring/components/cycle-setup/open-applications-confirm";
 import { NavSection, SectionNavLayout } from "~/hiring/components/cycle-setup/SectionNav";
 import { Pill } from "~/components/ui/Pill";
 import { DomainStatusList } from "~/hiring/components/cycle-setup/DomainStatusList";
@@ -81,7 +81,6 @@ export default function HiringLeadCycleDetails() {
   const allMembers = useCurrentMembers(!isMemberCycle || hasInterviews)
 
   const [showCompleteConfirm, setShowCompleteConfirm] = useState(false)
-  const [showOpenConfirm, setShowOpenConfirm] = useState(false)
 
   const [searchParams, setSearchParams] = useSearchParams()
   const termStart: Date | null = loaderData.progress?.term ? new Date(loaderData.progress.term.startDate) : null
@@ -156,7 +155,16 @@ export default function HiringLeadCycleDetails() {
   const atTerminal = statusIdx < 0 || statusIdx >= STATUS_FLOW.length - 1
   async function runNextStatus() {
     if (cycleStatus === 'UnderReview') return setShowCompleteConfirm(true)
-    if (cycleStatus === 'Draft') return setShowOpenConfirm(true)
+    if (cycleStatus === 'Draft') {
+      await dialog.confirm(
+        openApplicationsConfirm({
+          cycleId: cycleId!,
+          closeDate: cycle?.closeDate ? new Date(cycle.closeDate) : null,
+          onOpened: () => { setCycleStatus('Open'); loadInterviews(); },
+        }),
+      )
+      return
+    }
     if (
       !(await dialog.confirm({
         title: 'Close applications?',
@@ -210,16 +218,6 @@ export default function HiringLeadCycleDetails() {
           onClose={() => setShowCompleteConfirm(false)}
           onCompleted={(forced) => { setShowCompleteConfirm(false); setCycleStatus('Completed'); loadInterviews(); }}
           onError={(msg) => { setShowCompleteConfirm(false); setStatusError(msg); }}
-        />
-      )}
-
-      {showOpenConfirm && (
-        <OpenApplicationsConfirmModal
-          cycleId={cycleId!}
-          closeDate={cycle?.closeDate ? new Date(cycle.closeDate) : null}
-          onClose={() => setShowOpenConfirm(false)}
-          onOpened={() => { setShowOpenConfirm(false); setCycleStatus('Open'); loadInterviews(); }}
-          onError={(msg) => { setShowOpenConfirm(false); setStatusError(msg); }}
         />
       )}
 

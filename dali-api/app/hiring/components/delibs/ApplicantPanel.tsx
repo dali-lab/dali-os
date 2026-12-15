@@ -1,7 +1,9 @@
+import { useEffect, useMemo } from "react";
 import { useFetcher } from "react-router";
 import { DocEditor } from "~/components/doc";
-import { Modal } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
+import type { PanelNav } from "~/components/side-panel/PanelFrame";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import {
   DECISION_TONES,
   INTERVIEW_STATUS_TONES,
@@ -11,122 +13,129 @@ import {
 import { AnswerValue } from "~/forms/components/AnswerValue";
 import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { Pill } from "~/components/ui/Pill";
-import { useEffect } from "react";
 
-export interface ApplicantContextModalProps {
-  domainApplicationId: string;
-  onClose: () => void;
-  /**
-   * When `editable` is true and a `collabToken` is supplied, the interview-prep
-   * note renders as a live collaborative editor (Initial delibs). Otherwise the
-   * note is shown read-only, and hidden entirely when empty.
-   */
+export function delibsOrder(columns: readonly string[], columnOrder: Record<string, string[]>): string[] {
+  return columns.flatMap((column) => columnOrder[column] ?? []);
+}
+
+export function applicantNav(order: readonly string[], id: string, open: (id: string) => void): PanelNav {
+  const at = order.indexOf(id);
+  if (at < 0) return {};
+  return {
+    position: `${at + 1} of ${order.length}`,
+    prev: at > 0 ? () => open(order[at - 1]!) : undefined,
+    next: at < order.length - 1 ? () => open(order[at + 1]!) : undefined,
+  };
+}
+
+export interface ApplicantPanelProps {
+  order: readonly string[];
   collabToken?: string | null;
   userName?: string;
   editable?: boolean;
 }
 
-export function ApplicantContextModal({
-  domainApplicationId,
-  onClose,
-  collabToken,
-  userName,
-  editable = false,
-}: ApplicantContextModalProps) {
+export function ApplicantPanel({ order, collabToken, userName, editable = false }: ApplicantPanelProps) {
+  const { id, open, close } = useRecordPanel("applicant");
   const fetcher = useFetcher();
 
   useEffect(() => {
-    fetcher.load(`/api/hiring/domain-applications/${domainApplicationId}/full-context`);
+    if (id) fetcher.load(`/api/hiring/domain-applications/${id}/full-context`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [domainApplicationId]);
+  }, [id]);
+
+  const nav = useMemo(() => (id ? applicantNav(order, id, open) : undefined), [order, id, open]);
+  if (!id) return null;
 
   const data = fetcher.data as any;
-  const isError = data && typeof data === "object" && "error" in data;
-  const isLoading = fetcher.state === "loading" || (!data && !isError);
+  const isError = !!data && typeof data === "object" && "error" in data && fetcher.state === "idle";
+  const isCurrent = !!data && data.domainApplication?.id === id;
+  const isLoading = !isError && !isCurrent;
+  const applicant = isCurrent ? data.application.applicant : null;
+  const name = applicant ? `${applicant.firstName} ${applicant.lastName}` : "Applicant";
 
   return (
-    <Modal
-      open
-      onClose={onClose}
-      labelledBy="applicant-context-title"
-      placement="top"
-      containerClassName={modalCardClass("max-w-5xl flex flex-col !p-0")}
+    <SidePanelContent
+      type="applicant"
+      id={id}
+      title={name}
+      crumbs={[{ id: "delibs", label: "Delibs", onSelect: close }, { id, label: name }]}
+      nav={nav}
+      onClose={close}
     >
-      <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-card rounded-t-os-card flex-shrink-0">
-        <div>
-          {isLoading || isError || !data ? (
-            <h2 id="applicant-context-title" className="text-lg font-semibold text-foreground">
-              Applicant Context
-            </h2>
-          ) : (
-            <>
-              <h2 id="applicant-context-title" className="text-lg font-semibold text-foreground">
-                {data.application.applicant.firstName} {data.application.applicant.lastName}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {data.domainApplication.domain?.name ?? ""}
-                {data.decisions?.length > 0 && (
-                  <>
-                    {" · "}
-                    <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "neutral"}>
-                      {data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
-                    </Pill>
-                  </>
-                )}
-              </p>
-            </>
-          )}
-        </div>
-      </div>
+      <ApplicantPanelBody
+        key={id}
+        domainApplicationId={id}
+        data={isCurrent ? data : null}
+        error={isError ? (data.error ?? "unknown error") : null}
+        isLoading={isLoading}
+        collabToken={collabToken}
+        userName={userName}
+        editable={editable}
+      />
+    </SidePanelContent>
+  );
+}
 
-      <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden flex flex-col p-6 gap-6">
+function ApplicantPanelBody({
+  domainApplicationId,
+  data,
+  error,
+  isLoading,
+  collabToken,
+  userName,
+  editable,
+}: {
+  domainApplicationId: string;
+  data: any;
+  error: string | null;
+  isLoading: boolean;
+  collabToken?: string | null;
+  userName?: string;
+  editable: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-4 p-4" data-applicant-body={domainApplicationId}>
+      {isLoading && <p className="text-sm text-muted-foreground">Loading applicant context…</p>}
+      {error && <p className="text-sm text-destructive">Failed to load applicant context: {error}</p>}
+      {data && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {data.domainApplication.domain?.name ?? ""}
+            {data.decisions?.length > 0 && (
+              <>
+                {" · "}
+                <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "neutral"}>
+                  {data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
+                </Pill>
+              </>
+            )}
+          </p>
+          <AnswerSection
+            title="General Application"
+            rows={data.application.answerRows}
+          />
+          <AnswerSection
+            title={`${data.domainApplication.domain?.name ?? "Domain"} Challenge`}
+            rows={data.domainApplication.answerRows}
+          />
+          <ReviewsSection
+            reviews={data.reviews ?? []}
+            criteriaByKey={data.criteriaByKey ?? {}}
+            fieldContext={buildFieldContext(data)}
+          />
           <InterviewPrepNoteSection
             domainApplicationId={domainApplicationId}
             editable={editable}
             collabToken={collabToken}
             userName={userName}
-            note={data?.domainApplication?.interviewPrepNote ?? null}
+            note={data.domainApplication.interviewPrepNote ?? null}
           />
-
-          {isLoading && (
-            <p className="text-sm text-muted-foreground">Loading applicant context…</p>
-          )}
-          {isError && (
-            <p className="text-sm text-destructive">
-              Failed to load applicant context: {data.error ?? "unknown error"}
-            </p>
-          )}
-
-          {!isLoading && !isError && data && (
-            // Each column scrolls independently so scrolling is predictable:
-            // whichever side the cursor is over moves, the other stays put.
-            <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Left: application answers */}
-              <div className="lg:col-span-2 min-h-0 lg:overflow-y-auto space-y-6 pr-1">
-                <AnswerSection
-                  title="General Application"
-                  rows={data.application.answerRows}
-                />
-                <AnswerSection
-                  title={`${data.domainApplication.domain?.name ?? "Domain"} Challenge`}
-                  rows={data.domainApplication.answerRows}
-                />
-              </div>
-
-              {/* Right: review + interview + decision data */}
-              <div className="min-h-0 lg:overflow-y-auto space-y-6 pr-1">
-                <ReviewsSection
-                  reviews={data.reviews ?? []}
-                  criteriaByKey={data.criteriaByKey ?? {}}
-                  fieldContext={buildFieldContext(data)}
-                />
-                <InterviewSection interview={data.interviews?.[0] ?? null} />
-                <DecisionsSection decisions={data.decisions ?? []} />
-              </div>
-            </div>
-          )}
-        </div>
-    </Modal>
+          <InterviewSection interview={data.interviews?.[0] ?? null} />
+          <DecisionsSection decisions={data.decisions ?? []} />
+        </>
+      )}
+    </div>
   );
 }
 

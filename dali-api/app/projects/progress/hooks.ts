@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import { useSearchParams } from "react-router";
+import { useSearchParams, type SetURLSearchParams } from "react-router";
+import { recordPanelWriteOptions } from "~/components/side-panel/use-side-panel";
 import { useProgress } from "./context";
 import { flattenSprints, type FlatSprint } from "./sprints";
 import type { BoardKind, ProgressTask } from "./types";
@@ -40,7 +41,9 @@ import {
 
 const URL_WRITE = { replace: true, preventScrollReset: true } as const;
 
-function useParamWriter() {
+type WriteOptions = Parameters<SetURLSearchParams>[1];
+
+function useParamWriter(options: () => WriteOptions = () => URL_WRITE) {
   const [, setSearchParams] = useSearchParams();
   return useCallback(
     (mutate: (params: URLSearchParams) => void) =>
@@ -48,8 +51,8 @@ function useParamWriter() {
         const next = new URLSearchParams(prev);
         mutate(next);
         return next;
-      }, URL_WRITE),
-    [setSearchParams],
+      }, options()),
+    [setSearchParams, options],
   );
 }
 
@@ -276,11 +279,13 @@ export function useSidePanel(): {
   const write = useParamWriter();
   const side = params.get(PARAMS.side);
   const alias = params.get(PARAMS.taskAlias);
+  const alreadyOpen = Boolean(side || alias);
+  const writeOpen = useParamWriter(useCallback(() => recordPanelWriteOptions(alreadyOpen), [alreadyOpen]));
   const panel = useMemo(
     () => parseSide(new URLSearchParams({ ...(side ? { side } : {}), ...(alias ? { task: alias } : {}) })),
     [side, alias],
   );
-  const open = useCallback((type: SideKind, id: string) => write((p) => applySideToParams(p, { type, id })), [write]);
+  const open = useCallback((type: SideKind, id: string) => writeOpen((p) => applySideToParams(p, { type, id })), [writeOpen]);
   return {
     panel,
     open,

@@ -6,9 +6,12 @@ import { createRoot, type Root } from "react-dom/client";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const submit = vi.fn();
+const setParams = vi.fn();
+let urlParams = new URLSearchParams();
+const panelProps = vi.fn();
 vi.mock("react-router", () => ({
   useFetcher: () => ({ submit, state: "idle", data: undefined, Form: "form" }),
-  useSearchParams: () => [new URLSearchParams(), vi.fn()],
+  useSearchParams: () => [urlParams, setParams],
   useRevalidator: () => ({ revalidate: vi.fn(), state: "idle" }),
 }));
 vi.mock("~/components/ui/floating", () => ({
@@ -29,7 +32,13 @@ vi.mock("~/components/ui/IconButton", () => ({
 }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ prompt: vi.fn() }), useConfirmSubmit: () => () => undefined }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => ({ error: vi.fn() }) }));
-vi.mock("~/forms/components/ResponseDrawer", () => ({ ResponseDrawer: () => null }));
+vi.mock("~/forms/components/ResponsePanel", () => ({
+  RESPONSE_PANEL: "response",
+  ResponsePanel: (props: unknown) => {
+    panelProps(props);
+    return null;
+  },
+}));
 vi.mock("~/forms/components/ResultsControls", () => ({ CsvLink: () => null }));
 vi.mock("~/components/Modal", () => ({ Modal: () => null, ModalHeader: () => null }));
 vi.mock("~/projects/components/SlotColumnMapper", () => ({ StatusAnswerMap: () => null }));
@@ -43,6 +52,9 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   submit.mockClear();
+  setParams.mockClear();
+  panelProps.mockClear();
+  urlParams = new URLSearchParams();
 });
 
 const ROW: BoardRow = {
@@ -55,7 +67,7 @@ const ROW: BoardRow = {
   detailFields: [],
 };
 
-async function render(props: { rows: BoardRow[]; editable: boolean; emptyMessage?: string }) {
+async function render(props: { rows: BoardRow[]; editable: boolean; canDelete?: boolean; emptyMessage?: string }) {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -73,6 +85,7 @@ async function render(props: { rows: BoardRow[]; editable: boolean; emptyMessage
         ],
         rows: props.rows,
         editable: props.editable,
+        canDelete: props.canDelete,
         emptyMessage: props.emptyMessage ?? "No project bids submissions yet.",
       }),
     ),
@@ -114,5 +127,35 @@ describe("BoardTable", () => {
     await render({ rows: [ROW], editable: true });
     expect(body()).toEqual(["Ada Lovelace", "Alpha", ""]);
     expect(container.textContent).not.toContain("No project bids submissions yet.");
+  });
+
+  it("opens a row into the response panel from the side param, with the board label", async () => {
+    urlParams = new URLSearchParams("side=response:u1");
+    await render({ rows: [ROW], editable: true });
+    const props = panelProps.mock.calls.at(-1)![0];
+    expect(props.id).toBe("u1");
+    expect(props.listLabel).toBe("Responses");
+    expect(props.rows).toEqual([expect.objectContaining({ id: "u1", submissionId: "s1", name: "Ada Lovelace", canEdit: false })]);
+  });
+
+  it("opens no panel until a row is chosen", async () => {
+    await render({ rows: [ROW], editable: true });
+    expect(panelProps).not.toHaveBeenCalled();
+  });
+
+  it("rewrites the old open param into the side param", async () => {
+    urlParams = new URLSearchParams("open=u1&q=ada");
+    await render({ rows: [ROW], editable: true });
+    const update = setParams.mock.calls[0][0] as (prev: URLSearchParams) => URLSearchParams;
+    const next = update(new URLSearchParams("open=u1&q=ada"));
+    expect(next.get("side")).toBe("response:u1");
+    expect(next.has("open")).toBe(false);
+    expect(next.get("q")).toBe("ada");
+  });
+
+  it("lets managers who can delete edit a response", async () => {
+    urlParams = new URLSearchParams("side=response:u1");
+    await render({ rows: [ROW], editable: true, canDelete: true });
+    expect(panelProps.mock.calls.at(-1)![0].rows[0].canEdit).toBe(true);
   });
 });

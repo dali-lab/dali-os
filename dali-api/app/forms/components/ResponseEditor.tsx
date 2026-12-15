@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DndContext, closestCenter, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical } from "lucide-react";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { useOsChrome } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { Combobox } from "~/components/ui/floating";
-import { useDialog } from "~/components/ui/dialog";
 import { useSlideSortSensors } from "~/components/slides/collab/drag-sensors";
 import { FormField } from "~/forms/components/FormField";
 import { visibleKeys } from "~/forms/lib/form-logic";
@@ -120,17 +118,15 @@ function RankCard({
   );
 }
 
-export function ResponseEditor({
+export function useResponseEditor({
   submissionId,
-  onClose,
+  active,
   onSaved,
 }: {
   submissionId: string;
-  onClose: () => void;
+  active: boolean;
   onSaved: () => void;
 }) {
-  const dialog = useDialog();
-  const { heading } = useOsChrome();
   const sensors = useSlideSortSensors(4);
   const [data, setData] = useState<EditorData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -141,7 +137,7 @@ export function ResponseEditor({
   const [error, setError] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoadError(null);
     const res = await fetch(endpoint(submissionId));
     const body = (await res.json().catch(() => ({}))) as EditorData & { error?: string };
@@ -152,37 +148,22 @@ export function ResponseEditor({
     setOpen(new Set());
     setError(null);
     setStale(false);
-  }
-
-  useEffect(() => {
-    void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [submissionId]);
 
-  const byKey = useMemo(() => new Map((data?.form.questions ?? []).map((q) => [q.key, q])), [data]);
+  useEffect(() => {
+    if (!active) {
+      setData(null);
+      setLoadError(null);
+      setError(null);
+      setStale(false);
+      return;
+    }
+    void load();
+  }, [active, load]);
+
   const blocks = data?.blocks ?? null;
   const changes = data ? responseChanges(data.answers, answers, blocks, blocks ? order : null) : {};
-  const dirty = Object.keys(changes).length > 0;
-  const inBlocks = blocks ? blockKeys(blocks) : new Set<string>();
-  const shown = visibleKeys(data?.form.questions ?? [], answers);
-  const rest = (data?.form.questions ?? []).filter(
-    (q) => !inBlocks.has(q.key) && q.type !== "info" && (q.type === "pageBreak" || shown.has(q.key)),
-  );
-  const sections = rest.filter((q, i) => q.type !== "pageBreak" || (rest[i + 1] && rest[i + 1].type !== "pageBreak"));
-
-  const setAnswer = (key: string, value: string) => setAnswers((a) => ({ ...a, [key]: value }));
-  const move = (from: number, to: number) => setOrder((o) => moveRank(o, from, to));
-  const toggle = (source: number) =>
-    setOpen((s) => (s.has(source) ? new Set([...s].filter((i) => i !== source)) : new Set([...s, source])));
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    move(order.indexOf(Number(active.id)), order.indexOf(Number(over.id)));
-  };
-
-  async function close() {
-    if (dirty && !(await dialog.confirm({ title: "Discard your changes?", description: "Nothing you changed in this response will be saved.", confirmLabel: "Discard", tone: "destructive" }))) return;
-    onClose();
-  }
+  const dirty = active && Object.keys(changes).length > 0;
 
   async function save() {
     if (!data) return;
@@ -202,77 +183,111 @@ export function ResponseEditor({
     onSaved();
   }
 
-  const subtitle = data
-    ? [data.form.name, `Version ${data.versionNumber}`, data.edited && `Last edited${data.edited.by ? ` by ${data.edited.by}` : ""}`]
-        .filter(Boolean)
-        .join(" · ")
-    : undefined;
+  return {
+    data,
+    loadError,
+    answers,
+    order,
+    open,
+    sensors,
+    saving,
+    error,
+    stale,
+    dirty,
+    save,
+    reload: load,
+    setAnswer: (key: string, value: string) => setAnswers((a) => ({ ...a, [key]: value })),
+    move: (from: number, to: number) => setOrder((o) => moveRank(o, from, to)),
+    toggle: (source: number) =>
+      setOpen((s) => (s.has(source) ? new Set([...s].filter((i) => i !== source)) : new Set([...s, source]))),
+  };
+}
+
+export type ResponseEditorState = ReturnType<typeof useResponseEditor>;
+
+export function ResponseEditFields({ editor }: { editor: ResponseEditorState }) {
+  const { heading } = useOsChrome();
+  const { data, answers, order, open, sensors, setAnswer, move, toggle } = editor;
+  const byKey = useMemo(() => new Map((data?.form.questions ?? []).map((q) => [q.key, q])), [data]);
+  if (editor.loadError) return <p className="text-sm text-destructive">{editor.loadError}</p>;
+  if (!data) return <p className="text-sm text-os-grey">Loading…</p>;
+
+  const blocks = data.blocks;
+  const inBlocks = blocks ? blockKeys(blocks) : new Set<string>();
+  const shown = visibleKeys(data.form.questions, answers);
+  const rest = data.form.questions.filter(
+    (q) => !inBlocks.has(q.key) && q.type !== "info" && (q.type === "pageBreak" || shown.has(q.key)),
+  );
+  const sections = rest.filter((q, i) => q.type !== "pageBreak" || (rest[i + 1] && rest[i + 1].type !== "pageBreak"));
+  const onDragEnd = ({ active, over }: DragEndEvent) => {
+    if (!over || active.id === over.id) return;
+    move(order.indexOf(Number(active.id)), order.indexOf(Number(over.id)));
+  };
 
   return (
-    <Modal open onClose={() => void close()} labelledBy="response-editor-title" containerClassName={modalCardClass("max-w-2xl os-form")}>
-      <ModalHeader titleId="response-editor-title" title={data ? `Edit ${data.respondent}'s response` : "Edit response"} subtitle={subtitle} onClose={() => void close()} />
-      {loadError ? (
-        <p className="text-sm text-destructive">{loadError}</p>
-      ) : !data ? (
-        <p className="text-sm text-os-grey">Loading…</p>
-      ) : (
-        <div className="flex flex-col gap-6">
-          {blocks && (
-            <section className="flex flex-col gap-2" aria-label="Ranking">
-              <span className={heading}>Ranking</span>
-              <span className="text-xs text-os-grey">Drag or use the arrows to reorder. Each choice keeps its answers.</span>
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-                <SortableContext items={order.map(String)} strategy={verticalListSortingStrategy}>
-                  <ol className="flex flex-col gap-2">
-                    {order.map((source, rank) => (
-                      <RankCard
-                        key={source}
-                        id={String(source)}
-                        rank={rank}
-                        count={order.length}
-                        block={blocks[source]}
-                        byKey={byKey}
-                        answers={answers}
-                        open={open.has(source)}
-                        onToggle={() => toggle(source)}
-                        onMove={(to) => move(rank, to)}
-                        onChange={setAnswer}
-                      />
-                    ))}
-                  </ol>
-                </SortableContext>
-              </DndContext>
-            </section>
-          )}
-          <section className="flex flex-col gap-4" aria-label="Other answers">
-            {sections.map((q) =>
-              q.type === "pageBreak" ? (
-                <span key={q.key} className={cn(heading, "pt-2")}>{q.data.label}</span>
-              ) : (
-                <FormField key={q.key} question={q} value={answers[q.key] ?? ""} onChange={(v) => setAnswer(q.key, v)} />
-              ),
-            )}
-          </section>
-        </div>
+    <div className="os-form flex flex-col gap-6">
+      {blocks && (
+        <section className="flex flex-col gap-2" aria-label="Ranking">
+          <span className={heading}>Ranking</span>
+          <span className="text-xs text-os-grey">Drag or use the arrows to reorder. Each choice keeps its answers.</span>
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={order.map(String)} strategy={verticalListSortingStrategy}>
+              <ol className="flex flex-col gap-2">
+                {order.map((source, rank) => (
+                  <RankCard
+                    key={source}
+                    id={String(source)}
+                    rank={rank}
+                    count={order.length}
+                    block={blocks[source]}
+                    byKey={byKey}
+                    answers={answers}
+                    open={open.has(source)}
+                    onToggle={() => toggle(source)}
+                    onMove={(to) => move(rank, to)}
+                    onChange={setAnswer}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
+        </section>
       )}
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
-        {error && (
-          <span role="alert" className="mr-auto text-sm text-destructive">
-            {error}
-            {stale && (
-              <button type="button" onClick={() => void load()} className="ml-2 font-medium underline">
-                Reload
-              </button>
-            )}
-          </span>
+      <section className="flex flex-col gap-4" aria-label="Other answers">
+        {sections.map((q) =>
+          q.type === "pageBreak" ? (
+            <span key={q.key} className={cn(heading, "pt-2")}>{q.data.label}</span>
+          ) : (
+            <FormField key={q.key} question={q} value={answers[q.key] ?? ""} onChange={(v) => setAnswer(q.key, v)} />
+          ),
         )}
-        <Button variant="secondary" onClick={() => void close()}>
-          Cancel
-        </Button>
-        <Button variant="primary" disabled={!dirty || saving} onClick={() => void save()}>
-          {saving ? "Saving…" : "Save changes"}
-        </Button>
-      </div>
-    </Modal>
+      </section>
+    </div>
+  );
+}
+
+export function ResponseEditFooter({ editor, onCancel }: { editor: ResponseEditorState; onCancel: () => void }) {
+  const { error, stale, dirty, saving } = editor;
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-os-container py-3">
+      {error ? (
+        <span role="alert" className="mr-auto text-sm text-destructive">
+          {error}
+          {stale && (
+            <button type="button" onClick={() => void editor.reload()} className="ml-2 font-medium underline">
+              Reload
+            </button>
+          )}
+        </span>
+      ) : (
+        dirty && <span className="mr-auto text-xs text-os-grey">Unsaved changes</span>
+      )}
+      <Button variant="secondary" size="sm" onClick={onCancel}>
+        Cancel
+      </Button>
+      <Button variant="primary" size="sm" disabled={!dirty || saving} onClick={() => void editor.save()}>
+        {saving ? "Saving…" : "Save"}
+      </Button>
+    </div>
   );
 }

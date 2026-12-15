@@ -785,7 +785,9 @@
       <ul class="list">
         <li>Every dialog is <code>Modal</code>: <code>labelledBy</code> (required), <code>placement</code> center or top, <code>layer</code>, <code>initialFocusRef</code>, <code>disableEscape</code>. Widths come from <code>modalCardClass(size)</code>.</li>
         <li><code>ModalHeader</code> carries the title, optional subtitle and actions, and a close button. <code>ModalFooter</code> is a ghost Cancel then your buttons.</li>
-        <li>A side sheet is <code>Drawer</code> (title, header actions, pinned footer, width 360 or 480).</li>
+        <li>A side sheet is <code>Drawer</code> (title, header actions, pinned footer, width 360 or 480, right or left side).</li>
+        <li>A record opened from a list or board opens in the side panel (<code>SidePanelContent</code> with <code>useRecordPanel</code>), not a modal: it runs full height with its header in the page bar row, steps with previous and next (<code>j</code> / <code>k</code>), and opens at 480px. Ask first whether the person needs the page behind it: panel if yes, <code>Modal</code> for short focused work, <code>useDialog</code> for confirms, <code>Drawer</code> for secondary work that needs height, a page for long-lived work.</li>
+        <li>Dismissing never throws away work: autosave, or pass <code>isDirty</code> so close, Esc, stepping and navigating away ask "Discard changes?".</li>
         <li>Confirm, alert, prompt and pick-one go through <code>useDialog()</code> or <code>useConfirmSubmit()</code>; feedback through <code>useToast()</code>. A destructive confirm shows a warning icon and focuses Cancel; the catastrophic kind asks the user to type the name.</li>
       </ul>
       <div class="eyebrow">ESLint bans</div>

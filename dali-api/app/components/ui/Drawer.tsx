@@ -27,9 +27,10 @@ export interface DrawerProps {
   /** Pinned below the scrollable body — action rows, not more content. */
   footer?: ReactNode;
   width?: 360 | 480;
+  side?: "right" | "left";
 }
 
-export function Drawer({ open, onClose, title, headerActions, labelledBy, children, footer, width = 480 }: DrawerProps) {
+export function Drawer({ open, onClose, title, headerActions, labelledBy, children, footer, width = 480, side = "right" }: DrawerProps) {
   const generatedId = useId();
   const titleId = title !== undefined ? generatedId : labelledBy ?? generatedId;
   return (
@@ -37,9 +38,12 @@ export function Drawer({ open, onClose, title, headerActions, labelledBy, childr
       open={open}
       onClose={onClose}
       labelledBy={titleId}
-      className={`fixed inset-0 ${Z.modal} flex justify-end bg-os-overlay`}
+      className={`fixed inset-0 ${Z.modal} flex ${side === "left" ? "justify-start" : "justify-end"} bg-os-overlay`}
       containerClassName={cn(
-        "flex h-full w-full flex-col border-l border-os-container bg-os-card shadow-[-24px_0_60px_var(--color-os-shadow)] outline-none motion-safe:animate-detail-panel",
+        "flex h-full w-full flex-col border-os-container bg-os-card outline-none",
+        side === "left"
+          ? "border-r shadow-[24px_0_60px_var(--color-os-shadow)] motion-safe:animate-detail-panel-left"
+          : "border-l shadow-[-24px_0_60px_var(--color-os-shadow)] motion-safe:animate-detail-panel",
         width === 360 ? "max-w-[360px]" : "max-w-[480px]",
       )}
     >

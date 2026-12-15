@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { click, getButton, renderDom } from "~/test-utils/render";
 import { ApplyReviewModal, type ApplyReviewModalProps } from "~/components/portal/apply/ApplyReviewModal";
 import { UrlWarningModal } from "~/components/portal/apply/UrlWarningModal";
-import { ChallengeSwitchModal } from "~/components/portal/apply/ChallengeSwitchModal";
 import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import type { DomainShape } from "~/hiring/lib/apply-sections";
 import type { Question } from "~/types";
@@ -110,18 +109,6 @@ describe("UrlWarningModal", () => {
     click(getButton(document.body, "Submit Anyway"));
     expect(props.onFix).toHaveBeenCalledTimes(1);
     expect(props.onSubmitAnyway).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("ChallengeSwitchModal", () => {
-  it("cancels or confirms the switch", () => {
-    const onCancel = vi.fn();
-    const onConfirm = vi.fn();
-    renderDom(createElement(ChallengeSwitchModal, { open: true, onCancel, onConfirm }));
-    click(getButton(document.body, "Cancel"));
-    click(getButton(document.body, "Switch and Clear Answers"));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-    expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 });
 

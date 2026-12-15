@@ -6,6 +6,7 @@ import { DialogProvider } from "~/components/ui/dialog";
 import { ToastProvider } from "~/components/ui/toast";
 import type { TaskBoardOptions, TaskCardModel } from "~/projects/lib/task-board";
 import { ProgressTab } from "../ProgressTab";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 import type { BoardKind, ProgressBoardData, ProgressTimelineData } from "../types";
 
 export const DAY = 86_400_000;
@@ -131,6 +132,7 @@ export async function render(opts: {
         element: (
           <ToastProvider>
             <DialogProvider>
+              <SidePanelSlotProvider>
               <ProgressTab
                 data={opts.data ?? boardData(opts.kind)}
                 tasks={opts.tasks ?? defaultTasks}
@@ -140,6 +142,7 @@ export async function render(opts: {
                 currentUserName="Ada"
                 timeline={opts.timeline === undefined ? { epics: [], terms: [] } : opts.timeline}
               />
+              </SidePanelSlotProvider>
             </DialogProvider>
           </ToastProvider>
         ),

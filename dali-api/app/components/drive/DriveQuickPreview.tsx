@@ -9,7 +9,7 @@
 // Also here: type filter, search, drag-and-drop internal move, drag-to-upload,
 //   favorites, rename, move, delete, bulk actions, context menu, breadcrumb, sort.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, FolderOpen } from "lucide-react";
 import type { DriveItem } from "~/drive/lib/drive.server";
 import { buttonClasses } from "~/components/ui/Button";
@@ -54,6 +54,15 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const cardRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cardRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
+    };
+  }, []);
+
   const signed = useSignedPreview(item);
 
   return (
@@ -63,7 +72,12 @@ export function DriveQuickPreview({ item, onClose }: { item: DriveItem; onClose:
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl"
+        ref={cardRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Preview of ${item.title || "Untitled"}`}
+        tabIndex={-1}
+        className="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl outline-none"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">

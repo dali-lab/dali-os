@@ -5,7 +5,8 @@ import { useOutreachOptional } from "~/alumni/components/outreach/outreach-conte
 import { OutreachBoardView } from "~/alumni/components/outreach/OutreachBoardView";
 import { ProgressProvider } from "./context";
 import { ProgressToolbar } from "./ProgressToolbar";
-import { SidePanelHost } from "./SidePanelHost";
+import { ProgressSidePanel } from "./ProgressSidePanel";
+import { TaskOrderProvider } from "./task-order";
 import { NewTaskProvider } from "./new-task";
 import { NewTaskDialog } from "./new-task/NewTaskDialog";
 import { useBoardFilters, useDisplayPrefs, useProgressView, useSidePanel, useSprintSelection } from "./hooks";
@@ -33,7 +34,7 @@ function ProgressBody() {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <ProgressToolbar />
-      <div className="flex min-w-0 flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="flex min-w-0 flex-col gap-4">
         <div className="min-w-0 flex-1">
           {noInitiatives && <NoInitiatives />}
           {noMatches && <NoMatches />}
@@ -48,7 +49,7 @@ function ProgressBody() {
           )}
           {view === "timeline" && <TimelineView openTask={openTask} />}
         </div>
-        <SidePanelHost />
+        <ProgressSidePanel />
         {outreach ? <AddAlumHost /> : <NewTaskDialog />}
       </div>
     </div>
@@ -59,7 +60,9 @@ export function ProgressTab(props: ProgressShellProps) {
   return (
     <ProgressProvider value={props}>
       <NewTaskProvider>
-        <ProgressBody />
+        <TaskOrderProvider>
+          <ProgressBody />
+        </TaskOrderProvider>
       </NewTaskProvider>
     </ProgressProvider>
   );
