@@ -161,11 +161,10 @@ export async function action({ request }: Route.ActionArgs) {
 
 // ── Door picker ───────────────────────────────────────────────────────────────
 
-// dali.os door badges: tinted icon squares, matching the prototype's pairs.
 const DOOR_ICONS: Record<Door, { icon: LucideIcon; className: string }> = {
-  member: { icon: UsersRound, className: "bg-[#2f6f7a] text-[#d3f3f7]" },
-  dartmouth: { icon: GraduationCap, className: "bg-[#5d4a7d] text-[#ece0ff]" },
-  partner: { icon: Briefcase, className: "bg-[#7a5a2f] text-[#fbe6c5]" },
+  member: { icon: UsersRound, className: "bg-[var(--os-role-teal-fill)] text-[var(--os-role-teal-ink)]" },
+  dartmouth: { icon: GraduationCap, className: "bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]" },
+  partner: { icon: Briefcase, className: "bg-[var(--os-role-sand-fill)] text-[var(--os-role-sand-ink)]" },
 };
 
 const LINK = "font-semibold text-os-accent transition-colors duration-150 hover:text-os-accent-hover";

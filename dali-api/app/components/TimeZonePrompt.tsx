@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { useFetcher } from "react-router";
 import { Clock } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -71,7 +72,7 @@ export function TimeZonePrompt({
   }
 
   return (
-    <div className="fixed bottom-4 left-4 z-50 w-80 max-w-[calc(100vw-2rem)] pointer-events-auto">
+    <div className={`fixed bottom-4 left-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
       <div className="cal-surface flex flex-col gap-3 rounded-os-card border border-os-container bg-os-card p-4">
         <div className="flex items-start gap-2.5">
           <span className="mt-0.5 text-os-grey">

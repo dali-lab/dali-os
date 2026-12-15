@@ -178,8 +178,8 @@ export function PhotoUploadField({
             </div>
           )}
           {uploading && (
-            <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
-              <span className="inline-block w-5 h-5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+            <div className="absolute inset-0 rounded-full bg-[var(--os-on-art-chip)] flex items-center justify-center">
+              <span className="inline-block w-5 h-5 border-2 border-[var(--os-on-art-line)] border-t-[var(--os-on-art-ink)] rounded-full animate-spin" />
             </div>
           )}
         </div>

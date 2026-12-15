@@ -177,8 +177,8 @@ export function ProfilePhotoAvatar({
         )}
 
         {busy && (
-          <div className={cn("absolute inset-0 bg-black/40 flex items-center justify-center", rounded)}>
-            <span className="inline-block w-6 h-6 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+          <div className={cn("absolute inset-0 bg-[var(--os-on-art-chip)] flex items-center justify-center", rounded)}>
+            <span className="inline-block w-6 h-6 border-2 border-[var(--os-on-art-line)] border-t-[var(--os-on-art-ink)] rounded-full animate-spin" />
           </div>
         )}
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ArrowUp, Loader2 } from "lucide-react";
 import type { Route } from "./+types/community.gallery";
@@ -413,7 +414,7 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
   const show = enabled && count > 0 && dismissedFor !== newestAt;
 
   return (
-    <div ref={anchor} className="pointer-events-none sticky top-2 z-20 -mb-4 flex h-0 justify-center">
+    <div ref={anchor} className={cn("pointer-events-none sticky top-2 -mb-4 flex h-0 justify-center", Z.sticky)}>
       {show && (
         <Button
           variant="primary"

@@ -18,7 +18,7 @@ import {
   type WeekState,
 } from "./term-timeline";
 
-const BEVEL = "shadow-[inset_-3px_-3px_0_rgb(0_0_0/0.12)]";
+const BEVEL = "shadow-[inset_-3px_-3px_0_color-mix(in_srgb,var(--color-os-shadow)_25%,transparent)]";
 const SECTION_LABEL = "text-xs font-bold uppercase tracking-[0.08em] text-os-grey";
 
 const WEEK_CLASS: Record<WeekState, string> = {

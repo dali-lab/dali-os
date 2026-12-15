@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { Z } from "~/components/ui/z";
 import { ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "~/components/ui/Button";
@@ -48,7 +49,8 @@ function useDismiss(ref: RefObject<HTMLElement | null>, open: boolean, onClose: 
 }
 
 const MENU_CLASS = cn(
-  "absolute left-0 top-full z-30 mt-1.5 origin-top-left motion-safe:animate-area-menu",
+  "absolute left-0 top-full mt-1.5 origin-top-left motion-safe:animate-area-menu",
+  Z.popover,
   OS_SURFACE_CLASS,
 );
 

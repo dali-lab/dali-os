@@ -211,7 +211,7 @@ export function BannerOverlay({
       labelledBy={titleId}
       layer={Z.popover}
       containerClassName={cn(
-        "relative my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)]",
+        "relative isolate my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)]",
         bannerCardWidth(banner) === POSTER_CARD_WIDTH ? "max-w-[480px]" : "max-w-[880px]",
       )}
     >
@@ -222,12 +222,12 @@ export function BannerOverlay({
         type="button"
         onClick={() => onClose(snooze)}
         aria-label="Close banner"
-        className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)] transition-colors hover:bg-[var(--os-on-art-chip-hover)]"
+        className="absolute right-4 top-4 z-[1] flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)] transition-colors hover:bg-[var(--os-on-art-chip-hover)]"
       >
         <X className="h-4 w-4" />
       </button>
       {preview && (
-        <span className="absolute left-4 top-4 z-10 rounded-full bg-[var(--os-on-art-chip)] px-3 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">
+        <span className="absolute left-4 top-4 z-[1] rounded-full bg-[var(--os-on-art-chip)] px-3 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">
           Preview. This is what viewers see
         </span>
       )}

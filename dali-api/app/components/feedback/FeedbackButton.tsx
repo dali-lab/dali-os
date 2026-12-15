@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Z } from "~/components/ui/z";
 import { createPortal } from "react-dom";
 import { MessageSquarePlus, MessagesSquare, PenLine } from "lucide-react";
 import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
@@ -37,7 +38,8 @@ export function FeedbackButton({
       {!composer.capturing && (
         <div
           className={cn(
-            "fixed bottom-4 right-4 z-30 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden",
+            "fixed bottom-4 right-4 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden",
+            Z.chrome,
             mobileSlot && "max-md:hidden",
           )}
         >
