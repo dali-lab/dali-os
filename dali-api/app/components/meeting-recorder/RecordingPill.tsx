@@ -89,7 +89,7 @@ export function RecordingPill() {
         {session.href ? (
           <Link
             to={session.href}
-            className="flex h-6 items-center gap-1 rounded-full bg-os-accent px-3 font-semibold text-white transition-opacity hover:opacity-90"
+            className={buttonClasses("primary", "sm")}
           >
             Finish in note
             <ArrowRight aria-hidden className="h-3 w-3" />

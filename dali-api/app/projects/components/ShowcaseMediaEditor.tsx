@@ -173,7 +173,7 @@ export function ShowcaseMediaEditor({
                     type="button"
                     aria-label="Remove media"
                     onClick={() => setRows(rows.filter((_, j) => j !== i))}
-                    className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-md bg-black/55 p-1 text-white hover:bg-black/70"
+                    className="absolute right-1.5 top-1.5 inline-flex items-center justify-center rounded-md bg-[var(--os-on-art-chip)] p-1 text-[var(--os-on-art-ink)] hover:bg-[var(--os-on-art-chip-hover)]"
                   >
                     <X className="h-4 w-4" />
                   </button>
