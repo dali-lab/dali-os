@@ -22,6 +22,7 @@ import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/ty
 // ── Helpers ───────────────────────────────────────────────────────────────
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
+import { CLASS_BG } from "~/calendar/lib/event-block";
 import { Button } from "~/components/ui/Button";
 import { Z } from "~/components/ui/z";
 
@@ -43,7 +44,7 @@ export function ManagedClassRow({
     <li
       className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2"
     >
-      <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ backgroundColor: "#1E5779" }} />
+      <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ backgroundColor: CLASS_BG }} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-foreground">
           {c.title}

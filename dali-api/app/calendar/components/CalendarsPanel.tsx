@@ -285,7 +285,7 @@ const CALENDAR_SWATCHES = [
 function CalendarColorSwatch({ linkId, cal }: { linkId: string; cal: SubCalendarDTO }) {
   const colorFetcher = useFetcher<{ error?: string } | null>();
   useFetcherErrorToast(colorFetcher);
-  const color = (pendingForm(colorFetcher)?.get("color") as string | undefined) ?? cal.color ?? "#9ca3af";
+  const color = (pendingForm(colorFetcher)?.get("color") as string | undefined) ?? cal.color ?? "var(--color-muted-foreground)";
   return (
     <Popover
       ariaLabel={`Change the color of ${cal.summary}`}

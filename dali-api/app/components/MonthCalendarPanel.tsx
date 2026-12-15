@@ -37,10 +37,8 @@ const EVENT_TEXT = "text-[hsl(203_38%_18%)]";
 const EVENT_FILLS: Record<MonthEvent["kind"], string> = {
   general: `bg-accent-teal-light ${EVENT_TEXT}`,
   meeting: `bg-accent-coral-light ${EVENT_TEXT}`,
-  // The timeline's level hues, so an epic deadline here and an epic bar there
-  // are the same colour. Light tints, because the chip's ink is fixed dark.
-  epic: `bg-[#c9b6ff] ${EVENT_TEXT}`,
-  story: `bg-[#8fdedb] ${EVENT_TEXT}`,
+  epic: "bg-[var(--os-epic-fill)] text-[var(--os-epic-ink)]",
+  story: "bg-[var(--os-story-fill)] text-[var(--os-story-ink)]",
 };
 // Past three chips a cell stops being scannable; the rest go behind a count
 // that opens the week.

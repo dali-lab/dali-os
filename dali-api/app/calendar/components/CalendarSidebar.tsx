@@ -110,7 +110,7 @@ function AccountGroup({
             <li key={sub.id}>
               <CalendarRow
                 label={sub.primary ? "Primary" : sub.summary}
-                color={sub.color ?? "#9ca3af"}
+                color={sub.color ?? "var(--color-muted-foreground)"}
                 checked={!hiddenCals.has(sub.id)}
                 onToggle={() => toggleHiddenCal(sub.id)}
               />

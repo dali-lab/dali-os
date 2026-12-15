@@ -5,7 +5,7 @@ export function IssueIcon({ className }: { className?: string }) {
   return (
     <span
       className={cn(
-        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#ff4757] text-[11px] font-extrabold leading-none text-white",
+        "inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-destructive text-[11px] font-extrabold leading-none text-destructive-foreground",
         className,
       )}
       aria-hidden

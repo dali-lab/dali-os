@@ -1766,9 +1766,9 @@ export function WeekGrid({
             } ${
               // Periods end on a Saturday, which is the week's last column, and
               // the edge has to survive there.
-              periodEnd ? "border-r-2 border-r-accent-teal" : ""
-            } ${periodStart ? "border-l-2 border-l-accent-teal" : ""} ${
-              periodStart || periodEnd ? "bg-accent-teal/10" : ""
+              periodEnd ? "border-r-2 border-r-os-accent-ink" : ""
+            } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""} ${
+              periodStart || periodEnd ? "bg-os-accent/10" : ""
             }`}
           >
             <div className={`mb-0.5 text-[10px] font-semibold tracking-wide ${isToday ? "text-os-accent" : "text-muted-foreground"}`}>{DAY_KEYS[d.dayOfWeek]}</div>
@@ -1776,7 +1776,7 @@ export function WeekGrid({
             {periodStart && !showProviderRow && (
               <Tooltip content="First day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-accent-teal leading-none"
+                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
                 >
                   Pay starts
                 </span>
@@ -1785,7 +1785,7 @@ export function WeekGrid({
             {periodEnd && !showProviderRow && (
               <Tooltip content="Last day of this pay period" placement="bottom">
                 <span
-                  className="text-[8px] font-semibold uppercase tracking-wide text-accent-teal leading-none"
+                  className="text-[8px] font-semibold uppercase tracking-wide text-os-accent-ink leading-none"
                 >
                   Pay ends
                 </span>
@@ -1829,8 +1829,8 @@ export function WeekGrid({
             <div
               key={idx}
               className={`flex-1 min-w-0 py-0.5 px-0.5 flex flex-col gap-0.5 ${
-                periodEnd ? "border-r-2 border-r-accent-teal" : "border-r last:border-r-0 border-border"
-              } ${periodStart ? "border-l-2 border-l-accent-teal" : ""}`}
+                periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0 border-border"
+              } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""}`}
             >
               {visible.map((block, bi) => {
                 const hasColor = Boolean(block.color);
@@ -1909,8 +1909,8 @@ export function WeekGrid({
             // A solid accent edge on the period's first and last columns, rather
             // than a badge: each boundary sits on a seam between two days, so it
             // wants to be drawn there.
-            periodEnd ? "border-r-2 border-r-accent-teal" : "border-r last:border-r-0 border-border"
-          } ${periodStart ? "border-l-2 border-l-accent-teal" : ""}`}
+            periodEnd ? "border-r-2 border-r-os-accent-ink" : "border-r last:border-r-0 border-border"
+          } ${periodStart ? "border-l-2 border-l-os-accent-ink" : ""}`}
         >
           <div
             ref={(el) => {
