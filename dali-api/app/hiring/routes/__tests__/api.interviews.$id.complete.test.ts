@@ -8,7 +8,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({ requireLabMemberSession: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => {
+  const isCore = vi.fn();
+  return { isCore, isCycleAdmin: vi.fn(async (userId: string) => !!(await isCore(userId))), isCoreCycle: vi.fn(async () => false) };
+});
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 
 import { emit } from "~/lib/events/emit.server";

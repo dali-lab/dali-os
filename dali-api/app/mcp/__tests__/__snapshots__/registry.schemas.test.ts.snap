@@ -4787,15 +4787,46 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
   "requiredScope": "mcp:write"
 }
 {
+  "name": "create_drive_file_upload",
+  "description": "Start uploading a file for upload_drive_file. Returns a presigned S3 POST (uploadUrl + fields), a ready curl command for a POSIX shell and the key. Run the command with the local file path, expect HTTP 204, then call upload_drive_file with the key. Lab members can upload up to 100 MB, everyone else up to 10 MB. The link expires with expiresAt.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "fileName": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "description": "File name including extension, e.g. 'budget.xlsx'."
+      },
+      "contentType": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200,
+        "description": "MIME type. It is signed into the upload, so the Content-Type form field must match it exactly (the curl command sends it)."
+      },
+      "sizeBytes": {
+        "type": "number",
+        "description": "Optional file size in bytes; a file over your limit is refused here instead of after the upload."
+      }
+    },
+    "required": [
+      "fileName",
+      "contentType"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
+}
+{
   "name": "upload_drive_file",
-  "description": "Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. The S3 object must exist at the given key (from the presign endpoint). Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
+  "description": "Register an already-uploaded S3 file in the Lab, Core or Member (My Drive) scope. Upload the bytes first with create_drive_file_upload and pass the key it returned. Lab scope requires lab membership; Core scope is for Core members and takes folders in the Core drive; Member scope creates a private file owned by the caller. Optional folderPageId places the file in a Drive folder (requires edit access to that folder). Project-scope files use upload_project_file instead.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "s3Key": {
         "type": "string",
         "minLength": 1,
-        "description": "S3 object key (must start with 'uploads/')."
+        "description": "The key create_drive_file_upload returned (or the upload endpoint issued to the caller for a Drive file)."
       },
       "title": {
         "type": "string",
@@ -5528,7 +5559,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "update_profile",
-  "description": "Edit your own profile fields. All fields are optional; provide only those you want to change. firstName and lastName must both be non-empty if either is provided. birthday must be YYYY-MM-DD. classYear must be 1900–2100. personalEmail must contain @. Empty string clears a nullable field. hideActivity true hides your online presence from other members. bio is a collaborative document and cannot be changed here.",
+  "description": "Edit your own profile fields. All fields are optional; provide only those you want to change. firstName and lastName must both be non-empty if either is provided. birthday must be YYYY-MM-DD. classYear must be 1900–2100. An alum cannot set a classYear that would make them a current member again; Core changes that. personalEmail must contain @. Empty string clears a nullable field. hideActivity true hides your online presence from other members. bio is a collaborative document and cannot be changed here.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7147,7 +7178,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_domain_lead",
-  "description": "Add or remove a domain lead assignment. Add always targets the current active term. Only admins may call this tool.",
+  "description": "Add or remove a domain lead assignment. Add always targets the current active term and only takes a lab member. Only admins may call this tool.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7455,7 +7486,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_outbound_messages",
-  "description": "List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Core leads only.",
+  "description": "List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Subjects of sign-in and code emails are null unless you are an Admin. Core leads only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8025,7 +8056,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "update_project",
-  "description": "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status and isPrivate are Core only. Pairs with \`get_project (include settings)\` which reads these same fields.",
+  "description": "Edit a project's settings. Writable fields: name, status (Active/Paused/Archived), iconEmoji, description, imageUrl, isPrivate, calendarEmail, repoUrls, deploymentUrl, termCount, githubTeamSlug, slackChannelName. Requires Core or project-member access; status, isPrivate, calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only. Pairs with \`get_project (include settings)\` which reads these same fields.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8066,14 +8097,14 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "calendarEmail": {
         "type": "string",
-        "description": "Google Calendar email for the project. Pass an empty string to clear."
+        "description": "Google Calendar email for the project. Core only. Pass an empty string to clear."
       },
       "repoUrls": {
         "type": "array",
         "items": {
           "type": "string"
         },
-        "description": "GitHub repo URLs / slugs (one per entry). Replaces the full list."
+        "description": "GitHub repo links, https://github.com/<org>/<repo>, in the lab's GitHub organization (one per entry). Core only. Replaces the full list."
       },
       "deploymentUrl": {
         "type": "string",
@@ -8090,11 +8121,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "githubTeamSlug": {
         "type": "string",
-        "description": "GitHub team slug (will be normalised to lowercase-hyphenated). Pass an empty string to clear."
+        "description": "GitHub team slug (will be normalised to lowercase-hyphenated). Core only. Pass an empty string to clear."
       },
       "slackChannelName": {
         "type": "string",
-        "description": "Slack channel name (will be normalised to Slack rules). Pass an empty string to clear."
+        "description": "Slack channel name (will be normalised to Slack rules). Core only. Pass an empty string to clear."
       }
     },
     "required": [

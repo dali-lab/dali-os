@@ -2,7 +2,8 @@
 // current term. Requires the `mcp:admin` scope; caller must be an admin.
 
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
-import { isAdmin, currentTerm } from "~/lib/roles";
+import { currentTerm } from "~/lib/roles";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import {
   AdminForbiddenError as McpForbiddenError,
   AdminInvalidError as McpInvalidError,
@@ -13,7 +14,7 @@ import type { McpCtx } from "../../registry";
 export const MANAGE_DOMAIN_LEAD_TOOL = {
   name: "manage_domain_lead",
   description:
-    "Add or remove a domain lead assignment. Add always targets the current active term. " +
+    "Add or remove a domain lead assignment. Add always targets the current active term and only takes a lab member. " +
     "Only admins may call this tool.",
   inputSchema: {
     type: "object" as const,
@@ -53,7 +54,7 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
   const callerId = ctx.user.id;
   const { request } = ctx;
 
-  if (!(await isAdmin(callerId))) {
+  if (!(await canGrantRoles(callerId))) {
     throw new McpForbiddenError("Only admins can manage domain lead assignments.");
   }
 
@@ -64,6 +65,8 @@ export async function runManageDomainLead(ctx: McpCtx, args: Input) {
 
   if (args.action === "add") {
     const { domainId, userId } = args as Required<Pick<Input, "domainId" | "userId">>;
+
+    if (!(await isRoleGrantTarget(userId))) throw new McpInvalidError(ROLE_GRANT_TARGET_ERROR);
 
     const term = await currentTerm();
     if (!term) throw new McpInvalidError("No current Term — cannot add a domain lead without an active term.");

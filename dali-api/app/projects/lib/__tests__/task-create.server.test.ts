@@ -33,6 +33,7 @@ const createMany = vi.fn();
 const base = { projectId: "p1", actorId: "u1", title: "Send scope" };
 
 beforeEach(() => {
+  process.env.GITHUB_ORG = "example";
   vi.clearAllMocks();
   vi.mocked(loadBoardSprintContext).mockResolvedValue(null);
   create.mockResolvedValue({ id: "t1" });
@@ -142,6 +143,13 @@ describe("createTask GitHub mirror", () => {
   it("mirrors to a repo the project declares", async () => {
     await createTask({ ...base, mirrorToGithubRepo: "example/repo" });
     expect(createIssueForTask).toHaveBeenCalledWith("t1", "example/repo");
+  });
+
+  it("rejects a declared repo outside the allowed organizations", async () => {
+    db.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: ["other-org/private"] } as never);
+    await expect(createTask({ ...base, mirrorToGithubRepo: "other-org/private" })).rejects.toMatchObject({ status: 400 });
+    expect(create).not.toHaveBeenCalled();
+    expect(createIssueForTask).not.toHaveBeenCalled();
   });
 
   it("rejects a malformed repo and one the project does not declare", async () => {

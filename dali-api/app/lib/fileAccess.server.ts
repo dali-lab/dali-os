@@ -44,7 +44,12 @@ async function placeAccess(userSub: string, file: FileAccessShape, request?: Req
       hasAlumniView: (isLab || isCoreFile) && access.canEdit ? (await getUserRoles(userSub, request)).hasAlumniView : false,
       canManageSharing: false,
     });
-    return { view: caps.view, edit: caps.edit && !readOnly, limited: access.limited === true, folderGeneral: access.generalAccess, readOnly };
+    // A trashed folder is denied without saying whether it is limited, so ask again for the scope alone.
+    const scope =
+      access.limited === undefined
+        ? await getPageAccess(userSub, file.folderPageId, request, { withSources: true, includeArchived: true })
+        : access;
+    return { view: caps.view, edit: caps.edit && !readOnly, limited: scope.limited === true, folderGeneral: scope.generalAccess, readOnly };
   }
   if (core) return { view: true, edit: !readOnly, limited: false, readOnly };
   if (file.workspaceType === "Core") return { view: false, edit: false, limited: false };

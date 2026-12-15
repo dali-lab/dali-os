@@ -10,8 +10,14 @@ vi.mock("~/lib/user-pages.server", () => ({ setFavorite: vi.fn() }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("~/mcp/tools/access", () => ({ canEditProject: vi.fn() }));
 vi.mock("~/mcp/tools/update-page", () => ({ runUpdatePage: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ lockedOutByLimitedFolder: vi.fn() }));
+vi.mock("~/drive/lib/page-pin.server", () => ({ setPagePinned: vi.fn() }));
 
 import { moveItem } from "~/drive/lib/drive-items.server";
+import { prisma } from "~/lib/db.server";
+import { canEditProject } from "~/mcp/tools/access";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
+import { setPagePinned } from "~/drive/lib/page-pin.server";
 import { MANAGE_PAGE_TOOL_DEF, runManagePage } from "~/mcp/tools/docs/manage-page";
 
 const from = { workspaceType: "Lab" as const, workspaceId: null, parentPageId: null };
@@ -109,5 +115,25 @@ describe("manage_page actions", () => {
   it("does not offer shortcut actions", () => {
     const actions = (MANAGE_PAGE_TOOL_DEF.inputSchema.properties.action as { enum: string[] }).enum;
     expect(actions).toEqual(["update", "pin", "move", "duplicate", "favorite", "set_template", "typography"]);
+  });
+});
+
+describe("manage_page pin inside a limited folder", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.page.findUnique).mockResolvedValue({ id: "p1", workspaceType: "Project", workspaceId: "proj", archivedAt: null } as never);
+    vi.mocked(canEditProject).mockResolvedValue(true);
+  });
+
+  it("refuses a project editor the folder shuts out", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(true);
+    await expect(runManagePage("u1", { action: "pin", pageId: "p1", pinned: true })).rejects.toMatchObject({ status: 403 });
+    expect(lockedOutByLimitedFolder).toHaveBeenCalledWith("u1", "p1");
+    expect(setPagePinned).not.toHaveBeenCalled();
+  });
+
+  it("pins for a project editor who is not shut out", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(false);
+    expect(await runManagePage("u1", { action: "pin", pageId: "p1", pinned: true })).toEqual({ ok: true });
+    expect(setPagePinned).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", pinned: true, actorId: "u1" }));
   });
 });

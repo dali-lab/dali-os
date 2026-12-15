@@ -31,6 +31,7 @@ import { pickStaffingBinding, type Slot } from "~/projects/lib/form-slots";
 import { interpolateVars } from "~/lib/template-variables";
 import { resolveFormVariables } from "./form-variables";
 import { isFormUploadKeyFor } from "~/lib/file-validation";
+import { isUploadKeyIssuedToSomeoneElse } from "~/lib/upload-keys";
 import {
   OTHER_ANSWER_MAX_LENGTH,
   isValidOtherText,
@@ -277,7 +278,8 @@ export async function validateAnswers(
     if (countError) return { error: `"${q.data.label}": ${countError}`, status: 400 };
     // Keys already on the response pass as-is, so an older upload survives an edit.
     const kept = new Set(parseFileAnswer(stored?.[q.key]));
-    if (keys.some((k) => !kept.has(k) && !isFormUploadKeyFor(k, q.key))) {
+    const uploadedHere = (k: string) => isFormUploadKeyFor(k, q.key) && !isUploadKeyIssuedToSomeoneElse(k, userId);
+    if (keys.some((k) => !kept.has(k) && !uploadedHere(k))) {
       return { error: `"${q.data.label}": a file didn't upload. Add it again.`, status: 400 };
     }
     answers[q.key] = max > 1 ? keys : keys[0];

@@ -12,6 +12,7 @@ import {
 
 const OWNER = 'marcus.bell@dali.dartmouth.edu';
 const PEER = 'casey.lindqvist@dali.dartmouth.edu';
+const CURRENT_MEMBER = 'reviewer2@dali.dartmouth.edu';
 
 test.describe('directory', () => {
   test('a member searches the directory and opens another member profile', async ({ page, loginAs }) => {
@@ -156,9 +157,10 @@ test.describe('groups', () => {
     expect(row?.staticMemberIds.sort()).toEqual([miraId, theoId].sort());
   });
 
-  test('a plain member cannot reach the groups page', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: PEER });
+  test('a plain member can open the groups page and start a group', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: CURRENT_MEMBER });
     await page.goto('/members/groups');
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/members\/groups$/);
+    await expect(page.getByRole('button', { name: 'New group' }).first()).toBeVisible();
   });
 });

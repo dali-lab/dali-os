@@ -6,6 +6,7 @@ import { hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { closeDelibsSession } from "~/hiring/lib/delibs.server";
 import type { DecisionType } from "~/generated/prisma/client";
 
@@ -44,11 +45,18 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const sessionForGate = await prisma.delibsSession.findUnique({
     where: { id: params.id },
-    select: { applicationCycleId: true },
+    select: { applicationCycleId: true, domainId: true },
   });
   if (!sessionForGate) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
+  const denied = await requireCycleAccess(
+    request,
+    auth.user.sub,
+    sessionForGate.applicationCycleId,
+    sessionForGate.domainId,
+  );
+  if (denied) return denied;
   const gate = await requireApiSignedOrForbidden(
     auth.user.sub,
     sessionForGate.applicationCycleId,

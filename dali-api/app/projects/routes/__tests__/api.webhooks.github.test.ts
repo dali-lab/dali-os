@@ -67,8 +67,9 @@ const issuePayload = (action: string, extra: Record<string, unknown> = {}, issue
 beforeEach(() => {
   vi.resetAllMocks();
   process.env.GITHUB_WEBHOOK_SECRET = SECRET;
+  process.env.GITHUB_ORG = "dali";
   m(wasRecentOutbound).mockReturnValue(false);
-  m(db.task.findUnique).mockResolvedValue({ id: "t1", status: "InProgress", projectId: "p1", createdById: "creator" });
+  m(db.task.findUnique).mockResolvedValue({ id: "t1", status: "InProgress", projectId: "p1", createdById: "creator", project: { repoUrls: ["https://github.com/dali/repo"] } });
   m(db.user.findFirst).mockResolvedValue({ id: "u-ada" });
   m(changeTaskAssignees).mockResolvedValue({ added: [], removed: [] });
 });
@@ -142,6 +143,23 @@ describe("github webhook gate", () => {
   });
 });
 
+describe("repos the mirror refuses", () => {
+  const comment = { action: "created", repository: { full_name: "dali/repo" }, issue: { number: 7 }, comment: { body: "private note", user: { login: "ada-gh" } } };
+
+  it.each([
+    ["outside the allowed organizations", () => (process.env.GITHUB_ORG = "dali-lab")],
+    ["no longer listed on the task's project", () =>
+      m(db.task.findUnique).mockResolvedValue({ id: "t1", status: "InProgress", projectId: "p1", createdById: "creator", project: { repoUrls: ["https://github.com/dali/other"] } })],
+  ])("copies nothing from a linked issue in a repo %s", async (_what, setup) => {
+    setup();
+    expect((await send(issuePayload("closed"))).status).toBe(200);
+    expect((await send(comment, { event: "issue_comment" })).status).toBe(200);
+    expect(moveTask).not.toHaveBeenCalled();
+    expect(addTaskComment).not.toHaveBeenCalled();
+    expect(changeTaskAssignees).not.toHaveBeenCalled();
+  });
+});
+
 describe("issues events", () => {
   it("looks tasks up by repo and issue number", async () => {
     await send(issuePayload("closed"));
@@ -191,14 +209,14 @@ describe("issues events", () => {
   });
 
   it.each(["Done", "Cancelled"])("closing a %s task is a no-op", async (status) => {
-    m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1" });
+    m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1", project: { repoUrls: ["https://github.com/dali/repo"] } });
     await send(issuePayload("closed"));
     expect(moveTask).not.toHaveBeenCalled();
     expect(notifyTaskGithubUpdate).not.toHaveBeenCalled();
   });
 
   it.each(["Done", "Cancelled"])("reopening a %s task moves it to InProgress", async (status) => {
-    m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1" });
+    m(db.task.findUnique).mockResolvedValue({ id: "t1", status, projectId: "p1", project: { repoUrls: ["https://github.com/dali/repo"] } });
     await send(issuePayload("reopened"));
     expect(moveTask).toHaveBeenCalledWith({ taskId: "t1", actorId: null, status: "InProgress", quiet: true });
     expect(notifyTaskGithubUpdate).toHaveBeenCalledWith({

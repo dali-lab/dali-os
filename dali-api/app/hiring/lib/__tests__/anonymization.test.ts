@@ -7,6 +7,7 @@ import {
   anonLabel,
   anonLabelMapForCycle,
   blindUser,
+  blindApplication,
   applicationBlindLabel,
   domainApplicationBlindLabel,
   domainApplicationBlindLabels,
@@ -26,6 +27,23 @@ describe("anonLabel", () => {
   it("formats a 1-indexed pseudonym", () => {
     expect(anonLabel(1)).toBe("Applicant 1");
     expect(anonLabel(7)).toBe("Applicant 7");
+  });
+});
+
+describe("blindApplication", () => {
+  it("leaves no real user id on the application or its user", () => {
+    const application = {
+      id: "app-1",
+      userId: "u1",
+      user: { id: "u1", firstName: "Ada", lastName: "Lovelace" },
+    };
+    blindApplication(application, "Applicant 3");
+    expect(application).toEqual({
+      id: "app-1",
+      userId: "",
+      user: { id: "", firstName: "Applicant 3", lastName: "" },
+    });
+    expect(JSON.stringify(application)).not.toContain("u1");
   });
 });
 

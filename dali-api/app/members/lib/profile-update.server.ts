@@ -6,6 +6,8 @@ import { getCity } from "~/lib/places/cities.server";
 import { normalizeHandle } from "~/lib/handle.server";
 import { uniqueViolationFields } from "~/lib/prisma-errors";
 import { isValidTimezone } from "~/lib/timezone";
+import { isCore } from "~/lib/roles";
+import { resolveMembershipStatus } from "~/lib/membership-status.server";
 import {
   MAX_ASK_ME_ABOUT,
   MAX_ASK_ME_ABOUT_LENGTH,
@@ -22,6 +24,8 @@ export type ProfileField =
   | "birthday"
   | "handle"
   | "netId"
+  | "classYearLocked"
+  | "netIdLocked"
   | "askMeAbout"
   | "study"
   | "textLength"
@@ -168,6 +172,56 @@ function sameValue(a: unknown, b: unknown): boolean {
   return (a ?? null) === (b ?? null);
 }
 
+// Class year and NetID feed the membership status sync, so these edits need Core.
+async function assertStatusInputsEditable(
+  targetId: string,
+  data: Record<string, unknown>,
+  actorId: string,
+  request?: Request,
+): Promise<void> {
+  if (!("classYear" in data) && !("netId" in data)) return;
+  const row = await prisma.user.findUnique({
+    where: { id: targetId },
+    select: {
+      classYear: true,
+      netId: true,
+      membershipStatus: true,
+      membershipStatusOverride: true,
+      graduatedAt: true,
+      dartmouthIsAlum: true,
+      dartmouthIsStudent: true,
+      dartmouthAffiliation: true,
+      dartmouthDepartmentClass: true,
+    },
+  });
+  if (!row) return;
+  const inputs = {
+    membershipStatusOverride: row.membershipStatusOverride ?? null,
+    graduatedAt: row.graduatedAt ?? null,
+    classYear: row.classYear ?? null,
+    dartmouthIsAlum: row.dartmouthIsAlum ?? null,
+    dartmouthIsStudent: row.dartmouthIsStudent ?? null,
+    dartmouthAffiliation: row.dartmouthAffiliation ?? null,
+    dartmouthDepartmentClass: row.dartmouthDepartmentClass ?? null,
+  };
+  const now = new Date();
+  const alum = row.membershipStatus === "Alumni" || resolveMembershipStatus(inputs, now) === "Alumni";
+  const netIdBlocked =
+    "netId" in data && data.netId !== (row.netId ?? null) && ((row.netId ?? null) !== null || alum);
+  const classYearBlocked =
+    "classYear" in data &&
+    data.classYear !== inputs.classYear &&
+    alum &&
+    resolveMembershipStatus({ ...inputs, classYear: data.classYear as number | null }, now) !== "Alumni";
+  if (!netIdBlocked && !classYearBlocked) return;
+  if (await isCore(actorId, request)) return;
+  if (netIdBlocked) throw new ProfileValidationError("netIdLocked", "Ask Core to change your NetID.");
+  throw new ProfileValidationError(
+    "classYearLocked",
+    "That class year would make you a current member again. Ask Core to change it.",
+  );
+}
+
 export async function updateProfileFields(
   targetId: string,
   patch: ProfilePatch,
@@ -297,6 +351,8 @@ export async function updateProfileFields(
   }
 
   if (Object.keys(data).length === 0) return { updated };
+
+  await assertStatusInputsEditable(targetId, data, actorId ?? targetId, request);
 
   if (patch.currentLocation !== undefined) {
     await applyLocation(targetId, patch, data, updated);

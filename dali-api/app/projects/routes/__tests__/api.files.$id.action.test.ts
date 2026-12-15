@@ -53,7 +53,7 @@ function call(method: string, body?: unknown, raw?: string) {
   return action({ request, params: { id: "f1" } } as any) as Promise<Response>;
 }
 
-const VERSION = { intent: "version", s3Key: "uploads/abc", fileName: "v2.pdf", contentType: "application/pdf", sizeBytes: 12 };
+const VERSION = { intent: "version", s3Key: "uploads/project-files/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_v2.pdf", fileName: "v2.pdf", contentType: "application/pdf", sizeBytes: 12 };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -129,8 +129,16 @@ describe("files action — POST validation", () => {
     expect(addFileVersion).not.toHaveBeenCalled();
   });
 
-  it("refuses a version whose key is outside uploads/", async () => {
-    const res = await call("POST", { ...VERSION, s3Key: "private/other-file" });
+  it.each([
+    "private/other-file",
+    "uploads/abc",
+    "uploads/project-files/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u2_v2.pdf",
+    "uploads/project-files/p2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_v2.pdf",
+    "uploads/avatars/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp",
+    "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf",
+    "uploads/doc-images/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_figure.png",
+  ])("refuses a version at %s, which wasn't issued to the caller for this file", async (s3Key) => {
+    const res = await call("POST", { ...VERSION, s3Key });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "Invalid file key" });
     expect(addFileVersion).not.toHaveBeenCalled();
@@ -160,7 +168,7 @@ describe("files action — new version", () => {
       fileId: "f1",
       actorId: "u1",
       request: expect.any(Request),
-      version: { s3Key: "uploads/abc", fileName: "v2.pdf", contentType: "application/pdf", sizeBytes: 12 },
+      version: { s3Key: "uploads/project-files/p1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_v2.pdf", fileName: "v2.pdf", contentType: "application/pdf", sizeBytes: 12 },
     });
     expect(notifyFileNewVersion).toHaveBeenCalledWith({ fileId: "f1", uploadedById: "u1" });
   });

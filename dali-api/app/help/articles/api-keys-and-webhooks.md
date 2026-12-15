@@ -18,7 +18,7 @@ API keys and webhooks let your own code work with DALI OS. A key lets a script o
 
 The key is shown once. If you lose it, revoke it and create another. Treat it like a password: keep it in a secret store or an environment variable, never in code you share.
 
-A key acts as you and can only reach what you can. It never reaches Core or Admin tools, and it never reaches mail, signatures, expenses or personal notes, even if you can use those yourself. You can have up to 10 active keys.
+A key acts as you and can only reach what you can. It never reaches Core or Admin tools, and it never reaches mail, signatures, expenses or personal notes, even if you can use those yourself. A key also works as an ordinary lab member: it does not carry what you can do as Core, a domain lead, an instructor, a mentor or a hiring reviewer, and it does not see things shared with the Core, Hiring or Mentors groups. You can have up to 10 active keys.
 
 To stop a key, choose **Revoke** next to it. Anything using it stops working right away. Keys also stop working on their own when they expire, or when the person who made them is no longer a member or alum.
 

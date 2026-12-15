@@ -1311,11 +1311,21 @@ export async function trackExternalEventAsMeeting(
 ): Promise<TrackExternalEventResult> {
   const link = await prisma.userCalendarLink.findUnique({
     where: { id: input.linkId },
-    select: { id: true, userId: true, externalEmail: true },
+    select: {
+      id: true,
+      userId: true,
+      externalEmail: true,
+      user: { select: { daliEmail: true, dartmouthEmail: true } },
+    },
   });
   if (!link || link.userId !== input.actorId) {
     return { ok: false, error: "Not found", status: 404 };
   }
+  const actorEmails = new Set(
+    [link.externalEmail, link.user?.daliEmail, link.user?.dartmouthEmail]
+      .filter((e): e is string => !!e)
+      .map((e) => e.toLowerCase()),
+  );
 
   // The form names the event; Google is asked what it actually is. Title,
   // times and attendees all come from the read, never from the client.
@@ -1358,6 +1368,15 @@ export async function trackExternalEventAsMeeting(
   const externalEventId = master?.id ?? (input.recurringEventId || event.id);
   const iCalUID = master?.iCalUID ?? event.iCalUID;
   const googleOrganizerEmail = (master?.organizerEmail ?? event.organizerEmail)?.toLowerCase() ?? null;
+  const claim = (m: TrackedClaimMeeting) =>
+    actorMayClaimTrackedMeeting({
+      meeting: m,
+      actorId: input.actorId,
+      actorEmails,
+      eventOrganizerEmail: googleOrganizerEmail,
+      labWide,
+    });
+  const refused: TrackExternalEventResult = { ok: false, error: "This event is already tracked in DALI", status: 409 };
 
   const clickedStart = event.startIso
     ? new Date(event.startIso)
@@ -1395,10 +1414,8 @@ export async function trackExternalEventAsMeeting(
       ],
     },
     select: {
+      ...trackedClaimSelect,
       id: true,
-      organizerId: true,
-      participantUserIds: true,
-      externalEventId: true,
       iCalUID: true,
       continuesFromId: true,
       selectedAt: true,
@@ -1424,6 +1441,7 @@ export async function trackExternalEventAsMeeting(
           )
         : null;
     if (parentRow && adoption && series) {
+      if (!(await claim(parentRow))) return refused;
       const joined = await joinSplitLineage({
         parentId: parentRow.id,
         adoption,
@@ -1439,7 +1457,7 @@ export async function trackExternalEventAsMeeting(
     if (existing.organizerId === input.actorId || existing.participantUserIds.includes(input.actorId)) {
       return { ok: true, meeting: { id: existing.id } };
     }
-    if (event.viewerInvited || labWide) {
+    if ((event.viewerInvited || labWide) && (await claim(existing))) {
       const updated = await prisma.scheduledMeeting.update({
         where: { id: existing.id },
         data: { participantUserIds: { push: input.actorId } },
@@ -1448,7 +1466,7 @@ export async function trackExternalEventAsMeeting(
       await syncMeetingShares(updated.id);
       return { ok: true, meeting: { id: updated.id } };
     }
-    return { ok: false, error: "This event is already tracked in DALI", status: 409 };
+    return refused;
   }
 
   const stopped = await prisma.scheduledMeeting.findFirst({
@@ -1459,9 +1477,10 @@ export async function trackExternalEventAsMeeting(
       OR: [{ externalEventId }, ...(iCalUID ? [{ iCalUID }] : [])],
     },
     orderBy: { createdAt: "desc" },
-    select: { id: true, organizerId: true, participantUserIds: true },
+    select: { id: true, ...trackedClaimSelect },
   });
   if (stopped) {
+    if (!(await claim(stopped))) return refused;
     const reopened = await prisma.scheduledMeeting.update({
       where: { id: stopped.id },
       data: {
@@ -1561,6 +1580,53 @@ export async function trackExternalEventAsMeeting(
   );
 
   return { ok: true, meeting };
+}
+
+const trackedClaimSelect = {
+  organizerId: true,
+  participantUserIds: true,
+  guestEmails: true,
+  googleOrganizerEmail: true,
+  externalEventId: true,
+  organizerCalendarLinkId: true,
+  organizerCalendarId: true,
+} as const;
+
+type TrackedClaimMeeting = Prisma.ScheduledMeetingGetPayload<{ select: typeof trackedClaimSelect }>;
+
+// A Google account can hold an event with any id, iCalUID or organizer, so the caller's copy proves nothing.
+async function actorMayClaimTrackedMeeting(args: {
+  meeting: TrackedClaimMeeting;
+  actorId: string;
+  actorEmails: Set<string>;
+  eventOrganizerEmail: string | null;
+  labWide: boolean;
+}): Promise<boolean> {
+  const { meeting, actorId, actorEmails } = args;
+  const storedOrganizer = meeting.googleOrganizerEmail?.toLowerCase() ?? null;
+  if (storedOrganizer && args.eventOrganizerEmail !== storedOrganizer) return false;
+  if (meeting.organizerId === actorId || meeting.participantUserIds.includes(actorId)) return true;
+  if (args.labWide && isGeneralCalendarEvent(meeting.organizerCalendarId)) return true;
+  if (storedOrganizer && actorEmails.has(storedOrganizer)) return true;
+  if (meeting.guestEmails.some((e) => actorEmails.has(e.toLowerCase()))) return true;
+  if (!meeting.organizerCalendarLinkId || !meeting.externalEventId) return false;
+  const storedLink = await prisma.userCalendarLink.findUnique({
+    where: { id: meeting.organizerCalendarLinkId },
+    select: { userId: true, enabled: true },
+  });
+  if (!storedLink?.enabled || storedLink.userId === actorId) return false;
+  try {
+    const stored = await getGoogleEvent({
+      linkId: meeting.organizerCalendarLinkId,
+      calendarId: meeting.organizerCalendarId ?? undefined,
+      eventId: meeting.externalEventId,
+    });
+    return [...stored.attendeeEmails, ...(stored.organizerEmail ? [stored.organizerEmail] : [])].some((e) =>
+      actorEmails.has(e.toLowerCase()),
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function joinSplitLineage(args: {

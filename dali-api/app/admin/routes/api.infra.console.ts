@@ -1,8 +1,3 @@
-// The console's own writes: bulk cleanup of idle Neon branches and asleep Fly
-// apps (Admin), and assigning an unlinked database to a project (Core). Every
-// item is re-checked against the cached fleet and the protected-resource guard,
-// then removed and audited on its own, so one failure never stops the rest.
-
 import type { Route } from "./+types/api.infra.console";
 import { z } from "zod";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -22,6 +17,7 @@ import {
   protectedFlyApps,
   protectedNeonProjectIds,
 } from "~/lib/infra/guard.server";
+import { assertNeonProjectUsable } from "~/lib/infra/link-guard.server";
 import { idleBranchCandidates, sleepyAppCandidates } from "~/lib/infra/console-model";
 import { neonBranchEnv } from "~/lib/infra/infra-view";
 import { plainInfraError } from "~/lib/infra/infra-errors";
@@ -211,6 +207,11 @@ async function assign(projectId: string, neonProjectId: string, userId: string, 
   const org = orgs.neon.find((o) => o.resources.some((r) => r.id === neonProjectId));
   if (!org) return Response.json({ error: "That database isn't in the shared Neon org." }, { status: 404 });
   if (owner) return Response.json({ error: `${owner.name} already has that database.` }, { status: 409 });
+  try {
+    await assertNeonProjectUsable(neonProjectId);
+  } catch (err) {
+    return Response.json({ error: reasonFor(err) }, { status: err instanceof ProtectedResourceError ? 403 : 502 });
+  }
   if (project.neonOrgId && project.neonOrgId !== org.orgId) {
     return Response.json({ error: `${project.name} uses a different Neon org.` }, { status: 409 });
   }

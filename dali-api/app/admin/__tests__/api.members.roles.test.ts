@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
+  forbidden: () => Response.json({ error: "Forbidden" }, { status: 403 }),
 }));
 vi.mock("~/lib/roles");
 vi.mock("~/lib/core-cycle.server", () => ({
@@ -19,7 +20,7 @@ vi.mock("~/lib/cors", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isAdmin, currentTerm } from "~/lib/roles";
+import { isAdmin, isLabMember, currentTerm } from "~/lib/roles";
 import { action } from "~/admin/routes/api.members.$memberId.roles";
 
 const ADMIN_ID = "admin-1";
@@ -79,6 +80,7 @@ beforeEach(() => {
     user: { sub: ADMIN_ID, email: "a@x.com", type: "user" },
   } as any);
   vi.mocked(isAdmin).mockResolvedValue(true);
+  vi.mocked(isLabMember).mockResolvedValue(true);
   vi.mocked(currentTerm).mockResolvedValue({ id: TERM_ID } as any);
 });
 
@@ -131,5 +133,31 @@ describe("PATCH /api/members/:memberId/roles — schema validation", () => {
     } as any);
     expect(res.status).toBe(400);
     expect(mockPrisma.adminMembership.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("PATCH /api/members/:memberId/roles — who and whom", () => {
+  it("refuses a caller who is not an Admin and writes nothing", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ roles: ["HiringLead"] }),
+      params: { memberId: USER_ID },
+      context: {},
+    } as any);
+    expect(res.status).toBe(403);
+    expect(mockPrisma.coreAssignment.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.adminMembership.upsert).not.toHaveBeenCalled();
+  });
+
+  it("refuses to make someone who is not a lab member a Hiring Lead", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ roles: ["HiringLead"] }),
+      params: { memberId: USER_ID },
+      context: {},
+    } as any);
+    expect(res.status).toBe(400);
+    expect(mockPrisma.coreAssignment.createMany).not.toHaveBeenCalled();
+    expect(mockPrisma.adminMembership.deleteMany).not.toHaveBeenCalled();
   });
 });

@@ -53,6 +53,19 @@ A key acts as its owner and can only do what the owner can. It is narrower than 
 
 **Member-level tools only.** Tools restricted to Core or Admin are never listed or callable with a key, even when the owner is Core. Automation that needs them uses OAuth through an agent client.
 
+**No roles beyond membership.** Inside every tool a key reads as an ordinary lab member, whatever posts its owner holds. A key never carries:
+
+- Core, Admin or Staff.
+- Domain lead, including the hiring and resources rights that come with it.
+- Instructor, including managing an offering, its grades, attendance and course space.
+- Lab mentor, so no mentor notes or mentorship pairs.
+- Hiring reviewer or interviewer, so no applications or deliberations.
+- The Core, Hiring and Mentors groups, so nothing shared with those groups.
+
+A key keeps what its owner has as a member: lab and project membership, the owner's own pages, files and tasks, and anything shared with the owner by name, through a term or project group, or through a group the owner was added to by hand.
+
+The same rule applies to [webhooks](/building/webhooks) and to `GET /api/v1/events`: an event is delivered only when the owner could see it as an ordinary member.
+
 **Some member tools are never reachable with a key.** These are blocked whatever the owner can do:
 
 - Mail: `search_mail`, `get_mail_thread`, `draft_mail`, `comment_on_mail_thread`, `label_mail_thread`, `list_mail_inboxes`, `list_mail_labels`.

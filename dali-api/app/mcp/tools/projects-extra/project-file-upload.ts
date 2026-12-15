@@ -28,6 +28,7 @@ import { canEditProject } from "../access";
 import { createProjectFileWithVersion } from "../upload-project-file";
 import { rawUploadSrc } from "~/lib/upload-src";
 import { curlCommand } from "../presigned-upload";
+import { uploadedFileName } from "~/lib/upload-keys";
 
 export const CREATE_PROJECT_FILE_UPLOAD_TOOL = {
   name: "create_project_file_upload",
@@ -208,7 +209,7 @@ export async function runFinalizeProjectFileUpload(callerId: string, input: Fina
     throw new McpInvalidError(`File too large (max ${MAX_FILE_STORE_LABEL})`);
   }
 
-  const keyName = key.slice(prefix.length).replace(/^[0-9a-f-]{36}-/i, "");
+  const keyName = uploadedFileName(key.slice(prefix.length));
   const fileName = (input.fileName ?? keyName).trim();
   const contentType = stored.contentType ?? "application/octet-stream";
   if (!fileName) throw new McpInvalidError("fileName is required");

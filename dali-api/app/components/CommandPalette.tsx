@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { submitLogout } from "~/lib/logout";
 import { paletteMatches } from "~/components/command-palette-match";
 import type { LucideIcon } from "lucide-react";
 import {
@@ -269,7 +270,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
             title: "Log out",
             subtitle: "Command",
             icon: LogOut,
-            action: { kind: "run" as const, run: () => window.location.assign("/logout") },
+            action: { kind: "run" as const, run: submitLogout },
           },
         ].filter(match),
       };
@@ -385,7 +386,7 @@ export function CommandPalette({ open, onClose, focusMode, roles = NO_ROLES, fla
         title: "Log out",
         subtitle: "Command",
         icon: LogOut,
-        action: { kind: "run", run: () => window.location.assign("/logout") },
+        action: { kind: "run", run: submitLogout },
       },
     ];
 

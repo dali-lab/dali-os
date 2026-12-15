@@ -27,6 +27,7 @@ vi.mock("~/lib/groups.server", () => ({
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
+import { elevatedRolesWithheld, runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import {
   permissionAtLeast,
   sharePermissionFor,
@@ -116,6 +117,16 @@ describe("groupIdsForUser request memoization", () => {
     expect(listVisibleGroupIdsForUser).toHaveBeenCalledTimes(1);
     // still one pageShare lookup per (distinct) page
     expect(m.pageShare.findMany).toHaveBeenCalledTimes(14);
+  });
+
+  it("derives again for a member-only caller sharing the request, so role groups never carry over", async () => {
+    const req = new Request("http://localhost/x");
+    vi.mocked(listVisibleGroupIdsForUser).mockImplementation(async () =>
+      elevatedRolesWithheld() ? [memberGroup("g-term")] : [memberGroup("g-term"), memberGroup("g-core")],
+    );
+    expect(await groupIdsForUser("u1", req)).toEqual(["g-term", "g-core"]);
+    expect(await runWithoutElevatedRoles(() => groupIdsForUser("u1", req))).toEqual(["g-term"]);
+    expect(await groupIdsForUser("u1", req)).toEqual(["g-term", "g-core"]);
   });
 
   it("without a request each call re-derives", async () => {

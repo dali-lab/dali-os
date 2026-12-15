@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { domainApplicationBlindLabels } from "~/hiring/lib/anonymization.server";
-import { getUserRoles, hasCycleAccess } from "~/lib/roles";
+import { hasCycleAccess } from "~/lib/roles";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { McpForbiddenError, McpNotFoundError } from "../../registry";
 import { pageArray, pageProps, type PageArgs } from "../../pagination";
 
@@ -48,11 +49,9 @@ export async function runListApplications(userId: string, input: Input): Promise
     throw new McpForbiddenError("No access to this cycle");
   }
 
-  const roles = await getUserRoles(userId);
-
   let visibleDomainIds: string[] | null = null; // null = all
 
-  if (!roles.isCore && !roles.isDomainLead) {
+  if (!(await seesAllCycleDomains(userId, input.cycleId))) {
     const reviewerRows = await prisma.cycleReviewer.findMany({
       where: { userId, applicationCycleId: input.cycleId },
       select: { domainId: true },

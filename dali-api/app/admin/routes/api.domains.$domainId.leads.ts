@@ -4,12 +4,9 @@ import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, currentTerm } from "~/lib/roles";
 import { withCors, handlePreflight } from "~/lib/cors";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { parseJson } from "~/lib/validate";
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
-
-// Phase 2: domain-lead body uses `userId` (not `memberId`). The User must
-// exist and (per the admin UI convention) be a lab member, though we only
-// enforce the FK at the DB layer.
 
 const AddLeadSchema = z.object({
   userId: z.string().min(1).max(100),
@@ -41,12 +38,15 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (!(await isAdmin(auth.user.sub))) return forbidden(request);
+  if (!(await canGrantRoles(auth.user.sub))) return forbidden(request);
 
   if (request.method === "POST") {
     const postBody = await parseJson(request, AddLeadSchema);
     if (postBody instanceof Response) return withCors(request, postBody);
     const { userId } = postBody;
+    if (!(await isRoleGrantTarget(userId))) {
+      return withCors(request, Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 }));
+    }
 
     const term = await currentTerm();
     if (!term) {

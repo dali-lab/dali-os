@@ -11,7 +11,7 @@ import type {
   ActivityScoring,
   ActivityStatus,
 } from "~/generated/prisma/client";
-import { getCoreAccessTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
+import { activeDomainLeadWhere, getCoreAccessTermIds, getAdminUserIdsFromEnv, type UserRoles } from "~/lib/roles";
 import { resolveGroupMembers } from "~/lib/groups.server";
 import { fullName } from "~/lib/display";
 import { LAB_MEMBER_WHERE, MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
@@ -93,7 +93,7 @@ async function resolveRoleTargetMembers(roleKeys: string[]): Promise<string[]> {
   if (wanted.has("isStaff")) add(admins.filter((a) => a.isStaff));
   if (wanted.has("isCore")) add(core);
   if (wanted.has("isDomainLead")) {
-    add(await prisma.domainLeadAssignment.findMany({ select: { userId: true } }));
+    add(await prisma.domainLeadAssignment.findMany({ where: await activeDomainLeadWhere(), select: { userId: true } }));
   }
   if (wanted.has("isInstructor")) {
     add(await prisma.instructorAssignment.findMany({ select: { userId: true } }));

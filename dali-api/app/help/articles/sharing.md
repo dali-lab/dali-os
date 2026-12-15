@@ -58,6 +58,8 @@ Turn on **Limit access** in a folder's **Share** dialog to make that folder, and
 - **General access** on the folder and on the items inside is ignored while the folder is limited, and the dialog says so. Settings you chose on those items come back if the limit is removed or the item is moved out.
 - People or groups you share an item inside with by name can still open that item. Core and Admin can always open a limited folder and what is inside it.
 - Turn **Limit access** off to give the folder and its contents their normal access again. People listed on the folder keep their access.
+- Inside a limited folder, only Core, Admin, whoever created the item, and people listed with **Full access** can change sharing, general access or the limit itself. Being on the project team or teaching the course is not enough. If other people should manage the folder, give them **Full access** before you turn the limit on.
+- Moving an item into or out of a limited folder changes who can open it, so it needs the same rights as changing its sharing, plus edit access where it lands. People listed with **Can edit** can still rename, reorder and move things around inside the folder.
 
 Core, Hiring and Mentorship are always limited. Core and Hiring are shared with the Core group, and Mentorship with the mentors group and Core.
 

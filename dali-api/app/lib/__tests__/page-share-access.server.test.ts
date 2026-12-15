@@ -18,6 +18,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/page-sharing.server", () => ({ sharePermissionFor: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/pageAccess.server")>()),
+  getPageAccess: vi.fn(),
+}));
 vi.mock("~/lib/lab-documents.server", () => ({ labDocAccess: vi.fn() }));
 vi.mock("~/members/lib/personal-notes.server", () => ({ noteAccess: vi.fn() }));
 vi.mock("~/partners/lib/partner-access", () => ({
@@ -28,7 +32,9 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { collectSubtree } from "~/lib/pages.server";
 import { isCore, isProjectMember } from "~/lib/roles";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
+import { getPageAccess } from "~/lib/pageAccess.server";
 import { labDocAccess } from "~/lib/lab-documents.server";
 import { noteAccess } from "~/members/lib/personal-notes.server";
 import { emit } from "~/lib/events/emit.server";
@@ -47,8 +53,11 @@ import {
 
 const m = prisma as any;
 
+const OPEN_ACCESS = { canView: true, canEdit: true, canComment: true, sources: [], limited: false };
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(getPageAccess).mockResolvedValue(OPEN_ACCESS as never);
   m.page.findUnique.mockResolvedValue({ kind: "Folder" });
   m.groupDefinition.findUnique.mockResolvedValue({ id: "grp_core" });
   m.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(m));
@@ -320,6 +329,7 @@ describe("canManageSharing — who may change a page's sharing", () => {
     });
     m.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
     expect(await canManageSharing(p, "u1")).toBe(true);
+    expect(await runWithoutElevatedRoles(() => canManageSharing(p, "u1"))).toBe(false);
     m.instructorAssignment.findFirst.mockResolvedValue(null);
     vi.mocked(isCore).mockResolvedValue(true);
     expect(await canManageSharing(p, "u1")).toBe(true);
@@ -334,6 +344,83 @@ describe("canManageSharing — who may change a page's sharing", () => {
   it("an Edit grantee may not re-share", async () => {
     vi.mocked(sharePermissionFor).mockResolvedValue("Edit" as never);
     expect(await canManageSharing(page({}), "u1")).toBe(false);
+  });
+});
+
+describe("canManageSharing in or on a limited folder", () => {
+  const project = { id: "p1", workspaceType: "Project", workspaceId: "proj", createdById: "creator" } as never;
+  const space = { principal: { type: "space" }, permission: "Edit", from: "space" };
+  const named = (permission: string, from = "folder") => ({ principal: { type: "user", id: "u1" }, permission, from });
+  const limited = (sources: unknown[], canView = sources.length > 0) =>
+    vi.mocked(getPageAccess).mockResolvedValue({ canView, canEdit: canView, canComment: canView, sources, limited: true } as never);
+
+  beforeEach(() => {
+    vi.mocked(sharePermissionFor).mockResolvedValue(null as never);
+    vi.mocked(labDocAccess).mockResolvedValue({ canManageAccess: true } as never);
+    vi.mocked(noteAccess).mockResolvedValue({ isOwner: true } as never);
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    m.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
+  });
+
+  it("reads the limit from the access walk, trashed pages included", async () => {
+    limited([]);
+    await canManageSharing(project, "u1");
+    expect(getPageAccess).toHaveBeenCalledWith("u1", "p1", undefined, { withSources: true, includeArchived: true });
+  });
+
+  it.each(["Lab", "Core", "Member", "Project", "EducationOffering"])(
+    "refuses the %s workspace role for someone the limit shuts out",
+    async (workspaceType) => {
+      limited([]);
+      vi.mocked(isCore).mockResolvedValue(workspaceType === "Core");
+      const page = { id: "p1", workspaceType, workspaceId: workspaceType === "Lab" || workspaceType === "Core" ? null : "w1", createdById: "creator" };
+      expect(await canManageSharing(page as never, "u1")).toBe(false);
+    },
+  );
+
+  it("refuses a project member the folder names only as an editor or viewer", async () => {
+    limited([named("Edit")]);
+    expect(await canManageSharing(project, "u1")).toBe(false);
+    limited([named("View", "direct")]);
+    expect(await canManageSharing(project, "u1")).toBe(false);
+  });
+
+  it("allows a project member the limit lets through: Core or the creator", async () => {
+    limited([space]);
+    expect(await canManageSharing(project, "u1")).toBe(true);
+  });
+
+  it("still needs the workspace role from someone the limit lets through", async () => {
+    limited([space]);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    expect(await canManageSharing(project, "u1")).toBe(false);
+  });
+
+  it("does not count view-level space access as being let through", async () => {
+    limited([{ ...space, permission: "Comment" }]);
+    expect(await canManageSharing(project, "u1")).toBe(false);
+  });
+
+  it("allows a full-access share on the item or on a folder up to the limited one, by user or group", async () => {
+    limited([named("FullAccess", "folder")]);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    expect(await canManageSharing(project, "u1")).toBe(true);
+    limited([{ principal: { type: "group", id: "g1" }, permission: "FullAccess", from: "direct" }]);
+    expect(await canManageSharing(project, "u1")).toBe(true);
+  });
+
+  it("uses an access result it is handed instead of walking again", async () => {
+    const known = { canView: false, canEdit: false, canComment: false, sources: [], limited: true };
+    expect(await canManageSharing(project, "u1", known as never)).toBe(false);
+    expect(getPageAccess).not.toHaveBeenCalled();
+  });
+
+  it("walks again when the result it is handed says nothing about a limit", async () => {
+    limited([]);
+    const known = { canView: false, canEdit: false, canComment: false };
+    expect(await canManageSharing(project, "u1", known as never)).toBe(false);
+    expect(getPageAccess).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -361,6 +448,13 @@ describe("requirePageShareManager", () => {
     vi.mocked(sharePermissionFor).mockResolvedValue(null as never);
     vi.mocked(labDocAccess).mockResolvedValue({ canManageAccess: true } as never);
     m.user.findUnique.mockResolvedValue({ id: "creator", firstName: "Ada", lastName: "Lovelace" });
+  });
+
+  it("refuses a workspace manager a limited folder shuts out", async () => {
+    m.page.findUnique.mockResolvedValue(row({ workspaceType: "Project", workspaceId: "proj" }));
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    vi.mocked(getPageAccess).mockResolvedValue({ canView: false, canEdit: false, canComment: false, sources: [], limited: true } as never);
+    await expect(requirePageShareManager("p1", "u1")).rejects.toBeInstanceOf(PageShareForbiddenError);
   });
 
   it("404s for a missing page and for an archived page", async () => {

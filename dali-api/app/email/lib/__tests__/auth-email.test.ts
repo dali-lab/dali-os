@@ -76,7 +76,7 @@ describe("otpEmail labels each purpose", () => {
 
   it("falls back to sign-in wording for an unrecognised type", () => {
     const mail = otpEmail({ otp: "123456", purpose: "something-new" as OtpPurpose });
-    expect(mail.subject).toBe("Your DALI OS verification code: 123456");
+    expect(mail.subject).toBe("Your DALI OS verification code");
   });
 });
 
@@ -88,8 +88,12 @@ describe("code emails give mail apps what they need to offer a copy button", () 
     bookingCodeEmail({ code: "424242", hostName: "Ada", holdSeconds: 600 }),
   ];
 
-  it("ends the subject with the code", () => {
-    for (const mail of mails) expect(mail.subject).toMatch(/ code: 424242$/);
+  it("keeps the code out of the subject and the preheader", () => {
+    for (const mail of mails) {
+      expect(mail.subject).toMatch(/ code$/);
+      expect(mail.subject).not.toContain("424242");
+      expect(mail.preheader).not.toContain("424242");
+    }
   });
 
   it("opens the body with a visible verification code line before the code", () => {

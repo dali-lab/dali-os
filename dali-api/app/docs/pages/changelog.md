@@ -13,14 +13,30 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - The `list_events` tool and the event cursor, see [events](/building/events).
 - [Webhooks](/building/webhooks) with signed deliveries, retries and test events.
 - [Service accounts](/building/service-accounts) with the `member_read`, `project` and `public_site` policies.
+- `create_drive_file_upload` returns an upload link and the key to pass to `upload_drive_file`.
 
 ### Changed
 
 - Service account keys can last 1 year or never expire (#3094).
+- `update_project`: `calendarEmail`, `repoUrls`, `githubTeamSlug` and `slackChannelName` are Core only. `repoUrls` entries must be `https://github.com` links in the lab's GitHub organization.
+- `link_task_to_github` and `create_task` with `mirrorToGithubRepo` only accept a project repository in the lab's GitHub organization.
+- `list_outbound_messages` returns a null `subject` for sign-in and code emails unless the caller is an Admin, and a search no longer matches those subjects for other callers.
+- `manage_domain_lead` only adds a lead who is a lab member.
 - The [public website routes](/building/public-api) are at `/api/v1/public/*` and take a `public_site` service account key in an `Authorization: Bearer` header.
 - Core is its own drive. `manage_page` (move, with `workspaceType`), `manage_notebook` (create) and `upload_drive_file` (`scope`) accept `Core` for Core members, and Core items are hidden from callers who are not Core unless shared by name.
 - `read_help` lists for alumni only the help articles written for them, and returns no `docs/` pages to alumni who aren't Core or Admin.
 - `list_jobs` returns each job's `health` (including `warning` and `overdue`) and what its last run did: `lastItems`, `lastFailed`, `lastNote`, `lastStartedAt` and `lastDurationMs`. `lastStatus` can be `Warning`.
+- `update_profile` refuses a `classYear` from an alum that would make them a current member again. Core changes it for them.
+- Limited folders now apply to every Drive and sharing tool. `manage_page` (move, pin), `move_drive_item`, `manage_drive_trash`, `purge_drive_item`, `create_page`, `share_page`, `share_file` and `get_sharing` refuse a caller the limited folder does not let in, whatever their role on the project or course. Moving an item into or out of a limited folder needs the right to manage its sharing. `list_document_sharing` leaves out pages and files the caller cannot open, and its `total` counts only the ones it returns.
+- An OAuth access token is accepted on `/mcp` only. Web routes, `/api/auth/*` and the live editing socket answer `401` to it.
+- A call to a Core or Admin tool from a member outside that audience answers `403` before the tool runs, on `/mcp` and in Ask DALI.
+- An API key, a webhook and `GET /api/v1/events` act as an ordinary lab member: domain lead, instructor, lab mentor, reviewer and interviewer roles and the Core, Hiring and Mentors groups no longer apply, as Core, Admin and Staff already did not. See [API keys](/building/api-keys#what-keys-cannot-reach).
+- `get_application` and `list_applications` on a Lab members cycle show a Core member or domain lead only the domains they review. Admins still see every domain.
+- Tools open to domain leads (`list_domains`, `list_applications`, `get_application`, `get_hiring_cycle`, `list_hiring_cycles`, `get_delibs_session`) count a lead assignment only for the current term, or for the term before it while that domain has no lead for the current term.
+- `upload_drive_file` only takes a storage key that was issued to the caller for a Drive file, such as one from `create_drive_file_upload`. Any other key is refused.
+- `submit_assignment` only takes files the caller uploaded for that assignment, or files already on their submission.
+- `update_project` only takes an `imageUrl` storage key that was uploaded for that project. Links and cover patterns work as before.
+- `GET /api/v1/public/media` only serves member photos, project images and images in story bodies.
 - `list_resources_pages`, `get_resources_page`, `list_my_booking_links`, `list_alumni_roster`, `list_outreach_alumni`, `manage_alumni_initiative` and `manage_outreach_alum` no longer depend on a feature flag.
 - Instructors can create journeys in any domain with `manage_journey` (create), and `list_journeys` reports `canCreateIn: "any domain"` for them.
 

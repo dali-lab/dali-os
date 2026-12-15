@@ -18,9 +18,14 @@ beforeEach(() => {
 
 describe("verifyCollabToken", () => {
   it("accepts a BetterAuth bearer token", async () => {
-    mockVerifyBearer.mockResolvedValue("u2");
-    expect(await verifyCollabToken("ba-tok")).toEqual({ sub: "u2" });
+    mockVerifyBearer.mockResolvedValue({ userId: "u2", impersonated: false });
+    expect(await verifyCollabToken("ba-tok")).toEqual({ sub: "u2", impersonated: false });
     expect(mockVerifyBearer).toHaveBeenCalledWith("ba-tok");
+  });
+
+  it("carries the impersonation flag through", async () => {
+    mockVerifyBearer.mockResolvedValue({ userId: "u2", impersonated: true });
+    expect(await verifyCollabToken("ba-tok")).toEqual({ sub: "u2", impersonated: true });
   });
 
   it("rejects a legacy session id without querying the legacy table", async () => {

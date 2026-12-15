@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { getEngagementSummaries } from "~/hiring/lib/email-engagement.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { getUserRoles } from "~/lib/roles";
 import { getActiveCycles, type ActiveCycle } from "./cycles";
 import { domainApplicationBlindLabels, blindUser } from "./anonymization.server";
@@ -18,7 +19,7 @@ import { inReviewPipelineFilter } from "./application-pipeline-filter";
 export async function hasHiringAccess(userId: string): Promise<boolean> {
   const roles = await getUserRoles(userId);
   if (roles.isCore || roles.isDomainLead) return true;
-  if (!roles.isLabMember) return false;
+  if (!roles.isLabMember || elevatedRolesWithheld()) return false;
   const [reviewer, interviewer] = await Promise.all([
     prisma.cycleReviewer.findFirst({ where: { userId }, select: { id: true } }),
     prisma.cycleInterviewer.findFirst({ where: { userId }, select: { id: true } }),

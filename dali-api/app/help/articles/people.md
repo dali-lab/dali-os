@@ -24,11 +24,11 @@ Links from other pages, such as a group's "Open in People directory" button, ope
 
 Tick the box at the start of a row to select someone. Hold Shift and tick another row to select everyone in between. The box in the header selects everyone currently listed, so you can filter first and then select all. A bar appears at the bottom with what you can do:
 
-- **Add to group**: add the people to one of your static groups, or start a new group from them. See [Member groups](/help/articles/groups).
+- **Add to group**: add the people to a custom group you are in, or start a new group from them. Core and Admin can add to any custom group. See [Member groups](/help/articles/groups).
 - **Email**: send the same email to each person. Everyone gets their own copy and replies come to you. You can email up to 100 people at a time and 200 a day.
 - **Schedule**: open the calendar with a new meeting that already has them invited.
 - **Copy emails** and **Export CSV**: copy the addresses, or download name, email, class year, roles and domains.
-- **Roles** (Core only): add a Core title, make people a domain lead, or change their status to Alumni or Active.
+- **Roles** (Core only): change their status to Alumni or Active. Admins can also add a Core title or make people a domain lead.
 
 ## Open a profile
 

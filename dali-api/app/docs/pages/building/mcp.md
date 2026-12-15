@@ -31,6 +31,8 @@ The flow is the authorization code grant with PKCE (`S256`). Clients are public,
 
 `mcp:read`, `mcp:write` and `mcp:admin`. The consent screen shows what the client asks for. `mcp:admin` is granted only to Core and Admin members, and every admin tool checks the role again when called. See [Scopes and roles](/building/scopes-and-roles).
 
+An OAuth access token works on `/mcp` only. Every other route, the sign-in endpoints and the live editing socket answer it as signed out.
+
 ## Limits
 
 - 120 calls a minute for each OAuth grant.

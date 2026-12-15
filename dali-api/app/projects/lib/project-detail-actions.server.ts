@@ -18,6 +18,7 @@ import { replaceProjectDomains, setProjectDomainScopes } from "./project-domains
 import { PROJECT_STATUSES, type ProjectStatus } from "./project-lifecycle";
 import { isPatternCover } from "~/components/cover/CoverPattern";
 import { linesToList, updateProjectSettings } from "./project-settings.server";
+import { BadRequestError } from "~/lib/http-error";
 
 export type ProjectActionResult =
   | Response
@@ -50,8 +51,11 @@ const pi: ProjectActionHandler = async ({ request, projectId, core, form }) => {
   return back(projectId);
 };
 
-const infraConfig: ProjectActionHandler = ({ request, projectId, userId, core, form }) =>
-  saveInfraConfig({ userId, projectId, form, request, canLinkVault: core });
+const infraConfig: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
+  if (!core) return { error: "Only Core or Admin can change infrastructure settings." };
+  const result = await saveInfraConfig({ userId, projectId, form, request, canLinkVault: true });
+  return result.ok ? { ok: true } : { error: result.error };
+};
 
 const PARTNER_INTENTS = ["partner-link", "partner-end", "partner-unlink"];
 
@@ -153,7 +157,12 @@ const description: ProjectActionHandler = async ({ request, projectId, userId, c
 const updateImage: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   const imageUrl = (form.get("imageUrl") as string | null) ?? "";
   if (imageUrl.startsWith("pattern:") && !isPatternCover(imageUrl)) return { error: "That cover style doesn't exist." };
-  await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { imageUrl } });
+  try {
+    await updateProjectSettings({ projectId, actorId: userId, request, isCore: core, patch: { imageUrl } });
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
+  }
   return back(projectId);
 };
 
@@ -212,24 +221,38 @@ const terms: ProjectActionHandler = async ({ request, projectId, userId, form })
   return back(projectId);
 };
 
+const CORE_ONLY_DETAIL_FIELDS = ["calendarEmail", "repoUrls", "githubTeamSlug", "slackChannelName"];
+
 const details: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   const text = (name: string) => (form.get(name) as string | null) ?? "";
-  await updateProjectSettings({
-    projectId,
-    actorId: userId,
-    request,
-    isCore: core,
-    patch: {
-      calendarEmail: text("calendarEmail"),
-      repoUrls: linesToList(text("repoUrls")),
-      figmaUrls: linesToList(text("figmaUrls")),
-      deploymentUrl: text("deploymentUrl"),
-      deploymentUrlPartnerVisible: form.get("deploymentUrlPartnerVisible") === "on",
-      termCount: Number(text("termCount")),
-      githubTeamSlug: text("githubTeamSlug"),
-      slackChannelName: text("slackChannelName"),
-    },
-  });
+  if (!core && CORE_ONLY_DETAIL_FIELDS.some((f) => form.has(f))) {
+    return { error: "Only Core or Admin can change the calendar address, GitHub repos, GitHub team or Slack channel." };
+  }
+  try {
+    await updateProjectSettings({
+      projectId,
+      actorId: userId,
+      request,
+      isCore: core,
+      patch: {
+        figmaUrls: linesToList(text("figmaUrls")),
+        deploymentUrl: text("deploymentUrl"),
+        deploymentUrlPartnerVisible: form.get("deploymentUrlPartnerVisible") === "on",
+        termCount: Number(text("termCount")),
+        ...(core
+          ? {
+              calendarEmail: text("calendarEmail"),
+              repoUrls: linesToList(text("repoUrls")),
+              githubTeamSlug: text("githubTeamSlug"),
+              slackChannelName: text("slackChannelName"),
+            }
+          : {}),
+      },
+    });
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
+  }
   return back(projectId);
 };
 

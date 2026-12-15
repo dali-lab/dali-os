@@ -15,12 +15,13 @@ vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
 vi.mock("~/lib/project-access.server", () => ({ canEditProject: m.canEditProject }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: m.canManageSharing }));
 
-import { pageCapabilities } from "../item-access.server";
+import { lockedOutByLimitedFolder, pageCapabilities, projectEditorUpgrade } from "../item-access.server";
 
 const lab = { id: "p1", workspaceType: "Lab", workspaceId: null, createdById: "author" } as const;
 const project = { id: "p1", workspaceType: "Project", workspaceId: "pr1", createdById: "author" } as const;
-const editor = { canView: true, canEdit: true, canComment: true, sources: [] };
-const viewer = { canView: true, canEdit: false, canComment: true, sources: [] };
+const editor = { canView: true, canEdit: true, canComment: true, sources: [], limited: false };
+const viewer = { canView: true, canEdit: false, canComment: true, sources: [], limited: false };
+const denied = { canView: false, canEdit: false, canComment: false, sources: [] };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -64,6 +65,7 @@ describe("pageCapabilities", () => {
     expect(m.canManageSharing).toHaveBeenCalledWith(
       { id: "p1", workspaceType: "Lab", workspaceId: null, createdById: "author" },
       "u1",
+      editor,
     );
   });
 
@@ -103,6 +105,32 @@ describe("pageCapabilities", () => {
     expect(m.canEditProject).toHaveBeenCalledWith("u1", "pr1", undefined);
   });
 
+  it("leaves a project editor locked out of a page in a limited folder", async () => {
+    m.getPageAccess.mockResolvedValue({ ...denied, limited: true });
+    m.canEditProject.mockResolvedValue(true);
+    m.canManageSharing.mockResolvedValue(true);
+    expect(await pageCapabilities("u1", project, undefined, { withShare: true })).toEqual({
+      view: false,
+      edit: false,
+      organize: false,
+      delete: false,
+      share: false,
+    });
+    expect(m.canEditProject).not.toHaveBeenCalled();
+  });
+
+  it("keeps a project editor a limited folder names as a viewer view-only", async () => {
+    m.getPageAccess.mockResolvedValue({ ...viewer, limited: true });
+    m.canEditProject.mockResolvedValue(true);
+    expect(await pageCapabilities("u1", project)).toMatchObject({ view: true, edit: false, organize: false, delete: false });
+  });
+
+  it("does not upgrade a project editor when the access walk says nothing about a limit", async () => {
+    m.getPageAccess.mockResolvedValue(denied);
+    m.canEditProject.mockResolvedValue(true);
+    expect((await pageCapabilities("u1", project)).edit).toBe(false);
+  });
+
   it("asks nothing about projects for a viewer who can already edit or for a Lab page", async () => {
     m.getPageAccess.mockResolvedValue(editor);
     await pageCapabilities("u1", project);
@@ -128,6 +156,7 @@ describe("pageCapabilities in ended and earlier-term spaces", () => {
 
   it("does not hand edit back to a non-Core project editor in an ended space", async () => {
     m.isReadOnlySpace.mockResolvedValue(true);
+    m.projectSpaceState.mockResolvedValue({ archived: true, earlierOnly: false, pastReader: true });
     m.getPageAccess.mockResolvedValue(viewer);
     m.canEditProject.mockResolvedValue(true);
     expect((await pageCapabilities("u1", project)).edit).toBe(false);
@@ -147,5 +176,49 @@ describe("pageCapabilities in ended and earlier-term spaces", () => {
     m.getPageAccess.mockResolvedValue(viewer);
     m.canEditProject.mockResolvedValue(true);
     expect((await pageCapabilities("u1", project)).edit).toBe(false);
+  });
+});
+
+describe("projectEditorUpgrade", () => {
+  const open = { canEdit: false, limited: false };
+
+  it("upgrades a current project editor outside any limited folder", async () => {
+    m.canEditProject.mockResolvedValue(true);
+    expect(await projectEditorUpgrade("u1", project, open)).toBe(true);
+  });
+
+  it.each([
+    ["a limited folder", { canEdit: false, limited: true }, {}],
+    ["an unknown limit", { canEdit: false }, {}],
+    ["an ended project", open, { archived: true }],
+    ["an earlier-term member", open, { earlierOnly: true }],
+  ])("never upgrades for %s", async (_label, access, space) => {
+    m.canEditProject.mockResolvedValue(true);
+    m.projectSpaceState.mockResolvedValue({ archived: false, earlierOnly: false, pastReader: true, ...space });
+    expect(await projectEditorUpgrade("u1", project, access)).toBe(false);
+    expect(m.canEditProject).not.toHaveBeenCalled();
+  });
+
+  it("asks once per project when given a memo", async () => {
+    m.canEditProject.mockResolvedValue(true);
+    const memo = new Map<string, Promise<boolean>>();
+    await projectEditorUpgrade("u1", project, open, undefined, memo);
+    await projectEditorUpgrade("u1", project, open, undefined, memo);
+    expect(m.canEditProject).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("lockedOutByLimitedFolder", () => {
+  const cases: Array<[Record<string, unknown>, boolean]> = [
+    [{ ...denied, limited: true }, true],
+    [{ ...viewer, limited: true }, true],
+    [{ ...editor, limited: true }, false],
+    [viewer, false],
+    [denied, false],
+  ];
+  it.each(cases)("answers from the access walk (%#)", async (access, expected) => {
+    m.getPageAccess.mockResolvedValue(access);
+    expect(await lockedOutByLimitedFolder("u1", "p1")).toBe(expected);
+    expect(m.getPageAccess).toHaveBeenCalledWith("u1", "p1", undefined, { withSources: true });
   });
 });

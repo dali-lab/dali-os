@@ -35,7 +35,7 @@ Failing, partial failures and overdue jobs are listed first and show up on the A
 
 **Outbox** shows every email and Slack message the app has sent or tried to send, with **Retry** and **Cancel send**. See [Core tools](/help/articles/core-tools) for how to use it.
 
-**Senders & inboxes** ([/admin/messaging/senders](/admin/messaging/senders)) lists the Gmail account behind each kind of email, with a status (**Connected**, **Capped**, **Error** or **Not set up**) and a daily cap you can edit. If a sender is disabled, email of that kind falls back to another sender. Only admins can change shared inbox categories, on the same page.
+**Senders & inboxes** ([/admin/messaging/senders](/admin/messaging/senders)) lists the Gmail account behind each kind of email, with a status (**Connected**, **Capped**, **Error** or **Not set up**) and a daily cap you can edit. If a sender is disabled, email of that kind falls back to another sender. Only admins can connect or reconnect a sender, and only one of the lab's approved sender mailboxes can be connected. Only admins can change shared inbox categories, on the same page.
 
 ## Insights
 
@@ -59,4 +59,4 @@ Failing, partial failures and overdue jobs are listed first and show up on the A
 
 ## Who can do what
 
-Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Payroll and Site users, change Security rules and shared inbox categories, change lab access and create or delete domains in [Roles & domains](/core/access).
+Core and Admin can both open Admin, edit jobs and feature flags, and retry messages in the outbox. Only admins can use Payroll and Site users, connect email senders, change Security rules and shared inbox categories, and change lab access, Core titles and domain leads and create or delete domains in [Roles & domains](/core/access).

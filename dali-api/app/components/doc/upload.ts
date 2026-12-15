@@ -105,13 +105,11 @@ export async function uploadEditorImage(
       `Image shrunk from ${formatBytes(file.size)} to ${formatBytes(upload.size)} to fit the ${MAX_UPLOAD_LABEL} limit.`,
     );
   }
-  const key = newUploadKey(UPLOAD_KEY_PREFIX, upload.name);
-  const thumbKey = editorThumbKey(key);
-  const [meta] = await Promise.all([
-    uploadFileToS3AtKey(upload, key),
-    // Cards fall back to the full image, so a failed copy can't fail the upload.
-    thumb && thumbKey ? uploadFileToS3AtKey(thumb, thumbKey).catch(() => null) : null,
-  ]);
+  const meta = await uploadFileToS3AtKey(upload, newUploadKey(UPLOAD_KEY_PREFIX, upload.name));
+  // The small copy takes its name from the key the server issued, so it goes second.
+  const thumbKey = thumb ? editorThumbKey(meta.s3Key) : null;
+  // Cards fall back to the full image, so a failed copy can't fail the upload.
+  if (thumb && thumbKey) await uploadFileToS3AtKey(thumb, thumbKey).catch(() => null);
   return rawUploadUrl(meta.s3Key);
 }
 

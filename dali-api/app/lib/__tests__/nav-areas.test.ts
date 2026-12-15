@@ -325,12 +325,12 @@ describe("areaForPath", () => {
     }
   });
 
-  it("Groups is a Lab sub-tab, gated on canViewForms", () => {
+  it("Groups is a Lab sub-tab for every current member, not the alumni view", () => {
     const projectsArea = areasFor(REGROUP).find((a) => a.key === "projects")!;
-    expect(visibleSubtabs(projectsArea, CORE).map((t) => t.href)).toContain(
+    expect(visibleSubtabs(projectsArea, NOBODY).map((t) => t.href)).toContain(
       "/members/groups",
     );
-    expect(visibleSubtabs(projectsArea, NOBODY).map((t) => t.href)).not.toContain(
+    expect(visibleSubtabs(projectsArea, { ...NOBODY, hasAlumniView: true }).map((t) => t.href)).not.toContain(
       "/members/groups",
     );
     expect(areaForPath("/members/groups", REGROUP)?.key).toBe("projects");

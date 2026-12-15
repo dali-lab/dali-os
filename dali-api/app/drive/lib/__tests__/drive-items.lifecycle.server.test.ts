@@ -20,7 +20,7 @@ vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }))
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: vi.fn(), renameForm: vi.fn(), setFormArchived: vi.fn() }));
-vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn() }));
+vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn(), canManageFileSharing: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({
   moveFile: vi.fn(),
   restoreFile: vi.fn(),
@@ -58,7 +58,7 @@ vi.mock("~/drive/lib/page-ancestry.server", async (importActual) => ({
 
 import { prisma } from "~/lib/db.server";
 import { isLabMember, isCore, isProjectMember, getUserRoles } from "~/lib/roles";
-import { canEditFile } from "~/lib/fileAccess.server";
+import { canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { createForm, renameForm, setFormArchived } from "~/forms/lib/form-page.server";
 import { restoreFile, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
@@ -409,7 +409,52 @@ describe("restoreItem", () => {
 
   it("checks access to archived pages", async () => {
     await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" });
-    expect(pageCapabilities).toHaveBeenCalledWith("u1", expect.objectContaining({ id: "p1" }), undefined, { includeArchived: true });
+    expect(pageCapabilities).toHaveBeenCalledWith("u1", expect.objectContaining({ id: "p1" }), undefined, {
+      includeArchived: true,
+      withShare: true,
+    });
+  });
+
+  it("does not re-home a page out of a trashed limited folder for someone who cannot manage its sharing", async () => {
+    vi.mocked(loadAncestorChain).mockResolvedValue([row("folder", { archivedAt: trashedAt, scopeKind: "Private" })]);
+    vi.mocked(getPageAccess).mockImplementation(async (_u, id) => (id === "p1" ? edit : view));
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: false });
+
+    expect(await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ ok: false, status: 403 });
+    expect(restorePageSubtree).not.toHaveBeenCalled();
+
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: true });
+    expect(await restoreItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
+    expect(restorePageSubtree).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", rehome: true }));
+  });
+
+  it("does not re-home a form out of a trashed limited folder for someone who cannot manage its sharing", async () => {
+    m.page.findUnique.mockResolvedValue(trashedChild({ kind: "Form" }));
+    vi.mocked(loadAncestorChain).mockResolvedValue([row("folder", { archivedAt: trashedAt, scopeKind: "Private" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(view);
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: false });
+
+    expect(await restoreItem({ item: { type: "form", id: "p1" }, userId: "u1" })).toMatchObject({ ok: false, status: 403 });
+    expect(setFormArchived).not.toHaveBeenCalled();
+
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: true });
+    expect(await restoreItem({ item: { type: "form", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
+    expect(setFormArchived).toHaveBeenCalledWith("p1", null, "u1", { request: undefined });
+  });
+
+  it("does not re-home a file out of a trashed limited folder for someone who cannot manage its sharing", async () => {
+    m.projectFile.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, projectId: null, folderPageId: "folder", archivedAt: trashedAt });
+    vi.mocked(canEditFile).mockResolvedValue(true);
+    vi.mocked(loadAncestorChain).mockResolvedValue([row("folder", { archivedAt: trashedAt, scopeKind: "Private" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(view);
+    vi.mocked(canManageFileSharing).mockResolvedValue(false);
+
+    expect(await restoreItem({ item: { type: "file", id: "f1" }, userId: "u1" })).toMatchObject({ ok: false, status: 403 });
+    expect(restoreFile).not.toHaveBeenCalled();
+
+    vi.mocked(canManageFileSharing).mockResolvedValue(true);
+    expect(await restoreItem({ item: { type: "file", id: "f1" }, userId: "u1" })).toMatchObject({ ok: true });
+    expect(restoreFile).toHaveBeenCalledWith(expect.objectContaining({ fileId: "f1", rehome: true }));
   });
 });
 

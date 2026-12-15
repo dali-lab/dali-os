@@ -291,6 +291,8 @@ describe("runGoogleMeetingSync", () => {
     externalEventId: ext,
     iCalUID: `${ext}@google.com`,
     googleReadAt: readMinutesAgo === null ? null : new Date(NOW.getTime() - readMinutesAgo * 60_000),
+    organizerCalendarLinkId: `link-${id}`,
+    organizerCalendarId: null,
   });
 
   beforeEach(() => {
@@ -363,7 +365,7 @@ describe("runGoogleMeetingSync", () => {
   });
 
   it("hands a discovered split to the nearest live ancestor in its chain", async () => {
-    const split = { id: "ea_R20261020T140000_R20261110T150000" };
+    const split = { id: "ea_R20261020T140000_R20261110T150000", source: { linkId: "link-a", calendarId: "primary" } };
     h.list.mockResolvedValue([meetingRow("a", "ea", 60)]);
     h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [split], errors: [], commit: vi.fn() });
     await runGoogleMeetingSync(ctx);
@@ -371,12 +373,38 @@ describe("runGoogleMeetingSync", () => {
   });
 
   it("hands a discovered continuation to the row of the event it continues, so a lost DALI write is adopted", async () => {
-    const marked = { id: "evt-new", continuation: { parentEventId: "ea", cut: new Date("2026-10-20T14:00:00Z") } };
+    const marked = {
+      id: "evt-new",
+      continuation: { parentEventId: "ea", cut: new Date("2026-10-20T14:00:00Z") },
+      source: { linkId: "link-a", calendarId: "primary" },
+    };
     h.list.mockResolvedValue([meetingRow("a", "ea", 3), meetingRow("b", "eb", 3)]);
     h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [marked], errors: [], commit: vi.fn() });
     await runGoogleMeetingSync({ ...ctx, settings: { maxMeetings: 10 } });
     expect(h.read.mock.calls).toHaveLength(1);
     expect(h.read.mock.calls[0]![1].splits).toEqual([marked]);
+  });
+
+  it.each([
+    ["another member's calendar link", { linkId: "link-b", calendarId: "primary" }],
+    ["another calendar on the meeting's link", { linkId: "link-a", calendarId: "side@group.calendar.google.com" }],
+  ])("drops a continuation read from %s, and says so", async (_label, source) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const planted = { id: "evt-planted", continuation: { parentEventId: "ea", cut: new Date("2026-10-20T14:00:00Z") }, source };
+    h.list.mockResolvedValue([meetingRow("a", "ea", 3), meetingRow("b", "eb", 3)]);
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [planted], errors: [], commit: vi.fn() });
+    const out = await runGoogleMeetingSync({ ...ctx, settings: { maxMeetings: 10 } });
+    expect(h.read).not.toHaveBeenCalled();
+    expect(h.apply).not.toHaveBeenCalled();
+    expect(out.note).toContain("1 split(s) ignored from another calendar");
+    expect(warn.mock.calls[0]![0]).toContain("evt-planted");
+  });
+
+  it("warns when the plan refuses a split", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.apply.mockResolvedValue(applied({ skipped: ["split_wrong_organizer"] }));
+    await reconcileMeeting("m1", { now: NOW });
+    expect(warn).toHaveBeenCalledWith("[google-reconcile] m1 split not adopted: split_wrong_organizer");
   });
 
   it("keeps going when one meeting throws, and shares the revoked set across meetings", async () => {

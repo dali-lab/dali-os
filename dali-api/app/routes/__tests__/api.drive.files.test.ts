@@ -43,7 +43,7 @@ const mockPrisma = prisma as unknown as {
 };
 
 const VALID_LAB_BODY = {
-  s3Key: "uploads/lab-files/logo.png",
+  s3Key: "uploads/lab-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_logo.png",
   title: "Logo",
   fileName: "logo.png",
   contentType: "image/png",
@@ -52,7 +52,7 @@ const VALID_LAB_BODY = {
 };
 
 const VALID_OFFERING_BODY = {
-  s3Key: "uploads/drive-files/syllabus.pdf",
+  s3Key: "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_syllabus.pdf",
   title: "Syllabus",
   fileName: "syllabus.pdf",
   contentType: "application/pdf",
@@ -61,7 +61,7 @@ const VALID_OFFERING_BODY = {
 };
 
 const VALID_PROJECT_BODY = {
-  s3Key: "uploads/project-files/proj-1/spec.pdf",
+  s3Key: "uploads/project-files/proj-1/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_spec.pdf",
   title: "Spec",
   fileName: "spec.pdf",
   contentType: "application/pdf",
@@ -159,7 +159,7 @@ describe("POST /api/drive/files — Lab scope", () => {
       request: expect.any(Request),
       via: undefined,
       file: { title: "Logo", workspaceType: "Lab", workspaceId: null, folderPageId: null },
-      version: { s3Key: "uploads/lab-files/logo.png", fileName: "logo.png", contentType: "image/png", sizeBytes: 1024 },
+      version: { s3Key: "uploads/lab-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_logo.png", fileName: "logo.png", contentType: "image/png", sizeBytes: 1024 },
     });
   });
 
@@ -176,11 +176,21 @@ describe("POST /api/drive/files — Lab scope", () => {
     expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
-  it("returns 400 when s3Key does not start with uploads/", async () => {
+  it.each([
+    ["a key outside uploads", "evil/logo.png"],
+    ["a key that was never issued", "uploads/drive-files/logo.png"],
+    ["a key issued to someone else", "uploads/drive-files/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u2_logo.png"],
+    ["another feature's object", "uploads/avatars/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.webp"],
+    ["a doc image issued to the caller", "uploads/doc-images/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_figure.png"],
+    ["a reserved key", "uploads/resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11.pdf"],
+    ["another project's upload", "uploads/project-files/proj-2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_spec.pdf"],
+    ["a traversal", "uploads/drive-files/../resumes/u2/0b0e8a52-3c1e-4d0c-9d6e-0d3c2f6f7a11-u_u1_cv.pdf"],
+  ])("returns 400 and registers nothing for %s", async (_label, s3Key) => {
     const res = await action({
-      request: makeRequest({ ...VALID_LAB_BODY, s3Key: "evil/logo.png" }),
-    });
-    expect((res as Response).status).toBe(400);
+      request: makeRequest({ ...VALID_LAB_BODY, s3Key }),
+    } as any);
+    expect(res.status).toBe(400);
+    expect(createFileWithVersion).not.toHaveBeenCalled();
   });
 
   it("returns 403 when folderPageId is provided but viewer cannot edit the folder", async () => {

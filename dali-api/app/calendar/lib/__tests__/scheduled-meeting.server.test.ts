@@ -3295,6 +3295,167 @@ describe("trackExternalEventAsMeeting", () => {
 
     expect(await trackExternalEventAsMeeting(input)).toMatchObject({ ok: false, status: 404 });
   });
+
+  describe("an event on the actor's own calendar that matches someone else's meeting", () => {
+    const REFUSED = { ok: false, error: "This event is already tracked in DALI", status: 409 };
+    const victim = (over: Record<string, unknown> = {}) => ({
+      id: "m-victim",
+      organizerId: "someone-else",
+      participantUserIds: [] as string[],
+      guestEmails: [] as string[],
+      googleOrganizerEmail: "boss@example.edu",
+      externalEventId: "gcal-evt-1",
+      iCalUID: "gcal-evt-1@google.com",
+      organizerCalendarLinkId: "link-boss",
+      organizerCalendarId: "primary",
+      ...over,
+    });
+    const own = { ...input, calendarId: "primary" };
+    function arrangeOwn(event: Partial<typeof GOOGLE_EVENT>, row = victim()) {
+      const p = arrange({
+        core: false,
+        general: false,
+        event: { recurrence: [], viewerInvited: true, organizerEmail: "boss@example.edu", ...event },
+      });
+      p.userCalendarLink!.findUnique.mockImplementation(async (a: { where: { id: string } }) =>
+        a.where.id === "link-1"
+          ? { id: "link-1", userId: "core-1", externalEmail: "me@gmail.com", user: { daliEmail: "me@dali.dartmouth.edu", dartmouthEmail: null } }
+          : { userId: "someone-else", enabled: true },
+      );
+      p.scheduledMeeting!.findMany.mockResolvedValue([row]);
+      p.scheduledMeeting!.update.mockResolvedValue({ ...row, participantUserIds: ["core-1"], selectedAt: null, createdAt: new Date() });
+      return p;
+    }
+    const storedCopy = (attendeeEmails: string[]) =>
+      vi.mocked(getGoogleEvent).mockImplementation(async (o) =>
+        o.linkId === "link-boss"
+          ? { ...GOOGLE_EVENT, recurrence: [], organizerEmail: "boss@example.edu", attendeeEmails }
+          : { ...GOOGLE_EVENT, recurrence: [], viewerInvited: true, organizerEmail: "boss@example.edu" },
+      );
+    const untouched = (p: ReturnType<typeof arrangeOwn>) => {
+      expect(p.scheduledMeeting!.update).not.toHaveBeenCalled();
+      expect(p.scheduledMeeting!.create).not.toHaveBeenCalled();
+      expect(syncMeetingShares).not.toHaveBeenCalled();
+    };
+
+    it("refuses a copy the actor organizes themselves when the meeting's stored organizer is someone else", async () => {
+      const p = arrangeOwn({ organizerEmail: "me@gmail.com" });
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual(REFUSED);
+      untouched(p);
+      expect(getGoogleEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses a copy that names the stored organizer when the meeting's own calendar does not list the actor", async () => {
+      const p = arrangeOwn({});
+      storedCopy(["ally@dali.dartmouth.edu"]);
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual(REFUSED);
+      untouched(p);
+      expect(getGoogleEvent).toHaveBeenLastCalledWith({ linkId: "link-boss", calendarId: "primary", eventId: "gcal-evt-1" });
+    });
+
+    it("refuses when the meeting's own calendar cannot be read", async () => {
+      const p = arrangeOwn({});
+      vi.mocked(getGoogleEvent).mockImplementation(async (o) => {
+        if (o.linkId === "link-boss") throw new Error("revoked");
+        return { ...GOOGLE_EVENT, recurrence: [], viewerInvited: true, organizerEmail: "boss@example.edu" };
+      });
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual(REFUSED);
+      untouched(p);
+    });
+
+    it("refuses when the meeting is linked through the actor's own calendar link", async () => {
+      const p = arrangeOwn({}, victim({ organizerCalendarLinkId: "link-1" }));
+      p.userCalendarLink!.findUnique.mockResolvedValue({
+        id: "link-1",
+        userId: "core-1",
+        enabled: true,
+        externalEmail: "me@gmail.com",
+        user: { daliEmail: null, dartmouthEmail: null },
+      });
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual(REFUSED);
+      untouched(p);
+      expect(getGoogleEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not let a general-calendar event open a meeting that lives on another calendar", async () => {
+      const p = arrangeOwn({ organizerEmail: "boss@example.edu" });
+      vi.mocked(isGeneralCalendarEvent).mockImplementation((id) => id === "dali@dartmouth.edu");
+      storedCopy([]);
+
+      expect(await trackExternalEventAsMeeting(input)).toEqual(REFUSED);
+      untouched(p);
+    });
+
+    it("joins the actor when the meeting's own calendar lists one of their addresses", async () => {
+      const p = arrangeOwn({});
+      storedCopy(["Me@dali.dartmouth.edu"]);
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual({ ok: true, meeting: { id: "m-victim" } });
+      expect(p.scheduledMeeting!.update).toHaveBeenCalledWith({
+        where: { id: "m-victim" },
+        data: { participantUserIds: { push: "core-1" } },
+      });
+    });
+
+    it("joins the actor when their linked address is on the stored guest list", async () => {
+      const p = arrangeOwn({}, victim({ guestEmails: ["Me@gmail.com"] }));
+
+      expect(await trackExternalEventAsMeeting(own)).toMatchObject({ ok: true, meeting: { id: "m-victim" } });
+      expect(p.scheduledMeeting!.update).toHaveBeenCalledTimes(1);
+      expect(getGoogleEvent).toHaveBeenCalledTimes(1);
+    });
+
+    it("joins the Google organizer the roster missed, by their linked address", async () => {
+      const p = arrangeOwn({ organizerEmail: "me@gmail.com" }, victim({ googleOrganizerEmail: "me@gmail.com" }));
+
+      expect(await trackExternalEventAsMeeting(own)).toMatchObject({ ok: true, meeting: { id: "m-victim" } });
+      expect(p.scheduledMeeting!.update).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not re-open someone else's stopped meeting or point it at the actor's calendar", async () => {
+      const p = arrangeOwn({ organizerEmail: "me@gmail.com" });
+      p.scheduledMeeting!.findMany.mockResolvedValue([]);
+      p.scheduledMeeting!.findFirst.mockResolvedValue(victim());
+
+      expect(await trackExternalEventAsMeeting(own)).toEqual(REFUSED);
+      untouched(p);
+    });
+
+    it("does not adopt a split into a series the actor has no claim on", async () => {
+      const p = arrangeOwn({ iCalUID: "base_R20260928T130000@google.com" });
+      vi.mocked(readEventForLink).mockImplementation(async (o) =>
+        masterView(o.eventId ?? "x", {
+          iCalUID: "base_R20260928T130000@google.com",
+          organizerEmail: "me@gmail.com",
+          start: new Date("2026-09-28T13:00:00.000Z"),
+          end: new Date("2026-09-28T14:00:00.000Z"),
+          recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"],
+        }),
+      );
+      p.scheduledMeeting!.findMany.mockResolvedValue([
+        victim({
+          externalEventId: "base",
+          iCalUID: "base@google.com",
+          selectedAt: new Date("2026-09-14T13:00:00.000Z"),
+          recurrenceRule: "FREQ=WEEKLY;BYDAY=MO",
+        }),
+      ]);
+
+      const res = await trackExternalEventAsMeeting({
+        ...own,
+        eventId: "base_R20260928T130000_20261019T130000Z",
+        recurringEventId: "base_R20260928T130000",
+      });
+
+      expect(res).toEqual(REFUSED);
+      expect(createContinuationRow).not.toHaveBeenCalled();
+      untouched(p);
+    });
+  });
 });
 
 describe("createScheduledMeeting — filing the first note through a notebook choice", () => {

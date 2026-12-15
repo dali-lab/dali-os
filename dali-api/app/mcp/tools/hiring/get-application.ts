@@ -10,7 +10,8 @@
 //   + signed confidentiality agreement for the cycle.
 
 import { prisma } from "~/lib/db.server";
-import { getUserRoles, hasCycleAccess } from "~/lib/roles";
+import { hasCycleAccess } from "~/lib/roles";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { buildCriteriaLabelMap } from "~/hiring/lib/rubric-criteria";
 import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
@@ -100,8 +101,7 @@ export async function runGetApplication(userId: string, input: Input): Promise<u
   // Per-domain scoping (mirrors list_applications and the web detail page):
   // Core and domain leads read any domain; a plain reviewer only their assigned
   // domains for this cycle. Cycle access alone would leak content across domains.
-  const roles = await getUserRoles(userId);
-  if (!roles.isCore && !roles.isDomainLead) {
+  if (!(await seesAllCycleDomains(userId, cycleId))) {
     const assigned = await prisma.cycleReviewer.findFirst({
       where: { userId, applicationCycleId: cycleId, domainId: da.domainId },
       select: { id: true },

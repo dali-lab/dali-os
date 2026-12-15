@@ -5,8 +5,12 @@ vi.mock("../access", () => ({ canEditProject: vi.fn() }));
 vi.mock("../docs/lab-documents", () => ({ runCreateLabDocument: vi.fn() }));
 vi.mock("~/collab/write", () => ({ replaceCollabDocContent: vi.fn() }));
 vi.mock("~/drive/lib/page-copy.server", () => ({ duplicatePage: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ lockedOutByLimitedFolder: vi.fn() }));
+vi.mock("~/lib/pages.server", () => ({ pageDepth: vi.fn(), MAX_PAGE_DEPTH: 8 }));
 
 import { canEditProject } from "../access";
+import { prisma } from "~/lib/db.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { runCreateLabDocument } from "../docs/lab-documents";
 import { CREATE_PAGE_TOOL, runCreatePage } from "../create-page";
 import { validateInput, type JsonSchema } from "~/lib/mcp-input";
@@ -36,6 +40,23 @@ describe("create_page without a projectId", () => {
     vi.mocked(canEditProject).mockResolvedValue(false);
     await expect(runCreatePage("u1", { projectId: "p1", title: "Plan" })).rejects.toMatchObject({ status: 403 });
     expect(runCreateLabDocument).not.toHaveBeenCalled();
+  });
+
+  it("refuses a project editor creating inside a limited folder that shuts them out", async () => {
+    vi.mocked(canEditProject).mockResolvedValue(true);
+    vi.mocked(prisma.project.findUnique).mockResolvedValue({ id: "p1" } as never);
+    vi.mocked(prisma.page.findUnique).mockResolvedValue({
+      id: "f1",
+      parentPageId: null,
+      workspaceType: "Project",
+      workspaceId: "p1",
+      kind: "Folder",
+      archivedAt: null,
+    } as never);
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(true);
+    await expect(runCreatePage("u1", { projectId: "p1", title: "Plan", parentPageId: "f1" })).rejects.toMatchObject({ status: 403 });
+    expect(lockedOutByLimitedFolder).toHaveBeenCalledWith("u1", "f1");
+    expect(prisma.page.create).not.toHaveBeenCalled();
   });
 
   it("only needs a title", () => {

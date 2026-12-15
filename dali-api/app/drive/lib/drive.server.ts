@@ -22,6 +22,7 @@ import { pageOpenHref } from "~/drive/lib/page-href";
 import { getPageAccess, getPageAccessBulk, governingScopeMap, layerRowsById, PAGE_ACCESS_SELECT, type AncestorRow } from "~/lib/pageAccess.server";
 import { canViewFile } from "~/lib/fileAccess.server";
 import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
+import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import type { Audience } from "~/drive/lib/page-audience";
@@ -429,7 +430,7 @@ async function projectEditor(userSub: string, projectId: string, request?: Reque
 async function offeringEditor(userSub: string, offeringId: string, request?: Request): Promise<boolean> {
   if (await isCore(userSub, request)) return true;
   if ((await offeringSpaceState(userSub, offeringId, request)).archived) return false;
-  return (await prisma.instructorAssignment.findFirst({ where: { userId: userSub, offeringId }, select: { id: true } })) !== null;
+  return isOfferingInstructor(userSub, offeringId);
 }
 
 type TopLevelWorkspace = "Lab" | "Core";

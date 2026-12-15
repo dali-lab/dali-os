@@ -3,7 +3,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden, hasLabMemberRecord } from "~/lib/auth";
 import { createDecision } from "~/hiring/lib/decisions.server";
-import { isCycleAdmin, isDomainLeadForCycle, hasCycleAccess } from "~/lib/roles";
+import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain, hasCycleAccess } from "~/lib/roles";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { nextInterviewRoundId, parseTimeline } from "~/hiring/lib/cycle-timeline";
@@ -88,10 +88,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   const domainLead =
     (await isDomainLeadForCycle(auth.user.sub, da.application.applicationCycleId)) &&
     da.domainId != null &&
-    (await prisma.domainLeadAssignment.findFirst({
-      where: { userId: auth.user.sub, domainId: da.domainId },
-      select: { id: true },
-    })) != null;
+    (await isLeadOfDomain(auth.user.sub, da.domainId));
   if (!hiringLead && !domainLead) {
     return forbidden(request);
   }

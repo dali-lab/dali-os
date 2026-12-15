@@ -385,7 +385,8 @@ function DomainLevelStrip({
 
   return (
     <div
-      className="flex flex-wrap gap-1 items-center"
+      data-testid="member-domain-strip"
+      className="flex flex-wrap gap-1 items-center self-start"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}

@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   reconcilePageLinks: vi.fn(),
   attachAgentPresence: vi.fn(),
   republishAgents: vi.fn(),
+  impersonationAllowsWrites: vi.fn(),
 }));
 
 vi.mock("@hocuspocus/server", () => ({
@@ -45,6 +46,7 @@ vi.mock("../persistence", () => ({
   storeDocument: m.storeDocument,
   maybeSnapshot: m.maybeSnapshot,
 }));
+vi.mock("~/lib/auth", () => ({ impersonationAllowsWrites: m.impersonationAllowsWrites }));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: m.authorizeCollabDoc }));
 vi.mock("../mentions.server", () => ({ notifyCollabDocMentions: m.notifyCollabDocMentions }));
 vi.mock("../page-links.server", () => ({ reconcilePageLinks: m.reconcilePageLinks }));
@@ -78,6 +80,7 @@ beforeEach(() => {
   delete process.env.COLLAB_PORT;
   m.listen.mockResolvedValue(undefined);
   m.verifyCollabToken.mockResolvedValue({ sub: "ada" });
+  m.impersonationAllowsWrites.mockReturnValue(false);
   m.authorizeCollabDoc.mockResolvedValue({ allowed: true, readOnly: false });
   m.storeDocument.mockResolvedValue({ state: new Uint8Array(), plainText: "x" });
   m.maybeSnapshot.mockResolvedValue(true);
@@ -201,6 +204,23 @@ describe("onAuthenticate", () => {
     const { p, connectionConfig } = auth(config);
     await p;
     expect(connectionConfig.readOnly).toBe(true);
+  });
+
+  it("marks an impersonation session read-only even when the document allows edits", async () => {
+    m.verifyCollabToken.mockResolvedValue({ sub: "ada", impersonated: true });
+    const { config } = await boot();
+    const { p, connectionConfig } = auth(config);
+    await p;
+    expect(connectionConfig.readOnly).toBe(true);
+  });
+
+  it("leaves an impersonation session writable where impersonated writes are allowed", async () => {
+    m.verifyCollabToken.mockResolvedValue({ sub: "ada", impersonated: true });
+    m.impersonationAllowsWrites.mockReturnValue(true);
+    const { config } = await boot();
+    const { p, connectionConfig } = auth(config);
+    await p;
+    expect(connectionConfig.readOnly).toBe(false);
   });
 
   it("lets any authenticated user into a presence room without document authorization", async () => {

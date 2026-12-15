@@ -5,6 +5,7 @@ vi.mock("~/lib/db.server", () => ({
 }));
 
 import { prisma } from "~/lib/db.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { isReadOnlySpace, offeringSpaceState, projectSpaceState } from "../space-access.server";
 
 const db = prisma as any;
@@ -73,6 +74,27 @@ describe("offeringSpaceState", () => {
     expect(db.educationOffering.findUnique.mock.calls[0][0].select.applications.where).toEqual({
       applicantUserId: "u",
       status: "Approved",
+    });
+  });
+
+  it("does not count an instructor post for a member-only caller, and keeps the two answers apart in one request", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ status: "Published", instructors: [{ id: "i" }], applications: [] });
+    const request = new Request("http://x.test/");
+    expect((await offeringSpaceState("u", "o", request)).instructor).toBe(true);
+    expect(await runWithoutElevatedRoles(() => offeringSpaceState("u", "o", request))).toEqual({
+      archived: false,
+      instructor: false,
+      pastReader: false,
+    });
+    expect((await offeringSpaceState("u", "o", request)).instructor).toBe(true);
+  });
+
+  it("keeps an Approved applicant's past access for a member-only caller", async () => {
+    db.educationOffering.findUnique.mockResolvedValue({ status: "Archived", instructors: [{ id: "i" }], applications: [{ id: "a" }] });
+    expect(await runWithoutElevatedRoles(() => offeringSpaceState("u", "o"))).toEqual({
+      archived: true,
+      instructor: false,
+      pastReader: true,
     });
   });
 

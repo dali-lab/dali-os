@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead, forbidden } from "~/lib/auth";
 import { hasCycleAccess } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { addInterviewers, removeInterviewers } from "~/hiring/lib/cycle-roster.server";
 import { interviewerCalendars } from "~/hiring/lib/interview-availability.server";
 import { idSchema, parseJson } from "~/lib/validate";
@@ -74,6 +75,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     const { userId, domainId } = body;
     const interviewRoundId = body.interviewRoundId ?? FIRST_INTERVIEW_ROUND_ID;
 
+    const denied = await requireCycleAccess(request, gate.auth.user.sub, params.cycleId!, domainId);
+    if (denied) return denied;
+
     const [interviewer] = await addInterviewers({
       cycleId: params.cycleId!,
       rows: [{ userId, domainId, interviewRoundId }],
@@ -90,6 +94,16 @@ export async function action({ request, params }: Route.ActionArgs) {
     const body = await parseJson(request, DeleteInterviewerSchema);
     if (body instanceof Response) return body;
     const { interviewerId } = body;
+
+    const existing = await prisma.cycleInterviewer.findFirst({
+      where: { id: interviewerId, applicationCycleId: params.cycleId },
+      select: { domainId: true },
+    });
+    if (!existing) {
+      return Response.json({ error: "Interviewer not found" }, { status: 404 });
+    }
+    const denied = await requireCycleAccess(request, gate.auth.user.sub, params.cycleId!, existing.domainId);
+    if (denied) return denied;
 
     // InterviewAssignment FK to CycleInterviewer is non-cascading (audit-bearing).
     // Refuse removal when the interviewer has an Active assignment on a still-Scheduled

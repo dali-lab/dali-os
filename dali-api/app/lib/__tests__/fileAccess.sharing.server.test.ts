@@ -204,7 +204,7 @@ describe("canManageFileSharing", () => {
 
 describe("filterViewableFiles", () => {
   it("checks a folder once per place and keeps a file shared by name out of a hidden folder", async () => {
-    vi.mocked(getPageAccess).mockResolvedValue(denied);
+    vi.mocked(getPageAccess).mockResolvedValue({ ...denied, limited: false });
     vi.mocked(sharePermissionForFile).mockImplementation(async (id) => (id === "shared" ? "View" : null));
     const files = [
       inFolder({ id: "plain-1" }),
@@ -248,6 +248,14 @@ describe("files inside a limited folder", () => {
     vi.mocked(getPageAccess).mockResolvedValue(denied);
     expect(await canViewFile("labber", linked())).toBe(true);
     expect(await canEditFile("labber", linked())).toBe(true);
+  });
+
+  it("ignore their own general access when the limited folder is in the trash", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(true);
+    vi.mocked(getPageAccess).mockImplementation(async (_u, _id, _r, opts) => (opts?.includeArchived ? limitedFolder : denied));
+    expect(await canViewFile("labber", linked())).toBe(false);
+    expect(await canEditFile("labber", linked())).toBe(false);
+    expect(getPageAccess).toHaveBeenCalledWith("labber", "core-folder", undefined, { withSources: true, includeArchived: true });
   });
 
   it("are hidden from search results unless named", async () => {

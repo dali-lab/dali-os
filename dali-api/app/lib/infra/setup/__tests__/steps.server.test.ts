@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => ({
-  project: { findUnique: vi.fn(), update: vi.fn(), count: vi.fn() },
+  project: { findUnique: vi.fn(), findFirst: vi.fn(), update: vi.fn(), count: vi.fn() },
   projectAssignment: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: db }));
@@ -349,6 +349,62 @@ describe("connect step", () => {
     vi.mocked(fly.mintDeployToken).mockResolvedValue("t");
     await STEP_FUNCTIONS.connect(ctx(full, { resources: [neonRes] }));
     expect(fly.createPlaceholderMachine).not.toHaveBeenCalled();
+  });
+
+  const linked = { ...baseProject, flyOrgSlug: "trail", flyAppNames: ["trail-map"], neonProjectIds: ["old-neon"] };
+  const nothingWritten = () => {
+    expect(neon.getConnectionUri).not.toHaveBeenCalled();
+    expect(fly.setSecret).not.toHaveBeenCalled();
+    expect(fly.mintDeployToken).not.toHaveBeenCalled();
+    expect(gh.setActionsSecret).not.toHaveBeenCalled();
+  };
+
+  it("refuses a protected Neon project before reading its connection string", async () => {
+    const guard = await import("~/lib/infra/guard.server");
+    vi.spyOn(guard, "assertNeonProjectMutable").mockImplementation((id) => {
+      if (id === "old-neon") throw new guard.ProtectedResourceError(id);
+    });
+    db.project.findUnique.mockResolvedValue(linked);
+    await expect(STEP_FUNCTIONS.connect(ctx({ app: full.app }))).rejects.toBeInstanceOf(guard.ProtectedResourceError);
+    nothingWritten();
+    vi.restoreAllMocks();
+  });
+
+  it("refuses a protected Fly app", async () => {
+    const guard = await import("~/lib/infra/guard.server");
+    db.project.findUnique.mockResolvedValue({ ...linked, flyAppNames: ["dali-api-prod"] });
+    await expect(STEP_FUNCTIONS.connect(ctx({}))).rejects.toBeInstanceOf(guard.ProtectedResourceError);
+    nothingWritten();
+  });
+
+  it("refuses a database or app that another project also has", async () => {
+    db.project.findUnique.mockResolvedValue(linked);
+    db.project.findFirst.mockResolvedValue({ name: "Atlas", neonProjectIds: ["old-neon"], flyAppNames: [] });
+    await expect(STEP_FUNCTIONS.connect(ctx({}))).rejects.toThrow("Atlas already has old-neon.");
+    expect(db.project.findFirst.mock.calls[0][0].where.id).toEqual({ not: "p1" });
+    nothingWritten();
+  });
+
+  it("only writes a deploy token to a repo in the lab's GitHub org", async () => {
+    db.project.findUnique.mockResolvedValue({ ...linked, neonProjectIds: [], repoUrls: ["https://github.com/someone-else/app", "https://github.com/dali-lab/trail-map"] });
+    vi.mocked(fly.mintDeployToken).mockResolvedValue("t");
+    await STEP_FUNCTIONS.connect(ctx({}));
+    expect(gh.setActionsSecret).toHaveBeenCalledWith("trail-map", "FLY_API_TOKEN", "t");
+  });
+
+  it("audits what it connected, without the secrets", async () => {
+    db.project.findUnique.mockResolvedValue({ ...linked, repoUrls: ["https://github.com/dali-lab/trail-map"] });
+    vi.mocked(neon.getConnectionUri).mockResolvedValue("postgres://u:secret@h/db");
+    vi.mocked(fly.setSecret).mockResolvedValue(1);
+    vi.mocked(fly.mintDeployToken).mockResolvedValue("FlyV1 fm2_deploy");
+    await STEP_FUNCTIONS.connect(ctx({}));
+    expect(logAuditEvent).toHaveBeenCalledTimes(1);
+    expect(logAuditEvent).toHaveBeenCalledWith({
+      action: "infra.setup.connect",
+      userId: "u1",
+      targetId: "trail-map",
+      metadata: { projectId: "p1", runId: "run1", orgSlug: "trail", neonProjectId: "old-neon", repo: "trail-map" },
+    });
   });
 
   it("is skipped when connect is off or there is nothing to connect", async () => {

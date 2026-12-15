@@ -42,7 +42,7 @@ Everything below is in `app/mcp/tool-policy.ts`.
 
 | Set | Add the tool when |
 | --- | --- |
-| `TOOL_AUDIENCE` | Only Core or Admin can use it. `tools/list` hides it from other members, and API keys never reach it. |
+| `TOOL_AUDIENCE` | Only Core or Admin can use it. `tools/list` hides it from other members, a call from them is refused before the tool runs, and API keys never reach it. |
 | `ADDITIVE_TOOLS` | A write only adds records. Every other write is marked destructive. |
 | `OPEN_WORLD_TOOLS` | It emails, notifies, invites or reaches an outside system. |
 | `KEY_EXCLUDED_TOOLS` | It must never run with an API key: mail, signing, money, personal notes. |

@@ -2,6 +2,7 @@ import { redirect } from "react-router";
 import { setDomainRubric } from "~/hiring/lib/domain-rubric.server";
 import { addMentorsToCycleDomain } from "~/hiring/lib/domain-mentors.server";
 import { prisma } from "~/lib/db.server";
+import { isAdmin, isCoreCycle, isLeadOfDomain } from "~/lib/roles";
 import { addDomainChallenge, removeDomainChallenge } from "~/hiring/lib/application-form.server";
 import { setDomainReady } from "~/hiring/lib/domain-windows.server";
 
@@ -18,16 +19,22 @@ const DASHBOARD = "/hiring/domain-lead";
 
 export async function resolveLeadDomain(formData: FormData, userId: string): Promise<string | null> {
   const intent = formData.get("intent");
-  const domainId =
+  const target =
     intent === "remove-challenge-form"
-      ? (await prisma.cycleDomainForm.findUnique({
+      ? await prisma.cycleDomainForm.findUnique({
           where: { id: String(formData.get("cdfId") ?? "") },
-          select: { domainId: true },
-        }))?.domainId
-      : String(formData.get("domainId") ?? "");
-  if (!domainId) return null;
-  const lead = await prisma.domainLeadAssignment.findFirst({ where: { userId, domainId }, select: { id: true } });
-  return lead ? domainId : null;
+          select: { domainId: true, applicationCycleId: true },
+        })
+      : {
+          domainId: String(formData.get("domainId") ?? ""),
+          applicationCycleId: String(formData.get("cycleId") ?? ""),
+        };
+  if (!target?.domainId) return null;
+  if (!(await isLeadOfDomain(userId, target.domainId))) return null;
+  if (target.applicationCycleId && (await isCoreCycle(target.applicationCycleId)) && !(await isAdmin(userId))) {
+    return null;
+  }
+  return target.domainId;
 }
 
 const addDomainMentorsAction: DomainLeadActionHandler = async ({ request, formData, domainId, actorId }) => {

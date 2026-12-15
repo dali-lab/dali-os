@@ -48,6 +48,7 @@ const mockPrisma = prisma as unknown as {
 };
 
 beforeEach(() => {
+  process.env.GITHUB_ORG = "dali";
   vi.clearAllMocks();
 });
 

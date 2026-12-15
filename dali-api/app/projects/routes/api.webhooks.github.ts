@@ -3,6 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { verifyGithubSignature } from "~/lib/github-webhook.server";
 import { SYSTEM } from "~/lib/events/emit.server";
 import { wasRecentOutbound } from "../lib/github-task-sync";
+import { isProjectMirrorRepo } from "~/lib/github-repo-policy.server";
 import { changeTaskAssignees } from "../lib/task-assignees.server";
 import { addTaskComment } from "../lib/task-comments.server";
 import { moveTask, TaskMoveError } from "../lib/task-status.server";
@@ -91,9 +92,9 @@ async function handleIssues(payload: Record<string, unknown>): Promise<void> {
     where: {
       task_github_issue_unique: { githubRepo: repo, githubIssueNumber: number },
     },
-    select: { id: true, status: true, projectId: true },
+    select: { id: true, status: true, projectId: true, project: { select: { repoUrls: true } } },
   });
-  if (!task) return;
+  if (!task || !isProjectMirrorRepo(repo, task.project.repoUrls)) return;
 
   switch (action) {
     case "closed": {
@@ -177,9 +178,9 @@ async function handleIssueComment(payload: Record<string, unknown>): Promise<voi
     where: {
       task_github_issue_unique: { githubRepo: repo, githubIssueNumber: number },
     },
-    select: { id: true, createdById: true },
+    select: { id: true, createdById: true, project: { select: { repoUrls: true } } },
   });
-  if (!task) return;
+  if (!task || !isProjectMirrorRepo(repo, task.project.repoUrls)) return;
 
   const author = recordField(comment, "user");
   const login = author ? stringField(author, "login") : null;

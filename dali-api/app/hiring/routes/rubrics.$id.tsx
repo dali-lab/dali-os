@@ -1,6 +1,7 @@
 import { redirect } from 'react-router'
 import type { Route } from './+types/rubrics.$id'
 import { prisma } from '~/lib/db.server'
+import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireCoreOrDomainLead } from "~/lib/auth";
 import { createRubricVersion } from '~/hiring/lib/rubrics.server'
 import { redirectToLogin } from '~/lib/login-next'
@@ -20,7 +21,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: { id: params.id },
     include: {
       versions: {
-        include: { createdBy: true },
+        include: { createdBy: { select: HIRING_STAFF_USER_SELECT } },
         orderBy: { versionNumber: 'asc' },
       },
     },
@@ -37,7 +38,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!gate.ok) return gate.response
   const auth = gate.auth
 
-  const user = await prisma.user.findUnique({ where: { id: auth.user.sub } })
+  const user = await prisma.user.findUnique({ where: { id: auth.user.sub }, select: { id: true } })
   if (!user) return redirectToLogin(request)
 
   const formData = await request.formData()

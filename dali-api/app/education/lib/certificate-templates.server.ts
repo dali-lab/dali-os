@@ -10,6 +10,7 @@ import { emitOfferingUpdated } from "./offering-events.server";
 import { getObjectBytes, getDownloadUrl } from "~/lib/s3.server";
 import { createFileWithVersion } from "~/drive/lib/file-lifecycle.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import { parsePlacedFields, type PlacedField } from "./certificate-fields";
 
 /** The S3 key + content type of a background ProjectFile's current version. */
@@ -91,7 +92,7 @@ export async function createCertificateTemplate(args: {
 }, tx?: EventTx): Promise<{ id: string } | { error: string; status: number }> {
   const name = args.name.trim();
   if (!name) return { error: "Name is required", status: 400 };
-  if (!args.s3Key.startsWith("uploads/"))
+  if (!isUploadKeyIssuedTo(args.s3Key, args.actorId, "certificate-templates"))
     return { error: "Invalid background image", status: 400 };
   if (!(args.bgWidth > 0 && args.bgHeight > 0))
     return { error: "Background dimensions are required", status: 400 };

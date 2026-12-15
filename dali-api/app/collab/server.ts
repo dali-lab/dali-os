@@ -9,6 +9,7 @@ import { notifyCollabDocMentions } from "./mentions.server";
 import { reconcilePageLinks } from "./page-links.server";
 import { attachAgentPresence, republishAgents } from "./agent-presence.server";
 import { getEnv } from "~/lib/env.server";
+import { impersonationAllowsWrites } from "~/lib/auth";
 
 const WS_MAX_PAYLOAD_BYTES = 4_194_304; // 4 MB
 const WS_MAX_CONNECTIONS = 100;
@@ -82,6 +83,9 @@ export function startCollabServer() {
     }) {
       if (!token) throw new Error("No authentication token provided");
       const user = await verifyCollabToken(token);
+      if (user.impersonated && !impersonationAllowsWrites()) {
+        connectionConfig.readOnly = true;
+      }
 
       // Presence rooms are accessible to any authenticated user — they carry
       // no document content, only ephemeral awareness state.

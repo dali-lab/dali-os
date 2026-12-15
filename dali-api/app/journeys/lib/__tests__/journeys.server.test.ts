@@ -19,12 +19,12 @@ const db = vi.hoisted(() => ({
   domain: { findMany: vi.fn(), findUnique: vi.fn() },
   projectAssignment: { findMany: vi.fn() },
   domainEligibility: { findMany: vi.fn() },
-  instructorAssignment: { count: vi.fn() },
+  instructorAssignment: { findFirst: vi.fn() },
   educationApplication: { count: vi.fn() },
   user: { findFirst: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 }));
-const roles = vi.hoisted(() => ({ getUserRoles: vi.fn() }));
+const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
 const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
 
 vi.mock("~/lib/db.server", async () => {
@@ -39,6 +39,7 @@ vi.mock("~/lib/roles", () => roles);
 vi.mock("~/lib/feature-flags.server", () => flags);
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async () => null) }));
 
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { emit } from "~/lib/events/emit.server";
 import {
   addCollaborator,
@@ -135,7 +136,7 @@ describe("resolveJourneyViewer", () => {
   it("collects the domains a lead leads", async () => {
     roles.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: false, isInstructor: false, isDomainLead: true });
     flags.isFeatureEnabled.mockResolvedValue(true);
-    db.domainLeadAssignment.findMany.mockResolvedValue([{ domainId: "d1" }, { domainId: "d2" }]);
+    roles.leadDomainIds.mockResolvedValue(["d1", "d2"]);
     expect(await resolveJourneyViewer("u")).toEqual({ id: "u", isCore: false, isInstructor: false, leadDomainIds: ["d1", "d2"] });
   });
 
@@ -638,7 +639,7 @@ describe("loadLearnerJourney versions and offering scoping", () => {
 
   it("gates an offering-scoped journey to enrollees and instructors", async () => {
     db.onboardingJourney.findFirst.mockResolvedValue(base({ offering: { id: "off1" } }));
-    db.instructorAssignment.count.mockResolvedValue(0);
+    db.instructorAssignment.findFirst.mockResolvedValue(null);
     db.educationApplication.count.mockResolvedValue(0);
     expect(await loadLearnerJourney(member, "dom-1", "j1")).toBeNull();
     db.educationApplication.count.mockResolvedValue(1);
@@ -965,17 +966,18 @@ describe("duplicating", () => {
 
   it("lets only the course's people copy a course-only journey", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(source({ offering: { id: "off1" } }));
-    db.instructorAssignment.count.mockResolvedValue(0);
+    db.instructorAssignment.findFirst.mockResolvedValue(null);
     db.educationApplication.count.mockResolvedValue(0);
     expect(await duplicateJourney(copier, "src")).toMatchObject({ ok: false, status: 404 });
-    db.instructorAssignment.count.mockResolvedValue(1);
+    db.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
+    expect(await runWithoutElevatedRoles(() => duplicateJourney(copier, "src"))).toMatchObject({ ok: false, status: 404 });
     expect(await duplicateJourney(copier, "src")).toEqual({ ok: true, id: "copy" });
   });
 
   it("copies a course journey that is also listed in Journeys", async () => {
     db.onboardingJourney.findUnique.mockResolvedValue(source({ offering: { id: "off1" }, publicizedAt: new Date() }));
     expect(await duplicateJourney(copier, "src")).toEqual({ ok: true, id: "copy" });
-    expect(db.instructorAssignment.count).not.toHaveBeenCalled();
+    expect(db.instructorAssignment.findFirst).not.toHaveBeenCalled();
   });
 
   it("refuses members who aren't Core, a lead or an instructor", async () => {

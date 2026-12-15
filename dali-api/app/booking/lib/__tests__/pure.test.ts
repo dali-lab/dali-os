@@ -166,7 +166,7 @@ describe("bookingCodeEmail", () => {
     expect(mail.bodyHtml).toContain("10 minutes");
     expect(mail.text).toContain("10 minutes");
     expect(mail.text).toContain("123456");
-    expect(mail.subject).toBe("Your DALI booking code: 123456");
+    expect(mail.subject).toBe("Your DALI booking code");
   });
 
   it("escapes the host name", () => {

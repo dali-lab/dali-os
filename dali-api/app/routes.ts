@@ -452,7 +452,7 @@ export default [
   route("login/dartmouth/set-password", "routes/login.dartmouth.set-password.tsx"),
   route("dev-login", "routes/dev-login.ts"),
   route("dev-login-as", "routes/dev-login-as.ts"),
-  route("logout", "routes/logout.ts"),
+  route("logout", "routes/logout.tsx"),
 
   // Device pairing for the desktop and mobile apps; /link is where a signed-in user approves the code.
   route("auth/pair/start", "routes/auth.pair.start.ts"),

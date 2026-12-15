@@ -1,4 +1,5 @@
 import { prisma } from "~/lib/db.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
 
 export type ProjectSpaceState = {
@@ -54,13 +55,13 @@ async function loadOfferingState(userId: string, offeringId: string): Promise<Of
     },
   });
   if (!offering) return { archived: false, pastReader: false, instructor: false };
-  const instructor = offering.instructors.length > 0;
+  const instructor = !elevatedRolesWithheld() && offering.instructors.length > 0;
   return { archived: offering.status === "Archived", instructor, pastReader: instructor || offering.applications.length > 0 };
 }
 
 export function offeringSpaceState(userId: string, offeringId: string, request?: Request): Promise<OfferingSpaceState> {
   if (!request) return loadOfferingState(userId, offeringId);
-  return cachedForRequest(request, `offeringSpace:${userId}:${offeringId}`, () => loadOfferingState(userId, offeringId));
+  return cachedForRequest(request, `offeringSpace:${userId}:${offeringId}${elevatedRolesWithheld() ? ":withheld" : ""}`, () => loadOfferingState(userId, offeringId));
 }
 
 /** Whether items in this space are view-only for the viewer, whoever they are. */

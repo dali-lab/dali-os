@@ -6,6 +6,7 @@ import {
   rruleLine,
   splitParentId,
   type CopyRead,
+  type DiscoveredSplit,
   type GoogleReadResult,
   type PlanContext,
   type PlanMeeting,
@@ -72,6 +73,8 @@ function meeting(over: Partial<PlanMeeting> = {}): PlanMeeting {
     participantUserIds: [],
     googleAddedUserIds: [],
     googleOrganizerEmail: "lead@dali.dartmouth.edu",
+    organizerCalendarLinkId: "l1",
+    organizerCalendarId: null,
     googleSnapshot: null,
     googlePushPending: false,
     exceptions: [],
@@ -422,14 +425,17 @@ describe("series time and rule changes", () => {
 });
 
 describe("new _R series", () => {
-  const split = (over: Partial<GoogleEventView> = {}) =>
-    view({
+  const OWN = { linkId: "l1", calendarId: "primary" };
+  const split = (over: Partial<DiscoveredSplit> = {}): DiscoveredSplit => ({
+    ...view({
       id: "evt1_R20261020T140000",
       iCalUID: "evt1_R20261020T140000@google.com",
       start: new Date("2026-10-20T16:00:00Z"),
       end: new Date("2026-10-20T17:00:00Z"),
-      ...over,
-    });
+    }),
+    source: OWN,
+    ...over,
+  });
 
   it("adopts a split as a continuation cut at the split stamp", () => {
     const master = view({ recurrence: [`RRULE:${WEEKLY};UNTIL=20261019T235959Z`] });
@@ -451,15 +457,64 @@ describe("new _R series", () => {
 
   describe("a continuation inserted by a tracked following edit", () => {
     const CUT = new Date("2026-10-20T14:00:00Z");
-    const inserted = (over: Partial<GoogleEventView> = {}) =>
-      view({
+    const inserted = (over: Partial<DiscoveredSplit> = {}): DiscoveredSplit => ({
+      ...view({
         id: "newevt",
         iCalUID: "newevt@google.com",
         start: new Date("2026-10-20T16:00:00Z"),
         end: new Date("2026-10-20T17:00:00Z"),
         continuation: { parentEventId: "evt1", cut: CUT },
-        ...over,
+      }),
+      source: OWN,
+      ...over,
+    });
+
+    it.each([
+      ["another calendar link", { source: { linkId: "l-other", calendarId: "primary" } }, {}, "split_wrong_calendar"],
+      ["another calendar on the same link", { source: { linkId: "l1", calendarId: "side@group.calendar.google.com" } }, {}, "split_wrong_calendar"],
+      ["a meeting with no stored link", {}, { organizerCalendarLinkId: null }, "split_wrong_calendar"],
+      ["someone who is not the stored organizer", { organizerEmail: "mallory@gmail.com" }, {}, "split_wrong_organizer"],
+      ["an event with no organizer", { organizerEmail: null }, {}, "split_wrong_organizer"],
+    ])("is ignored, with the reason recorded, when it comes from %s", (_label, over, meetingOver, reason) => {
+      const plan = planGoogleReconcile(meeting(meetingOver), read(view(), [], { splits: [inserted(over)] }), ctx(), NOW);
+      expect(kinds(plan)).toEqual([]);
+      expect(plan.skipped).toEqual([reason]);
+    });
+
+    it("cannot empty the parent from another calendar by naming a cut before its first occurrence", () => {
+      const planted = inserted({
+        continuation: { parentEventId: "evt1", cut: new Date("2026-01-01T00:00:00Z") },
+        organizerEmail: "mallory@gmail.com",
+        source: { linkId: "l-mallory", calendarId: "primary" },
       });
+      const plan = planGoogleReconcile(meeting(), read(view(), [], { splits: [planted] }), ctx(), NOW);
+      expect(find(plan, "adopt")).toBeUndefined();
+      expect(find(plan, "sync_state")!.pushPending).toBe(false);
+    });
+
+    it("is not adopted on the word of a guest's copy when the meeting has no stored organizer", () => {
+      const guestRead = read(view({ organizerSelf: true }), [], { splits: [inserted()] });
+      if (guestRead.ok) guestRead.organizerCopy!.linkId = "l-guest";
+      const plan = planGoogleReconcile(meeting({ googleOrganizerEmail: null }), guestRead, ctx(), NOW);
+      expect(find(plan, "adopt")).toBeUndefined();
+      expect(plan.skipped).toContain("split_wrong_organizer");
+    });
+
+    it("is adopted for a meeting with no stored organizer when its own link's copy names the same organizer", () => {
+      const plan = planGoogleReconcile(meeting({ googleOrganizerEmail: null }), read(view(), [], { splits: [inserted()] }), ctx(), NOW);
+      expect(find(plan, "adopt")!.continuation.externalEventId).toBe("newevt");
+    });
+
+    it("is adopted from a named calendar the meeting is linked through", () => {
+      const cal = "side@group.calendar.google.com";
+      const plan = planGoogleReconcile(
+        meeting({ organizerCalendarId: cal }),
+        read(view(), [], { splits: [inserted({ source: { linkId: "l1", calendarId: cal } })] }),
+        ctx(),
+        NOW,
+      );
+      expect(find(plan, "adopt")).toBeDefined();
+    });
 
     it("is adopted under the parent it names, cut where the edit cut it, though its id carries no _R suffix", () => {
       const plan = planGoogleReconcile(meeting(), read(view(), [], { splits: [inserted()] }), ctx(), NOW);
@@ -482,6 +537,12 @@ describe("new _R series", () => {
       const stray = inserted({ continuation: { parentEventId: "other", cut: CUT } });
       expect(find(planGoogleReconcile(meeting(), read(view(), [], { splits: [stray] }), ctx(), NOW), "adopt")).toBeUndefined();
     });
+  });
+
+  it("ignores a split read from a calendar the meeting is not linked through", () => {
+    const plan = planGoogleReconcile(meeting(), read(view(), [], { splits: [split({ source: { linkId: "l-other", calendarId: "primary" } })] }), ctx(), NOW);
+    expect(find(plan, "adopt")).toBeUndefined();
+    expect(plan.skipped).toEqual(["split_wrong_calendar"]);
   });
 
   it("skips a split a live row already holds, and a cancelled one", () => {
