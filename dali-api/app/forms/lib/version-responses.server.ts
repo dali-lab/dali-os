@@ -1,6 +1,7 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { offsetPage, offsetWindow } from "~/lib/pagination";
+import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
 import {
   buildReferenceLabelMaps,
   buildResponseGrid,
@@ -26,7 +27,7 @@ import {
   type ResultColumnEntry,
 } from "~/forms/lib/response-columns";
 
-export const RESPONSES_PAGE_SIZE = 50;
+export { RESPONSES_PAGE_SIZE };
 
 export type ResponseFilters = {
   page?: number;
