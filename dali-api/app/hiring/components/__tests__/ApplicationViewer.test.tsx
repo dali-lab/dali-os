@@ -189,3 +189,52 @@ describe("answerEntries with rules", () => {
     ]);
   });
 });
+
+describe("ApplicationViewer reference answers", () => {
+  const refQ: Question = {
+    key: "project",
+    type: "reference",
+    required: false,
+    data: { label: "Favorite project", referenceSource: "projects:all" },
+  };
+
+  it("shows the label for general, challenge and continued interest reference answers", () => {
+    const application = {
+      answers: { project: "p-general" },
+      generalChallengeVersion: { questions: [refQ] },
+      domainApplications: [
+        {
+          id: "da1",
+          answers: { project: "p-challenge" },
+          challengeVersion: { questions: [refQ] },
+          continuedInterest: { fromCycleName: "Fall", questions: [refQ], answers: { project: "p-continued" } },
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application,
+        questionLabels: { project: "Favorite project" },
+        referenceLabels: { "p-general": "Atlas", "p-challenge": "Beacon", "p-continued": "Cairn" },
+      }),
+    );
+    expect(html).toContain("Atlas");
+    expect(html).toContain("Beacon");
+    expect(html).toContain("Cairn");
+    expect(html).not.toContain("p-general");
+  });
+
+  it("falls back to the stored id when no label resolved", () => {
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application: {
+          answers: { project: "p-gone" },
+          generalChallengeVersion: { questions: [refQ] },
+          domainApplications: [],
+        },
+        questionLabels: {},
+      }),
+    );
+    expect(html).toContain("p-gone");
+  });
+});

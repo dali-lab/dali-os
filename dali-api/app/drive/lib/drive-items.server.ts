@@ -184,6 +184,20 @@ async function countHeldArtifacts(folderIds: string[]) {
   return agreements + rubrics;
 }
 
+async function firstLinkedFormBlocker(folderIds: string[]): Promise<string | null> {
+  const forms = await prisma.form.findMany({
+    where: { archivedAt: null, OR: [{ id: { in: folderIds } }, { folderPageId: { in: folderIds } }] },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const { formTrashBlocker } = await import("~/forms/lib/form-usages.server");
+  for (const form of forms) {
+    const blocker = await formTrashBlocker(form.id);
+    if (blocker) return `The form "${form.name}" is in this folder. ${blocker}`;
+  }
+  return null;
+}
+
 async function findFilesInFolders(folderIds: string[]) {
   if (folderIds.length === 0) return [];
   const files = await prisma.projectFile.findMany({
@@ -824,6 +838,8 @@ async function trashPageItem({
     if ((await countHeldArtifacts(folderIds)) > 0) {
       return fail(400, "This folder holds agreements or rubrics, which can't be moved to Trash. Move them out first.");
     }
+    const linked = await firstLinkedFormBlocker(folderIds);
+    if (linked) return fail(409, linked);
   }
 
   const reset: Prisma.PageUpdateManyMutationInput =

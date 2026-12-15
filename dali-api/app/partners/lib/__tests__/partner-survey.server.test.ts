@@ -4,10 +4,10 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: vi.fn(() => "https://os.dali.dartmouth.edu") }));
 vi.mock("~/partners/lib/partner-emails.server", () => ({ sendPartnerSurveyEmail: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({ loadPublicForm: vi.fn() }));
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import { sendPartnerSurveyEmail } from "~/partners/lib/partner-emails.server";
 import {
@@ -61,6 +61,7 @@ describe("setSurveyFormBinding", () => {
     mockPrisma.partnerSurveyFormBinding = { deleteMany: vi.fn(), create: vi.fn() };
     const result = await setSurveyFormBinding("f1", "u1", { allowMove: true });
     expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ selfKey: "partner-survey", allowMove: true }));
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.partnerSurveyFormBinding.deleteMany).toHaveBeenCalledWith({});
     expect(mockPrisma.partnerSurveyFormBinding.create).toHaveBeenCalledWith({

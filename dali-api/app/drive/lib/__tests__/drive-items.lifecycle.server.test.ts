@@ -5,7 +5,7 @@ vi.mock("~/lib/db.server", () => ({
   prisma: {
     projectFile: { findUnique: vi.fn() },
     page: { findUnique: vi.fn(), count: vi.fn(), update: vi.fn() },
-    form: { update: vi.fn() },
+    form: { update: vi.fn(), findMany: vi.fn() },
     signingDocument: { count: vi.fn() },
     rubric: { count: vi.fn() },
   },
@@ -115,6 +115,7 @@ const CANNOT = { view: true, edit: false, organize: false, delete: false, share:
 
 beforeEach(() => {
   vi.resetAllMocks();
+  m.form.findMany.mockResolvedValue([]);
   m.page.findUnique.mockResolvedValue(page());
   m.signingDocument.count.mockResolvedValue(0);
   m.rubric.count.mockResolvedValue(0);
@@ -183,6 +184,37 @@ describe("trashItem: folders", () => {
     const result = await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" });
     expect(result).toMatchObject({ ok: false, status: 400 });
     expect(trashPage).not.toHaveBeenCalled();
+  });
+
+  it("refuses a folder holding a form a feature uses, naming the form and where it is used", async () => {
+    vi.mocked(collectSubtree).mockResolvedValue({ ids: ["sub", "form1"], height: 2 });
+    m.form.findMany.mockResolvedValue([
+      { id: "form1", name: "Intent to work" },
+      { id: "form2", name: "Other" },
+    ]);
+    vi.mocked(formTrashBlocker).mockResolvedValueOnce("This form is used by 27W Project Bids. Remove it there before moving it to trash.");
+    const result = await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" });
+    expect(result).toMatchObject({
+      ok: false,
+      status: 409,
+      error: expect.stringMatching(/"Intent to work".*27W Project Bids/),
+    });
+    expect(m.form.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          archivedAt: null,
+          OR: [{ id: { in: ["p1", "sub", "form1"] } }, { folderPageId: { in: ["p1", "sub", "form1"] } }],
+        },
+      }),
+    );
+    expect(trashPage).not.toHaveBeenCalled();
+  });
+
+  it("trashes a folder whose forms are not in use", async () => {
+    m.form.findMany.mockResolvedValue([{ id: "form1", name: "Free form" }]);
+    expect(await trashItem({ item: { type: "page", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
+    expect(formTrashBlocker).toHaveBeenCalledWith("form1");
+    expect(trashPage).toHaveBeenCalled();
   });
 
   it("refuses a Drive root", async () => {

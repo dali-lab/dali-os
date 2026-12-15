@@ -5,7 +5,7 @@
 // partner-survey-send job once a ProjectPartner's endedAt is set.
 
 import { prisma } from "~/lib/db.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm, type PublicForm } from "~/forms/lib/public-form";
 import { getFrontendUrl } from "~/lib/app-env";
 import { sendPartnerSurveyEmail } from "./partner-emails.server";
@@ -47,18 +47,20 @@ export async function setSurveyFormBinding(
   userId: string,
   opts?: { allowMove?: boolean },
 ): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
-  const claimed = await claimForm({
-    formId,
-    selfKey: "partner-survey",
-    allowMove: opts?.allowMove,
-    actorId: userId,
+  return withFormLock(formId, async () => {
+    const claimed = await claimForm({
+      formId,
+      selfKey: "partner-survey",
+      allowMove: opts?.allowMove,
+      actorId: userId,
+    });
+    if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
+    await prisma.$transaction([
+      prisma.partnerSurveyFormBinding.deleteMany({}),
+      prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
+    ]);
+    return { ok: true } as const;
   });
-  if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
-  await prisma.$transaction([
-    prisma.partnerSurveyFormBinding.deleteMany({}),
-    prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
-  ]);
-  return { ok: true };
 }
 
 export async function clearSurveyFormBinding(): Promise<void> {

@@ -1,4 +1,4 @@
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { notify } from "~/lib/notify.server";
@@ -402,8 +402,7 @@ export async function listFeedbackResults(args: {
   };
 }
 
-/** Bind/unbind a form to a feedback slot (manager-gated at the route). */
-export async function setFormBinding(args: {
+async function applyFormBinding(args: {
   offeringId: string;
   slot: string;
   formId: string | null;
@@ -456,4 +455,12 @@ export async function setFormBinding(args: {
     metadata: { slot: args.slot, formId: args.formId },
   });
   return { ok: true };
+}
+
+/** Bind/unbind a form to a feedback slot (manager-gated at the route). */
+export async function setFormBinding(
+  ...args: Parameters<typeof applyFormBinding>
+): ReturnType<typeof applyFormBinding> {
+  const formId = args[0].formId;
+  return formId ? withFormLock(formId, () => applyFormBinding(...args)) : applyFormBinding(...args);
 }

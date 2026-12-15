@@ -4,10 +4,10 @@ vi.mock("~/lib/db.server");
 vi.mock("~/hiring/lib/cycle-challenge.server", () => ({ linkChallengeForm: vi.fn(), unlinkChallengeForm: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
 
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { linkChallengeForm, unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
 import { addDomainChallenge, removeDomainChallenge } from "~/hiring/lib/application-form.server";
 
@@ -46,6 +46,7 @@ describe("addDomainChallenge", () => {
     expect(claimForm).toHaveBeenCalledWith(
       expect.objectContaining({ formId: "f2", selfKey: "hiring-challenge:c1:d1", allowMove: false }),
     );
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(linkChallengeForm).toHaveBeenCalledWith({ cycleId: "c1", domainId: "d1", formId: "f2", actorId: "u1", request });
     expect(mockPrisma.applicationCycle.findUnique).not.toHaveBeenCalled();
   });

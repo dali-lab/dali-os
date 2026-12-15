@@ -14,10 +14,10 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/forms/lib/public-form", () => ({
   loadPublicForm: vi.fn(),
 }));
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import {
   getApplicationFormBinding,
@@ -72,6 +72,7 @@ describe("setApplicationFormBinding", () => {
     vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
     const result = await setApplicationFormBinding("f1", "u1", { allowMove: true });
     expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ selfKey: "partner-application", allowMove: true }));
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(result).toEqual({ ok: true });
     expect(
       mockPrisma.partnerApplicationFormBinding.deleteMany,

@@ -3,7 +3,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/forms/lib/form-usages.server", () => ({
   formUsages: vi.fn(),
-  isExclusiveUsage: (u: { kind: string }) => u.kind !== "notification" && u.kind !== "banner",
+  isActiveExclusiveUsage: (u: { kind: string; ended?: boolean }) =>
+    u.kind !== "notification" && u.kind !== "banner" && !u.ended,
   usageNames: (us: { label: string }[]) => us.map((u) => u.label).join(", "),
 }));
 vi.mock("~/projects/lib/form-slots", () => ({ clearSlotBinding: vi.fn() }));
@@ -30,6 +31,7 @@ import {
   listBindableForms,
   releaseRefusal,
   releaseUsage,
+  withFormLock,
 } from "~/forms/lib/form-binding.server";
 
 const mockPrisma = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
@@ -114,6 +116,27 @@ describe("claimForm", () => {
     const result = await claimForm({ ...base, allowMove: true });
     expect(result).toEqual({ ok: true, movedFrom: ["27W Project Bids"] });
     expect(clearSlotBinding).toHaveBeenCalledWith("cyc1", "project-bids", "u1");
+  });
+
+  it("ignores links on ended features and leaves them in place", async () => {
+    vi.mocked(formUsages).mockResolvedValue([
+      usage({ label: "26F, application form", kind: "hiring", key: "hiring-application:c1", ended: true }),
+      usage({ label: "26W Project Bids", kind: "staffing", key: "staffing:c:s", ended: true }),
+    ] as never);
+    expect(await claimForm({ ...base, allowMove: true })).toEqual({ ok: true, movedFrom: [] });
+    expect(clearSlotBinding).not.toHaveBeenCalled();
+    expect(updateCycle).not.toHaveBeenCalled();
+  });
+
+  it("still refuses when an active link sits beside an ended one", async () => {
+    vi.mocked(formUsages).mockResolvedValue([
+      usage({ label: "26F, application form", kind: "hiring", key: "hiring-application:c1", ended: true }),
+      usage({ label: "27W Project Bids", kind: "staffing", key: "staffing:c:s", ended: false }),
+    ] as never);
+    const result = await claimForm(base);
+    expect(result).toMatchObject({ ok: false, status: 409, needsMove: true });
+    expect((result as { error: string }).error).toContain("27W Project Bids");
+    expect((result as { error: string }).error).not.toContain("26F");
   });
 
   it("skips a kind the caller already handles", async () => {
@@ -238,5 +261,27 @@ describe("releaseUsage", () => {
     expect(await releaseUsage(u as never, "f1", "u1")).toContain("can't be removed");
     vi.mocked(removeDomainChallenge).mockResolvedValue(null);
     expect(await releaseUsage(u as never, "f1", "u1")).toBeNull();
+  });
+});
+
+describe("withFormLock", () => {
+  it("takes a transaction-scoped advisory lock on the form, then runs the work inside it", async () => {
+    const order: string[] = [];
+    const tx = { $executeRaw: vi.fn(async () => void order.push("lock")) };
+    (mockPrisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction = vi.fn(
+      async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
+    );
+    const result = await withFormLock("f1", async () => {
+      order.push("work");
+      return "done";
+    });
+    expect(result).toBe("done");
+    expect(order).toEqual(["lock", "work"]);
+    const [strings, ...values] = tx.$executeRaw.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+    expect(strings.join("?")).toBe("SELECT pg_advisory_xact_lock(hashtext(?))");
+    expect(values).toEqual(["f1"]);
+    expect(
+      (mockPrisma as unknown as { $transaction: ReturnType<typeof vi.fn> }).$transaction,
+    ).toHaveBeenCalledWith(expect.any(Function), { timeout: 20000, maxWait: 10000 });
   });
 });

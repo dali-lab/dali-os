@@ -1,4 +1,4 @@
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { buildResponseGrid } from "~/forms/lib/answer-rows.server";
@@ -72,7 +72,7 @@ export async function loadTermForms(
   return result;
 }
 
-export async function setTermForm(
+async function applyTermForm(
   termId: string,
   domainId: string,
   role: TermFormRole,
@@ -111,4 +111,11 @@ export async function setTermForm(
     });
   });
   return { ok: true };
+}
+
+export async function setTermForm(
+  ...args: Parameters<typeof applyTermForm>
+): ReturnType<typeof applyTermForm> {
+  const formId = args[3];
+  return formId ? withFormLock(formId, () => applyTermForm(...args)) : applyTermForm(...args);
 }

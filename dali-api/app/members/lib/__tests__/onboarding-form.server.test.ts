@@ -6,8 +6,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
-import { claimForm } from "~/forms/lib/form-binding.server";
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import {
@@ -83,6 +83,7 @@ describe("setOnboardingFormBinding", () => {
     expect(claimForm).toHaveBeenLastCalledWith(
       expect.objectContaining({ selfKey: "onboarding-profile", allowMove: true }),
     );
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
   });
 
   it("refuses a form that doesn't exist or is used elsewhere", async () => {

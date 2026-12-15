@@ -13,8 +13,8 @@ vi.mock("~/projects/lib/term-form-events.server", () => ({
   emitTermFormClosed: vi.fn(),
   emitTermFormBindingChanged: vi.fn(),
 }));
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn(async () => ({ ok: true, movedFrom: [] })), listBindableForms: vi.fn() }));
-import { claimForm, listBindableForms } from "~/forms/lib/form-binding.server";
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn(async () => ({ ok: true, movedFrom: [] })), listBindableForms: vi.fn() }));
+import { claimForm, withFormLock, listBindableForms } from "~/forms/lib/form-binding.server";
 import {
   pickStaffingBinding,
   boundSlotCycleIds,
@@ -146,6 +146,7 @@ describe("setSlotBinding moving between cycles", () => {
     expect(claimForm).toHaveBeenCalledWith(
       expect.objectContaining({ selfKey: "staffing:cyc-27s:intent-to-work", ignoreKind: "staffing" }),
     );
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(mockPrisma.staffingCycleFormBinding.upsert).not.toHaveBeenCalled();
   });
 

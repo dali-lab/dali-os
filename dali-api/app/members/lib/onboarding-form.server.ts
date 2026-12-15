@@ -1,4 +1,4 @@
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 
@@ -43,7 +43,7 @@ export async function isOnboardingProfileForm(formId: string): Promise<boolean> 
   return Boolean(row);
 }
 
-export async function setOnboardingFormBinding(
+async function bindOnboardingForm(
   formId: string,
   userId: string,
   request?: Request,
@@ -70,6 +70,12 @@ export async function setOnboardingFormBinding(
     });
   });
   return { ok: true };
+}
+
+export async function setOnboardingFormBinding(
+  ...args: Parameters<typeof bindOnboardingForm>
+): ReturnType<typeof bindOnboardingForm> {
+  return withFormLock(args[0], () => bindOnboardingForm(...args));
 }
 
 export async function clearOnboardingFormBinding(actorId: string, request?: Request, tx?: EventTx): Promise<void> {

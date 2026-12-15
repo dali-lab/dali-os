@@ -7,10 +7,10 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { setFormBinding } from "../feedback.server";
@@ -55,6 +55,7 @@ describe("setFormBinding", () => {
     expect(claimForm).toHaveBeenCalledWith(
       expect.objectContaining({ formId: "f1", selfKey: "education-feedback:off-1:session-feedback", allowMove: undefined }),
     );
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
   });
 
   it("refuses unknown slots, missing forms and forms used elsewhere without emitting", async () => {

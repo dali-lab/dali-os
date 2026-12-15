@@ -236,3 +236,29 @@ describe("QuestionList with rules", () => {
     expect(plain).toContain("Returning?");
   });
 });
+
+describe("AnswerDisplay reference answers", () => {
+  const refQ: Question = {
+    key: "domain",
+    type: "reference",
+    required: false,
+    data: { label: "Domain", referenceSource: "domains:all" },
+  };
+
+  it("renders the label for the stored id, and the id when none resolved", () => {
+    const withLabel = renderToStaticMarkup(
+      createElement(AnswerDisplay, { question: refQ, answer: "d1", referenceLabels: { d1: "Design" } }),
+    );
+    expect(withLabel).toContain("Design");
+    expect(withLabel).not.toContain("d1");
+    const without = renderToStaticMarkup(createElement(AnswerDisplay, { question: refQ, answer: "d1" }));
+    expect(without).toContain("d1");
+  });
+
+  it("passes labels through a question list", () => {
+    const html = renderToStaticMarkup(
+      createElement(QuestionList, { questions: [refQ], answers: { domain: "d1" }, referenceLabels: { d1: "Design" } }),
+    );
+    expect(html).toContain("Design");
+  });
+});

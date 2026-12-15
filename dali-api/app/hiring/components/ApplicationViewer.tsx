@@ -404,11 +404,21 @@ export interface ApplicationViewerProps {
     }>
   }
   questionLabels: Record<string, string>
+  referenceLabels?: Record<string, string>
   initialAnnotations?: object[]
   onAnnotationsChange?: (annotations: object[]) => void
   // Read-only mode: render annotations but disallow creating / editing /
   // deleting them. Used to display another reviewer's review.
   readOnly?: boolean
+}
+
+export function answerShown(
+  question: Question | undefined,
+  value: unknown,
+  referenceLabels?: Record<string, string>,
+): string {
+  const text = answerText(value)
+  return question?.type === 'reference' ? (referenceLabels?.[text] ?? text) : text
 }
 
 function buildQuestionMap(questions: Question[]): Record<string, Question> {
@@ -432,7 +442,7 @@ export function answerEntries(
   ]
 }
 
-export function ApplicationViewer({ application, questionLabels, initialAnnotations, onAnnotationsChange, readOnly = false }: ApplicationViewerProps) {
+export function ApplicationViewer({ application, questionLabels, referenceLabels, initialAnnotations, onAnnotationsChange, readOnly = false }: ApplicationViewerProps) {
   const [annotations, setAnnotations] = useState<Annotation[]>((initialAnnotations as Annotation[]) ?? [])
 
   // Re-sync when the parent swaps the annotation set (e.g. selecting a
@@ -499,9 +509,9 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
                 {value == null || value === '' ? (
                   <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                 ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                  <AnswerDisplay question={question} answer={answerText(value)} />
+                  <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
                 ) : (
-                  <AnnotatableField fieldKey={key} value={answerText(value)} {...fieldProps} />
+                  <AnnotatableField fieldKey={key} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
                 )}
               </div>
             )
@@ -535,9 +545,9 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
                     {value == null || value === '' ? (
                       <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={answerText(value)} />
+                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
                     ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={answerText(value)} {...fieldProps} />
+                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
                     )}
                   </div>
                 )
@@ -588,9 +598,9 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
                     {value == null || value === '' ? (
                       <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={answerText(value)} />
+                      <AnswerDisplay question={question} answer={answerShown(question, value, referenceLabels)} />
                     ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={answerText(value)} {...fieldProps} />
+                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={answerShown(question, value, referenceLabels)} {...fieldProps} />
                     )}
                   </div>
                 )

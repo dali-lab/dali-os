@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { formUsages, isExclusiveUsage, usageNames, type FormUsage } from "./form-usages.server";
+import { formUsages, isActiveExclusiveUsage, usageNames, type FormUsage } from "./form-usages.server";
 
 export type BindableForm = { id: string; name: string; published: boolean };
 
@@ -25,6 +25,16 @@ export async function assertBindableForm(formId: string): Promise<string | null>
   return form ? null : FORM_GONE;
 }
 
+export async function withFormLock<T>(formId: string, fn: () => Promise<T>): Promise<T> {
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${formId}))`;
+      return fn();
+    },
+    { timeout: 20000, maxWait: 10000 },
+  );
+}
+
 export type ClaimResult =
   | { ok: true; movedFrom: string[] }
   | { ok: false; error: string; status: number; needsMove?: boolean };
@@ -41,7 +51,7 @@ export async function claimForm(args: {
   if (gone) return { ok: false, error: gone, status: 404 };
 
   const others = (await formUsages(args.formId)).filter(
-    (u) => isExclusiveUsage(u) && u.key !== args.selfKey && u.kind !== args.ignoreKind,
+    (u) => isActiveExclusiveUsage(u) && u.key !== args.selfKey && u.kind !== args.ignoreKind,
   );
   if (others.length === 0) return { ok: true, movedFrom: [] };
   if (!args.allowMove) {

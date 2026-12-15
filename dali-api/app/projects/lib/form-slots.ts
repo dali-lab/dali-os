@@ -7,7 +7,7 @@ import {
 } from "./slot-roles";
 import type { ColumnOp } from "~/forms/lib/column-ops";
 import type { Question } from "~/types";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { setFormPublished } from "~/forms/lib/form-publish.server";
 import { memberActor, withEvents } from "~/lib/events/emit.server";
 import { emitTermFormBindingChanged, emitTermFormClosed, emitTermFormPublished } from "./term-form-events.server";
@@ -204,7 +204,7 @@ export async function applySlotColumnOp(
 // will take it off whatever cycle currently holds it. Defaults to false so a
 // non-interactive caller (MCP, a stale picker) can't silently stop another
 // cycle's collection; the picker asks first and then passes it.
-export async function setSlotBinding(
+async function bindSlot(
   staffingCycleId: string,
   slot: Slot,
   formId: string,
@@ -317,6 +317,13 @@ export async function setSlotBinding(
     });
   });
   return heldLabel ? { ok: true, movedFrom: heldLabel } : { ok: true };
+}
+
+export async function setSlotBinding(
+  ...args: Parameters<typeof bindSlot>
+): ReturnType<typeof bindSlot> {
+  const formId = args[2];
+  return formId.trim() ? withFormLock(formId, () => bindSlot(...args)) : bindSlot(...args);
 }
 
 // Set (or clear) the app-lock audience for a bound slot. `audience === null`

@@ -16,11 +16,12 @@ export interface AnswerDisplayProps {
    * page's pre-submit review) and only the file name is shown.
    */
   presigned?: boolean;
+  referenceLabels?: Record<string, string>;
 }
 
 const URL_TYPES: ReadonlyArray<Question["type"]> = ["github_url", "figma_url", "drive_url"];
 
-export function AnswerDisplay({ question, answer, presigned = true }: AnswerDisplayProps) {
+export function AnswerDisplay({ question, answer, presigned = true, referenceLabels }: AnswerDisplayProps) {
   const files =
     question.type === "file"
       ? parseFileAnswer(answer).map((key) => ({
@@ -29,6 +30,8 @@ export function AnswerDisplay({ question, answer, presigned = true }: AnswerDisp
           href: presigned ? key : null,
         }))
       : undefined;
+  const shownAnswer =
+    question.type === "reference" ? (referenceLabels?.[answer] ?? answer ?? "") : (answer ?? "");
   const kind = URL_TYPES.includes(question.type)
     ? "url"
     : question.type === "skills_rating"
@@ -36,7 +39,7 @@ export function AnswerDisplay({ question, answer, presigned = true }: AnswerDisp
       : undefined;
   return (
     <p className="text-sm text-foreground whitespace-pre-wrap">
-      <AnswerValue value={files?.length ? "" : (answer ?? "")} files={files} kind={kind} />
+      <AnswerValue value={files?.length ? "" : shownAnswer} files={files} kind={kind} />
     </p>
   );
 }
@@ -45,9 +48,10 @@ export interface QuestionListProps {
   questions: Question[];
   answers: Record<string, string>;
   presigned?: boolean;
+  referenceLabels?: Record<string, string>;
 }
 
-export function QuestionList({ questions: allQuestions, answers, presigned = true }: QuestionListProps) {
+export function QuestionList({ questions: allQuestions, answers, presigned = true, referenceLabels }: QuestionListProps) {
   const questions = visibleQuestions(allQuestions, answers).filter((q) => !isLayoutOnly(q.type));
   if (questions.length === 0) {
     return <p className="text-sm text-muted-foreground italic">No questions in this section.</p>;
@@ -59,7 +63,7 @@ export function QuestionList({ questions: allQuestions, answers, presigned = tru
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
             {q.data.label}
           </p>
-          <AnswerDisplay question={q} answer={answers[q.key] ?? ""} presigned={presigned} />
+          <AnswerDisplay question={q} answer={answers[q.key] ?? ""} presigned={presigned} referenceLabels={referenceLabels} />
         </div>
       ))}
     </div>

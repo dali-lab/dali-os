@@ -51,6 +51,7 @@ describe("banner usage", () => {
         key: "banner:bn1",
         controlsOpen: false,
         oneResponse: false,
+        ended: false,
         label: "Banner: Intake nudge",
         href: "/core/communications/banners/bn1",
       },

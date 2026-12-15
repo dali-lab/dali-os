@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "~/lib/db.server";
 import { linkChallengeForm, unlinkChallengeForm } from "~/hiring/lib/cycle-challenge.server";
 import { updateCycle } from "~/hiring/lib/cycle-update.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { createForm } from "~/forms/lib/form-page.server";
 import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { resolveFilingFolder, singletonSlot } from "~/drive/lib/drive-receivers.server";
@@ -265,15 +265,18 @@ export async function addDomainChallenge(
 ): Promise<"not-draft" | "not-found" | { error: string; status: number; needsMove?: boolean } | null> {
   if (!(await canEditDomainSetup(cycleId, domainId))) return "not-draft";
   if (formId) {
-    const claimed = await claimForm({
-      formId,
-      selfKey: `hiring-challenge:${cycleId}:${domainId}`,
-      allowMove,
-      actorId,
-      request,
+    return withFormLock(formId, async () => {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-challenge:${cycleId}:${domainId}`,
+        allowMove,
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return claimed.status === 404 ? ("not-found" as const) : claimed;
+      await linkChallengeForm({ cycleId, domainId, formId, actorId, request });
+      return null;
     });
-    if (!claimed.ok) return claimed.status === 404 ? "not-found" : claimed;
-    await linkChallengeForm({ cycleId, domainId, formId, actorId, request });
   } else {
     await createDomainChallengeForm(cycleId, domainId, actorId, request);
   }

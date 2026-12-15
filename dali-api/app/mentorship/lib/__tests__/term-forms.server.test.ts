@@ -13,7 +13,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn().mockResolvedValue({ ok: true, movedFrom: [] }) }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn().mockResolvedValue({ ok: true, movedFrom: [] }) }));
 vi.mock("~/forms/lib/answer-rows.server", () => ({
   buildResponseGrid: vi.fn(async (subs: { answers: Record<string, unknown> }[]) => ({
     columns: [],
@@ -23,7 +23,7 @@ vi.mock("~/forms/lib/answer-rows.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
-import { claimForm } from "~/forms/lib/form-binding.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { currentMentorshipTermId, loadTermForms, setTermForm } from "../term-forms.server";
 
 const m = prisma as any;
@@ -166,6 +166,7 @@ describe("setTermForm", () => {
     expect(claimForm).toHaveBeenLastCalledWith(
       expect.objectContaining({ formId: "f1", selfKey: "mentorship:term1:dev:mentor", allowMove: true, ignoreKind: "mentorship" }),
     );
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
   });
 
   it("unlinking deletes only the link, leaving submissions untouched", async () => {

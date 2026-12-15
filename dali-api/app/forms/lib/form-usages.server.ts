@@ -26,12 +26,43 @@ export type FormUsage = {
   oneResponse: boolean;
   termCode?: string;
   slot?: string;
+  /** The feature's cycle, term or offering is over, so another feature can take the form without releasing this link. */
+  ended: boolean;
 };
 
 export const MOVE_HINT = "Move it here to take it off that feature.";
 
 export function isExclusiveUsage(u: FormUsage): boolean {
   return u.kind !== "notification" && u.kind !== "banner";
+}
+
+export function isActiveExclusiveUsage(u: FormUsage): boolean {
+  return isExclusiveUsage(u) && !u.ended;
+}
+
+const CYCLE_STATUS_SELECT = {
+  statusUpdates: {
+    orderBy: { createdAt: "desc" },
+    take: 1,
+    select: { newStatus: true },
+  },
+} as const;
+
+type CycleStatusRows = { statusUpdates?: { newStatus: string }[] };
+
+function cycleEnded(c: CycleStatusRows): boolean {
+  return c.statusUpdates?.[0]?.newStatus === "Completed";
+}
+
+function termEnded(term: { endDate?: Date | string | null } | null | undefined, now: Date): boolean {
+  return !!term?.endDate && new Date(term.endDate) < now;
+}
+
+function offeringEnded(
+  o: { status?: string; endsAt?: Date | string | null },
+  now: Date,
+): boolean {
+  return o.status === "Archived" || (!!o.endsAt && new Date(o.endsAt) < now);
 }
 
 export function managingUsage(usages: FormUsage[]): FormUsage | null {
@@ -80,7 +111,7 @@ export async function formUsages(
         termId: true,
         domainId: true,
         role: true,
-        term: { select: { code: true } },
+        term: { select: { code: true, endDate: true } },
         domain: { select: { displayName: true } },
       },
     }),
@@ -93,7 +124,7 @@ export async function formUsages(
       select: {
         slot: true,
         staffingCycleId: true,
-        staffingCycle: { select: { term: { select: { id: true, code: true } } } },
+        staffingCycle: { select: { term: { select: { id: true, code: true, endDate: true } } } },
       },
     }),
     prisma.partnerApplicationFormBinding.findFirst({
@@ -107,27 +138,27 @@ export async function formUsages(
     // Hiring: cycle general/internal application form + per-domain challenges.
     prisma.applicationCycle.findMany({
       where: { applicationFormId: formId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, ...CYCLE_STATUS_SELECT },
     }),
     prisma.applicationCycle.findMany({
       where: { continuedInterestFormId: formId },
-      select: { id: true, name: true },
+      select: { id: true, name: true, ...CYCLE_STATUS_SELECT },
     }),
     prisma.cycleDomainForm.findMany({
       where: { formId },
       select: {
-        applicationCycle: { select: { id: true, name: true } },
+        applicationCycle: { select: { id: true, name: true, ...CYCLE_STATUS_SELECT } },
         domain: { select: { id: true, displayName: true } },
       },
     }),
     // Education: offering application form + other education form bindings.
     prisma.educationOffering.findMany({
       where: { applicationFormId: formId },
-      select: { id: true, title: true },
+      select: { id: true, title: true, status: true, endsAt: true },
     }),
     prisma.educationFormBinding.findMany({
       where: { formId },
-      select: { slot: true, offering: { select: { id: true, title: true } } },
+      select: { slot: true, offering: { select: { id: true, title: true, status: true, endsAt: true } } },
     }),
     prisma.notification.count({ where: { formId } }),
     prisma.notification.count({
@@ -139,6 +170,7 @@ export async function formUsages(
     }),
   ]);
 
+  const now = new Date();
   const usages: FormUsage[] = [];
   for (const b of staffingBindings) {
     const slotName = isSlot(b.slot) ? SLOTS[b.slot] : b.slot;
@@ -153,6 +185,7 @@ export async function formUsages(
       oneResponse: true,
       termCode: b.staffingCycle.term.code,
       slot: b.slot,
+      ended: termEnded(b.staffingCycle.term, now),
     });
   }
   if (partnerBinding) {
@@ -163,6 +196,7 @@ export async function formUsages(
       href: "/core/partners?settings=1",
       controlsOpen: true,
       oneResponse: false,
+      ended: false,
     });
   }
   if (partnerSurveyBinding) {
@@ -173,6 +207,7 @@ export async function formUsages(
       href: "/core/partners?settings=1",
       controlsOpen: true,
       oneResponse: false,
+      ended: false,
     });
   }
   for (const c of hiringCycles) {
@@ -183,6 +218,7 @@ export async function formUsages(
       href: `/hiring/lead/cycle/${c.id}`,
       controlsOpen: true,
       oneResponse: true,
+      ended: cycleEnded(c),
     });
   }
   for (const c of hiringContinuedInterestCycles) {
@@ -193,6 +229,7 @@ export async function formUsages(
       href: `/hiring/lead/cycle/${c.id}`,
       controlsOpen: true,
       oneResponse: true,
+      ended: cycleEnded(c),
     });
   }
   for (const ch of hiringChallenges) {
@@ -203,6 +240,7 @@ export async function formUsages(
       href: `/hiring/lead/cycle/${ch.applicationCycle.id}`,
       controlsOpen: true,
       oneResponse: false,
+      ended: cycleEnded(ch.applicationCycle),
     });
   }
   for (const o of educationOfferings) {
@@ -213,6 +251,7 @@ export async function formUsages(
       href: `/education/manage/${o.id}`,
       controlsOpen: true,
       oneResponse: true,
+      ended: offeringEnded(o, now),
     });
   }
   for (const b of educationBindings) {
@@ -223,6 +262,7 @@ export async function formUsages(
       href: `/education/manage/${b.offering.id}`,
       controlsOpen: false,
       oneResponse: true,
+      ended: offeringEnded(b.offering, now),
     });
   }
   for (const m of mentorshipLinks) {
@@ -233,6 +273,7 @@ export async function formUsages(
       href: "/mentorship/browse",
       controlsOpen: false,
       oneResponse: false,
+      ended: termEnded(m.term, now),
     });
   }
   if (onboardingBinding) {
@@ -243,6 +284,7 @@ export async function formUsages(
       href: "/hiring/onboarding",
       controlsOpen: true,
       oneResponse: false,
+      ended: false,
     });
   }
   if (attachedCount > 0) {
@@ -255,6 +297,7 @@ export async function formUsages(
       key: "notification",
       controlsOpen: false,
       oneResponse: false,
+      ended: false,
       label: `Attached to ${attachedCount} announcement${attachedCount === 1 ? "" : "s"}${todos}`,
       href: "/core/communications/announcements",
     });
@@ -265,6 +308,7 @@ export async function formUsages(
       key: `banner:${b.id}`,
       controlsOpen: false,
       oneResponse: false,
+      ended: false,
       label: `Banner: ${b.name}`,
       href: `/core/communications/banners/${b.id}`,
     });

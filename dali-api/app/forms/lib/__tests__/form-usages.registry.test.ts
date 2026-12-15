@@ -6,6 +6,7 @@ import { prisma } from "~/lib/db.server";
 import {
   formTrashBlocker,
   formUsages,
+  isActiveExclusiveUsage,
   managingUsage,
   schedulesApply,
   type FormUsage,
@@ -110,5 +111,94 @@ describe("formTrashBlocker", () => {
     expect(message).toContain("Partner post-project survey");
     expect(message).toContain("27W Design mentee form");
     expect(message).toContain("Remove it there before moving it to trash");
+  });
+});
+
+describe("ended usages", () => {
+  const past = new Date("2020-01-01");
+  const future = new Date("2999-01-01");
+  const endedOf = async () => Object.fromEntries((await formUsages("f1")).map((u) => [u.key, u.ended]));
+
+  it("marks mentorship links by whether the term has ended", async () => {
+    mockPrisma.mentorshipTermForm.findMany.mockResolvedValue([
+      { termId: "t1", domainId: "d1", role: "mentor", term: { code: "20W", endDate: past }, domain: { displayName: "Design" } },
+      { termId: "t2", domainId: "d1", role: "mentor", term: { code: "99W", endDate: future }, domain: { displayName: "Design" } },
+    ]);
+    expect(await endedOf()).toEqual({ "mentorship:t1:d1:mentor": true, "mentorship:t2:d1:mentor": false });
+  });
+
+  it("marks staffing links by whether the cycle's term has ended", async () => {
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+      { slot: "intent-to-work", staffingCycleId: "c1", staffingCycle: { term: { id: "t1", code: "20W", endDate: past } } },
+      { slot: "intent-to-work", staffingCycleId: "c2", staffingCycle: { term: { id: "t2", code: "99W", endDate: future } } },
+    ]);
+    expect(await endedOf()).toEqual({
+      "staffing:c1:intent-to-work": true,
+      "staffing:c2:intent-to-work": false,
+    });
+  });
+
+  it("marks hiring application, continued interest and challenge links by the cycle's latest status", async () => {
+    const done = { statusUpdates: [{ newStatus: "Completed" }] };
+    const open = { statusUpdates: [{ newStatus: "Open" }] };
+    mockPrisma.applicationCycle.findMany
+      .mockResolvedValueOnce([{ id: "a1", name: "Old", ...done }, { id: "a2", name: "New", ...open }])
+      .mockResolvedValueOnce([{ id: "a1", name: "Old", ...done }, { id: "a3", name: "Fresh", statusUpdates: [] }]);
+    mockPrisma.cycleDomainForm.findMany.mockResolvedValue([
+      { applicationCycle: { id: "a1", name: "Old", ...done }, domain: { id: "d1", displayName: "Design" } },
+      { applicationCycle: { id: "a2", name: "New", ...open }, domain: { id: "d1", displayName: "Design" } },
+    ]);
+    expect(await endedOf()).toEqual({
+      "hiring-application:a1": true,
+      "hiring-application:a2": false,
+      "hiring-continued-interest:a1": true,
+      "hiring-continued-interest:a3": false,
+      "hiring-challenge:a1:d1": true,
+      "hiring-challenge:a2:d1": false,
+    });
+    expect(mockPrisma.applicationCycle.findMany).toHaveBeenCalledWith({
+      where: { applicationFormId: "f1" },
+      select: { id: true, name: true, statusUpdates: { orderBy: { createdAt: "desc" }, take: 1, select: { newStatus: true } } },
+    });
+  });
+
+  it("marks education links ended when the offering is archived or past its end", async () => {
+    mockPrisma.educationOffering.findMany.mockResolvedValue([
+      { id: "o1", title: "Old", status: "Published", endsAt: past },
+      { id: "o2", title: "Shelved", status: "Archived", endsAt: null },
+      { id: "o3", title: "Live", status: "Published", endsAt: future },
+    ]);
+    mockPrisma.educationFormBinding.findMany.mockResolvedValue([
+      { slot: "session-feedback", offering: { id: "o1", title: "Old", status: "Published", endsAt: past } },
+      { slot: "session-feedback", offering: { id: "o3", title: "Live", status: "Published", endsAt: null } },
+    ]);
+    expect(await endedOf()).toEqual({
+      "education-application:o1": true,
+      "education-application:o2": true,
+      "education-application:o3": false,
+      "education-feedback:o1:session-feedback": true,
+      "education-feedback:o3:session-feedback": false,
+    });
+  });
+
+  it("never ends the partner and onboarding singletons", async () => {
+    mockPrisma.partnerApplicationFormBinding.findFirst.mockResolvedValue({ id: "x" });
+    mockPrisma.partnerSurveyFormBinding.findFirst.mockResolvedValue({ id: "y" });
+    mockPrisma.onboardingProfileFormBinding.findFirst.mockResolvedValue({ id: "z" });
+    expect(Object.values(await endedOf())).toEqual([false, false, false]);
+  });
+
+  it("drops ended and attachment usages from the active exclusive set", () => {
+    const base = { label: "x", key: "k", controlsOpen: false, oneResponse: false };
+    expect(isActiveExclusiveUsage({ ...base, kind: "hiring", ended: false })).toBe(true);
+    expect(isActiveExclusiveUsage({ ...base, kind: "hiring", ended: true })).toBe(false);
+    expect(isActiveExclusiveUsage({ ...base, kind: "banner", ended: false })).toBe(false);
+  });
+
+  it("still blocks trash while an ended link exists", async () => {
+    mockPrisma.mentorshipTermForm.findMany.mockResolvedValue([
+      { termId: "t1", domainId: "d1", role: "mentor", term: { code: "20W", endDate: past }, domain: { displayName: "Design" } },
+    ]);
+    expect(await formTrashBlocker("f1")).toContain("20W Design mentor form");
   });
 });
