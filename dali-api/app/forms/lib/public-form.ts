@@ -599,7 +599,7 @@ function staleVersionError(
   if (!fingerprint) return null;
   if (!loaded || loaded.updatedAt.toISOString() !== fingerprint) {
     return {
-      error: "This form was just updated — reload to continue.",
+      error: "This form changed while you were filling it in. Reload to see the latest version.",
       status: 409,
     };
   }
