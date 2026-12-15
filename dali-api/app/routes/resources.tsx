@@ -112,7 +112,7 @@ export default function ResourcesIndex() {
             onClick={openStudio}
             disabled={fetcher.state !== "idle"}
             aria-label="Add a hub"
-            className="group flex h-full min-h-[13rem] w-full flex-col items-center justify-center gap-2 rounded-os-card border border-dashed border-os-container-hi bg-os-hover text-os-grey outline-none transition-[border-color,color,transform] duration-150 ease-out hover:text-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-accent/60 disabled:opacity-50"
+            className="group flex h-full min-h-[13rem] w-full flex-col items-center justify-center gap-2 rounded-os-card border border-dashed border-os-container-hi bg-os-hover text-os-grey outline-none transition-[border-color,color,transform] duration-150 ease-out hover:text-foreground active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-50"
           >
             <Plus className="h-5 w-5" />
             <span className="text-sm font-medium">Add</span>

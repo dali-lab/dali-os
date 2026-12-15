@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { ImagePlus } from "lucide-react";
 import { modalCardClass } from "~/components/os-chrome";
+import { Button } from "~/components/ui/Button";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { CARD_COLORS, COVER_PATTERNS, CoverTile, buildCoverUrl, cardColorHex, parseCover } from "./CoverPattern";
 
@@ -86,7 +87,7 @@ export function CoverStudio({
                 >
                   <span
                     style={{ backgroundColor: cardColorHex(parsed?.card) }}
-                    className={`block overflow-hidden rounded-lg border p-1.5 transition-shadow group-hover/thumb:shadow-md group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-os-accent/60 ${selected ? "border-os-accent ring-1 ring-os-accent" : "border-os-container"}`}
+                    className={`block overflow-hidden rounded-lg border p-1.5 transition-shadow group-hover/thumb:shadow-md group-focus-visible/thumb:ring-2 group-focus-visible/thumb:ring-os-focus ${selected ? "border-os-accent ring-1 ring-os-accent" : "border-os-container"}`}
                   >
                     <span className="block aspect-[5/6] overflow-hidden rounded-md">
                       <CoverTile url={url} />
@@ -114,7 +115,7 @@ export function CoverStudio({
               disabled={!parsed}
               onClick={() => parsed && setCover(buildCoverUrl(parsed.id, c.id))}
               style={{ backgroundColor: c.hex }}
-              className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60 disabled:opacity-40 ${on ? "ring-2 ring-os-accent ring-offset-2 ring-offset-os-card" : ""}`}
+              className={`h-6 w-6 rounded-full transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus disabled:opacity-40 ${on ? "ring-2 ring-os-accent ring-offset-2 ring-offset-os-card" : ""}`}
             />
           );
         })}
@@ -165,9 +166,9 @@ export function CoverStudio({
         />
       </div>
       <ModalFooter onCancel={onClose} cancelDisabled={working} className="!mt-4">
-        <button type="button" disabled={working || submitDisabled} onClick={submit} className="os-btn-primary os-btn-primary--sm">
+        <Button variant="primary" size="sm" disabled={working || submitDisabled} onClick={submit}>
           {submitLabel}
-        </button>
+        </Button>
       </ModalFooter>
     </Modal>
   );

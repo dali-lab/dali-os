@@ -1,4 +1,5 @@
 import { FloatingPortal, autoUpdate, offset, size, useFloating } from "@floating-ui/react";
+import { Z } from "~/components/ui/z";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buttonClasses } from "~/components/ui/Button";
 import { Calendar, GraduationCap } from "lucide-react";
@@ -192,7 +193,7 @@ export function TaskComposer({
         role="group"
         aria-label="New task"
         data-task-composer
-        className="z-50 flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg"
+        className={cn(Z.modal, "flex flex-col gap-3 rounded-os-card border border-os-container bg-os-bg p-3 shadow-lg")}
         onKeyDown={(e) => {
           if (e.key === "Escape" && e.currentTarget.contains(e.target as Node) && !e.defaultPrevented) {
             e.preventDefault();

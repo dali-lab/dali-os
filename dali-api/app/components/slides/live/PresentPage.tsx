@@ -1,4 +1,5 @@
 import { useNavigate } from "react-router";
+import { Z } from "~/components/ui/z";
 import { DeckSource, type PresentDeck } from "./deck-source";
 import { PresentDriver, PresentFollower } from "./PresentRun";
 import { deckUrl } from "./urls";
@@ -19,7 +20,7 @@ export function PresentPage({ data, view }: { data: PresentPageData; view: "pres
   const navigate = useNavigate();
   const leave = () => navigate(deckUrl(pageId));
   return (
-    <div className="fixed inset-0 z-50 bg-os-bg">
+    <div className={`fixed inset-0 ${Z.modal} bg-os-bg`}>
       <DeckSource pageId={pageId} token={token} fallback={deck}>
         {(live) =>
           canDrive ? (

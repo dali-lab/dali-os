@@ -791,7 +791,7 @@ export function NotebookRailToggle({ count, rail }: { count: number; rail: Noteb
         type="button"
         aria-label={`Show ${count} ${count === 1 ? "tab" : "tabs"}`}
         onClick={rail.expand}
-        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+        className="inline-flex items-center gap-2 rounded-full bg-os-container px-3 py-2 text-foreground transition-[background-color,transform] duration-100 ease-out hover:bg-os-container-hi motion-safe:active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
       >
         <List className="h-4 w-4" aria-hidden />
         <span data-testid="notebook-rail-count" className="text-sm font-semibold tabular-nums">

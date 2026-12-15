@@ -428,7 +428,7 @@ export function GridTile({
         <Truncated
           text={item.title || "Untitled"}
           className={`${GRID_LABEL} ${
-            selected ? "bg-os-accent text-os-bg" : "text-foreground"
+            selected ? "bg-os-accent text-os-on-accent" : "text-foreground"
           }`}
         />
       </ItemTitle>

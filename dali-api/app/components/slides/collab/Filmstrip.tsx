@@ -42,7 +42,7 @@ function CommentCount({ count }: { count: number }) {
   return (
     <span
       data-testid="slide-comment-count"
-      className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-os-accent px-1.5 text-[10px] font-semibold text-os-bg"
+      className="absolute left-1 top-1 flex items-center gap-0.5 rounded-full bg-os-accent px-1.5 text-[10px] font-semibold text-os-on-accent"
       aria-label={`${count} ${count === 1 ? "comment" : "comments"}`}
     >
       <MessageSquare className="h-2.5 w-2.5" aria-hidden />
@@ -123,7 +123,7 @@ function Item({
       aria-label={`Slide ${index + 1}`}
       className={cn(
         "block w-full overflow-hidden rounded-lg ring-2 transition-shadow",
-        active ? "ring-os-accent" : selected ? "ring-os-accent/50" : "ring-transparent hover:ring-os-container",
+        active ? "ring-os-accent-ink" : selected ? "ring-os-accent-ink/50" : "ring-transparent hover:ring-os-container",
         slide.skipped && "opacity-50",
       )}
       {...(editable ? { ...attributes, ...listeners } : {})}

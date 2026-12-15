@@ -35,7 +35,7 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
               aria-label={name.replace(/-/g, " ")}
               title={name.replace(/-/g, " ")}
               onClick={() => onPick(name)}
-              className={cn("flex h-10 items-center justify-center rounded-md text-os-fg transition-colors hover:bg-os-hover", current === name && "bg-os-hover ring-1 ring-os-accent")}
+              className={cn("flex h-10 items-center justify-center rounded-md text-os-fg transition-colors hover:bg-os-hover", current === name && "bg-os-hover ring-1 ring-os-accent-ink")}
             >
               <Icon className="h-5 w-5" aria-hidden />
             </button>

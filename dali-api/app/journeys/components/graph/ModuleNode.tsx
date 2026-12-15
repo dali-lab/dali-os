@@ -49,7 +49,7 @@ export function ModuleMeta({
 
 export function StartBadge({ label }: { label: string }) {
   return (
-    <span className="absolute -top-2.5 left-4 rounded-full bg-os-accent px-2 py-0.5 text-[11px] font-semibold text-os-bg">
+    <span className="absolute -top-2.5 left-4 rounded-full bg-os-accent px-2 py-0.5 text-[11px] font-semibold text-os-on-accent">
       {label}
     </span>
   );
@@ -90,11 +90,11 @@ export function ModuleNode({
       aria-label={`${moduleTitle(mod)}, ${STATUS_LABEL[status]}`}
       style={{ left: mod.position.x, top: mod.position.y, width: NODE_WIDTH }}
       className={cn(
-        "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
+        "absolute cursor-pointer rounded-os-item border p-4 text-left transition-[border-color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-well",
         status === "completed" && "border-os-green/40 bg-os-card hover:border-os-green/70",
         status === "available" && "border-os-accent/60 bg-os-card hover:border-os-accent",
         status === "locked" && "border-os-container bg-os-bg hover:border-os-container-hi",
-        selected && "ring-2 ring-os-accent ring-offset-4 ring-offset-os-well",
+        selected && "ring-2 ring-os-accent-ink ring-offset-4 ring-offset-os-well",
       )}
     >
       {mod.dependsOn.length === 0 && <StartBadge label="Start here" />}
