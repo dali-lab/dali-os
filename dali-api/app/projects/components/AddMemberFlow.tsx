@@ -6,6 +6,7 @@ import { OS_SURFACE_CLASS, filterPillClass } from "~/components/ui/floating/styl
 import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import type { Assignment, MemberInput } from "../lib/staffing-board";
 import { Button } from "~/components/ui/Button";
 
@@ -227,7 +228,7 @@ export function AddMemberFlow({
 
       {open && (
         <div
-          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] z-50 p-3", OS_SURFACE_CLASS)}
+          className={cn("absolute right-0 mt-1 w-96 max-w-[calc(100vw-1rem)] p-3", Z.popover, OS_SURFACE_CLASS)}
         >
           {!selected ? (
             // ── Step 1: pick a person ──────────────────────────────────────
