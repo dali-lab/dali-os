@@ -41,13 +41,13 @@ test.describe("admin jobs panel", () => {
     await page.getByRole("searchbox", { name: "Search jobs" }).fill("");
 
     await page.getByRole("button", { name: "outbound-drain", exact: true }).click();
-    const drawer = page.getByRole("dialog");
+    const drawer = page.locator("[data-side-panel=job]");
     await expect(drawer.getByRole("heading", { name: "Settings" })).toBeVisible();
     await expect(drawer.getByRole("heading", { name: "History" })).toBeVisible();
     await expect(drawer.getByLabel("outbound-drain interval in minutes")).toBeVisible();
 
-    await drawer.getByRole("button", { name: "Close" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
+    await drawer.getByRole("button", { name: "Close panel" }).click();
+    await expect(drawer).toBeHidden();
   });
 
   test("toggle persists across reload", async ({ page }) => {
