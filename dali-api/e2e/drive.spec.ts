@@ -617,7 +617,8 @@ test.describe('Drive spaces (flag on)', () => {
     for (const id of ['drive-space-mine', 'drive-space-lab', 'drive-space-core', 'drive-space-all-projects', 'drive-space-past', 'drive-space-trash']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
-    await expect(page.getByTestId('drive-space-core-tag')).toHaveText('Core only');
+    // The Core tag is a lock icon now, named through aria-label rather than visible text.
+    await expect(page.getByTestId('drive-space-core-tag')).toHaveAttribute('aria-label', 'Core only');
   });
 
   test('(S1) a space page has its header, Owner and Who can see it columns, and the New menu', async ({ page }) => {
