@@ -109,7 +109,7 @@ Run from `dali-api/`.
 | Dev server | `npm run dev` |
 | Reset local DB | `npm run db:reset:local` |
 
-Lint is ESLint with the `react-hooks` rules only. There is no Prettier.
+Lint is ESLint with the `react-hooks` rules and rules that block native form controls in favor of the shared components. There is no Prettier.
 
 ## Environments
 

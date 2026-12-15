@@ -1,19 +1,21 @@
 # Onboarding & acceptance provisioning — setup
 
 When a hiring applicant is **accepted** (a Final decision is released), the
-release path (`app/hiring/routes/api.decisions.$id.release.ts`) runs this
-pipeline:
+release path (`app/hiring/routes/api.decisions.$id.release.ts`, through
+`app/hiring/lib/applicant-groups.server.ts`) runs this pipeline:
 
 1. **Promote to member** + grant `DomainEligibility` P1 (always).
 2. **Provision** (`app/members/lib/provisioning.server.ts`):
    - **Google Workspace** — create the member's `@dali.dartmouth.edu` account.
-   - **Slack** — invite that DALI email to the workspace + announce to a channel.
+   - **Slack** — invite that DALI email to the workspace (into `#general`) and
+     store the member's Slack user id.
    - **GitHub** — add the member's GitHub handle to their domain's org team.
 3. **Welcome** (`app/members/lib/welcome.server.ts`):
    - A persistent **onboarding task** (the New Member Profile form). It clears
      only when the member submits the form — that submission also stamps
      `DALIMember.onboardedAt`.
-   - A **welcome email** that tells them to log in with their new DALI email.
+   - No separate welcome email: the Accepted decision email carries the new
+     DALI email and how to log in.
 4. After onboarding, the **party tour** (`LaunchWelcome`) offers calendar
    connect (only if not already linked), app install, MCP, etc.
 
@@ -26,12 +28,14 @@ the below configured; configure each to turn the real integration on.
 
 ## Email recipient override (dev/staging)
 
-Welcome/onboarding emails go to the **real candidate only in prod**
-(`getAppEnv() === "prod"`). In dev/staging they're redirected to a test inbox.
+Acceptance emails go to the **real candidate only in prod**
+(`getAppEnv() === "prod"`). `sendEmail` (`app/lib/gmail.ts`) skips the send in
+dev and redirects it to `STAGING_REDIRECT_EMAIL` (`app/lib/app-env.ts`) in
+staging. `ONBOARDING_EMAIL_OVERRIDE` is still accepted in the env schema but no
+code reads it.
 
 | Env var | Default | Notes |
 |---|---|---|
-| `ONBOARDING_EMAIL_OVERRIDE` | `sophie.park@dali.dartmouth.edu` | dev/staging test inbox |
 | `FRONTEND_URL` | — | base URL for the onboarding link in the email |
 
 Email sending also needs the existing **`GmailIntegration`** row (the
@@ -106,10 +110,11 @@ a **Business+ / Enterprise Grid** workspace — distinct from the bot token.
 |---|---|
 | `SLACK_ADMIN_TOKEN` | admin token with `admin.users:write` |
 | `SLACK_TEAM_ID` | the workspace/team id to invite into |
-| `STAFFING_SLACK_CHANNEL` | channel the new member is invited into + announced to |
 
-Until set, the invite reports `skipped`; the channel announcement still posts if
-`SLACK_BOT_TOKEN` + `STAFFING_SLACK_CHANNEL` are present (existing behavior).
+The new member is invited into `#general`, resolved by name, so there is no
+channel env var. Until the two vars are set, the invite reports `skipped` and a
+teammate adds the member by hand. The member's Slack user id is still looked up
+and stored so later project channel invites can add them.
 
 ---
 

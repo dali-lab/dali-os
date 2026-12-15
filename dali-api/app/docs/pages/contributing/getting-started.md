@@ -76,7 +76,7 @@ Run these from `dali-api/`.
 | Dev server | `npm run dev` |
 | Regenerate the API reference | `npm run docs:reference` |
 
-Lint runs the React hooks rules only. There is no Prettier.
+Lint runs the React hooks rules and the rules that flag native form controls where a shared component exists. There is no Prettier.
 
 ## Next
 
