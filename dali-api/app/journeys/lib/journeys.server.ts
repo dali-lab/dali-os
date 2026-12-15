@@ -2,7 +2,7 @@ import type { OnboardingJourneyRole } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { getUserRoles, isInstructor } from "~/lib/roles";
+import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -17,7 +17,7 @@ import type { Journey, JourneyContent, JourneyDomain, JourneyRole } from "./type
 export interface JourneyViewer {
   id: string;
   isCore: boolean;
-  /** Domains the viewer leads; leads can start journeys there. */
+  isInstructor: boolean;
   leadDomainIds: string[];
 }
 
@@ -46,11 +46,16 @@ export async function resolveJourneyViewer(userId: string, request?: Request): P
         distinct: ["domainId"],
       })
     : [];
-  return { id: userId, isCore: roles.isCore, leadDomainIds: leads.map((l) => l.domainId) };
+  return {
+    id: userId,
+    isCore: roles.isCore,
+    isInstructor: roles.isInstructor,
+    leadDomainIds: leads.map((l) => l.domainId),
+  };
 }
 
 export function canCreateIn(viewer: JourneyViewer, domainId: string): boolean {
-  return viewer.isCore || viewer.leadDomainIds.includes(domainId);
+  return viewer.isCore || viewer.isInstructor || viewer.leadDomainIds.includes(domainId);
 }
 
 const ROLE_FROM_DB: Record<OnboardingJourneyRole, JourneyRole> = { Owner: "owner", Editor: "editor" };
@@ -424,11 +429,6 @@ async function insertJourney(
   return created;
 }
 
-/** Core, the domain's leads and instructors may start a journey from a copy of one they can see. */
-export async function canDuplicateIn(viewer: JourneyViewer, domainId: string): Promise<boolean> {
-  return canCreateIn(viewer, domainId) || (await isInstructor(viewer.id));
-}
-
 /** A new unpublished journey owned by the viewer: the draft for editors, the live version for everyone else. */
 export async function duplicateJourney(
   viewer: JourneyViewer,
@@ -455,7 +455,7 @@ export async function duplicateJourney(
     (row.published !== null &&
       (!row.offering || row.publicizedAt !== null || (await canUsePairedJourney(viewer.id, row.offering.id))));
   if (!source || !visible) return fail(404, "Journey not found.");
-  if (!(await canDuplicateIn(viewer, row.domainId))) return fail(403, "You can't duplicate journeys in this domain.");
+  if (!canCreateIn(viewer, row.domainId)) return fail(403, "You can't duplicate journeys in this domain.");
   const { recommended: _recommended, ...rest } = content(source);
   const draft = { ...rest, title: `${rest.title?.trim() || "Untitled journey"} (copy)` };
   const created = await withEventsTx(tx, (db) =>

@@ -48,7 +48,7 @@ export const LIST_JOURNEYS: McpTool = {
           ...(j.role ? { editUrl: editPath(j.domain.slug, j.id) } : {}),
         };
       }),
-      canCreateIn: viewer.isCore ? "any domain" : viewer.leadDomainIds.length ? "the domains you lead" : "none",
+      canCreateIn: viewer.isCore || viewer.isInstructor ? "any domain" : viewer.leadDomainIds.length ? "the domains you lead" : "none",
     };
   },
 };
