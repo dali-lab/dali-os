@@ -518,7 +518,7 @@ function DomainLevelChip({
     <span
       className={`inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium rounded ${
         isAssignment
-          ? "bg-os-accent/15 text-foreground ring-1 ring-os-accent/40"
+          ? "bg-os-accent/15 text-foreground ring-1 ring-os-accent-ink/40"
           : "bg-muted text-foreground"
       }`}
       aria-label={chipTitle}
@@ -532,7 +532,7 @@ function DomainLevelChip({
           options={ALL_LEVELS.map((l) => ({ value: l, label: l }))}
           buttonClassName={cn(
             "rounded border-0 px-1 py-0 text-[10px] font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
-            "focus:ring-os-accent/40",
+            "focus:ring-os-focus",
             LEVEL_BADGE[domain.level],
           )}
         />

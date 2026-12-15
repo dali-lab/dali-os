@@ -717,7 +717,7 @@ export function StaffingBoard({
               onPointerDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
               aria-label={`Open ${p.name}`}
-              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             >
               {p.name}
             </Link>
@@ -845,7 +845,7 @@ export function StaffingBoard({
               <button
                 type="button"
                 onClick={() => setFinalizeAllOpen(true)}
-                className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+                className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-focus")}
               >
                 <CheckCircle2 className="w-4 h-4" aria-hidden />
                 Finalize all

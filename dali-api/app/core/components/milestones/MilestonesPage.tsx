@@ -268,7 +268,7 @@ function WeekCard({
         isSelected
           ? "bg-[color-mix(in_srgb,var(--area-tint)_45%,transparent)]"
           : "bg-os-card hover:bg-[color-mix(in_srgb,var(--area-tint)_22%,transparent)]",
-        isOver && "ring-2 ring-os-accent",
+        isOver && "ring-2 ring-os-accent-ink",
       )}
     >
       <span className="flex items-baseline justify-between text-xs">

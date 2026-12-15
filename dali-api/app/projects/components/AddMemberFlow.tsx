@@ -219,7 +219,7 @@ export function AddMemberFlow({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+        className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-focus")}
       >
         <UserPlus className="w-4 h-4" />
         Add member
