@@ -124,7 +124,7 @@ export async function finalizeStaffing(
       if (piUserId && !(await isCore(piUserId, request))) {
         throw new FinalizeInputError("A PI must be a Core member.");
       }
-      if (!(await setTermPi(prisma, { projectId: project.id, termId: cycle.termId, piUserId }))) {
+      if (!(await setTermPi({ projectId: project.id, termId: cycle.termId, piUserId, actorId, request }))) {
         throw new FinalizeInputError("This project isn't running this term, so it can't have a PI.");
       }
     }

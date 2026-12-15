@@ -115,7 +115,13 @@ describe("pi", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(setTermPi).mockResolvedValue(true as never);
     const res = await run({ intent: "pi", termId: "t1", piUserId: "u2" }, true);
-    expect(setTermPi).toHaveBeenCalledWith(prisma, { projectId: "p1", termId: "t1", piUserId: "u2" });
+    expect(setTermPi).toHaveBeenCalledWith({
+      projectId: "p1",
+      termId: "t1",
+      piUserId: "u2",
+      actorId: "u1",
+      request: expect.any(Request),
+    });
     expect((res as Response).status).toBe(302);
   });
 

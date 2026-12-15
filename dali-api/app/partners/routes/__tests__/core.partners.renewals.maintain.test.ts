@@ -18,7 +18,7 @@ vi.mock("~/partners/lib/partner-renewals.server", () => ({
 import { requireAuth } from "~/lib/auth";
 import { isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
-import { applyMaintain } from "~/partners/lib/partner-renewals.server";
+import { applyMaintain, setTermPi } from "~/partners/lib/partner-renewals.server";
 import { action } from "~/partners/routes/core.partners.renewals";
 
 function post(fields: Record<string, string>) {
@@ -68,5 +68,27 @@ describe("renewals maintain intent", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     await post({ ...base, plan: "Mild" });
     expect(applyMaintain).not.toHaveBeenCalled();
+  });
+});
+
+describe("renewals pi intent", () => {
+  it("sets the PI as the signed-in Core member, leaving the audit to setTermPi", async () => {
+    vi.mocked(setTermPi).mockResolvedValue(true);
+    expect(await post({ intent: "pi", projectId: "p1", termId: "t1", piUserId: "core-2" })).toEqual({ ok: true });
+    expect(setTermPi).toHaveBeenCalledWith({
+      projectId: "p1",
+      termId: "t1",
+      piUserId: "core-2",
+      actorId: "core-1",
+      request: expect.any(Request),
+    });
+    expect(logAuditEvent).not.toHaveBeenCalled();
+  });
+
+  it("reports a term the project is not active in", async () => {
+    vi.mocked(setTermPi).mockResolvedValue(false);
+    expect(await post({ intent: "pi", projectId: "p1", termId: "t9", piUserId: "" })).toEqual({
+      error: "That project is not active in that term.",
+    });
   });
 });

@@ -130,6 +130,14 @@ export const PROJECTS_EVENTS = {
     visibility: "project-core",
     audit: { action: "project.chart-string.set" },
   },
+  "project.pi.changed": {
+    label: "Project PI changed",
+    area: "projects",
+    entity: "Project",
+    data: z.object({ termId: z.string(), from: z.string().nullable(), to: z.string().nullable() }),
+    visibility: "project-board",
+    audit: { action: "project.pi.set" },
+  },
   "project.showcase.updated": {
     label: "Project showcase updated",
     area: "projects",
