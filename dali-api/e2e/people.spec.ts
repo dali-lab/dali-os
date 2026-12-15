@@ -156,9 +156,10 @@ test.describe('groups', () => {
     expect(row?.staticMemberIds.sort()).toEqual([miraId, theoId].sort());
   });
 
-  test('a plain member cannot reach the groups page', async ({ page, loginAs }) => {
+  test('a plain member can open the groups page and start a group', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: PEER });
     await page.goto('/members/groups');
-    await expect(page).toHaveURL(/\/members$/);
+    await expect(page).toHaveURL(/\/members\/groups$/);
+    await expect(page.getByRole('button', { name: 'New group' }).first()).toBeVisible();
   });
 });

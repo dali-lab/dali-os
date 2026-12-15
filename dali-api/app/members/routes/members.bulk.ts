@@ -1,6 +1,6 @@
 import type { Route } from "./+types/members.bulk";
 import { requireAuth, isLabMemberSession, forbidden } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isCore, isCurrentMember } from "~/lib/roles";
 import { canGrantRoles } from "~/admin/lib/role-grants.server";
 import {
   BulkActionError,
@@ -12,7 +12,7 @@ import {
   setMembersStatus,
 } from "~/members/lib/bulk-actions.server";
 
-const CORE_INTENTS = new Set(["add-to-group", "set-status"]);
+const CORE_INTENTS = new Set(["set-status"]);
 const ROLE_GRANT_INTENTS = new Set(["core-title", "domain-lead"]);
 
 export async function action({ request }: Route.ActionArgs) {
@@ -32,10 +32,12 @@ export async function action({ request }: Route.ActionArgs) {
   try {
     switch (intent) {
       case "add-to-group":
+        if (!(await isCurrentMember(auth.user.sub, request))) return forbidden(request);
         return Response.json({
           ok: true,
           ...(await addMembersToGroup({
             ...ctx,
+            manageAllGroups: await isCore(auth.user.sub, request),
             memberIds,
             groupId: text("groupId") || undefined,
             newGroupName: text("newGroupName"),

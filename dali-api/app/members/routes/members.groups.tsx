@@ -13,7 +13,8 @@ import {
 import { listAllGroups } from "~/lib/groups.server";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { canViewForms, currentTermMemberWhere, isCore } from "~/lib/roles";
+import { currentTermMemberWhere, isCore, isCurrentMember } from "~/lib/roles";
+import { canEditGroup } from "~/members/lib/group-access";
 import { MEMBER_LIST_ORDER_BY } from "~/lib/prisma-shapes";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { deriveCoreTitles } from "~/lib/core-titles";
@@ -77,7 +78,7 @@ type TermOption = { id: string; code: string };
 export async function loader({ request }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
-  if (!(await canViewForms(auth.user.sub))) return redirect("/members");
+  if (!(await isCurrentMember(auth.user.sub, request))) return redirect("/members");
   const canManage = await isCore(auth.user.sub, request);
 
   // Picker pool is current-term lab members only (no applicants, no alumni).
@@ -146,7 +147,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     directoryHref: directoryHrefForSystemKey(g.systemKey),
   }));
 
-  return { groups, members, terms, canManage };
+  return { groups, members, terms, canManage, viewerId: auth.user.sub };
 }
 
 // project:<id> / domain:<id> / term:<id> system groups mirror a People
@@ -166,7 +167,8 @@ export function directoryHrefForSystemKey(systemKey: string | null): string | nu
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  if (!(await isCore(auth.user.sub, request))) return forbidden(request);
+  if (!(await isCurrentMember(auth.user.sub, request))) return forbidden(request);
+  const viewer = { userId: auth.user.sub, manageAll: await isCore(auth.user.sub, request) };
 
   const formData = await request.formData();
   const intent = String(formData.get("intent") ?? "");
@@ -202,26 +204,22 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "delete-group") {
     const groupId = String(formData.get("groupId") ?? "");
     if (!groupId) return Response.json({ error: "groupId is required" }, { status: 400 });
-    const group = await prisma.groupDefinition.findUnique({
-      where: { id: groupId },
-      select: { systemKey: true, name: true },
-    });
+    const group = await prisma.groupDefinition.findUnique({ where: { id: groupId } });
     if (!group) return Response.json({ error: "Group not found" }, { status: 404 });
     if (group.systemKey)
       return Response.json({ error: "System-managed groups cannot be deleted" }, { status: 400 });
+    if (!canEditGroup(group, viewer)) return forbidden(request);
     await deleteGroup({ groupId, name: group.name, actorId: auth.user.sub, request });
     return null;
   }
 
   if (intent === "archive-group" || intent === "unarchive-group") {
     const groupId = String(formData.get("groupId") ?? "");
-    const group = await prisma.groupDefinition.findUnique({
-      where: { id: groupId },
-      select: { systemKey: true },
-    });
+    const group = await prisma.groupDefinition.findUnique({ where: { id: groupId } });
     if (!group) return Response.json({ error: "Group not found" }, { status: 404 });
     if (group.systemKey)
       return Response.json({ error: "System-managed groups cannot be archived" }, { status: 400 });
+    if (!canEditGroup(group, viewer)) return forbidden(request);
     const archived = intent === "archive-group";
     await setGroupArchived({ groupId, archived, actorId: auth.user.sub, request });
     return null;
@@ -234,6 +232,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (!group) return Response.json({ error: "Group not found" }, { status: 404 });
     if (group.type !== "Static")
       return Response.json({ error: "Dynamic groups update automatically from assignments" }, { status: 400 });
+    if (!canEditGroup(group, viewer)) return forbidden(request);
     const next = group.staticMemberIds.filter((id) => id !== userId);
     if (next.length === 0)
       return Response.json({ error: "Cannot remove last member; delete the group instead" }, { status: 400 });
@@ -255,6 +254,7 @@ export async function action({ request }: Route.ActionArgs) {
     if (!group) return Response.json({ error: "Group not found" }, { status: 404 });
     if (group.type !== "Static")
       return Response.json({ error: "Dynamic groups update automatically from assignments" }, { status: 400 });
+    if (!canEditGroup(group, viewer)) return forbidden(request);
     if (group.staticMemberIds.includes(userId)) return null;
     await addGroupMember({
       groupId,
@@ -284,7 +284,7 @@ function memberLabel(m: MemberCardData) {
 type StatusFilter = "active" | "archived" | "all";
 
 export default function AdminConsoleGroups() {
-  const { groups, members, terms, canManage } = useLoaderData<typeof loader>();
+  const { groups, members, terms, canManage, viewerId } = useLoaderData<typeof loader>();
   const membersById = useMemo(
     () => new Map(members.map((m) => [m.id, m])),
     [members],
@@ -332,16 +332,14 @@ export default function AdminConsoleGroups() {
             </span>
           </>
         )}
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
-          >
-            <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
-            New group
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className={cn("os-add-btn", groups.length === 0 && "ml-auto")}
+        >
+          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden />
+          New group
+        </button>
       </div>
 
       <div className="space-y-5">
@@ -349,7 +347,7 @@ export default function AdminConsoleGroups() {
           <EmptyState
             art="huddle"
             title="No groups yet"
-            actions={canManage ? <Button onClick={() => setCreating(true)}>New group</Button> : undefined}
+            actions={<Button onClick={() => setCreating(true)}>New group</Button>}
           >
             Groups of members and their rosters show up here.
           </EmptyState>
@@ -378,7 +376,10 @@ export default function AdminConsoleGroups() {
                     group={g}
                     members={members}
                     membersById={membersById}
-                    canManage={canManage}
+                    canEdit={canEditGroup(
+                      { type: g.type, systemKey: g.systemKey, staticMemberIds: g.memberIds },
+                      { userId: viewerId, manageAll: canManage },
+                    )}
                     selected={selectedGroupIds.has(g.id)}
                     onToggleSelected={() => toggleGroup(g.id)}
                   />
@@ -600,14 +601,14 @@ function GroupCard({
   group,
   members,
   membersById,
-  canManage,
+  canEdit,
   selected,
   onToggleSelected,
 }: {
   group: GroupRow;
   members: MemberCardData[];
   membersById: Map<string, MemberCardData>;
-  canManage: boolean;
+  canEdit: boolean;
   selected: boolean;
   onToggleSelected: () => void;
 }) {
@@ -618,7 +619,7 @@ function GroupCard({
   const [query, setQuery] = useState("");
 
   const isSystem = group.systemKey !== null;
-  const editable = !isSystem && canManage;
+  const editable = canEdit;
   const available = members.filter(
     (m) => m.isCurrentMember && !group.memberIds.includes(m.id),
   );

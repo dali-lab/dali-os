@@ -231,9 +231,9 @@ export async function loader({ request }: Route.LoaderArgs) {
     canEdit,
     canGrantRoles,
     status,
-    groups: canEdit
-      ? groupRows.map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length }))
-      : [],
+    groups: groupRows
+      .filter((g) => canEdit || g.staticMemberIds.includes(auth.user.sub))
+      .map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length })),
     domains: domainRows.map((d) => ({ id: d.id, name: d.displayName })),
   };
 }

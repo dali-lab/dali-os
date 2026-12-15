@@ -106,7 +106,7 @@ async function checkAppName(token: string, name: string): Promise<string | null>
 }
 
 export async function action({ request }: Route.ActionArgs) {
-  const access = await requireSetupAccess(request, "change");
+  const access = await requireSetupAccess(request);
   if (access instanceof Response) return access;
   const parsed = await parseJson(request, Body);
   if (parsed instanceof Response) return parsed;

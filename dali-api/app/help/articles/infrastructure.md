@@ -53,7 +53,7 @@ The [infrastructure console](/help/articles/infrastructure-console) in Admin sho
 
 ### Link a Fly org or a database
 
-Only an Admin can link infrastructure to a project. The gear at the top links a Fly org, Fly apps or a Neon database and picks the Vaultwarden group. When a Fly org token stops working, **Paste a new token** saves a new one. Core who aren't Admin see the page without the gear.
+Only Core and Admin can link infrastructure to a project. The gear at the top links a Fly org, Fly apps or a Neon database and picks the Vaultwarden group. When a Fly org token stops working, **Paste a new token** saves a new one.
 
 A Fly app or Neon database can belong to one project only, so one that another project already has can't be linked. Protected platform apps and databases, including the ones DALI OS itself runs on, can't be linked to any project, and staffing never adds anyone to them.
 
@@ -72,4 +72,4 @@ After someone accepts a Vaultwarden invite, a Core member still confirms them in
 
 ### Create a group for a project
 
-An Admin opens the gear and picks **Create a group for this project** under **Vaultwarden group**, then save. The new group is named after the project, and everyone staffed on the project this term is added to it. People who aren't in the lab's Vaultwarden yet get an invite email. A group can be linked to only one project.
+Core or Admin opens the gear and picks **Create a group for this project** under **Vaultwarden group**, then save. The new group is named after the project, and everyone staffed on the project this term is added to it. People who aren't in the lab's Vaultwarden yet get an invite email. A group can be linked to only one project.

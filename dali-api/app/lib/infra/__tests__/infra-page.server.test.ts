@@ -131,23 +131,11 @@ describe("loadInfraPage access", () => {
     expect((await loadInfraPage("p1", "u1", request))!.setupFlyOrg).toBe("trails");
   });
 
-  it("shows a project with nothing linked as unconfigured, with config for Admin only", async () => {
+  it("shows a project with nothing linked as unconfigured, with config for Core only", async () => {
     loadFleet.mockResolvedValue(null);
-    roles.mockResolvedValue({ isCore: false, isAdmin: false });
-    expect(await loadInfraPage("p1", "u1", request)).toMatchObject({ configured: false, view: null, config: null, canLink: false });
-    roles.mockResolvedValue({ isCore: true, isAdmin: false });
-    expect(await loadInfraPage("p1", "u1", request)).toMatchObject({ core: true, canLink: false, config: null });
-    roles.mockResolvedValue({ isCore: true, isAdmin: true });
-    const admin = (await loadInfraPage("p1", "u1", request))!;
-    expect(admin.canLink).toBe(true);
-    expect(admin.config).not.toBeNull();
-  });
-
-  it("tells the page only an Admin can link, for a linked project too", async () => {
-    roles.mockResolvedValue({ isCore: true, isAdmin: false });
-    expect((await loadInfraPage("p1", "u1", request))!.canLink).toBe(false);
-    roles.mockResolvedValue({ isCore: true, isAdmin: true });
-    expect((await loadInfraPage("p1", "u1", request))!.canLink).toBe(true);
+    expect(await loadInfraPage("p1", "u1", request)).toMatchObject({ configured: false, view: null, config: null });
+    roles.mockResolvedValue({ isCore: true });
+    expect((await loadInfraPage("p1", "u1", request))!.config).not.toBeNull();
   });
 });
 

@@ -57,9 +57,9 @@ describe("groups empty states", () => {
     expect(buttons).toHaveLength(2);
   });
 
-  it("offers no New group action to someone who cannot manage groups", async () => {
-    const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [], canManage: false }, "/g");
+  it("offers New group to members who aren't Core", async () => {
+    const el = await mount("/g", AdminConsoleGroups, { groups: [], members: [], terms: [], canManage: false, viewerId: "me" }, "/g");
     expect(el.textContent).toContain("No groups yet");
-    expect([...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group")).toHaveLength(0);
+    expect([...el.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "New group")).toHaveLength(2);
   });
 });

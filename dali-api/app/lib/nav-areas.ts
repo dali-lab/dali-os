@@ -184,7 +184,7 @@ export const NAV_AREAS: NavArea[] = [
         label: "Groups",
         href: "/members/groups",
         icon: UsersRound,
-        gate: (r) => r.canViewForms,
+        gate: (r) => !r.hasAlumniView,
       },
     ],
   },
@@ -380,7 +380,7 @@ const REGROUPED_AREAS: NavArea[] = [
         label: "Groups",
         href: "/members/groups",
         icon: Users,
-        gate: (r) => r.canViewForms,
+        gate: (r) => !r.hasAlumniView,
       },
       { label: "Map", href: "/community", icon: MapPinned },
       {

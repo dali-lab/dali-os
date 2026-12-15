@@ -30,7 +30,6 @@ export type ProjectActionContext = {
   projectId: string;
   userId: string;
   core: boolean;
-  admin: boolean;
   form: FormData;
 };
 
@@ -52,8 +51,8 @@ const pi: ProjectActionHandler = async ({ request, projectId, core, form }) => {
   return back(projectId);
 };
 
-const infraConfig: ProjectActionHandler = async ({ request, projectId, userId, admin, form }) => {
-  if (!admin) return { error: "Only an Admin can change infrastructure settings." };
+const infraConfig: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
+  if (!core) return { error: "Only Core or Admin can change infrastructure settings." };
   const result = await saveInfraConfig({ userId, projectId, form, request, canLinkVault: true });
   return result.ok ? { ok: true } : { error: result.error };
 };

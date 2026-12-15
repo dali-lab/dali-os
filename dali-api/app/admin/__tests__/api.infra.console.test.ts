@@ -243,7 +243,8 @@ describe("neon.assign", () => {
     listKnownOrgs.mockResolvedValue({ neon: [{ orgId: "org", resources: [{ id: "np-9", name: "Trails db" }] }] });
   });
 
-  it("lets an Admin link a shared-org database, setting the org when the project has none", async () => {
+  it("lets Core link a shared-org database, setting the org when the project has none", async () => {
+    roles({ isAdmin: false });
     const res = await call(assign);
     expect(await res.json()).toEqual({ ok: true, projectName: "Trails", databaseName: "Trails db" });
     expect(prismaMock.project.update).toHaveBeenCalledWith({
@@ -273,11 +274,8 @@ describe("neon.assign", () => {
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["members", { isCore: false, isAdmin: false }],
-    ["Core who aren't Admin", { isAdmin: false }],
-  ])("is closed to %s", async (_who, over) => {
-    roles(over);
+  it("is closed to people who aren't Core", async () => {
+    roles({ isCore: false, isAdmin: false });
     expect((await call(assign)).status).toBe(403);
     expect(prismaMock.project.update).not.toHaveBeenCalled();
   });

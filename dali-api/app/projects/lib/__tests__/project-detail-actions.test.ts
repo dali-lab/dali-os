@@ -44,7 +44,7 @@ const prisma = realPrisma as unknown as Record<string, Record<string, ReturnType
   $transaction: ReturnType<typeof vi.fn>;
 };
 
-function run(fields: Record<string, string | string[]>, core: boolean, admin = false) {
+function run(fields: Record<string, string | string[]>, core: boolean) {
   const form = new FormData();
   for (const [k, v] of Object.entries(fields)) {
     for (const item of Array.isArray(v) ? v : [v]) form.append(k, item);
@@ -54,7 +54,6 @@ function run(fields: Record<string, string | string[]>, core: boolean, admin = f
     projectId: "p1",
     userId: "u1",
     core,
-    admin,
     form,
   });
 }
@@ -129,26 +128,23 @@ describe("pi", () => {
 });
 
 describe("infra-config intent", () => {
-  it.each([
-    ["a project member", false, false],
-    ["Core", true, false],
-  ])("refuses %s", async (_who, core, admin) => {
-    expect(await run({ intent: "infra-config", neonProjectIds: "np-other", infraEnabled: "on" }, core, admin)).toEqual({
-      error: "Only an Admin can change infrastructure settings.",
+  it("refuses a project member who isn't Core", async () => {
+    expect(await run({ intent: "infra-config", neonProjectIds: "np-other", infraEnabled: "on" }, false)).toEqual({
+      error: "Only Core or Admin can change infrastructure settings.",
     });
     expect(saveInfraConfig).not.toHaveBeenCalled();
     expect(prisma.project.update).not.toHaveBeenCalled();
   });
 
-  it("saves for an Admin", async () => {
+  it("saves for Core", async () => {
     vi.mocked(saveInfraConfig).mockResolvedValue({ ok: true });
-    expect(await run({ intent: "infra-config", vaultwardenGroupId: "g1" }, true, true)).toEqual({ ok: true });
+    expect(await run({ intent: "infra-config", vaultwardenGroupId: "g1" }, true)).toEqual({ ok: true });
     expect(vi.mocked(saveInfraConfig).mock.calls[0][0]).toMatchObject({ projectId: "p1", userId: "u1", canLinkVault: true });
   });
 
   it("passes a refused save back as an error", async () => {
     vi.mocked(saveInfraConfig).mockResolvedValue({ ok: false, error: "Atlas already has np-1." });
-    expect(await run({ intent: "infra-config" }, true, true)).toEqual({ error: "Atlas already has np-1." });
+    expect(await run({ intent: "infra-config" }, true)).toEqual({ error: "Atlas already has np-1." });
   });
 });
 

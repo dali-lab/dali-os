@@ -5,7 +5,7 @@ vi.mock("~/lib/auth", () => ({
   isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn(), isLabMember: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn(), isLabMember: vi.fn(), isCurrentMember: vi.fn() }));
 vi.mock("~/members/lib/bulk-actions.server", async () => {
   class BulkActionError extends Error {
     constructor(m: string, readonly status = 400) {
@@ -24,7 +24,7 @@ vi.mock("~/members/lib/bulk-actions.server", async () => {
 });
 
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
-import { isAdmin, isCore } from "~/lib/roles";
+import { isAdmin, isCore, isCurrentMember } from "~/lib/roles";
 import * as bulk from "~/members/lib/bulk-actions.server";
 import { action } from "../members.bulk";
 
@@ -41,6 +41,7 @@ beforeEach(() => {
   (isLabMemberSession as any).mockResolvedValue(true);
   (isCore as any).mockResolvedValue(false);
   (isAdmin as any).mockResolvedValue(false);
+  (isCurrentMember as any).mockResolvedValue(true);
 });
 
 describe("members bulk action", () => {
@@ -64,16 +65,22 @@ describe("members bulk action", () => {
   it.each([
     ["an existing group", { groupId: "g" }],
     ["a new group", { newGroupName: "Mine" }],
-  ])("keeps adding to %s to Core", async (_label, fields) => {
+  ])("keeps adding to %s from the alumni view", async (_label, fields) => {
+    (isCurrentMember as any).mockResolvedValue(false);
     expect((await post({ intent: "add-to-group", memberIds: '["me"]', ...fields })).status).toBe(403);
     expect(bulk.addMembersToGroup).not.toHaveBeenCalled();
   });
 
-  it("lets Core add people to a group", async () => {
-    (isCore as any).mockResolvedValue(true);
+  it.each([
+    ["a current member", false],
+    ["Core", true],
+  ])("lets %s add people, passing whether they can change every group", async (_label, core) => {
+    (isCore as any).mockResolvedValue(core);
     const out = await asJson(await post({ intent: "add-to-group", memberIds: '["a"]', groupId: "g" }));
     expect(out).toEqual({ status: 200, body: { ok: true, groupId: "g", groupName: "G", added: 1 } });
-    expect(bulk.addMembersToGroup).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["a"], groupId: "g" }));
+    expect(bulk.addMembersToGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ memberIds: ["a"], groupId: "g", manageAllGroups: core }),
+    );
   });
 
   it.each(["core-title", "domain-lead", "set-status"])("keeps %s from members who are not Core", async (intent) => {

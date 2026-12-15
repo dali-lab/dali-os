@@ -8,7 +8,7 @@ keywords: [infrastructure, setup, neon, fly, github, database, deploy, repo, tem
 questions: ["How do I start a setup for a project?","What do I do when a setup step fails?","How do I remove what a setup created?"]
 ---
 
-Setup creates a project's database on Neon, its app on Fly, its code on GitHub, and connects them. Only an Admin can run it, cancel it, retry or skip a step, or remove what it created. Core can follow a run on the project's infrastructure page, and everyone else sees the result there.
+Setup creates a project's database on Neon, its app on Fly, its code on GitHub, and connects them. Only Core and Admin can run it, cancel it, retry or skip a step, or remove what it created. Everyone else sees the result on the project's infrastructure page.
 
 ## Start a setup
 
