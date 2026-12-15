@@ -1,5 +1,6 @@
 export const Z = {
   sticky: "z-10",
+  shell: "z-20",
   chrome: "z-30",
   chromeTop: "z-40",
   takeover: "z-[45]",

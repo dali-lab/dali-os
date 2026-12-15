@@ -34,8 +34,8 @@ import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 export type ManageContentContext = { formData: FormData; offeringId: string; userId: string; request?: Request };
 type ManageContentHandler = (ctx: ManageContentContext) => Promise<Response | Record<string, unknown>>;
 
-const fail = (r: { error: string; status: number }) =>
-  Response.json({ error: r.error }, { status: r.status });
+const fail = (r: { error: string; status: number; needsMove?: boolean }) =>
+  Response.json({ error: r.error, ...(r.needsMove ? { needsMove: true } : {}) }, { status: r.status });
 
 const decideApplicationHandler: ManageContentHandler = async ({ formData, offeringId, userId, request }) => {
   // decideApplication self-scopes to offeringId, so a manager of another
@@ -264,6 +264,7 @@ const setFormBindingHandler: ManageContentHandler = async ({ formData, offeringI
     offeringId,
     slot: String(formData.get("slot") ?? ""),
     formId: String(formData.get("formId") ?? "") || null,
+    allowMove: formData.get("allowMove") === "1",
     actorId: userId,
   });
   return "error" in result ? fail(result) : { ok: true };

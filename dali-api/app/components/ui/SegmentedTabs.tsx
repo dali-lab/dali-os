@@ -102,7 +102,7 @@ function SubtabLabel({
         <span
           className={cn(
             "grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[11px] font-bold",
-            active ? "bg-os-accent text-os-bg" : "bg-os-card text-os-grey",
+            active ? "bg-os-accent text-os-on-accent" : "bg-os-card text-os-grey",
           )}
         >
           {count}

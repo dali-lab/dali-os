@@ -150,7 +150,7 @@ function TimePart({
           onCommit(value <= min ? max : value - 1);
         }
       }}
-      className="w-12 min-w-0 rounded-md border border-border bg-background px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-accent/40"
+      className="w-12 min-w-0 rounded-md border border-border bg-background px-1.5 py-1 text-center text-sm tabular-nums text-foreground focus:outline-none focus:ring-1 focus:ring-os-focus"
     />
   );
 }
@@ -383,7 +383,7 @@ export function DateField({
   }
 
   const chipClass =
-    "rounded px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-accent/40";
+    "rounded px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-focus";
 
   return (
     <span className={cn("inline-block", className)}>
@@ -498,7 +498,7 @@ export function DateField({
                         className={cn(
                           "rounded py-1.5 text-sm transition-colors",
                           m === viewM
-                            ? "bg-os-accent text-os-bg"
+                            ? "bg-os-accent text-os-on-accent"
                             : "text-foreground hover:bg-muted",
                         )}
                       >
@@ -527,7 +527,7 @@ export function DateField({
                           className={cn(
                             "rounded py-1.5 text-sm tabular-nums transition-colors",
                             selected
-                              ? "bg-os-accent text-os-bg"
+                              ? "bg-os-accent text-os-on-accent"
                               : "text-foreground hover:bg-muted",
                           )}
                         >
@@ -584,7 +584,7 @@ export function DateField({
                         onClick={() => setTime(((cur?.hh ?? 0) % 12) + (pm ? 12 : 0), cur?.mm ?? 0)}
                         className={cn(
                           "px-2 py-1 text-xs font-medium transition-colors",
-                          active ? "bg-os-accent text-os-bg" : "text-muted-foreground hover:bg-muted",
+                          active ? "bg-os-accent text-os-on-accent" : "text-muted-foreground hover:bg-muted",
                         )}
                       >
                         {label}

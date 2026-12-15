@@ -2,6 +2,7 @@
 // is editable inline (pencil → textarea → Save/Cancel); the rest is read-only.
 // Terms, domains and team size are left to the rail so nothing shows twice.
 
+import { AnswerValue } from "~/forms/components/AnswerValue";
 import { useState } from "react";
 import { Link } from "react-router";
 import { Pencil } from "lucide-react";
@@ -11,7 +12,13 @@ import { postPartnerApplicationIntent } from "../../lib/partner-detail-fetch";
 import { RailGroup } from "./rail";
 import { TextArea } from "~/components/ui/TextArea";
 
-type FormAnswerRow = { key: string; label: string; value: string };
+type FormAnswerRow = {
+  key: string;
+  label: string;
+  value: string;
+  files?: { name: string; key: string }[];
+  kind?: "url" | "skills";
+};
 type DomainRow = {
   id: string;
   domainName: string;
@@ -89,7 +96,7 @@ export function DetailsTab({
             {shownAnswers.map((row) => (
               <div key={row.key}>
                 <p className="mb-0.5 text-sm text-os-grey">{row.label}</p>
-                <p className="whitespace-pre-wrap text-sm text-foreground">{row.value || "—"}</p>
+                <p className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></p>
               </div>
             ))}
           </div>

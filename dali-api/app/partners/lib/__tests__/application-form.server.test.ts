@@ -14,8 +14,10 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/forms/lib/public-form", () => ({
   loadPublicForm: vi.fn(),
 }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import {
   getApplicationFormBinding,
@@ -59,16 +61,18 @@ describe("getApplicationFormBinding", () => {
 });
 
 describe("setApplicationFormBinding", () => {
-  it("rejects a formId that doesn't exist", async () => {
-    mockPrisma.form.findUnique.mockResolvedValue(null);
+  it("rejects a formId that doesn't exist or is used elsewhere", async () => {
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
     const result = await setApplicationFormBinding("nope", "u1");
-    expect(result).toHaveProperty("error");
+    expect(result).toEqual({ ok: false, error: "Used elsewhere", needsMove: true });
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("replaces the singleton row", async () => {
-    mockPrisma.form.findUnique.mockResolvedValue({ id: "f1" });
-    const result = await setApplicationFormBinding("f1", "u1");
+    vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
+    const result = await setApplicationFormBinding("f1", "u1", { allowMove: true });
+    expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ selfKey: "partner-application", allowMove: true }));
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(result).toEqual({ ok: true });
     expect(
       mockPrisma.partnerApplicationFormBinding.deleteMany,

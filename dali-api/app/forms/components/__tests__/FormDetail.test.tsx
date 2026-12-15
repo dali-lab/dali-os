@@ -199,7 +199,7 @@ describe("FormDetail", () => {
     const data = loaderData();
     data.form.versions = [];
     await mount(data);
-    expect(container.textContent).toContain("Drag a component here");
+    expect(container.textContent).toContain("Drag a question here");
   });
 
   describe("results view", () => {
@@ -574,11 +574,11 @@ describe("FormDetail", () => {
       expect(actions().querySelector("[aria-label='Share']")).toBeNull();
     });
 
-    it("shows Publish for a managed form while drafting", async () => {
+    it("labels the managed form save as Save version while drafting", async () => {
       const data = loaderData({ managing: { label: "Fall hiring" } });
       data.form.draft = { questions: [question], description: null } as never;
       await mount(data);
-      expect(actionLabels()).toEqual(["Preview", "Publish"]);
+      expect(actionLabels()).toEqual(["Preview", "Save version"]);
     });
 
     it("leaves the results view with the answer filters cleared", async () => {

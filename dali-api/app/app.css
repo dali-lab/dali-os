@@ -88,6 +88,7 @@
      card is selected, so the pane reads as opening beside the grid rather
      than the grid being replaced. */
   --animate-detail-panel: detail-panel 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-detail-panel-left: detail-panel-left 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
 
   /* Gallery: the "N new posts" pill drops in under the tab strip, and the
      posts it brings fade in rather than shoving the feed. */
@@ -200,6 +201,9 @@
      AREA_TONES; outside any mode these fall back to the shell's own cyan. */
   --color-os-accent:       var(--mode-accent, #a8d3de);
   --color-os-accent-hover: var(--mode-accent-hover, #bfe1e9);
+  --color-os-accent-ink:   #8fb6f2;
+  --color-os-on-accent:    color-mix(in srgb, #2f5fb5 55%, black);
+  --color-os-focus:        #8fb6f2;
   --color-os-grey:         #bababa;  /* secondary text */
   --color-os-muted:        #6a6a73;  /* tertiary text / placeholders */
   --color-os-green:        #9fe0a8;  /* "Active" status */
@@ -233,6 +237,11 @@
 
   --radius-os-card: 12px;
   --radius-os-item: 8px;
+
+  --spacing-os-topbar: 56px;
+  --spacing-os-pagebar: 44px;
+  --spacing-os-pagebar-btn: 32px;
+  --spacing-os-touch: 44px;
 
   --font-os: "Mulish", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-os-logo: "Plus Jakarta Sans", "Mulish", ui-sans-serif, system-ui, sans-serif;
@@ -856,6 +865,17 @@ select:not(:disabled) {
   }
 }
 
+@keyframes detail-panel-left {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* Education catalog: the offering detail pane slides in from the right. */
 @keyframes detail-panel {
   from {
@@ -1292,7 +1312,9 @@ html.os-shell {
   --color-accent-foreground: var(--color-os-fg);
   --color-border: var(--color-os-container);
   --color-input: var(--color-os-container);
-  --color-ring: var(--color-os-accent);
+  --color-ring: var(--color-os-focus);
+  --color-destructive: var(--color-os-red);
+  --color-destructive-foreground: var(--color-os-bg);
   --color-primary: var(--color-os-fg);
   --color-primary-foreground: var(--color-os-bg);
   --color-text-secondary: var(--color-os-grey);
@@ -1530,12 +1552,17 @@ html.light,
 }
 html.light {
   --os-accent-ink: #2f5fb5;
+  --color-os-accent-ink: #2f5fb5;
+  --color-os-focus: #2f5fb5;
 }
 .os-shell,
 html.os-shell {
   --color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);
   --color-os-accent-hover: color-mix(in srgb, var(--mode-accent, #8fb6f2) 55%, white);
   --os-accent-ink: var(--mode-accent, #8fb6f2);
+  --color-os-accent-ink: var(--os-accent-ink);
+  --color-os-focus: var(--os-accent-ink);
+  --color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
 
   /* Kanban column headers: a tint of the stage hue, not the 0.8-alpha band,
      so five solid bands don't compete with the area accent. Read only through
@@ -1666,10 +1693,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   transform: scale(0.97);
 }
 
-/* The design's modal card and its header furniture. The `.os-modal-card` shape
-   (24px corners, container hairline, deep cast shadow) is what tells a dialog
-   apart from the page behind it; the type badge names which of epic / story /
-   task you opened, in that level's own colours. */
 .os-modal-card {
   border-radius: var(--radius-os-card);
   border: 1px solid var(--color-os-container);
@@ -2217,9 +2240,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 }
 .os-shell .dali-btn--primary {
   background: var(--color-os-accent);
-  /* The pale accent fill swallows an os-bg label, so it takes a near-black
-     warmed by the area's hue. */
-  color: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);
+  color: var(--color-os-on-accent);
 }
 .os-shell .dali-btn--primary:hover {
   background: var(--color-os-accent-hover);
@@ -2272,7 +2293,7 @@ html.os-shell > body::-webkit-scrollbar-track {
   border-color: var(--color-os-accent);
 }
 .os-shell input:checked ~ .dali-check-mark {
-  color: var(--color-os-bg);
+  color: var(--color-os-on-accent);
 }
 .os-shell input:checked + .dali-radio {
   border-color: var(--color-os-accent);
@@ -2286,7 +2307,7 @@ html.os-shell > body::-webkit-scrollbar-track {
 .os-shell input:focus-visible + .dali-check,
 .os-shell input:focus-visible + .dali-radio,
 .os-shell input:focus-visible + .dali-switch {
-  --tw-ring-color: var(--color-os-accent);
+  --tw-ring-color: var(--color-os-focus);
 }
 
 /* The design's secondary action (.edit-btn): a quiet outlined pill that fills
@@ -2344,16 +2365,13 @@ html.os-shell > body::-webkit-scrollbar-track {
   padding: 6px 16px;
   border-radius: 8px;
   background: var(--color-os-accent);
-  color: var(--color-os-bg);
+  color: var(--color-os-on-accent);
   font-size: 13px;
   font-weight: 600;
   transition: background-color 0.15s ease;
 }
 .os-btn-primary:hover {
   background: var(--color-os-accent-hover);
-}
-html.light .os-btn-primary {
-  color: color-mix(in srgb, var(--os-accent-ink) 70%, black);
 }
 
 /* Beside a section heading or inside a card, the full-size pill shouts. Same
@@ -2371,9 +2389,7 @@ html.light .os-btn-primary {
   /* The tint at half strength over white: a pale wash, not a solid plate.
      Hover steps toward the full tint. */
   background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 45%, white);
-  /* A deep shade of the mode's own hue: the pastel fill is light in both
-     modes, and the plain ink is a step short of readable on it. */
-  color: color-mix(in srgb, var(--mode-accent-ink, #0f6e7d) 70%, black);
+  color: var(--color-os-on-accent);
 }
 .os-btn-tint:hover {
   background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 65%, white);
@@ -2506,12 +2522,8 @@ html:root .bg-os-accent\/20 {
 html:root .bg-os-accent\/25 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 25%, transparent);
 }
-/* Accent-filled controls written as utilities (Add event, the composer's Save,
-   the mini-month's today pill): on light the accent is a pale wash, and the
-   page-background ink that read on the old deep accent disappears into it. The
-   label takes a deep shade of the mode ink instead — the .os-btn-tint recipe. */
-html.light:root .bg-os-accent.text-os-bg {
-  color: color-mix(in srgb, var(--os-accent-ink) 70%, black);
+html:root .bg-os-accent.text-os-bg {
+  color: var(--color-os-on-accent);
 }
 
 /* Page/section titles written as literal classes (the useOsChrome hook gates
@@ -2735,7 +2747,7 @@ html.dark .guest-page {
     font-size: 13px;
   }
   .os-input--lg:not(.os-input--bare) {
-    height: 2.75rem;
+    height: var(--spacing-os-touch);
     padding: 0 0.875rem;
     font-size: 16px;
   }
@@ -2889,5 +2901,16 @@ html.dark .guest-page {
   }
   .os-glass-well {
     background: var(--color-os-well);
+  }
+}
+
+@media (min-width: 48rem) {
+  :root[data-side-panel-open="md"] [data-panel-avoid] {
+    margin-right: var(--side-panel-w);
+  }
+}
+@media (min-width: 64rem) {
+  :root[data-side-panel-open="lg"] [data-panel-avoid] {
+    margin-right: var(--side-panel-w);
   }
 }

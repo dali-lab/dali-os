@@ -451,7 +451,9 @@ describe("partner application split", () => {
     vi.mocked(isCore).mockResolvedValue(true);
     vi.mocked(setApplicationFormBinding).mockResolvedValue({ ok: true } as never);
     await runSetPartnerApplicationScope("u1", { action: "set_form", formId: "f1" });
-    expect(setApplicationFormBinding).toHaveBeenCalledWith("f1", "u1");
+    expect(setApplicationFormBinding).toHaveBeenCalledWith("f1", "u1", { allowMove: false });
+    await runSetPartnerApplicationScope("u1", { action: "set_form", formId: "f1", allowMove: true });
+    expect(setApplicationFormBinding).toHaveBeenLastCalledWith("f1", "u1", { allowMove: true });
     await runSetPartnerApplicationScope("u1", { action: "clear_form" });
     expect(clearApplicationFormBinding).toHaveBeenCalled();
   });

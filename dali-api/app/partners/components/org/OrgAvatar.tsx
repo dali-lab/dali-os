@@ -1,12 +1,8 @@
-// Logo tile (or initials fallback) for a PartnerOrg — shared by the org 360
-// header and the directory list so a logo change renders identically
-// everywhere.
-
 import { orgInitials } from "../../lib/partner-directory";
 
 const SIZES = {
   sm: "w-8 h-8 rounded-lg text-[11px]",
-  lg: "w-16 h-16 rounded-2xl text-lg",
+  lg: "w-16 h-16 rounded-os-card text-lg",
 } as const;
 
 export function OrgAvatar({

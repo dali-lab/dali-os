@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
-vi.mock("~/admin/lib/eligibility.server", () => ({ addOrUpdateEligibility: vi.fn() }));
+vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn(),
@@ -14,7 +14,7 @@ import { mockedPrisma } from "~/test-utils/prisma";
 import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { removeProjectAssignments } from "../project-assignments.server";
-import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
+import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "../staffing-events.server";
 import { assignStaffing, setDomainEligibility, StaffingWriteError } from "../staffing-assign.server";
 
@@ -154,9 +154,9 @@ describe("setDomainEligibility", () => {
     db.domainEligibility.findFirst.mockResolvedValue(null);
   });
 
-  it("upserts through the shared writer so promotedBy is stamped, and reports created", async () => {
+  it("writes through the notifying writer so admins hear about a promotion, and reports created", async () => {
     const out = await setDomainEligibility(args);
-    expect(addOrUpdateEligibility).toHaveBeenCalledWith({ userId: "u1", domainId: "d1", level: "P3", actorId: "lead", cycleId: null, request: undefined });
+    expect(applyEligibilityWithNotify).toHaveBeenCalledWith({ userId: "u1", domainId: "d1", level: "P3", actorId: "lead", cycleId: null, request: undefined });
     expect(out).toEqual({ created: true, domainName: "Development" });
   });
 
@@ -210,7 +210,7 @@ describe("setDomainEligibility", () => {
   ])("404s on a missing %s without writing", async (_n, arrange) => {
     arrange();
     await expect(setDomainEligibility(args)).rejects.toMatchObject({ status: 404 });
-    expect(addOrUpdateEligibility).not.toHaveBeenCalled();
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
   });
 
   it("404s on a missing cycle", async () => {

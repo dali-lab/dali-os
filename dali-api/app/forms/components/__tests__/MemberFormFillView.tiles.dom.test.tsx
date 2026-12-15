@@ -84,12 +84,11 @@ describe("MemberFormFillView with a tile strip", () => {
   const seed = "cm_form_rsvp";
   const filled = stripPattern(seed).filter(Boolean).length;
 
-  it("opens with the form's full strip and the text wordmark in place of the D badge", () => {
+  it("opens with the form's full strip and the dali.os wordmark", () => {
     mount({ tileSeed: seed });
     expect(strip()?.dataset.phase).toBe("idle");
     expect(tileCount()).toBe(filled);
     expect(text()).toContain("dali.os");
-    expect(text()).not.toContain("DALI OS");
   });
 
   it("folds to one block and shows the confirmation once the response is saved", async () => {
@@ -98,7 +97,7 @@ describe("MemberFormFillView with a tile strip", () => {
     await submit();
     expect(strip()?.dataset.phase).toBe("settled");
     expect(tileCount()).toBe(1);
-    expect(text()).toContain("Thanks for submitting!");
+    expect(text()).toContain("Submitted");
     expect(text()).toContain('Your response to "Winter Demo Day RSVP" has been recorded.');
     expect(container.querySelector("form")).toBeNull();
   });
@@ -145,7 +144,7 @@ describe("MemberFormFillView done screen exit", () => {
     (window as { __DALI_DESKTOP?: unknown }).__DALI_DESKTOP = { version: "1.0.0" };
     mount({ tileSeed: "cm_form_rsvp", allowExit: true });
     await submit();
-    expect(text()).toContain("Thanks for submitting!");
+    expect(text()).toContain("Submitted");
     click("Done");
     expect(navigate).toHaveBeenCalledTimes(1);
   });
@@ -161,7 +160,7 @@ describe("MemberFormFillView done screen exit", () => {
   it("leaves the web done screen to the browser's own Back", async () => {
     mount({ tileSeed: "cm_form_rsvp", allowExit: true });
     await submit();
-    expect(text()).toContain("Thanks for submitting!");
+    expect(text()).toContain("Submitted");
     expect(buttons()).not.toContain("Done");
   });
 
@@ -184,11 +183,11 @@ describe("MemberFormFillView done screen exit", () => {
 });
 
 describe("MemberFormFillView without a tile strip", () => {
-  it("keeps the D badge and the plain Submitted screen", async () => {
+  it("shows the dali.os mark and the plain Submitted screen", async () => {
     respond(200, {});
     mount({ tileSeed: null });
     expect(strip()).toBeNull();
-    expect(text()).toContain("DALI OS");
+    expect(text()).toContain("dali.os");
     await submit();
     expect(text()).toContain("Submitted");
     expect(text()).toContain("has been recorded.");
@@ -233,7 +232,7 @@ describe("MemberFormFillView tile strip with animations running", () => {
     expect(strip()?.dataset.phase).toBe("settled");
     const fade = calls.find(isFormFade);
     expect(fade).toBeDefined();
-    const heading = [...container.querySelectorAll("h1")].find((h) => h.textContent === "Thanks for submitting!");
+    const heading = [...container.querySelectorAll("h1")].find((h) => h.textContent === "Submitted");
     expect(heading).toBeDefined();
     expect(fade!.el.contains(heading!)).toBe(false);
     expect(fade!.anim.cancel).toHaveBeenCalled();

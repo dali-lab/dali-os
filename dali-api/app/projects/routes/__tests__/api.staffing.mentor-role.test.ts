@@ -60,13 +60,33 @@ describe("GET", () => {
     expect((await get("projectId=p1")).status).toBe(400);
   });
 
-  it("returns cycle-wide overrides and an empty promote list without projectId", async () => {
+  it("returns cycle-wide overrides and, without projectId, the promote list across every project", async () => {
     prismaMock.staffingMentorRole.findMany.mockResolvedValue([
       { userId: "u-ada", isMentor: true },
       { userId: "u-grace", isMentor: false },
+      { userId: "u-alan", isMentor: true },
+    ]);
+    const a = (userId: string, projectId: string, level: string, firstName: string) => ({
+      userId,
+      projectId,
+      level,
+      user: { firstName, lastName: "X" },
+    });
+    prismaMock.staffingAssignment.findMany.mockResolvedValue([
+      a("u-ada", "p1", "P1", "Ada"),
+      a("u-ada", "p1", "P2", "Ada"),
+      a("u-grace", "p1", "P1", "Grace"),
+      a("u-alan", "p2", "P2", "Alan"),
+      a("u-alan", "p3", "P3", "Alan"),
     ]);
     const json = await (await get("cycleId=c1")).json();
-    expect(json).toEqual({ overrides: { "u-ada": true, "u-grace": false }, nonP3Mentors: [] });
+    expect(json).toEqual({
+      overrides: { "u-ada": true, "u-grace": false, "u-alan": true },
+      nonP3Mentors: [
+        { userId: "u-ada", firstName: "Ada", lastName: "X", projectId: "p1" },
+        { userId: "u-alan", firstName: "Alan", lastName: "X", projectId: "p2" },
+      ],
+    });
   });
 
   it("lists override mentors on this project who are not P3 there, ignoring other projects, non-mentors and P3s", async () => {
@@ -89,7 +109,7 @@ describe("GET", () => {
       a("u-grace", "p1", "P1", "Grace", "Hopper"),
     ]);
     const json = await (await get("cycleId=c1&projectId=p1")).json();
-    expect(json.nonP3Mentors).toEqual([{ userId: "u-ada", firstName: "Ada", lastName: "Lovelace" }]);
+    expect(json.nonP3Mentors).toEqual([{ userId: "u-ada", firstName: "Ada", lastName: "Lovelace", projectId: "p1" }]);
     expect(prismaMock.staffingAssignment.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { staffingCycleId: "c1", status: { not: "Declined" } } }),
     );

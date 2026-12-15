@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher } from "react-router";
 import { Plus, X } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
@@ -61,15 +61,34 @@ export function ChallengeLine({
   /** The cycle is in Draft, so challenges can still be added or removed. */
   editable: boolean;
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: string; needsMove?: boolean }>();
   const dialog = useDialog();
   const busy = fetcher.state !== "idle";
   const [picking, setPicking] = useState(false);
   const small = buttonClasses("secondary", "sm");
-  const add = (formId?: string) => {
+  const tried = useRef<string | null>(null);
+  const add = (formId?: string, allowMove?: boolean) => {
     setPicking(false);
-    fetcher.submit({ intent: "create-challenge-form", domainId, ...(formId && { formId }) }, { method: "post", preventScrollReset: true });
+    tried.current = formId ?? null;
+    fetcher.submit(
+      { intent: "create-challenge-form", domainId, ...(formId && { formId }), ...(allowMove && { allowMove: "1" }) },
+      { method: "post", preventScrollReset: true },
+    );
   };
+  const refused = fetcher.state === "idle" ? fetcher.data : undefined;
+  useEffect(() => {
+    const triedId = tried.current;
+    if (!refused?.needsMove || !triedId) return;
+    void dialog
+      .confirm({
+        title: "Move this form here?",
+        description: refused.error ?? "",
+        confirmLabel: "Move it here",
+        tone: "destructive",
+      })
+      .then((ok) => ok && add(triedId, true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused]);
 
   async function removeForm(cdfId: string, label: string) {
     const ok = await dialog.confirm({
@@ -122,8 +141,13 @@ export function ChallengeLine({
       }
       editor={
         editable &&
-        picking && (
-          <ChallengeFormPicker pickable={challenge.pickable} onAdd={add} onCancel={() => setPicking(false)} />
+        (picking || (refused?.error && !refused.needsMove)) && (
+          <>
+            {picking && (
+              <ChallengeFormPicker pickable={challenge.pickable} onAdd={(id) => add(id)} onCancel={() => setPicking(false)} />
+            )}
+            {refused?.error && !refused.needsMove && <p className="text-sm text-destructive">{refused.error}</p>}
+          </>
         )
       }
     />

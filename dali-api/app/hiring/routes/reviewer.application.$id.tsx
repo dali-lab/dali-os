@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
@@ -253,8 +254,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const userName = presenceUser?.name ?? fallbackName
 
+  const referenceLabels = await applicationReferenceLabels(application)
+
   return {
     application,
+    referenceLabels,
     reviewer,
     existingReview: review,
     educationEngagement,
@@ -499,6 +503,7 @@ export default function ReviewerApplicationReview() {
           <ApplicationViewer
             application={application}
             questionLabels={questionLabels}
+            referenceLabels={referenceLabels}
             initialAnnotations={annotations}
             onAnnotationsChange={setAnnotations}
           />

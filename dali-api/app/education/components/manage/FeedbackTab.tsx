@@ -1,10 +1,13 @@
-import { Form, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { InfoTip, Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { Select } from "~/components/ui/floating";
 import { formatDateTime } from "~/lib/display";
-import { ManageSection, WELL_ROW_CLASS } from "./manage-ui";
+import { AnswerValue } from "~/forms/components/AnswerValue";
+import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
+import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
+import type { ResponsesSummary } from "~/forms/lib/version-summary";
+import { ManageSection } from "./manage-ui";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 
@@ -22,33 +25,31 @@ const FEEDBACK_SLOTS = [
 ] as const;
 
 export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
-  const { exitFeedback, feedbackBindings, feedbackSessionId, offering, publishedForms, sessionFeedback, isCore: core } = data;
+  const { exitFeedback, feedbackBindings, feedbackSessionId, offering, bindableForms, sessionFeedback, isCore: core } = data;
   const [, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   return (
         <div className="flex flex-col gap-5">
           <ManageSection title="Feedback forms">
-            <div className="flex flex-col gap-2">
-              {FEEDBACK_SLOTS.map(({ slot, label, tip }) => (
-                <Form key={slot} method="post" className={cn(WELL_ROW_CLASS, "os-form flex-wrap")}>
-                  <input type="hidden" name="intent" value="set-form-binding" />
-                  <input type="hidden" name="slot" value={slot} />
-                  <span className="inline-flex w-44 items-center gap-1.5 text-sm font-semibold text-foreground">
-                    {label}
-                    <InfoTip content={tip} />
-                  </span>
-                  <Select
-                    name="formId"
-                    defaultValue={feedbackBindings.find((b) => b.slot === slot)?.formId ?? ""}
-                    placeholder="None"
-                    options={[{ value: "", label: "None" }, ...publishedForms.map((f) => ({ value: f.id, label: f.name }))]}
-                    buttonClassName="flex-1"
+            <div className="flex flex-col gap-4">
+              {FEEDBACK_SLOTS.map(({ slot, label, tip }) => {
+                const formId = feedbackBindings.find((b) => b.slot === slot)?.formId;
+                const bound = bindableForms.find((f) => f.id === formId);
+                return (
+                  <FormBindingRow
+                    key={slot}
+                    title={label}
+                    description={tip}
+                    binding={formId ? { formId, published: bound?.published ?? false, hasVersion: true } : null}
+                    forms={bindableForms}
+                    bindIntent="set-form-binding"
+                    clearIntent="set-form-binding"
+                    fields={{ slot }}
+                    removeDescription="Students and instructors won't get this form until another is chosen. Submitted responses are kept."
+                    unpublishedNote={bound && !bound.published ? "Publish the form so people can fill it." : undefined}
                   />
-                  <Button type="submit" variant="secondary">
-                    Save
-                  </Button>
-                </Form>
-              ))}
+                );
+              })}
             </div>
           </ManageSection>
 
@@ -93,6 +94,32 @@ export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
   );
 }
 
+type FeedbackSummaryQuestion = {
+  key: string;
+  label: string;
+  tally: string | null;
+  average: number | null;
+};
+
+export function feedbackQuestionLines(summary: ResponsesSummary): FeedbackSummaryQuestion[] {
+  return summary.questions.map((q) => {
+    const bars = q.kind === "choice" || q.kind === "scale" ? q.bars.filter((b) => b.count > 0) : [];
+    const average = q.kind === "scale" || q.kind === "number" ? q.average : null;
+    return {
+      key: q.key,
+      label: q.label,
+      average,
+      tally:
+        bars.length > 0 && bars.length <= 8
+          ? [...bars]
+              .sort((a, b) => b.count - a.count)
+              .map((b) => `${b.label} (${b.count})`)
+              .join(", ")
+          : null,
+    };
+  });
+}
+
 export function FeedbackResults({
   title,
   anonymizedNote,
@@ -103,15 +130,15 @@ export function FeedbackResults({
   results: {
     responded: number;
     eligible: number;
-    questions: { key: string; type: string; data: { label: string } }[];
+    summary: ResponsesSummary;
     submissions: {
       id: string;
-      answers: Record<string, unknown>;
+      rows: FormAnswerRow[];
       submitterName: string | null;
     }[];
   };
 }) {
-  const visibleQuestions = results.questions.filter((q) => q.type !== "info");
+  const questions = feedbackQuestionLines(results.summary);
   const rate =
     results.eligible > 0
       ? Math.round((results.responded / results.eligible) * 100)
@@ -135,67 +162,35 @@ export function FeedbackResults({
       </div>
       <div className="flex flex-col gap-5 rounded-os-card bg-os-card p-5">
       {results.submissions.length === 0 ? (
-        <p className="text-sm italic text-os-grey">No responses yet.</p>
+        <ResponsesEmptyState>Feedback shows up here as people submit the form.</ResponsesEmptyState>
       ) : anonymizedNote && results.responded < 3 ? (
         <p className="text-sm italic text-os-grey">
           Only {results.responded} response{results.responded === 1 ? "" : "s"} so far.
           Individual responses stay hidden until at least 3, to keep them anonymous.
         </p>
       ) : (
-        visibleQuestions.map((q) => {
-          // Aggregate answers: a tally for enumerable (choice/rating) questions
-          // and an average when every answer is numeric. Skipped for free text
-          // (too many distinct values).
-          const values = results.submissions
-            .map((s) => {
-              const raw = s.answers[q.key];
-              return raw == null || raw === ""
-                ? null
-                : Array.isArray(raw)
-                  ? raw.join(", ")
-                  : String(raw);
-            })
-            .filter((v): v is string => v !== null);
-          const tally = new Map<string, number>();
-          for (const v of values) tally.set(v, (tally.get(v) ?? 0) + 1);
-          const nums = values.map(Number).filter((n) => Number.isFinite(n));
-          const avg =
-            values.length > 0 && nums.length === values.length
-              ? nums.reduce((a, b) => a + b, 0) / nums.length
-              : null;
-          const showTally = tally.size > 0 && tally.size <= 8;
-          return (
+        questions.map((q) => (
           <div key={q.key}>
-            <h3 className="text-sm font-semibold text-foreground">{q.data.label}</h3>
-            {(avg !== null || showTally) && (
+            <h3 className="text-sm font-semibold text-foreground">{q.label}</h3>
+            {(q.average !== null || q.tally) && (
               <p className="mt-1 text-sm text-os-grey">
-                {avg !== null && (
-                  <span className="font-semibold text-foreground">avg {avg.toFixed(1)}</span>
+                {q.average !== null && (
+                  <span className="font-semibold text-foreground">avg {q.average.toFixed(1)}</span>
                 )}
-                {avg !== null && showTally && " · "}
-                {showTally &&
-                  [...tally.entries()]
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([v, n]) => `${v} (${n})`)
-                    .join(", ")}
+                {q.average !== null && q.tally && " · "}
+                {q.tally}
               </p>
             )}
             <ul className="mt-2 flex flex-col gap-1.5">
               {results.submissions.map((s) => {
-                const raw = s.answers[q.key];
-                const value =
-                  raw == null || raw === ""
-                    ? null
-                    : Array.isArray(raw)
-                      ? raw.join(", ")
-                      : String(raw);
-                if (value === null) return null;
+                const row = s.rows.find((r) => r.key === q.key);
+                if (!row || (!row.value && !row.files?.length)) return null;
                 return (
                   <li
                     key={s.id}
                     className="whitespace-pre-wrap rounded-os-item bg-os-well px-3.5 py-2.5 text-sm text-foreground"
                   >
-                    {value}
+                    <AnswerValue value={row.value} files={row.files} kind={row.kind} />
                     {s.submitterName && (
                       <span className="text-os-grey"> · {s.submitterName}</span>
                     )}
@@ -204,8 +199,7 @@ export function FeedbackResults({
               })}
             </ul>
           </div>
-          );
-        })
+        ))
       )}
       </div>
     </section>

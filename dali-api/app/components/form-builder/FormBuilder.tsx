@@ -1397,7 +1397,7 @@ export function FormBuilderTab({
                     : 'border-os-container text-os-grey'
                 }`}
               >
-                Drag a component here, or click one to add it
+                Drag a question here, or click one to add it
               </div>
             )}
             <AddComponentMenu allowCheckbox={allowCheckbox} onAdd={addComponent} />
@@ -1516,8 +1516,8 @@ function ComponentLibrary({
       <SearchInput
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search components"
-        aria-label="Search components"
+        placeholder="Search questions"
+        aria-label="Search questions"
         size="sm"
       />
       {groups.map((g) => (
@@ -1531,7 +1531,7 @@ function ComponentLibrary({
         </div>
       ))}
       {groups.length === 0 && (
-        <p className="text-sm text-os-grey text-center py-4">No matching components.</p>
+        <p className="text-sm text-os-grey text-center py-4">No matching questions.</p>
       )}
     </aside>
   )

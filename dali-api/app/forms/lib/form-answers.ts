@@ -10,6 +10,15 @@ export function isLayoutOnly(type: Question["type"]): boolean {
   return type === "info" || type === "pageBreak";
 }
 
+export const BLANK_ANSWER = "—";
+
+export function answerText(raw: unknown): string {
+  if (raw == null || raw === "") return "";
+  if (Array.isArray(raw)) return raw.map(String).join(", ");
+  if (typeof raw === "object") return JSON.stringify(raw);
+  return String(raw);
+}
+
 // Single source of truth for "is this question answered?". Preserves the
 // skills-rating-aware behavior from portal.apply.tsx's external-applicant flow:
 // a skills_rating answer counts as answered only when every skill is rated.

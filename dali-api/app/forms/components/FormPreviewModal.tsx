@@ -37,7 +37,7 @@ export function FormPreviewModal({
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 bg-os-accent text-os-bg px-5 py-3 rounded-t-2xl">
         <div id={headingId} className="flex items-center gap-2 text-sm font-medium">
           <Eye className="w-4 h-4 flex-shrink-0" />
-          Preview — this is what respondents will see once published
+          Preview of what respondents will see once published
         </div>
         <button
           type="button"

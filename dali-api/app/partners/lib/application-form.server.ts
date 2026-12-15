@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import type { Question } from "~/types";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm, type PublicForm } from "~/forms/lib/public-form";
 
 // The lab-configurable application form for /partner/apply. Core binds one
@@ -40,25 +41,27 @@ export async function getApplicationFormBinding(): Promise<ApplicationFormBindin
   };
 }
 
-// Replace-the-singleton. `formId` is validated against an existing form so a
-// stale/forged id can't create a dangling binding (same defence as
-// setSlotBinding).
 export async function setApplicationFormBinding(
   formId: string,
   userId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const form = await prisma.form.findUnique({
-    where: { id: formId },
-    select: { id: true },
+  opts?: { allowMove?: boolean },
+): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
+  return withFormLock(formId, async () => {
+    const claimed = await claimForm({
+      formId,
+      selfKey: "partner-application",
+      allowMove: opts?.allowMove,
+      actorId: userId,
+    });
+    if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
+    await prisma.$transaction([
+      prisma.partnerApplicationFormBinding.deleteMany({}),
+      prisma.partnerApplicationFormBinding.create({
+        data: { formId, updatedById: userId },
+      }),
+    ]);
+    return { ok: true } as const;
   });
-  if (!form) return { ok: false, error: "That form no longer exists." };
-  await prisma.$transaction([
-    prisma.partnerApplicationFormBinding.deleteMany({}),
-    prisma.partnerApplicationFormBinding.create({
-      data: { formId, updatedById: userId },
-    }),
-  ]);
-  return { ok: true };
 }
 
 export async function clearApplicationFormBinding(): Promise<void> {

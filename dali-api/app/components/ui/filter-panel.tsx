@@ -33,7 +33,7 @@ export function filterPanelClass() {
 export function FilterCountBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span className="rounded-[6px] bg-os-accent px-1.5 py-0.5 text-[10px] font-semibold leading-none text-os-bg">
+    <span className="rounded-[6px] bg-os-accent px-1.5 py-0.5 text-[10px] font-semibold leading-none text-os-on-accent">
       {count}
     </span>
   );
@@ -177,7 +177,7 @@ export function filterPillStateClass(
     // The shell's accent is a pale pastel of the area tint in both themes, so
     // the label is always dark ink, never the theme background.
     return selected
-      ? "border-os-accent bg-os-accent font-medium text-navy-deep"
+      ? "border-os-accent bg-os-accent font-medium text-os-on-accent"
       : cn(
           "border-border text-muted-foreground hover:bg-muted/40 hover:text-foreground",
           size === "md" && "bg-card",

@@ -1,5 +1,7 @@
 import { DocEditor } from "~/components/doc";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { IconButton } from "~/components/ui/IconButton";
+import { X } from "lucide-react";
 import { Radio } from "~/components/ui/Radio";
 import type { UrlCheckState } from "~/components/form-builder/QuestionField";
 import { FormField } from "~/forms/components/FormField";
@@ -72,14 +74,15 @@ export function DomainQuestionsCard({
           <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
             {domain.name} Questions
           </h3>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
             onClick={() => stopReusing(domainId, domain.name)}
             disabled={reusing}
-            className={buttonClasses("secondary", "sm")}
           >
             Start a new application
-          </button>
+          </Button>
         </div>
         <p className="text-xs text-muted-foreground">
           Your waitlisted application from {waitlistedCycle}. These answers can't be edited.
@@ -163,15 +166,12 @@ export function DomainQuestionsCard({
         <h3 className={`font-heading text-sm font-bold uppercase tracking-wider ${color.text}`}>
           {domain.name} Questions
         </h3>
-        <button
+        <IconButton
+          label={`Remove ${domain.name}`}
+          icon={X}
+          tone="destructive"
           onClick={() => toggleDomain(domainId)}
-          aria-label={`Remove ${domain.name}`}
-          className="w-6 h-6 touch:w-[40px] touch:h-[40px] touch:-m-2 rounded-full flex items-center justify-center text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition"
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+        />
       </div>
 
       {showPicker && (

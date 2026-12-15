@@ -34,7 +34,7 @@ export function ColorField({
         <button
           type="button"
           aria-label={label}
-          className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md border border-os-container p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent", className)}
+          className={cn("inline-flex h-7 w-7 items-center justify-center rounded-md border border-os-container p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus", className)}
         >
           {icon ?? (
             <span className="h-full w-full rounded-[3px] border border-os-container" style={{ backgroundColor: value }} />

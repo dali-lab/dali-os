@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/domain-lead.application.$id";
 import { prisma } from "~/lib/db.server";
@@ -315,7 +316,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   });
   const emailEngagement = await getApplicantEmailEngagement(applicantUserId, { blinded });
 
+  const continuedInterest = await loadContinuedInterestView(da);
+  const referenceLabels = await applicationReferenceLabels({
+    answers: presignedGeneralAnswers,
+    generalChallengeVersion: da.application.applicationFormVersion,
+    domainApplications: [
+      { answers: presignedChallengeAnswers, challengeVersion: da.challengeFormVersion, continuedInterest },
+    ],
+  });
+
   return {
+      referenceLabels,
       domainApplication: {
         ...da,
         // Per-domain challenge: synthesize from the bound Drive Form.
@@ -328,7 +339,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             }
           : null,
         answers: presignedChallengeAnswers,
-        continuedInterest: await loadContinuedInterestView(da),
+        continuedInterest,
         interviews: interviewsWithNotes,
         reviews: reviewsWithPhotos,
       },
@@ -363,6 +374,7 @@ export default function DomainLeadApplicationView() {
   const {
     domainApplication: da,
     application,
+    referenceLabels,
     inferredStatus,
     criteriaByKey,
     timeline,
@@ -432,6 +444,7 @@ export default function DomainLeadApplicationView() {
           <ApplicationViewer
             application={viewerApplication}
             questionLabels={questionLabels}
+            referenceLabels={referenceLabels}
             readOnly
           />
           <PriorApplicationsPanel

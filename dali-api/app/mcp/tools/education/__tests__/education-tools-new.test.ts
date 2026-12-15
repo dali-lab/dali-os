@@ -1022,10 +1022,24 @@ describe("manage_education_offering / new actions", () => {
       offeringId: "o1",
       slot: "session-feedback",
       formId: "form1",
+      allowMove: false,
       actorId: "u1",
       request: expect.any(Request),
     });
     expect(result.ok).toBe(true);
+  });
+
+  it("passes the move acknowledgement through", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(setFormBinding).mockResolvedValue({ ok: true });
+    await runManageEducationOffering(ctx(), {
+      action: "set_form_binding",
+      offeringId: "o1",
+      slot: "session-feedback",
+      formId: "form1",
+      allowMove: true,
+    });
+    expect(setFormBinding).toHaveBeenCalledWith(expect.objectContaining({ allowMove: true }));
   });
 
   it("unbinds a feedback form when formId omitted", async () => {

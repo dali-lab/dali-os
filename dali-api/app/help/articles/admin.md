@@ -23,7 +23,7 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 Failing, partial failures and overdue jobs are listed first and show up on the Admin overview.
 
-- Select a job to open its details: the full error, its settings and its recent runs. Runs that found nothing to do are not kept.
+- Select a job to open its details in the side panel: the full error, its settings and its recent runs. Use the arrows in the panel header, or **J** and **K**, to move between jobs. Runs that found nothing to do are not kept.
 - Change the minutes between runs and any job settings in the details, then select **Save**.
 - Use the switch at the end of the row to pause or resume one job.
 - Select **Run now** (the play button) to run it immediately. Confirm first, because some jobs email or Slack members right away. A job with problems shows **Retry now**. A message tells you how the run went.

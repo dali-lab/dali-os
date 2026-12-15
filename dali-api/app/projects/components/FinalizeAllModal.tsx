@@ -7,6 +7,7 @@ import { cn } from "~/lib/cn";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
+import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
 
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
@@ -66,6 +67,7 @@ export function FinalizeAllModal({
 }) {
   const revalidator = useRevalidator();
   const [selected, setSelected] = useState<Set<Automation>>(() => new Set<Automation>(["assignments"]));
+  const nonP3Mentors = useNonP3Mentors(open, cycleId);
   const [promoteMentors, setPromoteMentors] = useState(true);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +115,7 @@ export function FinalizeAllModal({
           cycleId,
           projectIds: projects.map((p) => p.id),
           automations: [...selected],
-          promoteMentors,
+          promoteMentors: promoteMentors && nonP3Mentors.length > 0,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -158,16 +160,13 @@ export function FinalizeAllModal({
         </div>
       )}
 
-      <div className="mb-3 rounded-md border border-border bg-os-well px-3 py-2.5">
-        <Checkbox
-          checked={promoteMentors}
-          disabled={running}
-          onChange={(e) => setPromoteMentors(e.target.checked)}
-          label="Promote staged mentors to P3"
-          description="Where a project has a member flagged to mentor who isn't P3 yet, promote them (assignment + eligibility) so the pairing is valid. Uncheck to pair without promoting."
-          className="text-sm"
-        />
-      </div>
+      <PromoteMentorsNotice
+        mentors={nonP3Mentors}
+        projectNames={Object.fromEntries(projects.map((p) => [p.id, p.name]))}
+        checked={promoteMentors}
+        disabled={running}
+        onChange={setPromoteMentors}
+      />
 
       <ul className="flex flex-col gap-2">
         {AUTOMATIONS.map((a) => (

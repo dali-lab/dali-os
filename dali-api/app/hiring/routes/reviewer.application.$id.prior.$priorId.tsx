@@ -1,4 +1,5 @@
 import { Link, useLoaderData } from "react-router";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { ArrowLeft } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { prisma } from "~/lib/db.server";
@@ -150,9 +151,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     .filter((u) => u.newStatus === "Submitted")
     .sort((x, y) => x.createdAt.getTime() - y.createdAt.getTime())[0];
 
+  const referenceLabels = await applicationReferenceLabels(application);
+
   return {
     application,
     questionLabels,
+    referenceLabels,
     currentApplicationId: current.id,
     priorCycleName: prior.applicationCycle.name,
     submittedAt: submitted?.createdAt ?? null,
@@ -162,7 +166,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 }
 
 export default function ReviewerPriorApplicationView() {
-  const { application, questionLabels, currentApplicationId, priorCycleName, submittedAt, applicationType } =
+  const { application, questionLabels, referenceLabels, currentApplicationId, priorCycleName, submittedAt, applicationType } =
     useLoaderData<typeof loader>();
   const { pageTitle, bodyText, heading } = useOsChrome();
   const tz = useUserTimeZone();
@@ -194,7 +198,7 @@ export default function ReviewerPriorApplicationView() {
         that cycle aren&apos;t shown.
       </div>
 
-      <ApplicationViewer application={application} questionLabels={questionLabels} readOnly />
+      <ApplicationViewer application={application} questionLabels={questionLabels} referenceLabels={referenceLabels} readOnly />
     </div>
   );
 }

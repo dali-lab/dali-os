@@ -37,7 +37,7 @@ import { BoardSettings } from "../BoardSettings";
 const BINDING = { formId: "f1", formName: "Bids form", published: true, gateAudience: null };
 const FORMS = [
   { id: "f1", name: "Bids form", published: true },
-  { id: "f2", name: "Old bids", published: false, boundToCycleName: "26S Staffing" },
+  { id: "f2", name: "Old bids", published: false },
 ];
 
 let container: HTMLDivElement;
@@ -94,14 +94,19 @@ describe("BoardSettings", () => {
     expect(submit).toHaveBeenCalledWith({ intent: "set-slot-form", formId: "f3" }, { method: "post" });
   });
 
-  it("asks before moving a form off another term, and doesn't when declined", async () => {
+  it("labels unpublished forms one way", async () => {
+    await render();
+    expect(item("Old bids").textContent).toBe("Old bids (unpublished)");
+  });
+
+  it("removes the form after confirming", async () => {
     await render();
     confirm.mockResolvedValueOnce(false);
-    await click(item("Old bids"));
+    await click(item("Remove form"));
     expect(submit).not.toHaveBeenCalled();
     confirm.mockResolvedValueOnce(true);
-    await click(item("Old bids"));
-    expect(submit).toHaveBeenCalledWith({ intent: "set-slot-form", formId: "f2", allowMove: "1" }, { method: "post" });
+    await click(item("Remove form"));
+    expect(submit).toHaveBeenCalledWith({ intent: "set-slot-form", formId: "" }, { method: "post" });
   });
 
   it("offers Send to members only while open", async () => {
@@ -115,10 +120,10 @@ describe("BoardSettings", () => {
     expect(container.textContent).not.toContain("Send to members");
   });
 
-  it("with no form, offers only Connect a form", async () => {
+  it("with no form, offers only Choose a form", async () => {
     await render({ binding: null });
     expect(container.textContent).toContain("No Project Bids form is connected for this term.");
-    expect(container.querySelector("[data-sub='Connect a form']")).not.toBeNull();
+    expect(container.querySelector("[data-sub='Choose a form']")).not.toBeNull();
     expect(container.textContent).not.toContain("Open for submissions");
   });
 

@@ -361,13 +361,13 @@
 
   .pagebar-demo { border: 1px solid var(--container); border-radius: 12px; overflow: hidden; }
   .pagebar { display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--container); }
-  .pagebar .icon-btn { width: 30px; height: 30px; }
+  .pagebar .icon-btn { width: 32px; height: 32px; }
   .pagebar .nav-b { display: inline-flex; gap: 2px; color: var(--grey); }
   .pagebar .area-tile { width: 22px; height: 22px; border-radius: 6px; background: var(--accent-tint); color: var(--on-accent); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex: none; }
   .pagebar .crumb { font-size: 13px; color: var(--grey); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pagebar .crumb b { color: var(--fg); font-weight: 600; }
   .pagebar .sp { flex: 1; }
-  .pagebar-body { background: var(--bg); height: 41px; }
+  .pagebar-body { background: var(--bg); height: 44px; }
   .board-heads { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 10px; }
   .board-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 13px; font-weight: 600; color: var(--fg); }
   .board-head i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
@@ -424,7 +424,7 @@
       <h2>Typography <small>Mulish, Plus Jakarta Sans</small></h2>
       <div class="spec">
         <div class="row"><div class="sample t-page">Page title</div><div class="meta">22.5px, bold, Mulish (<code>font-os</code>). Sits directly on the page ground. A bare heading takes the heading face, so name <code>font-os</code>.</div></div>
-        <div class="row"><div class="sample t-modal">Dialog title</div><div class="meta">18.75px, Plus Jakarta Sans. <code>font-medium</code> renders semibold because only 600 and 700 load.</div></div>
+        <div class="row"><div class="sample t-modal">Dialog title</div><div class="meta">18.75px, Plus Jakarta Sans. <code>font-semibold</code>.</div></div>
         <div class="row"><div class="sample t-section">Section title</div><div class="meta">15px, semibold, Plus Jakarta Sans. A content page titles its sections this way.</div></div>
         <div class="row"><div class="sample t-tab">Tab label</div><div class="meta">13px, medium (the island). Icon 15px, tab 30px tall.</div></div>
         <div class="row"><div class="sample t-body">Body text. Short and plain, 13px, in the secondary grey. Controls, buttons and menus also set at 13px (12px for small).</div><div class="meta">13px, regular, grey</div></div>
@@ -451,7 +451,7 @@
       <p class="note">The accent comes from the page's section. Shown here is the default, Projects blue (tint #8fb6f2, ink #2f5fb5), which modeless pages use. The fill is the tint at 70% over white and hover is 55%. A primary label is the area ink mixed 55% with black, in both modes. Outside the shell (auth, partner portal) os-accent is the older solid #0f6e7d in light and #a8d3de in dark.</p>
       <div class="eyebrow">Washes and overlays</div>
       <div class="swatches" id="sw-wash"></div>
-      <p class="note">All colors are tokens. Never hardcode a hex in a component. Hover washes flip with the mode, so a white-alpha hover vanishes in light mode. A patch at the end of app.css points text-os-accent, border-os-accent and the bg-os-accent/5 to /25 washes at the ink; everything else on os-accent (including focus rings) is the pastel fill. For the ink, write text-[var(--os-accent-ink)]. The shadcn text-destructive is a different red from os-red; prefer os-red.</p>
+      <p class="note">All colors are tokens. Never hardcode a hex in a component. Hover washes flip with the mode, so a white-alpha hover vanishes in light mode. A patch at the end of app.css still points the older text-os-accent, border-os-accent and the bg-os-accent/5 to /25 washes at the ink until their call sites move. New code writes the ink as text-os-accent-ink, border-os-accent-ink/40 and so on; every label on an accent fill is text-os-on-accent; focus rings are ring-os-focus (the ink). Inside the shell text-destructive is remapped to os-red, so there is one red.</p>
     </section>
 
     <section class="c6 l4">
@@ -516,7 +516,7 @@
         <div class="shape"><div class="box" style="border-radius:8px"></div><div class="lbl">8px<small>Buttons, fields, item rows, filter pills, rail rows, icon buttons</small></div></div>
         <div class="shape"><div class="box" style="border-radius:10px"></div><div class="lbl">10px<small>The island's track</small></div></div>
         <div class="shape"><div class="box" style="border-radius:6px"></div><div class="lbl">6px<small>Type badges, label chips</small></div></div>
-        <div class="shape"><div class="box" style="border-radius:100px;height:44px;margin-top:14px"></div><div class="lbl">Pill<small>Status pills, avatars, toggles, count badges</small></div></div>
+        <div class="shape"><div class="box" style="border-radius:100px;height:44px;margin-top:14px"></div><div class="lbl">Pill<small>Status pills, avatars, toggles, count badges; organizations are rounded squares</small></div></div>
       </div>
       <div class="eyebrow">Elevation</div>
       <div class="elev-wrap">
@@ -598,7 +598,7 @@
         <button class="icon-btn" type="button" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
         <span class="tip">Edit</span>
       </div>
-      <p class="note">An icon-only control needs a label. The label becomes the tooltip and the accessible name. Secondary actions on cards sit top right as icon buttons. Page bar buttons are 30px squares; the labelled ones (Help, Ask) are 30px with a 13px grey label.</p>
+      <p class="note">An icon-only control needs a label. The label becomes the tooltip and the accessible name. Secondary actions on cards sit top right as icon buttons. Page bar buttons are 32px squares; the labelled ones (Help, Ask) are 32px with a 13px grey label.</p>
       <p class="note">On touch screens buttons are 40px targets: <code>IconButton</code>, <code>Button</code> <code>sm</code> and <code>xs</code>, page bar buttons and <code>.os-icon-btn</code> already grow. Add <code>touch:min-h-[40px] touch:min-w-[40px]</code> to a dense control of your own, or <code>TOUCH_HIT_AREA</code> where a glyph can't grow. Tooltips open from a mouse or focus, never a tap.</p>
     </section>
 
@@ -655,7 +655,7 @@
       <p class="note">A row of per-column filters (Filter button with count badge, pills, Clear all, result count) is <code>FilterBar</code> in <code>app/components/FilterBar.tsx</code>. Pass it columns with a <code>renderPicker</code>; <code>ColumnFilters</code> (value lists over rows) and the form results bar (<code>ResultsFilterBar</code>) are built on it.</p>
       <p class="note">Text entry is one family in <code>ui/</code>: <code>FormField</code> (captioned field), <code>TextInput</code> and <code>TextArea</code> (bare control; <code>variant</code> <code>field</code>, <code>quiet</code> or <code>bare</code>; <code>tone</code> <code>os</code>, <code>guest</code> or <code>auth</code>; the look is <code>.os-input</code> classes in the components layer, so caller classes override it: prefer a variant or tone over an override; <code>autosize</code> and <code>maxRows</code> on the textarea), <code>InlineEdit</code> (saves on Enter or blur, Escape restores), <code>Composer</code> (Enter sends, Shift+Enter adds a line), <code>NumberField</code>, <code>SearchInput</code> (<code>bare</code> variant, <code>lg</code> size) and <code>CodeInput</code> (<code>auth</code> or <code>guest</code> tone). Choice groups that post with a plain form: <code>Segmented</code> with <code>name</code>, <code>ToggleChipGroup</code> with <code>name</code>, and <code>Radio</code> with children for a whole-row option.</p>
       <p class="note">Fields wear the well fill, a container hairline and an 8px corner, 13px type, 8px 12px padding. Captions sit 8px above, fields 20px apart. Native selects and browser confirms are not used.</p>
-      <p class="note">Text inputs have a quiet variant for inline editors and a lg size that is 41px tall. <code>InlineEdit</code> also takes <code>allowEmpty</code>; <code>Composer</code> takes <code>submitKey="mod-enter"</code>. A single "Filters" button that opens a panel is <code>FiltersPopover</code> (<code>ui/filter-panel</code>) with <code>FilterField</code>, <code>FilterGroup</code> and <code>FilterPill</code>.</p>
+      <p class="note">Text inputs have a quiet variant for inline editors and a lg size that is 44px tall. <code>InlineEdit</code> also takes <code>allowEmpty</code>; <code>Composer</code> takes <code>submitKey="mod-enter"</code>. A single "Filters" button that opens a panel is <code>FiltersPopover</code> (<code>ui/filter-panel</code>) with <code>FilterField</code>, <code>FilterGroup</code> and <code>FilterPill</code>.</p>
       <p class="note">On touch screens every text field is at least 16px, so iOS doesn't zoom on focus. One rule at the end of <code>app.css</code> does it; never add <code>maximum-scale</code> to the viewport meta.</p>
     </section>
 
@@ -731,9 +731,9 @@
         </div>
         <div class="pagebar-body"></div>
       </div>
-      <p class="note">A 54px row on the page ground with a hairline below (41px under the tab strip, which exists only in the desktop app). Left: back and forward (desktop widths), the section's 22px area tile, the breadcrumb ending in the page title, then the status slot. Right, in order: the recording pill, the page's actions, presence, the route's header action, Help (only when a help article matches), Ask (behind a flag), the favorite star and the overflow menu. Icon buttons are 30px with an 18px icon. The overflow menu holds the page's own items, the favorite (mobile only), Open in desktop app and Copy link. Pages fill the bar through page-bar slots instead of a toolbar row of their own.</p>
+      <p class="note">A 54px row on the page ground with a hairline below (44px under the tab strip, which exists only in the desktop app). Left: back and forward (desktop widths), the section's 22px area tile, the breadcrumb ending in the page title, then the status slot. Right, in order: the recording pill, the page's actions, presence, the route's header action, Help (only when a help article matches), Ask (behind a flag), the favorite star and the overflow menu. Icon buttons are 32px with an 18px icon. The overflow menu holds the page's own items, the favorite (mobile only), Open in desktop app and Copy link. Pages fill the bar through page-bar slots instead of a toolbar row of their own.</p>
       <p class="note">Sticky sidebars work at page level: offset with <code>md:top-[var(--os-shell-header-h)]</code>. A full-height pane sets <code>handle.fitViewport</code> on the route.</p>
-      <p class="note">Below <code>md</code> the rail becomes a 52.5px top bar (menu, wordmark, feedback, search, the My Tasks link with its count badge, avatar). The page bar's right cluster scrolls with the overflow menu pinned at the end, and the star moves into that menu. Right-click menus open on a 500ms long-press, <code>Menu.Sub</code> toggles on tap, <code>Segmented</code> scrolls sideways and anchored cards center near the top.</p>
+      <p class="note">Below <code>md</code> the rail becomes a 56px top bar (menu, wordmark, feedback, search, the My Tasks link with its count badge, avatar). The page bar's right cluster scrolls with the overflow menu pinned at the end, and the star moves into that menu. Right-click menus open on a 500ms long-press, <code>Menu.Sub</code> toggles on tap, <code>Segmented</code> scrolls sideways and anchored cards center near the top.</p>
     </section>
 
     <section class="c6 l4">
@@ -785,7 +785,9 @@
       <ul class="list">
         <li>Every dialog is <code>Modal</code>: <code>labelledBy</code> (required), <code>placement</code> center or top, <code>layer</code>, <code>initialFocusRef</code>, <code>disableEscape</code>. Widths come from <code>modalCardClass(size)</code>.</li>
         <li><code>ModalHeader</code> carries the title, optional subtitle and actions, and a close button. <code>ModalFooter</code> is a ghost Cancel then your buttons.</li>
-        <li>A side sheet is <code>Drawer</code> (title, header actions, pinned footer, width 360 or 480).</li>
+        <li>A side sheet is <code>Drawer</code> (title, header actions, pinned footer, width 360 or 480, right or left side).</li>
+        <li>A record opened from a list or board opens in the side panel (<code>SidePanelContent</code> with <code>useRecordPanel</code>), not a modal: it runs full height with its header in the page bar row, steps with previous and next (<code>j</code> / <code>k</code>), and opens at 480px. Ask first whether the person needs the page behind it: panel if yes, <code>Modal</code> for short focused work, <code>useDialog</code> for confirms, <code>Drawer</code> for secondary work that needs height, a page for long-lived work.</li>
+        <li>Dismissing never throws away work: autosave, or pass <code>isDirty</code> so close, Esc, stepping and navigating away ask "Discard changes?".</li>
         <li>Confirm, alert, prompt and pick-one go through <code>useDialog()</code> or <code>useConfirmSubmit()</code>; feedback through <code>useToast()</code>. A destructive confirm shows a warning icon and focuses Cancel; the catastrophic kind asks the user to type the name.</li>
       </ul>
       <div class="eyebrow">ESLint bans</div>
