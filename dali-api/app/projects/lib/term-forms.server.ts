@@ -129,7 +129,9 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
 /** The binding currently receiving fills for a slot: the most recently updated one. */
 export function pickCollecting(bindings: BindingRecord[], slot: string): BindingRecord | null {
   return (
-    bindings.filter((b) => b.slot === slot).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null
+    bindings
+      .filter((b) => b.slot === slot)
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || b.term.sortKey - a.term.sortKey)[0] ?? null
   );
 }
 
