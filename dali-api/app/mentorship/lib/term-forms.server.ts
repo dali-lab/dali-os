@@ -11,13 +11,13 @@ import {
   type TermForms,
 } from "./term-forms";
 
-export async function currentTermFormId(formId: string, now: Date = new Date()): Promise<string | null> {
+export async function currentMentorshipTermId(formId: string, now: Date = new Date()): Promise<string | null> {
   const link = await prisma.mentorshipTermForm.findFirst({
     where: { formId, term: { startDate: { lte: now } } },
-    orderBy: { term: { startDate: "desc" } },
-    select: { id: true },
+    orderBy: [{ term: { startDate: "desc" } }, { termId: "asc" }],
+    select: { termId: true },
   });
-  return link?.id ?? null;
+  return link?.termId ?? null;
 }
 
 export async function loadTermForms(
@@ -27,7 +27,7 @@ export async function loadTermForms(
   const result: TermForms = {};
   const links = await prisma.mentorshipTermForm.findMany({
     where: { termId: term.id },
-    select: { id: true, domainId: true, role: true, form: { select: { id: true, name: true } } },
+    select: { termId: true, formId: true, domainId: true, role: true, form: { select: { id: true, name: true } } },
   });
 
   await Promise.all(
@@ -39,7 +39,8 @@ export async function loadTermForms(
       const submissions = latestPerUser(
         await prisma.formSubmission.findMany({
           where: {
-            mentorshipTermFormId: link.id,
+            formId: link.formId,
+            mentorshipTermId: link.termId,
             userId: { in: userIds },
           },
           orderBy: { createdAt: "desc" },
@@ -88,6 +89,7 @@ export async function setTermForm(
     const claimed = await claimForm({
       formId,
       selfKey: `mentorship:${termId}:${domainId}:${role}`,
+      ignoreKind: "mentorship",
       allowMove: opts?.allowMove,
       actorId,
       request,

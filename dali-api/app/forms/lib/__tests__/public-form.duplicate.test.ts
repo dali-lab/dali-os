@@ -383,17 +383,17 @@ describe("submitMemberForm closes the person's notifications", () => {
 });
 
 describe("submitMemberForm mentorship context", () => {
-  it("records the current term form the submission was filled for", async () => {
-    mockPrisma.mentorshipTermForm.findFirst.mockResolvedValue({ id: "mtf-1" });
+  it("records the term of the latest started term form link", async () => {
+    mockPrisma.mentorshipTermForm.findFirst.mockResolvedValue({ termId: "term-1" });
     await submit();
     expect(mockPrisma.mentorshipTermForm.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { formId: "form-1", term: { startDate: { lte: expect.any(Date) } } },
-        orderBy: { term: { startDate: "desc" } },
+        orderBy: [{ term: { startDate: "desc" } }, { termId: "asc" }],
       }),
     );
     expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermFormId: "mtf-1" }) }),
+      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermId: "term-1" }) }),
     );
   });
 
@@ -401,7 +401,7 @@ describe("submitMemberForm mentorship context", () => {
     mockPrisma.mentorshipTermForm.findFirst.mockResolvedValue(null);
     await submit();
     expect(mockPrisma.formSubmission.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermFormId: null }) }),
+      expect.objectContaining({ data: expect.objectContaining({ mentorshipTermId: null }) }),
     );
   });
 });

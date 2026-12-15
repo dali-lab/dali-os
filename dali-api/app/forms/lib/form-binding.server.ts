@@ -53,7 +53,7 @@ export async function claimForm(args: {
     };
   }
   for (const usage of others) {
-    const blocked = await releaseRefusal(usage);
+    const blocked = await releaseRefusal(usage, args.formId);
     if (blocked) return { ok: false, error: blocked, status: 409 };
   }
   for (const usage of others) {
@@ -72,13 +72,29 @@ async function hiringCycleIsDraft(cycleId: string): Promise<boolean> {
   return (latest?.newStatus ?? "Draft") === "Draft";
 }
 
-export async function releaseRefusal(usage: FormUsage): Promise<string | null> {
-  const [kind, a] = usage.key.split(":");
+const DRAFT_ONLY_KINDS = ["hiring-application", "hiring-continued-interest"];
+
+export async function releaseRefusal(usage: FormUsage, formId: string): Promise<string | null> {
+  const [kind, a, b] = usage.key.split(":");
   if (kind === "education-application") {
     return `${usage.label} can't be moved. Its application form belongs to the offering.`;
   }
-  if (kind === "hiring-application" && !(await hiringCycleIsDraft(a))) {
+  if (DRAFT_ONLY_KINDS.includes(kind) && !(await hiringCycleIsDraft(a))) {
     return `${usage.label} can only change while the cycle is a draft.`;
+  }
+  if (kind === "hiring-challenge") {
+    const link = await prisma.cycleDomainForm.findFirst({
+      where: { applicationCycleId: a, domainId: b, formId },
+      select: { id: true },
+    });
+    if (!link) return null;
+    const { canEditDomainSetup } = await import("~/hiring/lib/domain-windows.server");
+    const removable =
+      (await canEditDomainSetup(a, b)) &&
+      (await prisma.domainApplication.count({
+        where: { challengeFormVersion: { formId }, application: { applicationCycleId: a } },
+      })) === 0;
+    if (!removable) return `${usage.label} can't be removed right now.`;
   }
   return null;
 }
@@ -131,7 +147,7 @@ export async function releaseUsage(
         const refused = await removeDomainChallenge(link.id, a, { actorId, request });
         return refused ? `${usage.label} can't be removed right now.` : null;
       }
-      if (kind === "hiring-application" && !(await hiringCycleIsDraft(a))) {
+      if (DRAFT_ONLY_KINDS.includes(kind) && !(await hiringCycleIsDraft(a))) {
         return `${usage.label} can only change while the cycle is a draft.`;
       }
       const { updateCycle } = await import("~/hiring/lib/cycle-update.server");

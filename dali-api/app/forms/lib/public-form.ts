@@ -788,9 +788,9 @@ export async function submitMemberForm(args: {
       profileUpdate = interpreted.update;
     }
 
-    const mentorshipTermFormId = await (
+    const mentorshipTermId = await (
       await import("~/mentorship/lib/term-forms.server")
-    ).currentTermFormId(form.id);
+    ).currentMentorshipTermId(form.id);
     // Ordinary member submission — record it, attributed to the member, and
     // close any "todo" notification that pointed them at this form so the
     // Home banner / Tasks count clears.
@@ -801,7 +801,7 @@ export async function submitMemberForm(args: {
           formId: form.id,
           formVersionId: version.id,
           userId: args.userId,
-          mentorshipTermFormId,
+          mentorshipTermId,
           answers: args.answers as object,
         },
           select: { id: true },

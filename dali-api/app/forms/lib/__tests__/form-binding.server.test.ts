@@ -11,6 +11,7 @@ vi.mock("~/members/lib/onboarding-form.server", () => ({ clearOnboardingFormBind
 vi.mock("~/mentorship/lib/term-forms.server", () => ({ setTermForm: vi.fn() }));
 vi.mock("~/education/lib/feedback.server", () => ({ setFormBinding: vi.fn() }));
 vi.mock("~/hiring/lib/application-form.server", () => ({ removeDomainChallenge: vi.fn() }));
+vi.mock("~/hiring/lib/domain-windows.server", () => ({ canEditDomainSetup: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
@@ -20,12 +21,14 @@ import { clearOnboardingFormBinding } from "~/members/lib/onboarding-form.server
 import { setTermForm } from "~/mentorship/lib/term-forms.server";
 import { setFormBinding } from "~/education/lib/feedback.server";
 import { removeDomainChallenge } from "~/hiring/lib/application-form.server";
+import { canEditDomainSetup } from "~/hiring/lib/domain-windows.server";
 import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import {
   assertBindableForm,
   bindableFormLabel,
   claimForm,
   listBindableForms,
+  releaseRefusal,
   releaseUsage,
 } from "~/forms/lib/form-binding.server";
 
@@ -127,6 +130,18 @@ describe("claimForm", () => {
     expect((result as { error: string }).error).toContain("can't be moved");
   });
 
+  it("releases nothing when a hiring challenge can't be removed", async () => {
+    vi.mocked(formUsages).mockResolvedValue([
+      usage({ label: "27W Project Bids", kind: "staffing", key: "staffing:cyc1:project-bids" }),
+      usage({ kind: "hiring", key: "hiring-challenge:c1:d1", label: "Fall cycle, Design challenge" }),
+    ] as never);
+    mockPrisma.cycleDomainForm.findFirst.mockResolvedValue({ id: "cdf1" });
+    vi.mocked(canEditDomainSetup).mockResolvedValue(false);
+    expect(await claimForm({ ...base, allowMove: true })).toMatchObject({ ok: false, status: 409 });
+    expect(clearSlotBinding).not.toHaveBeenCalled();
+    expect(removeDomainChallenge).not.toHaveBeenCalled();
+  });
+
   it("releases nothing when any one of the other bindings can't be released", async () => {
     vi.mocked(formUsages).mockResolvedValue([
       usage({ label: "27W Project Bids", kind: "staffing", key: "staffing:cyc1:project-bids" }),
@@ -135,6 +150,39 @@ describe("claimForm", () => {
     const result = await claimForm({ ...base, allowMove: true });
     expect(result).toMatchObject({ ok: false, status: 409 });
     expect(clearSlotBinding).not.toHaveBeenCalled();
+  });
+});
+
+describe("releaseRefusal", () => {
+  const challenge = usage({ key: "hiring-challenge:c1:d1", label: "Fall cycle, Design challenge" });
+
+  it("refuses a hiring challenge whose setup is locked or that applicants picked", async () => {
+    mockPrisma.cycleDomainForm.findFirst.mockResolvedValue({ id: "cdf1" });
+    vi.mocked(canEditDomainSetup).mockResolvedValue(false);
+    expect(await releaseRefusal(challenge as never, "f1")).toContain("can't be removed");
+    vi.mocked(canEditDomainSetup).mockResolvedValue(true);
+    mockPrisma.domainApplication.count.mockResolvedValue(2);
+    expect(await releaseRefusal(challenge as never, "f1")).toContain("can't be removed");
+    expect(mockPrisma.domainApplication.count).toHaveBeenCalledWith({
+      where: { challengeFormVersion: { formId: "f1" }, application: { applicationCycleId: "c1" } },
+    });
+  });
+
+  it("allows a removable hiring challenge or one that is no longer linked", async () => {
+    mockPrisma.cycleDomainForm.findFirst.mockResolvedValue({ id: "cdf1" });
+    vi.mocked(canEditDomainSetup).mockResolvedValue(true);
+    mockPrisma.domainApplication.count.mockResolvedValue(0);
+    expect(await releaseRefusal(challenge as never, "f1")).toBeNull();
+    mockPrisma.cycleDomainForm.findFirst.mockResolvedValue(null);
+    expect(await releaseRefusal(challenge as never, "f1")).toBeNull();
+  });
+
+  it("refuses a continued interest form once the cycle is past draft", async () => {
+    const u = usage({ key: "hiring-continued-interest:c1", label: "Fall cycle, continued interest form" });
+    mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Open" });
+    expect(await releaseRefusal(u as never, "f1")).toContain("draft");
+    mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue(null);
+    expect(await releaseRefusal(u as never, "f1")).toBeNull();
   });
 });
 
@@ -171,6 +219,16 @@ describe("releaseUsage", () => {
     mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue(null);
     expect(await releaseUsage(u as never, "f1", "u1")).toBeNull();
     expect(updateCycle).toHaveBeenCalledWith(expect.objectContaining({ cycleId: "c1", data: { applicationFormId: null } }));
+  });
+
+  it("only moves a continued interest form off a draft cycle", async () => {
+    const u = usage({ kind: "hiring", key: "hiring-continued-interest:c1", label: "Fall cycle, continued interest form" });
+    mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Open" });
+    expect(await releaseUsage(u as never, "f1", "u1")).toContain("draft");
+    expect(updateCycle).not.toHaveBeenCalled();
+    mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue(null);
+    expect(await releaseUsage(u as never, "f1", "u1")).toBeNull();
+    expect(updateCycle).toHaveBeenCalledWith(expect.objectContaining({ data: { continuedInterestFormId: null } }));
   });
 
   it("clears a hiring challenge only while it can still be removed", async () => {
