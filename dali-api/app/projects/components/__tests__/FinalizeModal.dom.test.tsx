@@ -11,30 +11,6 @@ vi.mock("~/components/Modal", () => ({
 }));
 vi.mock("~/mentorship/components/PairingReviewPanel", () => ({ PairingReviewPanel: () => null }));
 vi.mock("../PromoteMentorsNotice", () => ({ PromoteMentorsNotice: () => null, useNonP3Mentors: () => [] }));
-vi.mock("~/components/ui/floating", () => ({
-  Select: ({
-    ariaLabel,
-    value,
-    disabled,
-    options,
-    onChange,
-  }: {
-    ariaLabel: string;
-    value: string;
-    disabled?: boolean;
-    options: { value: string; label: string }[];
-    onChange: (v: string) => void;
-  }) => (
-    <div role="group" aria-label={ariaLabel} data-value={value}>
-      {options.map((o) => (
-        <button key={o.value} type="button" disabled={disabled} onClick={() => onChange(o.value)}>
-          {o.label}
-        </button>
-      ))}
-    </div>
-  ),
-}));
-
 import { renderDom, getButton } from "~/test-utils/render";
 import { FinalizeModal } from "../FinalizeModal";
 
@@ -65,16 +41,30 @@ function mount(pi: { userId: string; name: string } | null = null) {
   );
 }
 
-const piValue = (c: HTMLElement) => c.querySelector('[aria-label="PI"]')!.getAttribute("data-value");
+const piInput = (c: HTMLElement) => c.querySelector<HTMLInputElement>("input[role='combobox']")!;
+const piValue = (c: HTMLElement) => piInput(c).value;
 
-async function pick(c: HTMLElement, label: string) {
-  await act(async () => getButton(c.querySelector('[aria-label="PI"]')!, label).click());
+function typeInto(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+  act(() => {
+    input.focus();
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+async function pick(c: HTMLElement, name: string) {
+  typeInto(piInput(c), name.slice(0, 3));
+  const option = Array.from(document.querySelectorAll("button[role='option']")).find((o) =>
+    o.textContent?.includes(name),
+  )!;
+  await act(async () => option.dispatchEvent(new MouseEvent("click", { bubbles: true })));
 }
 
 describe("FinalizeModal PI", () => {
   it("shows the current PI", () => {
     const { container } = mount({ userId: "u-grace", name: "Grace Hopper" });
-    expect(piValue(container)).toBe("u-grace");
+    expect(piValue(container)).toBe("Grace Hopper");
   });
 
   it("saves a new PI right away as a fields-only save", async () => {
@@ -91,14 +81,14 @@ describe("FinalizeModal PI", () => {
       saveFieldsOnly: true,
       piUserId: "u-ada",
     });
-    expect(piValue(container)).toBe("u-ada");
+    expect(piValue(container)).toBe("Ada Lovelace");
     expect(revalidate).toHaveBeenCalled();
   });
 
   it("sends null when the PI is cleared", async () => {
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ saved: true }), { status: 200 }));
     const { container } = mount({ userId: "u-grace", name: "Grace Hopper" });
-    await pick(container, "No PI");
+    await act(async () => getButton(container, "No PI").click());
     expect(JSON.parse(fetchMock.mock.calls[0][1].body).piUserId).toBeNull();
   });
 
@@ -108,7 +98,7 @@ describe("FinalizeModal PI", () => {
     );
     const { container } = mount({ userId: "u-grace", name: "Grace Hopper" });
     await pick(container, "Ada Lovelace");
-    expect(piValue(container)).toBe("u-grace");
+    expect(piValue(container)).toBe("Grace Hopper");
     expect(container.textContent).toContain("A PI must be a Core member.");
     expect(revalidate).not.toHaveBeenCalled();
   });

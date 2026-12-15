@@ -10,8 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
-import { Select } from "~/components/ui/floating";
-import { piSelectOptions, type PiPerson } from "~/projects/lib/pi-options";
+import { PiPicker, type PiPerson } from "./PiPicker";
 
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
@@ -99,7 +98,7 @@ export function FinalizeModal({
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
 
-  const [piUserId, setPiUserId] = useState(pi?.userId ?? "");
+  const [piUserId, setPiUserId] = useState<string | null>(pi?.userId ?? null);
   const [savingPi, setSavingPi] = useState(false);
 
   const nonP3Mentors = useNonP3Mentors(open, cycleId, projectId);
@@ -140,7 +139,7 @@ export function FinalizeModal({
     }
   }
 
-  async function savePi(next: string) {
+  async function savePi(next: string | null) {
     const previous = piUserId;
     setPiUserId(next);
     setSavingPi(true);
@@ -155,7 +154,7 @@ export function FinalizeModal({
           projectId,
           automations: [],
           saveFieldsOnly: true,
-          piUserId: next || null,
+          piUserId: next,
         }),
       });
       if (!res.ok) {
@@ -280,12 +279,12 @@ export function FinalizeModal({
       <div className="mb-3 flex items-center gap-3 rounded-os-item bg-os-well p-3">
         <span className="text-sm font-medium text-foreground">PI</span>
         <div className="min-w-0 flex-1">
-          <Select
-            ariaLabel="PI"
+          <PiPicker
             value={piUserId}
+            pi={pi}
+            coreMembers={coreMembers}
             disabled={running || savingPi}
             onChange={(v) => void savePi(v)}
-            options={piSelectOptions(pi, coreMembers)}
           />
         </div>
       </div>

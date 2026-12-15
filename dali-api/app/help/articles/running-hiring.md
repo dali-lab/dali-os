@@ -52,6 +52,7 @@ Domain leads run deliberations from their own pages. The delib tab shows each do
 [Waitlists](/hiring/waitlists) groups waitlisted applicants by domain across cycles. Drag to set the order; if two people share a rank, **Keep this order** settles it. For each person:
 
 - **Accept** promotes them to a member, creates their DALI account and sends the acceptance email, even if the cycle is closed.
+- During staffing you can also try someone from the waitlist on a project and accept them from the staffing board. See [Running staffing](/help/articles/running-staffing).
 - **Remove from waitlist** removes them. On Students cycles they get the continued interest email inviting them to reapply. Use **Remove all from waitlist** for the whole shown list.
 
 ## Onboarding
