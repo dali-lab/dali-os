@@ -12,6 +12,7 @@ import {
 
 const OWNER = 'marcus.bell@dali.dartmouth.edu';
 const PEER = 'casey.lindqvist@dali.dartmouth.edu';
+const CURRENT_MEMBER = 'reviewer2@dali.dartmouth.edu';
 
 test.describe('directory', () => {
   test('a member searches the directory and opens another member profile', async ({ page, loginAs }) => {
@@ -157,7 +158,7 @@ test.describe('groups', () => {
   });
 
   test('a plain member can open the groups page and start a group', async ({ page, loginAs }) => {
-    await loginAs({ daliEmail: PEER });
+    await loginAs({ daliEmail: CURRENT_MEMBER });
     await page.goto('/members/groups');
     await expect(page).toHaveURL(/\/members\/groups$/);
     await expect(page.getByRole('button', { name: 'New group' }).first()).toBeVisible();
