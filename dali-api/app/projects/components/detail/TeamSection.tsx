@@ -5,6 +5,7 @@ import { Folder, ChevronRight, ChevronDown } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Pill } from "~/components/ui/Pill";
+import { piSelectOptions } from "~/projects/lib/pi-options";
 import { type LoaderData } from "~/projects/components/detail/types";
 
 /* One term's roster. Split out of TeamSection because the current term renders
@@ -104,13 +105,7 @@ export function PrincipalInvestigatorsSection({
         {rows.map((t) => {
           const pi = pisByTerm[t.id] ?? null;
           const isCurrent = currentTermId !== null && t.id === currentTermId;
-          const options = [
-            { value: "", label: "No PI" },
-            ...(pi && !coreMembers.some((m) => m.userId === pi.userId)
-              ? [{ value: pi.userId, label: pi.name }]
-              : []),
-            ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
-          ];
+          const options = piSelectOptions(pi, coreMembers);
           return (
             <div
               key={t.id}

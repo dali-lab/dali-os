@@ -31,6 +31,7 @@ import { RoleBadge } from "./RoleBadge";
 import { BidSidePanel } from "./BidSidePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
+import type { PiPerson } from "~/projects/lib/pi-options";
 import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
 import { StaffingFilters } from "./StaffingFilters";
@@ -72,6 +73,8 @@ type Props = {
   domainNames: Record<string, string>;
   /** Staffing leads can drag. Members get a read-only board. */
   canManage: boolean;
+  pisByProject: Record<string, PiPerson>;
+  coreMembers: PiPerson[];
 };
 
 /** Name a card's member for confirm copy. */
@@ -92,6 +95,8 @@ export function StaffingBoard({
   projectNames,
   domainNames,
   canManage,
+  pisByProject,
+  coreMembers,
 }: Props) {
   const dialog = useDialog();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -1026,6 +1031,8 @@ export function StaffingBoard({
           defaultGithubSlug={
             projects.find((p) => p.id === finalizeProjectId)?.githubTeamSlug ?? ""
           }
+          pi={pisByProject[finalizeProjectId] ?? null}
+          coreMembers={coreMembers}
         />
       )}
 
