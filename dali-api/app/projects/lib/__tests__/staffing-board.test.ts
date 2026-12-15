@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   buildBoard,
+  countStaffed,
   dedupeLiveAssignments,
   matchesDomainFilter,
   projectFinalizeState,
@@ -514,5 +515,22 @@ describe("projectsInView", () => {
 
   it("falls back to every project when the id is not on the board", () => {
     expect(projectsInView(projects, "gone")).toEqual(projects);
+  });
+});
+
+describe("countStaffed", () => {
+  it("counts each person once per project, across domains and statuses", () => {
+    expect(
+      countStaffed([
+        { userId: "u1", projectId: "p1" },
+        { userId: "u1", projectId: "p1" },
+        { userId: "u2", projectId: "p1" },
+        { userId: "u1", projectId: "p2" },
+      ]),
+    ).toEqual({ p1: 2, p2: 1 });
+  });
+
+  it("leaves projects with nobody out", () => {
+    expect(countStaffed([])).toEqual({});
   });
 });

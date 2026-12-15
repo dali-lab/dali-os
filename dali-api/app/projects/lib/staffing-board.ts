@@ -22,8 +22,6 @@ export type DomainLevel = {
   level: Level;
 };
 
-// One labeled answer from the member's Project Bids form submission — the full
-// bid content shown in the BidModal (question label + resolved string value).
 export type BidField = {
   label: string;
   value: string;
@@ -38,8 +36,6 @@ export type MemberInput = {
   isAdmin: boolean;
   coreTitles: string[];
   preferences: Preference[];
-  // The member's full Project Bids form answers (label/value), shown in the
-  // BidModal alongside the resolved rankings. Empty when there's no submission.
   bidFields: BidField[];
   domainLevels: DomainLevel[];
   // True when the member submitted a project-bids form for this cycle but it
@@ -409,4 +405,14 @@ export function projectsInView<P extends { id: string }>(projects: P[], projectI
   if (!projectId) return projects;
   const match = projects.filter((p) => p.id === projectId);
   return match.length > 0 ? match : projects;
+}
+
+export function countStaffed(assignments: readonly Pick<Assignment, "userId" | "projectId">[]): Record<string, number> {
+  const people = new Map<string, Set<string>>();
+  for (const a of assignments) {
+    const set = people.get(a.projectId) ?? new Set<string>();
+    set.add(a.userId);
+    people.set(a.projectId, set);
+  }
+  return Object.fromEntries([...people].map(([projectId, set]) => [projectId, set.size]));
 }
