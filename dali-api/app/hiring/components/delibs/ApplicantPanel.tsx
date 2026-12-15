@@ -112,7 +112,7 @@ function ApplicantPanelBody({
             )}
           </p>
           <AnswerSection
-            title="General Application"
+            title="General application"
             rows={data.application.answerRows}
           />
           <AnswerSection
@@ -170,7 +170,7 @@ export function InterviewPrepNoteSection({
               features="notes"
               density="compact"
               placeholder="Specific things to bring up in the interview…"
-              className="rounded-lg border border-border bg-card focus-within:ring-2 focus-within:ring-os-accent focus-within:border-transparent"
+              className="rounded-lg border border-border bg-card focus-within:ring-2 focus-within:ring-os-focus focus-within:border-transparent"
               collab={{
                 documentName: `domainApplication:${domainApplicationId}:prepNote`,
                 token: collabToken,
@@ -345,7 +345,7 @@ export function ReviewsSection({
                     {isSubmitted ? (
                       <Pill dot="success">Submitted</Pill>
                     ) : (
-                      <Pill dot="warning">In Progress</Pill>
+                      <Pill dot="warning">In progress</Pill>
                     )}
                   </div>
                   {review.overallRecommendation && (
@@ -498,7 +498,7 @@ function DecisionsSection({ decisions }: { decisions: any[] }) {
   return (
     <section className="bg-card border border-border rounded-lg overflow-hidden">
       <div className="px-4 py-2 bg-muted/50 border-b border-border">
-        <h3 className="text-sm font-semibold text-foreground">Decision History</h3>
+        <h3 className="text-sm font-semibold text-foreground">Decision history</h3>
       </div>
       <div className="px-4 py-3 space-y-2">
         {decisions.map((d) => (
