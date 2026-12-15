@@ -11,6 +11,7 @@ import { DateField } from "~/components/ui/DateField";
 import { ToggleChip } from "~/components/ui/ToggleChip";
 import { IconButton } from "~/components/ui/IconButton";
 import { Combobox } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { useOsChrome } from "~/components/os-chrome";
@@ -439,13 +440,13 @@ export function Composer({
                   .map((g) => ({ value: g.id, label: g.name, description: `${g.memberCount} members` }))}
                 onChange={(id) => id && setGroupIds((g) => [...g, id])}
               />
-              <Combobox
-                value=""
+              <PersonPicker
+                value={null}
                 ariaLabel="Add a person"
                 placeholder="Add a person"
-                options={data.members
+                people={data.members
                   .filter((m) => !userIds.includes(m.id))
-                  .map((m) => ({ value: m.id, label: m.name, description: m.email ?? undefined }))}
+                  .map((m) => ({ id: m.id, name: m.name, secondary: m.email }))}
                 onChange={(id) => id && setUserIds((u) => [...u, id])}
               />
             </div>

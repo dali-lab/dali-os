@@ -267,9 +267,9 @@ export default function PayrollReconcile() {
 
   const tabs: { key: TabKey; label: string; badge?: string; alert?: boolean }[] = [
     { key: "summary", label: "Summary" },
-    { key: "payroll-data", label: "Payroll Data" },
-    { key: "projects", label: "Project Summaries" },
-    { key: "chart-strings", label: "Chart Strings" },
+    { key: "payroll-data", label: "Payroll data" },
+    { key: "projects", label: "Project summaries" },
+    { key: "chart-strings", label: "Chart strings" },
     {
       key: "discrepancies",
       label: "Discrepancies",
