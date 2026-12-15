@@ -8,7 +8,7 @@ import { primaryEmail } from "~/lib/display";
 import { canManageStaffing, canViewStaffing } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
 import { listActiveCoreMembers, personName } from "~/lib/core-members.server";
-import type { PiPerson } from "~/projects/lib/pi-options";
+import type { PiPerson } from "~/projects/components/PiPicker";
 import { cachedDomains, cachedTerms } from "~/lib/reference-cache.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -197,7 +197,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       where: { termId: selectedTerm.id, piUserId: { not: null } },
       select: {
         projectId: true,
-        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true } },
+        pi: { select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
       },
     }),
     canManage ? listActiveCoreMembers(request) : Promise.resolve([]),
@@ -395,7 +395,18 @@ export async function loader({ request }: Route.LoaderArgs) {
     canManage,
     projects,
     pisByProject: Object.fromEntries(
-      piRows.flatMap((r) => (r.pi ? [[r.projectId, { userId: r.pi.id, name: personName(r.pi) }]] : [])),
+      await Promise.all(
+        piRows.flatMap((r) =>
+          r.pi
+            ? [
+                resolvePhotoUrl(r.pi.photoUrl).then((photoUrl) => [
+                  r.projectId,
+                  { userId: r.pi!.id, name: personName(r.pi!), photoUrl },
+                ]),
+              ]
+            : [],
+        ),
+      ),
     ) as Record<string, PiPerson>,
     coreMembers,
     members,

@@ -1,7 +1,8 @@
 import { prisma } from "~/lib/db.server";
 import { getCoreAccessTermIds } from "~/lib/roles";
+import { resolvePhotoUrl } from "~/lib/photo";
 
-export type CoreMemberOption = { userId: string; name: string };
+export type CoreMemberOption = { userId: string; name: string; photoUrl?: string | null };
 
 type PersonNameFields = { firstName: string | null; lastName: string | null; daliEmail: string | null };
 
@@ -16,13 +17,18 @@ export async function listActiveCoreMembers(request?: Request): Promise<CoreMemb
     where: { termId: { in: termIds } },
     select: {
       userId: true,
-      user: { select: { firstName: true, lastName: true, daliEmail: true } },
+      user: { select: { firstName: true, lastName: true, daliEmail: true, photoUrl: true } },
     },
     distinct: ["userId"],
   });
-  return assignments
-    .map((a) => ({ userId: a.userId, name: personName(a.user) }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const members = await Promise.all(
+    assignments.map(async (a) => ({
+      userId: a.userId,
+      name: personName(a.user),
+      photoUrl: await resolvePhotoUrl(a.user.photoUrl),
+    })),
+  );
+  return members.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 // Promotion copies the icon to the project, which owns it from then on.
