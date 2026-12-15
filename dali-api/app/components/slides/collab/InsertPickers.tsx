@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import { modalCardClass } from "~/components/os-chrome";
 import { EmojiPicker } from "~/components/EmojiPicker";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
@@ -20,7 +21,7 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
   const input = useRef<HTMLInputElement>(null);
   const names = useMemo(() => iconMatches(query), [query]);
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName="w-full max-w-lg rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open={open} onClose={onClose} labelledBy="slide-icon-title" initialFocusRef={input} containerClassName={modalCardClass("max-w-lg")}>
       <ModalHeader titleId="slide-icon-title" title="Choose an icon" onClose={onClose} className="mb-3" />
       <SearchInput ref={input} size="sm" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search icons" aria-label="Search icons" />
       <div role="listbox" aria-label="Icons" className="mt-3 grid h-72 grid-cols-8 content-start gap-1 overflow-y-auto">
@@ -49,7 +50,7 @@ export function IconPickerModal({ open, current, onPick, onClose }: { open: bool
 
 export function EmojiPickerModal({ open, onPick, onClose }: { open: boolean; onPick: (emoji: string) => void; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName="w-full max-w-sm rounded-os-card bg-os-card p-4 shadow-xl">
+    <Modal open={open} onClose={onClose} labelledBy="slide-emoji-title" containerClassName={modalCardClass("max-w-sm")}>
       <ModalHeader titleId="slide-emoji-title" title="Choose an emoji" onClose={onClose} className="mb-3" />
       <EmojiPicker quick={QUICK_EMOJI} onPick={(emoji, imageUrl) => !imageUrl && onPick(emoji)} onClose={onClose} />
     </Modal>
@@ -61,7 +62,7 @@ export function VideoUrlModal({ open, current = "", title = "Add a video", confi
   const valid = cleanVideoUrl(value) !== null;
   const touched = value.trim() !== "";
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName="w-full max-w-md rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open={open} onClose={onClose} labelledBy="slide-video-title" containerClassName={modalCardClass("max-w-md")}>
       <ModalHeader titleId="slide-video-title" title={title} onClose={onClose} className="mb-3" />
       <form
         className="os-form"

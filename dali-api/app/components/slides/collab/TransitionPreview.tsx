@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { SlideRender } from "~/components/slides/deck/SlideRender";
@@ -19,7 +20,7 @@ export function TransitionPreview({ previous, slide, themeId, onClose }: { previ
     return () => clearTimeout(t);
   }, [run, from.id, slide.id]);
   return (
-    <Modal open onClose={onClose} labelledBy="slide-transition-title" containerClassName="w-full max-w-3xl rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open onClose={onClose} labelledBy="slide-transition-title" containerClassName={modalCardClass("max-w-3xl")}>
       <ModalHeader titleId="slide-transition-title" title="Transition preview" onClose={onClose} className="mb-3" />
       <div className="mx-auto overflow-hidden rounded-os-item" style={{ width: WIDTH, aspectRatio: "16 / 9" }}>
         <SlideTransitionStage
