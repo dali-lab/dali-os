@@ -29,7 +29,7 @@ Public reads are not recorded one by one. Each call updates the key's last used 
 | `GET /api/v1/public/projects` | Public projects, as `{ projects, total }`. |
 | `GET /api/v1/public/projects/:id` | One public project. `404` if there is none. |
 | `GET /api/v1/public/team` | The public team, as `{ members, total }`. |
-| `GET /api/v1/public/offerings` | Published education offerings, as `{ offerings, total }`. Optional `scope` (`upcoming`, `past` or `all`) and `term` query parameters. `400` for an invalid `scope`. |
+| `GET /api/v1/public/offerings` | Published education offerings, as `{ offerings, total }`. Optional `scope` (`upcoming`, `past` or `all`), `term`, `type` (`miniseries`, `fellowship` or `workshop`), and `from` and `to` (dates) query parameters. `400` for an invalid `scope`, `type` or date. |
 | `GET /api/v1/public/application-cycle` | Whether applications are open, with cycle names, close dates and domains. |
 | `GET /api/v1/public/media?key=...` | A `302` redirect to a short-lived signed URL for a stored image. `400` for an invalid key, `503` if media storage is not configured. |
 | `GET /api/v1/public/blogs` | Published blog posts, as `{ blogs, total }`. |
