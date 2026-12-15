@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { buttonClasses } from "~/components/ui/Button";
 import { useFetcher } from "react-router";
 import { AlertTriangle, ChevronDown, Plus } from "lucide-react";
 import type { CalendarLinkDTO } from "~/lib/settings-page.server";
@@ -38,7 +39,7 @@ export function CalendarSettingsBlock({ calendarLinks }: { calendarLinks: Calend
 }
 
 function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const removeFetcher = useFetcher<{ error?: string } | null>();
   useFetcherErrorToast(removeFetcher);
   const confirmSubmit = useConfirmSubmit();
@@ -60,7 +61,7 @@ function LinkedAccountRow({ link }: { link: CalendarLinkDTO }) {
           <p className="truncate text-sm text-os-grey">{link.externalEmail}</p>
         </div>
         {syncError?.needsReconnect ? (
-          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={actionBtnPrimary}>
+          <a href={CALENDAR_CONNECT_URL} target="_top" rel="noopener" className={buttonClasses("primary", "sm")}>
             Reconnect
           </a>
         ) : (

@@ -6,7 +6,7 @@ import { FormField } from "~/components/ui/FormField";
 import { Radio } from "~/components/ui/Radio";
 import { Select } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
-import { useOsChrome } from "~/components/os-chrome";
+import { useOsChrome, modalCardClass } from "~/components/os-chrome";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { shortDate } from "./format";
 import { defaultExpiryChoice } from "~/lib/api-key-expiry-choices";
@@ -75,7 +75,7 @@ export function CreateKeyDialog({
   );
 
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName="os-modal-card w-full max-w-[420px]">
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape={busy} containerClassName={modalCardClass("max-w-[420px]")}>
       <ModalHeader titleId={titleId} title="Create an API key" subtitle="It acts as you, so it can only reach what you can." onClose={onClose} />
       <fetcher.Form method="post" action={action} className={cn(chrome.formClass, "flex flex-col gap-5")}>
         <input type="hidden" name="intent" value="create-key" />

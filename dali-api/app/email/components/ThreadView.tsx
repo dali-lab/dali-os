@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Z } from "~/components/ui/z";
 import { useFetcher } from "react-router";
 import { Archive, ChevronDown, Lock, MailOpen, Paperclip, Reply, Trash2 } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -78,7 +79,7 @@ export function ThreadView({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="sticky top-0 z-10 -mb-4 flex items-start gap-3 bg-os-bg pb-4">
+      <div className={`sticky top-0 ${Z.sticky} -mb-4 flex items-start gap-3 bg-os-bg pb-4`}>
         <div className="min-w-0 flex-1">
           <h2 className="font-heading text-2xl font-medium text-foreground">
             {messages[0]?.subject || "(no subject)"}

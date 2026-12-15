@@ -13,7 +13,7 @@ import { EmojiPicker } from "~/components/EmojiPicker";
 import { Popover, Tooltip } from "~/components/ui/floating";
 import { OS_PANEL_CLASS } from "~/components/ui/floating/styles";
 
-const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent";
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
 
 const CHIP = `inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-semibold tabular-nums transition-colors ${FOCUS}`;
 

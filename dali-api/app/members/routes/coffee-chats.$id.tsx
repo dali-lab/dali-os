@@ -1,3 +1,4 @@
+import { useOsChrome } from "~/components/os-chrome";
 import { useState } from "react";
 import { Link, useActionData, useLoaderData, useNavigation, useSubmit } from "react-router";
 import { Coffee, FileText } from "lucide-react";
@@ -51,6 +52,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
 export default function CoffeeChat() {
   const { chat } = useLoaderData<typeof loader>();
+  const { pageTitle } = useOsChrome();
   const actionData = useActionData<typeof action>();
   const busy = useNavigation().state !== "idle";
   const submit = useSubmit();
@@ -62,7 +64,7 @@ export default function CoffeeChat() {
 
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="font-heading text-4xl font-medium text-foreground">{KIND_HEADINGS[chat.kind]}</h1>
+      <h1 className={pageTitle}>{KIND_HEADINGS[chat.kind]}</h1>
       <article className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
         <div className="flex items-start gap-3">
           <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-os-accent/15 text-os-accent">

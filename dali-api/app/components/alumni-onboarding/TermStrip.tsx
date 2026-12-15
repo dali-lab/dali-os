@@ -37,7 +37,7 @@ export function TermStrip({ terms }: { terms: readonly InviteTerm[] }) {
                 tabIndex={0}
                 data-strip-tile={i}
                 aria-label={tip(term)}
-                className="block outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60"
+                className="block outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
                 style={{ width: layout.size, height: layout.size }}
               >
                 <BlockTile tile={termTile(i, term)} motif={termTile(i, term).motif} />

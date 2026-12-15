@@ -190,7 +190,7 @@ export function CrumbSwitcher({
       trigger={(open) => (
         <button
           type="button"
-          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+          className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-foreground transition hover:bg-muted/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           {label}
           <ChevronDown
@@ -244,7 +244,7 @@ export function CrumbOverflow({ crumbs }: { crumbs: Crumb[] }) {
         <button
           type="button"
           aria-label="Show hidden path segments"
-          className="inline-flex items-center rounded px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+          className="inline-flex items-center rounded px-1 py-0.5 text-muted-foreground transition hover:bg-muted/50 hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden />
         </button>

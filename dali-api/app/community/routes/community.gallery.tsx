@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { Link, redirect, useFetcher, useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { ArrowUp, Loader2 } from "lucide-react";
 import type { Route } from "./+types/community.gallery";
@@ -323,7 +324,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
             key={p.id}
             to={href}
             aria-label={`Open ${yearAgo.title}`}
-            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
           >
             {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
@@ -331,7 +332,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
         ))}
         <Link
           to={href}
-          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           Open album
         </Link>
@@ -413,20 +414,21 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
   const show = enabled && count > 0 && dismissedFor !== newestAt;
 
   return (
-    <div ref={anchor} className="pointer-events-none sticky top-2 z-20 -mb-4 flex h-0 justify-center">
+    <div ref={anchor} className={cn("pointer-events-none sticky top-2 -mb-4 flex h-0 justify-center", Z.sticky)}>
       {show && (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           onClick={() => {
             setDismissedFor(newestAt);
             anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             revalidator.revalidate();
           }}
-          className="os-btn-primary pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
+          className="pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
         >
           <ArrowUp className="h-4 w-4" aria-hidden />
           {count === 1 ? "1 new post" : `${count} new posts`}
-        </button>
+        </Button>
       )}
     </div>
   );
