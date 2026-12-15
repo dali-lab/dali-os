@@ -3,15 +3,17 @@
 // cookie. The worker runs on the extension's origin with host_permissions for
 // DALI, so the cookie goes along and CORS doesn't apply.
 import { createDaliClient, handleDaliMessage } from "./lib/dali.js";
-import { baseFor } from "./lib/servers.js";
+import { availableServers, baseFor } from "./lib/servers.js";
+
+const available = availableServers(chrome.runtime.getManifest().host_permissions);
 
 async function client() {
   const { server } = await chrome.storage.sync.get("server");
-  return createDaliClient(baseFor(server));
+  return createDaliClient(baseFor(server, available));
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!msg || msg.type !== "ems:dali") return false;
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id || !msg || msg.type !== "ems:dali") return false;
   client()
     .then((c) => handleDaliMessage(msg, c))
     .then(sendResponse, () => sendResponse({ ok: false, error: "Something went wrong in the extension." }));

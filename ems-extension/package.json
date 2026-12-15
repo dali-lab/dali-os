@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "package": "./package.sh"
+    "package": "./package.sh",
+    "package:store": "./package.sh --store"
   }
 }
