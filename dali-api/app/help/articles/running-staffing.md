@@ -47,7 +47,7 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 
 [Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. On a phone or tablet, tap **Move to** on the card and pick the column instead. Edits show up live for other Core members viewing the same term.
 
-- Choose a card to open the member's bid. In the bid you can press **Place here** next to a project. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
+- Choose a card to open the member's bid in the side panel, beside the board. In the bid you can press **Place here** next to a project, and the next bid in that column opens. Use the arrows in the panel header, or **J** and **K**, to move between bids. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
 - On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain.
 - On a card in a project column, the Mentor or Mentee badge sets how that person is paired for mentorship. It defaults to mentor at P3.
 - **Add member** puts someone who did not bid onto the board, in Unassigned. It can also add an external mentor to a project with **Add as external mentor**, choosing the project and domain, then **Add mentor**.
