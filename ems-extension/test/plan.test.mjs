@@ -228,3 +228,12 @@ test("room type filters the rooms, and its options come from the results", () =>
   assert.deepEqual(P.rankRooms(WEEKLY, results, { roomType: "Conference Room" }).map((r) => r.room.roomId), [2]);
   assert.deepEqual(P.pickPlan({ sessions: WEEKLY, results, headcount: 11, roomType: "Classroom" }).picks, [1]);
 });
+
+test("rooms named after their building get its initials, and card names are shortened", () => {
+  const ecsc = { building: "Engineer and Comp Science Ctr", buildingId: 428 };
+  const results = [{ slot, rooms: [room(1, { name: "Engineer and Comp Science Ctr 035", ...ecsc }), room(2, { name: "Engineer and Comp Science Ctr B12", ...ecsc })] }];
+  assert.deepEqual(P.buildingOptions(results).map((b) => b.label), ["ECSC"]);
+  assert.equal(P.shortRoomName({ name: "Engineer and Comp Science Ctr B12", ...ecsc }, "ECSC"), "ECSC B12");
+  assert.equal(P.shortRoomName({ name: "MacLean ESC MB26", building: "MacLean Engineering Sciences Center" }, "MacLean"), "MacLean ESC MB26");
+  assert.equal(P.shortRoomName({ name: "Engineer and Comp Science Ctr", ...ecsc }, "ECSC"), "Engineer and Comp Science Ctr");
+});

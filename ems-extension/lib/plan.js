@@ -48,10 +48,19 @@
       .map(({ id, name, words }) => {
         const inName = (w) => name.toLowerCase().includes(w.toLowerCase());
         const [word] = [...words.entries()].sort((a, b) => b[1] - a[1] || inName(b[0]) - inName(a[0]))[0];
-        const label = /[a-z]/i.test(word) ? word : name.split(/\s+/).length >= 3 ? initials(name) : name;
+        const long = name.split(/\s+/).length >= 3;
+        const startsWithName = word.toLowerCase() === name.split(/\s+/)[0].toLowerCase();
+        const label = /[a-z]/i.test(word) && !(long && startsWithName) ? word : long ? initials(name) : name;
         return { id, name, label };
       })
       .sort((a, b) => a.label.localeCompare(b.label));
+  }
+
+  function shortRoomName(room, label) {
+    const name = room.name || "";
+    if (!label || !room.building || !name.toLowerCase().startsWith(room.building.toLowerCase())) return name;
+    const rest = name.slice(room.building.length).trim();
+    return rest ? `${label} ${rest}` : name;
   }
 
   function compareRooms(a, b, headcount) {
@@ -139,5 +148,5 @@
     return { days, dayLabels: days.map((d) => DOW[d]), start, end, exceptions };
   }
 
-  globalThis.EmsPlan = { rankScore, buildingOptions, roomTypeOptions, availability, rankRooms, pickPlan, suggestions, cartGroups, detectPattern };
+  globalThis.EmsPlan = { shortRoomName, rankScore, buildingOptions, roomTypeOptions, availability, rankRooms, pickPlan, suggestions, cartGroups, detectPattern };
 })();

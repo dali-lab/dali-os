@@ -109,6 +109,30 @@
     .link { align-self: flex-start; padding: 0; border: none; background: transparent; color: ${TEAL}; font-size: 12px; font-weight: 700; }
     .foot { flex: 0 0 auto; display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-top: 1px solid #ccd7e2; background: #f3f6f9; }
     .foot .summary { flex: 1 1 auto; font-size: 12px; color: #4d5c69; }
+    .btn.wide { padding: 0 14px; height: 36px; margin-top: 0; }
+    .chip.dry { border-color: #e3c58f; background: #fdf0e0; color: #8f5400; }
+    .steprow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #ccd7e2; border-radius: 10px; background: #fff; }
+    .steprow.bad { border-color: #e3c9c6; background: #fbf7f6; }
+    .steprow .grow { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .steprow .detail { margin-top: 0; }
+    .dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 9999px; }
+    .dot.green { background: #0f7a4d; }
+    .dot.red { background: #c0362f; }
+    .pill-text { flex: 0 0 auto; font-size: 12px; font-weight: 700; }
+    .pill-text.green { color: #0f7a4d; }
+    .pill-text.red { color: #c0362f; }
+    .form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+    .ffield { display: flex; flex-direction: column; gap: 4px; }
+    .ffield .label { display: flex; align-items: center; gap: 6px; }
+    .ffield input.text, .ffield select { height: 34px; padding: 0 8px; border: 1px solid #ccd7e2; border-radius: 8px; background: #fff; font: inherit; font-weight: 400; color: #13293a; }
+    .ffield.auto input.text, .ffield.auto select { border-color: ${TEAL}; background: color-mix(in srgb, ${TEAL} 5%, #ffffff); }
+    .src { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, ${TEAL} 12%, #ffffff); color: #0b4f59; font-size: 10px; font-weight: 700; line-height: 16px; }
+    .err { font-size: 12px; font-weight: 600; color: #c0362f; }
+    .ok { font-size: 12px; font-weight: 600; color: #0f7a4d; }
+    .done { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 10px; border: 1px solid color-mix(in srgb, ${TEAL} 35%, #ffffff); background: color-mix(in srgb, ${TEAL} 7%, #ffffff); }
+    .done strong { font-size: 15px; }
+    .done span { color: #4d5c69; }
+    pre.payload { margin: 0; padding: 12px; max-height: 360px; overflow: auto; border-radius: 10px; background: #f3f6f9; font: 11px/16px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
   `;
 
   const el = (tag, attrs = {}, ...children) => {
@@ -161,6 +185,11 @@
     hcDraft: null,
     picks: null,
     showAll: {},
+    book: null,
+    me: null,
+    dryRun: true,
+    savedPhone: "",
+    flash: null,
   };
 
   const host = el("div", { id: "dali-ems-root" });
@@ -184,6 +213,7 @@
       { class: "bar" },
       el("span", { class: "brand" }, el("span", {}, "DALI OS"), " EMS booking"),
       el("span", { class: "grow" }),
+      state.dryRun ? el("span", { class: "chip dry", title: "Turn off in the extension's toolbar popup to book for real" }, "Dry run") : null,
       signedIn ? el("span", { class: "chip" }, el("span", { class: "dot" }), "Connected to DALI OS") : null,
       state.phase === "signedOut"
         ? el("button", { type: "button", class: "chip off", onclick: openSignIn }, el("span", { class: "dot" }), "Sign in to DALI OS")
@@ -289,9 +319,12 @@
       b.append(notice("No mini-series to book", "Courses with upcoming sessions show up here."));
     } else if (state.phase === "loadingOffering") {
       b.append(progress("Loading sessions from DALI OS...", null, null));
+    } else if (state.phase === "ready" && state.offering && state.book) {
+      b.append(...bookingView());
     } else if (state.phase === "ready" && state.offering) {
       b.append(...offeringView());
     }
+    if (state.flash) b.prepend(el("span", { class: "ok" }, state.flash));
     return b;
   }
 
@@ -356,7 +389,7 @@
         ),
       );
     }
-    if (sr.overLimit) out.push(el("span", { class: "warn" }, `This template allows ${sr.overLimit} bookings per reservation, and this course has more sessions than that to book.`));
+    if (sr.overLimit) out.push(el("span", { class: "warn" }, `This EMS template allows ${sr.overLimit} ${sr.overLimit === 1 ? "booking" : "bookings"} per reservation, and this course has more sessions than that to book.`));
     return out;
   }
 
@@ -383,7 +416,7 @@
       el(
         "div",
         { class: "card-head" },
-        el("div", { class: "card-top" }, el("strong", { title: room.name }, room.name), el("span", { class: "seats" }, `${room.capacity} seats`)),
+        el("div", { class: "card-top" }, el("strong", { title: room.name }, P.shortRoomName(room, buildingLabels.get(room.buildingId))), el("span", { class: "seats" }, `${room.capacity} seats`)),
         el("span", { class: "meta", title: room.building }, roomMeta(room)),
       ),
       el("div", { class: "cov" }, el("strong", {}, String(count)), el("span", {}, of)),
@@ -518,6 +551,7 @@
 
   function footer() {
     if (state.phase !== "ready" || !state.offering) return null;
+    if (state.book) return bookFooter();
     const plan = currentPlan();
     const toBook = plan ? state.search.sessions.length - plan.leftover.length : 0;
     const steps = plan ? plan.cartGroups.length : 0;
@@ -525,10 +559,380 @@
       "div",
       { class: "foot" },
       el("span", { class: "summary" }, plan && toBook ? `${plural(steps, "cart step")}${plan.leftover.length ? ` · ${plan.leftover.length} without a room` : ""}` : ""),
+      el("button", { type: "button", class: "primary", disabled: !toBook, onclick: () => startCheck(plan) }, `Add ${plural(toBook, "session")} to cart`),
+    );
+  }
+
+  const BK = globalThis.EmsBooking;
+
+  function defaultDetails(config) {
+    const me = state.me || {};
+    const name = BK.contactName(me);
+    const eventType = BK.defaultEventTypeId(config.eventTypes);
+    const group = config.groups.find((g) => name && g.name.toLowerCase() === name.toLowerCase()) || config.groups[0];
+    const phone = me.phone || state.savedPhone || "";
+    return {
+      values: {
+        eventName: `DALI: ${state.offering.title}`,
+        eventTypeId: eventType.id,
+        groupId: group?.id ?? null,
+        contactName: name,
+        phone,
+        email: me.email || "",
+      },
+      sources: {
+        eventName: "Mini-series",
+        eventTypeId: eventType.preferred ? "Default" : null,
+        groupId: group && name && group.name.toLowerCase() === name.toLowerCase() ? "You" : null,
+        contactName: name ? "DALI OS" : null,
+        phone: me.phone ? "DALI OS" : state.savedPhone ? "Saved" : null,
+        email: me.email ? "DALI OS" : null,
+      },
+    };
+  }
+
+  async function startCheck(plan) {
+    const config = state.config;
+    const roomNames = new Map(plan.ranked.map((r) => [r.room.roomId, r.room.name]));
+    const steps = plan.cartGroups.map((g) => ({ step: g, roomName: roomNames.get(g.roomId), check: null, error: null }));
+    const offeringId = state.offering.id;
+    const { values, sources } = defaultDetails(config);
+    state.book = { phase: "checking", steps, current: 0, roomNames, details: values, sources, problems: [], error: null };
+    render();
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      state.book.current = i;
+      render();
+      const setupTypeId = plan.byId.get(s.step.roomId)?.room.setupTypeId ?? config.defaultSetupTypeId;
+      try {
+        const result = await ems.call("AddToCartCheck", BK.cartCheckBody(config, s.step, { headcount: headcount(), setupTypeId }));
+        if (state.offering?.id !== offeringId || !state.book) return;
+        s.check = BK.parseCartCheck(result, s.step, { config, headcount: headcount(), setupTypeId });
+      } catch (err) {
+        if (state.offering?.id !== offeringId || !state.book) return;
+        if (err && err.signedOut) {
+          state.book.phase = "review";
+          state.book.error = err.message;
+          state.book.signedOut = true;
+          return render();
+        }
+        s.error = err && err.message ? err.message : "Couldn't check this room in EMS.";
+      }
+    }
+    state.book.phase = "review";
+    render();
+  }
+
+  const bookedEntries = () => (state.book ? state.book.steps.flatMap((s) => (s.check ? s.check.bookings : [])) : []);
+
+  async function createReservation() {
+    const book = state.book;
+    const config = state.config;
+    const d = book.details;
+    book.problems = BK.detailsProblems(d, config);
+    book.error = null;
+    if (book.problems.length) return render();
+    const bookings = bookedEntries();
+    if (d.phone && !state.me?.phone) {
+      state.savedPhone = d.phone;
+      chrome.storage.local.set({ emsPhone: d.phone });
+    }
+    const body = BK.saveBody(config, bookings, d);
+    if (state.dryRun) {
+      console.info("[DALI OS] Dry run: SaveReservation request", body);
+      book.phase = "dryRun";
+      book.payload = body;
+      return render();
+    }
+    book.phase = "saving";
+    render();
+    let saved;
+    try {
+      saved = BK.parseSaveResult(await ems.call("SaveReservation", body));
+    } catch (err) {
+      book.phase = "review";
+      book.error = err && err.message ? err.message : "Couldn't reach EMS.";
+      book.signedOut = !!(err && err.signedOut);
+      return render();
+    }
+    if (!saved.ok) {
+      book.phase = "review";
+      book.error = saved.error;
+      return render();
+    }
+    book.phase = "done";
+    book.saved = saved;
+    render();
+    if (saved.reservationId) await saveToDali(BK.daliSaveBody(saved, bookings, book.roomNames));
+  }
+
+  async function saveToDali(daliBody) {
+    const book = state.book;
+    const offeringId = state.offering.id;
+    book.daliBody = daliBody;
+    book.dali = "saving";
+    render();
+    const res = await ask("save", { id: offeringId, body: daliBody });
+    if (res.ok) {
+      book.dali = "saved";
+      chrome.storage.local.remove("pendingDaliSave");
+    } else {
+      book.dali = "failed";
+      book.daliError = res.error;
+      chrome.storage.local.set({ pendingDaliSave: { base: state.base, offeringId, body: daliBody } });
+    }
+    render();
+  }
+
+  async function retryPendingSave() {
+    const { pendingDaliSave: p } = await chrome.storage.local.get("pendingDaliSave");
+    if (!p || p.base !== state.base) return;
+    const res = await ask("save", { id: p.offeringId, body: p.body });
+    if (res.ok) {
+      chrome.storage.local.remove("pendingDaliSave");
+      state.flash = `Saved reservation ${p.body.emsReservationId} to DALI OS.`;
+      render();
+    }
+  }
+
+  function field(label, key, control) {
+    const src = state.book.sources[key];
+    return el(
+      "label",
+      { class: `ffield${src ? " auto" : ""}` },
+      el("span", { class: "label" }, label, src ? el("span", { class: "src" }, src) : null),
+      control,
+    );
+  }
+
+  function textInput(key, type = "text") {
+    return el("input", {
+      type,
+      class: "text",
+      value: state.book.details[key] ?? "",
+      oninput: (e) => {
+        state.book.details[key] = e.target.value;
+        state.book.sources[key] = null;
+        e.target.closest(".ffield")?.classList.remove("auto");
+        e.target.closest(".ffield")?.querySelector(".src")?.remove();
+      },
+    });
+  }
+
+  function selectInput(key, options) {
+    const select = el(
+      "select",
+      {
+        class: "plain",
+        onchange: (e) => {
+          state.book.details[key] = Number(e.target.value) || null;
+          state.book.sources[key] = null;
+          render();
+        },
+      },
+      el("option", { value: "" }, "Pick one"),
+      ...options.map((o) => el("option", { value: String(o.id) }, o.label)),
+    );
+    select.value = state.book.details[key] == null ? "" : String(state.book.details[key]);
+    return select;
+  }
+
+  function stepLabel(s) {
+    return `${s.roomName} · ${F.timeRange(s.step.start, s.step.end)} · ${plural(s.step.dates.length, "date")}`;
+  }
+
+  function bookingView() {
+    const book = state.book;
+    const out = [];
+    if (book.phase === "checking") {
+      const s = book.steps[book.current];
+      out.push(progress(`Checking cart step ${book.current + 1} of ${book.steps.length}...`, Math.round((book.current / book.steps.length) * 100) || 8, s ? stepLabel(s) : null));
+      return out;
+    }
+    if (book.phase === "done") return doneView();
+    if (book.phase === "dryRun") return dryRunView();
+
+    const entries = bookedEntries();
+    const total = book.steps.reduce((n, s) => n + s.step.dates.length, 0);
+    out.push(
+      el(
+        "div",
+        { class: "stack" },
+        el(
+          "div",
+          { class: "heading" },
+          sectionHead("Cart", entries.length === total ? `All ${plural(total, "session")} ready` : `${entries.length} of ${total} sessions ready`, entries.length === total ? "green" : "amber"),
+        ),
+        ...book.steps.map((s) => {
+          const ok = s.check && s.check.ok;
+          const lines = [];
+          if (s.error) lines.push(s.error);
+          if (s.check) {
+            if (s.check.unavailableDates.length) lines.push(`Not available ${F.listDates(s.check.unavailableDates)}`);
+            lines.push(...s.check.messages);
+            if (s.check.holidays.length) lines.push(`Holiday ${F.listDates(s.check.holidays)}`);
+          }
+          const approval = s.check && s.check.bookings.some((b) => b.entry.RecordType === 2);
+          return el(
+            "div",
+            { class: `steprow${ok ? "" : " bad"}` },
+            el("span", { class: `dot ${ok ? "green" : "red"}` }),
+            el("span", { class: "grow" }, el("strong", {}, stepLabel(s)), el("span", { class: "detail" }, F.listDates(s.step.dates)), ...lines.map((l) => el("span", { class: "warn" }, l))),
+            approval ? el("span", { class: "tag amber" }, "Request only") : null,
+            el("span", { class: `pill-text ${ok ? "green" : "red"}` }, ok ? "Ready" : s.check && s.check.bookings.length ? `${s.check.bookings.length} of ${s.step.dates.length} ready` : "Not available"),
+          );
+        }),
+      ),
+    );
+    if (book.signedOut) {
+      out.push(notice("EMS session expired", book.error, el("button", { type: "button", class: "primary", onclick: () => window.location.reload() }, "Refresh EMS")));
+      return out;
+    }
+    if (!entries.length) {
+      out.push(el("span", { class: "warn" }, "Nothing in the cart can be booked. Go back and pick other rooms."));
+      return out;
+    }
+
+    const config = state.config;
+    out.push(
+      el(
+        "div",
+        { class: "stack" },
+        sectionHead("Reservation details", "Check these, then create the reservation"),
+        el(
+          "div",
+          { class: "form" },
+          field("Event name", "eventName", textInput("eventName")),
+          field("Event type", "eventTypeId", selectInput("eventTypeId", config.eventTypes)),
+          field("Group", "groupId", selectInput("groupId", config.groups.map((g) => ({ id: g.id, label: g.name })))),
+          field("1st contact", "contactName", textInput("contactName")),
+          field(`1st contact phone${config.requireContactPhone ? "" : " (optional)"}`, "phone", textInput("phone", "tel")),
+          field(`1st contact email${config.requireContactEmail ? "" : " (optional)"}`, "email", textInput("email", "email")),
+        ),
+        ...book.problems.map((p) => el("span", { class: "warn" }, p)),
+        book.error ? el("span", { class: "err" }, book.error) : null,
+        !BK.recurrenceFor(entries).known
+          ? el(
+              "span",
+              { class: "warn" },
+              "EMS hasn't been captured booking one date, or more than one room or time, in a single reservation yet, so only a dry run is available for this cart.",
+            )
+          : null,
+      ),
+    );
+    return out;
+  }
+
+  function doneView() {
+    const book = state.book;
+    const s = book.saved;
+    const out = [];
+    const link = s.summaryLink ? el("a", { href: s.summaryLink, target: "_blank", rel: "noopener", class: "link" }, "Open in EMS") : null;
+    out.push(
+      el(
+        "div",
+        { class: "done" },
+        el("strong", {}, s.reservationId ? `Reservation ${s.reservationId} created in EMS` : "Reservation created in EMS"),
+        s.reservationId ? null : el("span", { class: "warn" }, "EMS didn't send back a reservation ID, so it wasn't saved to DALI OS. Find it in EMS under My Reservations."),
+        link,
+      ),
+    );
+    if (s.conflict) out.push(el("span", { class: "warn" }, "EMS says some bookings clash. Check the reservation in EMS."));
+    out.push(...s.warnings.map((w) => el("span", { class: "warn" }, w)));
+    if (book.dali === "saving") out.push(progress("Saving to DALI OS...", null, null));
+    if (book.dali === "saved") out.push(el("span", { class: "ok" }, `Saved to DALI OS: the room for ${plural(book.daliBody.sessions.length, "session")}. They now show as booked on the mini-series page.`));
+    if (book.dali === "failed")
+      out.push(
+        el(
+          "div",
+          { class: "stack" },
+          el("span", { class: "err" }, `Couldn't save to DALI OS: ${book.daliError} The extension will try again the next time you open it.`),
+          el("button", { type: "button", class: "btn ghost", style: "align-self: flex-start; padding: 0 12px", onclick: () => saveToDali(book.daliBody) }, "Try again now"),
+        ),
+      );
+    return out;
+  }
+
+  function dryRunView() {
+    const book = state.book;
+    return [
+      el(
+        "div",
+        { class: "done" },
+        el("strong", {}, "Dry run: nothing was sent to EMS"),
+        el("span", {}, `This is the SaveReservation request the extension would send, with ${plural(book.payload.cartBookings.length, "booking")}. It's also in this page's console. Turn off dry run in the extension's toolbar popup to book for real.`),
+      ),
+      el("pre", { class: "payload" }, JSON.stringify(book.payload, null, 2)),
+    ];
+  }
+
+  function bookFooter() {
+    const book = state.book;
+    const back = el(
+      "button",
+      {
+        type: "button",
+        class: "btn ghost wide",
+        disabled: book.phase === "checking" || book.phase === "saving",
+        onclick: () => {
+          state.book = null;
+          render();
+        },
+      },
+      "Back to rooms",
+    );
+    if (book.phase === "done") {
+      return el(
+        "div",
+        { class: "foot" },
+        el("span", { class: "summary" }),
+        el(
+          "button",
+          {
+            type: "button",
+            class: "primary",
+            disabled: book.dali === "saving",
+            onclick: () => {
+              state.book = null;
+              pick(state.selected);
+            },
+          },
+          "Done",
+        ),
+      );
+    }
+    if (book.phase === "dryRun") {
+      return el(
+        "div",
+        { class: "foot" },
+        back,
+        el("span", { class: "summary" }),
+        el(
+          "button",
+          {
+            type: "button",
+            class: "primary",
+            onclick: () => {
+              book.phase = "review";
+              render();
+            },
+          },
+          "Back to details",
+        ),
+      );
+    }
+    const entries = bookedEntries();
+    const ready = book.phase === "review" && entries.length && !book.signedOut;
+    const realAllowed = ready && BK.recurrenceFor(entries).known;
+    return el(
+      "div",
+      { class: "foot" },
+      back,
+      el("span", { class: "summary" }, state.dryRun ? "Dry run is on" : ""),
       el(
         "button",
-        { type: "button", class: "primary", disabled: true, title: toBook ? "Adding to the EMS cart comes in the next update" : null },
-        `Add ${plural(toBook, "session")} to cart`,
+        { type: "button", class: "primary", disabled: !(state.dryRun ? ready : realAllowed), onclick: createReservation },
+        book.phase === "saving" ? "Creating..." : state.dryRun ? `Dry run: build the request` : `Create reservation · ${plural(entries.length, "session")}`,
       ),
     );
   }
@@ -612,6 +1016,8 @@
     if (!res.ok) return fail(res);
     state.base = res.base;
     state.items = res.data.items;
+    state.me = res.data.me || null;
+    retryPendingSave();
     state.phase = "ready";
     if (!state.items.some((i) => i.id === state.selected)) state.selected = state.items[0]?.id ?? null;
     if (state.selected) return pick(state.selected);
@@ -625,6 +1031,7 @@
     state.headcount = null;
     state.hcDraft = null;
     state.picks = null;
+    state.book = null;
     state.showAll = {};
     state.buildingId = -1;
     state.roomType = "";
@@ -641,6 +1048,12 @@
 
   function openPanel() {
     state.open = true;
+    state.flash = null;
+    chrome.storage.sync.get("dryRun").then(({ dryRun }) => {
+      state.dryRun = dryRun !== false;
+      render();
+    });
+    chrome.storage.local.get("emsPhone").then(({ emsPhone }) => (state.savedPhone = emsPhone || ""));
     state.recurrence = hasRecurrence();
     load();
   }

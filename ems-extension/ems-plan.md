@@ -133,10 +133,18 @@ Built to take more sources than education (calendar events next). Each source pl
 
 ### Phase 5: Booking (write)
 
-- [ ] On **Book**: one `AddToCartCheck` per slot and room; stop and show the messages if any date is unavailable
-- [ ] Build `cartBookings` from the cart check responses, fill `reservationDetails`, send one `SaveReservation`
-- [ ] On success, PATCH the reservation ID onto every booked session; skip sessions that already have one
-- [ ] Dry-run flag that stops right before `SaveReservation`
+The extension sends the same two calls the EMS page sends, and the person reviews everything in the panel before clicking **Create reservation** (decided Dec 14 instead of filling EMS's own on-page cart and form, which nobody has captured and which would break when EMS changes its page).
+
+- [x] **Add N sessions to cart**: one `AddToCartCheck` per cart step (room + time, all its dates); shows each step as ready or not available with EMS's messages and holidays
+- [x] Review: Reservation Details filled in and editable (event name from the mini-series, Event Type Lecture (or Conference if the template has no Lecture), group matching your name, contact name, phone and email from DALI OS or a phone saved once), with source tags; the template's required fields are checked
+- [x] **Create reservation**: one `SaveReservation` built from the cart checks' `cartBookings`; reads the reservation ID and summary link, and shows EMS's conflict and email or calendar warnings
+- [x] Save back to DALI OS (PATCH bookings); if it fails, the extension keeps it and retries the next time it opens
+- [x] Dry run (on by default, toolbar popup): builds the exact `SaveReservation` request and shows it without sending
+- [ ] Real booking only for one room at one time across several dates, the only captured `recurrences` shape. Capture a one-date save and a two-room save to allow the rest
+- [x] One real booking (Dec 14: two sessions, one room, saved to DALI OS as Confirmed with the summary link)
+- [ ] Room taken since the search: offer the next best room for those dates, and **Retry failed**
+- [x] **Room bookings** pop-up on the Sessions tab: every session's room, status and EMS link, with a pending count on the button. Its **Book rooms in EMS** (Core, while an upcoming session needs a room) links to `/web/RoomRequest.aspx`; you pick a template there, open the panel and choose the course
+- [x] **Remove booking** in the session's EMS tag menu (Core): deletes the booking in DALI OS only and clears the location if it's still the EMS room. Cancelling in EMS stays manual
 
 ### Phase 6: Ship to admins
 

@@ -10,8 +10,16 @@ for (const [key, { label }] of Object.entries(SERVERS)) {
   select.append(option);
 }
 
-chrome.storage.sync.get("server").then(({ server }) => {
+const dryRun = document.getElementById("dryRun");
+
+chrome.storage.sync.get(["server", "dryRun"]).then(({ server, dryRun: dry }) => {
   select.value = serverKey(server);
+  dryRun.checked = dry !== false;
+});
+
+dryRun.addEventListener("change", async () => {
+  await chrome.storage.sync.set({ dryRun: dryRun.checked });
+  saved.textContent = dryRun.checked ? "Dry run is on. Nothing is sent to EMS." : "Dry run is off. Create reservation books for real.";
 });
 
 select.addEventListener("change", async () => {

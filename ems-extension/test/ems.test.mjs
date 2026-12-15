@@ -210,7 +210,6 @@ test("parseTemplateRules turns the page's template into the extension's config",
     timeZoneId: 61,
     minuteBias: -300,
     eventTypes: [{ id: 67, label: "Conference" }],
-    conferenceEventTypeId: 67,
     setupTypes: [{ id: 9, label: "Conference" }],
     defaultSetupTypeId: 9,
     buildings: [
@@ -245,7 +244,6 @@ test("parseTemplateRules tolerates missing lists, other date formats and no Conf
   const c = E.parseTemplateRules({
     templateRules: { Id: 71, TimeZoneId: 61, EventTypes: [{ Id: 5, Description: "Meeting" }], FirstAllowedBookingDate: "1/5/2027", Facilities: [{ Description: "No id" }] },
   });
-  assert.equal(c.conferenceEventTypeId, null);
   assert.equal(c.firstDate, "2027-01-05");
   assert.equal(c.lastDate, null);
   assert.deepEqual(c.buildings, []);

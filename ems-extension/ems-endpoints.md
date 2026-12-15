@@ -402,7 +402,7 @@ Fires when a setup type is picked for a room (`{"roomId": 5200, "setupTypeId": "
 - [ ] `GetAvailabilityList` response, trimmed to one or two rooms
 - [ ] `AddToCartCheck` response for a taken room (free room done)
 - [x] Mixed times in one reservation: works with one search and cart check per time slot, then one save
-- [ ] What `recurrences` looks like when Recurrence isn't used
+- [ ] What `recurrences` looks like when Recurrence isn't used (a one-date booking), and for a cart with two rooms or two times. Until then the extension only does a dry run for these carts
 - [ ] Done: the CSRF token is the hidden input #deaCSRFToken
 - [ ] Full name of the GetBrowseLocationsRooms method
 - [ ] Where the page keeps `GroupId`, `EventTypeId` and the contact info, so the extension can read them

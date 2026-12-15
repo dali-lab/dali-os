@@ -34,7 +34,7 @@ test("offering options show sessions and what's left to book", () => {
 });
 
 test("the button shows only on Create A Reservation", () => {
-  assert.equal(F.isReservationPage("DARTMOUTH Create A Reservation Zou, Joyce"), true);
+  assert.equal(F.isReservationPage("DARTMOUTH Create A Reservation Doe, Alex"), true);
   assert.equal(F.isReservationPage("My Reservations"), false);
   assert.equal(F.isReservationPage(undefined), false);
 });

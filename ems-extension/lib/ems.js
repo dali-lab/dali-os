@@ -199,7 +199,6 @@
       timeZoneId,
       minuteBias: Number.isFinite(bias) ? bias : null,
       eventTypes,
-      conferenceEventTypeId: eventTypes.find((e) => /^conference$/i.test(e.label))?.id ?? null,
       setupTypes,
       defaultSetupTypeId: setupTypes[0]?.id ?? null,
       buildings: options(rules.Facilities),

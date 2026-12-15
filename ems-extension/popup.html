@@ -25,6 +25,9 @@
         font-weight: 600;
         color: #13293a;
       }
+      .toggle { flex-direction: row; align-items: flex-start; gap: 8px; margin-top: 12px; font-weight: 500; color: #13293a; }
+      .toggle input { margin: 2px 0 0; accent-color: #0f6e7d; }
+      .toggle small { display: block; color: #78899a; font-size: 11px; }
       .saved { margin-top: 8px; min-height: 16px; font-size: 12px; color: #0f7a4d; }
     </style>
   </head>
@@ -34,6 +37,10 @@
     <label>
       DALI OS server
       <select id="server"></select>
+    </label>
+    <label class="toggle">
+      <input type="checkbox" id="dryRun" />
+      <span>Dry run<small>Builds the reservation and shows it without sending it to EMS.</small></span>
     </label>
     <div class="saved" id="saved" role="status"></div>
     <script type="module" src="popup.js"></script>
