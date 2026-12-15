@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { ExpenseViewer } from "../../lib/access";
-import { OWN, buildPatch, cardChoice, formBlockers, initialForm, permissionsFor } from "../card-form";
+import { OWN, buildPatch, cardChoice, formBlockers, initialForm, permissionsFor, showsAttendees } from "../card-form";
 import { cardSaveFields, categorySaveFields, initialCardForm } from "../CardForms";
 import { noReceiptFields, noReceiptMissing } from "../NoReceiptForm";
-import { importFields, mappingReady } from "../StatementUpload";
+import { importFields, importSummaryLine, mappingReady, matchSummaryLine } from "../StatementUpload";
 import { view } from "./fixtures";
 
 const viewer = (over: Partial<ExpenseViewer> = {}): ExpenseViewer => ({ userId: "filer", isCore: false, isStaff: false, ownedCardIds: [], ...over });
@@ -139,9 +139,72 @@ describe("card and statement helpers", () => {
     expect(mappingReady(headers, { date: "", merchant: "Description", amount: "Amount", invertSign: false })).toBe(false);
     expect(mappingReady(headers, { date: "Nope", merchant: "Description", amount: "Amount", invertSign: false })).toBe(false);
   });
+  it("needs a status column from the header only when one is chosen", () => {
+    const headers = ["Date", "Description", "Amount", "Status"];
+    const base = { date: "Date", merchant: "Description", amount: "Amount", invertSign: false };
+    expect(mappingReady(headers, { ...base, status: "Status" })).toBe(true);
+    expect(mappingReady(headers, { ...base, status: "" })).toBe(true);
+    expect(mappingReady(headers, { ...base, status: "Nope" })).toBe(false);
+    expect(mappingReady(headers, { ...base, status: "Amount" })).toBe(false);
+  });
+  it("posts the status column only when one is chosen", () => {
+    const m = { date: "D", merchant: "M", amount: "A", invertSign: false };
+    expect(importFields("k1", "csv", { ...m, status: "S" }).status).toBe("S");
+    expect(importFields("k1", "csv", { ...m, status: "" })).not.toHaveProperty("status");
+  });
   it("posts the mapping and the sign toggle", () => {
     const m = { date: "D", merchant: "M", amount: "A", invertSign: true };
     expect(importFields("k1", "csv", m)).toEqual({ cardId: "k1", csv: "csv", date: "D", merchant: "M", amount: "A", invertSign: "1" });
     expect(importFields("k1", "csv", { ...m, invertSign: false }).invertSign).toBeUndefined();
+  });
+});
+
+describe("import summary", () => {
+  const base = { imported: 0, skipped: 0, skippedPending: 0, batchId: null, matched: 0, needsReceipt: 0, notOnStatement: 0, ambiguous: 0, errors: [] };
+  it("says what was new, already here and pending", () => {
+    expect(importSummaryLine({ ...base, imported: 12, skipped: 30, skippedPending: 3 })).toBe(
+      "12 new charges. 30 were already here from the last upload. 3 pending charges left out until they post.",
+    );
+  });
+  it("leaves out the parts that are zero and uses singular forms", () => {
+    expect(importSummaryLine({ ...base, imported: 1 })).toBe("1 new charge.");
+    expect(importSummaryLine({ ...base, imported: 2, skipped: 1, skippedPending: 1 })).toBe(
+      "2 new charges. 1 was already here from the last upload. 1 pending charge left out until it posts.",
+    );
+    expect(importSummaryLine(base)).toBe("No new charges.");
+  });
+  it("summarizes matching and unreadable rows", () => {
+    expect(matchSummaryLine({ ...base, matched: 2, needsReceipt: 3, ambiguous: 1, errors: [{ line: 2, message: "x" }] })).toBe(
+      "2 matched, 3 need a receipt, 1 need you to pick. 1 row couldn't be read.",
+    );
+  });
+});
+
+describe("attendees and project in the form", () => {
+  it("starts from what the expense has", () => {
+    const form = initialForm(view({ attendeeIds: ["a"], projectId: "p1" }));
+    expect(form).toMatchObject({ attendeeIds: ["a"], projectId: "p1" });
+    expect(initialForm(view())).toMatchObject({ attendeeIds: [], projectId: "" });
+  });
+  it("patches the attendees and project only when they change", () => {
+    const e = view({ attendeeIds: ["a", "b"], projectId: "p1" });
+    const form = initialForm(e);
+    expect(buildPatch(form, e, "edit")).toEqual({});
+    expect(buildPatch({ ...form, attendeeIds: ["b", "a"] }, e, "edit")).toEqual({});
+    expect(buildPatch({ ...form, attendeeIds: ["a"] }, e, "edit")).toEqual({ attendeeIds: ["a"] });
+    expect(buildPatch({ ...form, projectId: "" }, e, "edit")).toEqual({ projectId: null });
+    expect(buildPatch({ ...form, projectId: "p2" }, e, "edit")).toEqual({ projectId: "p2" });
+  });
+  it("leaves them out of an approver's coding edit", () => {
+    const e = view();
+    expect(buildPatch({ ...initialForm(e), attendeeIds: ["a"], projectId: "p1" }, e, "coding")).toEqual({});
+  });
+  it("shows the attendee picker for a team meal, a filled list or the check", () => {
+    const e = view();
+    expect(showsAttendees(e, initialForm(e))).toBe(false);
+    expect(showsAttendees(view({ teamMeal: true }), initialForm(e))).toBe(true);
+    expect(showsAttendees(e, { ...initialForm(e), attendeeIds: ["a"] })).toBe(true);
+    const checked = view({ checks: [{ code: "team_meal_attendees", level: "warning", message: "x" }] });
+    expect(showsAttendees(checked, initialForm(checked))).toBe(true);
   });
 });

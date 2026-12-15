@@ -5,6 +5,7 @@ export type StatementMapping = {
   date: string;
   merchant: string;
   amount: string;
+  status?: string;
   invertSign?: boolean;
 };
 
@@ -21,6 +22,7 @@ export type StatementParseResult = {
   headers: string[];
   rows: StatementRowDraft[];
   errors: { line: number; message: string }[];
+  skippedPending: number;
 };
 
 export function parseStatementDate(raw: string): Date | null {
@@ -54,40 +56,52 @@ export function readStatementHeaders(csvText: string): string[] {
   return (readTable(csvText).meta.fields ?? []).filter((h) => h !== "");
 }
 
+export const isPendingStatus = (cell: string | undefined) => /pending/i.test(cell ?? "");
+
+export function countPendingRows(csvText: string, statusColumn: string): number {
+  return readTable(csvText).data.filter((r) => isPendingStatus(r[statusColumn])).length;
+}
+
 export function parseStatementCsv(csvText: string, mapping: StatementMapping): StatementParseResult {
   const table = readTable(csvText);
   const headers = (table.meta.fields ?? []).filter((h) => h !== "");
   const errors: StatementParseResult["errors"] = [];
-  for (const col of [mapping.date, mapping.merchant, mapping.amount]) {
+  for (const col of [mapping.date, mapping.merchant, mapping.amount, ...(mapping.status ? [mapping.status] : [])]) {
     if (!headers.includes(col)) {
       errors.push({ line: 1, message: `Column "${col}" isn't in the file.` });
     }
   }
-  if (errors.length) return { headers, rows: [], errors };
+  if (errors.length) return { headers, rows: [], errors, skippedPending: 0 };
 
   const seen = new Map<string, number>();
   const rows: StatementRowDraft[] = [];
+  let skippedPending = 0;
   table.data.forEach((record, i) => {
     const line = i + 2;
     const rawRow: Record<string, string> = {};
     for (const h of headers) rawRow[h] = (record[h] ?? "").trim();
+    if (mapping.status && isPendingStatus(rawRow[mapping.status])) {
+      skippedPending++;
+      return;
+    }
     const postedAt = parseStatementDate(rawRow[mapping.date]);
     const cents = parseMoneyToCents(rawRow[mapping.amount]);
     const merchant = rawRow[mapping.merchant];
     if (!postedAt) return void errors.push({ line, message: `Couldn't read the date "${rawRow[mapping.date]}".` });
     if (cents === null) return void errors.push({ line, message: `Couldn't read the amount "${rawRow[mapping.amount]}".` });
     if (!merchant) return void errors.push({ line, message: "The merchant is empty." });
-    const canonical = JSON.stringify(headers.map((h) => rawRow[h]));
+    const signed = mapping.invertSign ? -cents : cents;
+    const canonical = JSON.stringify([postedAt.toISOString().slice(0, 10), merchant, signed]);
     const ordinal = seen.get(canonical) ?? 0;
     seen.set(canonical, ordinal + 1);
     rows.push({
       postedAt,
       merchant,
-      amountCents: mapping.invertSign ? -cents : cents,
+      amountCents: signed,
       rawRow,
       canonical,
       ordinal,
     });
   });
-  return { headers, rows, errors };
+  return { headers, rows, errors, skippedPending };
 }

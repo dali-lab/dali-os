@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseStatementCsv, parseStatementDate, readStatementHeaders } from "../statement-csv";
+import { countPendingRows, parseStatementCsv, parseStatementDate, readStatementHeaders } from "../statement-csv";
 import { parseStatementWithFingerprints, rowFingerprint } from "../statement-csv.server";
 
 const map = { date: "Date", merchant: "Description", amount: "Amount" };
@@ -52,7 +52,68 @@ describe("parseStatementCsv", () => {
   });
 });
 
+describe("pending rows", () => {
+  const file = "Date,Description,Amount,Status\n11/17/2026,A,1.00,Posted\n11/18/2026,B,2.00,Pending\n11/19/2026,C,3.00,PENDING AUTH\n11/20/2026,D,4.00,";
+  const mapped = { ...map, status: "Status" };
+
+  it("leaves out rows whose status says pending and counts them", () => {
+    const r = parseStatementCsv(file, mapped);
+    expect(r.rows.map((x) => x.merchant)).toEqual(["A", "D"]);
+    expect(r.skippedPending).toBe(2);
+    expect(r.errors).toEqual([]);
+  });
+  it("keeps every row when no status column is chosen", () => {
+    const r = parseStatementCsv(file, map);
+    expect(r.rows).toHaveLength(4);
+    expect(r.skippedPending).toBe(0);
+  });
+  it("does not report a bad pending row as an error", () => {
+    const r = parseStatementCsv("Date,Description,Amount,Status\nnope,A,abc,Pending", mapped);
+    expect(r.errors).toEqual([]);
+    expect(r.skippedPending).toBe(1);
+  });
+  it("reports a status column that isn't in the file", () => {
+    const r = parseStatementCsv(file, { ...map, status: "State" });
+    expect(r.rows).toEqual([]);
+    expect(r.errors[0].message).toContain('"State"');
+  });
+  it("counts pending rows for the preview", () => {
+    expect(countPendingRows(file, "Status")).toBe(2);
+    expect(countPendingRows(file, "Nope")).toBe(0);
+  });
+});
+
 describe("fingerprints", () => {
+  const fp = (text: string, mapping = map) => parseStatementWithFingerprints(text, mapping).rows.map((r) => r.fingerprint);
+
+  it("ignores columns that aren't the date, merchant or amount", () => {
+    const a = fp("Date,Description,Amount,Balance\n11/17/2026,A,1.00,100.00");
+    const b = fp("Date,Description,Amount,Balance,Ref\n11/17/2026,A,1.00,99.00,x1");
+    expect(a).toEqual(b);
+  });
+  it("reads the same charge written two ways as one", () => {
+    expect(fp(csv("11/17/2026,A,1.00"))).toEqual(fp(csv("2026-11-17, A ,$1")));
+  });
+  it("tells apart a different date, merchant or amount", () => {
+    const base = fp(csv("11/17/2026,A,1.00"))[0];
+    expect(fp(csv("11/18/2026,A,1.00"))[0]).not.toBe(base);
+    expect(fp(csv("11/17/2026,B,1.00"))[0]).not.toBe(base);
+    expect(fp(csv("11/17/2026,A,1.01"))[0]).not.toBe(base);
+  });
+  it("keeps two identical charges on a day as two", () => {
+    const [a, b] = fp(csv("11/17/2026,A,1.00", "11/17/2026,A,1.00"));
+    expect(a).not.toBe(b);
+  });
+  it("adds exactly one when a later file has one more identical charge", () => {
+    const first = new Set(fp(csv("11/17/2026,A,1.00", "11/17/2026,A,1.00")));
+    const second = fp(csv("11/17/2026,A,1.00", "11/17/2026,A,1.00", "11/17/2026,A,1.00"));
+    expect(second.filter((f) => !first.has(f))).toHaveLength(1);
+  });
+  it("matches an inverted-sign file to the same charge", () => {
+    const plain = fp(csv("11/17/2026,A,5.00"));
+    const inverted = fp(csv("11/17/2026,A,-5.00"), { ...map, invertSign: true });
+    expect(inverted).toEqual(plain);
+  });
   it("is stable across parses and distinct for identical rows", () => {
     const text = csv("11/17/2026,A,1.00", "11/17/2026,A,1.00");
     const a = parseStatementWithFingerprints(text, map).rows.map((r) => r.fingerprint);

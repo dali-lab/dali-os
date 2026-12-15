@@ -9,7 +9,9 @@ const dialog = vi.hoisted(() => ({ confirm: vi.fn(), prompt: vi.fn(), choice: vi
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => dialog }));
 vi.mock("~/components/ui/toast", () => ({ useToast: () => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn() }) }));
 vi.mock("~/components/ui/floating", () => ({
-  Select: ({ ariaLabel, value }: { ariaLabel?: string; value?: string }) => createElement("div", { "data-select": ariaLabel }, value),
+  Select: ({ ariaLabel, value, options }: { ariaLabel?: string; value?: string; options?: { value: string; label: string }[] }) =>
+    createElement("div", { "data-select": ariaLabel, "data-options": options?.map((o) => o.label).join("|") }, value),
+  MultiSelect: ({ ariaLabel, values }: { ariaLabel?: string; values?: string[] }) => createElement("div", { "data-multi": ariaLabel }, values?.join(",")),
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("~/components/ui/DateField", () => ({
@@ -89,6 +91,56 @@ describe("ExpenseCard as the filer", () => {
   it("shows the owner note for a staff card", () => {
     mount({ actions: makeActions(), expense: view({ paidWith: "STAFF_CARD", cardId: "k1" }) });
     expect(text()).toContain("Goes to Grace Hopper, who owns this card.");
+  });
+
+  it("tells the owner of the card it goes to staff", () => {
+    const own = [{ ...cards[0], ownerId: "filer" }];
+    mount({ actions: makeActions(), cards: own, expense: view({ paidWith: "STAFF_CARD", cardId: "k1" }) });
+    expect(text()).toContain("Goes to staff for review, since this is your card.");
+    expect(text()).not.toContain("who owns this card");
+  });
+
+  it("shows the who was there picker on a team meal", () => {
+    const actions = makeActions();
+    mount({ actions, filing: { people: [{ id: "a", name: "Ada Lovelace" }], projects: [] }, expense: view({ teamMeal: true }) });
+    expect(container.querySelector('[data-multi="Who was there"]')).toBeTruthy();
+  });
+
+  it("shows who was there when names are already on the expense or the check asks", () => {
+    mount({ actions: makeActions(), expense: view({ attendeeIds: ["a"] }) });
+    expect(container.querySelector('[data-multi="Who was there"]')?.textContent).toBe("a");
+    act(() => root.unmount());
+    container.remove();
+    mount({ actions: makeActions(), expense: view({ checks: [{ code: "team_meal_attendees", level: "warning", message: "Add who attended the team meal." }] }) });
+    expect(container.querySelector('[data-multi="Who was there"]')).toBeTruthy();
+  });
+
+  it("leaves out who was there for an ordinary expense", () => {
+    mount({ actions: makeActions() });
+    expect(container.querySelector('[data-multi="Who was there"]')).toBeNull();
+  });
+
+  it("offers the filer's projects with the helper text", () => {
+    mount({ actions: makeActions(), filing: { people: [], projects: [{ id: "p1", name: "Atlas" }] } });
+    expect(container.querySelector('[data-select="Project"]')?.getAttribute("data-options")).toBe("No project|Atlas");
+    expect(text()).toContain("Optional. Counts toward the project in the budget.");
+  });
+
+  it("keeps a project the filer no longer has in the list", () => {
+    mount({ actions: makeActions(), expense: view({ projectId: "old", projectName: "Old project" }) });
+    expect(container.querySelector('[data-select="Project"]')?.getAttribute("data-options")).toBe("No project|Old project");
+  });
+
+  it("shows an approver the names and project as text", () => {
+    mount({
+      actions: makeActions(),
+      viewer: { userId: "owner", isCore: false, isStaff: true, ownedCardIds: [] },
+      expense: view({ status: "SUBMITTED", teamMeal: true, attendeeIds: ["a", "b"], attendeeNames: ["Ada Lovelace", "Grace Hopper"], projectId: "p1", projectName: "Atlas" }),
+    });
+    expect(text()).toContain("Who was there: Ada Lovelace, Grace Hopper");
+    expect(text()).toContain("Project: Atlas");
+    expect(container.querySelector('[data-multi="Who was there"]')).toBeNull();
+    expect(container.querySelector('[data-select="Project"]')).toBeNull();
   });
 
   it("saves only when something changed", () => {

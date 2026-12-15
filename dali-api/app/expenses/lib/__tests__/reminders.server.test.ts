@@ -6,7 +6,7 @@ const m = vi.hoisted(() => ({
   resolveGroupMembers: vi.fn(),
   prisma: {
     cardStatementCharge: { findUnique: vi.fn() },
-    notification: { findFirst: vi.fn() },
+    notification: { findMany: vi.fn() },
     expense: { findMany: vi.fn() },
     adminMembership: { findMany: vi.fn() },
   },
@@ -36,7 +36,7 @@ beforeEach(() => {
   m.notify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
   m.flag.mockResolvedValue(true);
   m.prisma.cardStatementCharge.findUnique.mockResolvedValue(charge());
-  m.prisma.notification.findFirst.mockResolvedValue(null);
+  m.prisma.notification.findMany.mockResolvedValue([]);
 });
 
 describe("requestReceipt", () => {
@@ -68,10 +68,42 @@ describe("requestReceipt", () => {
   });
 
   it("does not re-notify within 24 hours", async () => {
-    m.prisma.notification.findFirst.mockResolvedValue({ id: "n1" });
+    m.prisma.notification.findMany.mockResolvedValue([{ recipientUserId: "h1" }, { recipientUserId: "h2" }]);
     expect(await requestReceipt(viewer(), "ch1", NOW)).toEqual({ notified: 0 });
     expect(m.notify).not.toHaveBeenCalled();
-    expect(m.prisma.notification.findFirst.mock.calls[0][0].where.createdAt.gt).toEqual(new Date("2026-11-19T12:00:00Z"));
+    expect(m.prisma.notification.findMany.mock.calls[0][0].where.createdAt.gt).toEqual(new Date("2026-11-19T12:00:00Z"));
+  });
+
+  it("skips only the holders who were asked in the last 24 hours", async () => {
+    m.prisma.notification.findMany.mockResolvedValue([{ recipientUserId: "h1" }]);
+    expect(await requestReceipt(viewer(), "ch1", NOW)).toEqual({ notified: 1 });
+    expect(m.notify.mock.calls[0][0].recipients).toEqual([{ userId: "h2" }]);
+  });
+
+  it("notifies only the chosen holder", async () => {
+    const res = await requestReceipt(viewer(), "ch1", NOW, { userId: "h2" });
+    expect(res).toEqual({ notified: 1 });
+    expect(m.notify.mock.calls[0][0].recipients).toEqual([{ userId: "h2" }]);
+  });
+
+  it("lets a request name the card owner, and a group member", async () => {
+    m.prisma.cardStatementCharge.findUnique.mockResolvedValue(
+      charge({ card: { id: "c1", nickname: "Social", ownerId: "owner", holderIds: [], holderGroupIds: ["g1"] } }),
+    );
+    m.resolveGroupMembers.mockResolvedValue(["m1"]);
+    await requestReceipt(viewer({ userId: "core", isCore: true, ownedCardIds: [] }), "ch1", NOW, { userId: "owner" });
+    await requestReceipt(viewer({ userId: "core", isCore: true, ownedCardIds: [] }), "ch1", NOW, { userId: "m1" });
+    expect(m.notify.mock.calls.map((c) => c[0].recipients)).toEqual([[{ userId: "owner" }], [{ userId: "m1" }]]);
+  });
+
+  it("rejects a person who does not hold the card", async () => {
+    await expect(requestReceipt(viewer(), "ch1", NOW, { userId: "stranger" })).rejects.toMatchObject({ code: "invalid" });
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it("does not notify the requester even when named", async () => {
+    expect(await requestReceipt(viewer({ userId: "owner" }), "ch1", NOW, { userId: "owner" })).toEqual({ notified: 0 });
+    expect(m.notify).not.toHaveBeenCalled();
   });
 
   it("rejects people who neither own the card nor are Core", async () => {

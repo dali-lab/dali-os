@@ -19,6 +19,7 @@ import {
   markPaid,
   matchCharge,
   submitExpense,
+  undoStatementImport,
   unmatchCharge,
   updateCard,
   updateCategory,
@@ -84,6 +85,7 @@ export function toUpdateInput(raw: RawPatch): UpdateExpenseInput {
       out.totalCents = cents;
     }
   }
+  if ("projectId" in raw) out.projectId = typeof raw.projectId === "string" && raw.projectId ? raw.projectId : null;
   if (Array.isArray(raw.attendeeIds)) out.attendeeIds = raw.attendeeIds.filter((x): x is string => typeof x === "string");
   return out;
 }
@@ -234,9 +236,14 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
         date: text(form, "date"),
         merchant: text(form, "merchant"),
         amount: text(form, "amount"),
+        ...(optional(form, "status") ? { status: text(form, "status") } : {}),
         invertSign: form.get("invertSign") === "1",
       });
       return ok({ summary });
+    }
+    case "undo-statement": {
+      const { removed } = await undoStatementImport(viewer, requireId(form, "cardId"), requireId(form, "batchId"));
+      return ok({ message: `Removed ${removed} charge${removed === 1 ? "" : "s"}.` });
     }
     case "match-charge": {
       await matchCharge(viewer, requireId(form, "expenseId"), requireId(form, "chargeId"));
@@ -247,8 +254,10 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
       return ok({ message: "Unmatched." });
     }
     case "request-receipt": {
-      const { notified } = await requestReceipt(viewer, requireId(form, "chargeId"));
-      return ok({ message: notified > 0 ? "Card holders were asked for a receipt." : "Card holders were asked recently." });
+      const userId = optional(form, "userId");
+      const { notified } = await requestReceipt(viewer, requireId(form, "chargeId"), new Date(), { userId });
+      const who = userId ? "They were" : "Card holders were";
+      return ok({ message: notified > 0 ? `${who} asked for a receipt.` : `${who} asked recently.` });
     }
     default:
       return Response.json({ ok: false, error: "Unknown request." }, { status: 400 });

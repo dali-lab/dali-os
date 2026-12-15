@@ -13,7 +13,8 @@ import { formatCents } from "../lib/money";
 import { CardFormModal, CategoryFormModal } from "./CardForms";
 import { cardLabel, formatDay } from "./format";
 import { NoReceiptForm } from "./NoReceiptForm";
-import { StatementUpload } from "./StatementUpload";
+import { AskForReceipt } from "./AskForReceipt";
+import { StatementUpload, type LastBatch } from "./StatementUpload";
 import type { CardOption, CategoryOption, ChargeRow, ExpenseRow, GroupRow, ImportSummaryView, PersonRow, ViewerSummary } from "./types";
 import { useExpenseActions } from "./useExpenseActions";
 
@@ -22,7 +23,10 @@ export type CardsTabData = {
   selectedCardId: string | null;
   chargeFilter: string;
   charges: ChargeRow[];
+  openCharges: ChargeRow[];
   candidates: ExpenseRow[];
+  holders: PersonRow[];
+  lastBatch: LastBatch | null;
   members: PersonRow[];
   staff: PersonRow[];
   groups: GroupRow[];
@@ -31,8 +35,13 @@ export type CardsTabData = {
 export const CHARGE_PILL: Record<ChargeRow["state"], { label: string; tone: PillTone }> = {
   needs_receipt: { label: "Needs a receipt", tone: "warning" },
   matched: { label: "Matched", tone: "success" },
+  waiting: { label: "Waiting on review", tone: "warning" },
   refund: { label: "Refund", tone: "neutral" },
 };
+
+export function chargePill(charge: Pick<ChargeRow, "state" | "canReview">): { label: string; tone: PillTone } {
+  return charge.state === "waiting" && charge.canReview ? { label: "Waiting on you", tone: "warning" } : CHARGE_PILL[charge.state];
+}
 
 export function CardsTab({
   viewer,
@@ -65,6 +74,7 @@ export function CardsTab({
       if (intent === "card-save") setCardModal(null);
       if (intent === "category-save") setCategoryModal(null);
       if (intent === "import-statement" && result.summary) setSummary(result.summary);
+      if (intent === "undo-statement") setSummary(null);
       if (intent === "create-no-receipt" && result.expenseId) {
         setFiling(null);
         onOpenExpense(result.expenseId);
@@ -88,6 +98,16 @@ export function CardsTab({
   const canFileOnSelected = Boolean(selected && fileableCards.some((c) => c.id === selected.id));
   const inCardModal = actions.pendingIntent === "card-save" || actions.error;
   const formError = actions.error;
+
+  const undoUpload = async (batch: LastBatch) => {
+    const yes = await dialog.confirm({
+      title: "Undo this upload?",
+      description: `Removes the ${batch.count} ${batch.count === 1 ? "charge" : "charges"} it added. Expenses they matched go back to Not on the statement yet.`,
+      confirmLabel: "Undo upload",
+      tone: "destructive",
+    });
+    if (yes && selected) actions.submit("undo-statement", { cardId: selected.id, batchId: batch.id });
+  };
 
   const archive = (id: string) => {
     setLastArchive(id);
@@ -127,6 +147,8 @@ export function CardsTab({
           busy={actions.pendingIntent === "import-statement"}
           error={actions.error && !cardModal && !categoryModal ? actions.error : null}
           summary={summary}
+          lastBatch={tab.lastBatch}
+          onUndo={undoUpload}
           onImport={(fields) => {
             setSummary(null);
             actions.submit("import-statement", fields);
@@ -145,6 +167,7 @@ export function CardsTab({
               options={[
                 { value: "all", label: "All" },
                 { value: "needs", label: "Needs a receipt" },
+                { value: "waiting", label: "Waiting on review" },
                 { value: "matched", label: "Matched" },
               ]}
             />
@@ -158,9 +181,10 @@ export function CardsTab({
                   key={c.id}
                   charge={c}
                   candidates={tab.candidates}
+                  holders={tab.holders}
                   canFile={canFileOnSelected}
                   busy={actions.busy}
-                  onAsk={() => actions.submit("request-receipt", { chargeId: c.id })}
+                  onAsk={(userId) => actions.submit("request-receipt", { chargeId: c.id, ...(userId ? { userId } : {}) })}
                   onFile={() => setFiling(c)}
                   onMatch={(expenseId) => actions.submit("match-charge", { expenseId, chargeId: c.id })}
                   onUnmatch={() => c.expenseId && actions.submit("unmatch-charge", { expenseId: c.expenseId })}
@@ -174,6 +198,27 @@ export function CardsTab({
               {actions.error}
             </p>
           )}
+        </section>
+      )}
+
+      {selected && tab.candidates.length > 0 && (
+        <section className={cn(panel, "flex flex-col gap-2 p-2")} aria-label="Not on the statement yet">
+          <div className="flex flex-col gap-0.5 px-3 pt-2">
+            <h2 className="text-sm font-semibold text-foreground">Not on the statement yet</h2>
+            <p className="text-xs text-os-grey">Reviewed expenses on this card with no matching charge. Most show up on the next statement.</p>
+          </div>
+          <ul className="flex flex-col divide-y divide-os-container">
+            {tab.candidates.map((e) => (
+              <PendingExpenseItem
+                key={e.id}
+                expense={e}
+                charges={tab.openCharges}
+                busy={actions.busy}
+                onOpen={() => onOpenExpense(e.id)}
+                onMatch={(chargeId) => actions.submit("match-charge", { expenseId: e.id, chargeId })}
+              />
+            ))}
+          </ul>
         </section>
       )}
 
@@ -252,6 +297,7 @@ export function CardsTab({
 function ChargeItem({
   charge,
   candidates,
+  holders,
   canFile,
   busy,
   onAsk,
@@ -262,15 +308,16 @@ function ChargeItem({
 }: {
   charge: ChargeRow;
   candidates: ExpenseRow[];
+  holders: PersonRow[];
   canFile: boolean;
   busy: boolean;
-  onAsk: () => void;
+  onAsk: (userId: string | null) => void;
   onFile: () => void;
   onMatch: (expenseId: string) => void;
   onUnmatch: () => void;
   onOpen: () => void;
 }) {
-  const pill = CHARGE_PILL[charge.state];
+  const pill = chargePill(charge);
   return (
     <li className="flex flex-wrap items-center gap-3 px-3 py-3">
       <span className="flex min-w-0 flex-1 flex-col">
@@ -282,7 +329,7 @@ function ChargeItem({
       </span>
       {charge.state === "needs_receipt" && (
         <span className="flex items-center gap-2">
-          <Button size="xs" variant="secondary" disabled={busy} onClick={onAsk}>Ask card holders</Button>
+          <AskForReceipt charge={charge} holders={holders} busy={busy} onSend={onAsk} />
           {canFile && <Button size="xs" variant="ghost" onClick={onFile}>File without receipt</Button>}
           {candidates.length > 0 && (
             <Select
@@ -298,14 +345,54 @@ function ChargeItem({
           )}
         </span>
       )}
-      {charge.state === "matched" && (
+      {(charge.state === "matched" || charge.state === "waiting") && (
         <span className="flex items-center gap-2">
           <Button size="xs" variant="ghost" onClick={onOpen}>Open</Button>
-          <Button size="xs" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>
+          {charge.state === "matched" && <Button size="xs" variant="ghost" disabled={busy} onClick={onUnmatch}>Unmatch</Button>}
         </span>
       )}
       <Pill tone={pill.tone} size="sm">{pill.label}</Pill>
       <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">{formatCents(charge.amountCents)}</span>
+    </li>
+  );
+}
+
+function PendingExpenseItem({
+  expense,
+  charges,
+  busy,
+  onOpen,
+  onMatch,
+}: {
+  expense: ExpenseRow;
+  charges: ChargeRow[];
+  busy: boolean;
+  onOpen: () => void;
+  onMatch: (chargeId: string) => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 px-3 py-3">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 flex-col text-left">
+        <span className="truncate font-mono text-sm text-foreground">{expense.merchant ?? "Expense"}</span>
+        <span className="truncate text-xs text-os-grey">
+          {[expense.purpose, `filed by ${expense.submitterName}`].filter(Boolean).join(" · ")}
+          {expense.purchasedAt ? ` · ${formatDay(expense.purchasedAt)}` : ""}
+        </span>
+      </button>
+      {charges.length > 0 && (
+        <Select
+          ariaLabel={`Match ${expense.merchant ?? "expense"} to a charge`}
+          value=""
+          placeholder="Match to charge"
+          disabled={busy}
+          onChange={(id) => id && onMatch(id)}
+          options={charges.map((c) => ({ value: c.id, label: `${c.merchant} · ${formatCents(c.amountCents)} · ${formatDay(c.postedAt)}` }))}
+        />
+      )}
+      <Pill tone="success" size="sm">Reviewed</Pill>
+      <span className="w-20 shrink-0 text-right text-sm font-medium tabular-nums text-foreground">
+        {expense.totalCents === null ? "" : formatCents(expense.totalCents)}
+      </span>
     </li>
   );
 }

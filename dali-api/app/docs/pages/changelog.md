@@ -14,9 +14,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - [Webhooks](/building/webhooks) with signed deliveries, retries and test events.
 - [Service accounts](/building/service-accounts) with the `member_read`, `project` and `public_site` policies.
 - `create_drive_file_upload` returns an upload link and the key to pass to `upload_drive_file`.
+- `import_card_statement` accepts an optional `status` column in its mapping and returns `skippedPending`. The `expense.statement.undone` event fires when a statement upload is undone.
 
 ### Changed
 
+- `import_card_statement` skips a charge with the same date, merchant and amount as one already imported. `list_card_charges` has a `waiting` state for a charge whose expense is filed but not reviewed.
 - Service account keys can last 1 year or never expire (#3094).
 - `update_project`: `calendarEmail`, `repoUrls`, `githubTeamSlug` and `slackChannelName` are Core only. `repoUrls` entries must be `https://github.com` links in the lab's GitHub organization.
 - `link_task_to_github` and `create_task` with `mirrorToGithubRepo` only accept a project repository in the lab's GitHub organization.

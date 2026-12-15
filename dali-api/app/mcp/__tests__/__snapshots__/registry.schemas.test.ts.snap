@@ -10837,7 +10837,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "import_card_statement",
-  "description": "Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. Only the card's owner or Core.",
+  "description": "Import a statement CSV uploaded with create_card_statement_upload into a card. The mapping names the CSV's column headers exactly: date, merchant and amount. Set invertSign true when the bank lists purchases as negative numbers. Charges already imported are skipped, new charges are matched to expenses, and the file is deleted afterwards. Returns imported, skipped, skippedPending, matched, needsReceipt, notOnStatement and ambiguous counts plus row errors. A charge counts as already imported when its date, merchant and amount match one from an earlier upload. Only the card's owner or Core.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10869,6 +10869,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
             "minLength": 1,
             "description": "Header of the amount column."
           },
+          "status": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional header of a status column. Rows whose status says Pending are left out and come in with a later upload once they post."
+          },
           "invertSign": {
             "type": "boolean"
           }
@@ -10892,7 +10897,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_card_charges",
-  "description": "List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has one, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.",
+  "description": "List imported statement charges on a card, newest first. state 'needs_receipt' is a charge with no expense, 'matched' has a reviewed one, 'waiting' has one that is filed but not reviewed yet, 'refund' is a credit. Amounts are decimal strings. Only the card's owner or Core.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10904,6 +10909,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
         "type": "string",
         "enum": [
           "matched",
+          "waiting",
           "needs_receipt",
           "refund"
         ]

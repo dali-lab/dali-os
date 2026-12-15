@@ -9004,6 +9004,7 @@ model CardStatementCharge {
   refundOfChargeId String?
   importedById     String
   importedAt       DateTime              @default(now())
+  importBatchId    String?
   card             ExpenseCard           @relation(fields: [cardId], references: [id], onDelete: Restrict)
   refundOf         CardStatementCharge?  @relation("ChargeRefund", fields: [refundOfChargeId], references: [id], onDelete: SetNull)
   refunds          CardStatementCharge[] @relation("ChargeRefund")
@@ -9011,6 +9012,7 @@ model CardStatementCharge {
 
   @@unique([cardId, fingerprint])
   @@index([cardId, postedAt])
+  @@index([cardId, importBatchId])
 }
 
 enum BookingLinkKind {
