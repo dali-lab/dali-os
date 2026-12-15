@@ -415,18 +415,19 @@ function NewPostsPill({ newestAt, enabled }: { newestAt: string | null; enabled:
   return (
     <div ref={anchor} className="pointer-events-none sticky top-2 z-20 -mb-4 flex h-0 justify-center">
       {show && (
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           onClick={() => {
             setDismissedFor(newestAt);
             anchor.current?.scrollIntoView({ behavior: "smooth", block: "start" });
             revalidator.revalidate();
           }}
-          className="os-btn-primary pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
+          className="pointer-events-auto animate-gallery-pill shadow-[0_16px_40px_var(--color-os-shadow)]"
         >
           <ArrowUp className="h-4 w-4" aria-hidden />
           {count === 1 ? "1 new post" : `${count} new posts`}
-        </button>
+        </Button>
       )}
     </div>
   );

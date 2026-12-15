@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ArrowUpRight, Image as ImageIcon, X } from "lucide-react";
 import { Modal } from "~/components/Modal";
+import { buttonClasses } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -23,7 +24,7 @@ export type BannerView = {
 };
 
 const TONE_SURFACE: Record<BannerTone, string> = {
-  Accent: "bg-os-accent text-os-bg",
+  Accent: "bg-os-accent text-os-on-accent",
   Amber: "bg-os-amber text-os-bg",
   Card: "bg-os-card text-foreground",
 };
@@ -51,8 +52,8 @@ export function BannerContent({
   inert?: boolean;
   onCta?: () => void;
 }) {
-  const os = useOsChrome();
   const onTone = banner.kind === "Text" && banner.tone !== "Card";
+  const toneInk = banner.tone === "Accent" ? "text-os-on-accent" : "text-os-bg";
   const text = hasBannerText(banner) && (
     <div className="flex flex-col gap-3">
       {banner.headline && (
@@ -60,14 +61,14 @@ export function BannerContent({
           className={cn(
             "font-heading font-semibold leading-tight",
             banner.kind === "Text" ? "text-4xl md:text-5xl" : banner.kind === "Poster" ? "text-2xl" : "text-3xl",
-            onTone ? "text-os-bg" : "text-foreground",
+            onTone ? toneInk : "text-foreground",
           )}
         >
           {banner.headline}
         </h2>
       )}
       {banner.body && (
-        <p className={cn("max-w-prose whitespace-pre-line text-base leading-relaxed", onTone ? "text-os-bg/80" : "text-os-grey")}>
+        <p className={cn("max-w-prose whitespace-pre-line text-base leading-relaxed", onTone ? `${toneInk} opacity-80` : "text-os-grey")}>
           {banner.body}
         </p>
       )}
@@ -84,7 +85,7 @@ export function BannerContent({
             className={
               onTone
                 ? "inline-flex items-center gap-1.5 rounded-full bg-os-bg px-4 py-2 text-sm font-semibold text-foreground transition-colors hover:bg-os-nav"
-                : cn(os.actionBtnPrimary, "px-4 py-2")
+                : buttonClasses("primary", "md")
             }
           >
             {banner.ctaLabel}
@@ -208,9 +209,9 @@ export function BannerOverlay({
       open
       onClose={() => onClose(false)}
       labelledBy={titleId}
-      className={`fixed inset-0 ${Z.popover} flex items-center justify-center overflow-y-auto bg-black/70 p-4 md:p-8`}
+      layer={Z.popover}
       containerClassName={cn(
-        "relative my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_32px_80px_rgba(0,0,0,0.6)]",
+        "relative my-auto w-full overflow-hidden rounded-os-card border border-os-container bg-os-card shadow-[0_24px_64px_var(--color-os-shadow)]",
         bannerCardWidth(banner) === POSTER_CARD_WIDTH ? "max-w-[480px]" : "max-w-[880px]",
       )}
     >
@@ -221,12 +222,12 @@ export function BannerOverlay({
         type="button"
         onClick={() => onClose(snooze)}
         aria-label="Close banner"
-        className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-black/50 text-white transition-colors hover:bg-black/70"
+        className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-[var(--os-on-art-chip)] text-[var(--os-on-art-ink)] transition-colors hover:bg-[var(--os-on-art-chip-hover)]"
       >
         <X className="h-4 w-4" />
       </button>
       {preview && (
-        <span className="absolute left-4 top-4 z-10 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white">
+        <span className="absolute left-4 top-4 z-10 rounded-full bg-[var(--os-on-art-chip)] px-3 py-1 text-xs font-semibold text-[var(--os-on-art-ink)]">
           Preview. This is what viewers see
         </span>
       )}

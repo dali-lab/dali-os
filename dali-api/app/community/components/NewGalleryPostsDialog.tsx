@@ -332,14 +332,9 @@ export function NewGalleryPostsDialog({
           <button type="button" onClick={onClose} className="os-btn-ghost ml-auto">
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={post}
-            disabled={!canPost}
-            className="os-btn-primary disabled:opacity-50"
-          >
+          <Button variant="primary" size="md" onClick={post} disabled={!canPost}>
             {posting ? "Posting…" : ready.length > 1 ? `Post ${ready.length}` : "Post"}
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>

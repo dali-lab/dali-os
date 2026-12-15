@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { KeyRound, Pencil, Plus } from "lucide-react";
 import { useDialog } from "~/components/ui/dialog";
 import { IconButton } from "~/components/ui/IconButton";
@@ -192,7 +193,7 @@ export function AddPasskeyButton({ state }: { state: PasskeysState }) {
 }
 
 export function PasskeysList({ state }: { state: PasskeysState }) {
-  const { actionBtn, actionBtnPrimary } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const { passkeys, error, editingId, editValue, setEditValue, savingRename } = state;
 
   return (
@@ -232,9 +233,9 @@ export function PasskeysList({ state }: { state: PasskeysState }) {
                       aria-label="Passkey name"
                       className="min-w-48 flex-1"
                     />
-                    <button type="submit" className={actionBtnPrimary} disabled={savingRename}>
+                    <Button type="submit" variant="primary" size="sm" disabled={savingRename}>
                       Save
-                    </button>
+                    </Button>
                     <button type="button" className={actionBtn()} onClick={state.cancelRename}>
                       Cancel
                     </button>

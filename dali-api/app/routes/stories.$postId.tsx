@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { Link, useFetcher, useLoaderData } from "react-router";
 import { ArrowLeft, Check, Pencil, Trash2 } from "lucide-react";
 import type { Route } from "./+types/stories.$postId";
@@ -91,8 +92,9 @@ export default function BlogPostPage() {
           </div>
         )}
         {canApprove && post.status === "review" && (
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             disabled={fetcher.state !== "idle"}
             onClick={() =>
               fetcher.submit(
@@ -100,11 +102,10 @@ export default function BlogPostPage() {
                 { method: "post", action: writePath },
               )
             }
-            className="os-btn-primary os-btn-primary--sm"
           >
             <Check className="h-4 w-4" />
             Approve
-          </button>
+          </Button>
         )}
       </div>
       <div className="border-b border-border pb-4">

@@ -172,14 +172,14 @@ function ChangeCoverDialog({
         <button type="button" onClick={onClose} className="os-btn-ghost">
           Cancel
         </button>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           disabled={!picked || picked === album.coverPostId}
           onClick={() => picked && onPick(picked)}
-          className="os-btn-primary disabled:opacity-50"
         >
           Set as cover
-        </button>
+        </Button>
       </div>
     </Modal>
   );

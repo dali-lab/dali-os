@@ -581,16 +581,9 @@ function CreateGroupForm({
           >
             Cancel
           </button>
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className={cn(
-              "disabled:opacity-60",
-              "os-btn-primary",
-            )}
-          >
+          <Button type="submit" variant="primary" size="md" disabled={!canSubmit}>
             Create group
-          </button>
+          </Button>
         </div>
       </fetcher.Form>
     </div>

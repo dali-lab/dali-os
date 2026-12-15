@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -158,7 +159,7 @@ export function NotificationsSettingsBlock({
   const headers = isMember
     ? CHANNEL_HEADERS
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
-  const { compactField, actionBtn, actionBtnPrimary } = useOsChrome();
+  const { compactField, actionBtn } = useOsChrome();
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
@@ -415,9 +416,9 @@ export function NotificationsSettingsBlock({
             <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>
               Discard
             </button>
-            <button
-              type="button"
-              className={actionBtnPrimary}
+            <Button
+              variant="primary"
+              size="sm"
               disabled={saveFetcher.state !== "idle"}
               onClick={() =>
                 saveFetcher.submit(choicesToFormData(draft), {
@@ -427,7 +428,7 @@ export function NotificationsSettingsBlock({
               }
             >
               {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
