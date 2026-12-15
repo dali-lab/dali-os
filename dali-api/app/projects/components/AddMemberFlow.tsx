@@ -7,6 +7,7 @@ import { Select } from "~/components/ui/floating";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import type { Assignment, MemberInput } from "../lib/staffing-board";
+import { Button } from "~/components/ui/Button";
 
 type ProjectOption = { id: string; name: string; iconEmoji?: string | null };
 
@@ -317,14 +318,12 @@ export function AddMemberFlow({
                         {selected.name} hasn&apos;t bid this cycle. Add them to the board — they land
                         in Unassigned, ready to staff onto a project.
                       </p>
-                      <button
-                        type="button"
+                      <Button variant="primary" size="md" type="button"
                         disabled={busy}
                         onClick={addToBoard}
-                        className="os-btn-primary self-start disabled:opacity-50"
-                      >
+                        className="self-start disabled:opacity-50">
                         {busy ? "Adding…" : "Add to board"}
-                      </button>
+                      </Button>
                     </section>
                   )}
 
@@ -376,14 +375,12 @@ export function AddMemberFlow({
                       buttonClassName={selectClass}
                     />
                   </label>
-                  <button
-                    type="button"
+                  <Button variant="primary" size="md" type="button"
                     disabled={!mentorProjectId || !mentorDomainId || busy}
                     onClick={addExternalMentor}
-                    className="os-btn-primary self-end disabled:opacity-50"
-                  >
+                    className="self-end disabled:opacity-50">
                     {busy ? "Adding…" : "Add mentor"}
-                  </button>
+                  </Button>
                 </section>
               )}
 

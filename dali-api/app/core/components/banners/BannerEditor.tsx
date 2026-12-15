@@ -38,6 +38,7 @@ import {
 import type { BannerDTO } from "~/core/lib/banners.server";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
 
 type EditorData = {
   banner: BannerDTO | null;
@@ -188,9 +189,9 @@ export function BannerEditor({ data }: { data: EditorData }) {
           <button type="button" className={os.actionBtn()} disabled={busy} onClick={() => persist(false)}>
             {existing?.published ? "Unpublish" : "Save draft"}
           </button>
-          <button type="button" className={os.actionBtnPrimary} disabled={busy} onClick={() => persist(true)}>
+          <Button variant="primary" size="sm" type="button" disabled={busy} onClick={() => persist(true)}>
             {existing?.published ? "Save changes" : startsLater ? "Schedule" : "Publish now"}
-          </button>
+          </Button>
         </div>
       </div>
 

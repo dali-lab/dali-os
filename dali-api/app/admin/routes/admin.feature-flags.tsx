@@ -26,6 +26,7 @@ import { Toggle } from "~/components/ui/Toggle";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Radio } from "~/components/ui/Radio";
 import { Combobox, InfoTip, Tooltip } from "~/components/ui/floating";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("flags");
 
@@ -152,7 +153,7 @@ function FlagRow({
   updatedAt: string | undefined;
   first: boolean;
 }) {
-  const { actionBtnPrimary, bodyText } = useOsChrome();
+  const { bodyText } = useOsChrome();
   const toggle = usePersistFlag(flag, members.length);
   const save = usePersistFlag(flag, members.length);
   const busy = toggle.fetcher.state !== "idle" || save.fetcher.state !== "idle";
@@ -354,14 +355,12 @@ function FlagRow({
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
+            <Button variant="primary" size="sm" type="button"
               disabled={busy || !dirty}
               onClick={saveDraft}
-              className={cn(actionBtnPrimary, "disabled:cursor-not-allowed disabled:opacity-50")}
-            >
+              className="disabled:cursor-not-allowed disabled:opacity-50">
               {save.fetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+            </Button>
             {error && <span className="text-xs text-destructive">{error}</span>}
             {justSaved && <span className="text-xs text-os-green">Saved</span>}
           </div>

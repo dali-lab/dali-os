@@ -26,6 +26,7 @@ import { renderEmail } from "~/lib/email";
 import { MailBody } from "~/email/components/MailBody";
 import { renderTemplateMailAt } from "~/email/lib/template-mail";
 import { extractPlaceholders, TEMPLATE_VARIABLES_REGISTRY } from "~/lib/template-variables";
+import { Button } from "~/components/ui/Button";
 
 const TITLE_ID = "admin-email-editor-title";
 
@@ -280,9 +281,9 @@ function TemplatePanel({
             >
               <Send className={os.actionIcon} /> Send test
             </button>
-            <button type="button" className={os.actionBtnPrimary} disabled={busy || !dirty} onClick={() => submit("save")}>
+            <Button variant="primary" size="sm" type="button" disabled={busy || !dirty} onClick={() => submit("save")}>
               Save
-            </button>
+            </Button>
             {onClose && (
               <button type="button" onClick={onClose} aria-label="Close" className="os-icon-btn">
                 <X className="h-5 w-5" aria-hidden />

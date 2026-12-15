@@ -5,6 +5,7 @@ import { AreaTile } from "~/components/shell/AreaTile";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { formatClock } from "~/components/meeting-recorder/transcript";
+import { buttonClasses } from "~/components/ui/Button";
 
 export type StripRecorder =
   | { phase: "before"; onRecord: () => void }
@@ -39,9 +40,9 @@ export function MeetingStrip({
   noteHref?: string | null;
   children?: ReactNode;
 }) {
-  const { actionBtn, actionBtnPrimary, actionIcon } = useOsChrome();
+  const { actionBtn, actionIcon } = useOsChrome();
   const secondary = cn(actionBtn(), BTN);
-  const primary = cn(actionBtnPrimary, BTN);
+  const primary = buttonClasses("primary", "sm", BTN);
 
   const attendanceContent = (
     <>

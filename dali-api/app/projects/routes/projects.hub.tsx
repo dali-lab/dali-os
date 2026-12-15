@@ -40,7 +40,7 @@ import {
 } from "~/lib/infra/provision.server";
 import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFields";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -531,9 +531,9 @@ export default function ProjectsListPage() {
               setCreating(false);
             }}
           >
-            <button type="submit" className="os-btn-primary">
+            <Button variant="primary" size="md" type="submit">
               Create
-            </button>
+            </Button>
           </ModalFooter>
         </Form>
       </Modal>

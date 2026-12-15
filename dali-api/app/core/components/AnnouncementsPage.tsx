@@ -19,6 +19,7 @@ import { Pill } from "~/components/ui/Pill";
 import { orderGroupsForPicker } from "~/lib/group-kind";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 type Base = {
   id: string;
@@ -378,9 +379,9 @@ export function Composer({
           <button type="button" className={os.actionBtn()} onClick={close}>
             Cancel
           </button>
-          <button type="button" className={os.actionBtnPrimary} onClick={send} disabled={sending}>
+          <Button variant="primary" size="sm" type="button" onClick={send} disabled={sending}>
             {sending ? "Sending…" : sendLater ? "Schedule" : "Send now"}
-          </button>
+          </Button>
         </div>
       }
     >

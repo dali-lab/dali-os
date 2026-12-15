@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus } from "lucide-react";
 import { Select } from "~/components/ui/floating";
+import { Button } from "~/components/ui/Button";
 
 // Shared client helpers for the Core-only manual pair editor, used inline on the
 // Notes grid and on each project's Mentorship tab. All writes go through
@@ -231,8 +232,7 @@ export function AddPairForm({
         ]}
         buttonClassName="min-w-[10rem]"
       />
-      <button
-        type="button"
+      <Button variant="primary" size="md" type="button"
         disabled={!canAdd || busy}
         onClick={() => {
           onAdd({
@@ -244,11 +244,10 @@ export function AddPairForm({
           });
           reset();
         }}
-        className="os-btn-primary disabled:opacity-50"
-      >
+       >
         <Plus className="w-4 h-4" aria-hidden />
         Add pair
-      </button>
+      </Button>
     </div>
   );
 }

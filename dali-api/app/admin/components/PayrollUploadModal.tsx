@@ -3,12 +3,12 @@ import { useFetcher, useRevalidator } from "react-router";
 import { FileSpreadsheet, FileText, AlertTriangle, CheckCircle2 } from "lucide-react";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { cn } from "~/lib/cn";
-import { useOsChrome } from "~/components/os-chrome";
 import { fileMatchesAccept, MAX_UPLOAD_LABEL } from "~/lib/file-validation";
 import type {
   PayrollUploadResult,
   PayrollUploadError,
 } from "~/admin/routes/admin.payroll.upload";
+import { Button } from "~/components/ui/Button";
 
 type Action = PayrollUploadResult | PayrollUploadError;
 
@@ -21,7 +21,6 @@ export function PayrollUploadModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const { actionBtnPrimary } = useOsChrome();
   const fetcher = useFetcher<Action>();
   const revalidator = useRevalidator();
   const formRef = useRef<HTMLFormElement>(null);
@@ -123,13 +122,11 @@ export function PayrollUploadModal({
         {result && result.ok && <ImportSummary result={result} />}
 
         <ModalFooter onCancel={onClose} cancelLabel={result?.ok ? "Close" : "Cancel"}>
-          <button
-            type="submit"
+          <Button variant="primary" size="sm" type="submit"
             disabled={submitting}
-            className={cn(actionBtnPrimary, "disabled:opacity-50")}
-          >
+           >
             {submitting ? "Uploading…" : "Upload"}
-          </button>
+          </Button>
         </ModalFooter>
       </fetcher.Form>
     </Modal>

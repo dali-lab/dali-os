@@ -16,6 +16,7 @@ import type {
   BudgetRow,
 } from "~/admin/lib/budget.shared";
 import type { BudgetLoaderData } from "~/admin/routes/admin.payroll.budget";
+import { Button } from "~/components/ui/Button";
 
 const TH = adminTable.th;
 const TH_NUM = cn(adminTable.th, "text-right");
@@ -356,7 +357,6 @@ function NoteEditor({
   keyInputs: React.ReactNode;
   onDone: () => void;
 }) {
-  const { actionBtnPrimary } = useOsChrome();
   const fetcher = useFetcher();
   const submitting = fetcher.state !== "idle";
   const wasSubmitting = useRef(false);
@@ -386,9 +386,9 @@ function NoteEditor({
         aria-label={`Note for ${row.chartString}`}
         className="flex-1"
       />
-      <button type="submit" disabled={submitting} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+      <Button variant="primary" size="sm" type="submit" disabled={submitting}>
         {submitting ? "Saving…" : "Save"}
-      </button>
+      </Button>
     </fetcher.Form>
   );
 }

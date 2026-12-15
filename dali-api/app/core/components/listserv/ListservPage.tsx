@@ -31,6 +31,7 @@ import type { ListservRow } from "~/core/lib/listserv.server";
 import { AttachmentsField, EmailBody, EmailBodyEditor, SubmissionList, newBlockId } from "./parts";
 import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
+import { Button } from "~/components/ui/Button";
 
 export type ListservData = {
   viewerId: string;
@@ -165,14 +166,12 @@ export function ListservPage({ data }: { data: ListservData }) {
                 </p>
               </div>
               {isLead && (
-                <button
-                  type="button"
-                  className={cn(os.actionBtnPrimary, "self-start")}
-                  disabled={ready.length === 0}
+                <Button variant="primary" size="sm" type="button"
+                  className="self-start" disabled={ready.length === 0}
                   onClick={() => setMarkOpen(true)}
                 >
                   <Check className={os.actionIcon} /> Mark as sent
-                </button>
+                </Button>
               )}
             </div>
           </section>
@@ -380,9 +379,9 @@ function SubmissionDetail({
           <button type="button" className={os.actionBtn()} onClick={() => setAsking(false)}>
             Cancel
           </button>
-          <button type="submit" className={os.actionBtnPrimary} disabled={!feedback.trim() || act.busy}>
+          <Button variant="primary" size="sm" type="submit" disabled={!feedback.trim() || act.busy}>
             Send feedback
-          </button>
+          </Button>
         </div>
       </form>
     );
@@ -408,9 +407,9 @@ function SubmissionDetail({
                 <button type="button" className={os.actionBtn()} disabled={act.busy} onClick={() => act.run({ intent: "unapprove", id: s.id })}>
                   Undo approval
                 </button>
-                <button type="button" className={os.actionBtnPrimary} onClick={() => onMarkSent(s.id)}>
+                <Button variant="primary" size="sm" type="button" onClick={() => onMarkSent(s.id)}>
                   <Check className={os.actionIcon} /> Mark as sent
-                </button>
+                </Button>
               </>
             ) : (
               <>
@@ -419,9 +418,9 @@ function SubmissionDetail({
                     <MessageSquareWarning className={os.actionIcon} /> Request changes
                   </button>
                 )}
-                <button type="button" className={os.actionBtnPrimary} disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
+                <Button variant="primary" size="sm" type="button" disabled={act.busy} onClick={() => act.run({ intent: "approve", id: s.id })}>
                   <Check className={os.actionIcon} /> Approve
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -567,9 +566,9 @@ function SubmissionComposer({
             <button type="button" className={os.actionBtn()} onClick={onClose}>
               Cancel
             </button>
-            <button type="button" className={os.actionBtnPrimary} disabled={save.busy} onClick={submit}>
+            <Button variant="primary" size="sm" type="button" disabled={save.busy} onClick={submit}>
               {editing?.status === "ChangesRequested" ? "Resubmit" : editing ? "Save changes" : "Submit for review"}
-            </button>
+            </Button>
           </div>
         </div>
       }
@@ -721,14 +720,11 @@ function MarkSentModal({
           <button type="button" className={os.actionBtn()} onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="button"
-            className={os.actionBtnPrimary}
+          <Button variant="primary" size="sm" type="button"
             disabled={picked.length === 0 || busy}
-            onClick={() => onConfirm(picked, sentOn)}
-          >
+            onClick={() => onConfirm(picked, sentOn)}>
             <Check className={os.actionIcon} /> Mark {picked.length} as sent
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
@@ -773,14 +769,11 @@ function ConfigModal({ open, data, onClose }: { open: boolean; data: ListservDat
           <button type="button" className={os.actionBtn()} onClick={onClose}>
             Cancel
           </button>
-          <button
-            type="button"
-            className={os.actionBtnPrimary}
+          <Button variant="primary" size="sm" type="button"
             disabled={save.busy}
-            onClick={() => save.run({ intent: "set-config", leadUserId, fromAddress })}
-          >
+            onClick={() => save.run({ intent: "set-config", leadUserId, fromAddress })}>
             Save
-          </button>
+          </Button>
         </div>
       </div>
     </Modal>
