@@ -37,7 +37,7 @@ type ProjectActionHandler = (ctx: ProjectActionContext) => Promise<ProjectAction
 
 const back = (projectId: string) => redirect(`/projects/${projectId}`);
 
-const pi: ProjectActionHandler = async ({ request, projectId, core, form }) => {
+const pi: ProjectActionHandler = async ({ request, projectId, userId, core, form }) => {
   if (!core) return { error: "Only Core can set the project PI." };
   const termId = String(form.get("termId") ?? "");
   const piUserId = String(form.get("piUserId") ?? "") || null;
@@ -45,7 +45,7 @@ const pi: ProjectActionHandler = async ({ request, projectId, core, form }) => {
   if (piUserId && !(await isCore(piUserId, request))) {
     return { error: "A PI must be a Core member." };
   }
-  if (!(await setTermPi(prisma, { projectId, termId, piUserId }))) {
+  if (!(await setTermPi({ projectId, termId, piUserId, actorId: userId, request }))) {
     return { error: "That project is not active in that term." };
   }
   return back(projectId);

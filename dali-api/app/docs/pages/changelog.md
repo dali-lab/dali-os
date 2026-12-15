@@ -16,6 +16,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `create_drive_file_upload` returns an upload link and the key to pass to `upload_drive_file`.
 - `import_card_statement` accepts an optional `status` column in its mapping and returns `skippedPending`. The `expense.statement.undone` event fires when a statement upload is undone.
 - `manage_staffing` `set_slot_mapping` sets which question or built-in value fills each column of an Intent to Work, Project Bids or Level Up board. `get_form` `usedBy` shows each staffing slot's current `columns`.
+- The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
 
 ### Changed
 

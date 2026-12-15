@@ -249,10 +249,12 @@ describe("saveFieldsOnly", () => {
     vi.mocked(setTermPi).mockResolvedValue(true);
     await expect(run({ saveFieldsOnly: true, piUserId: "u-grace" })).resolves.toEqual({ saved: true });
     expect(isCore).toHaveBeenCalledWith("u-grace", request);
-    expect(setTermPi).toHaveBeenCalledWith(prismaMock, {
+    expect(setTermPi).toHaveBeenCalledWith({
       projectId: PROJECT.id,
       termId: CYCLE.termId,
       piUserId: "u-grace",
+      actorId: ACTOR,
+      request,
     });
     expect(updateProjectSettings).not.toHaveBeenCalled();
   });
@@ -261,10 +263,12 @@ describe("saveFieldsOnly", () => {
     vi.mocked(setTermPi).mockResolvedValue(true);
     await run({ saveFieldsOnly: true, piUserId });
     expect(isCore).not.toHaveBeenCalled();
-    expect(setTermPi).toHaveBeenCalledWith(prismaMock, {
+    expect(setTermPi).toHaveBeenCalledWith({
       projectId: PROJECT.id,
       termId: CYCLE.termId,
       piUserId: null,
+      actorId: ACTOR,
+      request,
     });
   });
 

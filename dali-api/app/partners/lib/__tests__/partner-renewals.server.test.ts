@@ -287,20 +287,48 @@ describe("applyUndecided", () => {
 });
 
 describe("setTermPi", () => {
-  const input = { projectId: "p", termId: "t", piUserId: "u" };
+  const input = { projectId: "p", termId: "t", piUserId: "u2", actorId: "actor" };
+  const key = { projectId_termId: { projectId: "p", termId: "t" } };
 
-  it("writes the PI onto that term's ProjectTerm, not its renewal status", async () => {
-    const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const db = { projectTerm: { updateMany } } as never;
-    await expect(setTermPi(db, input)).resolves.toBe(true);
-    expect(updateMany).toHaveBeenCalledWith({
-      where: { projectId: "p", termId: "t" },
-      data: { piUserId: "u" },
+  function piDb(row: { piUserId: string | null } | null) {
+    const tx = { projectTerm: { findUnique: vi.fn().mockResolvedValue(row), update: vi.fn() } };
+    (prisma as unknown as { $transaction: unknown }).$transaction = vi.fn(async (cb: (t: typeof tx) => unknown) =>
+      cb(tx),
+    );
+    return tx;
+  }
+
+  it("writes the PI onto that term's ProjectTerm and audits the old and new PI", async () => {
+    const tx = piDb({ piUserId: "u1" });
+    const request = new Request("http://x");
+    await expect(setTermPi({ ...input, request })).resolves.toBe(true);
+    expect(tx.projectTerm.update).toHaveBeenCalledWith({ where: key, data: { piUserId: "u2" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(tx, {
+      type: "project.pi.changed",
+      entityId: "p",
+      actor: { kind: "member", userId: "actor" },
+      data: { termId: "t", from: "u1", to: "u2" },
+      request,
     });
   });
 
+  it("audits clearing the PI", async () => {
+    piDb({ piUserId: "u1" });
+    await setTermPi({ ...input, piUserId: null });
+    expect(vi.mocked(emit).mock.calls[0][1]).toMatchObject({ data: { termId: "t", from: "u1", to: null } });
+  });
+
+  it("writes and audits nothing when the PI is unchanged", async () => {
+    const tx = piDb({ piUserId: "u2" });
+    await expect(setTermPi(input)).resolves.toBe(true);
+    expect(tx.projectTerm.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
   it("reports when the project is not active in that term", async () => {
-    const db = { projectTerm: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) } } as never;
-    await expect(setTermPi(db, input)).resolves.toBe(false);
+    const tx = piDb(null);
+    await expect(setTermPi(input)).resolves.toBe(false);
+    expect(tx.projectTerm.update).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalled();
   });
 });
