@@ -40,11 +40,11 @@ npm run build
 npm run test:e2e
 ```
 
-Playwright against a seeded Postgres and a production build. CI pins the production build rather than the Vite dev server. Run these when touching routes, auth or data flows. Fixtures pin the tabbed shell, and page content renders in an `?embed=1` iframe.
+Playwright against a seeded Postgres. CI runs a production build rather than the Vite dev server. Locally Playwright starts the dev server unless `CI=1` is set, so the build step is only needed for the CI path. Run these when touching routes, auth or data flows. Fixtures pin the tabbed shell, and page content renders in an `?embed=1` iframe.
 
 ## Docs reference check
 
-`integration/docs-reference.integration.test.ts` regenerates `docs/reference/tools.md` and `docs/reference/events.md` in memory and fails if the committed files differ. When it fails, run:
+`integration/docs-reference.integration.test.ts` regenerates `app/docs/pages/reference/tools.md` and `app/docs/pages/reference/events.md` in memory and fails if the committed files differ. When it fails, run:
 
 ```bash
 npm run docs:reference
@@ -58,4 +58,4 @@ and commit the result.
 - Date and number output differs between Node versions because of ICU. Match CI.
 - Tests use placeholder people (Ada, `ada@example.edu`). The repo is public, so never put real names in tests.
 - Seeded data that depends on the wall clock can make end-to-end tests fail at a date rollover. Seed relative to now, or pin the date.
-- `tsc` needs a large heap on this codebase. `npm run typecheck` runs `react-router typegen` first.
+- `npm run typecheck` runs `react-router typegen`, then `tsgo` (the Go TypeScript compiler). `npm run typecheck:tsc` runs the JS `tsc` as a fallback.

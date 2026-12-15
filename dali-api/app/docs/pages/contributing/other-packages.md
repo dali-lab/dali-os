@@ -1,6 +1,6 @@
 ---
 title: "Other packages"
-description: "The inference service, iOS app, mobile app, desktop app and JobX extension that live beside the API."
+description: "The inference service, iOS app, mobile app, desktop app and Chrome extensions that live beside the API."
 questions: ["What lives beside the API in the repo?","How do I run the mobile app?","What does the inference service do?"]
 ---
 
@@ -8,7 +8,7 @@ Each package has its own README with full detail. This page is the map.
 
 ## inference
 
-`inference/` is the Modal app `dali-asr`, which does batch meeting transcription and speaker diarization on a T4 GPU that scales to zero. It is Python managed with uv.
+`inference/` holds two Modal apps. `dali-asr` (`modal_app.py`) does batch meeting transcription and speaker diarization on a T4 GPU that scales to zero. `dali-gallery-embed` (`embed_app.py`) makes gallery photo and search embeddings on CPU. It is Python managed with uv.
 
 ```bash
 cd inference
@@ -17,7 +17,7 @@ uv run modal deploy modal_app.py --env staging
 uv run pytest    # pure logic only, no GPU needed
 ```
 
-`deploy-inference.yml` deploys it on pushes to `staging` or `prod` that touch `inference/**`. The `DIARIZE_SECRET` in the Modal secret must match the one on the matching `dali-api` Fly app, and the endpoint URL goes into the Fly app as `DIARIZE_URL`.
+`deploy-inference.yml` deploys both apps on pushes to `staging` or `prod` that touch `inference/**`. The `DIARIZE_SECRET` in the Modal secret must match the one on the matching `dali-api` Fly app, and the endpoint URL goes into the Fly app as `DIARIZE_URL`.
 
 ## ios
 
@@ -56,3 +56,7 @@ It needs Rust (stable), Node 22, and the platform toolchain. The main window loa
 ## jobx-extension
 
 `jobx-extension/` is a Chrome extension that fills the Dartmouth JobX timesheet from hours logged in DALI OS. It adds a **Fill from DALI** button on the JobX timesheet page, never submits the timesheet, and always talks to production. It calls `/api/timesheets/export`, so that route is an [external contract](/contributing/external-contracts).
+
+## ems-extension
+
+`ems-extension/` is a Chrome extension for Core and Admin that books Dartmouth EMS rooms for every session of a DALI OS course, then saves the rooms back to DALI OS. It adds a **Book rooms from DALI OS** button on the EMS Create A Reservation page. It calls `/api/ems/sources/*`, so those routes are an [external contract](/contributing/external-contracts).

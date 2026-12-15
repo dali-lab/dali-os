@@ -10,7 +10,7 @@ See the [README](README.md) for local dev setup, commands, and environments. Add
 
 - All PRs target `staging`, not `prod`.
 - Branch names: `feat/<short-description>` or `fix/<short-description>`. Claude's branches use `claude/issue-<N>`.
-- Write a clear PR description. Call out data-losing migrations, collab schema changes, and changes to the routes the desktop app depends on (`/auth/pair/*`, `/auth/handoff`, `/link`, `/api/notifications*` including `/api/notifications/:id/read` and `/rsvp`, `/api/desktop/*`, `/calendar/meeting/:id`). The mobile, iOS and JobX contracts are listed under "External API consumers" in `CLAUDE.md`; changes to them must be additive.
+- Write a clear PR description. Call out data-losing migrations, collab schema changes, and changes to the routes the desktop app depends on (`/auth/pair/*`, `/auth/handoff`, `/link`, `/api/notifications*` including `/api/notifications/:id/read` and `/rsvp`, `/api/desktop/*`, `/calendar/meeting/:id`). The mobile, iOS, JobX, EMS extension and other client contracts are listed under "External API consumers" in `CLAUDE.md`; changes to them must be additive.
 
 **Promotion to prod**
 
@@ -31,8 +31,9 @@ Run these from `dali-api/` before pushing:
 
 - `npm test`: unit tests (Vitest). `npm run test:coverage` adds a V8 report in `coverage/index.html`.
 - `npm run test:integration`: real-Postgres tests (`*.integration.test.ts`); set `DATABASE_URL` to a throwaway local database.
-- `npm run typecheck`: always run this; it also regenerates React Router type stubs.
-- `npm run test:e2e`: Playwright against a seeded Postgres and a production build (`npm run build` first). Run it when touching routes, auth, or data flows.
+- `npm run typecheck`: always run this; it also regenerates React Router type stubs. CI fails on any type error.
+- `npm run lint`: ESLint (React hooks rules and the native-control rules).
+- `npm run test:e2e`: Playwright against a seeded Postgres. Locally it starts the dev server; CI runs it against a production build (`npm run build`, then `CI=1`). Run it when touching routes, auth, or data flows.
 
 `inference/` changes: `cd inference && uv run pytest`.
 
@@ -42,7 +43,7 @@ CI runs all of these. If `test.yml`, `build-check.yml`, `migration-check.yml`, o
 
 - Reuse shared components from `app/components/` and `app/components/ui/` before building a new one. Native `<select>`, `<input type="checkbox">`, and `window.confirm` are not the convention; use `Select`, `Checkbox`, `Toggle`, `DateField`, `Modal`, and `useDialog()` / `useToast()` / `useConfirmSubmit()`.
 - Follow `STYLE_GUIDE.md` for tokens, spacing, and page chrome.
-- Feature flags: add one entry to `dali-api/app/lib/feature-flags.ts`, then check `useFeatureFlag("key")` on the client or `isFeatureEnabled(...)` on the server. Targeting (everyone, role, specific users) is set in **Admin → System & Insights → Feature Flags**. Flags default off.
+- Feature flags: add one entry to `dali-api/app/lib/feature-flags.ts`, then check `useFeatureFlag("key")` on the client or `isFeatureEnabled(...)` on the server. Targeting (everyone, role, specific users) is set in **Admin → Platform → Feature flags**. Flags default off.
 - Background jobs: write a handler and add an entry to `app/jobs/registry.ts`. Handlers must be idempotent and finish well under the 5-minute lease.
 - Notifications: add an entry to `app/lib/notification-events.ts` and dispatch through `notify()`. Never write `prisma.notification` directly.
 - Outbound email goes through `enqueueOutbound()` in `app/lib/outbound.server.ts`, not raw `sendEmail`.
@@ -50,7 +51,7 @@ CI runs all of these. If `test.yml`, `build-check.yml`, `migration-check.yml`, o
 
 ## Security ground rules
 
-- Never log auth tokens, JWTs, OAuth codes, session cookies, or CAS tickets.
+- Never log auth tokens, JWTs, OAuth codes, session cookies, sign-in codes, or magic links.
 - Never commit `.env` values or secrets.
 - Never add routes that return the full user table or bypass role checks.
 

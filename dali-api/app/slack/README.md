@@ -32,7 +32,7 @@ Slack retries are de-duped — if Slack re-delivers the same `app_mention` event
 | `GITHUB_APP_ID` | Public, not a secret. |
 | `GITHUB_APP_INSTALLATION_ID` | Visible in the app's installation page URL. |
 | `GITHUB_APP_PRIVATE_KEY` | PEM. In Fly, set with `$(cat path/to/key.pem)` so newlines are preserved. |
-| `GITHUB_ISSUES_REPO` | `owner/repo`. Default `dali-lab/dali-os`. |
+| `GITHUB_ISSUES_REPO` | `owner/repo`, for example `dali-lab/dali-os`. Required: filing an issue fails when it is unset. |
 
 ## One-time Slack app setup
 

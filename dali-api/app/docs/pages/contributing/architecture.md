@@ -41,6 +41,7 @@ ios/             SwiftUI app
 mobile/          Expo React Native member app
 inference/       Modal apps (Python)
 jobx-extension/  Chrome extension
+ems-extension/   Chrome extension
 specs/           design documents
 ```
 
