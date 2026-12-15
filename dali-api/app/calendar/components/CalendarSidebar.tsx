@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Link, useRevalidator } from "react-router";
 import { CalendarDays, Check, ChevronDown, ChevronRight, Link2, UsersRound, X } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
+import { Drawer } from "~/components/ui/Drawer";
 import { IconButton } from "~/components/ui/IconButton";
 import { LinkArtIcon } from "~/components/LinkArt";
 import { copyText } from "~/lib/clipboard";
@@ -616,38 +616,11 @@ export function CalendarSidebar(props: CalendarSidebarProps) {
         <CalendarSidebarContent {...props} />
       </aside>
 
-      {/* Mobile slide-over drawer — rendered in a portal so it's not clipped by
-          the grid's overflow-x-auto ancestor. */}
-      {drawerOpen && typeof document !== "undefined" && createPortal(
-        <>
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 z-40 bg-black/40"
-            aria-hidden
-            onClick={() => setDrawerOpen(false)}
-          />
-          {/* Drawer panel */}
-          <div
-            role="dialog"
-            aria-label="Calendars"
-            className="fixed inset-y-0 left-0 z-50 flex w-72 flex-col gap-7 overflow-y-auto bg-card px-4 py-5 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-foreground">Calendars</span>
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close calendars panel"
-                className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <CalendarSidebarContent {...props} />
-          </div>
-        </>,
-        document.body,
-      )}
+      <Drawer open={drawerOpen} onClose={() => setDrawerOpen(false)} title="Calendars" width={360} side="left">
+        <div className="flex min-h-0 flex-1 flex-col gap-7 overflow-y-auto px-4 pb-5">
+          <CalendarSidebarContent {...props} />
+        </div>
+      </Drawer>
     </>
   );
 }

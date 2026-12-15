@@ -4,6 +4,7 @@ import { Check, ExternalLink, MapPin, Video, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
+import { isInFloatingLayer } from "~/components/ui/floating";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { DateBlock } from "~/members/components/CommunityColumn";
@@ -37,6 +38,17 @@ export function EventPanel({
       toast.error(cancel.data.error);
     }
   }, [cancel.data, toast, onClose]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+      if (isInFloatingLayer(el) || document.body.hasAttribute("data-modal-open")) return;
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const pending = rsvp.formData?.get("going");
   const going = pending != null ? pending === "true" : event.viewerGoing;
   const rsvpForm = (next: boolean) => ({ intent: "rsvp", eventId: event.id, going: String(next) });

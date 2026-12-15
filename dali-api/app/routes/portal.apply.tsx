@@ -5,7 +5,6 @@ import { loadPortalApply } from "~/hiring/lib/portal-apply.server";
 import { runPortalApplyAction } from "~/hiring/lib/portal-apply-actions.server";
 import { ApplyReviewModal } from "~/components/portal/apply/ApplyReviewModal";
 import { UrlWarningModal } from "~/components/portal/apply/UrlWarningModal";
-import { ChallengeSwitchModal } from "~/components/portal/apply/ChallengeSwitchModal";
 import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
@@ -103,11 +102,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       return initial;
     },
   );
-  const [pendingChallengeChange, setPendingChallengeChange] = useState<{
-    domainId: string;
-    fromCvId: string;
-    toCvId: string;
-  } | null>(null);
   const [startTermId, setStartTermId] = useState<string | null>(
     loaderData.draft?.startTermId ?? null,
   );
@@ -290,14 +284,21 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }
   }
 
-  function handleChallengePick(domainId: string, newCvId: string) {
+  async function handleChallengePick(domainId: string, newCvId: string) {
     const currentCvId = pickedChallengeByDomain[domainId];
     if (currentCvId === newCvId) return;
     const hasAnswers = Object.values(domainAnswers[domainId] ?? {}).some(
       v => typeof v === "string" && v.trim() !== "",
     );
     if (currentCvId && hasAnswers) {
-      setPendingChallengeChange({ domainId, fromCvId: currentCvId, toCvId: newCvId });
+      const ok = await dialog.confirm({
+        title: "Switch challenge?",
+        description:
+          "Switching to a different challenge clears the answers you've written for this domain, since each challenge has its own questions. This can't be undone.",
+        confirmLabel: "Switch",
+        tone: "destructive",
+      });
+      if (ok) applyChallengePick(domainId, newCvId);
       return;
     }
     applyChallengePick(domainId, newCvId);
@@ -1017,17 +1018,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       />
 
       {waitlistedModal}
-
-      <ChallengeSwitchModal
-        open={pendingChallengeChange !== null}
-        onCancel={() => setPendingChallengeChange(null)}
-        onConfirm={() => {
-          if (pendingChallengeChange) {
-            applyChallengePick(pendingChallengeChange.domainId, pendingChallengeChange.toCvId);
-          }
-          setPendingChallengeChange(null);
-        }}
-      />
     </div>
   );
 }

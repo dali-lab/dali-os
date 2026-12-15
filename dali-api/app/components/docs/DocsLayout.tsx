@@ -35,7 +35,7 @@ export function DocsLayout({
           <span className="min-w-0 flex-1 truncate text-left">{current ?? label}</span>
           <ChevronDown className="h-4 w-4 shrink-0" aria-hidden />
         </Button>
-        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title={label} width={360}>
+        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} title={label} width={360} side="left">
           <div
             className="min-h-0 flex-1 overflow-y-auto px-4 pb-6"
             onClick={(e) => {

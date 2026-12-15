@@ -13,7 +13,7 @@ import { NoEditAccess } from "~/journeys/components/NoEditAccess";
 import { EditorGraph, parseEdgeId } from "~/journeys/components/graph/EditorGraph";
 import { EditorModuleList } from "~/journeys/components/editor/EditorModuleList";
 import { HistoryDrawer } from "~/journeys/components/editor/HistoryDrawer";
-import { MergeConflictDrawer } from "~/journeys/components/editor/MergeConflictDrawer";
+import { ConflictResolution } from "~/journeys/components/editor/ConflictResolution";
 import { JourneyOverviewPanel } from "~/journeys/components/editor/JourneyOverviewPanel";
 import { ModuleEditorPanel } from "~/journeys/components/editor/ModuleEditorPanel";
 import { useDraftAutosave, type SaveState } from "~/journeys/components/editor/useDraftAutosave";
@@ -191,10 +191,11 @@ function PublishedLockScreen({
   );
 }
 
-function SaveStatus({ state, isLive, hasChanges, justPublished }: { state: SaveState; isLive: boolean; hasChanges: boolean; justPublished: boolean }) {
+function SaveStatus({ state, isLive, hasChanges, justPublished, overlap }: { state: SaveState; isLive: boolean; hasChanges: boolean; justPublished: boolean; overlap?: boolean }) {
   const dot = (cls: string) => <span className={cn("h-2 w-2 rounded-full", cls)} aria-hidden />;
   let content;
-  if (state === "conflict") content = <>{dot("bg-destructive")}Someone else changed this journey</>;
+  if (state === "conflict" && overlap) content = <>{dot("bg-os-amber")}Not saved: overlapping changes</>;
+  else if (state === "conflict") content = <>{dot("bg-destructive")}Someone else changed this journey</>;
   else if (state === "error") content = <>{dot("bg-destructive")}Not saved</>;
   else if (state === "saving" || state === "unsaved") content = <>{dot("bg-os-muted")}Saving</>;
   else if (justPublished) content = <><Check className="h-4 w-4 text-os-green" aria-hidden />Published</>;
@@ -330,11 +331,12 @@ function JourneyEditor({
           <BackLink to={domainPath(domain.slug)}>{`${domain.name} journeys`}</BackLink>
           <div className="mt-2 flex min-w-0 items-center gap-3">
             <h1 className="min-w-0 truncate font-heading text-2xl font-semibold">{journeyTitle(draft)}</h1>
-            <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} />
+            <SaveStatus state={state} isLive={isLive} hasChanges={hasChanges} justPublished={justPublished} overlap={!!pending} />
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <AccessButton journeyId={draft.id} variant="button" size="md" />
+          {state === "conflict" && pending && <ConflictResolution conflicts={pending.conflicts} onResolve={resolve} />}
           {state === "conflict" && !pending && (
             <button type="button" onClick={() => revalidate()} className={buttonClasses("secondary", "md")}>
               Reload
@@ -381,6 +383,17 @@ function JourneyEditor({
           </button>
         </div>
       </header>
+
+      <HistoryDrawer
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        historyPath={`${journeyPath(domain.slug, draft.id)}/history`}
+        canRestore
+        onRestore={(revisionId) => {
+          setHistoryOpen(false);
+          lifecycle.submit({ intent: "restore", revisionId }, { method: "post", encType: "application/json" });
+        }}
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         {layout === "list" ? (
