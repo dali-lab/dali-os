@@ -47,8 +47,8 @@ const mockPrisma = prisma as unknown as {
   educationOffering: { findMany: ReturnType<typeof vi.fn> };
 };
 
-const VIEW_ONLY = { canView: true, canEdit: false, canComment: false, canManageAccess: false };
-const DENIED = { canView: false, canEdit: false, canComment: false, canManageAccess: false };
+const VIEW_ONLY = { canView: true, canEdit: false, canComment: false, canManageAccess: false, limited: false };
+const DENIED = { canView: false, canEdit: false, canComment: false, canManageAccess: false, limited: false };
 
 beforeEach(() => {
   vi.clearAllMocks();
