@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -199,12 +200,13 @@ function CycleAction({ cycle }: { cycle: HiringCycle }) {
 }
 
 export default function PortalHome() {
+  const chrome = useOsChrome();
   const { firstName, hiring, education, teaching } = useLoaderData<typeof loader>();
 
   return (
     <div className="px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           {firstName ? `What are you here to do today, ${firstName}? 👋` : "Welcome to DALI"}
         </h1>
       </header>

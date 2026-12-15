@@ -140,7 +140,7 @@ describe("Payroll reconcile page", () => {
     await mount();
     const tabs = Array.from(document.querySelectorAll("[role='tab']")).map((t) => t.textContent);
     expect(tabs).toEqual([
-      "Summary", "Payroll Data", "Project Summaries", "Chart Strings", "Discrepancies2", "External5 hrs", "Budget",
+      "Summary", "Payroll data", "Project summaries", "Chart strings", "Discrepancies2", "External5 hrs", "Budget",
     ]);
     expect(tab("Summary").getAttribute("aria-selected")).toBe("true");
     expect(text()).toContain("Pay periods");
@@ -151,13 +151,13 @@ describe("Payroll reconcile page", () => {
     await mount();
     const link = () => document.querySelector<HTMLAnchorElement>("a[aria-label='Export CSV']")!;
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=summary&term=term-26s");
-    await click(tab("Chart Strings"));
+    await click(tab("Chart strings"));
     expect(link().getAttribute("href")).toBe("/admin/payroll.csv?view=chart-strings&term=term-26s");
   });
 
   it("payroll data searches, sorts and opens notes", async () => {
     await mount();
-    await click(tab("Payroll Data"));
+    await click(tab("Payroll data"));
     const names = () => Array.from(document.querySelectorAll("tbody tr td:first-child")).map((td) => td.textContent);
     expect(names()).toEqual(["Ada Lovelace", "Grace Hopper"]);
     await click(Array.from(document.querySelectorAll("th button")).find((b) => b.textContent?.startsWith("Student"))!);
@@ -168,7 +168,7 @@ describe("Payroll reconcile page", () => {
 
   it("project summaries show chart strings, the grand total and inline entry for missing ones", async () => {
     await mount();
-    await click(tab("Project Summaries"));
+    await click(tab("Project summaries"));
     expect(text()).toContain("Grand total (DALI projects)");
     const rows = Array.from(document.querySelectorAll("tbody tr"));
     expect(rows[0]!.textContent).toContain("18.722.161028.128512.4000");
@@ -177,7 +177,7 @@ describe("Payroll reconcile page", () => {
 
   it("chart strings expand to the per-student breakdown and flag ambiguity", async () => {
     await mount();
-    await click(tab("Chart Strings"));
+    await click(tab("Chart strings"));
     expect(text()).toContain("Ambiguous");
     expect(text()).not.toContain("f00pay01");
     await click(document.querySelector("[aria-label='Expand']")!);

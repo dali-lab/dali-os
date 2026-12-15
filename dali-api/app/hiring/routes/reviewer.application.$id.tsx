@@ -3,6 +3,7 @@ import { applicationReferenceLabels } from "~/hiring/lib/application-reference-l
 import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
+import { Z } from '~/components/ui/z'
 import { redirect, useLoaderData, useRevalidator, useSubmit } from 'react-router'
 import { useToast } from '~/components/ui/toast'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
@@ -377,7 +378,7 @@ export default function ReviewerApplicationReview() {
   const generalRubricVersion = cycle.generalRubricVersion
   if (generalRubricVersion) {
     const criteria = generalRubricVersion.criteria as unknown as RubricCriterion[]
-    if (criteria.length > 0) allCriteria.push({ sectionLabel: 'General Application', criteria })
+    if (criteria.length > 0) allCriteria.push({ sectionLabel: 'General application', criteria })
   }
   for (const da of cycle.hasChallenges ? application.domainApplications : []) {
     const dDomainId = (da as any).domainId ?? null
@@ -596,7 +597,7 @@ export default function ReviewerApplicationReview() {
                     className={`rounded-lg border ${
                       isSubmitted
                         ? 'border-transparent bg-os-well opacity-75'
-                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-accent/40'
+                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:feedback`,
@@ -628,7 +629,7 @@ export default function ReviewerApplicationReview() {
                     className={`rounded-lg border ${
                       isSubmitted
                         ? 'border-transparent bg-os-well opacity-75'
-                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-accent/40'
+                        : 'border-transparent bg-os-well focus-within:ring-2 focus-within:ring-os-focus'
                     }`}
                     collab={{
                       documentName: `review:${existingReview.id}:rejectionRationale`,
@@ -701,12 +702,12 @@ export default function ReviewerApplicationReview() {
       </div>
 
       {/* Floating rubric toggle */}
-      <div className="fixed bottom-6 right-4 sm:bottom-8 sm:right-8 flex flex-col gap-4 z-50">
+      <div className={cn("fixed bottom-6 right-4 sm:bottom-8 sm:right-8 flex flex-col gap-4", Z.modal)}>
         <Tooltip content="Scoring guide" placement="left">
           <button
             onClick={() => setShowRubric(!showRubric)}
             aria-label="Scoring guide"
-            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-bg' : 'bg-os-card text-os-accent hover:bg-os-container'}`}
+            className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all ${showRubric ? 'bg-os-accent text-os-on-accent' : 'bg-os-card text-os-accent hover:bg-os-container'}`}
           >
             {showRubric ? <X className="w-6 h-6" /> : <HelpCircle className="w-6 h-6" />}
           </button>
@@ -714,7 +715,7 @@ export default function ReviewerApplicationReview() {
       </div>
 
       {showRubric && (
-        <div className={cn(popover, "fixed bottom-20 right-4 sm:bottom-24 sm:right-8 w-80 max-w-[calc(100vw-2rem)] overflow-hidden z-50")}>
+        <div className={cn(popover, "fixed bottom-20 right-4 sm:bottom-24 sm:right-8 w-80 max-w-[calc(100vw-2rem)] overflow-hidden", Z.modal)}>
           <div className="px-4 pt-4 pb-2">
             <h3 className={heading}><HelpCircle className={headingIcon} />Scoring guide</h3>
           </div>

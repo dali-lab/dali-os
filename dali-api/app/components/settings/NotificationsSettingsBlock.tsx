@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { Z } from "~/components/ui/z";
+import { Button } from "~/components/ui/Button";
 import { Link, useFetcher } from "react-router";
 import { ChevronDown } from "lucide-react";
 import {
@@ -158,7 +160,7 @@ export function NotificationsSettingsBlock({
   const headers = isMember
     ? CHANNEL_HEADERS
     : CHANNEL_HEADERS.filter((h) => h.channel === "inApp" || h.channel === "email");
-  const { compactField, actionBtn, actionBtnPrimary } = useOsChrome();
+  const { compactField, actionBtn } = useOsChrome();
   const toast = useToast();
   const saveFetcher = useFetcher<{ ok: boolean; error: string | null }>();
   const hourFetcher = useFetcher<{ ok: boolean; error: string | null }>();
@@ -406,18 +408,18 @@ export function NotificationsSettingsBlock({
       </div>
 
       {dirty && (
-        <div className="pointer-events-none sticky bottom-6 z-30 flex justify-center">
+        <div className={cn("pointer-events-none sticky bottom-6 flex justify-center", Z.sticky)}>
           <div
             role="status"
-            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-card py-2 pl-5 pr-2 shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
+            className="pointer-events-auto flex items-center gap-4 rounded-full border border-os-container bg-os-card py-2 pl-5 pr-2 shadow-[0_16px_40px_var(--color-os-shadow)]"
           >
             <span className="text-sm text-foreground">Unsaved changes</span>
             <button type="button" className={actionBtn()} onClick={() => setDraft(saved)}>
               Discard
             </button>
-            <button
-              type="button"
-              className={actionBtnPrimary}
+            <Button
+              variant="primary"
+              size="sm"
               disabled={saveFetcher.state !== "idle"}
               onClick={() =>
                 saveFetcher.submit(choicesToFormData(draft), {
@@ -427,7 +429,7 @@ export function NotificationsSettingsBlock({
               }
             >
               {saveFetcher.state !== "idle" ? "Saving…" : "Save"}
-            </button>
+            </Button>
           </div>
         </div>
       )}

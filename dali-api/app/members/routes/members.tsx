@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Form,
@@ -387,12 +388,9 @@ export default function MembersList() {
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="os-btn-primary"
-            >
+            <Button type="submit" variant="primary" size="md">
               Create
-            </button>
+            </Button>
           </div>
         </Form>
       )}

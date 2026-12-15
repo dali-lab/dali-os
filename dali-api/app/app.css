@@ -2358,43 +2358,6 @@ html.os-shell > body::-webkit-scrollbar-track {
   gap: 5px;
 }
 
-.os-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 16px;
-  border-radius: 8px;
-  background: var(--color-os-accent);
-  color: var(--color-os-on-accent);
-  font-size: 13px;
-  font-weight: 600;
-  transition: background-color 0.15s ease;
-}
-.os-btn-primary:hover {
-  background: var(--color-os-accent-hover);
-}
-
-/* Beside a section heading or inside a card, the full-size pill shouts. Same
-   shape and colour, one size down — mirrors .os-add-btn--sm. */
-.os-btn-primary--sm {
-  font-size: 12px;
-  gap: 6px;
-}
-
-/* Mode-tinted modifier on .os-btn-primary: the area's light pastel as the
-   fill with its deep ink as the label — the kanban plate recipe. The pastel
-   (not the strong ink) carries the highlight in both modes, so one of these
-   per view reads as the page's action without the accent weight. */
-.os-btn-tint {
-  /* The tint at half strength over white: a pale wash, not a solid plate.
-     Hover steps toward the full tint. */
-  background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 45%, white);
-  color: var(--color-os-on-accent);
-}
-.os-btn-tint:hover {
-  background: color-mix(in srgb, var(--mode-accent, var(--color-os-accent)) 65%, white);
-}
-
 .os-btn-ghost {
   display: inline-flex;
   align-items: center;
@@ -2522,10 +2485,6 @@ html:root .bg-os-accent\/20 {
 html:root .bg-os-accent\/25 {
   background-color: color-mix(in srgb, var(--os-accent-ink) 25%, transparent);
 }
-html:root .bg-os-accent.text-os-bg {
-  color: var(--color-os-on-accent);
-}
-
 /* Page/section titles written as literal classes (the useOsChrome hook gates
    its own strings): the old 36px heading dress renders as the page title — the
    text-2xl size, bold, in the shell body face. Spared: responsive display

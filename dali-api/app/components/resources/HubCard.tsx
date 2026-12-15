@@ -38,7 +38,7 @@ export function HubCard({
       <Link
         to={href}
         style={{ backgroundColor: cardColorHex(parseCover(cover)?.card) }}
-        className="group flex h-full min-h-[13rem] gap-4 overflow-hidden rounded-os-card p-4 text-[var(--os-on-art-ink)] outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-accent/70 focus-visible:ring-offset-2 focus-visible:ring-offset-os-card"
+        className="group flex h-full min-h-[13rem] gap-4 overflow-hidden rounded-os-card p-4 text-[var(--os-on-art-ink)] outline-none transition-[filter,transform] duration-150 ease-out hover:brightness-110 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2 focus-visible:ring-offset-os-card"
       >
         <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
           <div className="min-w-0">

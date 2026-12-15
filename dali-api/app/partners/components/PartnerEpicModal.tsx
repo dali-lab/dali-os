@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { TASK_STATUS_LABELS } from "~/projects/lib/task-board";
 import type { PartnerEpicDetail } from "~/partners/lib/partner-project-view.server";
 
@@ -18,7 +19,7 @@ export function PartnerEpicModal({ epic, onClose }: { epic: PartnerEpicDetail | 
       open={epic != null}
       onClose={onClose}
       labelledBy="epic-detail-title"
-      containerClassName="w-full max-w-[560px] my-auto os-modal-card"
+      containerClassName={modalCardClass("max-w-[560px]")}
     >
       {epic && (
         <div className="max-h-[80vh] overflow-y-auto">

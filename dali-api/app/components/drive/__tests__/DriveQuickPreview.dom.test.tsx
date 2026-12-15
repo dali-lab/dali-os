@@ -71,7 +71,7 @@ describe("DriveQuickPreview", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("is a labelled modal dialog that takes focus on open and gives it back on close", async () => {
+  it("is a modal dialog named by the file title, takes focus on open and gives it back on close", async () => {
     signed("pdf");
     const opener = document.body.appendChild(document.createElement("button"));
     opener.focus();
@@ -83,9 +83,47 @@ describe("DriveQuickPreview", () => {
     });
     const dialog = q("[role='dialog']") as HTMLElement;
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.getAttribute("aria-label")).toBe("Preview of Q3 report");
-    expect(document.activeElement).toBe(dialog);
+    const label = document.getElementById(dialog.getAttribute("aria-labelledby") ?? "");
+    expect(label?.textContent).toBe("Q3 report");
+    expect(dialog.contains(document.activeElement)).toBe(true);
     await act(async () => root.unmount());
     expect(document.activeElement).toBe(opener);
+  });
+
+  it("closes on Escape and on a click outside the card, not on a click inside it", async () => {
+    signed("pdf");
+    const onClose = vi.fn();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    await act(async () => {
+      createRoot(container).render(createElement(DriveQuickPreview, { item: file(), onClose }));
+    });
+    const card = q("[data-testid='drive-quick-preview']") as HTMLElement;
+    await act(async () => {
+      card.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => {
+      (q("[role='dialog']") as HTMLElement).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it("closes from the close button", async () => {
+    signed("pdf");
+    const onClose = vi.fn();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    await act(async () => {
+      createRoot(container).render(createElement(DriveQuickPreview, { item: file(), onClose }));
+    });
+    await act(async () => {
+      (q("[aria-label='Close preview']") as HTMLElement).click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

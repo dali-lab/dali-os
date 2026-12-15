@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useState } from "react";
 import { Outlet, redirect, useFetcher, useRouteLoaderData } from "react-router";
 import { Check, PenLine, Pencil } from "lucide-react";
@@ -73,27 +74,27 @@ export default function StoriesLayout() {
         </h1>
         <div className="absolute bottom-4 right-0 flex items-center gap-2">
           {canCurate && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => setEditing((on) => !on)}
               aria-pressed={editing}
-              className="os-btn-primary os-btn-primary--sm os-btn-tint"
             >
               {editing ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
               {editing ? "Done" : "Edit"}
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
+          <Button
+            variant="primary"
+            size="sm"
             onClick={() =>
               fetcher.submit({ intent: "createPost" }, { method: "post", action: "/stories" })
             }
             disabled={fetcher.state !== "idle"}
-            className="os-btn-primary os-btn-primary--sm os-btn-tint"
           >
             <PenLine className="h-4 w-4" />
             Write
-          </button>
+          </Button>
         </div>
       </header>
       <Outlet context={{ editing } satisfies StoriesOutletContext} />

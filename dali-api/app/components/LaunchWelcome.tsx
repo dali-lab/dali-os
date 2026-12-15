@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Z } from "~/components/ui/z";
 import { useLocation, useNavigate } from "react-router";
 import {
   PartyPopper,
@@ -294,20 +295,19 @@ function useTargetRect(target: HTMLElement | null): DOMRect | null {
 }
 
 /** Pulsing coral ring positioned around an element. No dim. */
-function PulseRing({ target, zIndex }: { target: HTMLElement; zIndex: number }) {
+function PulseRing({ target, layer }: { target: HTMLElement; layer: string }) {
   const rect = useTargetRect(target);
   if (!rect) return null;
   const PAD = 6;
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed rounded-md launch-tour-pulse"
+      className={`pointer-events-none fixed rounded-md launch-tour-pulse ${layer}`}
       style={{
         top: rect.top - PAD,
         left: rect.left - PAD,
         width: rect.width + PAD * 2,
         height: rect.height + PAD * 2,
-        zIndex,
       }}
     />
   );
@@ -331,10 +331,10 @@ function Spotlight({ target }: { target: HTMLElement }) {
           of the page. pointer-events: none so clicks pass through. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed z-40 rounded-md"
-        style={{ ...box, boxShadow: "0 0 0 9999px rgba(0, 0, 0, 0.55)" }}
+        className={`pointer-events-none fixed ${Z.chromeTop} rounded-md`}
+        style={{ ...box, boxShadow: "0 0 0 9999px var(--color-os-overlay)" }}
       />
-      <PulseRing target={target} zIndex={41} />
+      <PulseRing target={target} layer={Z.takeover} />
     </>
   );
 }
@@ -574,15 +574,15 @@ export function LaunchWelcome({
         @keyframes launch-tour-pulse {
           0%, 100% {
             box-shadow:
-              0 0 0 2px rgba(255, 139, 129, 0.95),
-              0 0 0 6px rgba(255, 139, 129, 0.35),
-              0 0 16px 4px rgba(255, 139, 129, 0.35);
+              0 0 0 2px var(--os-accent-ink),
+              0 0 0 6px color-mix(in srgb, var(--os-accent-ink) 35%, transparent),
+              0 0 16px 4px color-mix(in srgb, var(--os-accent-ink) 35%, transparent);
           }
           50% {
             box-shadow:
-              0 0 0 2px rgba(255, 139, 129, 0.95),
-              0 0 0 10px rgba(255, 139, 129, 0),
-              0 0 24px 8px rgba(255, 139, 129, 0);
+              0 0 0 2px var(--os-accent-ink),
+              0 0 0 10px transparent,
+              0 0 24px 8px transparent;
           }
         }
         .launch-tour-pulse {
@@ -595,10 +595,10 @@ export function LaunchWelcome({
 
       {/* Next-button ring after they arrive (no dim — card is already prominent). */}
       {nextTarget && arrived && !isFinal && (
-        <PulseRing target={nextTarget} zIndex={60} />
+        <PulseRing target={nextTarget} layer={Z.popover} />
       )}
 
-      <div className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] pointer-events-auto">
+      <div className={`fixed bottom-4 right-4 ${Z.modal} w-80 max-w-[calc(100vw-2rem)] pointer-events-auto`}>
         <div className="rounded-os-card border border-os-container bg-os-card shadow-[0_16px_40px_var(--color-os-shadow)] p-4 flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">
             <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-os-accent">

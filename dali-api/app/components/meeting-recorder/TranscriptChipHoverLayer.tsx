@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DUR, enterRef } from "./motion";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { Avatar } from "~/components/ui/Avatar";
 import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { countSpeakersByChannel, formatClock, nearestLine, speakerLabelFor } from "./transcript";
@@ -258,8 +259,8 @@ export function TranscriptChipHoverLayer({
             aria-label="Transcript quote"
             onMouseEnter={clearTimer}
             onMouseLeave={scheduleClose}
-            style={{ position: "fixed", top: card.top, left: card.left, width: CARD_WIDTH, zIndex: 60 }}
-            className={cn("p-3 text-[13.5px] leading-5 text-foreground", OS_SURFACE_CLASS)}
+            style={{ position: "fixed", top: card.top, left: card.left, width: CARD_WIDTH }}
+            className={cn("p-3 text-[13.5px] leading-5 text-foreground", OS_SURFACE_CLASS, Z.popover)}
           >
             {card.state === "loading" && <Spinner label="Loading" />}
             {card.state === "unavailable" && <p>Transcript unavailable.</p>}

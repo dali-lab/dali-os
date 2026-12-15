@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { Z } from "~/components/ui/z";
 import { createPortal } from "react-dom";
 import { MessageSquarePlus, MessagesSquare, PenLine } from "lucide-react";
 import { Menu, MenuItem, Tooltip } from "~/components/ui/floating";
@@ -37,7 +38,8 @@ export function FeedbackButton({
       {!composer.capturing && (
         <div
           className={cn(
-            "fixed bottom-4 right-4 z-30 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden",
+            "fixed bottom-4 right-4 md:right-[calc(1rem+var(--side-panel-w,0px))] print:hidden",
+            Z.chrome,
             mobileSlot && "max-md:hidden",
           )}
         >
@@ -46,7 +48,7 @@ export function FeedbackButton({
               <button
                 type="button"
                 aria-label="Feedback"
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-bg shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent focus-visible:ring-offset-2"
+                className="flex h-12 w-12 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-[0_8px_24px_var(--color-os-shadow)] transition-colors hover:bg-os-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus focus-visible:ring-offset-2"
               >
                 <MessageSquarePlus className="h-5 w-5" aria-hidden />
               </button>

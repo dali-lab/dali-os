@@ -1,3 +1,4 @@
+import { modalCardClass } from "~/components/os-chrome";
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -73,7 +74,7 @@ export function VaultManageDialog({
   const inVault = (path: string) => (data.orgUrl ? `${data.orgUrl}${path}` : null);
 
   return (
-    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName="os-modal-card w-full my-auto max-h-[85vh] overflow-y-auto max-w-3xl">
+    <Modal open={open} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-3xl")}>
       <ModalHeader
         titleId={TITLE_ID}
         title={projectName}

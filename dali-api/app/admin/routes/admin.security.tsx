@@ -23,6 +23,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("security");
 
@@ -198,7 +199,7 @@ function RuleRow({ rule, canEdit }: { rule: Rule; canEdit: boolean }) {
 function AddRuleForm({ kind }: { kind: IpRuleKind }) {
   const fetcher = useFetcher<ActionResult>();
   const dialog = useDialog();
-  const { formClass, formTrigger, actionBtn, actionBtnPrimary } = useOsChrome();
+  const { formClass, formTrigger, actionBtn } = useOsChrome();
   const formRef = useRef<HTMLFormElement>(null);
   const [duration, setDuration] = useState<Duration>("24h");
   const isBlock = kind === "block";
@@ -269,9 +270,9 @@ function AddRuleForm({ kind }: { kind: IpRuleKind }) {
               ]}
             />
           </div>
-          <button type="submit" disabled={busy} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+          <Button variant="primary" size="sm" type="submit" disabled={busy}>
             Block
-          </button>
+          </Button>
         </div>
       ) : (
         <>

@@ -1,3 +1,4 @@
+import { Z } from "~/components/ui/z";
 import {
   useEffect,
   useImperativeHandle,
@@ -248,7 +249,8 @@ export function MentionTextInput({
       {open && items.length > 0 && (
         <div
           className={cn(
-            "absolute left-0 z-50 w-56 overflow-hidden py-1 text-sm",
+            "absolute left-0 w-56 overflow-hidden py-1 text-sm",
+            Z.popover,
             dropUp ? "bottom-full mb-1" : "top-full mt-1",
             OS_SURFACE_CLASS,
           )}

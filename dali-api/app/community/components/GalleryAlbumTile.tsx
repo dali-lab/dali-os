@@ -36,7 +36,7 @@ export function AlbumCover({
         <span aria-hidden className="absolute inset-x-6 top-0 h-6 rounded-os-item bg-os-container-hi/60" />
         <span aria-hidden className="absolute inset-x-3 top-1.5 h-6 rounded-os-item bg-os-container" />
         <span
-          className="relative block overflow-hidden rounded-os-item bg-os-container group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-os-accent"
+          className="relative block overflow-hidden rounded-os-item bg-os-container group-focus-visible/tile:ring-2 group-focus-visible/tile:ring-os-focus"
           style={{ aspectRatio: `${width} / ${height}`, backgroundColor: color ?? undefined }}
         >
           {imageUrl && (

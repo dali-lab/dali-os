@@ -79,10 +79,6 @@ export function useOsChrome() {
           ? "border-os-accent/30 bg-os-accent/15 text-os-accent"
           : "border-os-container text-os-grey hover:border-os-container-hi hover:bg-os-hover hover:text-foreground",
       ),
-    /** The same control filled with the accent, for the row's lead actions (a
-     *  meeting note's Attendance and Record). */
-    actionBtnPrimary:
-      "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-os-accent bg-os-accent px-3 text-sm font-semibold text-os-on-accent transition-colors hover:border-os-accent-hover hover:bg-os-accent-hover touch:min-h-[40px] touch:min-w-[40px]",
     /** The glyph inside `actionBtn`. The design draws its controls at 16px. */
     actionIcon: "h-4 w-4",
   };

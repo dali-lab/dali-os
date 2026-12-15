@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { cn } from "~/lib/cn";
 import { useFetcher, useLoaderData } from "react-router";
 import { Home, MoreHorizontal } from "lucide-react";
 import type { Route } from "./+types/partner.settings";
@@ -289,10 +290,11 @@ function useSettingsFetcher(successMessage: string, onSuccess?: () => void) {
 }
 
 function Section({ title, info, action, children }: { title: string; info?: string; action?: ReactNode; children: ReactNode }) {
+  const chrome = useOsChrome();
   return (
     <section className="flex flex-col gap-4 rounded-os-card bg-os-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-1.5 font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={cn(chrome.sectionTitle, "flex items-center gap-1.5")}>
           {title}
           {info && <InfoTip content={info} />}
         </h2>
@@ -552,10 +554,11 @@ function NotificationsSection({ replies }: Pick<LoaderData, "replies">) {
 }
 
 export default function PartnerSettings() {
+  const chrome = useOsChrome();
   const { me, photoPreviewUrl, orgs, replies } = useLoaderData<typeof loader>();
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-8">
-      <h1 className="font-heading text-4xl font-medium text-foreground">Settings</h1>
+      <h1 className={chrome.pageTitle}>Settings</h1>
       <ProfileSection me={me} photoPreviewUrl={photoPreviewUrl} />
       {orgs.map((org) => (
         <div key={org.id} className="flex flex-col gap-8">

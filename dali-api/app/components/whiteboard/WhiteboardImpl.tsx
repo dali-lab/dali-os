@@ -1,4 +1,5 @@
 import "@excalidraw/excalidraw/index.css";
+import { Z } from "~/components/ui/z";
 import "./whiteboard.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useRevalidator } from "react-router";
@@ -135,7 +136,7 @@ export default function WhiteboardImpl(props: WhiteboardEditorProps) {
     <div
       className={
         isFullscreen
-          ? "dali-whiteboard fixed inset-0 z-40 flex flex-col bg-page"
+          ? `dali-whiteboard fixed inset-0 ${Z.chromeTop} flex flex-col bg-page`
           : "dali-whiteboard relative flex min-h-0 flex-1 flex-col bg-page"
       }
     >

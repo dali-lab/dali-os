@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder, X } from "lucide-react";
 import { termCodeLabel } from "~/lib/display";
@@ -7,6 +8,8 @@ import { categorize } from "~/lib/file-type";
 import { Avatar } from "~/components/ui/Avatar";
 import { Markdown } from "~/components/Markdown";
 import { Modal } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { PartnerPeopleCard } from "~/partners/components/PartnerPeopleCard";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
@@ -79,7 +82,7 @@ function DriveFileRow({
           : "cursor-not-allowed opacity-60"
       }`}
     >
-      <Eye className="h-4 w-4 flex-shrink-0 text-accent-teal" />
+      <Eye className="h-4 w-4 flex-shrink-0 text-os-accent-ink" />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium text-foreground">
           {file.title}
@@ -233,6 +236,7 @@ export function PartnerProjectHubView({
    *  project's team. */
   requestMeetingScope?: { projectId: string };
 }) {
+  const chrome = useOsChrome();
   const {
     project,
     currentTermCode,
@@ -291,7 +295,7 @@ export function PartnerProjectHubView({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           {contextLine && <p className="text-sm text-os-grey">{contextLine}</p>}
-          <h1 className="flex items-center gap-2 font-heading text-4xl font-medium text-foreground">
+          <h1 className={cn(chrome.pageTitle, "flex items-center gap-2")}>
             <ProjectIcon iconEmoji={project.iconEmoji} size="lg" />
             <span className="min-w-0 truncate">{project.name}</span>
           </h1>
@@ -332,7 +336,7 @@ export function PartnerProjectHubView({
           same resolver, with the task level hidden. Partners want the shape of
           the work and when it lands, not the card-by-card breakdown. */}
       <section id="roadmap" className="scroll-mt-24">
-        <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={cn(chrome.sectionTitle, "mb-3")}>
           Roadmap
         </h2>
         {timelineEpics.length === 0 ? (
@@ -356,7 +360,7 @@ export function PartnerProjectHubView({
           project hub's own Drive block reads. Folders hold whatever inside
           them was shared; everything else sits at the root. */}
       <section id="drive" className="scroll-mt-24">
-        <h2 className="mb-3 flex items-center gap-2 font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={cn(chrome.sectionTitle, "mb-3 flex items-center gap-2")}>
           <Folder className="h-4 w-4" /> Drive
         </h2>
         {isDriveEmpty ? (
@@ -386,7 +390,7 @@ export function PartnerProjectHubView({
       {/* Team */}
       {team.length > 0 && (
         <section id="team" className="scroll-mt-24">
-          <h2 className="font-heading text-[19px] font-semibold text-foreground mb-3">
+          <h2 className={cn(chrome.sectionTitle, "mb-3")}>
             Your DALI team{currentTermCode ? ` · ${termCodeLabel(currentTermCode)}` : ""}
           </h2>
           <div className="rounded-os-card bg-os-card p-5 grid gap-x-6 gap-y-4 sm:grid-cols-2">
@@ -445,6 +449,7 @@ export function PartnerProjectHubView({
 }
 
 function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
+  const chrome = useOsChrome();
   const returnFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const surveyFetcher = useFetcher<{ ok?: boolean; error?: string }>();
   const returnBusy = returnFetcher.state !== "idle";
@@ -460,7 +465,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
   return (
     <>
       <section className="rounded-os-card bg-os-card p-5">
-        <h2 className="mb-2 font-heading text-[19px] font-semibold text-foreground">Continue next term</h2>
+        <h2 className={cn(chrome.sectionTitle, "mb-2")}>Continue next term</h2>
         {open ? (
           <p className="text-sm text-foreground">A request for another term is already open.</p>
         ) : wrapUp.returnTerm ? (
@@ -481,7 +486,7 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
 
       {survey && (
         <section className="rounded-os-card bg-os-card p-5">
-          <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">Project survey</h2>
+          <h2 className={cn(chrome.sectionTitle, "mb-3")}>Project survey</h2>
           <PartnerSurveyForm
             surveyForm={survey}
             done={surveyDone}
@@ -524,7 +529,7 @@ function SharedFilePreviewModal({
       open
       onClose={onClose}
       labelledBy="shared-file-preview-title"
-      containerClassName="os-modal-card max-w-3xl w-full my-auto max-h-[85vh] flex flex-col"
+      containerClassName={cn(modalCardClass("max-w-3xl"), "flex flex-col")}
     >
       <div className="flex items-start justify-between gap-3 mb-3">
         <h2

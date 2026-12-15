@@ -271,9 +271,9 @@ function TaskCardMedia({ task }: { task: HomeTask }) {
   const Icon = task.project ? SquareCheck : Bell;
   return (
     <span className="relative z-[2] flex size-full flex-col items-center justify-center gap-2 p-3 text-center">
-      <Icon className="h-6 w-6 text-white/80" aria-hidden />
-      <span className="line-clamp-2 w-full text-sm text-white">{task.title}</span>
-      {task.detail && <span className="w-full truncate text-xs text-white/60">{task.detail}</span>}
+      <Icon className="h-6 w-6 text-[var(--os-on-art-ink)] opacity-80" aria-hidden />
+      <span className="line-clamp-2 w-full text-sm text-[var(--os-on-art-ink)]">{task.title}</span>
+      {task.detail && <span className="w-full truncate text-xs text-[var(--os-on-art-ink)] opacity-60">{task.detail}</span>}
     </span>
   );
 }
@@ -431,11 +431,11 @@ function HomeSearch() {
                     {r.iconEmoji}
                   </span>
                 ) : (
-                  <Icon className="h-4 w-4 flex-shrink-0 text-white/60" aria-hidden />
+                  <Icon className="h-4 w-4 flex-shrink-0 text-[var(--os-on-art-ink)] opacity-60" aria-hidden />
                 )}
-                <span className="min-w-0 flex-1 truncate text-sm text-white">{r.title}</span>
+                <span className="min-w-0 flex-1 truncate text-sm text-[var(--os-on-art-ink)]">{r.title}</span>
                 {(r.context ?? r.subtitle) && (
-                  <span className="max-w-[40%] flex-shrink-0 truncate text-xs text-white/55">
+                  <span className="max-w-[40%] flex-shrink-0 truncate text-xs text-[var(--os-on-art-ink)] opacity-55">
                     {r.context ?? r.subtitle}
                   </span>
                 )}

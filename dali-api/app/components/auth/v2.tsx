@@ -46,8 +46,8 @@ export function AuthShellV2({
 }) {
   return (
     <div className="os-shell flex min-h-screen w-full bg-os-bg font-os text-foreground antialiased">
-      <aside className="sticky top-0 hidden h-screen w-1/2 shrink-0 flex-col self-start overflow-hidden bg-os-nav md:flex">
-        <div className="relative z-10 flex min-h-0 flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
+      <aside className="sticky top-0 isolate hidden h-screen w-1/2 shrink-0 flex-col self-start overflow-hidden bg-os-nav md:flex">
+        <div className="relative z-[1] flex min-h-0 flex-1 flex-col justify-center gap-6 px-12 pb-8 pt-12 lg:px-16">
           <span className="font-os-logo text-2xl font-semibold text-os-accent motion-safe:animate-auth-rise">
             dali.os
           </span>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Camera, CheckCircle2, Maximize2, Minimize2, RefreshCw, XCircle } from "lucide-react";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 // Organizer/kiosk scan station for wallet-pass check-in. The member shows their
 // DALI membership pass; this reads the QR barcode and POSTs the signed token to
@@ -325,9 +326,9 @@ export function AttendeeScanner({
     <div
       ref={rootRef}
       className={cn(
-        "overflow-hidden bg-black",
+        "isolate overflow-hidden bg-black",
         expanded
-          ? "fixed inset-0 z-50"
+          ? `fixed inset-0 ${Z.modal}`
           : "relative aspect-[4/3] w-full rounded-os-item",
       )}
     >
@@ -354,7 +355,7 @@ export function AttendeeScanner({
         </div>
       )}
 
-      <div className="absolute right-4 top-4 z-10 flex gap-2">
+      <div className="absolute right-4 top-4 z-[1] flex gap-2">
         <button
           type="button"
           onClick={expanded ? exitFullscreen : enterFullscreen}

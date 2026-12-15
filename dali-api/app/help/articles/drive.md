@@ -85,7 +85,7 @@ Sharing a folder with people or groups shares everything inside it. People named
 
 When automatic cleanup is turned on, items in Trash are deleted for good after a set number of days, and Trash shows how many. Forms are never deleted automatically.
 
-Things that were deleted together show as one row, such as "Research and 7 items inside". **Restore** brings back the folder and everything that was deleted with it, and deleting it permanently removes them all. Use the drive filter at the top of Trash to look at one drive, and **Empty Trash** to delete for good everything you can delete, in all drives or in the one you filtered to.
+Things that were deleted together show as one row, such as "Research and 7 items inside". **Restore** brings back the folder and everything that was deleted with it, and deleting it permanently removes them all. Use the drive filter at the top of Trash to look at one drive, and **Empty trash** to delete for good everything you can delete, in all drives or in the one you filtered to.
 
 If you restore an item whose folder is also in Trash, the folder comes back with it. If you can't restore that folder, the item goes to the top of its drive and Drive tells you which drive.
 

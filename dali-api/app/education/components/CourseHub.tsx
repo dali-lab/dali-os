@@ -1,4 +1,5 @@
 import { Link, Form, useSearchParams } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Button, buttonClasses } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
@@ -138,6 +139,7 @@ export function CourseHub({
   basePath: string;
   collabToken?: string | null;
 }) {
+  const chrome = useOsChrome();
   const [searchParams, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   // `timeline` was this tab's key before it was renamed; a bookmark or an old
@@ -172,7 +174,7 @@ export function CourseHub({
           >
             {t.label}
             {t.key === "sessions" && openAssignments > 0 && (
-              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-card">
+              <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-os-accent px-1.5 text-[11px] font-bold text-os-on-accent">
                 {openAssignments}
               </span>
             )}
@@ -245,7 +247,7 @@ export function CourseHub({
               None of this was reachable from inside the hub before — a student
               had to go back out to the listing page to read the description. */}
           <section className="rounded-os-card bg-os-card p-5">
-            <h2 className="font-heading text-[19px] font-semibold text-foreground">
+            <h2 className={chrome.sectionTitle}>
               About this course
             </h2>
             {data.offering.descriptionHtml ? (
@@ -267,7 +269,7 @@ export function CourseHub({
         <div className="flex flex-col gap-5">
           {data.announcements.length > 0 && (
             <section>
-              <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+              <h2 className={cn(chrome.sectionTitle, "mb-3")}>
                 Announcements
               </h2>
               {/* Read-only here: announcements are a broadcast from the
@@ -386,6 +388,7 @@ function PeopleTab({
   instructors: HubData["instructors"];
   classmates: HubData["classmates"];
 }) {
+  const chrome = useOsChrome();
   const Group = ({
     label,
     people,
@@ -394,7 +397,7 @@ function PeopleTab({
     people: { id: string; name: string; photoUrl: string | null; isMe?: boolean; role?: string }[];
   }) => (
     <section>
-      <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">
+      <h2 className={cn(chrome.sectionTitle, "mb-3")}>
         {label} · {people.length}
       </h2>
       <ul className="divide-y divide-os-container rounded-os-card bg-os-card">
@@ -900,7 +903,7 @@ function SessionDot({
 }) {
   if (present) {
     return (
-      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-card">
+      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-os-accent text-os-on-accent">
         <Check className="h-3 w-3" aria-hidden />
       </span>
     );

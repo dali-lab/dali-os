@@ -1,3 +1,4 @@
+import { Button } from "~/components/ui/Button";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher, useNavigate } from "react-router";
 import { LayoutGrid, MoreHorizontal } from "lucide-react";
@@ -152,14 +153,14 @@ export function MoveToAlbumDialog({
         <button type="button" onClick={onClose} className="os-btn-ghost">
           Cancel
         </button>
-        <button
-          type="button"
+        <Button
+          variant="primary"
+          size="md"
           disabled={!changed}
           onClick={() => album && onMove(album)}
-          className="os-btn-primary disabled:opacity-50"
         >
           Move
-        </button>
+        </Button>
       </div>
     </Modal>
   );

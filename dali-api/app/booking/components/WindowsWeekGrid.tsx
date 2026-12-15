@@ -97,7 +97,7 @@ export function WindowsWeekGrid({
             <div
               key={i}
               data-busy
-              className="pointer-events-none absolute left-0.5 right-0.5 z-20 overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-os-grey"
+              className="pointer-events-none absolute left-0.5 right-0.5 z-[2] overflow-hidden rounded-md border border-os-container-hi px-1.5 py-0.5 text-[11px] text-os-grey"
               style={{ top: b.startHour * HOUR_PX, height: b.duration * HOUR_PX, ...BUSY_STYLE }}
             >
               Busy
@@ -113,7 +113,7 @@ export function WindowsWeekGrid({
                 aria-label={`${DAY_NAMES[w.dayOfWeek]}, ${formatHourMinute(w.startMinute / 60)} to ${formatHourMinute(w.endMinute / 60)}`}
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={() => setSelected(i)}
-                className="absolute left-0.5 right-0.5 z-10 flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent bg-os-accent/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
+                className="absolute left-0.5 right-0.5 z-[1] flex items-start overflow-hidden rounded-md border-l-[3px] border-os-accent bg-os-accent/20 px-1.5 py-1 text-left text-[11px] font-semibold leading-tight text-foreground"
                 style={{ top: (w.startMinute / 60) * HOUR_PX, height: ((w.endMinute - w.startMinute) / 60) * HOUR_PX }}
               >
                 {shortRange(w)}

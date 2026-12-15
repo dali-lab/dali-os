@@ -225,7 +225,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
         />
       </aside>
 
-      <div className="relative min-h-[320px] flex-1">
+      <div className="relative isolate min-h-[320px] flex-1">
         <div className="absolute inset-0 isolate">
           <CommunityMap
             places={mapPlaces}
@@ -242,7 +242,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
             className="h-full w-full"
           />
         </div>
-        <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
+        <div className="pointer-events-none absolute left-3 top-3 z-[1] flex items-center gap-3 rounded-full bg-os-card px-3 py-1.5 text-xs text-os-grey shadow max-sm:max-w-[calc(100%-10.5rem)] max-sm:flex-wrap max-sm:gap-y-1 max-sm:rounded-os-item">
           <span>People</span>
           <span className="flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-accent-yellow" aria-hidden />
@@ -254,7 +254,7 @@ export function CommunityView({ data }: { data: CommunityViewData }) {
           </span>
         </div>
         {viewer.isAlum && (
-          <div className="absolute right-3 top-3 z-10">
+          <div className="absolute right-3 top-3 z-[1]">
             <OpenToMenu openTo={openTo} />
           </div>
         )}

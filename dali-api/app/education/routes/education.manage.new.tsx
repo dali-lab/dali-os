@@ -1,4 +1,5 @@
 import { redirect, Form, useActionData, useNavigation } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { redirectToLogin } from "~/lib/login-next";
 import type { Route } from "./+types/education.manage.new";
 import { requireAuth, forbidden } from "~/lib/auth";
@@ -40,13 +41,14 @@ export async function action({ request }: Route.ActionArgs) {
 }
 
 export default function NewOffering() {
+  const chrome = useOsChrome();
   const actionData = useActionData<{ error?: string }>();
   const navigation = useNavigation();
 
   return (
     <div className="flex flex-col gap-6 max-w-2xl">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           New offering
         </h1>
         <p className="mt-2 text-sm text-os-grey">

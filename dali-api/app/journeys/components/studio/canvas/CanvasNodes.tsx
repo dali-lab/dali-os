@@ -60,7 +60,7 @@ function EditableText({
 export function StickyFace({ item, ...face }: FaceProps & { item: CanvasItem }) {
   return (
     <div
-      className={cn("h-full w-full rounded-[3px] p-4 shadow-[0_2px_8px_rgba(8,35,48,0.18)]", ring(face.selected))}
+      className={cn("h-full w-full rounded-[3px] p-4 shadow-[0_2px_8px_var(--color-os-shadow)]", ring(face.selected))}
       style={{ backgroundColor: STICKY_COLORS[item.color ?? "yellow"] }}
     >
       <EditableText {...face} text={item.text ?? ""} placeholder="Double-click to write" className="h-full w-full text-[15px] leading-snug text-navy-deep" />
@@ -103,11 +103,11 @@ export function ShapeFace({ item, ...face }: FaceProps & { item: CanvasItem }) {
 
 export function ImageFace({ item, selected }: { item: CanvasItem; selected: boolean }) {
   return (
-    <div className={cn("h-full w-full overflow-hidden rounded-md bg-brand-white shadow-[0_2px_10px_rgba(8,35,48,0.15)]", ring(selected))}>
+    <div className={cn("h-full w-full overflow-hidden rounded-md bg-brand-white shadow-[0_2px_10px_var(--color-os-shadow)]", ring(selected))}>
       {item.src ? (
         <img src={item.src} alt={item.alt ?? ""} draggable={false} className="pointer-events-none h-full w-full object-cover" />
       ) : (
-        <div className="grid h-full w-full place-items-center text-[#7b8a93]">
+        <div className="grid h-full w-full place-items-center text-os-grey">
           <ImageIcon className="h-8 w-8" aria-hidden />
         </div>
       )}
@@ -129,7 +129,7 @@ export function PinFace({ item, pinNumber, ...face }: FaceProps & { item: Canvas
         {pinNumber ?? ""}
       </div>
       {(face.editing || text || face.selected) && (
-        <div className="absolute left-9 top-0 w-56 rounded-lg bg-brand-white p-2.5 shadow-[0_4px_14px_rgba(8,35,48,0.18)]">
+        <div className="absolute left-9 top-0 w-56 rounded-lg bg-brand-white p-2.5 shadow-[0_4px_14px_var(--color-os-shadow)]">
           <EditableText {...face} text={text} placeholder="What's the problem?" className="min-h-[3rem] w-full text-[13px] leading-snug text-navy-deep" />
         </div>
       )}

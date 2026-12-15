@@ -270,13 +270,10 @@ export function ManageMaterials({
             align="right"
             ariaLabel="New material"
             trigger={
-              <button
-                type="button"
-                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent px-4 py-2 text-sm font-medium text-navy-deep transition-colors hover:bg-os-accent-hover"
-              >
+              <Button type="button" variant="primary" className="shrink-0">
                 <Plus className="w-4 h-4" /> New
                 <ChevronDown className="w-3.5 h-3.5 opacity-80" />
-              </button>
+              </Button>
             }
           >
             <Menu.Item

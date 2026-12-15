@@ -7,6 +7,7 @@ import { safeHref, type ComponentData } from "../kinds";
 import { EditPopover, PopoverError, ToneSwatches, useTriggerAnchor } from "./EditPopover";
 import { linkLabel } from "./LinksEditor";
 import { startItemDrag, reorderDirection, focusGrip } from "./reorder";
+import { buttonClasses } from "~/components/ui/Button";
 
 export function CardsEditor({
   draft,
@@ -273,7 +274,7 @@ export function CardsEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={() => onSave({ ...draft, items: draft.items.filter((it) => it.title?.trim() || it.tag?.trim() || it.meta?.trim()) })}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={() => onSave({ ...draft, items: draft.items.filter((it) => it.title?.trim() || it.tag?.trim() || it.meta?.trim()) })}>
           Done
         </button>
       </div>

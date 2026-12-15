@@ -4,6 +4,7 @@ import { FormField } from "~/components/ui/FormField";
 import { TONES, safeHref, type ComponentData } from "../kinds";
 import { EditPopover, PopoverActions, PopoverError, useTriggerAnchor } from "./EditPopover";
 import { IMAGE_UPLOAD_ACCEPT, uploadEditorImage } from "../../upload";
+import { buttonClasses } from "~/components/ui/Button";
 
 export function FeatureEditor({
   draft,
@@ -69,7 +70,7 @@ export function FeatureEditor({
         <button type="button" className="dali-cmp-mini dali-cmp-cancel" onClick={onClose}>
           Cancel
         </button>
-        <button type="button" className="os-btn-primary os-btn-primary--sm dali-cmp-done" onClick={done}>
+        <button type="button" className={buttonClasses("primary", "sm", "dali-cmp-done")} onClick={done}>
           Done
         </button>
       </div>

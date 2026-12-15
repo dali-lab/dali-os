@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { modalCardClass } from "~/components/os-chrome";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
 import { FormField } from "~/components/ui/FormField";
@@ -23,7 +24,7 @@ export function SaveTemplateModal({ open, kind, slideCount, defaultTitle, canSav
   const valid = title.trim() !== "";
   const noun = kind === "Deck" ? "deck" : slideCount === 1 ? "slide" : "slides";
   return (
-    <Modal open={open} onClose={onClose} labelledBy="slide-template-title" containerClassName="w-full max-w-md rounded-os-card bg-os-card p-5 shadow-xl">
+    <Modal open={open} onClose={onClose} labelledBy="slide-template-title" containerClassName={modalCardClass("max-w-md")}>
       <ModalHeader titleId="slide-template-title" title={kind === "Deck" ? "Save as template" : "Save to library"} onClose={onClose} className="mb-3" />
       <form
         className="os-form"

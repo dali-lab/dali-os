@@ -205,7 +205,7 @@ export function StageIndicator({
   if (!currentStep) return null;
 
   return (
-    <div className="px-2.5 py-1 rounded-full text-xs font-medium bg-os-accent text-white">
+    <div className="px-2.5 py-1 rounded-full text-xs font-medium bg-os-accent text-os-on-accent">
       {currentStep.label}
     </div>
   );
@@ -221,11 +221,11 @@ export function ApplicationOpenView({ cycleName, applyHref }: { cycleName: strin
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications Are Open</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications are open</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
         The {cycleName} application cycle is now accepting applications. Start yours to join the DALI Lab!
       </p>
-      <Link to={applyHref} className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl">
+      <Link to={applyHref} className={buttonClasses("primary", "md")}>
         Start Application
       </Link>
     </div>
@@ -240,11 +240,11 @@ export function ApplicationDraftView({ cycleName, applyHref }: { cycleName: stri
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application In Progress</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application in progress</h2>
       <p className="text-muted-foreground mb-8 leading-relaxed">
         You have a draft application for {cycleName}. Complete and submit it to be considered!
       </p>
-      <Link to={applyHref} className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl">
+      <Link to={applyHref} className={buttonClasses("primary", "md")}>
         Continue Application
       </Link>
     </div>
@@ -277,7 +277,7 @@ export function NotSubmittedView({
       {!closed && (
         <Link
           to={applyHref}
-          className="px-8 py-3 rounded-full bg-os-accent text-os-bg font-semibold font-heading tracking-wider hover:bg-os-accent-hover transition shadow-lg hover:shadow-xl"
+          className={buttonClasses("primary", "md")}
         >
           Edit Application
         </Link>
@@ -295,7 +295,7 @@ export function WithdrawnView({ cycleName, submissionHref }: { cycleName: string
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application Withdrawn</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application withdrawn</h2>
         <p className="text-muted-foreground leading-relaxed">
           You withdrew your application for {cycleName}. If you change your mind, contact the DALI team.
         </p>
@@ -320,7 +320,7 @@ export function PendingView({ cycleName }: { cycleName: string }) {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application Pending Review</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Application pending review</h2>
         <p className="text-muted-foreground leading-relaxed">
           Your application is being reviewed by the DALI team. We'll update you here once a decision has been made.
         </p>
@@ -367,7 +367,7 @@ export function RejectedView({ cycleName }: { cycleName: string }) {
         ) : (
           <button
             onClick={() => setFeedbackRequested(true)}
-            className="px-5 py-2 rounded-full border-2 border-os-accent text-os-accent text-sm font-semibold hover:bg-os-accent hover:text-white transition"
+            className="px-5 py-2 rounded-full border-2 border-os-accent text-os-accent text-sm font-semibold hover:bg-os-accent hover:text-os-on-accent transition"
           >
             Request Feedback
           </button>
@@ -633,7 +633,7 @@ export function InterviewScheduledView({
     const grouped = groupSlotsByDate(rescheduleSlots);
     return (
       <div className="max-w-2xl mx-auto py-12">
-        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Reschedule Interview</h2>
+        <h2 className="font-heading text-xl font-bold text-foreground mb-2">Reschedule interview</h2>
         <p className="text-sm text-muted-foreground mb-6">
           Currently scheduled: <strong>{slot.date}, {slot.time}</strong> ({formatInterviewLocation(interview.room)}). Choose a format and new time.
         </p>
@@ -689,7 +689,7 @@ export function InterviewScheduledView({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview Confirmed</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview confirmed</h2>
         <p className="text-muted-foreground leading-relaxed">
           You're all set for your <span className="font-medium text-foreground">{domainApp.domainName}</span> interview!
         </p>
@@ -710,7 +710,7 @@ export function InterviewScheduledView({
         </div>
         {!interview.room && (interview.videoUrl || interview.zoomJoinUrl) && (
           <div className="pt-4 border-t border-border/60">
-            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting Link</span>
+            <span className="text-xs text-muted-foreground uppercase tracking-wider font-medium">Meeting link</span>
             <a href={interview.videoUrl ?? interview.zoomJoinUrl ?? undefined} target="_blank" rel="noopener noreferrer"
                className="flex items-center gap-1.5 text-sm text-os-accent hover:underline mt-1">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -748,7 +748,7 @@ export function InterviewScheduledView({
               disabled={cancelling}
               className="text-sm font-semibold text-muted-foreground hover:text-destructive transition disabled:opacity-50"
             >
-              {cancelling ? "Cancelling…" : "Cancel Interview"}
+              {cancelling ? "Cancelling…" : "Cancel interview"}
             </button>
           )}
         </div>
@@ -766,7 +766,7 @@ export function PostInterviewPendingView() {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
         </svg>
       </div>
-      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview Complete</h2>
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Interview complete</h2>
       <p className="text-muted-foreground leading-relaxed mb-4">
         Thanks for interviewing with us! The team is reviewing all candidates and will share a final decision soon.
       </p>
@@ -820,7 +820,7 @@ export function AcceptedView({ cycleName, forMembers = false }: { cycleName: str
 
       <div className="mb-6">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-sm font-semibold text-foreground">Onboarding Progress</span>
+          <span className="text-sm font-semibold text-foreground">Onboarding progress</span>
           <span className="text-sm text-muted-foreground">{completedCount}/{CHECKLIST.length}</span>
         </div>
         <div className="h-2 rounded-full bg-muted overflow-hidden">
@@ -833,7 +833,7 @@ export function AcceptedView({ cycleName, forMembers = false }: { cycleName: str
 
       <div className="rounded-os-card border border-os-green/35 bg-os-card overflow-hidden">
         <div className="px-6 py-4 border-b border-os-green/35">
-          <h3 className="font-heading text-base font-bold text-foreground">Onboarding Checklist</h3>
+          <h3 className="font-heading text-base font-bold text-foreground">Onboarding checklist</h3>
         </div>
         <div className="divide-y divide-os-green/20">
           {CHECKLIST.map(item => (

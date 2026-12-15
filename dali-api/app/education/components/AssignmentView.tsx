@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { AssignmentWorkArea } from "~/education/components/AssignmentWorkArea";
 import { formatDateTime } from "~/lib/display";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
@@ -24,6 +26,7 @@ export function AssignmentView({
   userName,
 }: AssignmentViewProps) {
   const tz = useUserTimeZone();
+  const chrome = useOsChrome();
   const portal = surface.kind === "portal";
   return (
     <div className={portal ? "w-full px-4 sm:px-6 py-8 flex flex-col gap-4" : "flex flex-col gap-4"}>
@@ -35,13 +38,7 @@ export function AssignmentView({
             </Link>
           </p>
         )}
-        <h1
-          className={
-            portal
-              ? "mt-1 font-heading text-4xl font-medium text-foreground"
-              : "font-heading text-2xl font-bold text-foreground"
-          }
-        >
+        <h1 className={cn(chrome.pageTitle, portal && "mt-1")}>
           {assignment.title}
         </h1>
         <p className="text-sm text-muted-foreground mt-1">

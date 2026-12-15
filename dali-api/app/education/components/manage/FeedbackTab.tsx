@@ -1,4 +1,5 @@
 import { useSearchParams } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
 import { Select } from "~/components/ui/floating";
@@ -138,6 +139,7 @@ export function FeedbackResults({
     }[];
   };
 }) {
+  const chrome = useOsChrome();
   const questions = feedbackQuestionLines(results.summary);
   const rate =
     results.eligible > 0
@@ -146,7 +148,7 @@ export function FeedbackResults({
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="font-heading text-[19px] font-semibold text-foreground">
+        <h2 className={chrome.sectionTitle}>
           {title}
         </h2>
         {rate !== null && (

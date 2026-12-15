@@ -16,7 +16,7 @@ export function CommentPins({ pins, focusedId, onOpen }: { pins: CommentPin[]; f
           onClick={() => onOpen(pin.threadId)}
           className={cn(
             "pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-os-card",
-            focusedId === pin.threadId && "ring-os-accent",
+            focusedId === pin.threadId && "ring-os-accent-ink",
           )}
           style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}
         >

@@ -1,4 +1,6 @@
 import { useCallback } from "react";
+import { useOsChrome } from "~/components/os-chrome";
+import { buttonClasses } from "~/components/ui/Button";
 import { useLoaderData, useRevalidator, useSearchParams, Link } from "react-router";
 import type { Route } from "./+types/portal.hiring";
 import { prisma } from "~/lib/db.server";
@@ -126,6 +128,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 export default function Portal() {
+  const chrome = useOsChrome();
   const data = useLoaderData<typeof loader>();
   const {
     cycleName,
@@ -170,7 +173,7 @@ export default function Portal() {
   if (!cycleId || !cycleName) {
     return (
       <div className="max-w-2xl mx-auto py-16 text-center px-6">
-        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">No Active Cycle</h2>
+        <h2 className="font-heading text-2xl font-bold text-foreground mb-3">No active cycle</h2>
         <p className="text-muted-foreground">There is no active application cycle right now. Check back later!</p>
       </div>
     );
@@ -199,7 +202,7 @@ export default function Portal() {
       {/* Header */}
       <div className="bg-os-card px-6 py-10">
         <div>
-          <h1 className="font-heading text-4xl font-medium text-foreground">
+          <h1 className={chrome.pageTitle}>
             {cycleName} Application Portal
           </h1>
           {cycleStatus === "Open" && deadline && <DeadlineLine closeDate={deadline} originalCloseDate={deadlineOriginal} timeZone={viewerTimeZone} />}
@@ -212,7 +215,7 @@ export default function Portal() {
                   aria-current={c.id === cycleId ? "page" : undefined}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition ${
                     c.id === cycleId
-                      ? "bg-os-accent text-os-bg"
+                      ? "bg-os-accent text-os-on-accent"
                       : "bg-card text-foreground border border-border hover:border-os-container-hi"
                   }`}
                 >
@@ -233,7 +236,7 @@ export default function Portal() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications Closed</h2>
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-3">Applications closed</h2>
             <p className="text-muted-foreground leading-relaxed">
               The application window for {cycleName} has closed. Check back for future application cycles!
             </p>
@@ -255,7 +258,7 @@ export default function Portal() {
                 <p className="text-sm text-os-accent">{editBanner.message}</p>
                 <Link
                   to={applyHref}
-                  className="shrink-0 px-4 py-2 rounded-full bg-os-accent text-os-bg text-sm font-semibold hover:bg-os-accent-hover transition"
+                  className={buttonClasses("primary", "sm", "shrink-0")}
                 >
                   {editBanner.cta}
                 </Link>
@@ -273,7 +276,7 @@ export default function Portal() {
                 <p className="text-sm text-os-accent">{editBanner.message}</p>
                 <Link
                   to={applyHref}
-                  className="shrink-0 px-4 py-2 rounded-full bg-os-accent text-os-bg text-sm font-semibold hover:bg-os-accent-hover transition"
+                  className={buttonClasses("primary", "sm", "shrink-0")}
                 >
                   {editBanner.cta}
                 </Link>

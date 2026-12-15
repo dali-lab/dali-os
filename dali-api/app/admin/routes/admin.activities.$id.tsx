@@ -41,6 +41,7 @@ import {
   updateActivity,
 } from "~/lib/activities.server";
 import { fullName } from "~/lib/display";
+import { Button } from "~/components/ui/Button";
 
 export const handle = {
   breadcrumbTrail: (data: unknown) => {
@@ -247,7 +248,6 @@ export default function AdminActivityEditor() {
     formTrigger,
     fieldLabel,
     actionBtn,
-    actionBtnPrimary,
     iconBtn,
   } = useOsChrome();
 
@@ -279,9 +279,9 @@ export default function AdminActivityEditor() {
   const kindLabel = activityKindLabel(activity.kind);
 
   const saveButton = (
-    <button type="submit" form={FORM_ID} name="intent" value="save" className={actionBtnPrimary}>
+    <Button variant="primary" size="sm" type="submit" form={FORM_ID} name="intent" value="save">
       Save changes
-    </button>
+    </Button>
   );
 
   return (
