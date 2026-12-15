@@ -5,6 +5,7 @@ vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
 }));
 vi.mock("~/lib/roles");
+vi.mock("~/lib/s3.server", () => ({ getDownloadUrl: vi.fn(async (key: string) => `https://s3.example.com/signed/${key}`) }));
 vi.mock("~/hiring/lib/anonymization.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/hiring/lib/anonymization.server")>()),
   domainApplicationBlindLabel: vi.fn(),
@@ -177,6 +178,33 @@ describe("GET /api/hiring/domain-applications/:id/full-context", () => {
     expect(json.criteriaByKey.g1c).toEqual({ label: "General", maxScore: 5, description: undefined });
     expect(json.criteriaByKey.c1).toEqual({ label: "Craft", maxScore: 5, description: undefined });
     expect(hasCycleAccess).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
+  });
+
+  it("returns shared answer rows with presigned links for every uploaded file", async () => {
+    setupHappyPathDomainApp();
+    mockPrisma.domainApplication.findUnique.mockResolvedValue({
+      ...(await mockPrisma.domainApplication.findUnique()),
+      answers: { q1: ["uploads/a/one.pdf", "uploads/a/two.pdf"], hid: "stale" },
+      challengeFormVersion: {
+        questions: [
+          { key: "q1", type: "file", required: false, data: { label: "Samples" } },
+          { key: "brk", type: "pageBreak", required: false, data: { label: "Page 2" } },
+        ],
+      },
+    });
+    const res = await loader({ request: makeRequest(), params: { id: DA_ID } } as any);
+    const json = await res.json();
+    expect(json.domainApplication.answerRows).toEqual([
+      {
+        key: "q1",
+        label: "Samples",
+        value: "one.pdf, two.pdf",
+        files: [
+          { name: "one.pdf", key: "uploads/a/one.pdf", href: "https://s3.example.com/signed/uploads/a/one.pdf" },
+          { name: "two.pdf", key: "uploads/a/two.pdf", href: "https://s3.example.com/signed/uploads/a/two.pdf" },
+        ],
+      },
+    ]);
   });
 
   it("hides the applicant's name while the application is blinded", async () => {

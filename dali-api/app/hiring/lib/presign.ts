@@ -1,5 +1,6 @@
 import type { Question } from "~/types";
 import { parseFileAnswer } from "~/forms/lib/form-answers";
+import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { getDownloadUrl } from "~/lib/s3.server";
 
 // Replace raw S3 keys for `file`-type answers with short-lived presigned
@@ -28,4 +29,24 @@ export async function presignAnswers(
     result[q.key] = urls.length === 1 ? urls[0] : JSON.stringify(urls);
   }
   return result;
+}
+
+// File links on shared answer rows, for answers whose keys the upload route
+// won't serve. A file whose presign fails stays listed by name without a link.
+export async function presignAnswerRows(rows: FormAnswerRow[]): Promise<FormAnswerRow[]> {
+  return Promise.all(
+    rows.map(async (row) => {
+      if (!row.files?.length) return row;
+      const files = await Promise.all(
+        row.files.map(async (file) => {
+          try {
+            return { ...file, href: await getDownloadUrl(file.key, 900) };
+          } catch {
+            return { ...file, href: null };
+          }
+        }),
+      );
+      return { ...row, files };
+    }),
+  );
 }

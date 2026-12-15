@@ -12,7 +12,7 @@ export type FormAnswerRow = {
   key: string;
   label: string;
   value: string;
-  files?: { name: string; key: string }[];
+  files?: { name: string; key: string; href?: string | null }[];
   kind?: "url" | "skills";
 };
 
