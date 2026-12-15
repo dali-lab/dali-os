@@ -71,10 +71,10 @@ describe("submittedEditBanner", () => {
     addableDomainNames: [] as string[],
   };
 
-  it("offers Edit Application while one of the applicant's own domains is open", () => {
+  it("offers Edit application while one of the applicant's own domains is open", () => {
     expect(submittedEditBanner({ ...submitted, hasOpenSelectedDomain: true, addableDomainNames: ["Engineering"] })).toEqual({
       message: "The cycle is still open. You can still update your application.",
-      cta: "Edit Application",
+      cta: "Edit application",
     });
   });
 

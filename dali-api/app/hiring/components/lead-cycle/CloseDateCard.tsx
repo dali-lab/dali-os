@@ -6,7 +6,7 @@ import { type Timeline } from "~/hiring/lib/cycle-timeline";
 import { Modal } from "~/components/Modal";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { CheckCircle, X } from "lucide-react";
-import { useOsChrome } from "~/components/os-chrome";
+import { modalCardClass, useOsChrome } from "~/components/os-chrome";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { SetupCard, rowTrigger } from "~/hiring/components/cycle-setup/SetupCard";
@@ -269,7 +269,7 @@ export function ExtensionSection({
           open
           onClose={() => setShowConfirm(false)}
           labelledBy={headingId}
-          containerClassName="bg-card rounded-os-card shadow-xl max-w-md w-full mx-4 p-5"
+          containerClassName={modalCardClass("max-w-md")}
         >
           <div className="space-y-4">
             <h2 id={headingId} className="text-lg font-bold text-foreground">

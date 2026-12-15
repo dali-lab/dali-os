@@ -291,7 +291,7 @@ export default function ManageOffering() {
                           onClick={() => setAppFilter(s)}
                           className={cn(
                             "rounded-full px-4 py-1.5 text-sm font-medium transition-colors",
-                            appFilter === s ? "bg-os-accent text-os-card" : "bg-os-well text-os-grey hover:text-foreground",
+                            appFilter === s ? "bg-os-accent text-os-on-accent" : "bg-os-well text-os-grey hover:text-foreground",
                           )}
                         >
                           {s === "all" ? `All ${applications.length}` : `${s} ${appCounts[s] ?? 0}`}

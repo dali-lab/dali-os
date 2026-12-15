@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 import type { Section } from "~/hiring/lib/apply-sections";
 
@@ -121,7 +123,7 @@ export function BackToTopButton() {
       type="button"
       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       aria-label="Back to top"
-      className="fixed bottom-6 right-6 z-30 w-11 h-11 rounded-full bg-os-accent text-os-bg shadow-lg hover:bg-os-accent-hover transition flex items-center justify-center"
+      className={cn("fixed bottom-6 right-6 flex h-11 w-11 items-center justify-center rounded-full bg-os-accent text-os-on-accent shadow-lg transition hover:bg-os-accent-hover", Z.chrome)}
     >
       <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M5 15l7-7 7 7" />

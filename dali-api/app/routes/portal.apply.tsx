@@ -1,4 +1,7 @@
 import { useState, useRef, useEffect } from "react";
+import { useOsChrome } from "~/components/os-chrome";
+import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 import { useLoaderData, useFetcher } from "react-router";
 import type { Route } from "./+types/portal.apply";
 import { loadPortalApply } from "~/hiring/lib/portal-apply.server";
@@ -50,6 +53,7 @@ export default function PortalApply() {
 type ApplyLoaderData = Extract<ReturnType<typeof useLoaderData<typeof loader>>, { kind: "apply" }>;
 
 function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
+  const chrome = useOsChrome();
   const toast = useToast();
   const { cycleId, cycleName, applicationFormVersionId, formQuestions, generalDescription, domains, isAlreadySubmitted, hasChallenges } = loaderData;
   // Empty unless the cycle offers a real choice (two or more) and the flag is on.
@@ -710,7 +714,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     return (
       <div className="px-6 py-10">
         <div className="flex items-center justify-between gap-3 mb-2">
-          <h2 className="font-heading text-4xl font-medium text-foreground">{cycleName} Application</h2>
+          <h2 className={chrome.pageTitle}>{cycleName} Application</h2>
           {waitlistedButton}
         </div>
         {renderDeadlineLine()}
@@ -737,14 +741,14 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
   return (
     <div className="px-6 py-10 touch:pb-24">
       {/* Sticky header: (mobile) section chip strip */}
-      <div className="lg:hidden sticky top-0 z-30 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2">
+      <div className={cn("lg:hidden sticky top-0 -mx-6 px-6 pt-1 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 mb-2", Z.chrome)}>
         <SectionNavMobile sections={sections} activeSection={activeSection} />
       </div>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-10">
         <div className="min-w-0">
           <div className="flex flex-col items-start gap-3 mb-2 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-heading text-4xl font-medium text-foreground max-sm:break-words max-sm:max-w-full">{cycleName} Application</h2>
+            <h2 className={cn(chrome.pageTitle, "max-sm:break-words max-sm:max-w-full")}>{cycleName} Application</h2>
             <div className="flex shrink-0 flex-wrap items-center gap-3 sm:flex-nowrap">
               {submitting ? (
                 <Pill outline>Submitting...</Pill>
@@ -779,7 +783,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           const { before: beforeQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return beforeQuestions.length > 0 ? (
             <div id="section-general-before" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">General Questions</h3>
+              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">General questions</h3>
               {!isEmptyBlocks(generalDescription) && (
                 <div className="text-foreground">
                   <DocEditor
@@ -863,7 +867,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           const { after: afterQuestions } = visibleGeneralParts(formQuestions as Question[], answers);
           return afterQuestions.length > 0 ? (
             <div id="section-general-after" className="rounded-os-card bg-os-card px-6 py-5 space-y-6 scroll-mt-24">
-              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Anything Else</h3>
+              <h3 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider">Anything else</h3>
               {(generalLocked || generalFrozen) && (
                 <QuestionList questions={afterQuestions} answers={answers} presigned={false} />
               )}
@@ -931,7 +935,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                   ? notSubmittedDomainNames.length > 0
                     ? "Submit changes"
                     : "Review Updates"
-                  : "Review Application"}
+                  : "Review application"}
           </Button>
           <span className="text-xs text-muted-foreground/70 flex items-center gap-1.5">
             {saving ? (

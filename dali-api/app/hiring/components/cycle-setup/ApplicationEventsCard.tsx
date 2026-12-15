@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { Select, Combobox, Menu, Tooltip, type SelectOption } from "~/components/ui/floating";
+import { Select, Menu, Tooltip, type SelectOption } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { DateField } from "~/components/ui/DateField";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
@@ -375,18 +376,18 @@ function EventRow({
             />
           )}
           <div className="w-full max-w-xs">
-            <Combobox
+            <PersonPicker
               ariaLabel="Add a walk-in"
-              value=""
+              value={null}
               placeholder="Add walk-in"
-              emptyLabel={
+              noMatchesLabel={
                 roster.length === 0
                   ? "Loading…"
                   : walkInQuery.trim().length < USER_SEARCH_MIN_CHARS
                     ? "Type a name to search everyone"
                     : "No one found"
               }
-              options={[...walkInOptions.values()]}
+              people={[...walkInOptions.values()].map((o) => ({ id: o.value, name: o.label }))}
               onQueryChange={setWalkInQuery}
               onChange={(userId) => {
                 if (userId) {

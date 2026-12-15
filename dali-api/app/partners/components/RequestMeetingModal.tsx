@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "~/components/ui/Button";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Select } from "~/components/ui/floating";
@@ -142,14 +143,9 @@ export function RequestMeetingModal({
       </div>
 
       <ModalFooter onCancel={onClose}>
-        <button
-          type="button"
-          onClick={submit}
-          disabled={!canSubmit}
-          className="rounded-xl bg-dark-blue text-white text-sm font-heading font-semibold px-5 py-2.5 hover:opacity-90 transition disabled:opacity-50"
-        >
+        <Button type="button" variant="primary" onClick={submit} disabled={!canSubmit}>
           {submitting ? "Sending…" : "Send request"}
-        </button>
+        </Button>
       </ModalFooter>
     </Modal>
   );

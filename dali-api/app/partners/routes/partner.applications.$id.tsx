@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { Form, Link, useLoaderData, useNavigation, useRevalidator } from "react-router";
 import { FileSignature, Download, Maximize2, ShieldCheck, ScrollText, Home } from "lucide-react";
 import { RequestMeetingModal } from "~/partners/components/RequestMeetingModal";
@@ -178,6 +180,7 @@ const shortDate = (iso: string | Date) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 export default function PartnerApplicationDetail({ actionData }: Route.ComponentProps) {
+  const chrome = useOsChrome();
   const {
     application,
     daliContact,
@@ -218,7 +221,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-sm text-os-grey">{submitted}</p>
-          <h1 className="font-heading text-4xl font-medium text-foreground">{application.title}</h1>
+          <h1 className={chrome.pageTitle}>{application.title}</h1>
           {summary && <p className="mt-1 text-sm text-os-grey">{summary}</p>}
         </div>
         <StageTimeline stage={application.stage as PartnerStage} resultingProjectId={application.resultingProjectId} />
@@ -261,7 +264,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 above={
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <h2 className="font-heading text-[19px] font-semibold text-foreground">Statement of work</h2>
+                      <h2 className={chrome.sectionTitle}>Statement of work</h2>
                       <Pill tone={status.pill.tone} size="sm">{status.pill.label}</Pill>
                     </div>
                     <div className="flex items-center gap-2">
@@ -294,7 +297,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
 
           {formAnswers.length > 0 && (
             <section className="rounded-os-card bg-os-card p-5">
-              <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">Application answers</h2>
+              <h2 className={cn(chrome.sectionTitle, "mb-3")}>Application answers</h2>
               <dl className="flex flex-col gap-4">
                 {formAnswers.map((row) => (
                   <div key={row.key}>
@@ -318,7 +321,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
           <PartnerPeopleCard title="DALI contact" people={daliContact ? [daliContact] : []} />
           {contractStatus.state !== "NotSent" && (
             <section className="rounded-os-card bg-os-card p-5">
-              <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">Contract</h2>
+              <h2 className={cn(chrome.sectionTitle, "mb-3")}>Contract</h2>
               {contractStatus.state === "Sent" && !isContractSigner && (
                 <p className="text-sm text-os-grey">
                   Waiting for {contractSignerName ?? "the primary contact"} to sign

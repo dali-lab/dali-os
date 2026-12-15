@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 export type PartnerEmailItem = {
@@ -63,6 +65,7 @@ function EmailRow({
 }
 
 export function PartnerEmailsSection({ emails, replyTo }: { emails: PartnerEmailItem[]; replyTo: string | null }) {
+  const chrome = useOsChrome();
   const [openIds, setOpenIds] = useState<Set<string>>(() => new Set(emails[0] ? [emails[0].id] : []));
   if (emails.length === 0) return null;
   const toggle = (id: string) =>
@@ -73,7 +76,7 @@ export function PartnerEmailsSection({ emails, replyTo }: { emails: PartnerEmail
     });
   return (
     <section className="rounded-os-card bg-os-card p-5">
-      <h2 className="mb-1 font-heading text-[19px] font-semibold text-foreground">From the DALI team</h2>
+      <h2 className={cn(chrome.sectionTitle, "mb-1")}>From the DALI team</h2>
       <ul className="divide-y divide-os-container">
         {emails.map((e) => (
           <EmailRow key={e.id} item={e} replyTo={replyTo} open={openIds.has(e.id)} onToggle={() => toggle(e.id)} />

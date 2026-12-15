@@ -49,7 +49,7 @@ export function StudioRail({
             >
               {it.label}
               {badges[it.key] && (
-                <span className="rounded-full bg-os-accent px-1.5 text-[10px] font-bold text-os-bg">{badges[it.key]}</span>
+                <span className="rounded-full bg-os-accent px-1.5 text-[10px] font-bold text-os-on-accent">{badges[it.key]}</span>
               )}
             </button>
           ))}

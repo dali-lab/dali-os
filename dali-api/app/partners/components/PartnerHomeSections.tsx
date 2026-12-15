@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { FileSignature, FileText, FolderKanban, ClipboardList } from "lucide-react";
 import { Pill } from "~/components/ui/Pill";
 import { PARTNER_STAGE_LABELS } from "../lib/partner-application";
@@ -13,9 +14,10 @@ import type { HomeApplication, HomeProjectCard } from "../lib/partner-home.serve
 const WAITING_ICON = { sow: FileText, contract: FileSignature, survey: ClipboardList } as const;
 
 export function SectionHeading({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+  const chrome = useOsChrome();
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="font-heading text-[19px] font-semibold text-foreground">{children}</h2>
+      <h2 className={chrome.sectionTitle}>{children}</h2>
       {aside}
     </div>
   );

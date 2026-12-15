@@ -51,6 +51,7 @@ import {
   PARTNER_RELATIONSHIP_STATUS_LABELS,
 } from "../lib/partner-org";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 export const handle = { hideBreadcrumbs: true, areaSubnav: true };
 
@@ -222,9 +223,9 @@ function NewOrgModal({
           </label>
         )}
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary">
+          <Button type="submit" variant="primary">
             Create
-          </button>
+          </Button>
         </ModalFooter>
       </Form>
     </Modal>
@@ -269,9 +270,9 @@ function NewContactModal({ open, onClose }: { open: boolean; onClose: () => void
           <TextInput name="affiliation" type="text" />
         </label>
         <ModalFooter onCancel={onClose}>
-          <button type="submit" className="os-btn-primary">
+          <Button type="submit" variant="primary">
             Create
-          </button>
+          </Button>
         </ModalFooter>
       </Form>
     </Modal>

@@ -1,7 +1,8 @@
 import { useFetcher } from "react-router";
 import { X } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
-import { Combobox, Tooltip } from "~/components/ui/floating";
+import { Tooltip } from "~/components/ui/floating";
+import { PersonPicker } from "~/components/ui/PersonPicker";
 import { useDialog } from "~/components/ui/dialog";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -91,15 +92,15 @@ export function ReviewerPoolCard({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="w-full max-w-xs">
-              <Combobox
+              <PersonPicker
                 ariaLabel="Add reviewer"
-                value=""
+                value={null}
                 placeholder="Add person"
-                emptyLabel={candidates.length === 0 ? "Everyone is in the pool" : "No matches"}
+                noMatchesLabel={candidates.length === 0 ? "Everyone is in the pool" : "No matches"}
                 onChange={(userId) => {
                   if (userId) fetcher.submit({ intent: "add-reviewer-pool", userId }, { method: "post" });
                 }}
-                options={candidates.map((m) => ({ value: m.userId, label: m.displayName }))}
+                people={candidates.map((m) => ({ id: m.userId, name: m.displayName }))}
                 className={rowTrigger(formTrigger)}
               />
             </div>

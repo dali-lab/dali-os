@@ -86,7 +86,7 @@ export async function loader({ request }: Route.LoaderArgs) {
 const ROW_BASE =
   "grid w-full grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm";
 const ROW_CLICKABLE =
-  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent";
+  "transition-colors hover:bg-os-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus";
 
 function Panel({
   title,

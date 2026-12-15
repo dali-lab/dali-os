@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { Modal } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
 import { Pill } from "~/components/ui/Pill";
 import type { DomainAppReview, RubricCriterionRow } from "~/hiring/components/domain-lead/table-shared";
@@ -31,10 +32,10 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
       open
       onClose={onClose}
       labelledBy="reviewer-detail-title"
-      containerClassName="relative bg-card rounded-xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto my-auto"
+      containerClassName={modalCardClass("max-w-2xl")}
     >
       <>
-        <div className="flex items-start justify-between px-6 py-4 border-b border-border">
+        <div className="flex items-start justify-between pb-4 border-b border-border">
           <div>
             <h2 id="reviewer-detail-title" className="text-lg font-semibold text-foreground">{reviewerName}</h2>
             <div className="mt-1 flex items-center gap-2 text-xs">
@@ -65,7 +66,7 @@ export function ReviewModal({ review, rubricCriteria, onClose }: {
           </button>
         </div>
 
-        <div className="px-6 py-5 space-y-5">
+        <div className="pt-5 space-y-5">
           {!hasAnyContent ? (
             <p className="text-sm text-muted-foreground italic">
               This reviewer hasn&apos;t started their review yet.

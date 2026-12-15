@@ -1,8 +1,10 @@
 import { useState, useEffect } from "react";
+import { cn } from "~/lib/cn";
 import { renderEmail } from "~/lib/email";
 import { lintTemplate, type TemplateSlot } from "~/hiring/lib/email-variables";
 import type { RoomHoldConflict, RoomHoldConflictItem } from "~/hiring/lib/lead-cycle-types";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
+import { modalCardClass } from "~/components/os-chrome";
 import { type DecisionEmailDates } from "~/hiring/lib/decision-email-vars";
 import { AlertTriangle } from "lucide-react";
 import { buttonClasses } from "~/components/ui/Button";
@@ -87,7 +89,7 @@ export function DecisionEmailPreviewModal({ recipient, type, email, slot, dates,
       open
       onClose={onClose}
       labelledBy="email-preview-title"
-      containerClassName="bg-card rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] overflow-y-auto my-auto"
+      containerClassName={modalCardClass("max-w-2xl")}
     >
       <>
         <ModalHeader
@@ -265,7 +267,7 @@ export function CompleteConfirmModal({ cycleId, onClose, onCompleted, onError }:
       onClose={onClose}
       labelledBy="complete-confirm-title"
       disableEscape={submitting}
-      containerClassName="bg-card rounded-lg shadow-xl w-full max-w-md p-6 space-y-4 my-auto"
+      containerClassName={cn(modalCardClass("max-w-md"), "space-y-4")}
     >
       <>
         {checking ? (

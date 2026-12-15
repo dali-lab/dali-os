@@ -158,7 +158,7 @@ export function buildSections(
       : countRequired(afterQuestions, answers);
     sections.push({
       id: "general-after",
-      label: "Anything Else",
+      label: "Anything else",
       requiredCount: counted.required,
       answeredRequiredCount: counted.answered,
     });
