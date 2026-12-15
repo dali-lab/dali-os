@@ -430,7 +430,7 @@ function SectionHeader({
       </div>
       <Link
         to={to}
-        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60"
+        className="group inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-sm font-semibold text-os-accent transition-colors duration-150 ease-out hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
       >
         {cta}
         <ArrowRight

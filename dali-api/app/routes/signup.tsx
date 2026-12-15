@@ -181,7 +181,7 @@ function DoorPicker({ next }: { next: string | null }) {
               key={door}
               to={`/signup?door=${door}${next ? `&next=${encodeURIComponent(next)}` : ""}`}
               style={{ animationDelay: `${60 * i}ms` }}
-              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40 motion-safe:animate-auth-rise"
+              className="group flex w-full items-center gap-3 rounded-xl border border-os-container bg-os-card p-3.5 text-left transition-colors duration-150 hover:border-os-container-hi hover:bg-os-card-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus motion-safe:animate-auth-rise"
             >
               <span className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-lg", className)}>
                 <Icon className="h-[18px] w-[18px]" aria-hidden />

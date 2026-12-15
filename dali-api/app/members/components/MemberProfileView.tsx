@@ -1529,7 +1529,7 @@ function ActivitySection({
           panel,
           "p-5 flex flex-col gap-3 transition-shadow",
           highlight &&
-            "ring-2 ring-os-accent ring-offset-2 ring-offset-background",
+            "ring-2 ring-os-accent-ink ring-offset-2 ring-offset-background",
         )}
       >
         {rolesView ? (

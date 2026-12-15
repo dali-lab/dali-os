@@ -323,7 +323,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
             key={p.id}
             to={href}
             aria-label={`Open ${yearAgo.title}`}
-            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+            className="block h-24 shrink-0 overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
             style={{ aspectRatio: `${p.width} / ${p.height}`, backgroundColor: p.color }}
           >
             {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="h-full w-full object-cover" />}
@@ -331,7 +331,7 @@ function YearAgoStrip({ yearAgo }: { yearAgo: YearAgo }) {
         ))}
         <Link
           to={href}
-          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent"
+          className="flex h-24 w-24 shrink-0 items-center justify-center rounded-os-item bg-os-container px-2 text-center text-sm font-semibold text-os-accent hover:bg-os-container-hi/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           Open album
         </Link>

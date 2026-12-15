@@ -153,8 +153,8 @@ function ChangeCoverDialog({
               aria-pressed={picked === p.id}
               onClick={() => setPicked(p.id)}
               className={cn(
-                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent",
-                picked === p.id && "ring-2 ring-os-accent",
+                "relative block aspect-[4/3] w-full overflow-hidden rounded-os-item focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
+                picked === p.id && "ring-2 ring-os-accent-ink",
               )}
               style={{ backgroundColor: p.color }}
             >
