@@ -124,4 +124,6 @@ extension loads; upload that zip in the Web Store Developer Dashboard under
 
 - After reloading the extension in `chrome://extensions`, refresh any open
   JobX tab — the old content script loses its connection to the extension.
-- Blocks that run past midnight are skipped (JobX takes one day per row).
+- JobX takes one day per row. DALI OS splits a block that runs past midnight
+  into one entry per day (see above); an entry that still ends before it
+  starts is skipped.

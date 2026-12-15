@@ -24,11 +24,12 @@ xcodebuild test -project ios/DaliOS.xcodeproj -scheme DaliOS \
 ```
 DaliOS/
   App/          entry point + RootView (room display)
-  Core/         AppEnvironment (server URLs), AppSettings, APIClient, Keychain
+  Core/         AppEnvironment (server URLs), AppSettings, APIClient, Keychain, OSTheme
   RoomDisplay/  the iPad door display: pairing, status panel, day timeline, pass scanner
   Features/   one folder per screen area (Settings, …)
   Assets.xcassets
 DaliOSTests/  Swift Testing unit tests
+DaliOSUITests/  UI tests (not run in CI)
 ```
 
 The project uses Xcode's synchronized folders. Any file you add under `DaliOS/` or `DaliOSTests/` is picked up automatically, so you don't need to edit the `.pbxproj` for new files.
@@ -61,5 +62,5 @@ Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project (Tar
 
 ## TODO before TestFlight
 
-- Sign-in. Google blocks OAuth in embedded webviews, so use `ASWebAuthenticationSession`, as the desktop pairing flow does.
-- CI build/test workflow.
+- Sign-in. Don't sign in inside an embedded webview; use `ASWebAuthenticationSession` or device pairing (`/auth/pair/*`), as the desktop and mobile apps do.
+- CI build workflow. Unit tests already run on PRs that touch `ios/` (`ios-test` in `.github/workflows/satellites.yml`).
