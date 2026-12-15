@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   // Every other usage source empty; only the staffing binding matters here.
   for (const delegate of [
+    "mentorshipTermForm",
     "partnerApplicationFormBinding",
     "partnerSurveyFormBinding",
     "onboardingProfileFormBinding",
@@ -34,6 +35,7 @@ describe("staffing usage", () => {
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
       {
         slot: "intent-to-work",
+        staffingCycleId: "cyc-27w",
         staffingCycle: { term: { id: "term-27w", code: "27W" } },
       },
     ]);

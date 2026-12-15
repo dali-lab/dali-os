@@ -416,8 +416,12 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-profile-form") {
     const formId = String(form.get("formId") ?? "");
     if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub, request);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    const result = await setOnboardingFormBinding(formId, auth.user.sub, request, undefined, {
+      allowMove: form.get("allowMove") === "1",
+    });
+    if (!result.ok) {
+      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+    }
     return Response.json({ ok: true });
   }
 

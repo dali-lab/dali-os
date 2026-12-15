@@ -1,5 +1,6 @@
 import { redirect } from "react-router";
 import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
@@ -108,11 +109,7 @@ export async function loadLeadCycle({ request, params }: { request: Request; par
           },
         }),
     prisma.domain.findMany({ orderBy: { name: "asc" } }),
-    // All Drive Forms — for the application form and challenge pickers in Setup.
-    prisma.form.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    listBindableForms(),
     prisma.rubricVersion.findMany({
       include: { rubric: { select: { name: true } }, createdBy: { select: { firstName: true, lastName: true } } },
       orderBy: { createdAt: "desc" },

@@ -19,6 +19,7 @@ vi.mock("~/lib/roles", () => ({
 vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn() }));
 vi.mock("~/lib/page-share-access.server", () => ({ canManageSharing: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canManageFormPlacement: vi.fn() }));
+vi.mock("~/forms/lib/form-usages.server", () => ({ formTrashBlocker: vi.fn().mockResolvedValue(null) }));
 vi.mock("~/forms/lib/form-page.server", () => ({ createForm: vi.fn(), renameForm: vi.fn(), setFormArchived: vi.fn() }));
 vi.mock("~/lib/fileAccess.server", () => ({ canEditFile: vi.fn(), canManageFileSharing: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({
@@ -61,6 +62,7 @@ import { isLabMember, isCore, isProjectMember, getUserRoles } from "~/lib/roles"
 import { canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { canManageFormPlacement } from "~/forms/lib/form-access.server";
 import { createForm, renameForm, setFormArchived } from "~/forms/lib/form-page.server";
+import { formTrashBlocker } from "~/forms/lib/form-usages.server";
 import { restoreFile, trashFile, updateFile } from "~/drive/lib/file-lifecycle.server";
 import { restorePageSubtree, trashPage } from "~/drive/lib/page-trash.server";
 import { updatePage } from "~/drive/lib/page-update.server";
@@ -237,6 +239,14 @@ describe("trashItem: other kinds", () => {
     expect(await trashItem({ item: { type: "form", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
     expect(setFormArchived).toHaveBeenCalledWith("p1", expect.any(Date), "u1", { request: undefined });
     expect(trashPage).not.toHaveBeenCalled();
+  });
+
+  it("refuses to trash a form a feature uses, naming where", async () => {
+    m.page.findUnique.mockResolvedValue(page({ kind: "Form" }));
+    vi.mocked(formTrashBlocker).mockResolvedValueOnce("This form is used by 27W Project Bids. Remove it there before moving it to trash.");
+    const result = await trashItem({ item: { type: "form", id: "p1" }, userId: "u1" });
+    expect(result).toMatchObject({ status: 409, error: expect.stringContaining("27W Project Bids") });
+    expect(setFormArchived).not.toHaveBeenCalled();
   });
 
   it("refuses a form the actor can't manage", async () => {

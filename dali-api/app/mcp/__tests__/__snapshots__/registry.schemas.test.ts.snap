@@ -1548,7 +1548,11 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       },
       "formId": {
         "type": "string",
-        "description": "set_form_binding: ID of the published form to bind. Omit or null to unbind."
+        "description": "set_form_binding: ID of the form to bind. Omit or null to unbind."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_form_binding: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused."
       }
     },
     "required": [
@@ -2619,6 +2623,10 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
       "formId": {
         "type": "string",
         "description": "Required for set_form."
+      },
+      "allowMove": {
+        "type": "boolean",
+        "description": "set_form: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused."
       },
       "domainId": {
         "type": "string",

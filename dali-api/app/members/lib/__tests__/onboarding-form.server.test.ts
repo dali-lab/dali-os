@@ -6,6 +6,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/forms/lib/form-binding.server", () => ({ claimForm: vi.fn() }));
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import {
@@ -56,8 +58,11 @@ describe("isOnboardingProfileForm", () => {
 });
 
 describe("setOnboardingFormBinding", () => {
+  beforeEach(() => {
+    vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
+  });
+
   it("replaces the one binding", async () => {
-    db.form.findUnique.mockResolvedValue({ id: "f1" });
     const request = new Request("http://x");
     expect(await setOnboardingFormBinding("f1", "u1", request)).toEqual({ ok: true });
     expect(db.onboardingProfileFormBinding.deleteMany).toHaveBeenCalledWith({});
@@ -73,12 +78,23 @@ describe("setOnboardingFormBinding", () => {
     });
   });
 
-  it("refuses a form that doesn't exist", async () => {
-    db.form.findUnique.mockResolvedValue(null);
+  it("passes the move acknowledgement to the claim", async () => {
+    await setOnboardingFormBinding("f1", "u1", undefined, undefined, { allowMove: true });
+    expect(claimForm).toHaveBeenLastCalledWith(
+      expect.objectContaining({ selfKey: "onboarding-profile", allowMove: true }),
+    );
+  });
+
+  it("refuses a form that doesn't exist or is used elsewhere", async () => {
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "That form no longer exists.", status: 404 });
     expect(await setOnboardingFormBinding("gone", "u1")).toEqual({
       ok: false,
       error: "That form no longer exists.",
+      needsMove: undefined,
     });
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+    expect(await setOnboardingFormBinding("f1", "u1")).toMatchObject({ ok: false, needsMove: true });
+
     expect(prisma.$transaction).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });

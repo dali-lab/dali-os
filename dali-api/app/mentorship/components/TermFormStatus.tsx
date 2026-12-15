@@ -1,10 +1,9 @@
 import { useId, useState } from "react";
 import { Check, X } from "lucide-react";
-import { useFetcher } from "react-router";
+import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { Pill } from "~/components/ui/Pill";
-import { Select } from "~/components/ui/floating";
-import { modalCardClass, useOsChrome } from "~/components/os-chrome";
+import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import {
   domainTermForms,
@@ -168,6 +167,10 @@ export function WeekFormsDialog({
 }
 
 const ROLE_LABELS: Record<TermFormRole, string> = { mentee: "Mentee form", mentor: "Mentor form" };
+const ROLE_DESCRIPTIONS: Record<TermFormRole, string> = {
+  mentee: "What mentees in this domain fill in for the term.",
+  mentor: "What mentors in this domain fill in for the term.",
+};
 
 // Core picks which form each side fills for the term's week 5 check-in. Domains
 // are tabs on the left; the selected domain's forms are on the right.
@@ -186,11 +189,9 @@ export function LinkFormsModal({
   domains: { id: string; label: string }[];
   initialDomainId: string;
   termForms: TermForms;
-  forms: { id: string; name: string }[];
+  forms: { id: string; name: string; published: boolean }[];
 }) {
   const titleId = useId();
-  const fetcher = useFetcher();
-  const { fieldLabel, formTrigger } = useOsChrome();
   const [domainId, setDomainId] = useState(initialDomainId || domains[0]?.id || "");
   const linked = domainTermForms(termForms, domainId);
   return (
@@ -235,27 +236,26 @@ export function LinkFormsModal({
             ))}
           </div>
           <div role="tabpanel" className="flex min-w-0 flex-1 flex-col gap-4">
-            {(["mentee", "mentor"] as const).map((role) => (
-              <label key={role} className={fieldLabel}>
-                {ROLE_LABELS[role]}
-                <Select
-                  ariaLabel={ROLE_LABELS[role]}
-                  value={linked[role].form?.id ?? ""}
-                  disabled={fetcher.state !== "idle"}
-                  onChange={(formId) =>
-                    fetcher.submit(
-                      { intent: "link-form", termId, domainId, role, formId },
-                      { method: "post" },
-                    )
+            {(["mentee", "mentor"] as const).map((role) => {
+              const form = linked[role].form;
+              return (
+                <FormBindingRow
+                  key={`${domainId}:${role}`}
+                  title={ROLE_LABELS[role]}
+                  description={ROLE_DESCRIPTIONS[role]}
+                  binding={
+                    form
+                      ? { formId: form.id, published: forms.find((f) => f.id === form.id)?.published ?? true, hasVersion: true }
+                      : null
                   }
-                  options={[
-                    { value: "", label: "None" },
-                    ...forms.map((f) => ({ value: f.id, label: f.name })),
-                  ]}
-                  buttonClassName={formTrigger}
+                  forms={forms}
+                  bindIntent="link-form"
+                  clearIntent="link-form"
+                  fields={{ termId, domainId, role }}
+                  removeDescription="Responses already submitted are kept with this term."
                 />
-              </label>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

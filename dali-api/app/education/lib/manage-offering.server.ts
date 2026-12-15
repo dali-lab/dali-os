@@ -20,6 +20,7 @@ import { listCertificateTemplates, getOfferingCertificateBinding } from "~/educa
 import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
 import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
@@ -120,13 +121,9 @@ export async function loadManageOffering(request: Request, offeringId: string) {
 
   // Feedback bindings + results. Instructors see anonymized rows; Core may
   // see identities (moderation escape hatch).
-  const [publishedForms, feedbackBindings, sessionFeedback, exitFeedback] =
+  const [bindableForms, feedbackBindings, sessionFeedback, exitFeedback] =
     await Promise.all([
-      prisma.form.findMany({
-        where: { published: true, publicToken: { not: null } },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
+      listBindableForms(),
       prisma.educationFormBinding.findMany({
         where: { offeringId: offeringId },
         select: { slot: true, formId: true },
@@ -236,7 +233,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     journey,
     journeyActivity,
     pairableJourneys: journey ? [] : await listPairableJourneys(gate.auth.user.sub, request),
-    publishedForms,
+    bindableForms,
     feedbackBindings,
     sessionFeedback,
     exitFeedback,

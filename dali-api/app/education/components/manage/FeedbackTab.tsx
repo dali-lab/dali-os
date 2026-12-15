@@ -1,10 +1,9 @@
-import { Form, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
+import { FormBindingRow } from "~/forms/components/FormBindingRow";
 import { useUserTimeZone } from "~/hooks/useUserTimeZone";
-import { InfoTip, Select } from "~/components/ui/floating";
-import { Button } from "~/components/ui/Button";
-import { cn } from "~/lib/cn";
+import { Select } from "~/components/ui/floating";
 import { formatDateTime } from "~/lib/display";
-import { ManageSection, WELL_ROW_CLASS } from "./manage-ui";
+import { ManageSection } from "./manage-ui";
 
 import type { ManageOfferingLoaderData } from "~/education/routes/education.manage.$offeringId";
 
@@ -22,33 +21,31 @@ const FEEDBACK_SLOTS = [
 ] as const;
 
 export function FeedbackTab({ data }: { data: ManageOfferingLoaderData }) {
-  const { exitFeedback, feedbackBindings, feedbackSessionId, offering, publishedForms, sessionFeedback, isCore: core } = data;
+  const { exitFeedback, feedbackBindings, feedbackSessionId, offering, bindableForms, sessionFeedback, isCore: core } = data;
   const [, setSearchParams] = useSearchParams();
   const tz = useUserTimeZone();
   return (
         <div className="flex flex-col gap-5">
           <ManageSection title="Feedback forms">
-            <div className="flex flex-col gap-2">
-              {FEEDBACK_SLOTS.map(({ slot, label, tip }) => (
-                <Form key={slot} method="post" className={cn(WELL_ROW_CLASS, "os-form flex-wrap")}>
-                  <input type="hidden" name="intent" value="set-form-binding" />
-                  <input type="hidden" name="slot" value={slot} />
-                  <span className="inline-flex w-44 items-center gap-1.5 text-sm font-semibold text-foreground">
-                    {label}
-                    <InfoTip content={tip} />
-                  </span>
-                  <Select
-                    name="formId"
-                    defaultValue={feedbackBindings.find((b) => b.slot === slot)?.formId ?? ""}
-                    placeholder="None"
-                    options={[{ value: "", label: "None" }, ...publishedForms.map((f) => ({ value: f.id, label: f.name }))]}
-                    buttonClassName="flex-1"
+            <div className="flex flex-col gap-4">
+              {FEEDBACK_SLOTS.map(({ slot, label, tip }) => {
+                const formId = feedbackBindings.find((b) => b.slot === slot)?.formId;
+                const bound = bindableForms.find((f) => f.id === formId);
+                return (
+                  <FormBindingRow
+                    key={slot}
+                    title={label}
+                    description={tip}
+                    binding={formId ? { formId, published: bound?.published ?? false, hasVersion: true } : null}
+                    forms={bindableForms}
+                    bindIntent="set-form-binding"
+                    clearIntent="set-form-binding"
+                    fields={{ slot }}
+                    removeDescription="Students and instructors won't get this form until another is chosen. Submitted responses are kept."
+                    unpublishedNote={bound && !bound.published ? "Publish the form so people can fill it." : undefined}
                   />
-                  <Button type="submit" variant="secondary">
-                    Save
-                  </Button>
-                </Form>
-              ))}
+                );
+              })}
             </div>
           </ManageSection>
 
