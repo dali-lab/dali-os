@@ -7,7 +7,7 @@ const studio = vi.hoisted(() => ({
   loadReviewEntry: vi.fn(),
   reviewSubmission: vi.fn(),
 }));
-const viewer = { id: "mentor", isCore: false, leadDomainIds: [] };
+const viewer = { id: "mentor", isCore: false, isInstructor: false, leadDomainIds: [] };
 
 vi.mock("~/journeys/lib/studio.server", () => studio);
 vi.mock("~/journeys/lib/journeys.server", () => ({ requireJourneyViewer: vi.fn(async () => viewer) }));

@@ -15,7 +15,7 @@ import { ModuleListView } from "~/journeys/components/ModuleListView";
 import { ModulePreviewPanel } from "~/journeys/components/ModulePreviewPanel";
 import { Segmented } from "~/components/ui/Segmented";
 import {
-  canDuplicateIn,
+  canCreateIn,
   findDomain,
   loadLearnerJourney,
   requireJourneyViewer,
@@ -42,7 +42,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const slug = toDomain(domain).slug;
   const found = await loadLearnerJourney(viewer, domain.id, params.journeyId);
   if (!found) throw redirect(domainPath(slug));
-  const canDuplicate = !found.role && !found.preview && found.isLive && (await canDuplicateIn(viewer, domain.id));
+  const canDuplicate = !found.role && !found.preview && found.isLive && canCreateIn(viewer, domain.id);
   return { domain: toDomain(domain), ...found, canDuplicate };
 }
 

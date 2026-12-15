@@ -6,7 +6,7 @@ const server = vi.hoisted(() => ({
   toDomain: (d: { code: string; displayName: string }) => ({ slug: d.code.toLowerCase(), name: d.displayName }),
   loadEditorJourney: vi.fn(),
   loadLearnerJourney: vi.fn(),
-  canDuplicateIn: vi.fn(),
+  canCreateIn: vi.fn(),
   duplicateJourney: vi.fn(),
   deleteJourney: vi.fn(),
   discardDraft: vi.fn(),
@@ -14,7 +14,7 @@ const server = vi.hoisted(() => ({
   saveDraft: vi.fn(),
   unpublishJourney: vi.fn(),
 }));
-const viewer = { id: "me", isCore: false, leadDomainIds: [] };
+const viewer = { id: "me", isCore: false, isInstructor: false, leadDomainIds: [] };
 
 vi.mock("~/journeys/lib/journeys.server", () => server);
 vi.mock("~/journeys/lib/progress-action.server", () => ({ progressAction: vi.fn() }));
@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   server.requireJourneyViewer.mockResolvedValue(viewer);
   server.findDomain.mockResolvedValue({ id: "dom-1", code: "WEB", displayName: "Web" });
-  server.canDuplicateIn.mockResolvedValue(true);
+  server.canCreateIn.mockReturnValue(true);
 });
 
 describe("duplicate action", () => {
@@ -63,8 +63,8 @@ describe("editor loader", () => {
   it("says whether the viewer may duplicate", async () => {
     server.loadEditorJourney.mockResolvedValue({ role: null, id: "src", title: "T", owners: [], isPublished: true });
     expect((await load(editLoader)).canDuplicate).toBe(true);
-    expect(server.canDuplicateIn).toHaveBeenCalledWith(viewer, "dom-1");
-    server.canDuplicateIn.mockResolvedValue(false);
+    expect(server.canCreateIn).toHaveBeenCalledWith(viewer, "dom-1");
+    server.canCreateIn.mockReturnValue(false);
     expect((await load(editLoader)).canDuplicate).toBe(false);
   });
 });
@@ -80,14 +80,14 @@ describe("journey page loader", () => {
   it("leaves it to the editor for people who edit it", async () => {
     server.loadLearnerJourney.mockResolvedValue(found({ role: "editor" }));
     expect((await load(pageLoader)).canDuplicate).toBe(false);
-    expect(server.canDuplicateIn).not.toHaveBeenCalled();
+    expect(server.canCreateIn).not.toHaveBeenCalled();
   });
 
   it("hides it on an unpublished snapshot and for people who may not duplicate", async () => {
     server.loadLearnerJourney.mockResolvedValue(found({ isLive: false }));
     expect((await load(pageLoader)).canDuplicate).toBe(false);
     server.loadLearnerJourney.mockResolvedValue(found());
-    server.canDuplicateIn.mockResolvedValue(false);
+    server.canCreateIn.mockReturnValue(false);
     expect((await load(pageLoader)).canDuplicate).toBe(false);
   });
 });
