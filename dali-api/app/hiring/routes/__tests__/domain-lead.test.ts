@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn(async () => ({ ok: true, movedFrom: [] })) }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -22,6 +23,7 @@ vi.mock("~/hiring/lib/cycle-rosters.server", () => ({
   domainMentorIds: vi.fn(),
 }));
 
+import { claimForm } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
 import { addDomainMentors, domainMentorIds } from "~/hiring/lib/cycle-rosters.server";
 import { requireAuth } from "~/lib/auth";
@@ -129,6 +131,15 @@ describe("domain-lead action — create-challenge-form", () => {
       data: { applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" },
       select: { id: true },
     });
+  });
+
+  it("answers a form used elsewhere with the refusal and links nothing", async () => {
+    mockPrisma.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Draft" });
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+    const res = (await callAction({ intent: "create-challenge-form", cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" })) as Response;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+    expect(mockPrisma.cycleDomainForm.create).not.toHaveBeenCalled();
   });
 
   it("is a no-op when cycle is past Draft", async () => {

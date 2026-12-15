@@ -6,6 +6,8 @@
 
 import { prisma } from "~/lib/db.server";
 import type { Question } from "~/types";
+import { buildResponseGrid, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
+import { blocksForVersion } from "~/forms/lib/ranked-blocks";
 import type { Slot } from "./form-slots";
 import { parseColumnMapping, type ColumnMapping } from "./slot-roles";
 import {
@@ -23,6 +25,7 @@ import { loadMemberHistories } from "./member-history.server";
 
 export type ResolvedRow = {
   submissionId: string;
+  submittedAt: string;
   userId: string;
   // The staffing manager who added the response for the member, by name.
   enteredBy: string | null;
@@ -52,6 +55,10 @@ export type DetailField = {
   value: string;
   source: "question" | "builtin";
   mapped: boolean;
+  files?: FormAnswerRow["files"];
+  kind?: FormAnswerRow["kind"];
+  // "Choice 1", "Choice 2": the ranked choice block the question belongs to.
+  group?: string;
 };
 
 export type SubmissionView = {
@@ -61,21 +68,6 @@ export type SubmissionView = {
   tableColumns: ColumnDescriptor[];
   rows: ResolvedRow[];
 };
-
-function stringifyAnswer(
-  q: Question | undefined,
-  raw: unknown,
-  refName: (id: string) => string | undefined,
-): string {
-  if (raw == null || raw === "") return "";
-  if (q?.type === "reference") {
-    if (typeof raw === "string") return refName(raw) ?? raw;
-    return "";
-  }
-  if (Array.isArray(raw)) return raw.map((v) => String(v)).join(", ");
-  if (typeof raw === "object") return JSON.stringify(raw);
-  return String(raw);
-}
 
 // Build the full view for one cycle (or several, for the all-terms aggregate)
 // + slot. `userId`, when given, narrows to a single member's submission (the
@@ -97,18 +89,6 @@ export async function buildSubmissionView(args: {
         .then((b) => parseColumnMapping(b?.columnMapping ?? null))
     : null;
 
-  // Latest version's questions, to know each answer's type (reference vs not).
-  const questions: Question[] = formId
-    ? await prisma.formVersion
-        .findFirst({
-          where: { form: { id: formId } },
-          orderBy: { versionNumber: "desc" },
-          select: { questions: true },
-        })
-        .then((v) => (v?.questions as unknown as Question[]) ?? [])
-    : [];
-  const qByKey = new Map(questions.map((q) => [q.key, q]));
-
   const subs = await prisma.formSubmission.findMany({
     where: {
       staffingCycleId: { in: cycleIds },
@@ -119,7 +99,10 @@ export async function buildSubmissionView(args: {
     select: {
       id: true,
       userId: true,
+      createdAt: true,
       answers: true,
+      formVersion: { select: { versionNumber: true, questions: true } },
+      form: { select: { rankedChoiceBlocks: true } },
       user: { select: { firstName: true, lastName: true, daliEmail: true } },
       enteredBy: { select: { firstName: true, lastName: true } },
     },
@@ -133,38 +116,20 @@ export async function buildSubmissionView(args: {
     return true;
   });
 
-  // Batch-resolve reference answers (project/domain ids → names) across all
-  // rows, and the hiredRoles builtin (the member's DomainEligibility).
-  const refIds = new Set<string>();
-  for (const s of rowsRaw) {
-    const ans = (s.answers as Record<string, unknown>) ?? {};
-    for (const q of questions) {
-      if (q.type !== "reference") continue;
-      const v = ans[q.key];
-      if (typeof v === "string" && v) refIds.add(v);
-    }
-  }
-  const idList = [...refIds];
   const rowUserIds = rowsRaw.map((r) => r.userId!);
-  const [projects, domains, histories] = await Promise.all([
-    idList.length
-      ? prisma.project.findMany({
-          where: { id: { in: idList } },
-          select: { id: true, name: true },
-        })
-      : Promise.resolve([]),
-    idList.length
-      ? prisma.domain.findMany({
-          where: { id: { in: idList } },
-          select: { id: true, displayName: true },
-        })
-      : Promise.resolve([]),
+  const [grid, histories] = await Promise.all([
+    buildResponseGrid(
+      rowsRaw.map((s) => ({
+        formVersion: {
+          versionNumber: s.formVersion.versionNumber,
+          questions: (s.formVersion.questions as unknown as Question[]) ?? [],
+        },
+        answers: (s.answers as Record<string, unknown>) ?? {},
+      })),
+    ),
     loadMemberHistories(rowUserIds),
   ]);
   const now = new Date();
-  const refName = new Map<string, string>();
-  for (const p of projects) refName.set(p.id, p.name);
-  for (const d of domains) refName.set(d.id, d.displayName);
   // Which form-question keys / builtins the mapping covers — used to flag
   // each detail field as mapped vs not. The detail page renders both either
   // way, the flag is informational.
@@ -181,14 +146,18 @@ export async function buildSubmissionView(args: {
     ...Object.fromEntries(MEMBER_HISTORY_COLUMNS.map((c) => [c.key, c.label])),
   };
 
-  const rows: ResolvedRow[] = rowsRaw.map((s) => {
-    const ans = (s.answers as Record<string, unknown>) ?? {};
+  const rows: ResolvedRow[] = rowsRaw.map((s, i) => {
+    const answerRows = grid.rowsBySubmission[i];
     const answerText: Record<string, string> = {};
-    for (const q of questions) {
-      answerText[q.key] = stringifyAnswer(qByKey.get(q.key), ans[q.key], (id) =>
-        refName.get(id),
-      );
-    }
+    for (const r of answerRows) answerText[r.key] = r.value;
+    const choiceOf = new Map<string, string>();
+    const blocks = blocksForVersion(
+      s.form.rankedChoiceBlocks,
+      (s.formVersion.questions as unknown as Question[]) ?? [],
+    );
+    blocks?.forEach((block, n) => {
+      for (const key of [block.choiceKey, ...block.followUpKeys]) choiceOf.set(key, `Choice ${n + 1}`);
+    });
     const builtinText: Record<string, string> = {
       submitter: `${s.user!.firstName} ${s.user!.lastName}`,
       ...memberHistoryText(histories.get(s.userId!) ?? EMPTY_MEMBER_HISTORY, now),
@@ -198,12 +167,15 @@ export async function buildSubmissionView(args: {
     // Independent of the column mapping so partial / missing mappings still
     // show every answer the form actually has.
     const detailFields: DetailField[] = [
-      ...questions.map((q) => ({
-        key: `q:${q.key}`,
-        label: q.data.label,
-        value: answerText[q.key] ?? "",
+      ...answerRows.map((r) => ({
+        key: `q:${r.key}`,
+        label: r.label,
+        value: r.value,
         source: "question" as const,
-        mapped: mappedQuestionKeys.has(q.key),
+        mapped: mappedQuestionKeys.has(r.key),
+        ...(r.files ? { files: r.files } : {}),
+        ...(r.kind ? { kind: r.kind } : {}),
+        ...(choiceOf.has(r.key) ? { group: choiceOf.get(r.key) } : {}),
       })),
       ...Object.keys(BUILTIN_LABELS).map((b) => ({
         key: `builtin:${b}`,
@@ -216,6 +188,7 @@ export async function buildSubmissionView(args: {
 
     return {
       submissionId: s.id,
+      submittedAt: s.createdAt.toISOString(),
       userId: s.userId!,
       enteredBy: s.enteredBy ? `${s.enteredBy.firstName} ${s.enteredBy.lastName}`.trim() : null,
       name: `${s.user!.firstName} ${s.user!.lastName}`,

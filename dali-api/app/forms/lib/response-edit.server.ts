@@ -72,7 +72,6 @@ function versionQuestions(s: LoadedSubmission): Question[] {
   return questionsAsServed(
     (s.formVersion.questions as unknown as Question[]) ?? [],
     s.form.cycleBindings,
-    s.formVersion.id,
   );
 }
 

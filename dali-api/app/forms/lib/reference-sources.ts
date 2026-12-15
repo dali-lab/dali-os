@@ -269,3 +269,55 @@ export async function resolveReferenceOptions(
   if (!excluded || excluded.size === 0) return options;
   return options.filter((o) => !excluded.has(o.value));
 }
+
+// Labels for the ids a set of answers actually holds, looked up by id so a
+// member-scoped source, an archived project or a private project still reads
+// as its name for whoever is viewing the answer.
+export async function resolveReferenceLabelsById(
+  key: string | undefined | null,
+  ids: ReadonlyArray<string>,
+): Promise<Map<string, string>> {
+  const labels = new Map<string, string>();
+  if (!isReferenceSourceKey(key) || ids.length === 0) return labels;
+  const where = { id: { in: [...ids] } };
+  if (key.startsWith("projects:")) {
+    const rows = await prisma.project.findMany({ where, select: { id: true, name: true } });
+    for (const r of rows) labels.set(r.id, r.name);
+  } else if (key.startsWith("domains:")) {
+    const rows = await prisma.domain.findMany({ where, select: { id: true, displayName: true } });
+    for (const r of rows) labels.set(r.id, r.displayName);
+  }
+  return labels;
+}
+
+// Ids whose label contains each word, for the reference sources a form uses, so
+// a search for a project or domain name finds the answers that store its id.
+export async function referenceIdsByLabel(
+  sources: ReadonlyArray<string>,
+  words: ReadonlyArray<string>,
+): Promise<string[][]> {
+  const keys = sources.filter(isReferenceSourceKey);
+  const projects = keys.some((k) => k.startsWith("projects:"));
+  const domains = keys.some((k) => k.startsWith("domains:"));
+  return Promise.all(
+    words.map(async (word) => {
+      const [projectRows, domainRows] = await Promise.all([
+        projects
+          ? prisma.project.findMany({
+              where: { name: { contains: word, mode: "insensitive" } },
+              select: { id: true },
+              take: 200,
+            })
+          : [],
+        domains
+          ? prisma.domain.findMany({
+              where: { displayName: { contains: word, mode: "insensitive" } },
+              select: { id: true },
+              take: 200,
+            })
+          : [],
+      ]);
+      return [...projectRows, ...domainRows].map((r) => r.id);
+    }),
+  );
+}

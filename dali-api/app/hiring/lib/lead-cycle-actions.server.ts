@@ -20,6 +20,7 @@ import { endOfDayInAppTz, startOfDayInAppTz } from "~/hiring/lib/cycle-setup.ser
 import { defaultApplicationWindow } from "~/hiring/lib/cycle-phases";
 import { openTimelineChange, parseTimeline, validateTimeline, type Timeline } from "~/hiring/lib/cycle-timeline";
 import { roundsWithBoards, saveCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { addDomainChallenge, createCycleApplicationForm, createCycleContinuedInterestForm, removeDomainChallenge } from "~/hiring/lib/application-form.server";
 import { resendExtensionNotice } from "~/hiring/lib/extension-notice";
 import { zonedDayStartUtc, zonedDayEndUtc, getZonedYMD, APPLICATION_TZ } from "~/lib/timezone";
@@ -295,6 +296,7 @@ const challengeFormAction: LeadCycleActionHandler = async ({ request, formData, 
           actorId,
           (formData.get("formId") as string) || null,
           request,
+          formData.get("allowMove") === "1",
         )
       : await removeDomainChallenge(formData.get("cdfId") as string, cycleId, {
           actorId: actorId,
@@ -306,7 +308,8 @@ const challengeFormAction: LeadCycleActionHandler = async ({ request, formData, 
   if (refused === "in-use") {
     return Response.json({ error: "An applicant already picked this challenge." }, { status: 409 });
   }
-  if (refused === "not-found") return Response.json({ error: "Not found" }, { status: 404 });
+  if (refused === "not-found") return Response.json({ error: "That form no longer exists." }, { status: 404 });
+  if (refused) return bindRefused(refused);
   return cycleRedirect(request, cycleId);
 };
 
@@ -490,10 +493,35 @@ const createApplicationFormAction: LeadCycleActionHandler = async ({ request, cy
   return cycleRedirect(request, cycleId);
 };
 
+function bindRefused(claimed: { error: string; status: number; needsMove?: boolean }) {
+  return Response.json({ error: claimed.error, needsMove: claimed.needsMove ?? false }, { status: claimed.status });
+}
+
 const setApplicationFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const formId = (formData.get("formId") as string) || null;
-  await updateCycle({ cycleId, data: { applicationFormId: formId }, actorId, request });
-  return cycleRedirect(request, cycleId);
+  const latest = await prisma.applicationCycleStatusUpdate.findFirst({
+    where: { applicationCycleId: cycleId },
+    orderBy: { createdAt: "desc" },
+    select: { newStatus: true },
+  });
+  if ((latest?.newStatus ?? "Draft") !== "Draft") {
+    return Response.json({ error: "The application form can only change while the cycle is a draft." }, { status: 409 });
+  }
+  const bind = async () => {
+    if (formId) {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-application:${cycleId}`,
+        allowMove: formData.get("allowMove") === "1",
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return bindRefused(claimed);
+    }
+    await updateCycle({ cycleId, data: { applicationFormId: formId }, actorId, request });
+    return cycleRedirect(request, cycleId);
+  };
+  return formId ? withFormLock(formId, bind) : bind();
 };
 
 const createContinuedInterestFormAction: LeadCycleActionHandler = async ({ request, cycleId, actorId }) => {
@@ -503,8 +531,21 @@ const createContinuedInterestFormAction: LeadCycleActionHandler = async ({ reque
 
 const setContinuedInterestFormAction: LeadCycleActionHandler = async ({ request, formData, cycleId, actorId }) => {
   const formId = (formData.get("formId") as string) || null;
-  await updateCycle({ cycleId, data: { continuedInterestFormId: formId }, actorId, request });
-  return cycleRedirect(request, cycleId);
+  const bind = async () => {
+    if (formId) {
+      const claimed = await claimForm({
+        formId,
+        selfKey: `hiring-continued-interest:${cycleId}`,
+        allowMove: formData.get("allowMove") === "1",
+        actorId,
+        request,
+      });
+      if (!claimed.ok) return bindRefused(claimed);
+    }
+    await updateCycle({ cycleId, data: { continuedInterestFormId: formId }, actorId, request });
+    return cycleRedirect(request, cycleId);
+  };
+  return formId ? withFormLock(formId, bind) : bind();
 };
 
 const NOT_IN_CYCLE = "This domain isn't part of this cycle";

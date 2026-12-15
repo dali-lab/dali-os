@@ -17,7 +17,7 @@ vi.mock("~/forms/lib/form-response.server", () => ({
   loadEditableResponse: vi.fn(),
   loadResponseForEditing: vi.fn(),
 }));
-vi.mock("~/education/lib/feedback.server", () => ({ canFillEducationForm: vi.fn() }));
+vi.mock("~/education/lib/feedback.server", () => ({ canFillEducationForm: vi.fn(), educationFillBlock: vi.fn() }));
 vi.mock("~/forms/lib/form-access.server", () => ({ canBuildForm: vi.fn() }));
 vi.mock("~/forms/components/MemberFormFillView", () => ({
   MemberFormFillView: () => null,
@@ -36,7 +36,7 @@ import {
   ordinaryFillBlock,
 } from "~/forms/lib/public-form";
 import { applicantFillRedirect } from "~/forms/lib/form-usages.server";
-import { canFillEducationForm } from "~/education/lib/feedback.server";
+import { canFillEducationForm, educationFillBlock } from "~/education/lib/feedback.server";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import { loadEditableResponse, loadResponseForEditing } from "~/forms/lib/form-response.server";
 import { loader } from "~/routes/forms.fill.$token";
@@ -119,6 +119,19 @@ describe("forms.fill loader education context", () => {
     });
     expect(formFillAccess).not.toHaveBeenCalled();
     expect(data.educationSessionId).toBe("sess-1");
+  });
+
+  it("shows the already-filled panel when the session already has this member's response", async () => {
+    vi.mocked(canFillEducationForm).mockResolvedValue(true);
+    vi.mocked(educationFillBlock).mockResolvedValue({ at: new Date("2026-10-01T12:00:00Z") });
+
+    const data = await run("http://os.test/forms/fill/tok?session=sess-1");
+
+    expect(educationFillBlock).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "u1", sessionId: "sess-1", offeringId: null }),
+    );
+    expect(data.alreadySubmitted).toEqual({ at: "2026-10-01T12:00:00.000Z" });
+    expect(data.canEdit).toBe(false);
   });
 
   it("sends a member with a bogus context through the ordinary gate", async () => {

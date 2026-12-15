@@ -253,9 +253,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
                   : undefined
               }
               termForm={{ adding, onAddClose: () => setAdding(false) }}
-            >
-              {slot === "level-up" && levelUp.dialog}
-            </StaffingBoardPage>
+            />
           )}
         </>
       )}

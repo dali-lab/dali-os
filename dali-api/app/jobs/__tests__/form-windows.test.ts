@@ -12,7 +12,13 @@ vi.mock("~/projects/lib/term-form-events.server", () => ({
   emitTermFormBindingChanged: vi.fn(),
 }));
 
+vi.mock("~/forms/lib/form-usages.server", () => ({
+  formUsages: vi.fn().mockResolvedValue([]),
+  schedulesApply: vi.fn().mockReturnValue(true),
+}));
+
 import { prisma } from "~/lib/db.server";
+import { schedulesApply } from "~/forms/lib/form-usages.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { emitTermFormClosed, emitTermFormPublished } from "~/projects/lib/term-form-events.server";
 import { runFormWindows } from "~/jobs/form-windows.server";
@@ -27,6 +33,7 @@ const LAST = new Date("2026-07-15T11:59:00Z");
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(schedulesApply).mockReturnValue(true);
   mockPrisma.$transaction.mockImplementation(async (fn: (t: unknown) => unknown) => fn(mockPrisma));
   mockPrisma.form.findMany.mockResolvedValue([]);
   mockPrisma.form.update.mockResolvedValue({});
@@ -40,6 +47,19 @@ beforeEach(() => {
   mockPrisma.staffingCycleFormBinding.update.mockResolvedValue({});
   mockPrisma.staffingCycleFormBinding.updateMany.mockResolvedValue({ count: 0 });
   mockPrisma.user.findMany.mockResolvedValue([]);
+});
+
+describe("form-windows on managed forms", () => {
+  it("leaves a form a feature controls alone, for opens and closes", async () => {
+    vi.mocked(schedulesApply).mockReturnValue(false);
+    mockPrisma.form.findMany.mockResolvedValue([
+      { id: "f1", publicToken: null, _count: { versions: 1 } },
+    ]);
+    const result = await runFormWindows({ now: NOW, lastSuccessAt: LAST, settings: {} });
+    expect(result.items).toBe(0);
+    expect(mockPrisma.form.update).not.toHaveBeenCalled();
+    expect(mockPrisma.form.updateMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("form-windows", () => {

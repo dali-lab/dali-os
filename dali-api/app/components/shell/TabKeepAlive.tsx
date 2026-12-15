@@ -10,6 +10,7 @@ import {
 } from 'react'
 import { UNSAFE_DataRouterStateContext, UNSAFE_LocationContext, UNSAFE_RouteContext, useLocation } from 'react-router'
 import { PageBarVisibility } from '~/components/shell/page-bar-slot'
+import { SidePanelSlotVisibility } from '~/components/side-panel/slot'
 import { sameUrl } from '~/lib/desktop-tabs'
 import { getTabsSnapshot } from '~/lib/desktop-tabs-store'
 import { scrollPageTo } from '~/drive/lib/page-scroll'
@@ -50,7 +51,9 @@ const Slot = memo(function Slot({
       <UNSAFE_DataRouterStateContext.Provider value={snapshot.data}>
         <UNSAFE_LocationContext.Provider value={snapshot.location}>
           <UNSAFE_RouteContext.Provider value={snapshot.route}>
-            <PageBarVisibility hidden={!visible}>{snapshot.page}</PageBarVisibility>
+            <PageBarVisibility hidden={!visible}>
+              <SidePanelSlotVisibility hidden={!visible}>{snapshot.page}</SidePanelSlotVisibility>
+            </PageBarVisibility>
           </UNSAFE_RouteContext.Provider>
         </UNSAFE_LocationContext.Provider>
       </UNSAFE_DataRouterStateContext.Provider>

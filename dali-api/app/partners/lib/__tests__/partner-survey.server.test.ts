@@ -4,8 +4,10 @@ vi.mock("~/lib/db.server");
 vi.mock("~/lib/app-env", () => ({ getFrontendUrl: vi.fn(() => "https://os.dali.dartmouth.edu") }));
 vi.mock("~/partners/lib/partner-emails.server", () => ({ sendPartnerSurveyEmail: vi.fn() }));
 vi.mock("~/forms/lib/public-form", () => ({ loadPublicForm: vi.fn() }));
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm } from "~/forms/lib/public-form";
 import { sendPartnerSurveyEmail } from "~/partners/lib/partner-emails.server";
 import {
@@ -47,16 +49,19 @@ describe("getSurveyFormBinding", () => {
 });
 
 describe("setSurveyFormBinding", () => {
-  it("rejects a formId that doesn't exist", async () => {
-    mockPrisma.form = { findUnique: vi.fn().mockResolvedValue(null) };
-    const result = await setSurveyFormBinding("missing", "u1");
-    expect(result).toEqual({ ok: false, error: "That form no longer exists." });
+  it("rejects a formId that doesn't exist or is used elsewhere", async () => {
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "That form no longer exists.", status: 404 });
+    expect(await setSurveyFormBinding("missing", "u1")).toEqual({ ok: false, error: "That form no longer exists.", needsMove: undefined });
+    vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+    expect(await setSurveyFormBinding("f1", "u1")).toEqual({ ok: false, error: "Used elsewhere", needsMove: true });
   });
 
   it("replaces the singleton binding", async () => {
-    mockPrisma.form = { findUnique: vi.fn().mockResolvedValue({ id: "f1" }) };
+    vi.mocked(claimForm).mockResolvedValue({ ok: true, movedFrom: [] });
     mockPrisma.partnerSurveyFormBinding = { deleteMany: vi.fn(), create: vi.fn() };
-    const result = await setSurveyFormBinding("f1", "u1");
+    const result = await setSurveyFormBinding("f1", "u1", { allowMove: true });
+    expect(claimForm).toHaveBeenCalledWith(expect.objectContaining({ selfKey: "partner-survey", allowMove: true }));
+    expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     expect(result).toEqual({ ok: true });
     expect(mockPrisma.partnerSurveyFormBinding.deleteMany).toHaveBeenCalledWith({});
     expect(mockPrisma.partnerSurveyFormBinding.create).toHaveBeenCalledWith({

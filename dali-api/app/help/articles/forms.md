@@ -15,8 +15,8 @@ Open the link you were sent, or open the form from your Tasks. You may need to s
 
 - Answer the questions. A `*` marks a required question. Some questions only appear after you answer an earlier one.
 - Long forms are split into pages. Use **Next** to move on and **Submit** on the last page.
-- Your answers are saved in your browser as you go, so you can close the tab and come back on the same device. Saved answers expire after 30 days.
-- After you submit, you see the form's confirmation message. If the builder turned on receipts, you also get an email copy of your response.
+- Your answers are saved in your browser as you go, so you can close the tab and come back on the same device. A note reads **Your answers from last time are filled in**, with a **Start over** button. Saved answers expire after 30 days.
+- After you submit, you see the form's confirmation message. Partners, and students applying to an education offering, see it too. If the builder turned on receipts, you also get an email copy of your response.
 
 Some forms allow one response per member. If you open one you already filled out, you see the date you submitted. If the builder allows edits, an **Edit your response** button appears. If the form has a close time and it has passed, or it hasn't opened yet, you can't submit.
 
@@ -58,7 +58,7 @@ The form's name sits at the top of the page and in the breadcrumb, and the statu
 
 Once a form is published, **Copy form link** copies the link people use to fill it out, and **QR code** in the three-dot menu shows a code you can download. Before it is published, **Copy form link** is greyed out. **Copy link** in the three-dot menu copies the page you are on, like on any other page. **Unpublish**, also in the three-dot menu, turns the link off but keeps it, so publishing again restores the same link. Use **Share** to choose who can fill the form and who can edit it, the same way you share a document (see [Sharing and visibility](/help/articles/sharing)). On a form the roles read **Can fill**, **Can edit** and **Full access**. Moving a form into a private folder limits who can edit it and read responses, not who can fill it. The people the form itself is shared with can still respond.
 
-Forms that belong to another feature, such as a hiring cycle or an education offering, show **Managed by** that feature. That feature decides who can fill them and when, so publishing and sharing happen there.
+Forms that belong to another feature, such as a hiring cycle or an education offering, show **Managed by** that feature. That feature decides who can fill them and when, so publishing and sharing happen there. A form serves one feature at a time. When you pick a form that another feature already uses, the picker names that feature and offers **Move it here**, which takes the form off the other feature and connects it to this one. Links on features that have ended, such as a closed hiring cycle, a past term or a finished offering, don't count, so you can reuse a form for the next cycle without moving it, and the old links keep showing their responses. Features always show the form's latest version, and each response keeps the version it was answered against. A form with any link, ended or not, can't be moved to Trash until it is removed from that feature. While you edit one, the main button reads **Save version**, which saves your changes as a new version that the feature uses straight away.
 
 ### Settings
 
@@ -76,7 +76,7 @@ Open the three-dot menu at the top and choose **Form settings**.
 Open a version and use the switch at the top to move between **Questions**, **Summary** and **Responses**. The count beside Responses is how many people answered.
 
 - **Summary** charts each question. Scale and number questions show count, average, lowest and highest. Choice questions show how many picked each option.
-- **Responses** lists each submission. Search by name, email or answer, open a row to read the full answer, or use **Delete response** (this can't be undone). Deleting a response also removes what it fed: a project bids response takes the member's bids for that cycle with it, an intent to work response takes their intent, and an application response deletes the application. The confirm lists what goes. A response can't be deleted once its partner application became a project, or while its course application is approved, waitlisted or has attendance.
+- **Responses** lists each submission. Search by name, email or answer, open a row to read the full answer in the side panel (select **Edit** there to change it, and use the arrows or **J** and **K** to move between responses), or use **Delete response** (this can't be undone). Deleting a response also removes what it fed: a project bids response takes the member's bids for that cycle with it, an intent to work response takes their intent, and an application response deletes the application. The confirm lists what goes. A response can't be deleted once its partner application became a project, or while its course application is approved, waitlisted or has attendance.
 
 Forms tied to staffing slots add **Slot** to the filter bar in both views.
 

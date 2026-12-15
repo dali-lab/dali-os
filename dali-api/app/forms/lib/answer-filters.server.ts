@@ -6,6 +6,7 @@ import {
 } from "~/forms/lib/answer-filters";
 import { NUMBER_PATTERN } from "~/forms/lib/version-summary";
 import type { Question } from "~/types";
+import { referenceIdsByLabel } from "~/forms/lib/reference-sources";
 
 export type SqlQuery = { sql: string; params: unknown[] };
 type Push = (value: unknown) => string;
@@ -105,17 +106,24 @@ export function answerFilterQuery(
 }
 
 // Matches the words against answer values only, never the question keys.
-export function answerTextQuery(versionId: string, words: ReadonlyArray<string>): SqlQuery {
+export function answerTextQuery(
+  versionId: string,
+  words: ReadonlyArray<string>,
+  idsByWord: ReadonlyArray<ReadonlyArray<string>> = [],
+): SqlQuery {
   const { params, push } = newQuery();
   const version = push(versionId);
   const patterns = push(JSON.stringify(words.map((w) => `%${escapeLike(w)}%`)));
+  const byId = idsByWord.some((ids) => ids.length > 0)
+    ? ` OR e."v" IN (SELECT jsonb_array_elements_text(${push(JSON.stringify(idsByWord))}::jsonb -> (w."i"::int - 1)))`
+    : "";
   return {
     sql:
       `SELECT s."id", w."i"::int AS "word" FROM "FormSubmission" s` +
       ` CROSS JOIN LATERAL jsonb_array_elements_text(${patterns}::jsonb) WITH ORDINALITY AS w("pattern", "i")` +
       ` WHERE s."formVersionId" = ${version}` +
       ` AND EXISTS (SELECT 1 FROM jsonb_each_text(CASE WHEN jsonb_typeof(${ANSWERS}) = 'object' THEN ${ANSWERS} ELSE '{}'::jsonb END) AS e("k", "v")` +
-      ` WHERE e."v" ILIKE w."pattern" ESCAPE '\\')`,
+      ` WHERE (e."v" ILIKE w."pattern" ESCAPE '\\'${byId}))`,
     params,
   };
 }
@@ -127,7 +135,16 @@ export async function resolveAnswerMatches(
 ): Promise<AnswerMatches> {
   if (answers.length === 0 && words.length === 0) return NO_ANSWER_MATCHES;
   const filterQuery = answers.length ? answerFilterQuery(versionId, answers, questions) : null;
-  const textQuery = words.length ? answerTextQuery(versionId, words) : null;
+  const referenceSources = questions.flatMap((q) =>
+    q.type === "reference" && q.data.referenceSource ? [q.data.referenceSource] : [],
+  );
+  const textQuery = words.length
+    ? answerTextQuery(
+        versionId,
+        words,
+        referenceSources.length ? await referenceIdsByLabel(referenceSources, words) : [],
+      )
+    : null;
   const [filterRows, textRows] = await Promise.all([
     filterQuery
       ? prisma.$queryRawUnsafe<{ id: string }[]>(filterQuery.sql, ...filterQuery.params)

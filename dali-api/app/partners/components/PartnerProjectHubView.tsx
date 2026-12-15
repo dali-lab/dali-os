@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarPlus, ChevronDown, ChevronRight, Download, ExternalLink, Eye, Folder, X } from "lucide-react";
 import { termCodeLabel } from "~/lib/display";
@@ -452,6 +452,10 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
   const requested = returnFetcher.data?.ok === true;
   const open = wrapUp.returnOpen || requested;
   const surveyError = surveyFetcher.data && "error" in surveyFetcher.data ? surveyFetcher.data.error : null;
+  const surveyDone = surveyFetcher.data?.ok === true;
+  const lastSurvey = useRef(wrapUp.survey);
+  if (wrapUp.survey) lastSurvey.current = wrapUp.survey;
+  const survey = wrapUp.survey ?? (surveyDone ? lastSurvey.current : null);
 
   return (
     <>
@@ -475,19 +479,20 @@ function WrapUpPanels({ wrapUp }: { wrapUp: PartnerWrapUp }) {
         {returnError && <p className="mt-2 text-xs text-destructive">{returnError}</p>}
       </section>
 
-      {wrapUp.survey && (
+      {survey && (
         <section className="rounded-os-card bg-os-card p-5">
           <h2 className="mb-3 font-heading text-[19px] font-semibold text-foreground">Project survey</h2>
           <PartnerSurveyForm
-            surveyForm={wrapUp.survey}
-            inline
+            surveyForm={survey}
+            done={surveyDone}
             submitting={surveyFetcher.state !== "idle"}
             serverError={surveyError}
-            renderForm={({ children, ...props }) => (
-              <surveyFetcher.Form method="post" action={`/partner/survey/${wrapUp.projectPartnerId}`} {...props}>
-                {children}
-              </surveyFetcher.Form>
-            )}
+            onSubmit={(submission) =>
+              surveyFetcher.submit(submission, {
+                method: "post",
+                action: `/partner/survey/${wrapUp.projectPartnerId}`,
+              })
+            }
           />
         </section>
       )}

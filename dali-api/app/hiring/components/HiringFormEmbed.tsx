@@ -59,7 +59,7 @@ export function HiringFormEmbed({
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-foreground truncate">{name}</div>
             <div className="text-xs text-muted-foreground">
-              {qCount} question{qCount !== 1 ? "s" : ""} · Drive form
+              {qCount} question{qCount !== 1 ? "s" : ""}
             </div>
           </div>
           <ChevronDown
@@ -72,7 +72,7 @@ export function HiringFormEmbed({
             onClick={(e) => e.stopPropagation()}
             className="inline-flex items-center gap-1 text-xs font-medium text-os-accent hover:text-os-accent-hover hover:underline"
           >
-            Open in Drive
+            Open form
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
           {remove && (
@@ -83,7 +83,7 @@ export function HiringFormEmbed({
                 title: `Remove ${name}?`,
                 description:
                   remove.confirmDescription ??
-                  "Applicants will no longer see this form. The form itself stays in Drive — you can re-bind it later.",
+                  "Applicants will no longer see this form. The form itself stays in Drive. You can bind it again later.",
                 confirmLabel: "Remove",
                 tone: "destructive",
               })}

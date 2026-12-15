@@ -2,9 +2,14 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
+vi.mock("~/forms/lib/form-usages.server", () => ({
+  formUsages: vi.fn().mockResolvedValue([]),
+  managingUsage: vi.fn().mockReturnValue(null),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { notify } from "~/lib/notify.server";
+import { managingUsage } from "~/forms/lib/form-usages.server";
 import { notifyFormSubmission } from "~/forms/lib/submission-notify.server";
 
 const mockPrisma = prisma as unknown as {
@@ -31,6 +36,7 @@ beforeEach(() => {
     lastName: "Lovelace",
   });
   mockNotify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
+  vi.mocked(managingUsage).mockReturnValue(null);
 });
 
 describe("notifyFormSubmission", () => {
@@ -52,6 +58,12 @@ describe("notifyFormSubmission", () => {
     mockPrisma.form.findUnique.mockResolvedValue(
       formRow({ notifyOnSubmission: false }),
     );
+    await notifyFormSubmission({ formId: "form-1", submitterUserId: "user-2" });
+    expect(mockNotify).not.toHaveBeenCalled();
+  });
+
+  it("stays quiet on a form a feature controls, whatever its stale setting says", async () => {
+    vi.mocked(managingUsage).mockReturnValue({ kind: "partner-application" } as never);
     await notifyFormSubmission({ formId: "form-1", submitterUserId: "user-2" });
     expect(mockNotify).not.toHaveBeenCalled();
   });

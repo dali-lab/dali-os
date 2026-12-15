@@ -800,14 +800,24 @@ describe("lead.cycle.$id action — domain challenges", () => {
   it("adds a challenge to the domain in Draft", async () => {
     vi.mocked(addDomainChallenge).mockResolvedValue(null);
     const res = (await callAction({ intent: "create-challenge-form", domainId: DOMAIN_ID })) as Response;
-    expect(addDomainChallenge).toHaveBeenCalledWith(CYCLE_ID, DOMAIN_ID, HIRING_LEAD_ID, null, expect.any(Request));
+    expect(addDomainChallenge).toHaveBeenCalledWith(CYCLE_ID, DOMAIN_ID, HIRING_LEAD_ID, null, expect.any(Request), false);
     expect(res.status).toBe(302);
   });
 
   it("links the form the lead picked", async () => {
     vi.mocked(addDomainChallenge).mockResolvedValue(null);
     await callAction({ intent: "create-challenge-form", domainId: DOMAIN_ID, formId: "form-1" });
-    expect(addDomainChallenge).toHaveBeenCalledWith(CYCLE_ID, DOMAIN_ID, HIRING_LEAD_ID, "form-1", expect.any(Request));
+    expect(addDomainChallenge).toHaveBeenCalledWith(CYCLE_ID, DOMAIN_ID, HIRING_LEAD_ID, "form-1", expect.any(Request), false);
+  });
+
+  it("answers a form used elsewhere with the refusal, and passes the move acknowledgement", async () => {
+    vi.mocked(addDomainChallenge).mockResolvedValue({ error: "Used elsewhere", status: 409, needsMove: true });
+    const res = (await callAction({ intent: "create-challenge-form", domainId: DOMAIN_ID, formId: "form-1" })) as Response;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+    vi.mocked(addDomainChallenge).mockResolvedValue(null);
+    await callAction({ intent: "create-challenge-form", domainId: DOMAIN_ID, formId: "form-1", allowMove: "1" });
+    expect(addDomainChallenge).toHaveBeenLastCalledWith(CYCLE_ID, DOMAIN_ID, HIRING_LEAD_ID, "form-1", expect.any(Request), true);
   });
 
   it("refuses once the cycle has opened", async () => {

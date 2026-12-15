@@ -5,7 +5,6 @@ import { loadPortalApply } from "~/hiring/lib/portal-apply.server";
 import { runPortalApplyAction } from "~/hiring/lib/portal-apply-actions.server";
 import { ApplyReviewModal } from "~/components/portal/apply/ApplyReviewModal";
 import { UrlWarningModal } from "~/components/portal/apply/UrlWarningModal";
-import { ChallengeSwitchModal } from "~/components/portal/apply/ChallengeSwitchModal";
 import { WaitlistedModal } from "~/components/portal/apply/WaitlistedModal";
 import { DomainQuestionsCard } from "~/components/portal/apply/DomainQuestionsCard";
 import { useApplyUrlChecks } from "~/components/portal/apply/use-apply-url-checks";
@@ -28,7 +27,8 @@ import { isEmptyBlocks } from "~/lib/blocks";
 import { FormField } from "~/forms/components/FormField";
 import { useToast } from "~/components/ui/toast";
 import { useDialog } from "~/components/ui/dialog";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
+import { ToggleChip } from "~/components/ui/ToggleChip";
 import { Pill } from "~/components/ui/Pill";
 
 export const meta: Route.MetaFunction = () => [{ title: "Apply · DALI OS" }];
@@ -103,11 +103,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       return initial;
     },
   );
-  const [pendingChallengeChange, setPendingChallengeChange] = useState<{
-    domainId: string;
-    fromCvId: string;
-    toCvId: string;
-  } | null>(null);
   const [startTermId, setStartTermId] = useState<string | null>(
     loaderData.draft?.startTermId ?? null,
   );
@@ -290,14 +285,21 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
     }
   }
 
-  function handleChallengePick(domainId: string, newCvId: string) {
+  async function handleChallengePick(domainId: string, newCvId: string) {
     const currentCvId = pickedChallengeByDomain[domainId];
     if (currentCvId === newCvId) return;
     const hasAnswers = Object.values(domainAnswers[domainId] ?? {}).some(
       v => typeof v === "string" && v.trim() !== "",
     );
     if (currentCvId && hasAnswers) {
-      setPendingChallengeChange({ domainId, fromCvId: currentCvId, toCvId: newCvId });
+      const ok = await dialog.confirm({
+        title: "Switch challenge?",
+        description:
+          "Switching to a different challenge clears the answers you've written for this domain, since each challenge has its own questions. This can't be undone.",
+        confirmLabel: "Switch",
+        tone: "destructive",
+      });
+      if (ok) applyChallengePick(domainId, newCvId);
       return;
     }
     applyChallengePick(domainId, newCvId);
@@ -669,22 +671,16 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           {startTermOptions.map(t => {
             const isSelected = startTermId === t.id;
             return (
-              <button
+              <ToggleChip
                 key={t.id}
-                type="button"
-                onClick={() => {
+                on={isSelected}
+                onToggle={() => {
                   setStartTermId(t.id);
                   void doSave({ startTermId: t.id });
                 }}
-                aria-pressed={isSelected}
-                className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${
-                  isSelected
-                    ? "bg-os-accent text-os-bg border-transparent"
-                    : "bg-card text-foreground border-border hover:border-os-accent"
-                }`}
               >
                 {termCodeLabel(t.code)}
-              </button>
+              </ToggleChip>
             );
           })}
         </div>
@@ -694,14 +690,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
   const reusing = reuseFetcher.state !== "idle";
   const waitlistedButton = waitlistedApplications.length > 0 && (
-    <button
-      type="button"
-      onClick={() => setShowWaitlistedModal(true)}
-      disabled={reusing}
-      className={buttonClasses("secondary", "sm")}
-    >
+    <Button type="button" variant="secondary" size="sm" onClick={() => setShowWaitlistedModal(true)} disabled={reusing}>
       Use waitlisted application
-    </button>
+    </Button>
   );
   const waitlistedModal = (
     <WaitlistedModal
@@ -733,13 +724,9 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
           {error && <p className="text-sm text-destructive">{error}</p>}
 
           <div>
-            <button
-              onClick={handleCreateDraft}
-              disabled={selectedDomainIds.length === 0}
-              className={buttonClasses("primary")}
-            >
+            <Button onClick={handleCreateDraft} disabled={selectedDomainIds.length === 0}>
               Start Application
-            </button>
+            </Button>
           </div>
         </div>
         {waitlistedModal}
@@ -932,11 +919,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
 
         {/* Actions */}
         <div className="flex items-center gap-3 pt-2">
-          <button
-            onClick={() => openReviewIfValid()}
-            disabled={submitting || checkingUrls}
-            className={buttonClasses("primary")}
-          >
+          <Button onClick={() => openReviewIfValid()} disabled={submitting || checkingUrls}>
             {checkingUrls && (
               <span className="inline-block w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
             )}
@@ -949,7 +932,7 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
                     ? "Submit changes"
                     : "Review Updates"
                   : "Review Application"}
-          </button>
+          </Button>
           <span className="text-xs text-muted-foreground/70 flex items-center gap-1.5">
             {saving ? (
               <>
@@ -1017,17 +1000,6 @@ function ApplyForm({ loaderData }: { loaderData: ApplyLoaderData }) {
       />
 
       {waitlistedModal}
-
-      <ChallengeSwitchModal
-        open={pendingChallengeChange !== null}
-        onCancel={() => setPendingChallengeChange(null)}
-        onConfirm={() => {
-          if (pendingChallengeChange) {
-            applyChallengePick(pendingChallengeChange.domainId, pendingChallengeChange.toCvId);
-          }
-          setPendingChallengeChange(null);
-        }}
-      />
     </div>
   );
 }

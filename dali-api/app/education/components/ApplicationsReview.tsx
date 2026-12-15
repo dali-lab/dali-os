@@ -4,7 +4,7 @@ import { ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { useConfirmSubmit } from "~/components/ui/dialog";
 import { ApplicationAnswers } from "./ApplicationAnswers";
-import type { Question } from "~/types";
+import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { InfoTip, Tooltip } from "~/components/ui/floating";
 import { TextArea } from "~/components/ui/TextArea";
 
@@ -27,10 +27,8 @@ export type ReviewApplication = {
     dartmouthEmail: string | null;
     netId: string | null;
   };
-  formSubmission: {
-    answers: unknown;
-    formVersion: { questions: unknown };
-  } | null;
+  formSubmission: unknown | null;
+  answerRows: FormAnswerRow[];
   note: { feedback: string | null; internalNote: string | null } | null;
 };
 
@@ -254,10 +252,7 @@ function ApplicationDetail({
 
       <div className="border-t border-os-container pt-5">
         {a.formSubmission ? (
-          <ApplicationAnswers
-            questions={(a.formSubmission.formVersion.questions as Question[]) ?? []}
-            answers={(a.formSubmission.answers as Record<string, unknown>) ?? {}}
-          />
+          <ApplicationAnswers rows={a.answerRows} />
         ) : (
           <p className="text-sm italic text-os-grey">No answers recorded.</p>
         )}

@@ -5,6 +5,7 @@
 // partner-survey-send job once a ProjectPartner's endedAt is set.
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { loadPublicForm, type PublicForm } from "~/forms/lib/public-form";
 import { getFrontendUrl } from "~/lib/app-env";
 import { sendPartnerSurveyEmail } from "./partner-emails.server";
@@ -41,19 +42,25 @@ export async function getSurveyFormBinding(): Promise<SurveyFormBinding | null> 
   };
 }
 
-// Replace-the-singleton, same defence as setApplicationFormBinding: validate
-// the formId exists so a stale/forged id can't create a dangling binding.
 export async function setSurveyFormBinding(
   formId: string,
   userId: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const form = await prisma.form.findUnique({ where: { id: formId }, select: { id: true } });
-  if (!form) return { ok: false, error: "That form no longer exists." };
-  await prisma.$transaction([
-    prisma.partnerSurveyFormBinding.deleteMany({}),
-    prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
-  ]);
-  return { ok: true };
+  opts?: { allowMove?: boolean },
+): Promise<{ ok: true } | { ok: false; error: string; needsMove?: boolean }> {
+  return withFormLock(formId, async () => {
+    const claimed = await claimForm({
+      formId,
+      selfKey: "partner-survey",
+      allowMove: opts?.allowMove,
+      actorId: userId,
+    });
+    if (!claimed.ok) return { ok: false, error: claimed.error, needsMove: claimed.needsMove };
+    await prisma.$transaction([
+      prisma.partnerSurveyFormBinding.deleteMany({}),
+      prisma.partnerSurveyFormBinding.create({ data: { formId, updatedById: userId } }),
+    ]);
+    return { ok: true } as const;
+  });
 }
 
 export async function clearSurveyFormBinding(): Promise<void> {

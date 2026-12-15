@@ -15,7 +15,7 @@ import {
   loadEditableResponse,
   loadResponseForEditing,
 } from "~/forms/lib/form-response.server";
-import { canFillEducationForm } from "~/education/lib/feedback.server";
+import { canFillEducationForm, educationFillBlock } from "~/education/lib/feedback.server";
 import { canBuildForm } from "~/forms/lib/form-access.server";
 import {
   MemberFormFillView,
@@ -138,17 +138,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const form = await loadPublicForm(params.token!, userId);
   if (!form) throw new Response("Not found", { status: 404 });
 
-  // Already-submitted gate: education-context fills are per-session and exempt;
+  // Already-submitted gate: education fills are one per session (or offering);
   // anonymous fills have no identity to key on. ordinaryFillBlock returns the
   // prior submission for a bound staffing form (one-and-done) or for an ordinary
   // oneResponsePerMember form, mirroring submitMemberForm's 409 gate.
-  const block =
-    userId && !educationSessionId && !educationOfferingId
-      ? await ordinaryFillBlock(form.formId, userId)
-      : null;
+  const block = !userId
+    ? null
+    : educationSessionId || educationOfferingId
+      ? await educationFillBlock({
+          formId: form.formId,
+          userId,
+          sessionId: educationSessionId,
+          offeringId: educationOfferingId,
+        })
+      : await ordinaryFillBlock(form.formId, userId);
 
   const canEdit =
-    block && userId
+    block && userId && !educationSessionId && !educationOfferingId
       ? "ok" in (await loadEditableResponse({ token: params.token!, userId, request }))
       : false;
 

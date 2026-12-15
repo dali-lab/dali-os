@@ -26,6 +26,8 @@ vi.mock("~/components/Modal", () => ({
 
 import { VersionResults } from "~/forms/components/VersionResults";
 import { DialogProvider } from "~/components/ui/dialog";
+import { ToastProvider } from "~/components/ui/toast";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -69,9 +71,17 @@ async function open(over: Record<string, unknown> = {}) {
         path: "/forms/edit/f1",
         action: () => null,
         element: createElement(
-          DialogProvider,
+          ToastProvider,
           null,
-          createElement(VersionResults, { formId: "f1", versionNumber: 1, results: data as never, lead: null }),
+          createElement(
+            DialogProvider,
+            null,
+            createElement(
+              SidePanelSlotProvider,
+              null,
+              createElement(VersionResults, { formId: "f1", versionNumber: 1, results: data as never, lead: null }),
+            ),
+          ),
         ),
       },
     ],
@@ -87,6 +97,13 @@ afterEach(() => {
 });
 
 describe("VersionResults delete and edited marker", () => {
+  it("opens the clicked response in a side panel named by the url", async () => {
+    await open();
+    expect(container.querySelector("aside[data-side-panel=response]")).not.toBeNull();
+    expect(container.querySelector("aside")!.textContent).toContain("Submitted");
+    expect(container.querySelector("aside")!.textContent).toContain("Version 1");
+  });
+
   it("offers Delete response in the detail", async () => {
     await open();
     expect(container.textContent).toContain("Delete response");
@@ -120,18 +137,18 @@ describe("VersionResults delete and edited marker", () => {
     expect(container.querySelector("tbody tr")!.textContent).not.toContain("Edited");
   });
 
-  it("offers Edit response next to Delete, and opens the editor for that response", async () => {
+  it("offers Edit next to the answers, and edits that response inside the panel", async () => {
     const fetchMock = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal("fetch", fetchMock);
     await open();
-    const edit = [...container.querySelectorAll("button")].find((b) => b.textContent === "Edit response")!;
+    const edit = [...container.querySelectorAll("button")].find((b) => b.textContent === "Edit")!;
     await act(async () => edit.click());
     expect(fetchMock).toHaveBeenCalledWith("/api/forms/responses/s1/edit");
     vi.unstubAllGlobals();
   });
 
-  it("hides Edit response when the response fed an application", async () => {
+  it("hides Edit when the response fed an application", async () => {
     await open({ editBlocked: "Linked to an application or survey." });
-    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit response")).toBe(false);
+    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit")).toBe(false);
   });
 });

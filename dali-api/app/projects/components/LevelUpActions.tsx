@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { useFetcher, useRevalidator } from "react-router";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { useActionErrorToast } from "~/lib/useActionErrorToast";
 import { buttonClasses } from "~/components/ui/Button";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -31,7 +30,7 @@ export function LevelUpAction({
   canDismiss = false,
 }: {
   row: LevelUpRow;
-  onLevelUp: (row: LevelUpTarget) => void;
+  onLevelUp: (row: LevelUpTarget) => void | Promise<void>;
   canDismiss?: boolean;
 }) {
   const { confirm } = useDialog();
@@ -105,69 +104,34 @@ export function LevelUpAction({
 }
 
 export function useLevelUpTable(canManage: boolean, canDismiss: boolean) {
-  const [confirmRow, setConfirmRow] = useState<LevelUpTarget | null>(null);
+  const { confirm } = useDialog();
+  const fetcher = useFetcher<{ ok?: boolean; error?: string }>();
+  useActionErrorToast(fetcher.data);
+
+  async function levelUp(target: LevelUpTarget) {
+    const ok = await confirm({
+      title: `Level up ${target.name} to ${target.targetLevel}?`,
+      description: `${target.name} moves to ${target.targetLevel} in ${target.domainName}.`,
+      confirmLabel: "Level up",
+    });
+    if (!ok) return;
+    fetcher.submit(
+      { intent: "level-up-member", userId: target.userId, domainId: target.domainId, targetLevel: target.targetLevel },
+      { method: "post" },
+    );
+  }
+
   const tableProps = canManage
     ? {
-        drawerFooter: (r: LevelUpRow) => <LevelUpAction row={r} onLevelUp={setConfirmRow} canDismiss={canDismiss} />,
+        drawerFooter: (r: LevelUpRow) => <LevelUpAction row={r} onLevelUp={levelUp} canDismiss={canDismiss} />,
         trailing: [
           {
             key: "actions",
             label: "Actions",
-            cell: (r: LevelUpRow) => <LevelUpAction row={r} onLevelUp={setConfirmRow} canDismiss={canDismiss} />,
+            cell: (r: LevelUpRow) => <LevelUpAction row={r} onLevelUp={levelUp} canDismiss={canDismiss} />,
           },
         ],
       }
     : undefined;
-  const dialog = confirmRow ? <LevelUpConfirmDialog row={confirmRow} onClose={() => setConfirmRow(null)} /> : null;
-  return { tableProps, dialog };
-}
-
-function LevelUpConfirmDialog({ row, onClose }: { row: LevelUpTarget; onClose: () => void }) {
-  const fetcher = useFetcher();
-  const pending = fetcher.state !== "idle";
-
-  useEffect(() => {
-    if (fetcher.data && (fetcher.data as { ok?: boolean }).ok) onClose();
-  }, [fetcher.data, onClose]);
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      labelledBy="level-up-confirm-title"
-      disableEscape={pending}
-      containerClassName="bg-card border border-border rounded-lg shadow-lg w-full max-w-sm p-6 flex flex-col gap-4 my-auto"
-    >
-      <>
-        <ModalHeader titleId="level-up-confirm-title" title="Confirm Level Up" onClose={onClose} className="mb-0" />
-        <p className="text-sm text-foreground">
-          Promote <span className="font-semibold">{row.name}</span> to{" "}
-          <span className="font-semibold">{row.targetLevel}</span> in{" "}
-          <span className="font-semibold">{row.domainName}</span>?
-        </p>
-        {fetcher.data && !(fetcher.data as { ok?: boolean }).ok && (
-          <p className="text-sm text-os-red">{(fetcher.data as { error?: string }).error ?? "Something went wrong."}</p>
-        )}
-        <div className="flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={pending}
-            className="px-3 py-1.5 text-sm font-medium rounded-md border border-border text-foreground hover:bg-muted disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <fetcher.Form method="post">
-            <input type="hidden" name="intent" value="level-up-member" />
-            <input type="hidden" name="userId" value={row.userId} />
-            <input type="hidden" name="domainId" value={row.domainId} />
-            <input type="hidden" name="targetLevel" value={row.targetLevel} />
-            <button type="submit" disabled={pending} className={buttonClasses("primary", "sm")}>
-              {pending ? "Promoting…" : "Confirm"}
-            </button>
-          </fetcher.Form>
-        </div>
-      </>
-    </Modal>
-  );
+  return { tableProps };
 }

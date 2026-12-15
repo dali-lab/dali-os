@@ -167,6 +167,7 @@ function Loaded<R extends Row>({
             rows={filtered}
             editable={data.canManage && !data.isAll}
             canDelete={data.canManage && !data.isAll}
+            listLabel={label}
             {...tableProps}
             emptyMessage={
               data.submissions.length === 0
