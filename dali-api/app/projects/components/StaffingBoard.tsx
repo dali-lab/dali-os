@@ -36,7 +36,7 @@ import { RoleBadge } from "./RoleBadge";
 import { BidSidePanel } from "./BidSidePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
-import type { PiPerson } from "~/projects/lib/pi-options";
+import type { PiPerson } from "./PiPicker";
 import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
 import { StaffingFilters } from "./StaffingFilters";
