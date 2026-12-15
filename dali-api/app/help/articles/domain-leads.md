@@ -11,6 +11,8 @@ If you lead a domain, the **Domain** tab under [Hiring](/hiring) is your page fo
 
 If you don't lead a domain yet, the page says "You don't lead a domain yet."
 
+You lead a domain for a term. Your access carries over into the next term until that domain's leads for the new term are named. After that, only the new leads can manage the domain. The roster, reviews, deliberations and decisions you manage are your own domain's, and Lab members cycles are run by admins.
+
 ## What you see
 
 The page is a set of sections along the side. Which ones appear depends on the cycle's stage.

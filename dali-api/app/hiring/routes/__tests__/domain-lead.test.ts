@@ -91,8 +91,29 @@ describe("domain-lead action — access", () => {
     const res = await callAction({ intent: "remove-challenge-form", cdfId: "cdf-1", domainId: DOMAIN_ID });
     expect((res as Response).status).toBe(403);
     expect(mockPrisma.domainLeadAssignment.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: USER_ID, domainId: "other-domain" } }),
+      expect.objectContaining({ where: expect.objectContaining({ userId: USER_ID, domainId: "other-domain" }) }),
     );
+    expect(mockPrisma.cycleDomainForm.delete).not.toHaveBeenCalled();
+  });
+
+  it("refuses a domain lead on a Lab members cycle", async () => {
+    mockPrisma.adminMembership = { findUnique: vi.fn().mockResolvedValue(null) };
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ applicants: "LabMembers", hasChallenges: true });
+    mockPrisma.domainApplicationCycle = { update: vi.fn(), create: vi.fn() };
+    for (const intent of ["set-rubric", "mark-ready", "create-challenge-form"]) {
+      const res = await callAction({ intent, cycleId: CYCLE_ID, domainId: DOMAIN_ID, formId: "form-1" });
+      expect((res as Response).status).toBe(403);
+    }
+    expect(mockPrisma.domainApplicationCycle.update).not.toHaveBeenCalled();
+    expect(mockPrisma.cycleDomainForm.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses to remove a challenge form from a Lab members cycle", async () => {
+    mockPrisma.adminMembership = { findUnique: vi.fn().mockResolvedValue(null) };
+    mockPrisma.cycleDomainForm.findUnique.mockResolvedValue({ domainId: DOMAIN_ID, applicationCycleId: CYCLE_ID });
+    mockPrisma.applicationCycle.findUnique.mockResolvedValue({ applicants: "LabMembers" });
+    const res = await callAction({ intent: "remove-challenge-form", cdfId: "cdf-1" });
+    expect((res as Response).status).toBe(403);
     expect(mockPrisma.cycleDomainForm.delete).not.toHaveBeenCalled();
   });
 });

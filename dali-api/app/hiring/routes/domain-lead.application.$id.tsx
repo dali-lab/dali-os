@@ -2,9 +2,10 @@ import { useState } from "react";
 import { redirect, useLoaderData } from "react-router";
 import type { Route } from "./+types/domain-lead.application.$id";
 import { prisma } from "~/lib/db.server";
+import { HIRING_APPLICANT_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
-import { isDomainLeadForCycle } from "~/lib/roles";
+import { isDomainLeadForCycle, leadDomainIds } from "~/lib/roles";
 import { redirectToLogin } from "~/lib/login-next";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
@@ -40,7 +41,7 @@ import { listPriorApplications } from "~/hiring/lib/prior-applications.server";
 import { readDocAsBlocks } from "~/collab/read";
 import { interviewNotesRoomName } from "~/collab/roomName";
 import { PriorApplicationsPanel } from "~/hiring/components/PriorApplicationsPanel";
-import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
+import { domainApplicationBlindLabel, blindApplication } from "~/hiring/lib/anonymization.server";
 import { getApplicantEmailEngagement } from "~/hiring/lib/email-engagement.server";
 import { ApplicantEmailPanel } from "~/hiring/components/ApplicantEmailPanel";
 import type { ApplicationCycleStatus } from "~/generated/prisma/enums";
@@ -71,16 +72,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return redirectToLogin(request);
 
-  const domainLeadAssignments = await prisma.domainLeadAssignment.findMany({
-    where: { userId: auth.user.sub },
-    select: { domainId: true },
-  });
+  const leadDomains = await leadDomainIds(auth.user.sub, request);
 
-  if (domainLeadAssignments.length === 0) {
+  if (leadDomains.length === 0) {
     return redirect("/hiring");
   }
-
-  const leadDomainIds = domainLeadAssignments.map((a) => a.domainId);
 
   const da = await prisma.domainApplication.findUnique({
     where: { id: params.id },
@@ -90,7 +86,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       domain: true,
       application: {
         include: {
-          user: true,
+          user: { select: HIRING_APPLICANT_USER_SELECT },
           statusUpdates: true,
           applicationFormVersion: true,
           applicationCycle: {
@@ -129,7 +125,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   if (!da) return redirect("/hiring/domain-lead");
   const daDomainId = da.domainId ?? null;
-  if (!daDomainId || !leadDomainIds.includes(daDomainId)) return redirect("/hiring/domain-lead");
+  if (!daDomainId || !leadDomains.includes(daDomainId)) return redirect("/hiring/domain-lead");
 
   const confRedirect = await requirePageSignedOrRedirect(
     auth.user.sub,
@@ -143,7 +139,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     domainApplicationId: da.id,
   });
   const blinded = blindLabel != null;
-  if (blindLabel) da.application.user = blindUser(da.application.user, blindLabel);
+  const applicantUserId = da.application.userId;
+  if (blindLabel) blindApplication(da.application, blindLabel);
 
   // After the domain + confidentiality gates — this application lands in the
   // lead's recents, keyed to the applicant's (possibly blinded) name.
@@ -312,11 +309,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   );
 
   const priorApplications = await listPriorApplications({
-    userId: da.application.user.id,
+    userId: applicantUserId,
     currentApplicationId: da.application.id,
     hideOutcomes: blinded,
   });
-  const emailEngagement = await getApplicantEmailEngagement(da.application.user.id, { blinded });
+  const emailEngagement = await getApplicantEmailEngagement(applicantUserId, { blinded });
 
   return {
       domainApplication: {

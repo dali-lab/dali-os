@@ -20,7 +20,7 @@ vi.mock("~/lib/auth", () => ({
   requireCoreOrDomainLead: vi.fn(),
   forbidden: vi.fn(() => Response.json({ error: "Forbidden" }, { status: 403 })),
 }));
-vi.mock("~/lib/roles", () => ({ hasCycleAccess: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ hasCycleAccess: vi.fn(), isCycleAdmin: vi.fn(async () => true) }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-timeline.server", () => ({ loadCycleTimeline: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-timeline", () => ({ findRound: vi.fn() }));

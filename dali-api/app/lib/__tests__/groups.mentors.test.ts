@@ -5,6 +5,7 @@ vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
   getCoreAccessTermIds: vi.fn(),
   isLabMentor: vi.fn(),
+  activeDomainLeadWhere: async () => ({ termId: "lead-term" }),
 }));
 
 import { prisma } from "~/lib/db.server";
@@ -108,6 +109,17 @@ describe("mentors group membership", () => {
       mentors: ["shared-core"],
     });
     expect(mockPrisma.coreAssignment!.findMany).toHaveBeenCalledOnce();
+  });
+
+  it("counts only leads the term rule allows toward the hiring group", async () => {
+    mockPrisma.cycleReviewer!.findMany.mockResolvedValue([]);
+    mockPrisma.cycleInterviewer!.findMany.mockResolvedValue([]);
+
+    await resolveDynamicQueries(["hiring"]);
+
+    expect(mockPrisma.domainLeadAssignment!.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { termId: "lead-term" } }),
+    );
   });
 });
 

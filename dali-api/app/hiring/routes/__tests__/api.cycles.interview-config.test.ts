@@ -406,3 +406,8 @@ describe("interview-config audit trail", () => {
     expect(emit).not.toHaveBeenCalled();
   });
 });
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
+});

@@ -2,7 +2,7 @@ import type { OnboardingJourneyRole } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
-import { getUserRoles, isInstructor } from "~/lib/roles";
+import { getUserRoles, isInstructor, leadDomainIds } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -39,14 +39,8 @@ export async function resolveJourneyViewer(userId: string, request?: Request): P
   const roles = await getUserRoles(userId, request);
   if (!roles.isLabMember) return null;
   if (!(await isFeatureEnabled("onboarding-journeys", userId, roles, request))) return null;
-  const leads = roles.isDomainLead
-    ? await prisma.domainLeadAssignment.findMany({
-        where: { userId },
-        select: { domainId: true },
-        distinct: ["domainId"],
-      })
-    : [];
-  return { id: userId, isCore: roles.isCore, leadDomainIds: leads.map((l) => l.domainId) };
+  const leads = roles.isDomainLead ? await leadDomainIds(userId, request) : [];
+  return { id: userId, isCore: roles.isCore, leadDomainIds: leads };
 }
 
 export function canCreateIn(viewer: JourneyViewer, domainId: string): boolean {

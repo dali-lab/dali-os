@@ -1,5 +1,6 @@
 import type { Prisma } from "~/generated/prisma/client";
 import { emit, emitMany, MAX_EMIT_MANY, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 
 export type RosterSource = "manual" | "mentors" | "pool" | "defaults" | "setup" | "applicants-changed";
 
@@ -49,7 +50,7 @@ export async function updateReviewerDomain(args: {
     const reviewer = await tx.cycleReviewer.update({
       where: { id: args.reviewerId },
       data: { domainId: args.domainId },
-      include: { user: true, domain: true },
+      include: { user: { select: HIRING_STAFF_USER_SELECT }, domain: true },
     });
     await emit(tx, {
       type: "hiring.cycle.reviewer.updated",

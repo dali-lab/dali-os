@@ -23,7 +23,7 @@ const db = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), findMany: vi.fn() },
   $transaction: vi.fn(),
 }));
-const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn() }));
+const roles = vi.hoisted(() => ({ getUserRoles: vi.fn(), isInstructor: vi.fn(), leadDomainIds: vi.fn() }));
 const flags = vi.hoisted(() => ({ isFeatureEnabled: vi.fn() }));
 
 vi.mock("~/lib/db.server", async () => {
@@ -125,7 +125,7 @@ describe("resolveJourneyViewer", () => {
   it("collects the domains a lead leads", async () => {
     roles.getUserRoles.mockResolvedValue({ isLabMember: true, isCore: false, isDomainLead: true });
     flags.isFeatureEnabled.mockResolvedValue(true);
-    db.domainLeadAssignment.findMany.mockResolvedValue([{ domainId: "d1" }, { domainId: "d2" }]);
+    roles.leadDomainIds.mockResolvedValue(["d1", "d2"]);
     expect(await resolveJourneyViewer("u")).toEqual({ id: "u", isCore: false, leadDomainIds: ["d1", "d2"] });
   });
 });

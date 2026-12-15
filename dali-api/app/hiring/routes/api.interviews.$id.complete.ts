@@ -4,7 +4,7 @@ import { prisma } from "~/lib/db.server";
 import { requireLabMemberSession } from "~/lib/auth";
 import { parseJson } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
-import { isCore } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { completeInterview, reopenInterview } from "~/hiring/lib/interviews.server";
 import { VALID_RECOMMENDATIONS } from "~/hiring/lib/review";
 
@@ -49,7 +49,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   // Preserves recommendation + recommendationNotes so the interviewer can
   // re-submit the same values or edit them before marking complete again.
   if (request.method === "DELETE") {
-    if (!(await isCore(auth.user.sub))) {
+    if (!(await canManageCycle(auth.user.sub, interview.applicationCycleId))) {
       return Response.json({ error: "Only hiring leads can reopen interviews" }, { status: 403 });
     }
     if (interview.status !== "Completed") {

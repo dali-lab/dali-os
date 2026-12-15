@@ -34,7 +34,7 @@ const mockPrisma = prisma as unknown as {
     count: ReturnType<typeof vi.fn>;
     deleteMany: ReturnType<typeof vi.fn>;
   };
-  cycleInterviewer: { findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
+  cycleInterviewer: { findFirst: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
 };
 
 const USER_ID = "user-1";
@@ -56,6 +56,7 @@ beforeEach(() => {
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   (mockPrisma as any).cycleInterviewer = {
+    findFirst: vi.fn().mockResolvedValue({ domainId: "domain-1" }),
     findMany: vi.fn().mockResolvedValue([
       { id: "interviewer-1", userId: "interviewer-user", domainId: "domain-1", interviewRoundId: "interviews" },
     ]),
@@ -80,8 +81,6 @@ beforeEach(() => {
 
 describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
   it("returns 403 when caller is not a hiring or domain lead", async () => {
-    vi.mocked(isCore).mockResolvedValueOnce(false);
-    vi.mocked(isDomainLead).mockResolvedValueOnce(false);
     vi.mocked(requireCoreOrDomainLead).mockResolvedValueOnce({
       ok: false,
       response: Response.json({ error: "Forbidden" }, { status: 403 }),
@@ -174,7 +173,7 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
   });
 
   it("returns 404 when the interviewer row is missing", async () => {
-    mockPrisma.cycleInterviewer.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cycleInterviewer.findFirst.mockResolvedValueOnce(null);
     const res = await action({
       request: makeDeleteRequest(),
       params: { cycleId: CYCLE_ID },
@@ -183,4 +182,9 @@ describe("DELETE /api/hiring/cycles/:cycleId/interviewers", () => {
     expect(res.status).toBe(404);
     expect(emitMany).not.toHaveBeenCalled();
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

@@ -1,6 +1,8 @@
 import type { Route } from "./+types/api.cycles.$cycleId.reviewers.$reviewerId";
 import { z } from "zod";
+import { prisma } from "~/lib/db.server";
 import { requireCoreOrDomainLead } from "~/lib/auth";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { removeReviewers, updateReviewerDomain } from "~/hiring/lib/cycle-roster.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { idSchema, parseJson } from "~/lib/validate";
@@ -16,9 +18,23 @@ export async function action({ request, params }: Route.ActionArgs) {
   const gate = await requireCoreOrDomainLead(request);
   if (!gate.ok) return gate.response;
 
+  const existing = await prisma.cycleReviewer.findFirst({
+    where: { id: params.reviewerId, applicationCycleId: params.cycleId },
+    select: { domainId: true },
+  });
+  if (!existing) {
+    return withCors(request, Response.json({ error: "Reviewer not found" }, { status: 404 }));
+  }
+  const denied = await requireCycleAccess(request, gate.auth.user.sub, params.cycleId!, existing.domainId);
+  if (denied) return denied;
+
   if (request.method === "PATCH") {
     const body = await parseJson(request, PatchReviewerSchema);
     if (body instanceof Response) return withCors(request, body);
+    if (body.domainId && body.domainId !== existing.domainId) {
+      const deniedTarget = await requireCycleAccess(request, gate.auth.user.sub, params.cycleId!, body.domainId);
+      if (deniedTarget) return deniedTarget;
+    }
     const reviewer = await updateReviewerDomain({
       cycleId: params.cycleId!,
       reviewerId: params.reviewerId!,

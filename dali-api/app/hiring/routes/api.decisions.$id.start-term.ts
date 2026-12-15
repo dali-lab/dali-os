@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.decisions.$id.start-term";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { setApplicationStartTerm } from "~/hiring/lib/start-terms.server";
 
@@ -11,10 +11,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Only hiring leads can set a start term" }, { status: 403 });
-  }
-
   const decision = await prisma.decision.findUnique({
     where: { id: params.id },
     select: {
@@ -25,6 +21,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   });
   if (!decision) return Response.json({ error: "Decision not found" }, { status: 404 });
   const { userId, applicationCycleId } = decision.domainApplication.application;
+
+  const denied = await requireCycleAccess(request, auth.user.sub, applicationCycleId);
+  if (denied) return denied;
 
   const gate = await requireApiSignedOrForbidden(auth.user.sub, applicationCycleId);
   if (gate) return gate;

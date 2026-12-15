@@ -7,7 +7,7 @@ import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { getUserRoles } from "~/lib/roles";
+import { getUserRoles, isLeadOfDomain } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { requireApiSignedOrForbidden, requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
@@ -214,10 +214,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canMoveStage =
     hasLeadAccess ||
     (leadSeesAllDomains &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: effectiveDomainId },
-        select: { id: true },
-      })) != null);
+      (await isLeadOfDomain(auth.user.sub, effectiveDomainId)));
 
   // Submitted reviews, interviews (+ assignments + latest note per assignment),
   // decisions, and delibs sessions for this DA — all in parallel.

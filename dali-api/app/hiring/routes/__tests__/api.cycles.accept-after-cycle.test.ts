@@ -2,7 +2,10 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
+vi.mock("~/lib/roles", () => {
+  const getUserRoles = vi.fn();
+  return { getUserRoles, isCycleAdmin: vi.fn(async (userId: string) => !!(await getUserRoles(userId))?.isCore) };
+});
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn(async () => null) }));
 vi.mock("~/hiring/lib/post-cycle-accept.server", () => ({
   acceptAfterCycle: vi.fn(),

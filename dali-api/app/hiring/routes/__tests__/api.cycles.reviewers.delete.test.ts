@@ -35,7 +35,7 @@ import { action } from "~/hiring/routes/api.cycles.$cycleId.reviewers.$reviewerI
 const mockPrisma = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
   applicationReview: { deleteMany: ReturnType<typeof vi.fn> };
-  cycleReviewer: { findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
+  cycleReviewer: { findFirst: ReturnType<typeof vi.fn>; findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
 };
 
 const USER_ID = "user-1";
@@ -55,6 +55,7 @@ beforeEach(() => {
     deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
   };
   (mockPrisma as any).cycleReviewer = {
+    findFirst: vi.fn().mockResolvedValue({ domainId: "domain-1" }),
     findMany: vi.fn().mockResolvedValue([{ id: "reviewer-1", userId: "reviewer-user", domainId: "domain-1" }]),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
@@ -77,8 +78,6 @@ beforeEach(() => {
 
 describe("DELETE /api/hiring/cycles/:cycleId/reviewers/:reviewerId", () => {
   it("returns 403 when caller is not a hiring or domain lead", async () => {
-    vi.mocked(isCore).mockResolvedValueOnce(false);
-    vi.mocked(isDomainLead).mockResolvedValueOnce(false);
     vi.mocked(requireCoreOrDomainLead).mockResolvedValueOnce({
       ok: false,
       response: Response.json({ error: "Forbidden" }, { status: 403 }),
@@ -89,6 +88,21 @@ describe("DELETE /api/hiring/cycles/:cycleId/reviewers/:reviewerId", () => {
       context: {},
     } as any);
     expect(res.status).toBe(403);
+    expect(mockPrisma.cycleReviewer.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("returns 403 for a caller who does not manage the reviewer's domain on this cycle", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest(),
+      params: { cycleId: CYCLE_ID, reviewerId: REVIEWER_ID },
+      context: {},
+    } as any);
+    expect(res.status).toBe(403);
+    expect(mockPrisma.cycleReviewer.findFirst).toHaveBeenCalledWith({
+      where: { id: REVIEWER_ID, applicationCycleId: CYCLE_ID },
+      select: { domainId: true },
+    });
     expect(mockPrisma.cycleReviewer.deleteMany).not.toHaveBeenCalled();
   });
 
@@ -134,7 +148,7 @@ describe("DELETE /api/hiring/cycles/:cycleId/reviewers/:reviewerId", () => {
   });
 
   it("returns 404 when the reviewer row is missing", async () => {
-    mockPrisma.cycleReviewer.findMany.mockResolvedValueOnce([]);
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValueOnce(null);
     const res = await action({
       request: makeRequest(),
       params: { cycleId: CYCLE_ID, reviewerId: REVIEWER_ID },
@@ -143,4 +157,9 @@ describe("DELETE /api/hiring/cycles/:cycleId/reviewers/:reviewerId", () => {
     expect(res.status).toBe(404);
     expect(emitMany).not.toHaveBeenCalled();
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

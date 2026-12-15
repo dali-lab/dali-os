@@ -173,8 +173,12 @@ describe("Decision lineage (parentDecisionId)", () => {
   it("delibs close: leaves parentDecisionId unset (no Draft predecessor exists)", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isDomainLead).mockResolvedValue(true);
+    const roles = await import("~/lib/roles");
+    vi.mocked(roles.isLeadOfDomain).mockResolvedValue(true);
     mockPrisma.delibsSession.findUnique.mockResolvedValue({
       id: "session-1",
+      applicationCycleId: "cycle-1",
+      domainId: "domain-1",
       roundId: "final",
       applicationCycle: { timeline: null },
       columnOrder: { Accept: ["da-a"], Waitlist: ["da-w"], Reject: ["da-r"] },
@@ -233,4 +237,9 @@ describe("Decision lineage (parentDecisionId)", () => {
     expect(body[0].parent.madeBy.firstName).toBe("Drew");
     expect(body[0].madeBy.firstName).toBe("Finn");
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

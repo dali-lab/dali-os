@@ -35,6 +35,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/roles", () => ({
   getCoreAccessTermIds,
   getAdminUserIdsFromEnv: adminEnv,
+  activeDomainLeadWhere: async () => ({ termId: "now" }),
 }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers }));
 vi.mock("~/activities/mechanics/registry.server", () => ({ mechanicServer: () => mech.current }));
@@ -144,6 +145,10 @@ describe("resolveActivityRoster", () => {
     const where = prismaMock.user.findMany.mock.calls[0][0].where;
     expect(where.daliMember).toEqual({ isNot: null });
     expect([...where.id.in].sort()).toEqual(["u1", "u2", "u3", "u4"]);
+    expect(prismaMock.domainLeadAssignment.findMany).toHaveBeenCalledWith({
+      where: { termId: "now" },
+      select: { userId: true },
+    });
     expect(prismaMock.activityParticipant.findMany).toHaveBeenCalledWith({
       where: { activityId: "a1" },
       select: { userId: true },

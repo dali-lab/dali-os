@@ -136,3 +136,8 @@ describe("auto-assign action without challenges", () => {
     expect(where.domainId).toBe(DOMAIN_ID);
   });
 });
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
+});

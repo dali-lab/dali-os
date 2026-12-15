@@ -1,6 +1,7 @@
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
+import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { prisma } from "~/lib/db.server";
-import { getUserRoles } from "~/lib/roles";
+import { activeDomainLeadWhere, getUserRoles } from "~/lib/roles";
 import { requireAuth } from "~/lib/auth";
 import { inferDomainApplicationStatus } from "~/hiring/lib/domain-application-status";
 import { buildCriteriaList } from "~/hiring/lib/rubric-criteria";
@@ -22,7 +23,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   const [roles, allAssignments] = await Promise.all([
     getUserRoles(auth.user.sub, request),
     prisma.domainLeadAssignment.findMany({
-      where: { userId: auth.user.sub },
+      where: { userId: auth.user.sub, ...(await activeDomainLeadWhere(request)) },
       include: { domain: true },
       orderBy: [{ domain: { name: "asc" } }, { createdAt: "desc" }],
     }),
@@ -50,13 +51,14 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
   const allCyclesShared = await prisma.applicationCycle.findMany({
     where: {
       domains: { some: { domainId: { in: domainIds } } },
+      ...(roles.isAdmin ? {} : { applicants: { not: "LabMembers" as const } }),
     },
     include: {
       statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
       domains: { where: { domainId: { in: domainIds } } },
       applications: {
         include: {
-          user: true,
+          user: { select: HIRING_APPLICANT_USER_SELECT },
           statusUpdates: { orderBy: { createdAt: "desc" }, take: 1 },
           domainApplications: {
             where: {
@@ -202,7 +204,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
                   where: { status: "Active" },
                   include: {
                     cycleInterviewer: {
-                      include: { user: true, domain: true },
+                      include: { user: { select: HIRING_STAFF_USER_SELECT }, domain: true },
                     },
                   },
                 },
@@ -215,7 +217,7 @@ export async function loadDomainLeadDashboard({ request }: { request: Request })
         cycle
           ? prisma.cycleReviewer.findMany({
               where: { applicationCycleId: cycle.id, domainId: assignment.domainId },
-              include: { user: true, domain: true },
+              include: { user: { select: HIRING_STAFF_USER_SELECT }, domain: true },
             })
           : Promise.resolve([] as never[]),
 

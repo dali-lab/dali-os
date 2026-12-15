@@ -1,5 +1,5 @@
 import { prisma } from "~/lib/db.server";
-import { currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
+import { activeDomainLeadWhere, currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
 import { ACTIVE_LAB_MEMBER_WHERE } from "~/lib/prisma-shapes";
 import { cachedGroupDefinitions, cachedTerms } from "~/lib/reference-cache.server";
 
@@ -222,7 +222,11 @@ async function resolveCoreMembers(request?: Request): Promise<string[]> {
 async function resolveHiringMembers(ctx?: DynamicQueryContext): Promise<string[]> {
   const [core, leads, reviewers, interviewers] = await Promise.all([
     ctx?.coreMembers ?? resolveCoreMembers(ctx?.request),
-    prisma.domainLeadAssignment.findMany({ select: { userId: true }, distinct: ["userId"] }),
+    prisma.domainLeadAssignment.findMany({
+      where: await activeDomainLeadWhere(ctx?.request),
+      select: { userId: true },
+      distinct: ["userId"],
+    }),
     prisma.cycleReviewer.findMany({ select: { userId: true }, distinct: ["userId"] }),
     prisma.cycleInterviewer.findMany({ select: { userId: true }, distinct: ["userId"] }),
   ]);
@@ -579,7 +583,7 @@ async function deriveUserGroups(userId: string, request?: Request) {
       : Promise.resolve(null),
     needsHiring
       ? prisma.domainLeadAssignment.findMany({
-          where: { userId },
+          where: { userId, ...(await activeDomainLeadWhere(request)) },
           select: { id: true },
           take: 1,
         })

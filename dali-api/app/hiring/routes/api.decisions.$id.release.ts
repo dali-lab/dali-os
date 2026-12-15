@@ -1,7 +1,7 @@
 import type { Route } from "./+types/api.decisions.$id.release";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { releaseSlot } from "~/hiring/lib/email-variables";
 import { FIRST_INTERVIEW_ROUND_ID, findInterviewRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -23,13 +23,6 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
 
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json(
-          { error: "Only hiring leads can release decisions" },
-          { status: 403 }
-        );
-  }
-
   if (!(await hasLabMemberRecord(auth))) {
     return Response.json({ error: "Not a DALI member" }, { status: 403 });
   }
@@ -40,13 +33,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (!decision) {
     return Response.json({ error: "Decision not found" }, { status: 404 });
   }
-  if (decision.stage !== "Final") {
-    return Response.json(
-          { error: "Only Final decisions can be released" },
-          { status: 409 }
-        );
-  }
-
   const domainApp = await prisma.domainApplication.findUnique({
     where: { id: decision.domainApplicationId },
     include: {
@@ -81,6 +67,15 @@ export async function action({ request, params }: Route.ActionArgs) {
     return Response.json(
           { error: "Domain application not found" },
           { status: 404 }
+        );
+  }
+  const denied = await requireCycleAccess(request, auth.user.sub, domainApp.application.applicationCycleId);
+  if (denied) return denied;
+
+  if (decision.stage !== "Final") {
+    return Response.json(
+          { error: "Only Final decisions can be released" },
+          { status: 409 }
         );
   }
 
