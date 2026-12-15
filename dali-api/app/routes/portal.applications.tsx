@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import { applicantPortalPath } from "~/hiring/lib/applicant-groups";
 import { Pill } from "~/components/ui/Pill";
 import { HIRING_STATUS } from "~/hiring/lib/portal-cycle-card";
@@ -137,13 +138,14 @@ const ROW_LINK =
   "block truncate text-sm font-medium text-foreground after:absolute after:inset-0";
 
 export default function PortalApplications() {
+  const chrome = useOsChrome();
   const { educationApps, hiring } = useLoaderData<typeof loader>();
   const isEmpty = hiring.length === 0 && educationApps.length === 0;
 
   return (
     <div className="px-4 sm:px-6 py-10 flex flex-col gap-8">
       <header>
-        <h1 className="font-heading text-4xl font-medium text-foreground">
+        <h1 className={chrome.pageTitle}>
           My applications
         </h1>
         <p className="text-sm text-muted-foreground mt-2 max-w-xl">

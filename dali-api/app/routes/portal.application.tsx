@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, useFetcher, Link } from "react-router";
+import { useOsChrome } from "~/components/os-chrome";
 import type { Route } from "./+types/portal.application";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
@@ -191,6 +192,7 @@ function DomainSection({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
+  const chrome = useOsChrome();
   const { cycleId, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
@@ -242,7 +244,7 @@ export default function PortalApplication() {
             </svg>
             Back to portal
           </Link>
-          <h1 className="font-heading text-4xl font-medium text-foreground">Your Application</h1>
+          <h1 className={chrome.pageTitle}>Your Application</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Submitted {submittedDate} — this view reflects your most recently saved answers.
           </p>
@@ -284,7 +286,7 @@ export default function PortalApplication() {
                 disabled={submittingWithdraw}
                 className={buttonClasses("secondary", "md", "shrink-0")}
               >
-                {submittingWithdraw ? "Withdrawing…" : "Withdraw Application"}
+                {submittingWithdraw ? "Withdrawing…" : "Withdraw application"}
               </button>
             </div>
           ) : null}

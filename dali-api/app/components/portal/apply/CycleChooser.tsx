@@ -1,11 +1,14 @@
 import { Link } from "react-router";
+import { cn } from "~/lib/cn";
+import { useOsChrome } from "~/components/os-chrome";
 
 export type CycleChoice = { id: string; name: string; closeDate: string | null; href: string };
 
 export function CycleChooser({ cycles }: { cycles: CycleChoice[] }) {
+  const chrome = useOsChrome();
   return (
     <div className="py-10 px-6">
-      <h1 className="font-heading text-4xl font-medium text-foreground mb-6">Pick a cycle</h1>
+      <h1 className={cn(chrome.pageTitle, "mb-6")}>Pick a cycle</h1>
       <ul className="flex flex-col gap-3">
         {cycles.map((c) => (
           <li key={c.id}>

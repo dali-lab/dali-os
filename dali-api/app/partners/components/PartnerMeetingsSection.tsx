@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { CalendarPlus, Video } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import type {
@@ -64,6 +65,7 @@ export function PartnerMeetingsSection({
   onRequest?: () => void;
   onRequestAnother?: () => void;
 }) {
+  const chrome = useOsChrome();
   const [showAllPast, setShowAllPast] = useState(false);
   const { upcoming, past } = meetings;
   const shownPast = showAllPast ? past : past.slice(0, PAST_SHOWN);
@@ -73,7 +75,7 @@ export function PartnerMeetingsSection({
   return (
     <section id="meetings" className="scroll-mt-24 rounded-os-card bg-os-card p-5">
       <div className="mb-2 flex items-center justify-between gap-3">
-        <h2 className="font-heading text-[19px] font-semibold text-foreground">Meetings</h2>
+        <h2 className={chrome.sectionTitle}>Meetings</h2>
         {onRequest && (
           <Button variant="secondary" size="sm" onClick={onRequest}>
             <CalendarPlus className="h-3.5 w-3.5" /> Request a meeting
