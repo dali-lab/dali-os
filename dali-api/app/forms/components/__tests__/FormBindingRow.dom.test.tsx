@@ -92,6 +92,27 @@ describe("FormBindingRow", () => {
     expect(posted[1]).toMatchObject({ intent: "bind", formId: "f1", scope: "a" });
   });
 
+  it("asks before changing a bound form when the caller passes a warning, and sends only after yes", async () => {
+    render({
+      binding: { formId: "f1", published: true, hasVersion: true },
+      changeConfirm: { title: "Change the form?", description: "58 members already responded." },
+    });
+    await pick("Survey (unpublished)");
+    await act(async () => button("Change").click());
+    await settle();
+    expect(document.body.textContent).toContain("58 members already responded.");
+    expect(posted).toEqual([]);
+    await act(async () => button("Use this form").click());
+    await settle();
+    expect(posted).toEqual([{ intent: "bind", scope: "a", formId: "f2" }]);
+  });
+
+  it("has no Remove button when the caller gives no clear intent", () => {
+    render({ binding: { formId: "f1", published: true, hasVersion: true }, clearIntent: undefined });
+    expect(button("Change")).toBeTruthy();
+    expect(button("Remove")).toBeUndefined();
+  });
+
   it("shows a plain error for any other refusal", async () => {
     respond = () => ({ error: "That form no longer exists." });
     render();

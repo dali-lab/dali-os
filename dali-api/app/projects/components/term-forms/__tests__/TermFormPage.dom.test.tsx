@@ -9,7 +9,11 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 const toast = Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn() });
 const confirm = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
-vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
+vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }), useConfirmSubmit: () => () => () => undefined }));
+vi.mock("../TermFormSettingsModal", () => ({
+  TermFormSettingsModal: ({ slotLabel, gateAudience }: { slotLabel: string; gateAudience: string | null }) =>
+    createElement("div", { "data-testid": "settings" }, `${slotLabel} settings ${gateAudience ?? "unlocked"}`),
+}));
 vi.mock("~/components/os-chrome", () => ({
   useOsChrome: () => ({ fieldLabel: "", pageTitle: "" }),
   modalCardClass: () => "",
@@ -126,7 +130,7 @@ describe("a closed intent to work form", () => {
     expect(el.textContent).toContain("picker 27W");
     expect(el.textContent).toContain("Closed");
     expect(el.textContent).toContain("Winter intent form · Opened Nov 1, closed Nov 14");
-    expect(el.querySelectorAll("[role='radio']")).toHaveLength(2);
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
     expect(el.textContent).toMatch(/Responded\s*58/);
     expect(el.textContent).toMatch(/Missing\s*3/);
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Intent to work board");
@@ -214,13 +218,44 @@ describe("level up", () => {
   });
 });
 
+describe("settings", () => {
+  const gear = () => document.querySelector("button[aria-label='Intent to work settings']") as HTMLButtonElement | null;
+
+  it("puts a settings gear in the page row that opens the settings modal with the lock", async () => {
+    const d = data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } });
+    const el = await mount(d);
+    expect(el.querySelector('[data-testid="settings"]')).toBeNull();
+    await act(async () => gear()!.click());
+    expect(el.querySelector('[data-testid="settings"]')?.textContent).toBe("Intent to work settings Group");
+  });
+
+  it("shows who the form locks the app for next to the status", async () => {
+    const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Mentors" } } }));
+    expect(el.textContent).toContain("Required for mentors");
+  });
+
+  it("shows no lock pill when the app isn't locked, and no gear to members who can't manage", async () => {
+    const el = await mount(data({ canManage: false }));
+    expect(el.textContent).not.toContain("Required for");
+    expect(gear()).toBeNull();
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
+  });
+
+  it("leaves out the Missing tab when nobody can be counted as missing", async () => {
+    const d = data();
+    d.row.counts = counts({ missing: null }) as typeof d.row.counts;
+    const el = await mount(d);
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(1);
+  });
+});
+
 describe("project bids", () => {
   it("shows the bids board with its own Responded and Missing control", async () => {
     const d = data({ slot: "project-bids" });
     d.row.slot = "project-bids";
     const el = await mount(d, "/core/term-forms/project-bids?term=t27w");
     expect(el.querySelector('[data-testid="board"]')?.textContent).toBe("Project bids board");
-    expect(el.querySelectorAll("[role='radio']")).toHaveLength(2);
+    expect(el.querySelectorAll("[role='tab']")).toHaveLength(2);
   });
 
   const bidsData = (over: { hasIntent?: boolean; oddBidders?: unknown[]; otherBidForms?: unknown[] } = {}) => {

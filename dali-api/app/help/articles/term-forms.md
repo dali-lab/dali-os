@@ -4,8 +4,8 @@ summary: For Core and Admins, how to open, close and remind members about the in
 audience: [core, admin]
 flag: core-term-forms
 paths: [/core/term-forms, /core/term-forms/:slot, /core/agreements, /core/settings]
-keywords: [term forms, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, intent vs bids, other bid forms, engineering bids, agreements, core settings]
-questions: ["How do I open a term form for members?","How do I see who has not responded?","How do I remind members to fill a form?"]
+keywords: [term forms, form settings, change form, lock the app, undo opening, close date, intent to work, project bids, level up, open form, close form, reopen, remind, missing, needs core, dismiss, intent vs bids, other bid forms, engineering bids, agreements, core settings]
+questions: ["How do I open a term form for members?","How do I lock the app until members fill a term form?","How do I remind members to fill a form?"]
 ---
 
 Term forms is where Core runs the three forms members fill out each term: **Intent to work**, **Level up** and **Project bids**. Each form has its own term, so you can see which ones are open, who has responded and who is missing. These forms replace the separate Intent to Work, Project Bids and Level Up pages. Only Core can see them.
@@ -56,6 +56,15 @@ If some projects collect bids on a separate form, such as an engineering bid for
 - **Close** stops new responses. Core can still add a response.
 - **Reopen** publishes it again with a new close date or none.
 - **Remind** (on the Missing tab) sends your message to everyone missing. On project bids it goes only to the group you're viewing, such as Said yes. You can send one reminder every 24 hours. It arrives as a notification, and by email or Slack for people who get those.
+
+## Form settings
+
+On a form's page, the settings gear at the right of the **Responded** and **Missing** row opens the form's settings for that term:
+
+- **Form** changes which form the term collects with. Responses already in keep the old form's questions. Members who haven't responded get the new form.
+- **Close date** moves or clears the close date while the form is open, without closing it.
+- **Lock the app** sends a group of members straight to the form until they send it: everyone active this term, returning members, new members or mentors. Staff are never locked. The page shows **Required for** next to the status while a lock is on.
+- **Undo opening** takes the term back to not open. It only works while nobody has responded. After that, use **Close**.
 
 ## Level up
 
