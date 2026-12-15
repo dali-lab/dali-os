@@ -246,6 +246,20 @@ export function LayoutOS({
   const accentArea =
     routeArea ??
     (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+  const accentKey = accentArea?.key
+  useEffect(() => {
+    if (!accentKey) return
+    const vars: Record<string, string> = {
+      '--mode-accent': areaTint(accentKey),
+      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentKey)} 78%, white)`,
+      '--mode-accent-ink': areaInk(accentKey),
+      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentKey)} 82%, black)`,
+    }
+    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
+    return () => {
+      for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
+    }
+  }, [accentKey])
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined

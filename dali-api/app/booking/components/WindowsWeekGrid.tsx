@@ -44,7 +44,7 @@ export function WindowsWeekGrid({
   busyWeek: BusyWeek;
   timezone: string;
 }) {
-  const days = useMemo(() => buildGridDays(busyWeek.startIso, 7), [busyWeek.startIso]);
+  const days = useMemo(() => buildGridDays(busyWeek.startIso, 7, timezone), [busyWeek.startIso, timezone]);
   const busyByDay = useMemo(() => {
     const into: Record<number, EventBlock[]> = {};
     for (const b of busyWeek.busy) placeBlock(days, timezone, b.start, b.end, { label: "Busy", className: "" }, into);

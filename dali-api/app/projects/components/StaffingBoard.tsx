@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
 import { Link, useSearchParams, useRevalidator } from "react-router";
 import { useEventStream } from "~/hooks/useEventStream";
-import { TermFilter } from "~/components/TermFilter";
 import type { TermOption } from "~/lib/terms.shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
@@ -18,7 +17,7 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, ArrowUpRight, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, X, XCircle } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
@@ -32,7 +31,7 @@ import { BidModal } from "./BidModal";
 import { FinalizeModal } from "./FinalizeModal";
 import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
-import { DomainFilter } from "./DomainFilter";
+import { StaffingFilters } from "./StaffingFilters";
 import { sanitizeChannelName } from "~/slack/lib/channel-name";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import type { Level } from "~/lib/level";
@@ -668,14 +667,7 @@ export function StaffingBoard({
       ];
       const assignedCount = board[p.id]?.length ?? 0;
       const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
-      const subtitle =
-        finalizeState === "drifted"
-          ? `${assignedCount} assigned · ${pending} pending`
-          : finalizeState === "finalized"
-            ? `${assignedCount} assigned · finalized`
-            : assignedCount > 0
-              ? `${assignedCount} assigned · not finalized`
-              : `${assignedCount} assigned`;
+      const subtitle = `${assignedCount} assigned`;
       const finalizeTooltip =
         finalizeState === "finalized"
           ? "Finalized. Re-run to set up Slack, GitHub, or email again."
@@ -684,8 +676,9 @@ export function StaffingBoard({
             : "Lock the roster and set up the project's Slack channel and GitHub team. Run this once all members are placed.";
       const finalizeIconClass = cn(
         "w-4 h-4",
-        finalizeState === "finalized" && "text-os-green",
-        finalizeState === "drifted" && "text-os-amber",
+        finalizeState === "finalized" && "text-os-green fill-os-green/20",
+        finalizeState === "drifted" && "text-destructive",
+        finalizeState !== "finalized" && finalizeState !== "drifted" && assignedCount > 0 && "text-destructive",
       );
       const finalizeIcon =
         finalizeState === "drifted" ? (
@@ -694,14 +687,16 @@ export function StaffingBoard({
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                "bg-os-amber/15 text-os-amber",
+                "bg-destructive/10 text-destructive",
               )}
             >
               {pending}
             </span>
           </span>
-        ) : (
+        ) : finalizeState === "finalized" ? (
           <CheckCircle2 className={finalizeIconClass} />
+        ) : (
+          <XCircle className={finalizeIconClass} />
         );
       const finalizeReadOnly =
         finalizeState === "finalized" || finalizeState === "drifted" ? (
@@ -718,22 +713,17 @@ export function StaffingBoard({
         title: (
           <span className="flex items-center gap-1.5 min-w-0">
             <ProjectIcon iconEmoji={p.iconEmoji} />
-            <span className="truncate">{p.name}</span>
-            {/* Straight through to the project. The column header is part of a
-                drag surface, so the press must not reach it. */}
-            <Tooltip content={`Open ${p.name}`}>
-              <Link
-                to={`/projects/${p.id}`}
-                prefetch="intent"
-                onMouseDown={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`Open ${p.name}`}
-                className="shrink-0 rounded p-0.5 text-os-muted transition-colors hover:text-foreground"
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-            </Tooltip>
+            <Link
+              to={`/projects/${p.id}`}
+              prefetch="intent"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Open ${p.name}`}
+              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            >
+              {p.name}
+            </Link>
           </span>
         ),
         subtitle,
@@ -766,12 +756,6 @@ export function StaffingBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      {canManage && (
-        <div className="flex flex-col gap-2">
-          <TermChannelBanner termId={termId} termCode={termCode} />
-          <IssueTermAgreementsBanner termId={termId} termCode={termCode} />
-        </div>
-      )}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -794,6 +778,31 @@ export function StaffingBoard({
               </button>
             )}
           </div>
+          <StaffingFilters
+            domains={domains}
+            domainId={selectedDomainId}
+            onDomainChange={(id) =>
+              setSearchParams(
+                (prev) => {
+                  if (id) prev.set("domain", id);
+                  else prev.delete("domain");
+                  return prev;
+                },
+                { replace: true },
+              )
+            }
+            terms={terms}
+            termId={termId}
+            onTermChange={(id) =>
+              setSearchParams(
+                (prev) => {
+                  prev.set("term", id);
+                  return prev;
+                },
+                { replace: true },
+              )
+            }
+          />
           {boardQuery.trim() && (
             <span className="text-xs text-muted-foreground whitespace-nowrap">
               {visibleMembers.length} of {membersForBoard.length} shown
@@ -836,37 +845,25 @@ export function StaffingBoard({
               variant="rich"
               content="Finalize every project on the board at once. Defaults to propagating assignments only; opt into Slack/GitHub/email per run."
             >
-              <Button variant="secondary" size="sm" onClick={() => setFinalizeAllOpen(true)}>
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />
+              <button
+                type="button"
+                onClick={() => setFinalizeAllOpen(true)}
+                className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+              >
+                <CheckCircle2 className="w-4 h-4" aria-hidden />
                 Finalize all
-              </Button>
+              </button>
             </Tooltip>
           )}
-          <DomainFilter
-            domains={domains}
-            value={selectedDomainId}
-            onChange={(id) => {
-              setSearchParams(
-                (prev) => {
-                  if (id) prev.set("domain", id);
-                  else prev.delete("domain");
-                  return prev;
-                },
-                { replace: true },
-              );
-            }}
-          />
-          <div className="flex items-center gap-2">
-            <TermFilter
-              terms={terms}
-              selected={termId}
-              includeAll={false}
-              replace
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-            />
-          </div>
         </div>
       </div>
+
+      {canManage && (
+        <div className="flex flex-col gap-2">
+          <TermChannelBanner termId={termId} termCode={termCode} />
+          <IssueTermAgreementsBanner termId={termId} termCode={termCode} />
+        </div>
+      )}
 
       {driftedProjects.length > 0 && (
         <div

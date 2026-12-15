@@ -123,7 +123,6 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
       <div className="flex min-w-0 flex-col gap-10">
         <header className="flex items-end justify-between gap-4">
           <div>
-            <p className="text-sm text-os-grey">Journeys</p>
             <DomainNav domains={tabs} active={domain.slug} />
           </div>
           {waitingReviews !== null && (

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { MemoryRouter } from "react-router";
 import { SpacesColumn, type ActiveSpace } from "../SpacesColumn";
 import { HomePanel, recentMeta } from "../HomePanel";
 import { PastPanel } from "../PastPanel";
@@ -68,7 +69,7 @@ describe("SpacesColumn", () => {
       "Home",
       "My Drive",
       "Lab",
-      "CoreCore only",
+      "Core",
       "BBike Share",
       "🗺Trail Maps",
       "All projects11",
@@ -85,7 +86,7 @@ describe("SpacesColumn", () => {
   it("hides the Core space from everyone but Core and Admin", async () => {
     await mount(column({ ...DATA, showCore: false }));
     expect(q("drive-space-core")).toBeNull();
-    expect(container.textContent).not.toContain("Core only");
+    expect(q("drive-space-core-tag")).toBeNull();
   });
 
   it("leaves out the courses group when the viewer has no courses and no All courses", async () => {
@@ -104,7 +105,13 @@ describe("SpacesColumn", () => {
     const lit = all("[aria-current='page']");
     expect(lit.map((el) => el.dataset.testid)).toEqual(["drive-space-project-p2"]);
     expect(lit[0].className).toContain("font-semibold");
-    expect(lit[0].className).toContain("var(--area-tint)");
+    expect(q("drive-space-pill")!.className).toContain("var(--area-tint)");
+    expect(q("drive-space-pill")!.className).toContain("transition-[top,height]");
+  });
+
+  it("has no highlight when no space is lit", async () => {
+    await mount(column(DATA, { kind: "other" }));
+    expect(q("drive-space-pill")).toBeNull();
   });
 
   it("reports what was picked", async () => {
@@ -285,13 +292,21 @@ describe("PastPanel", () => {
   ];
   const mountPast = (onOpenSpace = vi.fn()) => {
     stubFetch({ "/api/drive/past": { spaces } });
-    return mount(createElement(PastPanel, { onOpenSpace }));
+    return mount(createElement(MemoryRouter, null, createElement(PastPanel, { onOpenSpace })));
   };
-  const select = async (label: string, optionText: string) => {
-    await act(async () => container.querySelector<HTMLElement>(`[aria-label='${label}']`)!.click());
-    const option = [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent === optionText)!;
+  const pick = async (column: string, optionText: string) => {
+    await act(async () => container.querySelector<HTMLElement>("[data-testid='past-filters'] button[aria-haspopup='menu']")!.click());
+    const item = [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find((o) => o.textContent?.trim().startsWith(column))!;
+    await act(async () => item.click());
+    const option = [...document.querySelectorAll<HTMLElement>("[role='option']")].find((o) => o.textContent?.startsWith(optionText))!;
     await act(async () => option.click());
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      document.body.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
   };
+  const shown = () => all("[data-testid^='past-space-']").map((e) => e.dataset.testid);
 
   it("explains the page and groups spaces by the term they ended in", async () => {
     await mountPast();
@@ -311,16 +326,20 @@ describe("PastPanel", () => {
     expect(q("past-space-b")!.textContent).toContain("Course members · 18");
   });
 
-  it("filters by term, kind and only mine, and by name", async () => {
+  it("filters by term, kind and membership, and shows how many are left", async () => {
     await mountPast();
-    await select("Filter by term", "25F");
-    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-c"]);
-    await select("Filter by term", "All terms");
-    await select("Filter by kind", "Courses");
-    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-b"]);
-    await select("Filter by kind", "Projects and courses");
-    await select("Filter by membership", "Only mine");
-    expect(all("[data-testid^='past-space-']").map((e) => e.dataset.testid)).toEqual(["past-space-a"]);
+    expect(q("past-filters")!.textContent).toContain("3 spaces");
+    await pick("Term", "25F");
+    expect(shown()).toEqual(["past-space-c"]);
+    expect(q("past-filters")!.textContent).toContain("1 of 3 spaces");
+  });
+
+  it("filters by kind and by membership together", async () => {
+    await mountPast();
+    await pick("Kind", "Projects");
+    expect(shown()).toEqual(["past-space-a", "past-space-c"]);
+    await pick("Membership", "Mine");
+    expect(shown()).toEqual(["past-space-a"]);
   });
 
   it("opens a space", async () => {

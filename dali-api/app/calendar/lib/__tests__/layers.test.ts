@@ -35,6 +35,19 @@ function fixture(overrides: Partial<LoaderData> = {}): LoaderData {
 
 const WEEK = "2026-08-16T00:00:00.000Z"; // Sunday
 
+describe("buildGridDays east of UTC", () => {
+  it("starts the week on the Sunday it opens in the viewer's timezone", () => {
+    const days = buildGridDays("2026-12-12T15:00:00.000Z", 7, "Asia/Seoul");
+    expect(days.map((d) => d.dayOfWeek)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(days.map((d) => d.num)).toEqual([13, 14, 15, 16, 17, 18, 19]);
+  });
+
+  it("leaves a timezone behind UTC alone", () => {
+    const days = buildGridDays("2026-12-13T05:00:00.000Z", 7, "America/New_York");
+    expect(days.map((d) => d.num)).toEqual([13, 14, 15, 16, 17, 18, 19]);
+  });
+});
+
 describe("buildGridDays", () => {
   it("builds N consecutive days from the anchor with correct weekdays", () => {
     const days = buildGridDays(WEEK, 7);

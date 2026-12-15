@@ -3,16 +3,15 @@ import { ArrowRightLeft, GraduationCap, Plus } from "lucide-react";
 import { IconButton } from "~/components/ui/IconButton";
 import { fullName as buildFullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
-import { RolePills } from "~/components/ui/RolePills";
 import { ALL_LEVELS, type Level } from "~/lib/level";
 import { UNASSIGNED, type DomainLevel, type MemberCardModel } from "../lib/staffing-board";
 import { Menu, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 
 const LEVEL_BADGE: Record<Level, string> = {
-  P1: "bg-os-container text-os-grey",
-  P2: "bg-os-accent/15 text-os-accent",
-  P3: "bg-os-green/15 text-os-green",
+  P1: "bg-background/70 text-foreground",
+  P2: "bg-background/70 text-foreground",
+  P3: "bg-background/70 text-foreground",
 };
 
 type DomainOption = { id: string; name: string };
@@ -115,10 +114,10 @@ export function MemberCard({
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "p-2.5 flex flex-col gap-1.5 select-none rounded-os-item bg-os-well border",
-        accentExternal ? "border-os-accent/40" : "border-transparent",
+        "p-2.5 flex flex-col gap-1.5 select-none rounded-os-item bg-background border",
+        accentExternal ? "border-os-accent/40" : "border-os-container",
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-        isDragging ? "opacity-40" : "hover:bg-os-container/60",
+        isDragging ? "opacity-40" : "transition-shadow hover:shadow-[0_6px_16px_-10px_var(--color-os-shadow)]",
       )}
     >
       <MemberCardBody
@@ -165,8 +164,8 @@ function ExternalMentorCard({
   onRemove?: () => void;
 }) {
   return (
-    <div className="p-2.5 flex flex-col gap-1.5 select-none border rounded-os-item bg-os-well border-os-accent/40">
-      <div className="flex items-start gap-2">
+    <div className="p-2.5 flex flex-col gap-1.5 select-none border rounded-os-item bg-background border-os-accent/40">
+      <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -234,7 +233,7 @@ function MemberCardBody({
 }) {
   return (
     <>
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -266,12 +265,6 @@ function MemberCardBody({
               </Tooltip>
             )}
           </div>
-          <RolePills
-            isAdmin={card.isAdmin}
-            coreTitles={card.coreTitles}
-            size="sm"
-            className="mt-0.5"
-          />
         </div>
         {onMove && moveTargets && moveTargets.length > 0 && (
           <span

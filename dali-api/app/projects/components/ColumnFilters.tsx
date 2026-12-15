@@ -4,7 +4,7 @@
 // control. Values within a column OR together, columns AND. Presentational:
 // the parent owns the filter list and applies it (see submission-filters.ts).
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import type { LucideIcon } from "lucide-react";
 import { FilterBar, type FilterBarColumn } from "~/components/FilterBar";
@@ -32,6 +32,10 @@ export type FilterColumn = {
   order?: readonly string[];
   // Display text for an option; the value itself is what rows are matched on.
   optionLabel?: (value: string) => string;
+  // Leave off the per-option row counts when the values scope the data (a term) rather than tag rows.
+  hideCounts?: boolean;
+  // A picker of its own (a date range) in place of the value list. It reads and writes the column's values.
+  renderCustomPicker?: (ctx: { values: string[]; setValues: (next: string[]) => void }) => ReactNode;
 };
 
 // Filter state for a board plus the row predicate to hand useFilteredList
@@ -76,6 +80,7 @@ export function ColumnFilters({
   onChange,
   shownCount,
   noun = ["row", "rows"],
+  showCount = true,
 }: {
   columns: FilterColumn[];
   // Unfiltered rows: the value picker offers every response in the column.
@@ -86,6 +91,8 @@ export function ColumnFilters({
   shownCount: number;
   // What a row is called in the count. Defaults to "row"/"rows".
   noun?: [singular: string, plural: string];
+  // Hide the count when the filters scope something other than the rows shown.
+  showCount?: boolean;
 }) {
   const columnKeys = columns.map((c) => c.key);
 
@@ -109,7 +116,14 @@ export function ColumnFilters({
       summary: labels.length <= 2 ? labels.join(", ") : `${labels[0]} +${labels.length - 1}`,
       detail: labels.join(", "),
       onClear,
-      renderPicker: ({ autoFocus }) => (
+      renderPicker: ({ autoFocus }) =>
+        col.renderCustomPicker ? (
+          col.renderCustomPicker({
+            values: selected,
+            setValues: (next) =>
+              onChange([...filters.filter((f) => f.columnKey !== col.key), ...(next.length ? [{ columnKey: col.key, values: next }] : [])]),
+          })
+        ) : (
         <MultiSelectList
           values={selected}
           options={valueOptions(col, columnResponses(rows, col.key, col.order), countFor)}
@@ -120,7 +134,7 @@ export function ColumnFilters({
           searchPlaceholder={`Search ${col.label.toLowerCase()}`}
           autoFocus={autoFocus}
         />
-      ),
+        ),
     };
   });
 
@@ -128,9 +142,13 @@ export function ColumnFilters({
     <FilterBar
       columns={barColumns}
       onClearAll={() => onChange([])}
-      count={`${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${
-        rows.length === 1 ? noun[0] : noun[1]
-      }`}
+      count={
+        showCount
+          ? `${shownCount === rows.length ? rows.length : `${shownCount} of ${rows.length}`} ${
+              rows.length === 1 ? noun[0] : noun[1]
+            }`
+          : undefined
+      }
     />
   );
 }
@@ -144,7 +162,7 @@ function valueOptions(
   return options.map((opt) => ({
     value: opt,
     label: labelOf(opt),
-    trailing: (
+    trailing: column.hideCounts ? undefined : (
       <span className="ml-auto pl-2 text-xs tabular-nums text-os-muted">{countFor(column.key, opt)}</span>
     ),
   }));

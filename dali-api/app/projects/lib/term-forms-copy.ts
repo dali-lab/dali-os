@@ -101,6 +101,7 @@ export function rowProgress(row: CopyRow): { text: string; pct: number | null } 
     };
   }
   if (c.expected === null) return { text: `${c.responded} responded`, pct: null };
+  if (c.responded > c.expected) return { text: `${c.responded} responded · ${c.expected} expected`, pct: 100 };
   return {
     text: `${c.responded} of ${c.expected} responded`,
     pct: c.expected === 0 ? null : Math.round((c.responded / c.expected) * 100),

@@ -4,7 +4,6 @@ import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getUserRoles } from "~/lib/roles";
 import { redirectDartmouthToPortal } from "~/education/lib/access.server";
-import { EducationBoardHeader } from "~/education/components/taskboard/EducationBoardHeader";
 import { loadEducationProgress } from "~/education/lib/taskboard/progress.server";
 import { isCurrentTermInstructor } from "~/projects/lib/education-board.server";
 import { ProgressTab } from "~/projects/progress/ProgressTab";
@@ -30,7 +29,7 @@ export default function EducationTaskboard() {
   const data = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
-      <EducationBoardHeader termCode={data.header.termCode} instructors={data.header.instructors} />
+      <h1 className="sr-only">Taskboard</h1>
       <ProgressTab
         data={data.progress}
         tasks={data.tasks}

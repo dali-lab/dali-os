@@ -258,7 +258,7 @@ Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
 (`shadow-[0_16px_40px_var(--color-os-shadow)]`); dialogs wear
 `0 24px 64px var(--color-os-shadow)`.
 
-### 4.0 Glass (journey pages)
+### 4.0 Glass (journey and Drive pages)
 
 The one place cards are not flat. `.os-glass` (cards, panels, rows) and
 `.os-glass-well` (nested wells) are translucent surfaces that blur the soft
