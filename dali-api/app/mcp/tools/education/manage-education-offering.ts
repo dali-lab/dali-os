@@ -70,7 +70,12 @@ export const MANAGE_EDUCATION_OFFERING_TOOL = {
       formId: {
         type: "string",
         description:
-          "set_form_binding: ID of the published form to bind. Omit or null to unbind.",
+          "set_form_binding: ID of the form to bind. Omit or null to unbind.",
+      },
+      allowMove: {
+        type: "boolean",
+        description:
+          "set_form_binding: confirm taking the form off the feature that uses it now. Without it, a form used elsewhere is refused.",
       },
     },
     required: ["action"],
@@ -95,6 +100,7 @@ type Args = {
   firstSessionDate?: string;
   slot?: string;
   formId?: string | null;
+  allowMove?: boolean;
 };
 
 export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
@@ -147,6 +153,7 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
       offeringId: args.offeringId!,
       slot: args.slot!,
       formId: args.formId ?? null,
+      allowMove: args.allowMove === true,
       actorId: ctx.user.id,
     });
     if ("error" in result) {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApplicationViewer, answerEntries } from "../ApplicationViewer";
+import { ApplicationViewer, answerEntries, answerShown } from "../ApplicationViewer";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { Question } from "~/types";
 
@@ -187,5 +187,76 @@ describe("answerEntries with rules", () => {
       ["why", undefined],
       ["old", "x"],
     ]);
+  });
+});
+
+describe("ApplicationViewer reference answers", () => {
+  const refQ: Question = {
+    key: "project",
+    type: "reference",
+    required: false,
+    data: { label: "Favorite project", referenceSource: "projects:all" },
+  };
+
+  it("shows the label for general, challenge and continued interest reference answers", () => {
+    const application = {
+      answers: { project: "p-general" },
+      generalChallengeVersion: { questions: [refQ] },
+      domainApplications: [
+        {
+          id: "da1",
+          answers: { project: "p-challenge" },
+          challengeVersion: { questions: [refQ] },
+          continuedInterest: { fromCycleName: "Fall", questions: [refQ], answers: { project: "p-continued" } },
+        },
+      ],
+    };
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application,
+        questionLabels: { project: "Favorite project" },
+        referenceLabels: { "p-general": "Atlas", "p-challenge": "Beacon", "p-continued": "Cairn" },
+      }),
+    );
+    expect(html).toContain("Atlas");
+    expect(html).toContain("Beacon");
+    expect(html).toContain("Cairn");
+    expect(html).not.toContain("p-general");
+  });
+
+  it("falls back to the stored id when no label resolved", () => {
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application: {
+          answers: { project: "p-gone" },
+          generalChallengeVersion: { questions: [refQ] },
+          domainApplications: [],
+        },
+        questionLabels: {},
+      }),
+    );
+    expect(html).toContain("p-gone");
+  });
+
+  it("names each id of a multi-pick reference answer", () => {
+    expect(answerShown(refQ, ["p1", "p2"], { p1: "Atlas", p2: "Beacon" })).toBe("Atlas, Beacon");
+  });
+
+  it("doesn't offer highlighting on a reference answer", () => {
+    const html = renderToStaticMarkup(
+      createElement(Viewer, {
+        application: {
+          answers: { project: "p1" },
+          generalChallengeVersion: { questions: [refQ] },
+          domainApplications: [],
+        },
+        questionLabels: {},
+        referenceLabels: { p1: "Atlas" },
+        initialAnnotations: [{ id: "a1", fieldKey: "project", start: 0, end: 2, color: "yellow", comment: "old" }],
+      }),
+    );
+    expect(html).toContain("Atlas");
+    expect(html).not.toContain("<mark");
+    expect(html).not.toContain("data-annotation");
   });
 });

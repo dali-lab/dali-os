@@ -166,8 +166,8 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-form") {
     const formId = (form.get("formId") as string | null) ?? "";
     if (!formId) return { error: "Choose a form to bind." };
-    const result = await setApplicationFormBinding(formId, auth.user.sub);
-    if (!result.ok) return { error: result.error };
+    const result = await setApplicationFormBinding(formId, auth.user.sub, { allowMove: form.get("allowMove") === "1" });
+    if (!result.ok) return { error: result.error, needsMove: result.needsMove ?? false };
     await logBinding("partner.form-binding.set", "application", formId);
     return { ok: true };
   }
@@ -180,8 +180,8 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-survey-form") {
     const formId = (form.get("formId") as string | null) ?? "";
     if (!formId) return { error: "Choose a form to bind." };
-    const result = await setSurveyFormBinding(formId, auth.user.sub);
-    if (!result.ok) return { error: result.error };
+    const result = await setSurveyFormBinding(formId, auth.user.sub, { allowMove: form.get("allowMove") === "1" });
+    if (!result.ok) return { error: result.error, needsMove: result.needsMove ?? false };
     await logBinding("partner.form-binding.set", "survey", formId);
     return { ok: true };
   }

@@ -10,6 +10,8 @@ import {
   RECOMMENDATION_TONES,
   STAGE_LABELS,
 } from "~/hiring/lib/labels";
+import { AnswerValue } from "~/forms/components/AnswerValue";
+import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import { Pill } from "~/components/ui/Pill";
 
 export function delibsOrder(columns: readonly string[], columnOrder: Record<string, string[]>): string[] {
@@ -111,13 +113,11 @@ function ApplicantPanelBody({
           </p>
           <AnswerSection
             title="General Application"
-            questions={data.application.generalQuestions}
-            answers={data.application.answers}
+            rows={data.application.answerRows}
           />
           <AnswerSection
             title={`${data.domainApplication.domain?.name ?? "Domain"} Challenge`}
-            questions={data.domainApplication.challengeQuestions}
-            answers={data.domainApplication.answers}
+            rows={data.domainApplication.answerRows}
           />
           <ReviewsSection
             reviews={data.reviews ?? []}
@@ -205,53 +205,22 @@ export function InterviewPrepNoteSection({
   );
 }
 
-function AnswerSection({
-  title,
-  questions,
-  answers,
-}: {
-  title: string;
-  questions: any;
-  answers: any;
-}) {
-  const qs = (Array.isArray(questions) ? questions : []) as Array<{
-    key: string;
-    data: { label: string };
-  }>;
-  const a = (answers && typeof answers === "object" ? answers : {}) as Record<string, unknown>;
-
-  if (qs.length === 0 && Object.keys(a).length === 0) return null;
-
+export function AnswerSection({ title, rows }: { title: string; rows: FormAnswerRow[] | undefined }) {
+  if (!rows || rows.length === 0) return null;
   return (
     <section className="bg-card border border-border rounded-lg overflow-hidden">
       <div className="px-4 py-2 bg-muted/50 border-b border-border">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       </div>
       <div className="p-4 space-y-4">
-        {qs.length > 0
-          ? qs.map((q) => {
-              const value = a[q.key];
-              return (
-                <div key={q.key}>
-                  <div className="text-xs font-medium text-muted-foreground mb-1">
-                    {q.data?.label ?? q.key}
-                  </div>
-                  <div className="text-sm text-foreground bg-muted/50 rounded p-3 whitespace-pre-wrap">
-                    {value ? String(value) : (
-                      <span className="text-muted-foreground/70 italic">No answer provided</span>
-                    )}
-                  </div>
-                </div>
-              );
-            })
-          : Object.entries(a).map(([key, value]) => (
-              <div key={key}>
-                <div className="text-xs font-medium text-muted-foreground mb-1">{key}</div>
-                <div className="text-sm text-foreground bg-muted/50 rounded p-3 whitespace-pre-wrap">
-                  {String(value ?? "")}
-                </div>
-              </div>
-            ))}
+        {rows.map((r) => (
+          <div key={r.key}>
+            <div className="text-xs font-medium text-muted-foreground mb-1">{r.label}</div>
+            <div className="text-sm text-foreground bg-muted/50 rounded p-3 whitespace-pre-wrap">
+              <AnswerValue value={r.value} files={r.files} kind={r.kind} />
+            </div>
+          </div>
+        ))}
       </div>
     </section>
   );

@@ -103,6 +103,8 @@ export const prisma = {
   partnerApplicationFormBinding: {
     findFirst: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
+    deleteMany: vi.fn(),
+    create: vi.fn(),
   },
   onboardingProfileFormBinding: {
     findFirst: vi.fn().mockResolvedValue(null),
@@ -279,6 +281,7 @@ export const prisma = {
     upsert: vi.fn(),
   },
   partnerSurveyFormBinding: {
+    deleteMany: vi.fn(),
     findUnique: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
@@ -582,6 +585,7 @@ export const prisma = {
     upsert: vi.fn(),
   },
   form: {
+    findFirst: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn().mockResolvedValue([]),
     create: vi.fn(),
@@ -605,6 +609,13 @@ export const prisma = {
     update: vi.fn(),
     delete: vi.fn(),
     upsert: vi.fn(),
+  },
+  mentorshipTermForm: {
+    findMany: vi.fn().mockResolvedValue([]),
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    upsert: vi.fn(),
+    deleteMany: vi.fn(),
   },
   mentorshipPair: {
     count: vi.fn().mockResolvedValue(0),

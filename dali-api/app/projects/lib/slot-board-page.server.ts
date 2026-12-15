@@ -56,7 +56,7 @@ export async function loadSlotBoard<Row extends ResolvedRow = ResolvedRow>(
   const [binding, selectableForms] = await Promise.all([
     singleCycleId ? getSlotBinding(singleCycleId, slot) : Promise.resolve(null),
     canManage && singleCycleId
-      ? listSelectableForms({ slot, exceptCycleId: singleCycleId })
+      ? listSelectableForms()
       : Promise.resolve([]),
   ]);
 
@@ -189,7 +189,9 @@ async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Respo
     const result = await setSlotBinding(cycleId, slot, formId, userId, {
       allowMove: form.get("allowMove") === "1",
     });
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    if (!result.ok) {
+      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+    }
     return Response.json({ ok: true, movedFrom: result.movedFrom ?? null });
   }
 

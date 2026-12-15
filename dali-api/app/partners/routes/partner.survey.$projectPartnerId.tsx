@@ -2,7 +2,8 @@
 // link sendPartnerSurvey emails. Renders the bound PartnerSurveyFormBinding
 // form the same way /partner/apply renders the bound application form.
 
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { STALE_FORM_ERROR } from "~/forms/lib/form-errors";
 import { PartnerSurveyForm } from "~/partners/components/PartnerSurveyForm";
 import type { Route } from "./+types/partner.survey.$projectPartnerId";
 import { prisma } from "~/lib/db.server";
@@ -25,20 +26,23 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
   if (!link) throw new Response("Not found", { status: 404 });
-  await requirePartnerOrgAccess(request, link.partnerOrgId);
+  const ctx = await requirePartnerOrgAccess(request, link.partnerOrgId);
 
   if (link.surveySubmissionId) {
     return { projectName: link.project.name, alreadySubmitted: true, surveyForm: null };
   }
 
-  const surveyForm = await loadSurveyForm();
+  const surveyForm = await loadSurveyForm(ctx.auth.user.sub);
   return {
     projectName: link.project.name,
     alreadySubmitted: false,
     surveyForm: surveyForm
       ? {
+          name: surveyForm.name,
           questions: surveyForm.questions,
           description: surveyForm.description,
+          confirmationMessage: surveyForm.confirmationMessage,
+          prefill: surveyForm.prefill,
           versionUpdatedAt: surveyForm.versionUpdatedAt,
         }
       : null,
@@ -64,7 +68,7 @@ export async function action({ request, params }: Route.ActionArgs) {
     loadedFingerprint &&
     loadedFingerprint !== surveyForm.versionUpdatedAt
   ) {
-    return { error: "This form was just updated. Reload and re-submit." };
+    return { error: STALE_FORM_ERROR };
   }
 
   let formAnswers: Record<string, unknown> = {};
@@ -107,13 +111,14 @@ export async function action({ request, params }: Route.ActionArgs) {
 export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
   const { projectName, alreadySubmitted, surveyForm } = useLoaderData<typeof loader>();
   const navigation = useNavigation();
+  const submit = useSubmit();
   const submitting = navigation.state === "submitting";
   const serverError = actionData && "error" in actionData ? actionData.error : null;
 
   if (alreadySubmitted) {
     return (
       <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-3xl font-bold text-dark-blue mb-2">Thanks for the feedback</h1>
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">Thanks for the feedback</h1>
         <p className="text-muted-foreground">
           We already have your answers for {projectName}.
         </p>
@@ -124,7 +129,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
   if (!surveyForm) {
     return (
       <div className="max-w-2xl mx-auto">
-        <h1 className="font-heading text-3xl font-bold text-dark-blue mb-2">How did {projectName} go?</h1>
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-2">How did {projectName} go?</h1>
         <p className="text-muted-foreground">There's no survey to fill out right now.</p>
       </div>
     );
@@ -132,7 +137,7 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
 
   return (
     <div className="max-w-2xl mx-auto">
-      <h1 className="font-heading text-3xl font-bold text-dark-blue mb-2">How did {projectName} go?</h1>
+      <h1 className="font-heading text-3xl font-bold text-foreground mb-2">How did {projectName} go?</h1>
       <p className="text-muted-foreground mb-8">
         Your project with the DALI Lab has wrapped up. A few questions to help us improve.
       </p>
@@ -140,11 +145,8 @@ export default function PartnerSurvey({ actionData }: Route.ComponentProps) {
         surveyForm={surveyForm}
         submitting={submitting}
         serverError={serverError}
-        renderForm={({ children, ...props }) => (
-          <Form method="post" {...props}>
-            {children}
-          </Form>
-        )}
+        done={actionData !== undefined && "ok" in actionData}
+        onSubmit={(submission) => submit(submission, { method: "post" })}
       />
     </div>
   );

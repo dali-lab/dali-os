@@ -38,6 +38,12 @@ describe("MemberFormShell edit button", () => {
     expect(container.textContent).toContain("Body");
   });
 
+  it("wears the dali.os mark rather than the old badge", () => {
+    mount({});
+    expect(container.textContent).toContain("dali.os");
+    expect(container.textContent).not.toContain("DALI OS");
+  });
+
   it.each([null, undefined])("shows no edit button without a link (%s)", (editFormHref) => {
     mount({ editFormHref });
     expect(editLink()).toBeNull();

@@ -982,7 +982,17 @@ describe("hiring/onboarding profile form", () => {
     vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: true });
     const res = await post({ intent: "bind-profile-form", formId: "f-profile" });
     expect(res.status).toBe(200);
-    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID, expect.any(Request));
+    expect(setOnboardingFormBinding).toHaveBeenCalledWith("f-profile", CORE_ID, expect.any(Request), undefined, { allowMove: false });
+  });
+
+  it("passes the move acknowledgement and answers a form used elsewhere with a 409", async () => {
+    vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: false, error: "Used elsewhere", needsMove: true });
+    const res = await post({ intent: "bind-profile-form", formId: "f-profile" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+    vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: true });
+    await post({ intent: "bind-profile-form", formId: "f-profile", allowMove: "1" });
+    expect(setOnboardingFormBinding).toHaveBeenLastCalledWith("f-profile", CORE_ID, expect.any(Request), undefined, { allowMove: true });
   });
 
   it("requires a form to bind", async () => {
@@ -995,7 +1005,7 @@ describe("hiring/onboarding profile form", () => {
     vi.mocked(setOnboardingFormBinding).mockResolvedValue({ ok: false, error: "That form no longer exists." });
     const res = await post({ intent: "bind-profile-form", formId: "gone" });
     expect(res.status).toBe(400);
-    expect(await res.json()).toEqual({ error: "That form no longer exists." });
+    expect(await res.json()).toEqual({ error: "That form no longer exists.", needsMove: false });
   });
 
   it("clears the binding through the owner", async () => {

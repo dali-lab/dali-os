@@ -34,6 +34,7 @@ export async function notifyFormSubmission(args: {
       },
     });
     if (!form?.notifyOnSubmission) return;
+    if (managingUsage(await formUsages(form.id))) return;
     // The creator doesn't need to hear about their own submission.
     if (args.submitterUserId && args.submitterUserId === form.createdById) {
       return;

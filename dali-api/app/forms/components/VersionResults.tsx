@@ -13,6 +13,7 @@ import { ExportCsvLink } from "~/forms/components/ResultsControls";
 import { ResultsFilterBar, responseCountText, useAnswerFilters } from "~/forms/components/ResultsFilterBar";
 import type { TrackerCounts } from "~/forms/lib/form-tracker";
 import { ResponseTable, type ColumnControls } from "~/forms/components/ResponseTable";
+import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
 import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
@@ -231,10 +232,8 @@ export function VersionResults({
         <>
           {lead}
           {trackerLine}
-          <div className="text-center py-12 rounded-os-card bg-os-card">
-            <p className="text-sm text-muted-foreground">
-              No responses to v{versionNumber} yet.
-            </p>
+          <div className="rounded-os-card bg-os-card">
+            <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
       ) : (
@@ -269,14 +268,7 @@ export function VersionResults({
 
           <div className="rounded-os-card bg-os-card overflow-hidden">
             {rows.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
-                No responses match the current filters.
-                {narrowed && (
-                  <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                )}
-              </div>
+              <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (
               <ResponseTable
                 lead={[

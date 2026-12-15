@@ -71,13 +71,18 @@ const setRubricAction: DomainLeadActionHandler = async ({ request, formData, dom
 };
 
 const createChallengeFormAction: DomainLeadActionHandler = async ({ request, formData, domainId, actorId }) => {
-  await addDomainChallenge(
+  const refused = await addDomainChallenge(
     formData.get("cycleId") as string,
     domainId,
     actorId,
     (formData.get("formId") as string) || null,
     request,
+    formData.get("allowMove") === "1",
   );
+  if (refused === "not-found") return Response.json({ error: "That form no longer exists." }, { status: 404 });
+  if (refused && typeof refused === "object") {
+    return Response.json({ error: refused.error, needsMove: refused.needsMove ?? false }, { status: refused.status });
+  }
   return redirect(DASHBOARD);
 };
 

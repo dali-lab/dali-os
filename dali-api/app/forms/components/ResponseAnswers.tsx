@@ -1,8 +1,11 @@
+import { AnswerValue, type AnswerFileLink } from "~/forms/components/AnswerValue";
+
 export type DrawerField = {
   key: string;
   label: string;
   value: string;
-  files?: { name: string; key: string }[];
+  files?: AnswerFileLink[];
+  kind?: "url" | "skills";
   note?: string;
 };
 
@@ -16,23 +19,7 @@ export function ResponseAnswers({ fields }: { fields: DrawerField[] }) {
             {f.note && <span className="ml-1.5 font-normal text-os-grey">{f.note}</span>}
           </dt>
           <dd className="whitespace-pre-wrap text-sm text-foreground">
-            {f.files?.length ? (
-              <span className="flex flex-col gap-1">
-                {f.files.map((file) => (
-                  <a
-                    key={file.key}
-                    href={`/api/upload/raw?key=${encodeURIComponent(file.key)}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="break-all text-os-accent hover:underline"
-                  >
-                    {file.name}
-                  </a>
-                ))}
-              </span>
-            ) : (
-              f.value || "—"
-            )}
+            <AnswerValue value={f.value} files={f.files} kind={f.kind} />
           </dd>
         </div>
       ))}
