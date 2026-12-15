@@ -41,7 +41,8 @@ Your expenses show their status: **Draft**, **Waiting on approval**, **Returned*
 
 - Select **Withdraw** on a submitted expense to edit it again.
 - A returned expense comes back with a note, on **Paperwork** and as a notification. Open it, fix what the note asks, and select **Resubmit**. To add a missing receipt, select **Add receipt** next to the receipts, or drop the file on it. It goes back to the person who returned it.
-- Drafts can be deleted. Approved and paid expenses are read-only.
+- You can delete a draft or a returned expense, and its receipts are deleted with it. Submitted, approved and paid expenses can't be deleted.
+- If a draft or returned expense sits untouched for a week, you get a reminder to finish it or delete it.
 
 ## Expense review
 
@@ -51,13 +52,17 @@ In **Approvals**, pick an expense in the queue, review the receipts, and select 
 
 When the filer resubmits, you get a notification, the expense shows **Resubmitted** in the queue, and your earlier note shows above its details.
 
-The filer is told when a personal card expense is approved. Reviewing a staff card expense sends no notification, since there is nothing left for them to do.
+The filer is told when a personal card expense is approved, and when a staff card expense is reviewed. The staff card notice is in-app only until they turn on email in notification settings. An approved staff card expense is matched to its statement charge right away if the charge is already imported.
+
+Expenses that have waited three days for a decision remind everyone who can review them, then again every seven days until someone decides.
 
 ## Cards and statements
 
 The **Cards** tab in Expense review is for Core. Core adds, edits and archives cards and manages categories. Under **Who can file on it**, Core picks groups, people or both. Only current lab members and staff can be picked, and groups are limited to active lab groups, so alumni and education offering groups are not offered. When people join or leave a group, who can file on the card changes with it. Archiving a card with expenses waiting on review asks you to confirm, and those expenses then go to staff.
 
 To match charges, export the card's transactions from the bank as a CSV and select **Upload statement**. Choose which columns hold the date, merchant and amount each time. Turn on **Amounts are negative for charges** if the bank lists charges as negative numbers. Uploading an overlapping period is safe: charges already imported are skipped.
+
+On the 5th of each month, the owner of each active card gets a reminder to upload that month's statement.
 
 Charges with no expense show **Needs a receipt**. Select **Ask card holders** to send a reminder, or match a charge to a reviewed expense by hand.
 

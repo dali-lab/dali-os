@@ -17,6 +17,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `manage_expense` `delete` also deletes a returned expense, not only a draft.
 - Service account keys can last 1 year or never expire (#3094).
 - `update_project`: `calendarEmail`, `repoUrls`, `githubTeamSlug` and `slackChannelName` are Core only. `repoUrls` entries must be `https://github.com` links in the lab's GitHub organization.
 - `link_task_to_github` and `create_task` with `mirrorToGithubRepo` only accept a project repository in the lab's GitHub organization.

@@ -895,6 +895,34 @@ export const EVENT_TYPES = {
     description: "A reminder about approved expenses that have not been paid back.",
     defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
   },
+  "expense.reviewed": {
+    kind: "General",
+    area: "Expenses",
+    label: "Staff card expense reviewed",
+    description: "When staff mark your staff card expense as reviewed.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "expense.review_reminder": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses waiting for your review",
+    description: "A reminder about submitted expenses you can review or approve that have waited a few days.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Daily" },
+  },
+  "expense.idle_nudge": {
+    kind: "General",
+    area: "Expenses",
+    label: "Expenses you have not submitted",
+    description: "A reminder about your drafts and returned expenses that have sat untouched for a while.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
+  "expense.statement_reminder": {
+    kind: "General",
+    area: "Expenses",
+    label: "Card statement upload",
+    description: "A monthly reminder to upload the statement for a card you own.",
+    defaults: { inApp: true, desktop: false, slackDm: false, email: "Off" },
+  },
   // Fallback stamped on rows that predate the registry (schema column
   // default). Never emitted by code; hidden from the settings page.
   general: {
