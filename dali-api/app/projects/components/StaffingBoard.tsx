@@ -27,7 +27,8 @@ import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { MemberCard, MemberCardPreview } from "./MemberCard";
 import { RoleBadge } from "./RoleBadge";
-import { BidModal } from "./BidModal";
+import { BidSidePanel } from "./BidSidePanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
 import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
@@ -102,9 +103,7 @@ export function StaffingBoard({
   // and full application text (bid answers + preference notes) — see
   // matchesBoardSearch. Client-side only; every field is already loaded.
   const [boardQuery, setBoardQuery] = useState("");
-  // Member + column whose bid modal is open (column highlights their current
-  // project among the bids), or null.
-  const [openBid, setOpenBid] = useState<{ userId: string; columnKey: string } | null>(null);
+  const bidPanel = useRecordPanel("bid");
   // Project id whose finalize modal is open, or null.
   const [finalizeProjectId, setFinalizeProjectId] = useState<string | null>(null);
   // Whether the "Finalize all" (whole-cycle) modal is open.
@@ -615,8 +614,6 @@ export function StaffingBoard({
     }
   }
 
-  const openBidMember = openBid ? memberById.get(openBid.userId) ?? null : null;
-
   const termCode = terms.find((t) => t.id === termId)?.code ?? "";
 
   // Columns share one card fill; states separate by weight: the staging column
@@ -913,7 +910,7 @@ export function StaffingBoard({
           <MemberCard
             card={card}
             projectNames={projectNames}
-            onOpenBid={() => setOpenBid({ userId: card.userId, columnKey: card.columnKey })}
+            onOpenBid={() => bidPanel.open(card.userId)}
             // Remove (×): external-mentor cards remove their placement; a project
             // column card removes them from just that project (any member, bid or
             // not); on the Unassigned column the × removes a manual board add —
@@ -991,29 +988,15 @@ export function StaffingBoard({
         }}
       />
 
-      {openBidMember && (
-        <BidModal
-          open={true}
-          onClose={() => setOpenBid(null)}
-          memberName={`${openBidMember.firstName} ${openBidMember.lastName}`}
-          preferences={openBidMember.preferences}
-          bidFields={openBidMember.bidFields ?? []}
-          projectNames={projectNames}
-          boardProjects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
-          assignedProjectIds={Array.from(
-            new Set(
-              assignments
-                .filter((a) => a.userId === openBidMember.userId)
-                .map((a) => a.projectId),
-            ),
-          )}
-          canManage={canManage}
-          onPlace={(projectId) => {
-            void addMemberToProject(openBidMember.userId, projectId);
-            setOpenBid(null);
-          }}
-        />
-      )}
+      <BidSidePanel
+        cards={columns.flatMap((c) => c.cards)}
+        getMember={(userId) => memberById.get(userId)}
+        projectNames={projectNames}
+        boardProjects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
+        assignedProjectIds={(userId) => Array.from(new Set(assignments.filter((a) => a.userId === userId).map((a) => a.projectId)))}
+        canManage={canManage}
+        onPlace={(userId, projectId) => void addMemberToProject(userId, projectId)}
+      />
 
       {finalizeProjectId && (
         <FinalizeModal
