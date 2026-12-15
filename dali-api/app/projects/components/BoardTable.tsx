@@ -1,13 +1,14 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { ResponseEditor } from "~/forms/components/ResponseEditor";
 import {
   ResponseTable,
   type ColumnControls,
   type FixedColumn,
   type TableColumn,
 } from "~/forms/components/ResponseTable";
-import { ResponseDrawer } from "~/forms/components/ResponseDrawer";
+import { ResponsePanel, RESPONSE_PANEL, type PanelResponse } from "~/forms/components/ResponsePanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
+import { SIDE_PARAM, formatSidePanel } from "~/lib/side-panel";
 import { CsvLink } from "~/forms/components/ResultsControls";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -50,9 +51,13 @@ function useColumnEdits() {
     );
 }
 
-function DeleteResponse({ row }: { row: BoardRow }) {
+function DeleteResponse({ row, onDeleted }: { row: BoardRow; onDeleted: () => void }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
+  const done = fetcher.data?.ok === true;
+  useEffect(() => {
+    if (done) onDeleted();
+  }, [done, onDeleted]);
   const error = fetcher.state === "idle" ? fetcher.data?.error : undefined;
   return (
     <fetcher.Form
@@ -131,6 +136,7 @@ export function BoardTable<R extends BoardRow>({
   canDelete = false,
   trailing,
   drawerFooter,
+  listLabel = "Responses",
   emptyMessage,
 }: {
   columns: BoardColumn[];
@@ -141,25 +147,48 @@ export function BoardTable<R extends BoardRow>({
   canDelete?: boolean;
   trailing?: FixedColumn<R>[];
   drawerFooter?: (row: R) => ReactNode;
+  listLabel?: string;
   emptyMessage: string;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const edit = useColumnEdits();
   const [statusColumn, setStatusColumn] = useState<BoardColumn | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
   const revalidator = useRevalidator();
-  const openId = searchParams.get(OPEN_PARAM);
-  const open = rows.find((r) => r.userId === openId) ?? null;
-  const setOpen = (userId: string | null) =>
+  const { id: openId, open: setOpen, close: closeRow } = useRecordPanel(RESPONSE_PANEL);
+  const legacyOpen = searchParams.get(OPEN_PARAM);
+  useEffect(() => {
+    if (!legacyOpen) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (userId) next.set(OPEN_PARAM, userId);
-        else next.delete(OPEN_PARAM);
+        next.delete(OPEN_PARAM);
+        next.set(SIDE_PARAM, formatSidePanel({ type: RESPONSE_PANEL, id: legacyOpen }));
         return next;
       },
       { replace: true, preventScrollReset: true },
     );
+  }, [legacyOpen, setSearchParams]);
+
+  const panelRows: PanelResponse[] = rows.map((r) => ({
+    id: r.userId,
+    submissionId: r.submissionId,
+    name: r.name,
+    subtitle: [r.email, r.enteredBy && `Added by ${r.enteredBy}`].filter(Boolean).join(" · ") || undefined,
+    fields: r.detailFields.map((f) => ({
+      key: f.key,
+      label: f.label,
+      value: f.value,
+      ...(f.mapped ? {} : { note: "Not in the table" }),
+    })),
+    canEdit: canDelete,
+    actions:
+      drawerFooter || canDelete ? (
+        <>
+          {drawerFooter?.(r)}
+          {canDelete && <DeleteResponse row={r} onDeleted={closeRow} />}
+        </>
+      ) : undefined,
+  }));
 
   const controls: ColumnControls = {
     available: addable,
@@ -205,41 +234,14 @@ export function BoardTable<R extends BoardRow>({
           controls={editable ? controls : null}
           empty={emptyMessage}
         />
-      <ResponseDrawer
-        open={open !== null}
-        onClose={() => setOpen(null)}
-        title={open?.name ?? ""}
-        subtitle={
-          [open?.email, open?.enteredBy && `Added by ${open.enteredBy}`].filter(Boolean).join(" · ") || undefined
-        }
-        fields={(open?.detailFields ?? []).map((f) => ({
-          key: f.key,
-          label: f.label,
-          value: f.value,
-          ...(f.mapped ? {} : { note: "Not in the table" }),
-        }))}
-        footer={
-          open && (drawerFooter || canDelete) ? (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {drawerFooter?.(open)}
-              {canDelete && (
-                <Button variant="primary" size="sm" onClick={() => setEditing(open.submissionId)}>
-                  Edit response
-                </Button>
-              )}
-              {canDelete && <DeleteResponse row={open} />}
-            </div>
-          ) : undefined
-        }
-      />
-      {editing && (
-        <ResponseEditor
-          submissionId={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            revalidator.revalidate();
-          }}
+      {openId && (
+        <ResponsePanel
+          id={openId}
+          rows={panelRows}
+          listLabel={listLabel}
+          onOpen={setOpen}
+          onClose={closeRow}
+          onSaved={() => revalidator.revalidate()}
         />
       )}
       {statusColumn && (
@@ -267,6 +269,7 @@ export function BoardCsvLink({
   const params = new URLSearchParams(searchParams);
   params.delete("settings");
   params.delete(OPEN_PARAM);
+  params.delete(SIDE_PARAM);
   params.set("slot", slot);
   return (
     <CsvLink
