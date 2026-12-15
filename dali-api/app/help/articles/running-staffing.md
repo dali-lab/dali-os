@@ -21,7 +21,7 @@ Intent to Work, Project Bids and Level Up each read from a form you connect for 
 4. Use **Send to members** to open the Announcements composer with the form attached. Connecting a form does not tell anyone.
 5. Map the form's questions to columns and choose **Save columns**. The roles that matter are:
    - Intent to Work: a **Status** question for each term you care about, with each answer mapped to Returning, Off this term, Graduating, On leave or Unsure.
-   - Project Bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**. The mapping is not complete until all three picks and both of those are placed.
+   - Project Bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**. The mapping is not complete until all three picks and both of those are placed. To let members bid only on projects that need their roles, set each pick's data source to **Projects that need my roles in a chosen term** and choose the term. Each member then sees only projects with spots planned in [Planning](/core/partners/planning) for a domain they're hired in, and a pick outside those is refused when they submit.
    - Level Up: **Applying In** (the domain) and **Applying For** (the level), which enable the Level Up button, plus **Submitted by**.
    - Anything else can be a view-only column.
    - Any slot can also add automatic columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
