@@ -124,7 +124,7 @@ describe("slotBoardAction", () => {
       { intent: "set-slot-form", formId: "f1" },
       { intent: "set-slot-gate", gateAudience: "" },
       { intent: "set-slot-published", published: "1" },
-    ]) {
+    ] as Record<string, string>[]) {
       const res = await slotBoardAction(post(fields), "level-up");
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({ error: "Only the newest term's form can be changed." });

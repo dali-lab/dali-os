@@ -145,6 +145,7 @@ const TWO_WAY_DOMAIN_ALLOWLIST: string[] = [
   "forms <-> members", // onboarding form binding claims forms; public fill marks members onboarded
   "forms <-> partners", // form response delete removes partner applications; split or redirect-table follow-up
   "forms <-> projects", // split or redirect-table follow-up
+  "hiring <-> projects", // staffing board places waitlisted applicants; split or redirect-table follow-up
   "hiring <-> signing", // split or redirect-table follow-up
   "mentorship <-> projects", // split or redirect-table follow-up
   "partners <-> projects", // split or redirect-table follow-up

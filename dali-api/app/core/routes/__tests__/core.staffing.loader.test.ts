@@ -11,6 +11,7 @@ const prisma = vi.hoisted(() => ({
   formSubmission: { findMany: vi.fn() },
   staffingBoardMember: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
+  projectTerm: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
@@ -32,6 +33,14 @@ vi.mock("~/projects/components/StaffingBoard", () => ({ StaffingBoard: () => nul
 vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", () => ({ getSlotBinding: vi.fn() }));
 vi.mock("~/projects/lib/submission-view.server", () => ({ buildSubmissionView: vi.fn() }));
+vi.mock("~/lib/core-members.server", async (orig) => ({
+  ...(await orig<typeof import("~/lib/core-members.server")>()),
+  listActiveCoreMembers: vi.fn(async () => []),
+}));
+vi.mock("~/projects/lib/staffing-waitlist.server", () => ({
+  listBoardWaitlist: vi.fn(async () => []),
+  nonMemberIds: vi.fn(async () => new Set()),
+}));
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canViewStaffing, canManageStaffing } from "~/lib/roles";
@@ -96,6 +105,7 @@ beforeEach(() => {
   prisma.formSubmission.findMany.mockResolvedValue([]);
   prisma.staffingBoardMember.findMany.mockResolvedValue([]);
   prisma.user.findMany.mockResolvedValue([]);
+  prisma.projectTerm.findMany.mockResolvedValue([]);
 });
 
 describe("staffing loader", () => {

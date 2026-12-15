@@ -9,6 +9,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/projects/lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
 vi.mock("~/admin/lib/eligibility.server", () => ({ applyEligibilityWithNotify: vi.fn() }));
+vi.mock("~/projects/lib/staffing-waitlist.server", () => ({ possibleHireProblem: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
@@ -16,6 +17,7 @@ import { logAuditEvent } from "~/lib/audit";
 import { emit } from "~/lib/events/emit.server";
 import { publishCycleChange } from "~/projects/lib/staffing-events.server";
 import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
+import { possibleHireProblem } from "~/projects/lib/staffing-waitlist.server";
 import { validateInput } from "~/lib/mcp-input";
 import { MANAGE_STAFFING_TOOL } from "~/mcp/tools/projects-extra/manage-staffing";
 import {
@@ -39,6 +41,7 @@ const CYCLE = { id: "cyc-1", name: "26X staffing", termId: "term-1", term: { cod
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(canManageStaffing).mockResolvedValue(true);
+  vi.mocked(possibleHireProblem).mockResolvedValue(null);
   mockPrisma.staffingCycle.findUnique.mockResolvedValue(CYCLE);
   mockPrisma.staffingCycle.findFirst.mockResolvedValue(CYCLE);
   mockPrisma.$transaction.mockImplementation(async (fn: any) => fn(mockPrisma));

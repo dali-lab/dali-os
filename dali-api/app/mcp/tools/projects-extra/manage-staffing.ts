@@ -87,7 +87,6 @@ export const MANAGE_STAFFING_TOOL = {
             hidden: { type: "boolean", description: "Hide from the table; still shown on the row's detail." },
             statusMap: {
               type: "object",
-              additionalProperties: { type: "string" },
               description: "intent-status: answer option to status, like { \"Yes\": \"Returning\" }.",
             },
           },

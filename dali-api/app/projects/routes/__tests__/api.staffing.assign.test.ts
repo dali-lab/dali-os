@@ -13,11 +13,13 @@ vi.mock("~/lib/cors", () => ({
   handlePreflight: () => null,
 }));
 vi.mock("../../lib/staffing-events.server", () => ({ publishCycleChange: vi.fn() }));
+vi.mock("~/projects/lib/staffing-waitlist.server", () => ({ possibleHireProblem: vi.fn() }));
 
 import { requireAuth } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { canManageStaffing } from "~/lib/roles";
 import { emit } from "~/lib/events/emit.server";
+import { possibleHireProblem } from "~/projects/lib/staffing-waitlist.server";
 import { action } from "~/projects/routes/api.staffing.assign";
 
 const USER = "user-lead";
@@ -62,6 +64,7 @@ beforeEach(() => {
     user: { sub: USER, email: "l@x.com", type: "user" },
   } as any);
   vi.mocked(canManageStaffing).mockResolvedValue(true);
+  vi.mocked(possibleHireProblem).mockResolvedValue(null);
   mockPrisma.staffingCycle = {
     findUnique: vi.fn().mockResolvedValue({ id: CYCLE, termId: TERM }),
   };
