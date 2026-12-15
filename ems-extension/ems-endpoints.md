@@ -408,3 +408,22 @@ Fires when a setup type is picked for a room (`{"roomId": 5200, "setupTypeId": "
 - [ ] Where the page keeps `GroupId`, `EventTypeId` and the contact info, so the extension can read them
 - [ ] Done: successful SaveReservation response (ReservationId is inside SuccessMessage)
 - [ ] GetContactsForGroupTemplate response
+
+## CancelBooking
+
+Cancels one booking (one date) inside a reservation. Captured Dec 14 while cancelling a test reservation.
+
+```json
+{ "reservationId": 619760, "bookingId": 3269912, "cancelReason": 0, "cancelNotes": "" }
+```
+
+Response (after parsing `d`):
+
+```json
+{ "Success": true, "SuccessMessage": "The {0} booking was cancelled.", "ErrorMessage": null, "JsonData": null }
+```
+
+- Works per booking: cancelling a whole mini-series is one call per session's `bookingId`.
+- `cancelReason` 0 (no reason) is accepted. The page defines `vems.cancelReasons`: 3 Weather, 4 Low Registration Interest, 5 Change of Plans, 6 Other. Reasons 5 and 6 require `cancelNotes`.
+- `SuccessMessage` keeps an unfilled `{0}`; write our own message instead.
+- **Gap:** `SaveReservation` returns only `ReservationId`, not booking IDs. Still to find: where the reservation summary page gets each booking's ID.
