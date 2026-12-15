@@ -117,6 +117,10 @@ const BIDS_26F = {
   href: "/core/project-bids?term=t26f&settings=1",
   termCode: "26F",
   slot: "project-bids",
+  key: "staffing:sc26f:project-bids",
+  controlsOpen: true,
+  oneResponse: true,
+  ended: false,
 };
 
 beforeEach(() => {
@@ -624,7 +628,7 @@ describe("manage_form", () => {
 
   it("lets the forms action answer for forms other features manage", async () => {
     vi.mocked(canBuildForm).mockResolvedValue(true);
-    vi.mocked(formUsages).mockResolvedValue([{ kind: "hiring", label: "Hiring" }]);
+    vi.mocked(formUsages).mockResolvedValue([{ kind: "hiring", label: "Hiring", key: "hiring-application:c1", controlsOpen: true, oneResponse: true, ended: false }]);
     vi.mocked(runFormsAction).mockResolvedValue({ error: "This form is managed by another feature", status: 409 });
     await expect(runManageForm(ctx(), { action: "unpublish", formId: "fm1" })).rejects.toMatchObject({
       message: "This form is managed by another feature",
