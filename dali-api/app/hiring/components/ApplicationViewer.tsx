@@ -6,6 +6,7 @@ import type { Question } from '~/types'
 import { DocEditor } from '~/components/doc'
 import { useDialog } from '~/components/ui/dialog'
 import { isEmptyBlocks } from '~/lib/blocks'
+import { answerText, BLANK_ANSWER, isLayoutOnly } from '~/forms/lib/form-answers'
 import { visibleQuestions } from '~/forms/lib/form-logic'
 import { AnswerDisplay } from '~/hiring/components/ApplicationAnswers'
 import { TextArea } from "~/components/ui/TextArea"
@@ -416,15 +417,13 @@ function buildQuestionMap(questions: Question[]): Record<string, Question> {
   return map
 }
 
-const LAYOUT_TYPES: ReadonlyArray<Question['type']> = ['info', 'pageBreak']
-
 // Every question that was asked, in form order (so a draft shows the blanks
 // too), then any saved answers whose question is no longer on the form.
 export function answerEntries(
   questions: Question[],
   answers: Record<string, unknown>,
 ): Array<[string, unknown]> {
-  const real = questions.filter((q) => !LAYOUT_TYPES.includes(q.type))
+  const real = questions.filter((q) => !isLayoutOnly(q.type))
   const known = new Set(real.map((q) => q.key))
   const shown = new Set(visibleQuestions(real, answers).map((q) => q.key))
   return [
@@ -498,11 +497,11 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
               <div key={key}>
                 <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
                 {value == null || value === '' ? (
-                  <span className="text-muted-foreground italic">—</span>
+                  <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                 ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                  <AnswerDisplay question={question} answer={String(value ?? '')} />
+                  <AnswerDisplay question={question} answer={answerText(value)} />
                 ) : (
-                  <AnnotatableField fieldKey={key} value={String(value ?? '')} {...fieldProps} />
+                  <AnnotatableField fieldKey={key} value={answerText(value)} {...fieldProps} />
                 )}
               </div>
             )
@@ -534,11 +533,11 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
                   <div key={key}>
                     <h3 className="text-sm font-medium text-os-grey mb-1.5">{question?.data.label ?? key}</h3>
                     {value == null || value === '' ? (
-                      <span className="text-muted-foreground italic">—</span>
+                      <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={String(value ?? '')} />
+                      <AnswerDisplay question={question} answer={answerText(value)} />
                     ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={String(value ?? '')} {...fieldProps} />
+                      <AnnotatableField fieldKey={`${dapp.id}:continued:${key}`} value={answerText(value)} {...fieldProps} />
                     )}
                   </div>
                 )
@@ -587,11 +586,11 @@ export function ApplicationViewer({ application, questionLabels, initialAnnotati
                   <div key={key}>
                     <h3 className="text-sm font-medium text-os-grey mb-1.5">{label}</h3>
                     {value == null || value === '' ? (
-                      <span className="text-muted-foreground italic">—</span>
+                      <span className="text-muted-foreground">{BLANK_ANSWER}</span>
                     ) : question && NON_ANNOTATABLE_TYPES.includes(question.type) ? (
-                      <AnswerDisplay question={question} answer={String(value ?? '')} />
+                      <AnswerDisplay question={question} answer={answerText(value)} />
                     ) : (
-                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={String(value ?? '')} {...fieldProps} />
+                      <AnnotatableField fieldKey={`${dapp.id}:${key}`} value={answerText(value)} {...fieldProps} />
                     )}
                   </div>
                 )

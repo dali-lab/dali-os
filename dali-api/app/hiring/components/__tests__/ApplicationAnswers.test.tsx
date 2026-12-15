@@ -45,6 +45,40 @@ describe("AnswerDisplay file rendering", () => {
   });
 });
 
+describe("AnswerDisplay multi-file answers", () => {
+  it("links every file with its own name", () => {
+    const html = renderToStaticMarkup(
+      createElement(AnswerDisplay, {
+        question: fileQ,
+        answer: JSON.stringify([
+          "https://s3.example.com/a/one.pdf?X-Amz-Signature=1",
+          "https://s3.example.com/a/two.pdf?X-Amz-Signature=2",
+        ]),
+      }),
+    );
+    expect(html.match(/<a /g)).toHaveLength(2);
+    expect(html).toContain("one.pdf");
+    expect(html).toContain("two.pdf");
+    expect(html).not.toContain("[&quot;");
+  });
+});
+
+describe("QuestionList layout and rules", () => {
+  it("drops page breaks, info blocks and rule-hidden questions", () => {
+    const questions: Question[] = [
+      { key: "a", type: "select", required: false, data: { label: "Pick", options: ["x", "y"] } },
+      { key: "brk", type: "pageBreak", required: false, data: { label: "Page two" } },
+      { key: "note", type: "info", required: false, data: { label: "Read this" } },
+      { key: "hid", type: "text", required: false, data: { label: "Only for y", showIf: { questionKey: "a", op: "is", value: "y" } } },
+    ];
+    const html = renderToStaticMarkup(createElement(QuestionList, { questions, answers: { a: "x" } }));
+    expect(html).toContain("Pick");
+    expect(html).not.toContain("Page two");
+    expect(html).not.toContain("Read this");
+    expect(html).not.toContain("Only for y");
+  });
+});
+
 describe("AnswerDisplay non-file types are unaffected by presigned mode", () => {
   it("renders github_url as a link in both modes", () => {
     const q: Question = { key: "gh", type: "github_url", required: false, data: { label: "GH" } };

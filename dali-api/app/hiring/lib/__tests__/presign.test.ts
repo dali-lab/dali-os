@@ -91,4 +91,27 @@ describe("presignAnswers", () => {
     expect(input.resume).toBe("applications/resume/abc-Resume.pdf");
     expect(result.resume).toBe("https://s3.example.com/signed-url");
   });
+
+  it("presigns each file of a multi-file answer and returns the URLs as a JSON array", async () => {
+    mockGetDownloadUrl.mockImplementation(async (key: string) => `https://s3.example.com/signed/${key}`);
+    const result = await presignAnswers([fileQ], {
+      resume: JSON.stringify(["applications/a/one.pdf", "applications/a/two.pdf"]),
+    });
+    expect(mockGetDownloadUrl).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(result.resume)).toEqual([
+      "https://s3.example.com/signed/applications/a/one.pdf",
+      "https://s3.example.com/signed/applications/a/two.pdf",
+    ]);
+  });
+
+  it("keeps only the file whose presign failed as a raw key in a multi-file answer", async () => {
+    mockGetDownloadUrl.mockImplementation(async (key: string) => {
+      if (key.endsWith("two.pdf")) throw new Error("S3 down");
+      return `https://s3.example.com/signed/${key}`;
+    });
+    const result = await presignAnswers([fileQ], {
+      resume: JSON.stringify(["applications/a/one.pdf", "applications/a/two.pdf"]),
+    });
+    expect(JSON.parse(result.resume)).toEqual(["https://s3.example.com/signed/applications/a/one.pdf", "applications/a/two.pdf"]);
+  });
 });

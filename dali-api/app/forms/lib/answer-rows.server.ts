@@ -1,5 +1,5 @@
 import type { Question } from "~/types";
-import { fileAnswerName, isLayoutOnly, parseFileAnswer } from "~/forms/lib/form-answers";
+import { answerText, fileAnswerName, isLayoutOnly, parseFileAnswer } from "~/forms/lib/form-answers";
 import { visibleQuestions } from "~/forms/lib/form-logic";
 import { resolveReferenceLabelsById, resolveReferenceOptions } from "./reference-sources";
 
@@ -93,9 +93,7 @@ export function formatAnswerValue(
   if (q.type === "reference" && typeof raw === "string") {
     return refLabels?.get(raw) ?? raw;
   }
-  if (Array.isArray(raw)) return raw.map(String).join(", ");
-  if (typeof raw === "object") return JSON.stringify(raw);
-  return String(raw);
+  return answerText(raw);
 }
 
 function answerRows(

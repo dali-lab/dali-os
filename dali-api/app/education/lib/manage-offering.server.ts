@@ -21,6 +21,8 @@ import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
 import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
 import { prisma } from "~/lib/db.server";
+import type { Question } from "~/types";
+import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { listOfferingEmsBookings } from "~/education/lib/ems-booking.server";
@@ -150,6 +152,18 @@ export async function loadManageOffering(request: Request, offeringId: string) {
 
   const attendanceMatrix = await getAttendanceMatrix(offeringId);
 
+  const applicationsWithRows = await Promise.all(
+    applications.map(async (a) => ({
+      ...a,
+      answerRows: a.formSubmission
+        ? await formAnswerRows(
+            (a.formSubmission.formVersion.questions as unknown as Question[]) ?? [],
+            (a.formSubmission.answers as Record<string, unknown>) ?? {},
+          )
+        : [],
+    })),
+  );
+
   // Instructors split by membership: members flow through the checkbox picker
   // (set-instructors), external Dartmouth instructors through the invite
   // controls below it. Both lists are Core-only (who owns the section).
@@ -242,7 +256,7 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     exitFeedback,
     feedbackSessionId: rosterSessionId,
     offering,
-    applications: applications.map((a) => ({
+    applications: applicationsWithRows.map((a) => ({
       ...a,
       note: notes.get(a.id)
         ? {
