@@ -89,6 +89,40 @@ describe("PanelFrame sizing", () => {
     });
     expect(window.localStorage.getItem("dali:side-panel:share")).toBe("0.46");
   });
+
+  it("writes the width once per frame while dragging and keeps the page attribute steady", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1000 });
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => frames.push(cb));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    mount();
+    const root = document.documentElement;
+    const setProperty = vi.spyOn(root.style, "setProperty");
+    const attrChanges: string[] = [];
+    const observer = new MutationObserver((records) => records.forEach((r) => attrChanges.push(r.attributeName ?? "")));
+    observer.observe(root, { attributes: true, attributeFilter: ["data-side-panel-open"] });
+    const handle = container.querySelector<HTMLElement>("[role='separator']")!;
+    handle.setPointerCapture = vi.fn();
+    act(() => {
+      handle.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, clientX: 600 }));
+      for (let x = 599; x >= 500; x--) handle.dispatchEvent(new MouseEvent("pointermove", { bubbles: true, clientX: x }));
+    });
+    expect(frames).toHaveLength(1);
+    expect(setProperty).not.toHaveBeenCalled();
+    act(() => frames[0](0));
+    expect(setProperty).toHaveBeenCalledTimes(1);
+    expect(root.style.getPropertyValue("--side-panel-w")).toBe("460px");
+    act(() => {
+      handle.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+    });
+    expect(root.style.getPropertyValue("--side-panel-w")).toBe("460px");
+    expect(window.localStorage.getItem("dali:side-panel:share")).toBe("0.46");
+    observer.takeRecords().forEach((r) => attrChanges.push(r.attributeName ?? ""));
+    observer.disconnect();
+    expect(attrChanges).toHaveLength(0);
+    setProperty.mockRestore();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("PanelFrame header", () => {
