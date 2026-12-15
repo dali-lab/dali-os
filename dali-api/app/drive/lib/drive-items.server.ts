@@ -348,8 +348,9 @@ async function movePageItem({
   if (!canDest) {
     return fail(403, "You can't move documents into that destination");
   }
-  if (!isForm && limitedScopeId(sourceChain) !== limitedScopeId(parentChain)) {
-    if (!caps!.share) return fail(403, "You can't move this document");
+  if (limitedScopeId(sourceChain) !== limitedScopeId(parentChain)) {
+    const canShare = caps ? caps.share : (await pageCapabilities(userId, page, request, { withShare: true })).share;
+    if (!canShare) return fail(403, isForm ? "You can't move this form" : "You can't move this document");
     if (sameWorkspace && !body.folderId && !(await canEditDrive(userId, dest, request))) {
       return fail(403, "You can't move documents into that destination");
     }
@@ -891,7 +892,9 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     const caps = isForm ? null : await pageCapabilities(userId, page, request, { includeArchived: true, withShare: true });
     const allowed = caps ? caps.edit : await canManageForm(userId, item.id, request);
     if (!allowed) return fail(403, "You can't restore this document");
-    if (caps) canLeaveLimit = async () => caps.share;
+    canLeaveLimit = caps
+      ? async () => caps.share
+      : async () => (await pageCapabilities(userId, page, request, { includeArchived: true, withShare: true })).share;
     drive = driveOf(page);
     folderId = page.parentPageId;
     archivedAt = page.archivedAt;

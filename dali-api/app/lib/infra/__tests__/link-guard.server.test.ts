@@ -68,6 +68,25 @@ describe("assertInfraLinkable", () => {
     expect(prismaMock.project.findFirst).not.toHaveBeenCalled();
   });
 
+  it("asks Neon only about ids not already linked, but still refuses a linked id that is now protected", async () => {
+    process.env.DATABASE_URL = "postgresql://u:p@ep-own-db-1.us-east-2.aws.neon.tech/dali";
+    neonMock.listEndpoints.mockRejectedValue(new Error("neon 404"));
+    await expect(
+      assertInfraLinkable("p1", { neonProjectIds: ["np-old"] }, { linkedNeonIds: ["np-old"] }),
+    ).resolves.toBeUndefined();
+    expect(neonMock.listEndpoints).not.toHaveBeenCalled();
+
+    await expect(
+      assertInfraLinkable("p1", { neonProjectIds: ["np-old", "np-new"] }, { linkedNeonIds: ["np-old"] }),
+    ).rejects.toThrow("neon 404");
+    expect(neonMock.listEndpoints).toHaveBeenCalledWith("np-new");
+
+    process.env.INFRA_PROTECTED_NEON_PROJECTS = "np-old";
+    await expect(
+      assertInfraLinkable("p1", { neonProjectIds: ["np-old"] }, { linkedNeonIds: ["np-old"] }),
+    ).rejects.toBeInstanceOf(ProtectedResourceError);
+  });
+
   it("does not describe an unrelated failure as a refusal", () => {
     expect(infraLinkRefusal(new Error("boom"))).toBeNull();
   });

@@ -8,8 +8,8 @@ import { AuthShellV2 } from "~/components/auth/v2";
 export const meta: Route.MetaFunction = () => [{ title: "DALI OS · Log out" }];
 
 export async function loader({ request }: Route.LoaderArgs) {
-  // Shipped mobile builds log out with a bearer GET. A web page cannot attach that header, so only this GET acts.
-  if (parseBearerHeader(request) && !request.headers.get("Cookie")) return signOut(request);
+  // Shipped mobile builds log out with a bearer GET. A cross-site page cannot attach that header, so only this GET acts.
+  if (parseBearerHeader(request)) return signOut(request);
   return null;
 }
 

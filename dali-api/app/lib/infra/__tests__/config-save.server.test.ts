@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { prismaMock, audit, refresh, createGroup } = vi.hoisted(() => ({
-  prismaMock: { project: { update: vi.fn(), findFirst: vi.fn() } },
+const { prismaMock, audit, refresh, createGroup, neonMock } = vi.hoisted(() => ({
+  prismaMock: { project: { update: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn() } },
+  neonMock: { neonConfigured: vi.fn(() => true), listEndpoints: vi.fn() },
   audit: vi.fn(),
   refresh: vi.fn(),
   createGroup: vi.fn(),
 }));
 vi.mock("../vault-sync.server", () => ({ createProjectVaultGroup: createGroup }));
 vi.mock("~/lib/db.server", () => ({ prisma: prismaMock }));
+vi.mock("../neon.server", async (orig) => ({ ...(await orig<typeof import("../neon.server")>()), ...neonMock }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: audit }));
 vi.mock("~/jobs/infra-snapshot.server", () => ({ refreshProjectInfra: refresh }));
 vi.mock("../crypto.server", () => ({ encryptSecret: (s: string) => `enc:${s}`, decryptSecret: vi.fn() }));
@@ -27,6 +29,7 @@ beforeEach(() => {
   prismaMock.project.findFirst.mockReset();
   delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
   delete process.env.INFRA_PROTECTED_FLY_APPS;
+  delete process.env.DATABASE_URL;
 });
 
 describe("saveInfraConfig link checks", () => {
@@ -55,6 +58,26 @@ describe("saveInfraConfig link checks", () => {
       where: { id: { not: "p1" }, OR: [{ neonProjectIds: { hasSome: ["np-a"] } }] },
       select: { name: true, neonProjectIds: true, flyAppNames: true },
     });
+    expect(prismaMock.project.update).not.toHaveBeenCalled();
+  });
+
+  it("saves a change elsewhere when a Neon project already linked can no longer be reached", async () => {
+    process.env.DATABASE_URL = "postgresql://u:p@ep-own-db-1.us-east-2.aws.neon.tech/dali";
+    prismaMock.project.findUnique.mockResolvedValue({ neonProjectIds: ["np-gone"] });
+    neonMock.listEndpoints.mockRejectedValue(new Error("neon 404"));
+    const out = await save([["neonOrgId", "org-1"], ["neonProjectIds", "np-gone"], ["flyOrgSlug", "dali-os"], ["flyAppNames", "web"]]);
+    expect(out).toEqual({ ok: true });
+    expect(neonMock.listEndpoints).not.toHaveBeenCalled();
+    expect(prismaMock.project.update).toHaveBeenCalled();
+  });
+
+  it("refuses a newly added Neon project that Neon can't confirm, saving nothing", async () => {
+    process.env.DATABASE_URL = "postgresql://u:p@ep-own-db-1.us-east-2.aws.neon.tech/dali";
+    prismaMock.project.findUnique.mockResolvedValue({ neonProjectIds: ["np-gone"] });
+    neonMock.listEndpoints.mockRejectedValue(new Error("neon 404"));
+    const out = await save([["neonOrgId", "org-1"], ["neonProjectIds", "np-gone"], ["neonProjectIds", "np-typo"]]);
+    expect(out).toEqual({ ok: false, error: expect.stringContaining("the database you added") });
+    expect(neonMock.listEndpoints).toHaveBeenCalledWith("np-typo");
     expect(prismaMock.project.update).not.toHaveBeenCalled();
   });
 

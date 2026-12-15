@@ -261,15 +261,36 @@ describe("POST /api/upload/presign response shape", () => {
     );
   });
 
-  it.each(["project-files/proj1/uuid-deck.pdf", "drive-files/uuid-deck.pdf", "lab-files/uuid-deck.pdf"])(
-    "refuses a non-member (partner, applicant) under %s",
+  it("refuses a non-member (partner, applicant) under a project's files", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ key: "project-files/proj1/uuid-deck.pdf", contentType: "application/pdf" }),
+    } as any);
+    expect(res.status).toBe(403);
+    expect(getUploadPost).not.toHaveBeenCalled();
+  });
+
+  it.each(["drive-files/uuid-deck.pdf", "lab-files/uuid-deck.pdf"])(
+    "lets a Drive editor who isn't a lab member (an instructor) upload under %s with the 10 MB policy",
     async (key) => {
       vi.mocked(isLabMember).mockResolvedValue(false);
       const res = await action({ request: makeRequest({ key, contentType: "application/pdf" }) } as any);
-      expect(res.status).toBe(403);
-      expect(getUploadPost).not.toHaveBeenCalled();
+      expect(res.status).toBe(200);
+      const dir = key.slice(0, key.lastIndexOf("/"));
+      expect(getUploadPost).toHaveBeenCalledWith(minted(dir, `-${TAG}_uuid-deck.pdf`), "application/pdf", {
+        maxBytes: MAX_UPLOAD_BYTES,
+        expiresIn: 300,
+      });
     },
   );
+
+  it("returns 413 for a non-member's Drive upload past 10 MB", async () => {
+    vi.mocked(isLabMember).mockResolvedValue(false);
+    const res = await action({
+      request: makeRequest({ key: "drive-files/uuid-deck.pdf", contentType: "application/pdf", contentLength: MAX_UPLOAD_BYTES + 1 }),
+    } as any);
+    expect(res.status).toBe(413);
+  });
 
   it("gives an applicant (not a lab member) the 50 MB form-upload policy", async () => {
     vi.mocked(isLabMember).mockResolvedValue(false);

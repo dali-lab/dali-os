@@ -10,13 +10,7 @@ export const WHITEBOARD_RASTER_TYPES = `${RASTER_IMAGES},image/avif,image/bmp,im
 
 export type UploadAudience = "signedIn" | "labMember";
 
-/**
- * How a minted key is tied to its uploader. "tag": the object name carries the
- * uploader's id. "dir": the directory does, and must be the caller's own.
- * "derived": the name is copied from a key already issued to the caller in
- * `baseDir` (a small copy stored next to the image). "none": the registrar
- * expects a fixed name shape, so the key carries only the server's uuid.
- */
+/** "none": the registrar expects a fixed name shape, so the key carries only the server's uuid. */
 export type UploadPurpose = {
   audience: UploadAudience;
   owner: "tag" | "dir" | "derived" | "none";
@@ -34,7 +28,7 @@ type Rule = {
 };
 
 const RULES: Rule[] = [
-  { pattern: /^(drive-files|lab-files)$/, audience: "labMember", owner: "tag" },
+  { pattern: /^(drive-files|lab-files)$/, audience: "signedIn", owner: "tag" },
   { pattern: new RegExp(`^project-files/${ID}$`), audience: "labMember", owner: "tag" },
   { pattern: /^doc-images$/, audience: "signedIn", owner: "tag" },
   {
@@ -175,11 +169,7 @@ export function isUploadKeyIssuedToSomeoneElse(key: string, userId: string | nul
 const FILE_STORE_ROOTS = new Set(["drive-files", "lab-files", "project-files", "offering", "certificate-templates"]);
 const COPY_ROOT = new RegExp(`^${UUID}$`, "i");
 
-/**
- * True for keys the file store writes itself: Drive and project uploads, course
- * materials, certificate backgrounds and copies. A file row that points anywhere
- * else is pointing at another feature's object, which a purge must leave alone.
- */
+/** A file row pointing outside these roots points at another feature's object, which a purge must leave alone. */
 export function isFileStoreKey(key: string): boolean {
   const parts = splitStoredKey(key);
   if (!parts) return false;

@@ -169,8 +169,9 @@ describe("uploadPurposeFor", () => {
     expect(uploadPurposeFor(dir)).toBeNull();
   });
 
-  it("limits the file store to lab members and ties user folders to their owner", () => {
-    expect(uploadPurposeFor("drive-files")).toMatchObject({ audience: "labMember", owner: "tag" });
+  it("limits project files to lab members, leaves Drive to its folder's edit check, and ties user folders to their owner", () => {
+    expect(uploadPurposeFor("drive-files")).toMatchObject({ audience: "signedIn", owner: "tag" });
+    expect(uploadPurposeFor("lab-files")).toMatchObject({ audience: "signedIn", owner: "tag" });
     expect(uploadPurposeFor("project-files/p1")).toMatchObject({ audience: "labMember", owner: "tag" });
     expect(uploadPurposeFor("avatars/user1")).toMatchObject({ owner: "dir", ownerId: "user1" });
     expect(uploadPurposeFor("gallery-originals/user1")).toMatchObject({ owner: "dir", ownerId: "user1" });

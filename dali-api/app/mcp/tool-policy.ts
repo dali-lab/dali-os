@@ -107,6 +107,7 @@ export const ADDITIVE_TOOLS = new Set<string>([
   "book_room",
   "check_in",
   "create_card_statement_upload",
+  "create_drive_file_upload",
   "create_expense_receipt_upload",
   "create_gallery_upload",
   "create_member",

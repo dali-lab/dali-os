@@ -497,10 +497,21 @@ describe("moveItem: crossing a limited folder", () => {
     });
   });
 
-  it("leaves a form to the form's own manage check", async () => {
+  it("needs share to move a form out of a limited folder, as for a page", async () => {
     chains({ home: limitedHome });
     m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "home", kind: "Form" }));
+    vi.mocked(pageCapabilities).mockResolvedValue(NO_SHARE);
+    expect(await move({ parentPageId: null })).toEqual({ ok: false, status: 403, error: "You can't move this form" });
+    expect(m.$transaction).not.toHaveBeenCalled();
+
+    vi.mocked(pageCapabilities).mockResolvedValue(ALL_CAPABILITIES);
     expect(await move({ parentPageId: null })).toMatchObject({ ok: true });
+  });
+
+  it("moves a form within the same limited folder on the form's own manage check", async () => {
+    chains({ home: [ancestor("home", "dest"), ...destChain({ scopeKind: "Private" })], dest: destChain({ scopeKind: "Private" }) });
+    m.page.findUnique.mockResolvedValue(sourcePage({ parentPageId: "home", kind: "Form" }));
+    expect(await move({ parentPageId: "dest" })).toMatchObject({ ok: true });
     expect(pageCapabilities).not.toHaveBeenCalled();
   });
 });
