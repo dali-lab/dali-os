@@ -138,8 +138,8 @@ export function otpEmail(args: { otp: string; purpose: OtpPurpose }): AuthEmailP
   const copy = OTP_COPY[args.purpose] ?? OTP_COPY["sign-in"];
   const expires = `It expires in ${humanDuration(EMAIL_OTP_TTL_SECONDS)}.`;
   return {
-    subject: `${copy.subject}: ${args.otp}`,
-    preheader: `${copy.lead} ${args.otp}`,
+    subject: copy.subject,
+    preheader: `Open this email for your code. ${expires}`,
     bodyHtml: [codeLead(copy.lead), codeBlock(args.otp), codeFootnote(expires, IGNORE)].join("\n"),
     text: [copy.lead, args.otp, `${expires} ${IGNORE}`].join("\n\n"),
   };
@@ -170,8 +170,8 @@ export function bookingCodeEmail(args: { code: string; hostName: string; holdSec
   const lead = `The verification code to confirm your time with ${args.hostName} is:`;
   const ignore = "If you didn't ask to book a time, you can ignore this email.";
   return {
-    subject: `Your DALI booking code: ${args.code}`,
-    preheader: `${lead} ${args.code}`,
+    subject: "Your DALI booking code",
+    preheader: `Open this email for your code. ${held}`,
     bodyHtml: [codeLead(lead), codeBlock(args.code), codeFootnote(held, ignore)].join("\n"),
     text: [lead, args.code, `${held} ${ignore}`].join("\n\n"),
   };

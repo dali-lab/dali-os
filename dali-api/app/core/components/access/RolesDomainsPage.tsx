@@ -420,25 +420,32 @@ function MemberAccessDrawer({
             {term && <span className="text-xs text-os-muted">{term}</span>}
           </div>
           {m.coreTitles.length === 0 ? (
-            <p className="text-sm text-os-grey">Not on Core this term. Add a title to make them Core.</p>
+            <p className="text-sm text-os-grey">
+              {viewerIsAdmin ? "Not on Core this term. Add a title to make them Core." : "Not on Core this term."}
+            </p>
           ) : (
             <ul className="flex flex-wrap gap-2">
               {m.coreTitles.map((t) => (
                 <li key={t.id} className="flex items-center gap-1 rounded-full bg-os-accent/15 py-1 pl-3 pr-1 text-sm text-os-accent">
                   {t.title ?? "Core"}
-                  <button
-                    type="button"
-                    disabled={act.busy}
-                    onClick={() => act.run({ intent: "remove-core-title", assignmentId: t.id }, `Removed ${t.title ?? "Core"} from ${m.name}`)}
-                    aria-label={`Remove ${t.title ?? "Core"}`}
-                    className="rounded-full p-1 transition-colors hover:bg-os-accent/20"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
+                  {viewerIsAdmin ? (
+                    <button
+                      type="button"
+                      disabled={act.busy}
+                      onClick={() => act.run({ intent: "remove-core-title", assignmentId: t.id }, `Removed ${t.title ?? "Core"} from ${m.name}`)}
+                      aria-label={`Remove ${t.title ?? "Core"}`}
+                      className="rounded-full p-1 transition-colors hover:bg-os-accent/20"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  ) : (
+                    <span className="w-2" />
+                  )}
                 </li>
               ))}
             </ul>
           )}
+          {viewerIsAdmin && (
           <div className="flex gap-2">
             <div className="min-w-0 flex-1">
               <Combobox
@@ -457,7 +464,12 @@ function MemberAccessDrawer({
               <Plus className={os.actionIcon} /> Add
             </button>
           </div>
-          <p className="text-xs text-os-muted">Core lasts the whole Core cycle. Adding a title tells admins, since it affects pay.</p>
+          )}
+          <p className="text-xs text-os-muted">
+            {viewerIsAdmin
+              ? "Core lasts the whole Core cycle. Adding a title tells admins, since it affects pay."
+              : "Core lasts the whole Core cycle. Only admins can change Core titles and lead roles."}
+          </p>
         </section>
 
         <section className="flex flex-col gap-3" aria-labelledby="domains-title">
@@ -491,7 +503,7 @@ function MemberAccessDrawer({
                   <Checkbox
                     tone="os"
                     checked={Boolean(membership?.leadAssignmentId)}
-                    disabled={act.busy || !term}
+                    disabled={act.busy || !term || !viewerIsAdmin}
                     onChange={(e) => setLead(d.id, e.target.checked)}
                     label={<span className="text-sm text-foreground">Lead</span>}
                     aria-label={`Leads ${d.name}`}
@@ -507,6 +519,7 @@ function MemberAccessDrawer({
                 {m.otherLeads.map((l) => (
                   <li key={l.id} className="flex items-center gap-1 rounded-full bg-os-well py-1 pl-3 pr-1 text-sm text-os-grey">
                     {domainName(l.domainId)} · {l.term}
+                    {viewerIsAdmin ? (
                     <button
                       type="button"
                       disabled={act.busy}
@@ -516,6 +529,9 @@ function MemberAccessDrawer({
                     >
                       <X className="h-3 w-3" />
                     </button>
+                    ) : (
+                      <span className="w-2" />
+                    )}
                   </li>
                 ))}
               </ul>

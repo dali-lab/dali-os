@@ -2,7 +2,8 @@ import type { Route } from "./+types/api.members.$memberId.roles";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
-import { isAdmin, currentTerm } from "~/lib/roles";
+import { currentTerm } from "~/lib/roles";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
 import { setLegacyRoles } from "~/admin/lib/member-roles.server";
@@ -26,7 +27,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   const auth = await requireAuth(request);
   if (!auth.ok) return withCors(request, auth.response);
-  if (!(await isAdmin(auth.user.sub))) return forbidden(request);
+  if (!(await canGrantRoles(auth.user.sub))) return forbidden(request);
 
   if (request.method !== "PATCH") {
     return withCors(request, Response.json({ error: "Method not allowed" }, { status: 405 }));
@@ -36,6 +37,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (body instanceof Response) return withCors(request, body);
   const { roles } = body;
   const userId = params.memberId!;
+  if (roles.includes("HiringLead") && !(await isRoleGrantTarget(userId))) {
+    return withCors(request, Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 }));
+  }
 
   const term = await currentTerm();
   if (!term) {

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   isAdmin: vi.fn(),
+  isLabMember: vi.fn(),
   currentTerm: vi.fn(),
   addDomainLead: vi.fn(),
   removeDomainLead: vi.fn(),
@@ -13,7 +14,7 @@ vi.mock("~/lib/auth", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/auth")>()),
   requireAuth: h.requireAuth,
 }));
-vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, currentTerm: h.currentTerm }));
+vi.mock("~/lib/roles", () => ({ isAdmin: h.isAdmin, isLabMember: h.isLabMember, currentTerm: h.currentTerm }));
 vi.mock("~/lib/cors", () => ({ withCors: (_r: Request, res: Response) => res, handlePreflight: () => null }));
 vi.mock("~/admin/lib/domain-leads.server", () => ({
   addDomainLead: h.addDomainLead,
@@ -40,6 +41,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "admin-1" } });
   h.isAdmin.mockResolvedValue(true);
+  h.isLabMember.mockResolvedValue(true);
   h.currentTerm.mockResolvedValue({ id: "t1" });
 });
 
@@ -86,6 +88,14 @@ describe("POST (add a lead)", () => {
       request: expect.any(Request),
     });
     expect(await res.json()).toEqual({ id: "a1" });
+  });
+
+  it("400s a userId that is not a lab member and creates nothing", async () => {
+    h.isLabMember.mockResolvedValue(false);
+    const res = await call(action, req("POST", { userId: "outsider" }));
+    expect(res.status).toBe(400);
+    expect(h.isLabMember).toHaveBeenCalledWith("outsider");
+    expect(h.addDomainLead).not.toHaveBeenCalled();
   });
 
   it("400s a body without a userId and creates nothing", async () => {

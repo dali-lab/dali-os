@@ -5,6 +5,7 @@ import { requireAuth, forbidden } from "~/lib/auth";
 import { isAdmin, isCore, currentTerm } from "~/lib/roles";
 import { createDomain, deleteDomain } from "~/admin/lib/domains.server";
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { parseLevel } from "~/admin/lib/eligibility";
 import {
   applyEligibilityWithNotify,
@@ -30,10 +31,11 @@ export async function action({ request }: Route.ActionArgs) {
   const formData = await request.formData();
   const intent = formData.get("intent") as string;
 
-  // Domain lifecycle (create/delete) is Admin-only — these mutations touch
-  // hiring-cycle state. Lead/eligibility assignments are open to Core.
   const adminOnly = intent === "create-domain" || intent === "delete-domain";
   if (adminOnly && !(await isAdmin(auth.user.sub)))
+    return forbidden(request);
+  const leadChange = intent === "add-domain-lead" || intent === "remove-domain-lead";
+  if (leadChange && !(await canGrantRoles(auth.user.sub)))
     return forbidden(request);
 
   if (intent === "create-domain") {
@@ -64,6 +66,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "add-domain-lead") {
     const userId = formData.get("userId") as string;
     const domainId = formData.get("domainId") as string;
+    if (!(await isRoleGrantTarget(userId))) {
+      return Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 });
+    }
     const term = await currentTerm();
     if (!term) {
       return Response.json(

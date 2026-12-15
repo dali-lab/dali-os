@@ -3,7 +3,8 @@ import type { Route } from "./+types/admin.members";
 import { adminHandle } from "~/admin/adminNav";
 import { prisma } from "~/lib/db.server";
 import { requireAuth, forbidden } from "~/lib/auth";
-import { isAdmin, isCore, currentTerm } from "~/lib/roles";
+import { currentTerm } from "~/lib/roles";
+import { canGrantRoles, isRoleGrantTarget, ROLE_GRANT_TARGET_ERROR } from "~/admin/lib/role-grants.server";
 import { coreCycleTermIds } from "~/lib/core-cycle.server";
 import {
   grantCoreTitle,
@@ -18,10 +19,6 @@ export const meta: Route.MetaFunction = () => [{ title: "Roles & Permissions · 
 
 export const handle = adminHandle("members");
 
-// Role state lives in AdminMembership / CoreAssignment / DomainLeadAssignment.
-// Any Core member or Admin may assign Core titles and domain leads; granting
-// Admin or Staff is admin-only (enforced inside the action).
-
 // The page itself is Core › Roles & domains (/core/access). This route keeps
 // the role-change action that page forwards to.
 export function loader({ request }: Route.LoaderArgs) {
@@ -31,15 +28,13 @@ export function loader({ request }: Route.LoaderArgs) {
 export async function action({ request }: Route.ActionArgs) {
   const auth = await requireAuth(request);
   if (!auth.ok) return auth.response;
-  if (!(await isCore(auth.user.sub)))
+  if (!(await canGrantRoles(auth.user.sub)))
     return forbidden(request);
 
   const formData = await request.formData();
   const intent = formData.get("intent") as string;
 
   if (intent === "set-admin") {
-    if (!(await isAdmin(auth.user.sub)))
-      return forbidden(request);
     const userId = formData.get("userId") as string;
     const value = formData.get("value") === "true";
     await setAdminAccess({ userId, value, actorId: auth.user.sub, request });
@@ -48,8 +43,6 @@ export async function action({ request }: Route.ActionArgs) {
 
   // Staff implies Admin: marking Staff also grants Admin; un-marking keeps Admin.
   if (intent === "set-staff") {
-    if (!(await isAdmin(auth.user.sub)))
-      return forbidden(request);
     const userId = formData.get("userId") as string;
     const value = formData.get("value") === "true";
     await setStaffAccess({ userId, value, actorId: auth.user.sub, request });
@@ -69,6 +62,9 @@ export async function action({ request }: Route.ActionArgs) {
     const userId = formData.get("userId") as string;
     const rawTitle = String(formData.get("leadTitle") ?? "").trim();
     const leadTitle = rawTitle === "" ? null : rawTitle.slice(0, 80);
+    if (!(await isRoleGrantTarget(userId))) {
+      return Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 });
+    }
     const term = await currentTerm();
     if (!term) {
       return Response.json(
@@ -121,6 +117,9 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "add-domain-lead") {
     const userId = formData.get("userId") as string;
     const domainId = formData.get("domainId") as string;
+    if (!(await isRoleGrantTarget(userId))) {
+      return Response.json({ error: ROLE_GRANT_TARGET_ERROR }, { status: 400 });
+    }
     const term = await currentTerm();
     if (!term) {
       return Response.json(

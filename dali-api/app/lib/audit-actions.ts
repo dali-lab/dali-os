@@ -208,6 +208,7 @@ export const AUDIT_ACTIONS = [
   "email.sender.disable",
   "email.sender.cap",
   "email.sender.connect",
+  "email.sender.connect_refused",
   "email.attachment.download",
   "announcement.send",
   "announcement.schedule",

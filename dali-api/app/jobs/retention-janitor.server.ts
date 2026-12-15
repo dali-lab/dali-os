@@ -1,5 +1,6 @@
 import { prisma, Prisma } from "~/lib/db.server";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { CREDENTIAL_EVENT_TYPES } from "~/lib/outbound-keys.server";
 import { purgeExpiredRecordings } from "~/calendar/lib/meeting-recording.server";
 
 const OUTBOUND_PAYLOAD_STRIP_HOURS = 24;
@@ -47,6 +48,15 @@ export async function runRetentionJanitor({
       attachments: Prisma.DbNull,
     },
   });
+  const subjectsStripped = await prisma.outboundMessage.updateMany({
+    where: {
+      status: "Sent",
+      sentAt: { lt: payloadCutoff },
+      eventType: { in: CREDENTIAL_EVENT_TYPES },
+      subject: { not: null },
+    },
+    data: { subject: null },
+  });
   const outboundDeleted = await prisma.outboundMessage.deleteMany({
     where: { status: { in: ["Sent", "Canceled"] }, createdAt: { lt: cutoff } },
   });
@@ -66,7 +76,7 @@ export async function runRetentionJanitor({
     note:
       `notifications=${notifications.count} taskReminders=${taskReminders.count} ` +
       `meetingLogs=${meetingLogs.count} meetingRecordings=${meetingRecordings.count} ` +
-      `outboundStripped=${outboundStripped.count} outboundDeleted=${outboundDeleted.count} ` +
+      `outboundStripped=${outboundStripped.count} subjectsStripped=${subjectsStripped.count} outboundDeleted=${outboundDeleted.count} ` +
       `jobRuns=${jobRuns.count}` +
       (recordingsCapped ? "; recording purge hit its per-run limit, the rest goes next run" : ""),
   };

@@ -28,7 +28,7 @@ Tick the box at the start of a row to select someone. Hold Shift and tick anothe
 - **Email**: send the same email to each person. Everyone gets their own copy and replies come to you. You can email up to 100 people at a time and 200 a day.
 - **Schedule**: open the calendar with a new meeting that already has them invited.
 - **Copy emails** and **Export CSV**: copy the addresses, or download name, email, class year, roles and domains.
-- **Roles** (Core only): add a Core title, make people a domain lead, or change their status to Alumni or Active.
+- **Roles** (Core only): change their status to Alumni or Active. Admins can also add a Core title or make people a domain lead.
 
 ## Open a profile
 

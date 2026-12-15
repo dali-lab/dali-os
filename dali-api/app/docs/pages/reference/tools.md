@@ -2228,7 +2228,7 @@ This tool takes no input.
 
 ### `list_outbound_messages`
 
-List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Core leads only.
+List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Subjects of sign-in and code emails are null unless you are an Admin. Core leads only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Core members
@@ -2707,7 +2707,7 @@ Manage lab doc tags (Core only). Actions: create (add a new tag, or revive an ar
 
 ### `manage_domain_lead`
 
-Add or remove a domain lead assignment. Add always targets the current active term. Only admins may call this tool.
+Add or remove a domain lead assignment. Add always targets the current active term and only takes a lab member. Only admins may call this tool.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Admins

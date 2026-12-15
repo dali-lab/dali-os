@@ -5,10 +5,10 @@ vi.mock("~/lib/db.server", () => ({
     outboundMessage: { findMany: vi.fn() },
   },
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isCore } from "~/lib/roles";
+import { isAdmin, isCore } from "~/lib/roles";
 import {
   runListOutboundMessages,
   LIST_OUTBOUND_MESSAGES_TOOL,
@@ -47,6 +47,7 @@ const MSG_ROW = {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
+  vi.mocked(isAdmin).mockResolvedValue(false);
   (prisma.outboundMessage.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([MSG_ROW]);
 });
 
@@ -150,5 +151,26 @@ describe("list_outbound_messages", () => {
     const out = await runListOutboundMessages(makeCtx(), {});
     expect(out).not.toHaveProperty("total");
     expect(out.page).not.toHaveProperty("total");
+  });
+
+  it("returns a null subject for sign-in mail unless the caller is an Admin", async () => {
+    const codeRow = { ...MSG_ROW, subject: "Your DALI OS verification code: 123456", eventType: "auth.email_otp" };
+    (prisma.outboundMessage.findMany as ReturnType<typeof vi.fn>).mockResolvedValue([codeRow, MSG_ROW]);
+    const asCore = await runListOutboundMessages(makeCtx(), {});
+    expect(asCore.messages.map((m) => m.subject)).toEqual([null, "Welcome to DALI"]);
+
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    const asAdmin = await runListOutboundMessages(makeCtx(), {});
+    expect(asAdmin.messages[0].subject).toBe(codeRow.subject);
+  });
+
+  it("leaves sign-in mail out of a non-Admin subject search", async () => {
+    await runListOutboundMessages(makeCtx(), { q: "123456" });
+    const where = (prisma.outboundMessage.findMany as ReturnType<typeof vi.fn>).mock.calls[0][0].where.AND[0];
+    const subjectClause = where.OR.find((c: Record<string, unknown>) => "subject" in c);
+    expect(subjectClause.OR).toEqual([
+      { eventType: null },
+      { eventType: { notIn: expect.arrayContaining(["auth.email_otp"]) } },
+    ]);
   });
 });

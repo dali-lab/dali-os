@@ -13,6 +13,7 @@ import type { Route } from "./+types/members";
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
+import { canGrantRoles as viewerCanGrantRoles } from "~/admin/lib/role-grants.server";
 import { graduateProgramLabel } from "~/lib/dartmouth-people";
 import { prisma } from "~/lib/db.server";
 import {
@@ -100,7 +101,7 @@ export async function loader({ request }: Route.LoaderArgs) {
   // domain/project lookups only need the parsed url params and canEdit only
   // needs the viewer id — so they run as one wave instead of a chain of
   // sequential round-trips.
-  const [linkedDomain, linkedProject, canEdit, groupRows] = await Promise.all([
+  const [linkedDomain, linkedProject, canEdit, canGrantRoles, groupRows] = await Promise.all([
     domainParam
       ? prisma.domain.findUnique({ where: { id: domainParam }, select: { displayName: true } })
       : null,
@@ -108,6 +109,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       ? prisma.project.findUnique({ where: { id: projectParam }, select: { name: true } })
       : null,
     isCore(auth.user.sub, request),
+    viewerCanGrantRoles(auth.user.sub),
     prisma.groupDefinition.findMany({
       where: { type: "Static", systemKey: null, archivedAt: null },
       orderBy: { name: "asc" },
@@ -227,6 +229,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
     groups: canEdit
       ? groupRows.map((g) => ({ id: g.id, name: g.name, memberCount: g.staticMemberIds.length }))
@@ -271,6 +274,7 @@ export default function MembersList() {
     rows,
     initialFilters,
     canEdit,
+    canGrantRoles,
     status,
     groups,
     domains,
@@ -449,6 +453,7 @@ export default function MembersList() {
       <MembersBulkBar
         selected={selectedRows(rows, selectedIds)}
         canEdit={canEdit}
+        canGrantRoles={canGrantRoles}
         groups={groups}
         domains={domains}
         onClear={() => setSelectedIds(new Set())}

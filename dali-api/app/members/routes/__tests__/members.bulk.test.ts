@@ -5,7 +5,7 @@ vi.mock("~/lib/auth", () => ({
   isLabMemberSession: vi.fn(async () => true),
   forbidden: vi.fn(() => new Response("Forbidden", { status: 403 })),
 }));
-vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isAdmin: vi.fn(), isLabMember: vi.fn() }));
 vi.mock("~/members/lib/bulk-actions.server", async () => {
   class BulkActionError extends Error {
     constructor(m: string, readonly status = 400) {
@@ -24,7 +24,7 @@ vi.mock("~/members/lib/bulk-actions.server", async () => {
 });
 
 import { requireAuth, isLabMemberSession } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isAdmin, isCore } from "~/lib/roles";
 import * as bulk from "~/members/lib/bulk-actions.server";
 import { action } from "../members.bulk";
 
@@ -40,6 +40,7 @@ beforeEach(() => {
   (requireAuth as any).mockResolvedValue({ ok: true, user: { sub: "me" } });
   (isLabMemberSession as any).mockResolvedValue(true);
   (isCore as any).mockResolvedValue(false);
+  (isAdmin as any).mockResolvedValue(false);
 });
 
 describe("members bulk action", () => {
@@ -75,16 +76,29 @@ describe("members bulk action", () => {
     expect(bulk.addMembersToGroup).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["a"], groupId: "g" }));
   });
 
-  it.each(["core-title", "domain-lead", "set-status"])("keeps %s to Core", async (intent) => {
+  it.each(["core-title", "domain-lead", "set-status"])("keeps %s from members who are not Core", async (intent) => {
     expect((await post({ intent, memberIds: '["a"]', status: "Alumni" })).status).toBe(403);
     expect(bulk.grantCoreTitleToMembers).not.toHaveBeenCalled();
     expect(bulk.addDomainLeadToMembers).not.toHaveBeenCalled();
     expect(bulk.setMembersStatus).not.toHaveBeenCalled();
   });
 
-  it("lets Core change roles and status", async () => {
+  it.each(["core-title", "domain-lead"])("keeps %s from a Core member who is not an Admin", async (intent) => {
     (isCore as any).mockResolvedValue(true);
+    expect((await post({ intent, memberIds: '["a"]', leadTitle: "Chair", domainId: "d1" })).status).toBe(403);
+    expect(bulk.grantCoreTitleToMembers).not.toHaveBeenCalled();
+    expect(bulk.addDomainLeadToMembers).not.toHaveBeenCalled();
+  });
+
+  it("lets an Admin add Core titles and domain leads", async () => {
+    (isCore as any).mockResolvedValue(true);
+    (isAdmin as any).mockResolvedValue(true);
     expect((await asJson(await post({ intent: "core-title", memberIds: '["a"]', leadTitle: "Chair" }))).body.granted).toBe(1);
+    expect((await asJson(await post({ intent: "domain-lead", memberIds: '["a"]', domainId: "d1" }))).body.added).toBe(1);
+  });
+
+  it("lets Core change status", async () => {
+    (isCore as any).mockResolvedValue(true);
     expect((await asJson(await post({ intent: "set-status", memberIds: '["a"]', status: "Alumni" }))).body.changed).toBe(1);
     expect(bulk.setMembersStatus).toHaveBeenCalledWith(expect.objectContaining({ memberIds: ["a"], status: "Alumni" }));
   });

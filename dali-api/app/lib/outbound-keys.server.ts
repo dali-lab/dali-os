@@ -24,6 +24,36 @@ export function freshKey(prefix: string, scope: string): string {
   return `${prefix}:${scope}:${randomUUID()}`;
 }
 
+export const CREDENTIAL_EVENT_TYPES = [
+  "auth.email_otp",
+  "auth.magic_link",
+  "auth.verify_email",
+  "account.contact_email_code",
+  "booking.code",
+];
+
+export function isCredentialEvent(eventType: string | null): boolean {
+  return eventType !== null && CREDENTIAL_EVENT_TYPES.includes(eventType);
+}
+
+export function subjectForViewer(
+  row: { subject: string | null; eventType: string | null },
+  viewerIsAdmin: boolean,
+): string | null {
+  return !viewerIsAdmin && isCredentialEvent(row.eventType) ? null : row.subject;
+}
+
+export function outboxSearchWhere(q: string, viewerIsAdmin: boolean) {
+  if (!q) return {};
+  const contains = { contains: q, mode: "insensitive" as const };
+  const subject = viewerIsAdmin
+    ? { subject: contains }
+    : { subject: contains, OR: [{ eventType: null }, { eventType: { notIn: CREDENTIAL_EVENT_TYPES } }] };
+  return {
+    OR: [{ target: contains }, { recipientUserId: contains }, { eventType: contains }, subject],
+  };
+}
+
 // notify() appends the recipient id, so one key per event is one alert per person.
 export function communityEventNearbyKey(eventId: string): string {
   return `community.event_nearby:${eventId}`;

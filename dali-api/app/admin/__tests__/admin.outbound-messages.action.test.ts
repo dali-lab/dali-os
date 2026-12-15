@@ -8,7 +8,7 @@ vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isAdmin, isCore } from "~/lib/roles";
 import { logAuditEvent } from "~/lib/audit";
 import { action } from "~/admin/routes/admin.outbound-messages";
 
@@ -89,6 +89,7 @@ describe("admin.outbound-messages action", () => {
 
 describe("admin.outbound-messages retry-all", () => {
   it("re-queues every Dead row matching the search and logs one entry with the count", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
     vi.mocked(prisma.outboundMessage.updateMany).mockResolvedValue({ count: 3 } as never);
     const res = await submit({ intent: "retry-all", q: "  digest " });
     expect(await res.json()).toEqual({ ok: true, count: 3 });

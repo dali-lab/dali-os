@@ -7147,7 +7147,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_domain_lead",
-  "description": "Add or remove a domain lead assignment. Add always targets the current active term. Only admins may call this tool.",
+  "description": "Add or remove a domain lead assignment. Add always targets the current active term and only takes a lab member. Only admins may call this tool.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -7455,7 +7455,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "list_outbound_messages",
-  "description": "List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Core leads only.",
+  "description": "List outbound messages from the transactional outbox, newest first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false. Optionally filter by status or search recipient/subject/event. Subjects of sign-in and code emails are null unless you are an Admin. Core leads only.",
   "inputSchema": {
     "type": "object",
     "properties": {
