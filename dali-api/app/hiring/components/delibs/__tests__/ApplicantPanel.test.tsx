@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ReviewsSection, InterviewPrepNoteSection } from "../ApplicantContextModal";
+import { ReviewsSection, InterviewPrepNoteSection } from "../ApplicantPanel";
 
 function render(
   reviews: any[],
