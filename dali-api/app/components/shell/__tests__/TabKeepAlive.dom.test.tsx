@@ -16,6 +16,7 @@ type Mods = {
   progress: typeof import("~/components/NavigationProgress");
   flags: typeof import("~/components/FeatureFlags");
   toast: typeof import("~/components/ui/toast");
+  slot: typeof import("~/components/side-panel/slot");
 };
 
 let container: HTMLDivElement;
@@ -41,6 +42,7 @@ async function mount(opts: { enabled?: boolean } = {}) {
     progress: await import("~/components/NavigationProgress"),
     flags: await import("~/components/FeatureFlags"),
     toast: await import("~/components/ui/toast"),
+    slot: await import("~/components/side-panel/slot"),
   };
   (window as { __DALI_DESKTOP?: unknown }).__DALI_DESKTOP = { version: "1.0.0" };
 
@@ -48,6 +50,7 @@ async function mount(opts: { enabled?: boolean } = {}) {
     const [count, setCount] = useState(0);
     const loc = useLocation();
     const data = useLoaderData() as { path: string; n: number };
+    const panelSlot = m.slot.useSidePanelSlot();
     return createElement(
       "section",
       { "data-page": data.path },
@@ -55,6 +58,7 @@ async function mount(opts: { enabled?: boolean } = {}) {
       createElement("span", { "data-count": data.path }, String(count)),
       createElement("span", { "data-loc": data.path }, loc.pathname),
       createElement("span", { "data-load": data.path }, String(data.n)),
+      createElement("span", { "data-panel-slot": data.path }, panelSlot?.element ? "slot" : "none"),
       createElement(m.bar.PageBarPortal, {
         slot: "actions",
         children: createElement("i", { "data-bar": data.path }),
@@ -93,7 +97,11 @@ async function mount(opts: { enabled?: boolean } = {}) {
       createElement(
         m.keep.TabsShowingProvider,
         { value: show },
-        createElement(m.keep.TabKeepAlive, null, createElement(Outlet) as ReactNode),
+        createElement(
+          m.slot.SidePanelSlotProvider,
+          null,
+          createElement(m.keep.TabKeepAlive, null, createElement(Outlet) as ReactNode),
+        ),
       ),
     );
   }
@@ -254,6 +262,18 @@ describe("TabKeepAlive", () => {
     await act(async () => m.store.tabActions.activate(a.id));
     await flush();
     expect(bars()).toEqual(["/a"]);
+  });
+
+  it("gives the side panel slot only to the displayed page", async () => {
+    await mount();
+    await open("/b");
+    expect(text("panel-slot", "/b")).toBe("slot");
+    expect(text("panel-slot", "/a")).toBe("none");
+    const [a] = m.store.getTabsSnapshot().tabs;
+    await act(async () => m.store.tabActions.activate(a.id));
+    await flush();
+    expect(text("panel-slot", "/a")).toBe("slot");
+    expect(text("panel-slot", "/b")).toBe("none");
   });
 
   it("keeps nothing when tabs are off", async () => {

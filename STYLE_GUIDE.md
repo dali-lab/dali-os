@@ -494,13 +494,44 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
   `.os-section-header` divide a long dialog. The older `.os-modal-title` and
   `.os-modal-footer` classes have one or two users; don't add more.
 - A side sheet is `Drawer` (`ui/Drawer.tsx`, built on `Modal`): `title`,
-  `headerActions`, a pinned `footer`, `width` 360 or 480.
+  `headerActions`, a pinned `footer`, `width` 360 or 480, `side` right
+  (default) or left (mobile nav).
 - A card anchored beside a clicked rect (calendar composer, booking detail)
   is `AnchoredCard` (`ui/floating/AnchoredCard.tsx`), not a Modal.
 - Confirm, alert, prompt and pick-one (`dialog.choice({ title, options,
   selected })`) go through `useDialog()` / `useConfirmSubmit()`;
   feedback through `useToast()`. Never a hand-rolled `<Modal>` confirm, an
   inline "Delete → Confirm delete" button swap, or a two-click armed button.
+
+### 6.3.0 Which surface
+
+Ask: does the person need the page behind it while they use it?
+
+| Surface | Use for | Not for |
+| --- | --- | --- |
+| Side panel (`?side=`) | A record opened from a list or board that people read, edit and step through; documents, Help, Ask | Creating; confirms; small read-only cards |
+| `Modal` | Short focused work: a create form of a few fields, a picker, media, consent, a small read-only card. Up to `max-w-2xl` except media | Records worked down a list; long editors with their own list; a modal opened from a modal |
+| `useDialog` / `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field or a preview |
+| `Drawer` | Secondary work that needs height but not the page: compose, mobile nav, a rail that doesn't fit | Records |
+| `AnchoredCard` / `Popover` | Quick create or a peek at the click; editing one field | Multi-section content |
+| Page | Long-lived work with its own list or sections | Quick actions |
+
+Record panels: a page renders `SidePanelContent` (`components/side-panel/`)
+while `useRecordPanel(type)` names it in the url; the panel portals into the
+shell's frame. Every panel runs the full height of the main area and its
+header shares the page bar's row. The header carries crumbs, a position
+("3 of 24", "Not in this list"), previous and next (`j` / `k`), Copy link and
+the page's actions. Records open at 480px, documents at 45%, both resizable.
+One panel shows at a time. A list whose record wants most of the screen (an
+expense with its receipt) keeps its own layout rather than squeezing into the
+panel.
+
+Dismissing never throws away work. Content autosaves, or the surface passes
+`isDirty` and close, Esc, the scrim, previous and next, and navigating away
+ask "Discard changes?".
+
+Names: "panel" is the `?side=` panel, "drawer" is `Drawer`, "pane" or "rail"
+is a fixed column inside a page or editor.
 
 ### 6.3.1 Destructive actions
 

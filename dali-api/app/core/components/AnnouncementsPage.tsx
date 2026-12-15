@@ -245,7 +245,7 @@ function CancelScheduled({ id }: { id: string }) {
   );
 }
 
-function Composer({
+export function Composer({
   open,
   onClose,
   onDone,
@@ -303,6 +303,12 @@ function Composer({
     setSendAt("");
     setCcDartmouth(false);
     setTried(false);
+  };
+
+  const close = () => {
+    setBodyBlocks(null);
+    setEditorKey((k) => k + 1);
+    onClose();
   };
 
   async function send() {
@@ -365,11 +371,11 @@ function Composer({
   return (
     <Drawer
       open={open}
-      onClose={onClose}
+      onClose={close}
       title="New announcement"
       footer={
         <div className="flex justify-end gap-2">
-          <button type="button" className={os.actionBtn()} onClick={onClose}>
+          <button type="button" className={os.actionBtn()} onClick={close}>
             Cancel
           </button>
           <button type="button" className={os.actionBtnPrimary} onClick={send} disabled={sending}>

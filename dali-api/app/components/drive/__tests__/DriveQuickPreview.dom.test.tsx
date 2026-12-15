@@ -70,4 +70,22 @@ describe("DriveQuickPreview", () => {
     expect(document.body.textContent).toContain("No inline preview");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("is a labelled modal dialog that takes focus on open and gives it back on close", async () => {
+    signed("pdf");
+    const opener = document.body.appendChild(document.createElement("button"));
+    opener.focus();
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(DriveQuickPreview, { item: file(), onClose: () => {} }));
+    });
+    const dialog = q("[role='dialog']") as HTMLElement;
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.getAttribute("aria-label")).toBe("Preview of Q3 report");
+    expect(document.activeElement).toBe(dialog);
+    await act(async () => root.unmount());
+    expect(document.activeElement).toBe(opener);
+  });
 });

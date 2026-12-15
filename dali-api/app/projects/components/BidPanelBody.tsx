@@ -1,16 +1,11 @@
 import { groupBidFields } from "../lib/bid-fields";
-import { Modal, ModalHeader } from "~/components/Modal";
-import { modalCardClass } from "~/components/os-chrome";
 import { ProjectIcon } from "~/components/ProjectIcon";
 import { cn } from "~/lib/cn";
 import type { BidField, Preference } from "../lib/staffing-board";
 
 type BoardProject = { id: string; name: string; iconEmoji?: string | null };
 
-type BidModalProps = {
-  open: boolean;
-  onClose: () => void;
-  memberName: string;
+type BidPanelBodyProps = {
   preferences: Preference[];
   // The member's full Project Bids form answers (label/value) — the complete
   // bid content, beyond just the resolved rankings.
@@ -37,10 +32,7 @@ type ProjectBid = {
   notes: string | null;
 };
 
-export function BidModal({
-  open,
-  onClose,
-  memberName,
+export function BidPanelBody({
   preferences,
   bidFields,
   projectNames,
@@ -48,7 +40,7 @@ export function BidModal({
   assignedProjectIds,
   canManage,
   onPlace,
-}: BidModalProps) {
+}: BidPanelBodyProps) {
   const assigned = new Set(assignedProjectIds);
   const boardIds = new Set(boardProjects.map((p) => p.id));
   // A bid ranks a PROJECT, nothing more. Each row also carries a domain + level,
@@ -79,19 +71,6 @@ export function BidModal({
   const otherProjects = boardProjects.filter((p) => !byProject.has(p.id));
 
   return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      labelledBy="bid-modal-title"
-      containerClassName={modalCardClass("max-w-lg max-h-[85vh] overflow-y-auto")}
-    >
-      <ModalHeader
-        titleId="bid-modal-title"
-        title={`${memberName}'s bid`}
-        subtitle="Full bid submission for this staffing cycle."
-        onClose={onClose}
-      />
-
       <div className="space-y-5">
         {sorted.length === 0 && bidFields.length === 0 && (
           <p className="text-sm text-muted-foreground italic">
@@ -198,7 +177,6 @@ export function BidModal({
             </section>
           )}
       </div>
-    </Modal>
   );
 }
 

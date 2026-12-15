@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo } from 'react'
 import { useRevalidator } from 'react-router'
 import { EyeOff, ListOrdered } from 'lucide-react'
 import { Section } from '~/hiring/components/Section'
 import { Pill } from '~/components/ui/Pill'
-import { ApplicantContextModal } from '~/hiring/components/delibs/ApplicantContextModal'
+import { ApplicantPanel, delibsOrder } from '~/hiring/components/delibs/ApplicantPanel'
+import { useRecordPanel } from '~/components/side-panel/use-side-panel'
 import { ApplicantEngagementChip } from '~/hiring/components/ApplicantEmailPanel'
 import type { EngagementSummary } from '~/hiring/lib/email-engagement.server'
 import { useEventStream } from '~/hooks/useEventStream'
@@ -28,10 +29,13 @@ export function DelibsView({
     () => revalidator.revalidate(),
   )
 
-  // Selected delibs card → opens the same applicant-context modal the domain
-  // lead uses. /full-context permits any reviewer with cycle access, so this
-  // gives non-leads visibility into all reviews on apps in their domain.
-  const [selectedDelibsDaId, setSelectedDelibsDaId] = useState<string | null>(null)
+  const applicantPanel = useRecordPanel('applicant')
+  const order = useMemo(() => {
+    const session = delibsSessions.find((s) =>
+      delibsOrder(s.columns, s.columnOrder ?? {}).includes(applicantPanel.id ?? ''),
+    )
+    return session ? delibsOrder(session.columns, session.columnOrder ?? {}) : []
+  }, [delibsSessions, applicantPanel.id])
 
   // Lookup table of every domainApplication referenced in an active delibs
   // session, so we can render per-column cards from columnOrder.
@@ -68,18 +72,13 @@ export function DelibsView({
                 showCycle={showCycle}
                 appMap={delibsAppMap}
                 emailEngagement={emailEngagement}
-                onSelect={(daId) => setSelectedDelibsDaId(daId)}
+                onSelect={applicantPanel.open}
               />
             ))}
           </div>
         )}
       </Section>
-      {selectedDelibsDaId && (
-        <ApplicantContextModal
-          domainApplicationId={selectedDelibsDaId}
-          onClose={() => setSelectedDelibsDaId(null)}
-        />
-      )}
+      <ApplicantPanel order={order} />
     </>
   )
 }
