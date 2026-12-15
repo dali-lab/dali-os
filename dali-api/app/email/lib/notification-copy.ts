@@ -906,6 +906,38 @@ export const NOTIFICATION_COPY = {
     subject: "Unpaid reimbursements: {{itemTitle}}",
     body: "{{itemDetail}}",
   },
+  "expense.reviewed": {
+    eventType: "expense.reviewed",
+    label: "Expense reviewed",
+    description: "Sent to the filer when staff mark a staff card expense as reviewed.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Expense reviewed: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.review_reminder": {
+    eventType: "expense.review_reminder",
+    label: "Expense waiting for review",
+    description: "Sent to approvers when an expense has waited too long for a decision.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Waiting for review: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.idle_nudge": {
+    eventType: "expense.idle_nudge",
+    label: "Expense not submitted",
+    description: "Sent to the filer when a draft or returned expense has sat untouched.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Not submitted yet: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
+  "expense.statement_reminder": {
+    eventType: "expense.statement_reminder",
+    label: "Statement upload reminder",
+    description: "Sent to card owners each month to upload the card's statement.",
+    variables: ["itemTitle", "itemDetail"],
+    subject: "Upload this month's statement: {{itemTitle}}",
+    body: "{{itemDetail}}",
+  },
 
   // ── Announcements ────────────────────────────────────────────────────────
   // No `body`: Core and instructors author these per send, so only the framing

@@ -6,7 +6,7 @@ const svc = vi.hoisted(() => ({
   updateExpense: vi.fn(),
   submitExpense: vi.fn(),
   withdrawExpense: vi.fn(),
-  deleteDraft: vi.fn(),
+  deleteExpense: vi.fn(),
   decideExpense: vi.fn(),
   markPaid: vi.fn(),
   matchCharge: vi.fn(),
@@ -260,7 +260,7 @@ describe("manage_expense", () => {
     svc.matchCharge.mockResolvedValue({ id: "e1" });
     await call("manage_expense", { action: "match_charge", expenseId: "e1", chargeId: "ch1" });
     expect(svc.matchCharge).toHaveBeenCalledWith(viewer, "e1", "ch1");
-    svc.deleteDraft.mockResolvedValue(undefined);
+    svc.deleteExpense.mockResolvedValue(undefined);
     expect(await call("manage_expense", { action: "delete", expenseId: "e1" })).toEqual({ deleted: true, expenseId: "e1" });
   });
 

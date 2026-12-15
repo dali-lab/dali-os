@@ -83,7 +83,7 @@ export function permissionsFor(e: ExpenseView, viewer: ExpenseViewer): CardPermi
     canEdit: isFiler && (e.status === "DRAFT" || e.status === "RETURNED"),
     canDecide: e.status === "SUBMITTED" && canApproveExpense(viewer, ref),
     canWithdraw: isFiler && e.status === "SUBMITTED",
-    canDelete: isFiler && e.status === "DRAFT",
+    canDelete: isFiler && (e.status === "DRAFT" || e.status === "RETURNED"),
     canMarkPaid: e.status === "APPROVED" && e.paidWith === "OWN_CARD" && canMarkPaid(viewer, ref),
     canUnmatch: e.status === "APPROVED" && e.matched && canMatchCharge(viewer, ref),
   };

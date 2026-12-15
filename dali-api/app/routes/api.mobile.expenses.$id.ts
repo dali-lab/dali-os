@@ -3,7 +3,7 @@ import { z } from "zod";
 import { parseJson } from "~/lib/validate";
 import { mobileError, mobileJson } from "~/lib/mobile-auth.server";
 import {
-  deleteDraft,
+  deleteExpense,
   getExpense,
   markPaid,
   submitExpense,
@@ -66,7 +66,7 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   try {
     if (method === "DELETE") {
-      await deleteDraft(viewer, params.id);
+      await deleteExpense(viewer, params.id);
       return mobileJson({ ok: true });
     }
 
