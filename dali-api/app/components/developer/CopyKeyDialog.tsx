@@ -1,3 +1,4 @@
+import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useId, useState } from "react";
 import { Link } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
@@ -12,7 +13,7 @@ export function CopyKeyDialog({ raw, onClose }: { raw: string; onClose: () => vo
   const [origin, setOrigin] = useState(FALLBACK_ORIGIN);
   useEffect(() => setOrigin(window.location.origin), []);
   return (
-    <Modal open onClose={onClose} labelledBy={titleId} disableEscape containerClassName="os-modal-card w-full max-w-[420px]">
+    <Modal open onClose={onClose} labelledBy={titleId} disableEscape containerClassName={modalCardClass("max-w-[420px]")}>
       <ModalHeader
         titleId={titleId}
         title="Copy your key"

@@ -1,3 +1,4 @@
+import { modalCardClass } from "~/components/os-chrome";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { Button } from "~/components/ui/Button";
@@ -8,7 +9,7 @@ import { bulkDeleteOutcome } from "~/lib/infra/console-messages";
 import type { AppCandidate, DbMatch, NeedsAction, OrgLink, StalePerson } from "~/lib/infra/console-model";
 import { useInfraAction } from "./useInfraAction";
 
-const WIDE = "os-modal-card w-full my-auto max-h-[85vh] overflow-y-auto max-w-2xl";
+const WIDE = modalCardClass("max-w-2xl");
 const ROW = "flex items-center justify-between gap-3 border-t border-os-container py-3 first:border-t-0";
 const CHUNK = 5;
 
