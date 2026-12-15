@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Download, Maximize2, Minimize2, X } from "lucide-react";
 import { buttonClasses, Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
 
 // Rendered above AttendanceChecklist on a meeting-note page whose
 // ScheduledMeeting.attendanceMode is "SelfCheckIn" — an alternative to
@@ -224,7 +225,7 @@ function QrFullscreenOverlay({
   return (
     <div
       ref={rootRef}
-      className="fixed inset-0 z-50 flex flex-col bg-white text-foreground"
+      className={`fixed inset-0 ${Z.modal} flex flex-col bg-white text-foreground`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="check-in-qr-fullscreen-title"

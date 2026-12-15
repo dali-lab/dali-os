@@ -23,6 +23,7 @@ import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/ty
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
 import { Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
 
 export function ManagedClassRow({
   c,
@@ -408,7 +409,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                   containerClassName="w-full"
                 />
                 {showCourseResults && trimmedCourseQuery.length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-background shadow-lg">
+                  <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-background shadow-lg`}>
                     {courseHits.length > 0 && (
                       <div className="sticky top-0 flex items-center justify-between border-b border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
                         <span>Seats from last sync</span>

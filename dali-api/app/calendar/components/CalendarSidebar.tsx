@@ -26,6 +26,7 @@ import type {
 } from "~/calendar/lib/types";
 import type { LayerVisibility } from "~/calendar/lib/layers";
 import type { RoleInstance } from "~/lib/roles";
+import { Z } from "~/components/ui/z";
 
 // The Events page's left rail, Google-Calendar shaped: the month navigator on
 // top, then one foldable group per linked account listing its calendars.
@@ -163,7 +164,7 @@ export function MeetWith({
           placeholder="Search people or groups"
         />
         {(groupMatches.length > 0 || matches.length > 0) && (
-          <div className="absolute left-0 right-0 top-[calc(100%+4px)] z-40 max-h-56 overflow-y-auto rounded-lg cal-surface p-1">
+          <div className={`absolute left-0 right-0 top-[calc(100%+4px)] ${Z.popover} max-h-56 overflow-y-auto rounded-lg cal-surface p-1`}>
             {groupMatches.map((g) => (
               <button
                 key={g.id}
@@ -330,7 +331,7 @@ function RoleRow({
         )}
       </span>
       {open && (
-        <div className="absolute left-0 top-[calc(100%+2px)] z-40 grid grid-cols-4 gap-1.5 rounded-lg cal-surface p-2">
+        <div className={`absolute left-0 top-[calc(100%+2px)] ${Z.popover} grid grid-cols-4 gap-1.5 rounded-lg cal-surface p-2`}>
           {ROLE_SWATCHES.map((hex) => (
             <button
               key={hex}

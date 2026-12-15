@@ -375,7 +375,7 @@ export function EventComposer({
       placement={editing ? "over" : "right-start"}
       ariaLabel={editing ? "Edit event" : "New event"}
       className={cn(
-        "w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
+        "isolate w-[23rem] max-h-[85vh] overflow-y-auto rounded-xl cal-surface",
         // Steps aside (keeping its state) while the delete confirm is up.
         steppedAside && "invisible",
       )}
@@ -384,7 +384,7 @@ export function EventComposer({
             Sticky + opaque so it stays grabbable if the form scrolls. */}
         <div
           data-drag-handle
-          className="sticky top-0 z-10 flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
+          className="sticky top-0 z-[1] flex cursor-move select-none items-center justify-between rounded-t-xl border-b border-os-container bg-os-well px-4 py-2.5"
         >
           <div className="flex items-center gap-1.5">
             <GripVertical className="h-4 w-4 text-os-muted" />

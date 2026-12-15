@@ -577,7 +577,7 @@ export function CreateEventModal({
       onClose={onClose}
       labelledBy={titleId}
       containerClassName={cn(
-        "relative z-10 flex w-full flex-col sm:flex-row overflow-hidden max-sm:overflow-y-auto rounded-xl cal-surface max-h-[90vh] max-sm:max-h-[90dvh]",
+        "relative flex w-full flex-col sm:flex-row overflow-hidden max-sm:overflow-y-auto rounded-xl cal-surface max-h-[90vh] max-sm:max-h-[90dvh]",
         hasGuests ? "max-w-[88rem]" : "max-w-lg",
       )}
     >

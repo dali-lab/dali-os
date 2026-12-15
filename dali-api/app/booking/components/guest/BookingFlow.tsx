@@ -16,6 +16,7 @@ import { errorMessage } from "./messages";
 import { useAvailability } from "./useAvailability";
 import { NoTimes } from "./Unavailable";
 import { cn } from "~/lib/cn";
+import { Z } from "~/components/ui/z";
 
 type Step = "pick" | "details" | "done";
 
@@ -246,7 +247,7 @@ export function BookingFlow({
             }
           />
           {selected ? (
-            <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-os-well bg-guest-bg px-5 py-3.5 md:hidden">
+            <div className={`fixed inset-x-0 bottom-0 ${Z.sticky} flex items-center justify-between gap-3 border-t border-os-well bg-guest-bg px-5 py-3.5 md:hidden`}>
               <div className="flex flex-col">
                 <span className="font-os text-sm font-bold text-guest-ink">{formatShort(selected.start, timezone)}</span>
                 <span className="font-os text-xs text-os-grey">

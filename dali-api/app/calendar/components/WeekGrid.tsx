@@ -11,6 +11,7 @@ import { Avatar } from "~/components/ui/Avatar";
 import { IconButton } from "~/components/ui/IconButton";
 import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
+import { Z } from "~/components/ui/z";
 import { Modal, ModalHeader, ModalFooter } from "~/components/Modal";
 import { DateField } from "~/components/ui/DateField";
 import { TimeField } from "~/components/ui/TimeField";
@@ -40,6 +41,7 @@ import {
 import type { EventLane } from "~/calendar/lib/event-block";
 import { clampMoveStart, hourFromOffsetY, resizeEndEdge, resizeStartEdge, snapHour } from "~/calendar/lib/week-grid-math";
 import { Button, buttonClasses } from "~/components/ui/Button";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 export function useRefreshOnFocus(refresh: () => void) {
   useEffect(() => {
@@ -635,7 +637,7 @@ export function CalendarEventDetailPopover({
     <>
       {onClose && (
         <div
-          className="fixed inset-0 z-40"
+          className={`fixed inset-0 ${Z.chromeTop}`}
           onPointerDown={onClose}
           onClick={(ev) => ev.stopPropagation()}
         />
@@ -649,7 +651,7 @@ export function CalendarEventDetailPopover({
         // every click inside it.
         onClick={(ev) => ev.stopPropagation()}
         onPointerDown={(ev) => ev.stopPropagation()}
-        className="cal-surface fixed z-50 w-[22rem] max-h-[32rem] overflow-y-auto rounded-os-item p-4 text-sm"
+        className={`${OS_SURFACE_CLASS} fixed ${Z.modal} w-[22rem] max-h-[32rem] overflow-y-auto p-4 text-sm`}
         style={{
           left,
           top,
@@ -1042,8 +1044,8 @@ export function WeekGridEvent({
         displayBufferAfter === 0 ? "rounded-b-md" : ""
       } ${border} ${bufferBg} overflow-hidden ${
         movable ? (isDragging ? "cursor-grabbing" : "cursor-grab") : clickable ? "cursor-pointer" : ""
-      }${livePos ? " z-40 opacity-95 shadow-lg" : ""}${clickable || movable ? " hover:z-30" : ""}${
-        detailOpen && opensDetail ? " z-30" : ""
+      }${livePos ? " z-[4] opacity-95 shadow-lg" : ""}${clickable || movable ? " hover:z-[3]" : ""}${
+        detailOpen && opensDetail ? " z-[3]" : ""
       }${e.pending ? " pointer-events-none opacity-60" : ""}${
         e.dimmed ? " opacity-30" : ""
       } transition-opacity`}
@@ -1107,7 +1109,7 @@ export function WeekGridEvent({
       {movable && (
         <div
           onPointerDown={onHandleMouseDown("top")}
-          className="absolute top-0 left-0 right-0 h-1.5 cursor-ns-resize z-10 dnd-touch-handle"
+          className="absolute top-0 left-0 right-0 h-1.5 cursor-ns-resize z-[1] dnd-touch-handle"
           aria-label="Adjust start time"
         />
       )}
@@ -1122,19 +1124,19 @@ export function WeekGridEvent({
           // and doubles the pastel skin's own strip, and a white hover ring is
           // invisible on a hollow or pastel body — all swap out.
           skin.outlined
-            ? "border shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
+            ? "border shadow-[0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]"
             : skin.pastel
-              ? "shadow-[0_1px_2px_-1px_rgba(0,0,0,0.15)]"
-              : "shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_1px_2px_-1px_rgba(0,0,0,0.15)]",
+              ? "shadow-[0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]"
+              : "shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_1px_2px_-1px_color-mix(in_srgb,var(--color-os-shadow)_30%,transparent)]",
           skin.className,
           (clickable || movable) &&
             cn(
               "motion-safe:hover:-translate-y-px motion-safe:hover:brightness-[1.04] motion-safe:active:translate-y-0 motion-safe:active:scale-[0.99]",
               skin.outlined
-                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
+                ? "hover:ring-2 hover:ring-inset hover:ring-foreground/20 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
                 : skin.pastel
-                  ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_4px_10px_-3px_rgba(0,0,0,0.3)]"
-                  : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_4px_10px_-3px_rgba(0,0,0,0.3)]",
+                  ? "hover:ring-2 hover:ring-inset hover:ring-foreground/15 hover:shadow-[0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]"
+                  : "hover:ring-2 hover:ring-inset hover:ring-white/60 hover:shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_4px_10px_-3px_color-mix(in_srgb,var(--color-os-shadow)_60%,transparent)]",
             ),
           // The open block stays lifted while its popover is up, so the pair
           // reads as one raised surface.
@@ -1143,10 +1145,10 @@ export function WeekGridEvent({
             cn(
               "motion-safe:-translate-y-px",
               skin.outlined
-                ? "ring-2 ring-inset ring-foreground/20 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
+                ? "ring-2 ring-inset ring-foreground/20 shadow-[0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]"
                 : skin.pastel
-                  ? "ring-2 ring-inset ring-foreground/15 shadow-[0_6px_14px_-4px_rgba(0,0,0,0.35)]"
-                  : "ring-2 ring-inset ring-white/60 shadow-[inset_3px_0_0_0_rgba(0,0,0,0.18),0_6px_14px_-4px_rgba(0,0,0,0.35)]",
+                  ? "ring-2 ring-inset ring-foreground/15 shadow-[0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]"
+                  : "ring-2 ring-inset ring-white/60 shadow-[inset_3px_0_0_0_color-mix(in_srgb,var(--color-os-shadow)_36%,transparent),0_6px_14px_-4px_color-mix(in_srgb,var(--color-os-shadow)_70%,transparent)]",
             ),
         )}
         style={{
@@ -1194,7 +1196,7 @@ export function WeekGridEvent({
       {movable && (
         <div
           onPointerDown={onHandleMouseDown("bottom")}
-          className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize z-10 dnd-touch-handle"
+          className="absolute bottom-0 left-0 right-0 h-1.5 cursor-ns-resize z-[1] dnd-touch-handle"
           aria-label="Adjust end time"
         />
       )}
@@ -1730,7 +1732,7 @@ export function WeekGrid({
     Object.values(allDayByDay).some((blocks) => blocks.length > 0);
 
   return (
-    <div ref={gridRootRef} className={`relative ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
+    <div ref={gridRootRef} className={`relative isolate ${fitWidth ? "min-w-0" : "min-w-[640px]"} ${fillAndScroll ? "md:flex md:flex-col md:flex-1 md:min-h-0" : ""}`}>
     {/* Weekday header. Its own row above the grid (and above the all-day band,
         which is what puts the band under the dates the way Google's week view
         reads). Sitting outside the scroll container is also what keeps it in
@@ -1738,15 +1740,13 @@ export function WeekGrid({
         reservation as the band so its columns line up with the grid's. */}
     <div
       className={`flex bg-background select-none ${
-        // z-40 clears the grid's z-30 event/selection blocks so they scroll
-        // under the (opaque) header rather than over it.
-        stickyHeader ? "sticky top-0 z-40" : ""
+        stickyHeader ? "sticky top-0 z-[4]" : ""
       }`}
       style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
     >
       {/* Left gutter — matches the hour-axis width */}
       <div
-        className={`sticky left-0 z-[45] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
+        className={`sticky left-0 z-[5] bg-background w-14 shrink-0 flex items-center justify-center ${showProviderRow ? "h-20" : "h-12"}`}
       >
         {timezone && (
           <span className="text-[9px] font-semibold uppercase tracking-wide text-muted-foreground leading-none">
@@ -1812,7 +1812,7 @@ export function WeekGrid({
         style={fillAndScroll ? { paddingRight: scrollbarWidth } : undefined}
       >
         {/* Left gutter — matches the hour-axis width */}
-        <div className="sticky left-0 z-[45] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
+        <div className="sticky left-0 z-[5] bg-background w-14 shrink-0 border-r border-border flex items-center justify-end pr-2">
           <span className="text-[9px] font-medium uppercase tracking-wide text-muted-foreground leading-none">
             all-day
           </span>
@@ -1890,7 +1890,7 @@ export function WeekGrid({
       }`}
     >
       {/* Hour axis */}
-      <div className="sticky left-0 z-[45] flex flex-col w-14 shrink-0 border-r border-border bg-background text-[11px] text-muted-foreground">
+      <div className="sticky left-0 z-[5] flex flex-col w-14 shrink-0 border-r border-border bg-background text-[11px] text-muted-foreground">
         {HOURS.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="shrink-0 px-2 pt-1 text-right">
             {formatHour(h)}
@@ -1976,7 +1976,7 @@ export function WeekGrid({
               ))}
             {isToday && nowLineTop != null && (
               <div
-                className="absolute left-0 right-0 h-0.5 bg-os-accent pointer-events-none z-30"
+                className="absolute left-0 right-0 h-0.5 bg-os-accent pointer-events-none z-[3]"
                 style={{ top: nowLineTop }}
                 aria-label="Current time"
               >
@@ -1995,7 +1995,7 @@ export function WeekGrid({
               const captionBelow = top < 16;
               return (
                 <div
-                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-sm z-30 shadow-md"
+                  className="absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 pointer-events-none rounded-sm z-[3] shadow-md"
                   style={{ top, height: heightHours * HOUR_PX }}
                 >
                   <div
@@ -2023,7 +2023,7 @@ export function WeekGrid({
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 rounded-sm z-30 ${
+                  className={`absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 rounded-sm z-[3] ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
@@ -2215,7 +2215,7 @@ export function SelectionPopoverPortal({
     <div
       ref={cardRef}
       data-calendar-popover
-      className="pointer-events-none fixed z-50 [&>*]:pointer-events-auto"
+      className={`pointer-events-none fixed ${Z.modal} [&>*]:pointer-events-auto`}
       style={{ left, top }}
       onPointerDown={(e) => e.stopPropagation()}
     >

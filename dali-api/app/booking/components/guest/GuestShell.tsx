@@ -137,7 +137,7 @@ export function GuestShell({
 }) {
   const art = linkArt(link.id, link.artSalt);
   return (
-    <div className="guest-page relative min-h-screen bg-guest-bg font-os text-os-fg md:flex">
+    <div className="guest-page relative isolate min-h-screen bg-guest-bg font-os text-os-fg md:flex">
       <HostPanel link={link} chips={chips} timeCard={timeCard} hideWhere={hideWhere} />
       <ArtTiles
         tiles={art.corner}
@@ -145,7 +145,7 @@ export function GuestShell({
         rows={CORNER_SIZE}
         className="!absolute right-0 top-0 hidden md:block"
       />
-      <main className="relative z-10 -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-guest-bg px-5 pb-28 pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
+      <main className="relative z-[1] -mt-6 flex min-h-[60vh] flex-1 flex-col rounded-t-[28px] bg-guest-bg px-5 pb-28 pt-6 md:mt-0 md:min-h-screen md:rounded-none md:px-[88px] md:pb-10 md:pt-[72px]">
         {children}
       </main>
     </div>

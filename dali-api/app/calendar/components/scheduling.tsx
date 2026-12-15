@@ -1159,7 +1159,7 @@ export function ScheduleWeekGrid({
                 <div
                   key={s.startMs}
                   className={cn(
-                    "pointer-events-none absolute left-0.5 right-0.5 z-20 rounded-md border-2 shadow-sm",
+                    "pointer-events-none absolute left-0.5 right-0.5 z-[2] rounded-md border-2 shadow-sm",
                     SUGGESTION_COLORS[i]?.border,
                     SUGGESTION_COLORS[i]?.fill,
                   )}
@@ -1191,7 +1191,7 @@ export function ScheduleWeekGrid({
             {aggregateSelected && days[dayIdx]?.dayOfWeek === aggregateSelected.dow && (
               <div
                 className={cn(
-                  "absolute left-0 right-0 z-30 rounded-sm border-2",
+                  "absolute left-0 right-0 z-[3] rounded-sm border-2",
                   aggregateSelected.free
                     ? "border-os-green bg-os-green/15"
                     : "border-os-accent bg-os-accent/10",
@@ -1488,7 +1488,7 @@ export function SelectedSlotBlock({
   return (
     <div
       className={cn(
-        "absolute left-0 right-0 z-30 rounded-sm border-2",
+        "absolute left-0 right-0 z-[3] rounded-sm border-2",
         everyoneFree
           ? "border-os-green bg-os-green/15"
           : "border-os-accent bg-os-accent/10",

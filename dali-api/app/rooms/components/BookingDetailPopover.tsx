@@ -4,6 +4,7 @@ import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { EventDetailBody, popoverActionBtn } from "~/calendar/components/WeekGrid";
 import { cn } from "~/lib/cn";
 import { timeLabel, type BookingAccess, type ScheduleItem } from "~/rooms/lib/timeline";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 
 /** Date, times, and whether it repeats, on one line. */
 export function bookingWhen(item: ScheduleItem) {
@@ -36,7 +37,7 @@ export function BookingDetailPopover({
       anchor={anchor}
       onClose={onClose}
       ariaLabel={item.title}
-      className="cal-surface w-[22rem] rounded-os-item p-4 text-sm"
+      className={cn(OS_SURFACE_CLASS, "w-[22rem] p-4 text-sm")}
     >
       <EventDetailBody
         title={item.title}

@@ -285,7 +285,7 @@ function AddMeetingNoteModal({
       onClose={onClose}
       labelledBy={titleId}
       layer={Z.popover}
-      containerClassName="relative z-10 flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
+      containerClassName="relative flex max-h-[90vh] w-auto max-w-[95vw] flex-row overflow-hidden rounded-xl cal-surface"
     >
       <ModalSidePanelContext.Provider value={sidePanel}>
       <div ref={contentRef} className="flex w-[28rem] max-w-[90vw] shrink-0 flex-col">
