@@ -134,18 +134,18 @@ export function Segmented<T extends string>({
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
               // 36px total at md (28px thumb inside the 4px-padded frame).
-              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+              "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "pills" &&
                 cn(
                   "rounded-os-item px-3.5 py-1.5 text-sm",
-                  checked ? "bg-os-accent text-os-card" : "text-os-grey enabled:hover:text-foreground",
+                  checked ? "bg-os-accent text-os-on-accent" : "text-os-grey enabled:hover:text-foreground",
                 ),
               look === "tiles" &&
                 cn(
                   "h-7 w-7 rounded border text-xs",
                   checked
-                    ? "border-accent-coral bg-accent-coral text-white"
+                    ? "border-os-accent bg-os-accent text-os-on-accent"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
                 ),
               track &&

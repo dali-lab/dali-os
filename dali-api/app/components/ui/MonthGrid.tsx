@@ -83,7 +83,7 @@ export function MonthGrid({
         className={cn(
           "aspect-square rounded text-sm transition-colors",
           isSelected
-            ? "bg-os-accent text-os-bg"
+            ? "bg-os-accent text-os-on-accent"
             : isToday
               ? "font-semibold text-os-accent ring-1 ring-inset ring-os-accent/60 hover:bg-muted"
               : isShaded?.(k)
