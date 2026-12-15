@@ -12,14 +12,38 @@ import { BidSidePanel, bidAfterPlace, bidOrder } from "../BidSidePanel";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const card = (userId: string, columnKey: string) => ({ userId, columnKey }) as MemberCardModel;
+const pref = (projectId: string, preferenceRank: number) => ({
+  projectId,
+  domainId: "dom",
+  level: "P1" as const,
+  preferenceRank,
+  notes: null,
+});
 const member = (userId: string, firstName: string) => ({
   userId,
   firstName,
   lastName: "Test",
-  preferences: [],
-  bidFields: [],
+  preferences: [pref("p1", 1)],
+  bidFields: [] as { label: string; value: string }[],
 });
-const MEMBERS = Object.fromEntries(["a", "b", "c", "d"].map((u) => [u, member(u, u.toUpperCase())]));
+const WHY = "What excites you most about this project?";
+const MEMBERS: Record<string, ReturnType<typeof member> & { domainLevels?: { domainId: string; domainName: string; level: "P1" | "P2" | "P3" }[] }> = {
+  ...Object.fromEntries(["a", "b", "c", "d"].map((u) => [u, member(u, u.toUpperCase())])),
+  e: {
+    ...member("e", "Ada"),
+    preferences: [pref("p1", 1), pref("p2", 2)],
+    domainLevels: [{ domainId: "pm", domainName: "Product Management", level: "P1" }],
+    bidFields: [
+      { label: "What do you want to learn this term?", value: "Technical skills" },
+      { label: "Project Pref #1", value: "Alpha" },
+      { label: WHY, value: "Alpha essay" },
+      { label: "Project Pref #2", value: "Beta" },
+      { label: WHY, value: "Beta essay" },
+      { label: "Anything else?", value: "School-specific missions" },
+    ],
+  },
+  n: { ...member("n", "Nadia"), preferences: [] },
+};
 const known = (u: string) => u in MEMBERS;
 
 describe("bidOrder", () => {
@@ -59,9 +83,14 @@ function Page({ cards, canManage }: { cards: MemberCardModel[]; canManage: boole
       <BidSidePanel
         cards={cards}
         getMember={(u) => MEMBERS[u]}
-        projectNames={{ p1: "Alpha" }}
-        boardProjects={[{ id: "p1", name: "Alpha" }]}
-        assignedProjectIds={() => []}
+        projectNames={{ p1: "Alpha", p2: "Beta", p3: "Gamma" }}
+        boardProjects={[
+          { id: "p1", name: "Alpha" },
+          { id: "p2", name: "Beta" },
+          { id: "p3", name: "Gamma" },
+        ]}
+        assignedProjectIds={(u) => (u === "c" ? ["p3"] : [])}
+        staffedCounts={{ p3: 4 }}
         canManage={canManage}
         onPlace={onPlace}
       />
@@ -160,5 +189,63 @@ describe("BidSidePanel", () => {
   it("offers no placement to viewers", async () => {
     await mount(COLUMN, "/?side=bid:a", false);
     expect(place()).toBeNull();
+  });
+
+  it("shows who the member is", async () => {
+    await mount([card("e", "u")], "/?side=bid:e");
+    expect(panel()?.textContent).toContain("Unassigned");
+    expect(panel()?.querySelector("[aria-label=Domains]")?.textContent).toBe("Product Management P1");
+  });
+
+  it("names the projects a placed member is on", async () => {
+    await mount([card("c", "p3")], "/?side=bid:c");
+    expect(panel()?.textContent).toContain("On Gamma");
+  });
+
+  it("puts the first choice first with the only primary place button", async () => {
+    await mount([card("e", "u")], "/?side=bid:e");
+    const rows = [...panel()!.querySelectorAll("ol > li")].map((li) => li.textContent);
+    expect(rows).toEqual(["1AlphaPlace here", "2BetaPlace here"]);
+    const buttons = [...panel()!.querySelectorAll("ol button")];
+    expect(buttons[0].className).toContain("dali-btn--primary");
+    expect(buttons[1].className).toContain("dali-btn--secondary");
+  });
+
+  it("places on an unranked project from the picker, with its staffed count", async () => {
+    await mount([card("e", "u")], "/?side=bid:e");
+    const input = document.querySelector<HTMLInputElement>("input[aria-label='Place on another project']")!;
+    await act(async () => input.focus());
+    const options = [...document.querySelectorAll("[role=option]")];
+    expect(options.map((o) => o.textContent)).toEqual(["Gamma4 staffed"]);
+    await click(options[0]);
+    expect(onPlace).toHaveBeenCalledWith("e", "p3");
+  });
+
+  it("files answers under each project, first one open and the rest collapsed", async () => {
+    await mount([card("e", "u")], "/?side=bid:e");
+    const text = panel()!.textContent!;
+    expect(text).toContain("About this bid");
+    expect(text).toContain("Technical skills");
+    expect(text).toContain("School-specific missions");
+    expect(text).not.toContain("Project Pref #1");
+    expect(text).toContain("Alpha essay");
+    expect(text).not.toContain("Beta essay");
+    const toggles = [...panel()!.querySelectorAll<HTMLButtonElement>("button[aria-expanded]")];
+    expect(toggles.map((t) => t.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
+    expect(toggles[1].textContent).toContain("1 answer");
+    await click(toggles[1]);
+    expect(panel()!.textContent).toContain("Beta essay");
+  });
+
+  it("says when the member did not bid", async () => {
+    await mount([card("n", "u")], "/?side=bid:n");
+    expect(panel()?.textContent).toContain("No bid this cycle. Place them on a project below.");
+    expect(panel()?.querySelector("ol")).toBeNull();
+  });
+
+  it("offers no picker to viewers", async () => {
+    await mount([card("e", "u")], "/?side=bid:e", false);
+    expect(document.querySelector("input[aria-label='Place on another project']")).toBeNull();
+    expect(panel()?.textContent).toContain("Alpha essay");
   });
 });

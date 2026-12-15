@@ -1,222 +1,283 @@
+import { useState } from "react";
+import { ChevronDown, ChevronUp, Plus } from "lucide-react";
 import { AnswerValue } from "~/forms/components/AnswerValue";
-import { groupBidFields } from "../lib/bid-fields";
 import { ProjectIcon } from "~/components/ProjectIcon";
+import { Avatar } from "~/components/ui/Avatar";
+import { Button } from "~/components/ui/Button";
+import { Combobox } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
-import type { BidField, Preference } from "../lib/staffing-board";
+import { splitBidFields, type BidField, type ProjectAnswers } from "../lib/bid-fields";
+import type { DomainLevel, Preference } from "../lib/staffing-board";
 
 type BoardProject = { id: string; name: string; iconEmoji?: string | null };
 
+export type BidPanelMember = {
+  userId: string;
+  firstName: string;
+  lastName: string;
+  photoUrl?: string | null;
+  domainLevels?: DomainLevel[];
+};
+
 type BidPanelBodyProps = {
+  member: BidPanelMember;
   preferences: Preference[];
-  // The member's full Project Bids form answers (label/value) — the complete
-  // bid content, beyond just the resolved rankings.
   bidFields: BidField[];
-  // Project id → display name, for rendering rank rows.
   projectNames: Record<string, string>;
-  // Every staffable project column, so the modal can offer placement onto a
-  // project the member didn't rank ("Other projects").
   boardProjects: BoardProject[];
-  // Projects the member is currently staffed on (any column) — shown as
-  // "Assigned here" instead of a place button.
   assignedProjectIds: string[];
-  // Managers get one-click placement; viewers see the bid read-only.
+  staffedCounts: Record<string, number>;
   canManage: boolean;
-  // Staff the member onto a project (additive — keeps their other projects).
   onPlace: (projectId: string) => void;
 };
 
-// One project's bid, collapsed across the StaffingPreference rows it expanded
-// into: best rank and the first note found.
-type ProjectBid = {
-  projectId: string;
-  rank: number;
-  notes: string | null;
-};
+type RankedProject = { projectId: string; rank: number; notes: string | null };
 
-export function BidPanelBody({
-  preferences,
-  bidFields,
-  projectNames,
-  boardProjects,
-  assignedProjectIds,
-  canManage,
-  onPlace,
-}: BidPanelBodyProps) {
-  const assigned = new Set(assignedProjectIds);
-  const boardIds = new Set(boardProjects.map((p) => p.id));
-  // A bid ranks a PROJECT, nothing more. Each row also carries a domain + level,
-  // but those are bookkeeping — bid-validation stamps one on every ranked
-  // project (falling back to the project's first declared domain) just to key
-  // the row, so showing them here read as "they bid as a designer" when the
-  // member may have no claim to that domain at all. What the member is actually
-  // hired for lives on the card's eligibility chips. So collapse to one row per
-  // project: best (lowest) rank wins the heading.
-  const byProject = new Map<string, ProjectBid>();
+// A bid ranks projects; its domain + level are bookkeeping the card's chips already cover.
+function rankedProjects(preferences: Preference[]): RankedProject[] {
+  const byProject = new Map<string, RankedProject>();
   for (const p of preferences) {
     const existing = byProject.get(p.projectId);
     if (existing) {
       existing.rank = Math.min(existing.rank, p.preferenceRank);
       if (!existing.notes && p.notes) existing.notes = p.notes;
     } else {
-      byProject.set(p.projectId, {
-        projectId: p.projectId,
-        rank: p.preferenceRank,
-        notes: p.notes,
-      });
+      byProject.set(p.projectId, { projectId: p.projectId, rank: p.preferenceRank, notes: p.notes });
     }
   }
-  const sorted = [...byProject.values()].sort((a, b) => a.rank - b.rank);
+  return [...byProject.values()].sort((a, b) => a.rank - b.rank);
+}
 
-  // Staffable projects the member DIDN'T rank — offered below the rankings so a
-  // lead can place them anywhere, not just onto a bid.
-  const otherProjects = boardProjects.filter((p) => !byProject.has(p.id));
+const SECTION_TITLE = "text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2";
+
+export function BidPanelBody({
+  member,
+  preferences,
+  bidFields,
+  projectNames,
+  boardProjects,
+  assignedProjectIds,
+  staffedCounts,
+  canManage,
+  onPlace,
+}: BidPanelBodyProps) {
+  const assigned = new Set(assignedProjectIds);
+  const boardIds = new Set(boardProjects.map((p) => p.id));
+  const ranked = rankedProjects(preferences);
+  const rankedIds = new Set(ranked.map((p) => p.projectId));
+  const otherProjects = boardProjects.filter((p) => !rankedIds.has(p.id));
+  const { general, projects: answerGroups } = splitBidFields(bidFields, Object.values(projectNames));
+  const name = `${member.firstName} ${member.lastName}`;
+  const placedOn = assignedProjectIds.map((id) => projectNames[id]).filter(Boolean);
+  const noBid = ranked.length === 0 && bidFields.length === 0;
+
+  const groupName = (g: ProjectAnswers) => {
+    if (g.projectName) return g.projectName;
+    const byRank = g.rank !== null ? ranked.find((p) => p.rank === g.rank) : undefined;
+    return byRank ? (projectNames[byRank.projectId] ?? g.title) : g.title;
+  };
 
   return (
-      <div className="space-y-5">
-        {sorted.length === 0 && bidFields.length === 0 && (
-          <p className="text-sm text-muted-foreground italic">
-            This member didn't submit a bid for this cycle.
-            {canManage && otherProjects.length > 0 && " Place them onto a project below."}
-          </p>
+    <div className="space-y-7">
+      <section className="space-y-3">
+        <div className="flex items-center gap-3">
+          <Avatar photoUrl={member.photoUrl} name={name} size="lg" userId={member.userId} />
+          <div className="min-w-0">
+            <p className="text-xl font-extrabold tracking-tight text-foreground truncate">{name}</p>
+            <p className="text-sm text-muted-foreground">
+              {placedOn.length > 0 ? `On ${placedOn.join(", ")}` : "Unassigned"}
+            </p>
+          </div>
+        </div>
+        {(member.domainLevels?.length ?? 0) > 0 && (
+          <ul className="flex flex-wrap gap-1.5" aria-label="Domains">
+            {member.domainLevels!.map((d) => (
+              <li
+                key={d.domainId}
+                className="rounded-os-badge border border-border px-2 py-0.5 text-xs font-semibold text-foreground"
+              >
+                {d.domainName} <span className="font-medium text-muted-foreground">{d.level}</span>
+              </li>
+            ))}
+          </ul>
         )}
-        {/* Resolved project rankings (when the bid produced preferences). */}
-        {sorted.length > 0 && (
-            <section>
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                Project rankings
-              </h3>
-              <ol className="flex flex-col gap-3">
-                {sorted.map((p) => {
-                  const isAssigned = assigned.has(p.projectId);
-                  return (
-                    <li
-                      key={p.projectId}
+      </section>
+
+      {noBid && (
+        <p className="text-sm text-muted-foreground">
+          {canManage && otherProjects.length > 0
+            ? "No bid this cycle. Place them on a project below."
+            : "No bid this cycle."}
+        </p>
+      )}
+
+      {(ranked.length > 0 || (canManage && otherProjects.length > 0)) && (
+        <section className="space-y-2">
+          {ranked.length > 0 && (
+            <>
+              <h3 className={SECTION_TITLE}>Ranked projects</h3>
+              <ol className="rounded-os-card bg-os-card divide-y divide-border overflow-hidden">
+                {ranked.map((p, i) => (
+                  <li
+                    key={p.projectId}
+                    className={cn("flex items-start gap-3 px-3.5 py-2.5", assigned.has(p.projectId) && "bg-os-accent/[0.07]")}
+                  >
+                    <span
                       className={cn(
-                        "border p-3",
-                        "rounded-os-item",
-                        isAssigned
-                          ? "border-os-accent/50 bg-os-accent/[0.07]"
-                          : "border-transparent bg-os-well",
+                        "w-5 flex-shrink-0 text-lg font-extrabold leading-6",
+                        i === 0 ? "text-os-accent" : "text-muted-foreground",
                       )}
                     >
-                      <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                        <span className="font-semibold text-foreground">
-                          #{p.rank} · {projectNames[p.projectId] ?? p.projectId}
-                        </span>
-                        <PlaceControl
-                          isAssigned={isAssigned}
-                          canPlace={canManage && boardIds.has(p.projectId)}
-                          onPlace={() => onPlace(p.projectId)}
-                        />
-                      </div>
-                      {p.notes && (
-                        <p className="text-sm text-muted-foreground mt-2 whitespace-pre-wrap">
-                          {p.notes}
-                        </p>
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          )}
-
-          {/* Any other staffable project — place onto one they didn't rank. */}
-          {canManage && otherProjects.length > 0 && (
-            <section>
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                Other projects
-              </h3>
-              <ul className="flex flex-col gap-1.5">
-                {otherProjects.map((p) => {
-                  const isAssigned = assigned.has(p.id);
-                  return (
-                    <li
-                      key={p.id}
-                      className={cn(
-                        "flex items-center justify-between gap-2 border px-3 py-2",
-                        "rounded-os-item border-transparent bg-os-well",
-                      )}
-                    >
-                      <span className="flex items-center gap-1.5 min-w-0 text-sm text-foreground">
-                        <ProjectIcon iconEmoji={p.iconEmoji} />
-                        <span className="truncate">{p.name}</span>
-                      </span>
-                      <PlaceControl
-                        isAssigned={isAssigned}
-                        canPlace
-                        onPlace={() => onPlace(p.id)}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          )}
-
-          {/* Full bid form answers — the complete submission. */}
-          {bidFields.length > 0 && (
-            <section>
-              <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2">
-                Bid responses
-              </h3>
-              <div className="flex flex-col gap-3">
-                {groupBidFields(bidFields).map((g, i) => (
-                  <div key={i} className={g.title ? "rounded-os-item bg-os-well p-3" : undefined}>
-                    {g.title && <h4 className="mb-2 text-sm font-semibold text-foreground">{g.title}</h4>}
-                    <dl className="flex flex-col gap-2">
-                      {g.fields.map((f, k) => (
-                        <div key={k} className="grid grid-cols-[6rem_1fr] gap-3 text-sm">
-                          <dt className="text-muted-foreground">{f.label}</dt>
-                          <dd className="whitespace-pre-wrap font-medium text-foreground">
-                            <AnswerValue value={f.value} files={f.files} kind={f.kind} />
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
+                      {p.rank}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold leading-6 text-foreground">
+                        {projectNames[p.projectId] ?? p.projectId}
+                      </p>
+                      {p.notes && <p className="mt-0.5 text-sm text-muted-foreground whitespace-pre-wrap">{p.notes}</p>}
+                    </div>
+                    <PlaceControl
+                      isAssigned={assigned.has(p.projectId)}
+                      canPlace={canManage && boardIds.has(p.projectId)}
+                      primary={i === 0}
+                      onPlace={() => onPlace(p.projectId)}
+                    />
+                  </li>
                 ))}
-              </div>
-            </section>
+              </ol>
+            </>
           )}
-      </div>
+          {canManage && otherProjects.length > 0 && (
+            <Combobox
+              value=""
+              ariaLabel="Place on another project"
+              placeholder="Place on another project"
+              icon={<Plus className="h-3.5 w-3.5" aria-hidden />}
+              emptyLabel="No projects match"
+              options={otherProjects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                icon: <ProjectIcon iconEmoji={p.iconEmoji} />,
+                disabled: assigned.has(p.id),
+              }))}
+              renderLabel={(o) => (
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <span className="flex-1 truncate">{o.label}</span>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {assigned.has(o.value) ? "Assigned" : `${staffedCounts[o.value] ?? 0} staffed`}
+                  </span>
+                </span>
+              )}
+              onChange={(projectId) => projectId && onPlace(projectId)}
+              className="w-full rounded-os-field border border-dashed border-border px-3 py-2 text-sm text-foreground hover:bg-muted/40"
+            />
+          )}
+        </section>
+      )}
+
+      {general.length > 0 && (
+        <section>
+          <h3 className={SECTION_TITLE}>About this bid</h3>
+          <AnswerList fields={general} />
+        </section>
+      )}
+
+      {answerGroups.length > 0 && (
+        <section>
+          <h3 className={SECTION_TITLE}>Why each project</h3>
+          <div className="flex flex-col gap-2">
+            {answerGroups.map((g, i) => (
+              <ProjectAnswersCard key={`${g.title}-${i}`} rank={g.rank} name={groupName(g)} fields={g.fields} defaultOpen={i === 0} />
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
   );
 }
 
-// The trailing affordance on a project row: a "✓ Assigned here" marker if the
-// member is already staffed there, else a "Place here" button for managers.
+function AnswerList({ fields }: { fields: BidField[] }) {
+  return (
+    <dl className="flex flex-col gap-3">
+      {fields.map((f, k) => (
+        <div key={k}>
+          <dt className="text-xs font-semibold text-muted-foreground">{f.label}</dt>
+          <dd className="mt-1 text-sm leading-relaxed text-foreground whitespace-pre-wrap">
+            <AnswerValue value={f.value} files={f.files} kind={f.kind} />
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ProjectAnswersCard({
+  rank,
+  name,
+  fields,
+  defaultOpen,
+}: {
+  rank: number | null;
+  name: string;
+  fields: BidField[];
+  defaultOpen: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  const canOpen = fields.length > 0;
+  return (
+    <div className="rounded-os-card bg-os-card">
+      <button
+        type="button"
+        aria-expanded={canOpen ? open : undefined}
+        disabled={!canOpen}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2.5 px-4 py-3 text-left disabled:cursor-default"
+      >
+        {rank !== null && (
+          <span className={cn("w-5 flex-shrink-0 text-lg font-extrabold", rank === 1 ? "text-os-accent" : "text-muted-foreground")}>
+            {rank}
+          </span>
+        )}
+        <span className="flex-1 text-sm font-bold text-foreground">{name}</span>
+        {canOpen && !open && (
+          <span className="text-xs text-muted-foreground">
+            {fields.length} {fields.length === 1 ? "answer" : "answers"}
+          </span>
+        )}
+        {canOpen &&
+          (open ? (
+            <ChevronUp className="h-4 w-4 text-muted-foreground" aria-hidden />
+          ) : (
+            <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden />
+          ))}
+      </button>
+      {open && canOpen && (
+        <div className="px-4 pb-4">
+          <AnswerList fields={fields} />
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PlaceControl({
   isAssigned,
   canPlace,
+  primary,
   onPlace,
 }: {
   isAssigned: boolean;
   canPlace: boolean;
+  primary: boolean;
   onPlace: () => void;
 }) {
   if (isAssigned) {
-    return (
-      <span
-        className={cn(
-          "flex-shrink-0 inline-flex items-center gap-1 text-xs font-medium",
-          "text-os-accent",
-        )}
-      >
-        ✓ Assigned here
-      </span>
-    );
+    return <span className="flex-shrink-0 pt-1 text-xs font-medium text-os-accent">✓ Assigned here</span>;
   }
   if (!canPlace) return null;
   return (
-    <button
-      type="button"
-      onClick={onPlace}
-      className={cn(
-        "flex-shrink-0 text-xs font-medium px-2 py-1 rounded border transition-colors",
-        "border-os-accent/40 text-os-accent hover:bg-os-accent/10",
-      )}
-    >
+    <Button size="xs" variant={primary ? "primary" : "secondary"} onClick={onPlace} className="flex-shrink-0">
       Place here
-    </button>
+    </Button>
   );
 }

@@ -7,6 +7,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import {
   buildBoard,
+  countStaffed,
   matchesBoardSearch,
   projectFinalizeState,
   projectsInView,
@@ -369,6 +370,8 @@ export function StaffingBoard({
     () => new Map(membersForBoard.map((m) => [m.userId, m])),
     [membersForBoard],
   );
+
+  const staffedCounts = useMemo(() => countStaffed(assignments), [assignments]);
 
   // Projects that were finalized and then edited since — surfaced as a banner
   // above the board so a lead notices without checking every column.
@@ -1003,6 +1006,7 @@ export function StaffingBoard({
         projectNames={projectNames}
         boardProjects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
         assignedProjectIds={(userId) => Array.from(new Set(assignments.filter((a) => a.userId === userId).map((a) => a.projectId)))}
+        staffedCounts={staffedCounts}
         canManage={canManage}
         onPlace={(userId, projectId) => void addMemberToProject(userId, projectId)}
       />
