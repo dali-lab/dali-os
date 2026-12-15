@@ -10,23 +10,26 @@ import {
   getSlotBinding,
   isGateAudience,
   listSelectableForms,
-  setSlotBinding,
-  setSlotColumnMapping,
-  setSlotGate,
-  setSlotPublished,
   type Slot,
 } from "~/projects/lib/form-slots";
+import {
+  changeSlotForm,
+  changeSlotLock,
+  changeSlotOpen,
+  newerTermHasForm,
+  saveSlotMapping,
+  type SlotRefusal,
+} from "~/projects/lib/slot-settings.server";
 import {
   parseColumnMapping,
   validateMapping,
   boardTableModel,
-  type ColumnMapping,
 } from "~/projects/lib/slot-roles";
 import { buildSubmissionView, type ResolvedRow } from "~/projects/lib/submission-view.server";
 import { deleteBoardResponse, resolveBoardCycles, setBoardColumn } from "~/projects/lib/slot-board.server";
 import { OPEN_PARAM } from "~/projects/lib/board-filters";
 import { termFormsEnabled } from "./term-forms-flag.server";
-import { PAST_TERM_LOCKED, slotBoardPath } from "./term-forms-copy";
+import { slotBoardPath } from "./term-forms-copy";
 import type { Question } from "~/types";
 import { conditionalKeys } from "~/forms/lib/form-logic";
 
@@ -163,21 +166,6 @@ const SETTINGS_INTENTS = new Set([
 
 const isSlotBoardIntent = (intent: string) => SETTINGS_INTENTS.has(intent);
 
-const NEWEST_TERM_INTENTS = new Set(["set-slot-form", "set-slot-gate", "set-slot-published"]);
-
-export async function newerTermHasForm(cycleId: string, slot: Slot): Promise<boolean> {
-  const cycle = await prisma.staffingCycle.findUnique({
-    where: { id: cycleId },
-    select: { term: { select: { sortKey: true } } },
-  });
-  if (!cycle?.term) return false;
-  const newer = await prisma.staffingCycleFormBinding.findFirst({
-    where: { slot, staffingCycle: { term: { sortKey: { gt: cycle.term.sortKey } } } },
-    select: { id: true },
-  });
-  return newer !== null;
-}
-
 async function resolveActionCycle(request: Request) {
   const { terms: termOptions, termId: filterTermId } = await resolveTermFilter(request);
   const fallbackTerm = await currentTerm();
@@ -194,47 +182,32 @@ type IntentCtx = {
   cycleId: string;
   slot: Slot;
   userId: string;
-  termForms?: boolean;
-  onMappingSaved?: (cycleId: string, mapping: ColumnMapping) => Promise<Record<string, unknown>>;
 };
+
+const toResponse = (r: { ok: true } | SlotRefusal) =>
+  r.ok
+    ? Response.json(r)
+    : Response.json({ error: r.error, ...(r.needsMove !== undefined ? { needsMove: r.needsMove } : {}) }, { status: r.status });
 
 async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Response | null> {
   const { request, form, cycleId, slot, userId } = ctx;
 
-  if (NEWEST_TERM_INTENTS.has(intent) && (await newerTermHasForm(cycleId, slot))) {
-    return Response.json({ error: PAST_TERM_LOCKED }, { status: 409 });
-  }
-
   if (intent === "set-slot-form") {
-    const formId = String(form.get("formId") ?? "");
-    const result = await setSlotBinding(cycleId, slot, formId, userId, {
+    const result = await changeSlotForm(cycleId, slot, String(form.get("formId") ?? ""), userId, {
       allowMove: form.get("allowMove") === "1",
     });
-    if (!result.ok) {
-      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
-    }
-    return Response.json({ ok: true, movedFrom: result.movedFrom ?? null });
+    return result.ok ? Response.json({ ok: true, movedFrom: result.movedFrom ?? null }) : toResponse(result);
   }
 
   if (intent === "set-slot-mapping") {
-    const binding = await getSlotBinding(cycleId, slot);
-    if (!binding) {
-      return Response.json({ error: "Bind a form before mapping its columns." }, { status: 400 });
-    }
     const mapping = parseColumnMapping(parseFormDataJson(form.get("mapping")));
-    if (!mapping) return Response.json({ error: "Invalid mapping." }, { status: 400 });
-    const latest = await prisma.formVersion.findFirst({
-      where: { form: { id: binding.formId } },
-      orderBy: { versionNumber: "desc" },
-      select: { questions: true },
-    });
-    const qs = (latest?.questions as unknown as Question[]) ?? [];
-    const check = validateMapping(slot, qs, mapping);
-    if (!check.ok) return Response.json({ error: check.reason }, { status: 400 });
-    const result = await setSlotColumnMapping(cycleId, slot, mapping as ColumnMapping, userId);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    const extra = ctx.onMappingSaved ? await ctx.onMappingSaved(cycleId, mapping as ColumnMapping) : {};
-    return Response.json({ ok: true, ...extra });
+    if (!mapping) {
+      if (!(await getSlotBinding(cycleId, slot))) {
+        return Response.json({ error: "Bind a form before mapping its columns." }, { status: 400 });
+      }
+      return Response.json({ error: "Invalid mapping." }, { status: 400 });
+    }
+    return toResponse(await saveSlotMapping(cycleId, slot, mapping, userId));
   }
 
   if (intent === "set-slot-column") return setBoardColumn(form, cycleId, slot, userId);
@@ -247,25 +220,11 @@ async function runSlotBoardIntent(intent: string, ctx: IntentCtx): Promise<Respo
     if (audience !== null && !isGateAudience(audience)) {
       return Response.json({ error: "Invalid audience." }, { status: 400 });
     }
-    const result = await setSlotGate(cycleId, slot, audience, null, userId);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    return Response.json({ ok: true });
+    return toResponse(await changeSlotLock(cycleId, slot, audience, userId));
   }
 
   if (intent === "set-slot-published") {
-    const publish = form.get("published") === "1";
-    if (ctx.termForms) {
-      const cycle = await prisma.staffingCycle.findUnique({ where: { id: cycleId }, select: { termId: true } });
-      if (!cycle) return Response.json({ error: "No active staffing term." }, { status: 400 });
-      const { closeTermForm, reopenTermForm } = await import("./term-forms-actions.server");
-      const args = { actorId: userId, slot, termId: cycle.termId };
-      const done = publish ? await reopenTermForm(args) : await closeTermForm(args);
-      if (!done.ok) return Response.json({ error: done.error }, { status: done.status });
-      return Response.json({ ok: true });
-    }
-    const result = await setSlotPublished(cycleId, slot, publish, userId);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
-    return Response.json({ ok: true });
+    return toResponse(await changeSlotOpen(cycleId, slot, form.get("published") === "1", userId, request));
   }
 
   return null;
@@ -276,7 +235,6 @@ export async function slotBoardAction(
   slot: Slot,
   opts: {
     managersOnly?: boolean;
-    onMappingSaved?: IntentCtx["onMappingSaved"];
     extraIntent?: (intent: string, ctx: { form: FormData; userId: string }) => Promise<Response | null>;
   } = {},
 ) {
@@ -306,8 +264,6 @@ export async function slotBoardAction(
       cycleId: cycle.id,
       slot,
       userId,
-      termForms: intent === "set-slot-published" && (await termFormsEnabled(request, userId)),
-      onMappingSaved: opts.onMappingSaved,
     });
     if (ran) return ran;
   }
