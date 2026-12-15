@@ -86,6 +86,14 @@ export function RoomBookingsDialog({
           );
         })}
       </ul>
+      {isCore && (
+        <p className="mt-2 border-t border-border pt-3 text-xs text-os-grey">
+          Rooms are booked with the DALI OS EMS Room Booking extension for Chrome.{" "}
+          <a href="/help/articles/ems-booking-extension" target="_blank" rel="noreferrer" className="text-foreground underline underline-offset-2">
+            How to install it
+          </a>
+        </p>
+      )}
     </Modal>
   );
 }
