@@ -17,6 +17,7 @@ import {
   type ReceiptContentType,
 } from "./receipts.server";
 import { recordChargeMatch } from "./charge-match.server";
+import { runAutoMatch } from "./statements.server";
 import { canTransition, type ExpenseAction, type ExpenseState, type TransitionInput } from "./status";
 
 export * from "./cards.server";
@@ -516,7 +517,13 @@ export async function updateExpense(actor: ExpenseViewer, id: string, patch: Upd
   if (patch.merchant !== undefined) data.merchant = patch.merchant?.trim() || null;
   if (patch.purpose !== undefined) data.purpose = patch.purpose?.trim() || null;
   if (patch.attendeeIds !== undefined) data.attendeeIds = [...new Set(patch.attendeeIds)];
-  if (patch.projectId !== undefined) data.projectId = patch.projectId;
+  if (patch.projectId !== undefined) {
+    if (patch.projectId) {
+      const p = await prisma.project.findUnique({ where: { id: patch.projectId }, select: { id: true } });
+      if (!p) throw new ExpenseError("invalid", "That project wasn't found.");
+    }
+    data.projectId = patch.projectId;
+  }
   if (patch.noReceiptReason !== undefined) {
     if (!e.noReceipt) throw new ExpenseError("invalid", "This expense has receipts.");
     data.noReceiptReason = patch.noReceiptReason?.trim() || null;
@@ -614,11 +621,11 @@ export async function withdrawExpense(actor: ExpenseViewer, id: string) {
   return toDetail(await load(id), { urls: false });
 }
 
-export async function deleteDraft(actor: ExpenseViewer, id: string): Promise<void> {
+export async function deleteExpense(actor: ExpenseViewer, id: string): Promise<void> {
   const e = await loadVisible(actor, id);
   authorize(e, "delete", actor);
   await withEvents(async (db) => {
-    const r = await db.expense.deleteMany({ where: { id, status: "DRAFT" } });
+    const r = await db.expense.deleteMany({ where: { id, status: e.status } });
     if (r.count !== 1) throw new ExpenseError("conflict", "This expense just changed. Reload and try again.");
     await emit(db, {
       type: "expense.deleted",
@@ -629,6 +636,22 @@ export async function deleteDraft(actor: ExpenseViewer, id: string): Promise<voi
     });
   });
   await deleteObjects(e.receipts.map((x) => x.s3Key)).catch(() => undefined);
+}
+
+export async function applyCardDefaultCategory(actor: ExpenseViewer, id: string): Promise<void> {
+  const e = await loadVisible(actor, id);
+  if (e.categoryId || !e.card?.defaultCategoryId || e.submitterId !== actor.userId) return;
+  const category = await prisma.expenseCategory.findFirst({
+    where: { id: e.card.defaultCategoryId, archivedAt: null },
+    select: { id: true },
+  });
+  if (!category) return;
+  const suggestion = { categoryId: category.id, reason: `Default for ${e.card.nickname}` };
+  const extraction = { ...extractionOf(e), suggestion } as unknown as Prisma.InputJsonValue;
+  await prisma.expense.updateMany({
+    where: { id, status: e.status, categoryId: null },
+    data: { categoryId: category.id, extraction },
+  });
 }
 
 export type Decision = { decision: "approve" | "return"; note?: string };
@@ -677,20 +700,23 @@ export async function decideExpense(actor: ExpenseViewer, id: string, input: Dec
     await record(data);
   }
 
-  if (!reviewOnly) {
+  if (action === "approve" && e.paidWith === "STAFF_CARD" && e.cardId && !data.statementChargeId) {
+    const cardId = e.cardId;
     afterCommit(() => {
-      void notifySafely({
-        eventType: action === "approve" ? "expense.approved" : "expense.returned",
-        createdByUserId: actor.userId,
-        message: {
-          title: `${action === "return" ? "Expense returned" : "Expense approved"}: ${titleOf(e)}`,
-          body: action === "return" ? note : null,
-          link: expenseLink(id),
-        },
-        recipients: [{ userId: e.submitterId }],
-      });
+      void runAutoMatch(cardId).catch(() => undefined);
     });
   }
+
+  const returned = action === "return";
+  const verdict = returned ? "Expense returned" : reviewOnly ? "Expense reviewed" : "Expense approved";
+  afterCommit(() => {
+    void notifySafely({
+      eventType: returned ? "expense.returned" : reviewOnly ? "expense.reviewed" : "expense.approved",
+      createdByUserId: actor.userId,
+      message: { title: `${verdict}: ${titleOf(e)}`, body: returned ? note : null, link: expenseLink(id) },
+      recipients: [{ userId: e.submitterId }],
+    });
+  });
   return toDetail(await load(id), { urls: false });
 }
 

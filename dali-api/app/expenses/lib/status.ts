@@ -90,7 +90,7 @@ export function canTransition(
       return { ok: true, to: "DRAFT" };
 
     case "delete":
-      if (expense.status !== "DRAFT") return wrongStatus();
+      if (!EDITABLE.includes(expense.status)) return wrongStatus();
       if (!isFiler) return reject("forbidden", "Only the person who filed it can delete it.");
       return { ok: true, to: "DELETED" };
 

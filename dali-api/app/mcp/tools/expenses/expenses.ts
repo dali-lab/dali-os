@@ -2,7 +2,7 @@ import {
   createFromReceipts,
   createNoReceipt,
   decideExpense,
-  deleteDraft,
+  deleteExpense,
   getExpense,
   listCategories,
   listExpenses,
@@ -99,7 +99,7 @@ const EXPENSE_ACTIONS = [
 
 export const MANAGE_EXPENSE_DEF = {
   name: "manage_expense",
-  description: `Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as "12.50"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (a draft only), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.`,
+  description: `Create and change expenses, with the same rules as the Expenses page. Money is a decimal string such as "12.50"; dates are YYYY-MM-DD. Actions: 'create' (needs receiptKeys from create_expense_receipt_upload, or noReceipt true with noReceiptReason; reads the receipts, fills in the merchant, date, total and a category suggestion; saves a draft), 'create_no_receipt', 'update' (the filer edits drafts and returned expenses; approvers can change only categoryId and purpose on a submitted one), 'submit' (a draft or returned expense with a merchant, date, total and category), 'withdraw' (filer, while submitted), 'delete' (the filer, a draft or returned expense), 'mark_paid' (staff, or the filer for their own approved expense), 'match_charge' (card owner or Core; ties an expense to a statement charge on the same card), 'unmatch_charge'. Approving and returning are in decide_expense. Returns the expense.`,
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -259,7 +259,7 @@ export async function runManageExpense(ctx: McpCtx, args: Args) {
       case "withdraw":
         return withdrawExpense(v, id);
       case "delete":
-        await deleteDraft(v, id);
+        await deleteExpense(v, id);
         return { deleted: true, expenseId: id };
       case "mark_paid":
         return markPaid(v, id);

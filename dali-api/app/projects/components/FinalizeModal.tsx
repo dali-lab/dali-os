@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRevalidator } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -9,6 +9,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { useDialog } from "~/components/ui/dialog";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
+import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
 
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
@@ -92,36 +93,8 @@ export function FinalizeModal({
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
 
-  // Mentors designated via the board's role badge who aren't P3 yet — finalize
-  // can promote them. Loaded when the modal opens; drives the promote notice +
-  // toggle below. Defaults to promoting (the common intent).
-  const [nonP3Mentors, setNonP3Mentors] = useState<{ name: string }[]>([]);
+  const nonP3Mentors = useNonP3Mentors(open, cycleId, projectId);
   const [promoteMentors, setPromoteMentors] = useState(true);
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/staffing/mentor-role?cycleId=${encodeURIComponent(cycleId)}`, {
-          credentials: "include",
-        });
-        if (!res.ok) return;
-        const d = (await res.json()) as {
-          nonP3Mentors: { userId: string; firstName: string; lastName: string }[];
-        };
-        if (!cancelled) {
-          setNonP3Mentors(
-            d.nonP3Mentors.map((m) => ({ name: `${m.firstName} ${m.lastName}`.trim() })),
-          );
-        }
-      } catch {
-        /* best-effort — the promote notice just won't show */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, cycleId]);
 
   // Persist the channel name + GitHub slug to the Project WITHOUT running
   // automations (keeps the project details page in sync). Cancel reverts edits.
@@ -219,7 +192,7 @@ export function FinalizeModal({
           automations: ids,
           slackChannel: slackChannel.trim() || undefined,
           githubTeamSlug: githubSlug.trim() || undefined,
-          promoteMentors,
+          promoteMentors: promoteMentors && nonP3Mentors.length > 0,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {
@@ -262,18 +235,12 @@ export function FinalizeModal({
         </div>
       )}
 
-      {nonP3Mentors.length > 0 && (
-        <div className="mb-3 rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2.5">
-          <Checkbox
-            checked={promoteMentors}
-            disabled={running}
-            onChange={(e) => setPromoteMentors(e.target.checked)}
-            label={`Promote ${nonP3Mentors.length} mentor${nonP3Mentors.length === 1 ? "" : "s"} to P3`}
-            description={`${nonP3Mentors.map((m) => m.name).join(", ")} ${nonP3Mentors.length === 1 ? "is" : "are"} staged to mentor but not yet P3. Finalizing promotes ${nonP3Mentors.length === 1 ? "them" : "them"} (assignment + eligibility) so the pairing is valid. Uncheck to pair without promoting.`}
-            className="text-sm"
-          />
-        </div>
-      )}
+      <PromoteMentorsNotice
+        mentors={nonP3Mentors}
+        checked={promoteMentors}
+        disabled={running}
+        onChange={setPromoteMentors}
+      />
 
       <div className="flex items-center justify-end gap-3 mb-2">
         <button

@@ -48,7 +48,7 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 [Staffing](/core/staffing) is a board with one column per project, plus an **Unassigned** column on the left for people who are not placed yet. Drag a member card between columns to place or move them. On a phone or tablet, tap **Move to** on the card and pick the column instead. Edits show up live for other Core members viewing the same term.
 
 - Choose a card to open the member's bid in the side panel, beside the board. In the bid you can press **Place here** next to a project, and the next bid in that column opens. Use the arrows in the panel header, or **J** and **K**, to move between bids. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
-- On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain.
+- On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain. The level menu marks their hired level, and flags higher levels with an arrow as promotions. Picking a higher level asks you to confirm, takes effect right away rather than at finalize, and sends Admins a notice.
 - On a card in a project column, the Mentor or Mentee badge sets how that person is paired for mentorship. It defaults to mentor at P3.
 - **Add member** puts someone who did not bid onto the board, in Unassigned. It can also add an external mentor to a project with **Add as external mentor**, choosing the project and domain, then **Add mentor**.
 - Use the search box and the domain picker to narrow the board.
@@ -68,9 +68,9 @@ Finalizing locks in a project's roster. Each project column has a finalize check
    - **Create team email group**.
 3. Choose **Finalize** and confirm. It is safe to run again, for example if a placement changes later.
 
-The Slack, GitHub and email steps only run in production. On staging they are skipped. If a mentor on the project is not yet P3, the modal offers to promote them first, and you can uncheck that.
+The Slack, GitHub and email steps only run in production. On staging they are skipped. If a mentor on the project is not yet P3, the modal names them and offers to promote them, and you can uncheck that. Nobody is promoted unless they are named there.
 
-To do every project at once, choose **Finalize all** at the top of the board. It defaults to propagating assignments only, and you opt in to Slack, GitHub and email for the run.
+To do every project at once, choose **Finalize all** at the top of the board. It defaults to propagating assignments only, and you opt in to Slack, GitHub and email for the run. It also names every mentor it would promote to P3, with their project.
 
 ## Term Slack channel and agreements
 

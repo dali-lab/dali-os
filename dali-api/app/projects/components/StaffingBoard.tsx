@@ -37,6 +37,7 @@ import { sanitizeChannelName } from "~/slack/lib/channel-name";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
+import { promotionConfirm } from "../lib/level-rules";
 
 type ProjectMeta = {
   id: string;
@@ -73,7 +74,7 @@ type Props = {
 };
 
 /** Name a card's member for confirm copy. */
-function cardName(card: MemberCardModel): string {
+function cardName(card: Pick<MemberCardModel, "firstName" | "lastName" | "email">): string {
   return [card.firstName, card.lastName].join(" ").trim() || card.email || "this member";
 }
 
@@ -166,6 +167,14 @@ export function StaffingBoard({
   const upsertDomainLevel = useCallback(
     async (userId: string, domainId: string, level: Level, domainName: string) => {
       const prev = domainLevelsByUser[userId] ?? [];
+      const member = members.find((m) => m.userId === userId);
+      const promotion = promotionConfirm({
+        name: member ? cardName(member) : "this member",
+        domainName,
+        from: prev.find((d) => d.domainId === domainId)?.level ?? null,
+        to: level,
+      });
+      if (promotion && !(await dialog.confirm(promotion))) return;
       const next: DomainLevel[] = prev.some((d) => d.domainId === domainId)
         ? prev.map((d) => (d.domainId === domainId ? { ...d, level } : d))
         : [...prev, { domainId, domainName, level }];
@@ -202,7 +211,7 @@ export function StaffingBoard({
         setError(err instanceof Error ? err.message : "Failed to update domain");
       }
     },
-    [assignments, cycleId, domainLevelsByUser, revalidator],
+    [assignments, cycleId, dialog, domainLevelsByUser, members, revalidator],
   );
 
   const toggleAssignmentDomain = useCallback(
