@@ -33,6 +33,7 @@ import {
   EMAIL_PURPOSE_KEYS,
   type EmailPurposeKey,
 } from "~/lib/email-identities";
+import { buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("senders");
 
@@ -235,7 +236,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
-  const { actionBtn, actionBtnPrimary, iconBtn } = useOsChrome();
+  const { actionBtn, iconBtn } = useOsChrome();
   const state = senderState(s);
 
   const disable = async () => {
@@ -308,7 +309,7 @@ function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: 
         {canConnect && (
           <a
             href={`/admin/authorize-gmail?purpose=${s.purpose}`}
-            className={s.sendAsEmail ? actionBtn() : actionBtnPrimary}
+            className={s.sendAsEmail ? actionBtn() : buttonClasses("primary", "sm")}
           >
             {s.sendAsEmail ? "Reconnect" : "Connect"}
           </a>

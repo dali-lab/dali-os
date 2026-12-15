@@ -42,6 +42,7 @@ import {
   type AuditPerson,
 } from "~/admin/components/AuditActor";
 import { loadPeopleById } from "~/admin/lib/people.server";
+import { Button } from "~/components/ui/Button";
 
 export const handle = adminHandle("audit-log");
 
@@ -231,7 +232,7 @@ function TimelineEntry({ e, areaLabel }: { e: EntryRow; areaLabel: string }) {
 export default function AdminConsoleActivity() {
   const { page, hasNext, filters, anyFilter, actions, areas, entries, now } =
     useLoaderData<typeof loader>();
-  const { panel, actionBtn, actionBtnPrimary } = useOsChrome();
+  const { panel, actionBtn } = useOsChrome();
   const [action, setAction] = useState<string>(filters.action ?? "");
   const actionOptions = useMemo(
     () => [{ value: "", label: "All actions" }, ...actions.map((a) => ({ value: a, label: a }))],
@@ -311,9 +312,9 @@ export default function AdminConsoleActivity() {
               Clear filters
             </Link>
           )}
-          <button type="submit" className={actionBtnPrimary}>
+          <Button variant="primary" size="sm" type="submit">
             Apply
-          </button>
+          </Button>
         </div>
       </Form>
 

@@ -338,7 +338,7 @@ function BoardColumn<TCard>({
       data-testid="board-column"
       className={cn(
         shellClass,
-        (isOver || dropIndex >= 0) && "ring-2 ring-os-accent/50",
+        (isOver || dropIndex >= 0) && "ring-2 ring-os-accent-ink/50",
       )}
     >
       <div

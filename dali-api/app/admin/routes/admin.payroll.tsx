@@ -48,6 +48,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { Tooltip as UiTooltip, InfoTip } from "~/components/ui/floating";
 import { PayrollUploadModal } from "~/admin/components/PayrollUploadModal";
 import { PayrollBudgetPanel } from "~/admin/components/PayrollBudgetPanel";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const handle = adminHandle("reconcile");
 
@@ -244,7 +245,7 @@ type TabKey =
 
 export default function PayrollReconcile() {
   const data = useLoaderData<typeof loader>();
-  const { panel, actionBtnPrimary, bodyText } = useOsChrome();
+  const { panel, bodyText } = useOsChrome();
   const [tab, setTab] = useState<TabKey>("summary");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [chartWarningDismissed, setChartWarningDismissed] = useState(false);
@@ -266,9 +267,9 @@ export default function PayrollReconcile() {
 
   const tabs: { key: TabKey; label: string; badge?: string; alert?: boolean }[] = [
     { key: "summary", label: "Summary" },
-    { key: "payroll-data", label: "Payroll Data" },
-    { key: "projects", label: "Project Summaries" },
-    { key: "chart-strings", label: "Chart Strings" },
+    { key: "payroll-data", label: "Payroll data" },
+    { key: "projects", label: "Project summaries" },
+    { key: "chart-strings", label: "Chart strings" },
     {
       key: "discrepancies",
       label: "Discrepancies",
@@ -300,7 +301,7 @@ export default function PayrollReconcile() {
                   download
                   data-discover="false"
                   aria-label="Export CSV"
-                  className={actionBtnPrimary}
+                  className={buttonClasses("primary", "sm")}
                 >
                   <Download className="h-4 w-4" /> Export
                 </a>
@@ -354,7 +355,7 @@ export default function PayrollReconcile() {
                   aria-selected={tab === t.key}
                   onClick={() => setTab(t.key)}
                   className={cn(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+                    "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
                     tab === t.key
                       ? "bg-background text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
@@ -507,7 +508,7 @@ function ChartStringEntry({
   projectName: string;
   termId: string;
 }) {
-  const { actionBtnPrimary, actionBtn } = useOsChrome();
+  const { actionBtn } = useOsChrome();
   const fetcher = useFetcher<SetChartStringResult>();
   const [editing, setEditing] = useState(false);
   const saving = fetcher.state !== "idle";
@@ -550,9 +551,9 @@ function ChartStringEntry({
         aria-label={`Chart string for ${projectName}`}
         className="w-60"
       />
-      <button type="submit" disabled={saving} className={cn(actionBtnPrimary, "disabled:opacity-50")}>
+      <Button variant="primary" size="sm" type="submit" disabled={saving}>
         {saving ? "Saving…" : "Save"}
-      </button>
+      </Button>
       <button type="button" onClick={() => setEditing(false)} className={actionBtn()}>
         Cancel
       </button>

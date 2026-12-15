@@ -40,7 +40,7 @@ import {
 } from "~/lib/infra/provision.server";
 import { NewProjectInfraFields } from "~/projects/components/NewProjectInfraFields";
 import { ViewToggle, useViewPreference } from "~/components/ViewToggle";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button, buttonClasses } from "~/components/ui/Button";
 import { ProjectCoverImage } from "~/projects/components/ProjectCoverImage";
 import { OsProjectCard, OsStatusTag, PublicPill } from "~/projects/components/OsProjectCard";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -531,9 +531,9 @@ export default function ProjectsListPage() {
               setCreating(false);
             }}
           >
-            <button type="submit" className="os-btn-primary">
+            <Button variant="primary" size="md" type="submit">
               Create
-            </button>
+            </Button>
           </ModalFooter>
         </Form>
       </Modal>
@@ -646,7 +646,7 @@ function ProjectsCards({ rows, onNew }: { rows: ProjectRow[]; onNew?: () => void
         <button
           type="button"
           onClick={onNew}
-          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-os-container bg-transparent text-os-grey transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/60"
+          className="flex min-h-[290px] flex-col items-center justify-center gap-2 rounded-os-card border-2 border-dashed border-os-container bg-transparent text-os-grey transition-colors hover:border-os-container-hi hover:bg-os-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
         >
           <Plus className="h-6 w-6" aria-hidden />
           <span className="text-sm font-medium">New project</span>

@@ -29,7 +29,7 @@ export function MeetingRecorder({
   /** Ask for someone's permission in the start sheet before recording. */
   consent?: RecordConsent;
 }) {
-  const { actionBtnPrimary, actionIcon } = useOsChrome();
+  const { actionIcon } = useOsChrome();
 
   if (!rec.canShowRecorder) return null;
 
@@ -67,8 +67,7 @@ export function MeetingRecorder({
       aria-pressed={rec.phase !== "idle" ? rec.open : undefined}
       data-recording={live || undefined}
       className={cn(
-        settled ? "os-edit-btn os-edit-btn--strong h-8" : actionBtnPrimary,
-        live && "border-os-accent bg-os-accent text-navy-deep hover:border-accent-coral-light hover:bg-accent-coral-light",
+        settled ? "os-edit-btn os-edit-btn--strong h-8" : buttonClasses("primary", "sm"),
       )}
     >
       {processing ? <ProgressRing fraction={processing.fraction} className={actionIcon} /> : <Mic className={actionIcon} />}

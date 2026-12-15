@@ -19,17 +19,17 @@ export const VIBE_META: Record<
   // themes.
   Good: {
     label: "Excellent",
-    dot: "bg-[#9fe0a8]",
+    dot: "bg-os-green",
     pill: "bg-os-green/15 text-os-green border-os-green/40",
   },
   Ok: {
     label: "Room for improvement",
-    dot: "bg-[#f2b84b]",
+    dot: "bg-os-amber",
     pill: "bg-os-amber/15 text-os-amber border-os-amber/40",
   },
   Bad: {
     label: "Concerning",
-    dot: "bg-[#ff6b6b]",
+    dot: "bg-os-red",
     pill: "bg-os-red/15 text-os-red border-os-red/40",
   },
 };
