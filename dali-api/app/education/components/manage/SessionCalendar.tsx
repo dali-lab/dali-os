@@ -73,13 +73,13 @@ function DayCell({
       className={cn(
         cellClass,
         onNew &&
-          "cursor-pointer transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-accent",
+          "cursor-pointer transition-colors hover:bg-os-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-os-focus",
       )}
     >
       <span
         className={cn(
           "flex h-6 w-6 items-center justify-center rounded-full text-xs",
-          day === today ? "bg-os-accent font-semibold text-os-bg" : muted ? "text-os-muted" : "text-foreground",
+          day === today ? "bg-os-accent font-semibold text-os-on-accent" : muted ? "text-os-muted" : "text-foreground",
         )}
       >
         {Number(day.slice(8, 10))}
