@@ -33,6 +33,7 @@ export type BoardWaitlistEntry = {
   firstName: string;
   lastName: string;
   email: string | null;
+  photoUrl: string | null;
   domainId: string;
   domainName: string;
   rank: number;
@@ -457,7 +458,7 @@ export function waitlistMember(entries: BoardWaitlistEntry[], staleDomainIds: st
     firstName: first.firstName,
     lastName: first.lastName,
     email: first.email,
-    photoUrl: null,
+    photoUrl: first.photoUrl,
     isAdmin: false,
     coreTitles: [],
     preferences: [],

@@ -738,7 +738,6 @@ export function StaffingBoard({
 
   const unassignedCards = board[UNASSIGNED] ?? [];
   const waitlistCardCount = unassignedCards.filter((c) => c.possibleHire).length;
-  const termCode = terms.find((t) => t.id === termId)?.code ?? "";
 
   const columns: KanbanColumn<MemberCardModel>[] = [
     {

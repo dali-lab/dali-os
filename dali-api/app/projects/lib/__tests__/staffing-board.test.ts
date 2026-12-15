@@ -549,6 +549,7 @@ function wl(over: Partial<BoardWaitlistEntry> = {}): BoardWaitlistEntry {
     firstName: "Ada",
     lastName: "Lovelace",
     email: "ada@example.edu",
+    photoUrl: null,
     domainId: "d1",
     domainName: "Development",
     rank: 3,

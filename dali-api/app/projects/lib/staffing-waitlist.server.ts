@@ -1,23 +1,27 @@
 import { prisma } from "~/lib/db.server";
+import { resolvePhotoUrl } from "~/lib/photo";
 import { listActiveWaitlistEntries } from "~/hiring/lib/waitlist.server";
 import type { BoardWaitlistEntry } from "./staffing-board";
 import type { DomainLevel } from "./staffing-assign.server";
 
 export async function listBoardWaitlist(termId: string): Promise<BoardWaitlistEntry[]> {
-  const entries = await listActiveWaitlistEntries();
-  return entries
-    .filter((e) => e.cycle.applicants === "Students" && e.startTermId === termId)
-    .map((e) => ({
+  const entries = (await listActiveWaitlistEntries()).filter(
+    (e) => e.cycle.applicants === "Students" && e.startTermId === termId,
+  );
+  return Promise.all(
+    entries.map(async (e) => ({
       domainApplicationId: e.domainApplicationId,
       userId: e.applicant.userId,
       firstName: e.applicant.firstName ?? "",
       lastName: e.applicant.lastName ?? "",
       email: e.applicant.dartmouthEmail,
+      photoUrl: await resolvePhotoUrl(e.applicant.photoUrl),
       domainId: e.domain.id,
       domainName: e.domain.displayName ?? e.domain.name,
       rank: e.rank,
       cycleName: e.cycle.name,
-    }));
+    })),
+  );
 }
 
 export async function nonMemberIds(userIds: string[]): Promise<Set<string>> {

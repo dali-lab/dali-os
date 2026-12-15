@@ -60,6 +60,7 @@ export interface WaitlistEntry {
     firstName: string | null;
     lastName: string | null;
     dartmouthEmail: string | null;
+    photoUrl: string | null;
   };
   domain: {
     id: string;
@@ -114,6 +115,7 @@ export async function listActiveWaitlistEntries(opts?: {
               firstName: true,
               lastName: true,
               dartmouthEmail: true,
+              photoUrl: true,
             },
           },
           applicationCycle: {
@@ -149,6 +151,7 @@ export async function listActiveWaitlistEntries(opts?: {
         firstName: da.application.user.firstName,
         lastName: da.application.user.lastName,
         dartmouthEmail: da.application.user.dartmouthEmail,
+        photoUrl: da.application.user.photoUrl,
       },
       domain: {
         id: da.domain.id,
