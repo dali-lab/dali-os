@@ -11,7 +11,7 @@ const confirm = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 
-import { LevelUpAction, type LevelUpRow } from "../LevelUpActions";
+import { LevelUpAction, useLevelUpTable, type LevelUpRow } from "../LevelUpActions";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -98,5 +98,59 @@ describe("LevelUpAction", () => {
     const el = await mount(row({ targetPromotion: null }), true);
     expect(el.textContent).toBe("Map columns");
     expect(button("Dismiss")).toBeUndefined();
+  });
+
+  describe("useLevelUpTable", () => {
+    function Probe() {
+      const { tableProps } = useLevelUpTable(true, false);
+      return <div>{tableProps!.trailing[0].cell({ submissionId: "s1", userId: "u1", name: "Grace Hopper", targetPromotion: target })}</div>;
+    }
+    async function mountProbe() {
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+      const router = createMemoryRouter([{ path: "/", loader: () => null, element: createElement(Probe) }]);
+      await act(async () => {
+        root.render(createElement(RouterProvider, { router }));
+      });
+    }
+
+    it("confirms with a question and posts the promotion only through onConfirm", async () => {
+      const fetchMock = vi.fn().mockResolvedValue(Response.json({ ok: true }));
+      vi.stubGlobal("fetch", fetchMock);
+      confirm.mockImplementation(async (opts: { onConfirm: () => Promise<string | void> }) => {
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(await opts.onConfirm()).toBeUndefined();
+        return true;
+      });
+      await mountProbe();
+      await act(async () => button("Level Up → P3")!.click());
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Level up Grace Hopper to P3?", description: "Grace Hopper moves to P3 in Product.", confirmLabel: "Level up" }),
+      );
+      const body = fetchMock.mock.calls[0][1].body as FormData;
+      expect([body.get("intent"), body.get("userId"), body.get("domainId"), body.get("targetLevel")]).toEqual(["level-up-member", "u1", "d1", "P3"]);
+    });
+
+    it("hands the server's error back so the dialog shows it inline", async () => {
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "Forbidden" }, { status: 403 })));
+      let message: string | void = undefined;
+      confirm.mockImplementation(async (opts: { onConfirm: () => Promise<string | void> }) => {
+        message = await opts.onConfirm();
+        return false;
+      });
+      await mountProbe();
+      await act(async () => button("Level Up → P3")!.click());
+      expect(message).toBe("Forbidden");
+    });
+
+    it("does not post when Core backs out", async () => {
+      const fetchMock = vi.fn();
+      vi.stubGlobal("fetch", fetchMock);
+      confirm.mockResolvedValue(false);
+      await mountProbe();
+      await act(async () => button("Level Up → P3")!.click());
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });
