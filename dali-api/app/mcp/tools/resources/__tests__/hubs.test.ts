@@ -52,12 +52,12 @@ beforeEach(() => {
 });
 
 describe("registration", () => {
-  it("lists two read-only tools behind the resources flag", () => {
+  it("lists two read-only tools open to every member", () => {
     expect(RESOURCES_TOOLS.map((t) => t.def.name)).toEqual([
       "list_resources_pages",
       "get_resources_page",
     ]);
-    expect(RESOURCES_TOOLS.every((t) => t.featureFlag === "resources")).toBe(true);
+    expect(RESOURCES_TOOLS.every((t) => t.featureFlag === undefined)).toBe(true);
     const scopes = Object.fromEntries(RESOURCES_TOOLS.map((t) => [t.def.name, t.def.requiredScope]));
     expect(scopes).toEqual({
       list_resources_pages: "mcp:read",

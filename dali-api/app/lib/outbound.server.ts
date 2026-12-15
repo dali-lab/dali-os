@@ -15,6 +15,7 @@
 
 import { isUniqueViolation } from "~/lib/prisma-errors";
 import { prisma, Prisma } from "~/lib/db.server";
+import { retry } from "~/lib/retry";
 import { sendEmail, type EmailAttachment } from "~/lib/gmail";
 import { getSender, noteSenderHealth } from "~/lib/gmail-integration.server";
 import {
@@ -30,6 +31,7 @@ import { getAppEnv } from "~/lib/app-env";
 import { slackSendAllowed } from "~/slack/lib/send-gate";
 import type { EmailSendPurpose } from "~/generated/prisma/client";
 import type { JobContext, JobResult } from "~/jobs/registry";
+import { jobFailures } from "~/lib/job-failures.server";
 
 export type OutboundChannel = "email" | "slack_dm" | "slack_channel";
 
@@ -172,7 +174,6 @@ export async function drainNow(ids: Array<string | null>): Promise<void> {
   }
 }
 
-/** Job handler: sweep all due Pending / stale-Sending rows. */
 export async function runOutboundDrain(ctx: JobContext): Promise<JobResult> {
   const s = ctx.settings;
   const cfg: DrainConfig = {
@@ -182,16 +183,32 @@ export async function runOutboundDrain(ctx: JobContext): Promise<JobResult> {
     baseBackoffSeconds: s.baseBackoffSeconds ?? DEFAULT_DRAIN.baseBackoffSeconds,
     lockSeconds: s.lockSeconds ?? DEFAULT_DRAIN.lockSeconds,
   };
-  const sent = await drainRows(null, cfg);
-  return { items: sent };
+  const tally = await drainRows(null, cfg);
+  const failures = jobFailures("outbound-drain");
+  for (const f of tally.failures) failures.record(f.label, f.err);
+  const parts = [
+    tally.deferred > 0 ? `${tally.deferred} deferred` : null,
+    tally.canceled > 0 ? `${tally.canceled} canceled` : null,
+  ].filter(Boolean);
+  return {
+    items: tally.sent,
+    ...failures.result(),
+    ...(parts.length > 0 ? { note: parts.join(", ") } : {}),
+  };
 }
 
-async function drainRows(ids: string[] | null, cfg: DrainConfig): Promise<number> {
+type DrainFailure = { label: string; err: unknown };
+type DrainTally = { sent: number; deferred: number; canceled: number; failures: DrainFailure[] };
+type ProcessOutcome =
+  | { kind: "sent" | "deferred" | "canceled" | "skipped" }
+  | { kind: "failed"; label: string; err: unknown };
+
+async function drainRows(ids: string[] | null, cfg: DrainConfig): Promise<DrainTally> {
+  const tally: DrainTally = { sent: 0, deferred: 0, canceled: 0, failures: [] };
   const now = new Date();
   const candidates = await prisma.outboundMessage.findMany({
     where: {
-      // Pending is due work; a stale "Sending" (past its lock) is a crashed
-      // send we reclaim.
+      // A stale "Sending" (past its lock) is a crashed send we reclaim.
       status: { in: ["Pending", "Sending"] },
       nextAttemptAt: { lte: now },
       ...(ids ? { id: { in: ids } } : {}),
@@ -200,24 +217,27 @@ async function drainRows(ids: string[] | null, cfg: DrainConfig): Promise<number
     take: ids ? undefined : cfg.batchSize,
     select: { id: true },
   });
-  if (candidates.length === 0) return 0;
+  if (candidates.length === 0) return tally;
 
   const queue = candidates.map((c) => c.id);
-  let sent = 0;
   const worker = async () => {
     for (;;) {
       const id = queue.shift();
       if (!id) return;
-      if (await processOne(id, cfg)) sent += 1;
+      const outcome = await processOne(id, cfg);
+      if (outcome.kind === "sent") tally.sent += 1;
+      else if (outcome.kind === "deferred") tally.deferred += 1;
+      else if (outcome.kind === "canceled") tally.canceled += 1;
+      else if (outcome.kind === "failed") tally.failures.push({ label: outcome.label, err: outcome.err });
     }
   };
   await Promise.all(
     Array.from({ length: Math.min(cfg.maxConcurrency, queue.length) }, worker),
   );
-  return sent;
+  return tally;
 }
 
-async function processOne(id: string, cfg: DrainConfig): Promise<boolean> {
+async function processOne(id: string, cfg: DrainConfig): Promise<ProcessOutcome> {
   const now = new Date();
   // Atomic CAS claim: the WHERE re-checks status + due, so an inline attempt and
   // the tick can't both own a row. Setting nextAttemptAt into the future locks it.
@@ -225,13 +245,15 @@ async function processOne(id: string, cfg: DrainConfig): Promise<boolean> {
     where: { id, status: { in: ["Pending", "Sending"] }, nextAttemptAt: { lte: now } },
     data: { status: "Sending", nextAttemptAt: new Date(now.getTime() + cfg.lockSeconds * 1000) },
   });
-  if (claim.count !== 1) return false; // lost the race, or not due
+  if (claim.count !== 1) return { kind: "skipped" };
 
   const row = await prisma.outboundMessage.findUnique({ where: { id } });
-  if (!row) return false;
+  if (!row) return { kind: "skipped" };
+  const label = `${row.channel} ${row.id}`;
 
+  let outcome: SendOutcome;
   try {
-    const outcome = await sendOne(row, (slackTs) =>
+    outcome = await sendOne(row, (slackTs) =>
       prisma.outboundMessage.update({ where: { id }, data: { slackTs } }),
     );
     if (outcome.cancel) {
@@ -239,29 +261,57 @@ async function processOne(id: string, cfg: DrainConfig): Promise<boolean> {
         where: { id },
         data: { status: "Canceled", lastError: outcome.reason ?? "canceled" },
       });
-      return false;
+      return { kind: "canceled" };
     }
     if (outcome.deferUntil) {
       await prisma.outboundMessage.update({
         where: { id },
         data: { status: "Pending", nextAttemptAt: outcome.deferUntil, lastError: outcome.reason ?? null },
       });
-      return false;
+      return { kind: "deferred" };
     }
-    await prisma.outboundMessage.update({
-      where: { id },
-      data: {
-        status: "Sent",
-        sentAt: new Date(),
-        senderId: outcome.senderId ?? row.senderId,
-        lastError: null,
-      },
-    });
-    await markNotificationDelivered(row.notificationId, row.channel);
-    return true;
   } catch (err) {
     await handleFailure(row.id, row.attempts, err, cfg);
-    return false;
+    return { kind: "failed", label, err };
+  }
+
+  // Past this point the message is out: nothing below may route to handleFailure, or it is sent again.
+  try {
+    await retry(
+      () =>
+        prisma.outboundMessage.update({
+          where: { id },
+          data: {
+            status: "Sent",
+            sentAt: new Date(),
+            senderId: outcome.senderId ?? row.senderId,
+            lastError: null,
+          },
+        }),
+      { backoffsMs: SENT_WRITE_RETRY_MS },
+    );
+  } catch (err) {
+    return { kind: "failed", label: `${label} sent but not marked Sent`, err };
+  }
+  await bestEffort(label, async () => {
+    if (outcome.senderId) {
+      await incrementUsage(outcome.senderId);
+      await noteSenderHealth(outcome.senderId, null);
+    }
+  });
+  await bestEffort(label, () => markNotificationDelivered(row.notificationId, row.channel));
+  return { kind: "sent" };
+}
+
+// A row left in Sending is re-sent once its lock expires, so a brief database
+// blip on this write must not give up on the first try.
+export const SENT_WRITE_RETRY_MS = [250, 1_000, 4_000];
+
+async function bestEffort(label: string, fn: () => Promise<unknown>): Promise<void> {
+  try {
+    await fn();
+  } catch (err) {
+    console.error(`[outbound] ${label} post-send bookkeeping failed:`, err);
   }
 }
 
@@ -320,8 +370,6 @@ async function sendOne(
       await noteSenderHealth(sender.id, err instanceof Error ? err.message : String(err));
       throw err;
     }
-    await incrementUsage(sender.id);
-    await noteSenderHealth(sender.id, null);
     return { senderId: sender.id };
   }
 
@@ -391,9 +439,7 @@ async function markNotificationDelivered(
   const field =
     channel === "email" ? "emailedAt" : channel === "slack_dm" ? "slackDmAt" : null;
   if (!field) return;
-  await prisma.notification
-    .update({ where: { id: notificationId }, data: { [field]: new Date() } })
-    .catch(() => {}); // best-effort: the row may have been deleted by retention
+  await prisma.notification.updateMany({ where: { id: notificationId }, data: { [field]: new Date() } });
 }
 
 async function senderCap(senderId: string): Promise<number | null> {

@@ -13,11 +13,20 @@ The [Admin overview](/admin) shows what needs attention right now. Each sidebar 
 
 ## Platform
 
-**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status (**Healthy**, **Failing**, **Running**, **Paused** or **Not run yet**), the schedule, and the last and next run.
+**Jobs** ([/admin/platform/jobs](/admin/platform/jobs)) lists the background jobs that run on a schedule, such as digests, reminders and scheduled announcements. Each row shows a status, the schedule and next run, and what the last run did: how many items it handled, how many failed, and a short note. Search by name, or filter to **Needs attention** or **Paused**.
 
-- Change the interval (minutes between runs) and any job settings, then select **Save**.
+- **Healthy**: the last run finished with nothing failed.
+- **Partial failures**: some of the last run's work did not go through. The job's details show a sample of the errors, and the job tries that work again on its next run.
+- **Failing**: the last run failed outright, or everything it tried failed.
+- **Overdue**: the job has not run on schedule, which usually means the job runner stopped.
+- **Running**, **Paused** and **Not run yet** mean what they say.
+
+Failing, partial failures and overdue jobs are listed first and show up on the Admin overview.
+
+- Select a job to open its details: the full error, its settings and its recent runs. Runs that found nothing to do are not kept.
+- Change the minutes between runs and any job settings in the details, then select **Save**.
 - Use the switch at the end of the row to pause or resume one job.
-- Select **Run now** to run it immediately. Confirm first, because some jobs email or Slack members right away. A failing job shows **Retry now** and its error message.
+- Select **Run now** (the play button) to run it immediately. Confirm first, because some jobs email or Slack members right away. A job with problems shows **Retry now**. A message tells you how the run went.
 - Digest jobs only send inside their time window, so **Run now** outside it does nothing.
 
 **Feature flags** ([/admin/platform/flags](/admin/platform/flags)) controls who sees features that are still being rolled out. Search for a flag, open it, and choose who it is on for: **Everyone**, one or more roles, or named people. Select **Save**. Turning a flag on for everyone asks you to confirm. Flags are off by default, and a flag only works for someone if it is switched on and they match its targeting.

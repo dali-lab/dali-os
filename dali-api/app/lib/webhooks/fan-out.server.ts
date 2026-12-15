@@ -10,10 +10,15 @@ import { isLabMember } from "~/lib/roles";
 import { keyAllowsTool } from "~/mcp/tool-policy";
 
 export type Pair = { subscriptionId: string; eventId: string };
+export type MatchError = (eventId: string, label: string, error: unknown) => void;
 
 const TEST_EVENT = "webhook.test";
 
-export async function matchDeliveries(events: EventRow[], request: Request = new Request("http://internal/events-dispatch")): Promise<Pair[]> {
+export async function matchDeliveries(
+  events: EventRow[],
+  request: Request = new Request("http://internal/events-dispatch"),
+  onError?: MatchError,
+): Promise<Pair[]> {
   const types = [...new Set(events.map((e) => e.type))];
   const testIds = events.filter((e) => e.type === TEST_EVENT).map((e) => e.entityId);
   const subscriptions = await prisma.webhookSubscription.findMany({
@@ -61,9 +66,15 @@ export async function matchDeliveries(events: EventRow[], request: Request = new
   for (const event of events) {
     for (const sub of subscriptions) {
       const subscribed = event.type === TEST_EVENT ? event.entityId === sub.id : sub.eventTypes.includes(event.type);
-      if (!subscribed || !(await ownerAllowed(sub))) continue;
-      const viewerId = sub.serviceAccount?.userId ?? sub.userId!;
-      if (await visible(event, viewerId)) pairs.push({ subscriptionId: sub.id, eventId: event.id });
+      if (!subscribed) continue;
+      try {
+        if (!(await ownerAllowed(sub))) continue;
+        const viewerId = sub.serviceAccount?.userId ?? sub.userId!;
+        if (await visible(event, viewerId)) pairs.push({ subscriptionId: sub.id, eventId: event.id });
+      } catch (err) {
+        if (!onError) throw err;
+        onError(event.id, `subscription ${sub.id}`, err);
+      }
     }
   }
   return pairs;
@@ -82,7 +93,7 @@ export async function insertDeliveries(tx: DispatchTx, committed: EventRow[], pa
 }
 
 export const webhookFanOut: FanOut = {
-  prepare: (events) => matchDeliveries(events),
+  prepare: (events, report) => matchDeliveries(events, undefined, report),
   commit: async (tx, events, prepared) => {
     if ((await insertDeliveries(tx, events, prepared as Pair[])) > 0) runAfterCommit(kickWebhookDelivery);
   },

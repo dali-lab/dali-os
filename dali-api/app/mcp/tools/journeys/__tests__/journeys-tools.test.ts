@@ -47,7 +47,7 @@ const call = (name: string, args: Record<string, unknown>) => tool(name).run(ctx
 beforeEach(() => {
   vi.clearAllMocks();
   state.draft = { title: "J", description: "", modules: [mod("a"), mod("b", ["a"])] };
-  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, leadDomainIds: [] });
+  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: false, leadDomainIds: [] });
   server.editDraft.mockImplementation(async (_v, id, edit) => {
     state.draft = JSON.parse(JSON.stringify(await edit(state.draft)));
     return { ok: true, draft: { id, ...state.draft }, version: "v2" };
@@ -69,6 +69,17 @@ describe("registration", () => {
   it("refuses callers without journeys turned on", async () => {
     server.resolveJourneyViewer.mockResolvedValue(null);
     await expect(call("list_journeys", {})).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe("list_journeys", () => {
+  it("says where the caller can create journeys", async () => {
+    server.listViewerJourneys.mockResolvedValue([]);
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "none" });
+    server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: true, leadDomainIds: [] });
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "any domain" });
+    server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: false, leadDomainIds: ["d1"] });
+    expect(await call("list_journeys", {})).toMatchObject({ canCreateIn: "the domains you lead" });
   });
 });
 

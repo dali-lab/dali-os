@@ -1226,7 +1226,6 @@ One Resources page: title, domain, published state and its page as Markdown. Pas
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys and service accounts (`member_read`, `project`)
 - **Effect:** Read only
-- **Feature flag:** `resources`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1486,7 +1485,6 @@ List alumni and how far each has got onto DALI OS. Core only. Each row has name,
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Read only
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1950,7 +1948,7 @@ This tool takes no input.
 
 ### `list_jobs`
 
-List all background jobs with their interval, settings, enabled state and last run. Core leads only.
+List all background jobs with their interval, settings, enabled state, health and last run (items done, failed count, note, error). Core leads only.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Core members
@@ -2129,7 +2127,6 @@ List the booking links the signed-in member owns: title, URL, kind, lengths, whe
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys only
 - **Effect:** Read only
-- **Feature flag:** `booking-links`
 
 This tool takes no input.
 
@@ -2253,7 +2250,6 @@ List alumni outreach cards (one alum on one role of an initiative). Core only. E
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Read only
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2439,7 +2435,6 @@ List the Resources pages you can open, one per domain: id, domain, title, whethe
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Personal keys and service accounts (`member_read`, `project`)
 - **Effect:** Read only
-- **Feature flag:** `resources`
 
 This tool takes no input.
 
@@ -2566,7 +2561,6 @@ Read and edit alumni outreach initiatives and their roles. Core only. Pass `acti
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -3071,7 +3065,7 @@ Enable/disable/configure or immediately trigger a background job. Actions: set_c
 
 ### `manage_journey`
 
-Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
+Create and manage onboarding journeys. Actions: create (domain code, optional title/description; starts as a private draft you own, with one Welcome module), duplicate (journeyId; a new private draft you own with the journey's content, titled '&lt;title&gt; (copy)' unless you pass a title; copies your draft if you edit the journey, else its live version; Core, domain leads and instructors), update (title, description, recommended), publish (makes the current draft live for learners; fails while publishIssues remain), discard (drops unpublished changes; a never-published journey is deleted, owners only), delete (owners only; removes learner progress too). Core and instructors can create in any domain, domain leads in the domains they lead. Edit modules with manage_journey_module, pages with manage_journey_page, slides with manage_journey_slides, labs and quizzes with set_journey_activity, and access with manage_journey_access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -3344,7 +3338,6 @@ Add alumni to outreach roles and track them. Core only. No email is sent. Pass `
 - **Who can use it:** Core members
 - **API keys:** Not available to API keys (Core or Admin tool)
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `alumni-outreach`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |

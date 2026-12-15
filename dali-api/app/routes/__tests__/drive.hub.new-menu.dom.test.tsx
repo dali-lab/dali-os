@@ -171,10 +171,10 @@ describe("New menu: New notebook", () => {
     expect(item.hasAttribute("disabled") || item.getAttribute("aria-disabled") === "true").toBe(true);
   });
 
-  it("sits right after New whiteboard", async () => {
+  it("sits right after New whiteboard and New slide deck", async () => {
     await mountMenu(scope({ id: "lab" }));
     const labels = Array.from(document.querySelectorAll('[role="menuitem"]')).map((el) => el.textContent);
-    expect(labels.indexOf("New notebook")).toBe(labels.indexOf("New whiteboard") + 1);
+    expect(labels.slice(labels.indexOf("New whiteboard"), labels.indexOf("New notebook") + 1)).toEqual(["New whiteboard", "New slide deck", "New notebook"]);
   });
 
   it("posts a lab notebook and reveals it in place", async () => {
@@ -411,7 +411,6 @@ const openDecks = async () => {
 
 describe("New menu: New slide deck submenu", () => {
   it("groups blank, template and PowerPoint decks under one entry", async () => {
-    flags.on.add("drive-slides");
     await mountMenu(scope({ id: "lab" }));
     expect(document.querySelector('[data-testid="drive-new-slides-lab"]')).toBeNull();
     await openDecks();
@@ -421,10 +420,6 @@ describe("New menu: New slide deck submenu", () => {
     expect(top.filter((t) => /deck/i.test(t))).toEqual(["New slide deck"]);
   });
 
-  it("is not offered when slides are off", async () => {
-    await mountMenu(scope({ id: "lab" }));
-    expect(deckSub()).toBeNull();
-  });
 });
 
 describe("New menu: New deck from PowerPoint", () => {
@@ -445,18 +440,13 @@ describe("New menu: New deck from PowerPoint", () => {
     pptx.stashImport.mockReset().mockReturnValue(true);
   });
 
-  it.each([
-    [[], false],
-    [["drive-slides"], true],
-  ] as const)("flags %j: offered is %s", async (on, offered) => {
-    for (const f of on) flags.on.add(f);
+  it("is offered in the deck submenu", async () => {
     await mountMenu(scope({ id: "lab" }));
-    if (deckSub()) await openDecks();
-    expect(item() !== null).toBe(offered);
+    await openDecks();
+    expect(item()).not.toBeNull();
   });
 
   it("creates a deck named after the file and hands it the prepared slides", async () => {
-    flags.on.add("drive-slides");
     const createSlides = vi.fn().mockResolvedValue("deck1");
     await mountMenu(scope({ id: "lab" }), null, { createSlides });
     await pick(pptxFile());
@@ -466,7 +456,6 @@ describe("New menu: New deck from PowerPoint", () => {
   });
 
   it("rejects a file that isn't a .pptx before reading it", async () => {
-    flags.on.add("drive-slides");
     const createSlides = vi.fn();
     await mountMenu(scope({ id: "lab" }), null, { createSlides });
     await pick(pptxFile("notes.pdf"));
@@ -477,7 +466,6 @@ describe("New menu: New deck from PowerPoint", () => {
   });
 
   it("creates no deck when the file can't be read", async () => {
-    flags.on.add("drive-slides");
     pptx.parsePptxFile.mockRejectedValue(new Error("That file couldn't be read."));
     const createSlides = vi.fn();
     await mountMenu(scope({ id: "lab" }), null, { createSlides });
@@ -488,7 +476,6 @@ describe("New menu: New deck from PowerPoint", () => {
   });
 
   it("opens the empty deck and says so when the slides can't be carried over", async () => {
-    flags.on.add("drive-slides");
     pptx.stashImport.mockReturnValue(false);
     await mountMenu(scope({ id: "lab" }), null, { createSlides: vi.fn().mockResolvedValue("deck2") });
     await pick(pptxFile());
@@ -497,7 +484,6 @@ describe("New menu: New deck from PowerPoint", () => {
   });
 
   it("stops when the deck can't be created", async () => {
-    flags.on.add("drive-slides");
     await mountMenu(scope({ id: "lab" }), null, { createSlides: vi.fn().mockResolvedValue(null) });
     await pick(pptxFile());
     expect(pptx.stashImport).not.toHaveBeenCalled();

@@ -15,6 +15,7 @@ vi.mock("../http.server", () => ({ postJson: h.postJson }));
 vi.mock("~/lib/notify.server", () => ({ notify: h.notify }));
 
 import { createHmac } from "node:crypto";
+import { jobFailures, type JobFailures } from "~/lib/job-failures.server";
 import { webhookSecretBox } from "../secret.server";
 import {
   CLAIM_LEASE_MS,
@@ -27,6 +28,7 @@ import {
   runDeliveryPass,
   webhookDeliverySkipReason,
   type ClaimedDelivery,
+  DELIVERED_WRITE_RETRY_MS,
 } from "../deliver.server";
 
 const NOW = new Date("2026-12-04T12:00:00Z");
@@ -140,14 +142,26 @@ describe("deliverOne outcome", () => {
     expect(h.db.webhookDelivery.update.mock.calls[0]![0].data).toMatchObject({ status: "gave_up", attempts: 6 });
   });
 
-  it("leaves the delivery failed with a clear error, and counts nothing against the receiver, when the secret can't be decrypted", async () => {
-    expect(await deliverOne(delivery({ attempts: 2 }, { secretEnc: "garbage" }), NOW)).toBe("failed");
+  it("counts the attempt and backs off with a clear error, but counts nothing against the receiver, when the secret can't be decrypted", async () => {
+    expect(await deliverOne(delivery({ attempts: 2 }, { secretEnc: "garbage" }), NOW)).toBe("secret_unreadable");
     expect(h.postJson).not.toHaveBeenCalled();
     expect(h.db.webhookDelivery.update).toHaveBeenCalledWith({
       where: { id: "d1" },
-      data: { status: "failed", lastError: expect.stringContaining("WEBHOOK_SECRET_KEY") },
+      data: {
+        status: "failed",
+        attempts: 3,
+        lastError: expect.stringContaining("WEBHOOK_SECRET_KEY"),
+        nextAttemptAt: new Date(NOW.getTime() + 30 * 60_000),
+      },
     });
     expect(h.db.webhookSubscription.update).not.toHaveBeenCalled();
+    expect(h.db.webhookSubscription.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("gives up on a delivery whose secret stays unreadable through every retry", async () => {
+    expect(await deliverOne(delivery({ attempts: 5 }, { secretEnc: "garbage" }), NOW)).toBe("secret_unreadable");
+    expect(h.db.webhookDelivery.update.mock.calls[0]![0].data).toMatchObject({ status: "gave_up", attempts: 6 });
+    expect(h.db.webhookSubscription.updateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -223,6 +237,10 @@ describe("claimDeliveries", () => {
 });
 
 describe("runDeliveryPass", () => {
+  let failures: JobFailures;
+  beforeEach(() => {
+    failures = jobFailures("webhook-deliver");
+  });
   const claimed = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `d${from + i}` }));
 
   function feed(batches: { id: string }[][]) {
@@ -234,7 +252,7 @@ describe("runDeliveryPass", () => {
 
   it("claims nothing when the signing key is not configured", async () => {
     delete process.env.WEBHOOK_SECRET_KEY;
-    expect(await runDeliveryPass({ maxPerRun: 100 })).toBe(0);
+    expect((await runDeliveryPass({ maxPerRun: 100, failures })).claimed).toBe(0);
     expect(h.db.$queryRaw).not.toHaveBeenCalled();
   });
 
@@ -242,7 +260,7 @@ describe("runDeliveryPass", () => {
     delete process.env.WEBHOOKS_DELIVER;
     for (const env of ["dev", "staging"]) {
       process.env.DALI_APP_ENV = env;
-      expect(await runDeliveryPass({ maxPerRun: 100 })).toBe(0);
+      expect((await runDeliveryPass({ maxPerRun: 100, failures })).claimed).toBe(0);
     }
     expect(h.db.$queryRaw).not.toHaveBeenCalled();
   });
@@ -251,7 +269,7 @@ describe("runDeliveryPass", () => {
     delete process.env.WEBHOOKS_DELIVER;
     process.env.DALI_APP_ENV = "prod";
     h.db.$queryRaw.mockResolvedValue([]);
-    await runDeliveryPass({ maxPerRun: 100 });
+    await runDeliveryPass({ maxPerRun: 100, failures });
     expect(h.db.$queryRaw).toHaveBeenCalled();
   });
 
@@ -262,7 +280,7 @@ describe("runDeliveryPass", () => {
       sizes.push(limit);
       return sizes.length === 1 ? claimed(8) : sizes.length === 2 ? claimed(3, 8) : [];
     });
-    expect(await runDeliveryPass({ maxPerRun: 100 })).toBe(11);
+    expect(await runDeliveryPass({ maxPerRun: 100, failures })).toEqual({ claimed: 11, delivered: 11, receiverFailed: 0, gaveUp: 0 });
     expect(sizes).toEqual([DELIVERY_CONCURRENCY, DELIVERY_CONCURRENCY, DELIVERY_CONCURRENCY]);
     expect(h.postJson).toHaveBeenCalledTimes(11);
   });
@@ -278,7 +296,7 @@ describe("runDeliveryPass", () => {
       inFlight -= 1;
       return { status: 200, error: null, durationMs: 5 };
     });
-    await runDeliveryPass({ maxPerRun: 100 });
+    await runDeliveryPass({ maxPerRun: 100, failures });
     expect(peak).toBe(8);
   });
 
@@ -291,7 +309,7 @@ describe("runDeliveryPass", () => {
     h.db.webhookDelivery.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
       where.id.in.map((id) => ({ id, attempts: 0, event: delivery().event, subscription: delivery().subscription })),
     );
-    expect(await runDeliveryPass({ maxPerRun: 20 })).toBe(20);
+    expect((await runDeliveryPass({ maxPerRun: 20, failures })).claimed).toBe(20);
     expect(sizes).toEqual([8, 8, 4]);
   });
 
@@ -304,17 +322,69 @@ describe("runDeliveryPass", () => {
     h.db.webhookDelivery.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
       where.id.in.map((id) => ({ id, attempts: 0, event: delivery().event, subscription: delivery().subscription })),
     );
-    const done = await runDeliveryPass({ maxPerRun: 1000, now: () => t });
-    expect(done).toBe(2);
+    const done = await runDeliveryPass({ maxPerRun: 1000, failures, now: () => t });
+    expect(done.claimed).toBe(2);
   });
 
-  it("keeps going when one delivery's bookkeeping fails", async () => {
+  it("keeps going when one delivery's bookkeeping keeps failing, and records it as a failure", async () => {
+    vi.useFakeTimers();
     feed([claimed(3)]);
-    h.db.webhookDelivery.update.mockRejectedValueOnce(new Error("db blip")).mockResolvedValue({});
+    h.db.webhookDelivery.update.mockImplementation(async ({ where }: { where: { id: string } }) => {
+      if (where.id === "d0") throw new Error("db down");
+      return {};
+    });
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await runDeliveryPass({ maxPerRun: 10 })).toBe(3);
-    expect(spy).toHaveBeenCalledTimes(1);
+    const pass = runDeliveryPass({ maxPerRun: 10, failures, now: () => 0 });
+    await vi.runAllTimersAsync();
+    expect(await pass).toEqual({ claimed: 3, delivered: 2, receiverFailed: 0, gaveUp: 0 });
+    expect(failures.result()).toEqual({ failed: 1, errors: ["delivery d0: db down"] });
+    expect(h.db.webhookDelivery.update.mock.calls.filter((call) => (call[0] as { where: { id: string } }).where.id === "d0")).toHaveLength(
+      DELIVERED_WRITE_RETRY_MS.length + 1,
+    );
     spy.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("retries marking a sent delivery delivered, so a brief database blip doesn't send it again", async () => {
+    vi.useFakeTimers();
+    feed([claimed(1)]);
+    h.db.webhookDelivery.update.mockRejectedValueOnce(new Error("db blip")).mockResolvedValue({});
+    const pass = runDeliveryPass({ maxPerRun: 10, failures, now: () => 0 });
+    await vi.runAllTimersAsync();
+    expect(await pass).toEqual({ claimed: 1, delivered: 1, receiverFailed: 0, gaveUp: 0 });
+    expect(failures.result()).toEqual({ failed: 0, errors: [] });
+    expect(h.postJson).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("still counts a delivery as delivered when resetting the subscription's failure count fails", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    h.db.webhookSubscription.updateMany.mockRejectedValueOnce(new Error("db blip"));
+    expect(await deliverOne(delivery({ attempts: 2 }), NOW)).toBe("delivered");
+    spy.mockRestore();
+  });
+
+  it("tallies receiver failures and give-ups apart from deliveries", async () => {
+    feed([claimed(3)]);
+    h.postJson
+      .mockResolvedValueOnce({ status: 200, error: null, durationMs: 5 })
+      .mockResolvedValueOnce({ status: 500, error: null, durationMs: 5 })
+      .mockResolvedValueOnce({ status: null, error: "Timed out", durationMs: 5 });
+    h.db.webhookDelivery.findMany.mockImplementation(async ({ where }: { where: { id: { in: string[] } } }) =>
+      where.id.in.map((id, i) => ({ id, attempts: i === 2 ? 5 : 0, event: delivery().event, subscription: delivery().subscription })),
+    );
+    expect(await runDeliveryPass({ maxPerRun: 10, failures })).toEqual({ claimed: 3, delivered: 1, receiverFailed: 1, gaveUp: 1 });
+    expect(failures.count).toBe(0);
+  });
+
+  it("records a delivery whose secret can't be read as a failure", async () => {
+    feed([claimed(1)]);
+    h.db.webhookDelivery.findMany.mockResolvedValue([
+      { id: "d0", attempts: 0, event: delivery().event, subscription: delivery({}, { secretEnc: "garbage" }).subscription },
+    ]);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await runDeliveryPass({ maxPerRun: 10, failures })).toEqual({ claimed: 1, delivered: 0, receiverFailed: 0, gaveUp: 0 });
+    expect(failures.result().errors).toEqual([expect.stringMatching(/^delivery d0: The signing secret could not be read/)]);
   });
 });
 

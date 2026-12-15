@@ -13,7 +13,7 @@ vi.mock("~/lib/transcription/provider", () => ({ getTranscriptionProvider: vi.fn
 
 import { logAuditEvent } from "~/lib/audit";
 import { prisma, Prisma } from "~/lib/db.server";
-import { emit, emitMany } from "~/lib/events/emit.server";
+import { MAX_EMIT_MANY, emit, emitMany } from "~/lib/events/emit.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { deletePrefix } from "~/lib/transcription/chunks.server";
 import { getTranscriptionProvider } from "~/lib/transcription/provider";
@@ -561,7 +561,7 @@ describe("startProcessing / finalizeEmpty", () => {
     const process = vi.fn().mockResolvedValue(undefined);
     vi.mocked(getTranscriptionProvider).mockReturnValue({ process });
 
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "dispatched" });
 
     expect(prisma.meetingRecording.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -615,14 +615,14 @@ describe("startProcessing / finalizeEmpty", () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue({ process });
     vi.mocked(prisma.meetingRecording.updateMany).mockResolvedValue({ count: 0 });
 
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "not-claimed" });
 
     expect(process).not.toHaveBeenCalled();
   });
 
   it("fails immediately when no provider is configured", async () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue(null);
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "failed", error: "Transcription is not configured." });
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ status: "Failed", error: "Transcription is not configured." }),
@@ -635,7 +635,7 @@ describe("startProcessing / finalizeEmpty", () => {
     vi.mocked(getTranscriptionProvider).mockReturnValue({
       process: vi.fn().mockRejectedValue(new Error("network down")),
     });
-    await startProcessing(rec());
+    expect(await startProcessing(rec())).toEqual({ status: "failed", error: "network down" });
     expect(prisma.meetingRecording.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: "Failed", error: "network down" }) }),
     );
@@ -874,7 +874,7 @@ describe("recording events", () => {
     vi.mocked(prisma.meetingRecording.findMany)
       .mockResolvedValueOnce([{ id: "r1", userId: "u1", scheduledMeetingId: null }] as never)
       .mockResolvedValueOnce([]);
-    expect(await purgeExpiredRecordings(cutoff)).toBe(1);
+    expect(await purgeExpiredRecordings(cutoff)).toEqual({ count: 1, capped: false });
     expect(prisma.meetingRecording.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { finalizedAt: { not: null, lt: cutoff } } }),
     );
@@ -891,9 +891,19 @@ describe("recording events", () => {
     });
   });
 
+  it("reports capped only when every batch came back full", async () => {
+    const full = (n: number) =>
+      Array.from({ length: MAX_EMIT_MANY }, (_, i) => ({ id: `r${n}-${i}`, userId: "u1", scheduledMeetingId: null }));
+    vi.mocked(prisma.meetingRecording.findMany).mockReset().mockImplementation((async () => full(0)) as never);
+    expect(await purgeExpiredRecordings(new Date())).toEqual({ count: 20 * MAX_EMIT_MANY, capped: true });
+
+    vi.mocked(prisma.meetingRecording.findMany).mockReset().mockResolvedValueOnce(full(1) as never).mockResolvedValueOnce([]);
+    expect(await purgeExpiredRecordings(new Date())).toEqual({ count: MAX_EMIT_MANY, capped: false });
+  });
+
   it("writes no summary row when nothing was due for retention", async () => {
     vi.mocked(prisma.meetingRecording.findMany).mockResolvedValue([]);
-    expect(await purgeExpiredRecordings(new Date())).toBe(0);
+    expect(await purgeExpiredRecordings(new Date())).toEqual({ count: 0, capped: false });
     expect(logAuditEvent).not.toHaveBeenCalled();
   });
 

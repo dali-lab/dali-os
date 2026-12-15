@@ -2,7 +2,6 @@
 title: Alumni roster and outreach
 summary: Invite alumni to DALI OS from the Roster tab and track which alumni Core has contacted for initiatives on the Outreach tab.
 audience: [core]
-flag: alumni-outreach
 paths: [/core/alumni]
 keywords: [alumni, alum, roster, invite, outreach, initiative, role, email, follow-up, nudge, no reply, panelist, batch]
 questions: ["How do I invite alumni to DALI OS?","How do I track which alumni Core has contacted?","What is the difference between the Roster and Outreach tabs?"]

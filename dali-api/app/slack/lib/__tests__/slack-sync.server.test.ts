@@ -3,10 +3,11 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/slack/lib/slack-client", () => ({
   lookupSlackUserByEmail: vi.fn(),
+  findSlackUserByEmail: vi.fn(),
 }));
 
 import { prisma } from "~/lib/db.server";
-import { lookupSlackUserByEmail } from "~/slack/lib/slack-client";
+import { findSlackUserByEmail, lookupSlackUserByEmail } from "~/slack/lib/slack-client";
 import { syncSlackUserId } from "~/slack/lib/slack-sync.server";
 
 const mockPrisma = prisma as unknown as {
@@ -70,5 +71,28 @@ describe("syncSlackUserId", () => {
     const res = await syncSlackUserId("u1");
     expect(res).toEqual({ status: "skipped", slackUserId: null });
     expect(mockPrisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it("lets a lookup error through when asked, so the sweep can count it", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      slackUserId: null,
+      daliEmail: "riley@dali.dartmouth.edu",
+      dartmouthEmail: null,
+      personalEmail: null,
+    });
+    vi.mocked(findSlackUserByEmail).mockRejectedValue(new Error("invalid_auth"));
+    await expect(syncSlackUserId("u1", { throwOnLookupError: true })).rejects.toThrow("invalid_auth");
+    expect(lookupSlackUserByEmail).not.toHaveBeenCalled();
+  });
+
+  it("resolves through the strict lookup when asked", async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      slackUserId: null,
+      daliEmail: "riley@dali.dartmouth.edu",
+      dartmouthEmail: null,
+      personalEmail: null,
+    });
+    vi.mocked(findSlackUserByEmail).mockResolvedValue("U9");
+    expect(await syncSlackUserId("u1", { throwOnLookupError: true })).toEqual({ status: "ok", slackUserId: "U9" });
   });
 });

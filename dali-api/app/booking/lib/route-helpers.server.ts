@@ -1,8 +1,7 @@
 import { requireAuth } from "~/lib/auth";
 import { withCors } from "~/lib/cors";
-import { prisma } from "~/lib/db.server";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { prisma } from "~/lib/db.server";
 import { getClientIp } from "~/lib/rate-limit";
 import { parseJson } from "~/lib/validate";
 import type { z } from "zod";
@@ -13,7 +12,6 @@ import type { BookingErrorCode, UnavailableResponse } from "~/booking/lib/types"
 import { getFrontendUrl } from "~/lib/app-env";
 
 const STATUS: Record<BookingErrorCode, number> = {
-  flag_off: 404,
   not_found: 404,
   paused: 404,
   members_only: 403,
@@ -41,19 +39,11 @@ export function replyError(request: Request, error: BookingErrorCode, extra: Rec
   return reply(request, { ok: false, error, ...extra }, statusForError(error));
 }
 
-export async function bookingFlagOn(userId: string, request: Request): Promise<boolean> {
-  const roles = await getUserRoles(userId, request);
-  return isFeatureEnabled("booking-links", userId, roles, request);
-}
-
 export async function requireHost(
   request: Request,
 ): Promise<{ ok: true; userId: string } | { ok: false; response: Response }> {
   const auth = await requireAuth(request);
   if (!auth.ok) return { ok: false, response: auth.response };
-  if (!(await bookingFlagOn(auth.user.sub, request))) {
-    return { ok: false, response: replyError(request, "flag_off") };
-  }
   return { ok: true, userId: auth.user.sub };
 }
 
@@ -109,9 +99,6 @@ export async function resolveGuestLink(
   const resolved = await resolveLink(handle, slug);
   if (!resolved.found) return { ok: false, response: replyError(request, "not_found") };
   const { link } = resolved;
-  if (!(await bookingFlagOn(link.ownerId, request))) {
-    return { ok: false, response: replyError(request, "flag_off") };
-  }
   const unavailable = unavailableReason(link);
   if (unavailable && !(opts.allowPaused && unavailable === "paused")) {
     return { ok: false, response: replyError(request, unavailable, { host: hostContact(link) }) };
@@ -121,6 +108,5 @@ export async function resolveGuestLink(
 
 export async function resolveGuestOwner(request: Request, handle: string) {
   const owner = await findOwnerByHandle(handle);
-  if (!owner || !(await bookingFlagOn(owner.id, request))) return null;
   return owner;
 }

@@ -141,12 +141,12 @@ describe("visibleHelpArticles", () => {
   });
 
   it("hides a flagged article unless the flag is on for this person", async () => {
-    const flagged = doc("flagged", "flag: ask-dali");
+    const flagged = doc("flagged", "flag: email-personal");
     expect(await visibleHelpArticles(viewer(), [flagged])).toEqual([]);
     vi.mocked(isFeatureEnabled).mockClear().mockResolvedValue(true);
-    expect(slugs(await visibleHelpArticles(viewer(), [flagged, doc("again", "flag: ask-dali")]))).toEqual(["flagged", "again"]);
+    expect(slugs(await visibleHelpArticles(viewer(), [flagged, doc("again", "flag: email-personal")]))).toEqual(["flagged", "again"]);
     expect(isFeatureEnabled).toHaveBeenCalledTimes(1);
-    expect(isFeatureEnabled).toHaveBeenCalledWith("ask-dali", "u1", MEMBER, undefined);
+    expect(isFeatureEnabled).toHaveBeenCalledWith("email-personal", "u1", MEMBER, undefined);
   });
 
   it("hides an article whose flag doesn't exist", async () => {

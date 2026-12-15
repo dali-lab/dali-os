@@ -33,10 +33,10 @@ beforeEach(() => {
 });
 
 describe("list_outreach_alumni", () => {
-  it("is a read tool behind the alumni-outreach flag, Core-only, and registered", () => {
+  it("is a read tool with no flag, Core-only, and registered", () => {
     expect(LIST_OUTREACH_ALUMNI_TOOL.requiredScope).toBe("mcp:read");
     const tool = ALUMNI_TOOLS.find((t) => t.def.name === "list_outreach_alumni");
-    expect(tool?.featureFlag).toBe("alumni-outreach");
+    expect(tool?.featureFlag).toBeUndefined();
     expect(REGISTRY_TOOLS).toContain(tool);
     expect(audienceAllows("list_outreach_alumni", { isCore: false } as never)).toBe(false);
     expect(audienceAllows("list_outreach_alumni", { isCore: true } as never)).toBe(true);

@@ -94,10 +94,12 @@ Endpoints, both `POST` with `Authorization: Bearer <EMBED_SECRET>`:
 
 1. Modal Secret `dali-gallery-embed` per environment with key
    `EMBED_SECRET`.
-2. After the first deploy, copy the two endpoint URLs Modal prints. On
-   the matching `dali-api` Fly app set `GALLERY_EMBED_URL` (the base the
-   client appends to) and `GALLERY_EMBED_SECRET` (the same value as
-   `EMBED_SECRET`). `dali-api` reads these in a later change.
+2. After the first deploy (`uv run modal deploy embed_app.py --env <env>`,
+   also run by `deploy-inference.yml`), copy the two endpoint URLs Modal
+   prints. On the matching `dali-api` Fly app set
+   `GALLERY_EMBED_IMAGE_URL`, `GALLERY_EMBED_TEXT_URL` and
+   `GALLERY_EMBED_SECRET` (the same value as `EMBED_SECRET`). `dali-api`
+   reads them in `app/lib/gallery-embed.server.ts`.
 
 ### Choosing the model
 
@@ -112,17 +114,20 @@ selected one loads at container start.
 | `pe-core-b16-224` | `timm/PE-Core-B-16` (open_clip) | Apache-2.0 | 1024 |
 
 Vectors from different models are not comparable, so switching models
-means re-embedding every photo.
+means re-embedding every photo. `dali-api` only accepts 768-dimension
+vectors (`GALLERY_EMBED_DIMS`) and compares against the label in
+`GALLERY_EMBED_MODEL` (default `siglip2-base-p16-224@1`), so a model
+switch needs a `dali-api` change too.
 
 ### Example
 
 ```sh
-curl -X POST "$GALLERY_EMBED_URL_IMAGE" \
+curl -X POST "$GALLERY_EMBED_IMAGE_URL" \
   -H "Authorization: Bearer $EMBED_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"urls": ["https://example.com/photo.jpg"]}'
 
-curl -X POST "$GALLERY_EMBED_URL_TEXT" \
+curl -X POST "$GALLERY_EMBED_TEXT_URL" \
   -H "Authorization: Bearer $EMBED_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"text": "group photo"}'

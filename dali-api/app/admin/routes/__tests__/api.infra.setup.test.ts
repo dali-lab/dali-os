@@ -91,8 +91,8 @@ describe("access", () => {
     expect(runs.startSetupRun).not.toHaveBeenCalled();
   });
 
-  it.each(["infra-dashboard", "infra-setup"])("refuses when %s is off", async (flag) => {
-    vi.mocked(isFeatureEnabled).mockImplementation(async (key) => key !== flag);
+  it("refuses when infra-dashboard is off", async () => {
+    vi.mocked(isFeatureEnabled).mockImplementation(async (key) => key !== "infra-dashboard");
     expect((await post({ intent: "cancel", runId: "r" })).status).toBe(403);
     expect((await get("view=templates")).status).toBe(403);
     expect(runs.cancelRun).not.toHaveBeenCalled();

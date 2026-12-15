@@ -355,8 +355,7 @@ describe("job resume", () => {
     run(stale).updatedAt = new Date(Date.now() - 10 * 60_000);
     run(stale).steps.database = { status: "done" };
     const fresh = await startSetupRunFor("p2");
-    const n = await resumeStaleRuns();
-    expect(n).toBe(1);
+    expect(await resumeStaleRuns()).toEqual({ resumed: 1, failures: [] });
     expect(run(stale).status).toBe("finished");
     expect(run(fresh).status).toBe("running");
   });
@@ -365,7 +364,7 @@ describe("job resume", () => {
     const id = await start();
     run(id).updatedAt = new Date(Date.now() - 10 * 60_000);
     run(id).leaseUntil = new Date(Date.now() + 60_000);
-    expect(await resumeStaleRuns()).toBe(0);
+    expect(await resumeStaleRuns()).toEqual({ resumed: 0, failures: [] });
   });
 
   it("handles at most two runs per tick", async () => {
@@ -373,16 +372,28 @@ describe("job resume", () => {
       const id = await startSetupRunFor(p);
       run(id).updatedAt = new Date(Date.now() - 10 * 60_000);
     }
-    expect(await resumeStaleRuns()).toBe(2);
+    expect((await resumeStaleRuns()).resumed).toBe(2);
   });
 
-  it("keeps going when one run throws", async () => {
+  it("counts a failed setup step as resumed, since the run records it", async () => {
     for (const p of ["p1", "p2"]) {
       const id = await startSetupRunFor(p);
       run(id).updatedAt = new Date(Date.now() - 10 * 60_000);
     }
     steps.database.mockRejectedValueOnce(new Error("x"));
-    expect(await resumeStaleRuns()).toBe(2);
+    expect(await resumeStaleRuns()).toEqual({ resumed: 2, failures: [] });
+  });
+
+  it("returns a run that could not be resumed and keeps going", async () => {
+    for (const p of ["p1", "p2"]) {
+      const id = await startSetupRunFor(p);
+      run(id).updatedAt = new Date(Date.now() - 10 * 60_000);
+    }
+    const err = new Error("db down");
+    db.infraSetupRun.findUnique.mockRejectedValueOnce(err);
+    const outcome = await resumeStaleRuns();
+    expect(outcome.resumed).toBe(1);
+    expect(outcome.failures).toEqual([{ runId: expect.any(String), error: err }]);
   });
 
   it("refreshRun re-checks the first deploy once everything else is done", async () => {

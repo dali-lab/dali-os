@@ -3,8 +3,6 @@
 import type { McpCtx, McpTool, McpToolDef } from "../../registry";
 import { listHostLinks } from "~/booking/lib/links.server";
 
-export const BOOKING_LINKS_FLAG = "booking-links" as const;
-
 export const LIST_MY_BOOKING_LINKS_DEF: McpToolDef = {
   name: "list_my_booking_links",
   description:
@@ -33,5 +31,5 @@ export async function runListMyBookingLinks(ctx: McpCtx) {
 }
 
 export const BOOKING_TOOLS: McpTool[] = [
-  { def: LIST_MY_BOOKING_LINKS_DEF, run: (ctx: McpCtx) => runListMyBookingLinks(ctx) } satisfies McpTool,
-].map((t) => ({ ...t, featureFlag: BOOKING_LINKS_FLAG }));
+  { def: LIST_MY_BOOKING_LINKS_DEF, run: (ctx: McpCtx) => runListMyBookingLinks(ctx) },
+];

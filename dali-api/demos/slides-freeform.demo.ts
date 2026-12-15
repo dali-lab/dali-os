@@ -1,7 +1,6 @@
-import { expect, setFeatureFlag, test } from './lib/demo';
+import { expect, test } from './lib/demo';
 
 test('Place and arrange items anywhere on a slide', async ({ page, stage, loginAs }) => {
-  await setFeatureFlag('drive-slides', true);
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
 
   const created = await page.request.post('/api/lab-documents', { data: { title: 'Freeform deck', kind: 'Slides' } });

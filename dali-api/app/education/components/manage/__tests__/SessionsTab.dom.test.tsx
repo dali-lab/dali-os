@@ -21,7 +21,7 @@ const session = (id: string, sequence: number, startIso: string, endIso: string,
   journeyModuleIds: [],
 });
 
-const makeData = (sessions: unknown[]) =>
+const makeData = (sessions: unknown[], extra: Record<string, unknown> = {}) =>
   ({
     offering: { id: "off1", type: "Course", sessions },
     materials: [],
@@ -31,6 +31,9 @@ const makeData = (sessions: unknown[]) =>
     journey: null,
     journeyActivity: null,
     repeatTerms: [],
+    emsBookings: {},
+    isCore: false,
+    ...extra,
   }) as never;
 
 const twoSessions = [
@@ -41,8 +44,20 @@ const twoSessions = [
 let container: HTMLDivElement;
 let root: Root;
 
+const actionCalls: Record<string, FormDataEntryValue>[] = [];
+
 async function mount(data: never) {
-  const Stub = createRoutesStub([{ path: "/", Component: () => <SessionsTab data={data} />, loader: () => null }]);
+  const Stub = createRoutesStub([
+    {
+      path: "/",
+      Component: () => <SessionsTab data={data} />,
+      loader: () => null,
+      action: async ({ request }) => {
+        actionCalls.push(Object.fromEntries(await request.formData()));
+        return { ok: true };
+      },
+    },
+  ]);
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -60,6 +75,7 @@ const hidden = (name: string) => document.body.querySelector<HTMLInputElement>(`
 const click = (el: Element | undefined | null) => act(async () => (el as HTMLElement).click());
 
 beforeEach(() => {
+  actionCalls.length = 0;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2027-01-05T15:00:00Z"));
 });
@@ -131,6 +147,158 @@ describe("SessionsTab calendar", () => {
     await click(buttons().find((b) => b.textContent === "List"));
     expect(document.body.textContent).toContain("2 sessions");
     expect(buttons().filter((b) => b.textContent === "Edit")).toHaveLength(2);
+  });
+});
+
+describe("SessionsTab EMS room tag", () => {
+  const booking = (approvalStatus: string) => ({
+    s1: {
+      id: "b1",
+      emsReservationId: 619612,
+      summaryUrl: "https://dartmouth.emscloudservice.com/web/ReservationSummary.aspx?data=x",
+      roomName: "ECSC B12",
+      approvalStatus,
+    },
+  });
+  const showList = () => click(buttons().find((b) => b.textContent === "List"));
+
+  it.each([
+    ["Confirmed", "Room booked"],
+    ["Pending", "Room needs approval"],
+    ["Denied", "Room denied"],
+  ])("shows %s as %s with a link to the reservation, only on the booked session", async (status, label) => {
+    await mount(makeData(twoSessions, { emsBookings: booking(status) }));
+    await showList();
+    expect(document.body.textContent?.match(new RegExp(label, "g"))).toHaveLength(1);
+    const link = document.body.querySelector<HTMLAnchorElement>('a[href*="ReservationSummary"]');
+    expect(link?.textContent).toBe("EMS #619612");
+  });
+
+  it("is read only for an instructor who isn't Core", async () => {
+    await mount(makeData(twoSessions, { emsBookings: booking("Pending") }));
+    await showList();
+    expect(buttonByText(/Room needs approval/)).toBeUndefined();
+  });
+
+  it("lets Core change the status", async () => {
+    await mount(makeData(twoSessions, { emsBookings: booking("Pending"), isCore: true }));
+    await showList();
+    await click(buttonByText(/Room needs approval/));
+    const item = Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')).find(
+      (el) => el.textContent === "Room booked",
+    );
+    await click(item);
+    await act(async () => {});
+    expect(actionCalls).toEqual([{ intent: "set-ems-approval", bookingId: "b1", status: "Confirmed" }]);
+  });
+
+  it("lets Core remove a booking after confirming", async () => {
+    await mount(makeData(twoSessions, { emsBookings: booking("Confirmed"), isCore: true }));
+    await showList();
+    await click(buttonByText(/Room booked/));
+    await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Remove booking"));
+    expect(document.body.textContent).toContain("from DALI OS only");
+    expect(actionCalls).toEqual([]);
+    await click(buttons().filter((b) => b.textContent === "Remove booking").at(-1));
+    await act(async () => {});
+    expect(actionCalls).toEqual([{ intent: "remove-ems-booking", bookingId: "b1" }]);
+  });
+
+  it("keeps the booking when the confirm is cancelled", async () => {
+    await mount(makeData(twoSessions, { emsBookings: booking("Confirmed"), isCore: true }));
+    await showList();
+    await click(buttonByText(/Room booked/));
+    await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')).find((el) => el.textContent === "Remove booking"));
+    await click(buttons().find((b) => b.textContent === "Cancel"));
+    await act(async () => {});
+    expect(actionCalls).toEqual([]);
+  });
+});
+
+describe("SessionsTab room bookings", () => {
+  const booked = (approvalStatus: string) => (id: string) => ({
+    id: `b-${id}`,
+    emsReservationId: 77,
+    summaryUrl: "https://dartmouth.emscloudservice.com/web/ReservationSummary.aspx?data=x",
+    roomName: "ECSC B12",
+    approvalStatus,
+  });
+  const roomsButton = () => buttonByText(/^Room bookings/);
+  const bookLink = () =>
+    Array.from(document.body.querySelectorAll<HTMLAnchorElement>("a")).find((a) => a.textContent === "Book rooms in EMS");
+  const dialog = () => document.body.querySelector('[role="dialog"]');
+
+  it("shows the pending count on the button", async () => {
+    await mount(makeData(twoSessions, { emsBookings: { s1: booked("Pending")("s1") } }));
+    expect(roomsButton()?.textContent).toContain("1 pending");
+  });
+
+  it("has no pending count when nothing waits for approval", async () => {
+    await mount(makeData(twoSessions, { emsBookings: { s1: booked("Confirmed")("s1") } }));
+    expect(roomsButton()?.textContent).toBe("Room bookings");
+  });
+
+  it("is hidden when the offering has no sessions", async () => {
+    await mount(makeData([]));
+    expect(roomsButton()).toBeUndefined();
+  });
+
+  it("lists every session with its room, status and EMS link", async () => {
+    await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: booked("Pending")("s1") } }));
+    await click(roomsButton());
+    const text = dialog()?.textContent ?? "";
+    expect(text).toContain("1 needs approval · 1 upcoming without a room");
+    expect(text).toContain("1. Kickoff");
+    expect(text).toContain("ECSC B12");
+    expect(text).toContain("Room needs approval");
+    expect(text).toContain("Session 2");
+    expect(text).toContain("No room");
+    expect(dialog()?.querySelector('a[href*="ReservationSummary"]')?.textContent).toBe("EMS #77");
+  });
+
+  it("lets Core change a status from the pop-up", async () => {
+    await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: booked("Pending")("s1") } }));
+    await click(roomsButton());
+    await click(buttonByText(/Room needs approval/));
+    await click(Array.from(document.body.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')).find((el) => el.textContent === "Room booked"));
+    await act(async () => {});
+    expect(actionCalls).toEqual([{ intent: "set-ems-approval", bookingId: "b-s1", status: "Confirmed" }]);
+  });
+
+  it("links Core to the EMS reservation page while a session needs a room", async () => {
+    await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: booked("Confirmed")("s1") } }));
+    await click(roomsButton());
+    expect(bookLink()?.getAttribute("href")).toBe("https://dartmouth.emscloudservice.com/web/RoomRequest.aspx");
+    expect(bookLink()?.getAttribute("target")).toBe("_blank");
+  });
+
+  it("is read only for instructors who aren't Core", async () => {
+    await mount(makeData(twoSessions, { emsBookings: { s1: booked("Pending")("s1") } }));
+    await click(roomsButton());
+    expect(bookLink()).toBeUndefined();
+    expect(buttonByText(/Room needs approval/)).toBeUndefined();
+    expect(dialog()?.textContent).toContain("Room needs approval");
+  });
+
+  it("drops the booking link when every upcoming session has a room, counting denied as none", async () => {
+    const b = booked("Pending");
+    await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: b("s1"), s2: b("s2") } }));
+    await click(roomsButton());
+    expect(bookLink()).toBeUndefined();
+    act(() => root.unmount());
+    container.remove();
+    await mount(makeData(twoSessions, { isCore: true, emsBookings: { s1: booked("Confirmed")("s1"), s2: booked("Denied")("s2") } }));
+    await click(roomsButton());
+    expect(bookLink()).toBeDefined();
+  });
+
+  it("marks past sessions without a room as Past and doesn't offer booking", async () => {
+    vi.setSystemTime(new Date("2027-02-01T15:00:00Z"));
+    await mount(makeData(twoSessions, { isCore: true }));
+    await click(roomsButton());
+    expect(dialog()?.textContent).toContain("Past");
+    expect(dialog()?.textContent).toContain("No upcoming sessions");
+    expect(bookLink()).toBeUndefined();
   });
 });
 

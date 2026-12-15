@@ -3,7 +3,6 @@ import {
   resolveGuestLink,
   resolveGuestOwner,
   viewerFrom,
-  bookingFlagOn,
 } from "~/booking/lib/route-helpers.server";
 import { findBookingByToken, toManageView } from "~/booking/lib/booking.server";
 import { listPublicLinks, ownerName, toPublicLinkView } from "~/booking/lib/links.server";
@@ -49,6 +48,6 @@ export async function loadHostPage(request: Request, handle: string): Promise<Ho
 
 export async function loadManagePage(request: Request, token: string): Promise<ManageView | null> {
   const booking = await findBookingByToken(token);
-  if (!booking || !(await bookingFlagOn(booking.link.ownerId, request))) return null;
+  if (!booking) return null;
   return toManageView(booking);
 }

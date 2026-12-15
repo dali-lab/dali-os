@@ -10,7 +10,6 @@ import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow } from "~/journey
 import { JourneyRowActions } from "~/journeys/components/JourneyRowActions";
 import {
   canCreateIn,
-  canDuplicateIn,
   createJourney,
   deleteJourney,
   duplicateJourney,
@@ -47,7 +46,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tabs: tabList.map(toDomain),
     ...journeys,
     canCreate: canCreateIn(viewer, row.id),
-    canDuplicate: await canDuplicateIn(viewer, row.id),
+    canDuplicate: canCreateIn(viewer, row.id),
     moveTargets: tabList.filter((t) => t.id !== row.id && canCreateIn(viewer, t.id)).map((t) => ({ id: t.id, ...toDomain(t) })),
     waitingReviews: mentor ? await countWaitingReviews(viewer) : null,
   };

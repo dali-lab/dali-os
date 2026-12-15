@@ -2,7 +2,7 @@
 title: Setting up a project's infrastructure
 summary: Create a project's database, Fly app, GitHub repo and team access in one run, and retry, cancel or remove what it made.
 audience: [core, admin]
-flag: infra-setup
+flag: infra-dashboard
 paths: [/projects/:id, /projects/:id/infrastructure]
 keywords: [infrastructure, setup, neon, fly, github, database, deploy, repo, template]
 questions: ["How do I start a setup for a project?","What do I do when a setup step fails?","How do I remove what a setup created?"]

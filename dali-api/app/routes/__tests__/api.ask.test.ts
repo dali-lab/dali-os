@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 const h = vi.hoisted(() => ({
   requireAuth: vi.fn(),
   getUserRoles: vi.fn(),
-  isFeatureEnabled: vi.fn(),
   resolveAiProvider: vi.fn(),
   claimAskQuota: vi.fn(),
   releaseAskQuota: vi.fn(),
@@ -15,7 +14,6 @@ const h = vi.hoisted(() => ({
 
 vi.mock("~/lib/auth", () => ({ requireAuth: h.requireAuth }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: h.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: h.isFeatureEnabled }));
 vi.mock("~/lib/ai.server", () => ({ resolveAiProvider: h.resolveAiProvider }));
 vi.mock("~/lib/ai-usage.server", () => ({ recordTokenUsage: h.recordTokenUsage }));
 vi.mock("~/lib/rate-limit", () => ({ checkRateLimit: h.checkRateLimit }));
@@ -65,7 +63,6 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.requireAuth.mockResolvedValue({ ok: true, user: { sub: "u1" } });
   h.getUserRoles.mockResolvedValue({ isLabMember: true });
-  h.isFeatureEnabled.mockResolvedValue(true);
   h.checkRateLimit.mockReturnValue(null);
   h.resolveAiProvider.mockReturnValue(PROVIDER);
   h.findUser.mockResolvedValue(USER);
@@ -91,16 +88,10 @@ describe("POST /api/ask gates", () => {
     expect(await post({ question: "x" })).toBe(denied);
   });
 
-  it("is closed to people who aren't lab members, even with the flag on", async () => {
+  it("is closed to people who aren't lab members", async () => {
     h.getUserRoles.mockResolvedValue({ isLabMember: false, hasAlumniView: true });
     expect((await post({ question: "x" })).status).toBe(403);
     expect(h.claimAskQuota).not.toHaveBeenCalled();
-  });
-
-  it("is closed while the ask-dali flag is off for the member", async () => {
-    h.isFeatureEnabled.mockResolvedValue(false);
-    expect((await post({ question: "x" })).status).toBe(403);
-    expect(h.isFeatureEnabled).toHaveBeenCalledWith("ask-dali", "u1", { isLabMember: true }, expect.any(Request));
   });
 
   it("limits bursts per member", async () => {

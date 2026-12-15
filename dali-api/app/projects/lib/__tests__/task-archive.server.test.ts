@@ -8,7 +8,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emitMany, memberActor, SYSTEM } from "~/lib/events/emit.server";
-import { archiveTasks, archiveTerminalTasks } from "~/projects/lib/task-archive.server";
+import { ARCHIVE_TASKS_MAX, archiveTasks, archiveTerminalTasks } from "~/projects/lib/task-archive.server";
 
 const db = prisma as unknown as {
   $transaction: ReturnType<typeof vi.fn>;
@@ -56,6 +56,12 @@ describe("archiveTasks", () => {
     expect(db.$transaction).toHaveBeenCalledTimes(2);
     expect(db.task.findMany.mock.calls[0]![0].take).toBe(200);
     expect(emitMany).toHaveBeenCalledTimes(2);
+  });
+
+  it("stops at ARCHIVE_TASKS_MAX in one call", async () => {
+    db.task.findMany.mockResolvedValue(rows(200));
+    expect(await archiveTasks({ where: {}, now: NOW, actor: SYSTEM })).toBe(ARCHIVE_TASKS_MAX);
+    expect(db.$transaction).toHaveBeenCalledTimes(ARCHIVE_TASKS_MAX / 200);
   });
 
   it("emits nothing when the update throws", async () => {

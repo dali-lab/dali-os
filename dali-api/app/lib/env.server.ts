@@ -22,7 +22,6 @@ const shape = {
   GOOGLE_WORKSPACE_DOMAIN: text,
   GMAIL_CLIENT_ID: text,
   GMAIL_CLIENT_SECRET: text,
-  ONBOARDING_EMAIL_OVERRIDE: text,
   FRONTEND_URL: url,
   API_BASE_URL: url,
   DALI_APP_ENV: z.enum(["dev", "staging", "prod"]),

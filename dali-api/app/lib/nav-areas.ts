@@ -602,7 +602,6 @@ export function areasFor(flags: Partial<FeatureFlagMap> = {}): NavArea[] {
   if (!flags.expenses) hidden.add(CORE_EXPENSE_REVIEW_HREF);
   if (flags.paperwork) hidden.add(REFER_NAV_ITEM.href);
   else hidden.add(PAPERWORK_NAV_ITEM.href);
-  if (!flags["alumni-outreach"]) hidden.add(CORE_ALUMNI_NAV_ITEM.href);
   if (!flags["infra-dashboard"]) hidden.add("/admin/infrastructure");
   return REGROUPED_AREAS.map((a) =>
     a.key === "projects" ||
@@ -651,10 +650,9 @@ export function pinnedNavItems(
 ): SubTab[] {
   if (r.hasAlumniView) return [];
   const drive: SubTab = { label: "Drive", href: "/drive", icon: HardDrive };
-  const hub: SubTab[] = flags["resources"] ? [RESOURCES_NAV_ITEM] : [];
   return r.isNewMember && flags["onboarding-journeys"]
-    ? [drive, ...hub, ONBOARDING_NAV_ITEM]
-    : [drive, ...hub];
+    ? [drive, RESOURCES_NAV_ITEM, ONBOARDING_NAV_ITEM]
+    : [drive, RESOURCES_NAV_ITEM];
 }
 
 /** Where the wordmark and the workspace's first tab land. */

@@ -101,7 +101,7 @@ beforeEach(() => {
   h.prisma.googleReconcileLog.findMany.mockResolvedValue([]);
   h.prisma.googleReconcileLog.findFirst.mockResolvedValue(null);
   h.prisma.roomBooking.findMany.mockResolvedValue([]);
-  h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [], commit: vi.fn() });
+  h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [], errors: [], commit: vi.fn() });
   h.list.mockResolvedValue([]);
 });
 
@@ -297,6 +297,40 @@ describe("runGoogleMeetingSync", () => {
     h.prisma.scheduledMeeting.findUnique.mockImplementation(async ({ where }: { where: { id: string } }) => row({ id: where.id }));
   });
 
+  it("counts a meeting Google could not read as failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    h.list.mockResolvedValue([meetingRow("a", "ea", null), meetingRow("b", "eb", null)]);
+    h.read.mockResolvedValueOnce({ result: { ok: false, error: "rate limited" }, error: "rate limited", revokedLinks: [] });
+    const res = await runGoogleMeetingSync(ctx);
+    expect(res).toMatchObject({ items: 1, failed: 1, errors: ["meeting a: rate limited"], note: "1 read, 0 changes, 0 pushed" });
+  });
+
+  it("counts a calendar Google refused to list as failed, and notes links that need reconnecting", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    h.discover.mockResolvedValue({
+      dirtyKeys: new Set(),
+      splits: [],
+      errors: [
+        { linkId: "l1", calendarId: "primary", error: Object.assign(new Error("Google 500"), { kind: "failed" }) },
+        { linkId: "l2", calendarId: "primary", error: Object.assign(new Error("invalid_grant"), { kind: "revoked" }) },
+      ],
+      commit: vi.fn(),
+    });
+    const res = await runGoogleMeetingSync(ctx);
+    expect(res).toMatchObject({
+      items: 0,
+      failed: 1,
+      errors: ["calendar l1/primary: Google 500"],
+      note: "0 read, 0 changes, 0 pushed; 1 calendar link(s) need reconnecting",
+    });
+  });
+
+  it("reports a clean run with no failures", async () => {
+    h.list.mockResolvedValue([meetingRow("a", "ea", null)]);
+    expect(await runGoogleMeetingSync(ctx)).toEqual({ items: 1, failed: 0, errors: [], note: "1 read, 0 changes, 0 pushed" });
+  });
+
   it("does nothing while the flag is off", async () => {
     h.flag.mockResolvedValue(false);
     expect(await runGoogleMeetingSync(ctx)).toEqual({ items: 0, note: "flag off" });
@@ -311,7 +345,7 @@ describe("runGoogleMeetingSync", () => {
 
   it("skips meetings read in the last ten minutes unless Google reported a change", async () => {
     h.list.mockResolvedValue([meetingRow("a", "ea", 3), meetingRow("b", "eb", 5), meetingRow("c", "ec", 90)]);
-    h.discover.mockResolvedValue({ dirtyKeys: new Set(["eb"]), splits: [], commit: vi.fn() });
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(["eb"]), splits: [], errors: [], commit: vi.fn() });
     await runGoogleMeetingSync({ ...ctx, settings: { maxMeetings: 10 } });
     expect(h.prisma.scheduledMeeting.findUnique.mock.calls.map((c) => c[0].where.id)).toEqual(["b", "c"]);
   });
@@ -319,11 +353,11 @@ describe("runGoogleMeetingSync", () => {
   it("commits the discovery cursor only after every changed meeting was read", async () => {
     const commit = vi.fn();
     h.list.mockResolvedValue([meetingRow("a", "ea", 60), meetingRow("b", "eb", 60), meetingRow("c", "ec", 60)]);
-    h.discover.mockResolvedValue({ dirtyKeys: new Set(["ea", "eb", "ec"]), splits: [], commit });
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(["ea", "eb", "ec"]), splits: [], errors: [], commit });
     await runGoogleMeetingSync(ctx);
     expect(commit).not.toHaveBeenCalled();
 
-    h.discover.mockResolvedValue({ dirtyKeys: new Set(["ea"]), splits: [], commit });
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(["ea"]), splits: [], errors: [], commit });
     await runGoogleMeetingSync(ctx);
     expect(commit).toHaveBeenCalledTimes(1);
   });
@@ -331,7 +365,7 @@ describe("runGoogleMeetingSync", () => {
   it("hands a discovered split to the nearest live ancestor in its chain", async () => {
     const split = { id: "ea_R20261020T140000_R20261110T150000" };
     h.list.mockResolvedValue([meetingRow("a", "ea", 60)]);
-    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [split], commit: vi.fn() });
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [split], errors: [], commit: vi.fn() });
     await runGoogleMeetingSync(ctx);
     expect(h.read.mock.calls[0]![1].splits).toEqual([split]);
   });
@@ -339,7 +373,7 @@ describe("runGoogleMeetingSync", () => {
   it("hands a discovered continuation to the row of the event it continues, so a lost DALI write is adopted", async () => {
     const marked = { id: "evt-new", continuation: { parentEventId: "ea", cut: new Date("2026-10-20T14:00:00Z") } };
     h.list.mockResolvedValue([meetingRow("a", "ea", 3), meetingRow("b", "eb", 3)]);
-    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [marked], commit: vi.fn() });
+    h.discover.mockResolvedValue({ dirtyKeys: new Set(), splits: [marked], errors: [], commit: vi.fn() });
     await runGoogleMeetingSync({ ...ctx, settings: { maxMeetings: 10 } });
     expect(h.read.mock.calls).toHaveLength(1);
     expect(h.read.mock.calls[0]![1].splits).toEqual([marked]);
@@ -348,9 +382,11 @@ describe("runGoogleMeetingSync", () => {
   it("keeps going when one meeting throws, and shares the revoked set across meetings", async () => {
     h.list.mockResolvedValue([meetingRow("a", "ea", null), meetingRow("b", "eb", 60)]);
     h.read.mockRejectedValueOnce(new Error("kaput")).mockResolvedValueOnce({ ...okRead, revokedLinks: ["l1"] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const res = await runGoogleMeetingSync(ctx);
     expect(h.read).toHaveBeenCalledTimes(2);
-    expect(res.note).toContain("2 read");
+    expect(res).toMatchObject({ items: 1, failed: 1, errors: ["meeting a: kaput"] });
+    expect(res.note).toContain("1 read");
     expect(h.read.mock.calls[0]![1].revoked).toBe(h.read.mock.calls[1]![1].revoked);
   });
 
@@ -392,8 +428,10 @@ describe("runGoogleMeetingSync", () => {
       { id: "p1", title: "T", selectedAt: NOW, durationMinutes: 30, recurrenceRule: null, externalEventId: "evp", organizerCalendarId: null, organizerCalendarLinkId: "l1", googleEventOrigin: "Created" },
     ]);
     h.patch.mockRejectedValue(new Error("403"));
-    await runGoogleMeetingSync(ctx);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await runGoogleMeetingSync(ctx);
     expect(h.prisma.scheduledMeeting.update).not.toHaveBeenCalled();
+    expect(res).toMatchObject({ items: 0, failed: 1, errors: ["push p1: 403"] });
   });
 
   it("never pushes to a tracked meeting", async () => {

@@ -3,7 +3,6 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: vi.fn() }));
 vi.mock("~/hiring/lib/confidentiality", () => ({ requireApiSignedOrForbidden: vi.fn(async () => null) }));
 vi.mock("~/hiring/lib/post-cycle-accept.server", () => ({
   acceptAfterCycle: vi.fn(),
@@ -13,7 +12,6 @@ vi.mock("~/hiring/lib/post-cycle-accept.server", () => ({
 
 import { requireAuth } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { acceptAfterCycle, loadAcceptForm, lookupApplicant } from "~/hiring/lib/post-cycle-accept.server";
 import { action, loader } from "../api.cycles.$cycleId.accept-after-cycle";
@@ -21,10 +19,9 @@ import { action, loader } from "../api.cycles.$cycleId.accept-after-cycle";
 const url = "http://localhost/api/hiring/cycles/cycle-1/accept-after-cycle";
 const params = { cycleId: "cycle-1" };
 
-function signIn({ core = true, flag = true } = {}) {
+function signIn({ core = true } = {}) {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: "core-1" } } as any);
   vi.mocked(getUserRoles).mockResolvedValue({ isCore: core } as any);
-  vi.mocked(isFeatureEnabled).mockResolvedValue(flag);
 }
 
 const post = (body: unknown) =>
@@ -34,11 +31,8 @@ const get = (query = "") => loader({ request: new Request(url + query), params }
 beforeEach(() => vi.clearAllMocks());
 
 describe("accept-after-cycle route", () => {
-  it.each([
-    ["not Core", { core: false }],
-    ["the flag is off", { flag: false }],
-  ])("forbids when %s", async (_label, opts) => {
-    signIn(opts);
+  it("forbids someone who is not Core", async () => {
+    signIn({ core: false });
     expect((await get()).status).toBe(403);
     expect((await post({})).status).toBe(403);
     expect(loadAcceptForm).not.toHaveBeenCalled();

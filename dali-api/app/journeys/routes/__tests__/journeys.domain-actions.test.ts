@@ -5,7 +5,6 @@ const server = vi.hoisted(() => ({
   findDomain: vi.fn(),
   toDomain: (d: { code: string; displayName: string }) => ({ slug: d.code.toLowerCase(), name: d.displayName }),
   canCreateIn: vi.fn(),
-  canDuplicateIn: vi.fn(),
   createJourney: vi.fn(),
   duplicateJourney: vi.fn(),
   deleteJourney: vi.fn(),
@@ -13,7 +12,7 @@ const server = vi.hoisted(() => ({
   loadDomainJourneys: vi.fn(),
   loadJourneyTabs: vi.fn(),
 }));
-const viewer = { id: "me", isCore: false, leadDomainIds: [] };
+const viewer = { id: "me", isCore: false, isInstructor: false, leadDomainIds: [] };
 
 vi.mock("~/journeys/lib/journeys.server", () => server);
 vi.mock("~/journeys/lib/studio.server", () => ({ countWaitingReviews: vi.fn(), isJourneyMentor: vi.fn(async () => false) }));
@@ -79,7 +78,6 @@ describe("domain journeys loader", () => {
     server.loadJourneyTabs.mockResolvedValue({ tabs: rows });
     server.loadDomainJourneys.mockResolvedValue({ published: [], drafts: [], progress: {} });
     server.canCreateIn.mockImplementation((_v: unknown, id: string) => id !== "dom-3");
-    server.canDuplicateIn.mockResolvedValue(true);
     const out = await loader({ request: new Request("http://os.test/journeys/web"), params } as never);
     expect(out.moveTargets).toEqual([{ id: "dom-2", slug: "ios", name: "iOS" }]);
     expect(out.canDuplicate).toBe(true);

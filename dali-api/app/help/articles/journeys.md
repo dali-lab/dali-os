@@ -31,7 +31,7 @@ A quiz has a passing score the author set. Some labs are design labs that you **
 
 ## Build a journey
 
-Core can create a journey in any domain, and domain leads in their own domains. On a domain page, click **New [domain] journey**. It starts as a private draft you own.
+Core and instructors can create a journey in any domain, and domain leads in their own domains. On a domain page, click **New [domain] journey**. It starts as a private draft you own.
 
 In the editor:
 

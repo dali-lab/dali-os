@@ -39,7 +39,7 @@ Project conventions for Claude working on this repo, locally or in the `claude.y
 | Dev server | `npm run dev` |
 | Seed DB (dangerous, local only) | `npm run db:reset:local` |
 
-`npm run lint` runs ESLint with `react-hooks` rules only (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`). No Prettier; don't invent other lint commands.
+`npm run lint` runs ESLint with `react-hooks` rules (rules-of-hooks blocks, exhaustive-deps is hidden by `--quiet`) and `no-restricted-syntax` rules that block native form controls (`eslint.config.js`). No Prettier; don't invent other lint commands.
 
 ## Local dev
 
@@ -114,6 +114,7 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 - **Mobile app**: `/api/mobile/*` and `/api/meeting-recordings/*`, plus calls outside those prefixes: `/api/tasks/:id/move`, `/api/notebooks`, `/api/notebooks/:id`, `/api/notifications/:id/rsvp`, `/api/wallet/google/save-url`, `/auth/handoff`, and `/documents/:id?embed=1` (WebView). Builds already on phones keep calling the old shape until users update.
 - **iOS room display**: `/api/room-display/*`.
 - **JobX extension**: `/api/timesheets/export`.
+- **EMS booking extension** (`ems-extension/`): `/api/ems/sources/:kind`, `/api/ems/sources/:kind/:id` and `/api/ems/sources/:kind/:id/bookings`. New booking sources go in `app/ems/registry.server.ts`.
 - **dali-kiosk**: reads `TaskStatusChange` directly from Postgres, so don't rename or reshape that table or its columns.
 - **dali.website**: `/api/v1/public/*`, with a `public_site` key.
 - **MCP clients**: tool names and input schemas in `app/mcp/`. Rename or merge tools outright; clients refetch `tools/list`.
@@ -127,7 +128,7 @@ Some routes serve clients you can't hot-fix. Changes to them must be additive (n
 
 ## Background jobs & notifications
 
-- **Adding a job**: write a handler and add one entry to `dali-api/app/jobs/registry.ts` — the DB row, admin-panel row, and tick pickup all follow. The `ScheduledJob` row is authoritative for interval/settings once created (operator-edited in Admin → Jobs); the registry only seeds defaults. Handlers must be idempotent (the lease recovers crashes by re-running) and keep per-tick work bounded well under the 5-minute lease.
+- **Adding a job**: write a handler and add one entry to `dali-api/app/jobs/registry.ts` — the DB row, admin-panel row, and tick pickup all follow. The `ScheduledJob` row is authoritative for interval/settings once created (operator-edited in Admin → Jobs); the registry only seeds defaults. Handlers must be idempotent (the lease recovers crashes by re-running) and keep per-tick work bounded well under the 5-minute lease. Report honestly: `items` is work that went through, per-item failures go in `failed` via `jobFailures()` (`app/lib/job-failures.server.ts`), and a job that can't run (missing credential in prod) throws. Never catch an error and return a no-op, because the runner records any resolved run as healthy.
 - **Adding a notification type**: add one entry to `app/lib/notification-events.ts` and dispatch via `notify()` (`app/lib/notify.server.ts`) — **never write `prisma.notification` directly** for member-facing notifications; the settings page, preference matching, and digest grouping all derive from the registry. Pick defaults that preserve behavior for users with no preference rows. Renaming an `eventType` requires backfilling both `Notification` and `NotificationPreference`.
 - **Outbound gating**: enqueue via `enqueueOutbound()`; the drain ends in `sendEmail`, which handles env safety itself (dev skips, staging redirects to the test inbox); Slack DMs are prod-only (`NOTIFY_SLACK_DM_OVERRIDE=1` to test). Applicant/portal/partner transactional email stays on its direct per-feature pipelines, outside the preference layer.
 - Manual trigger: `POST /internal/jobs/tick` (`x-jobs-secret` header or an Admin session), or Run-now in Admin → Jobs. Digest jobs self-gate on wall clock — Run-now outside the send window is a no-op by design.

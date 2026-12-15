@@ -9,7 +9,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
-import { recomputeMembershipStatus, writeMembershipStatus } from "~/lib/membership-status.server";
+import { recomputeMembershipStatus, syncAndRecomputeMembershipStatus, writeMembershipStatus } from "~/lib/membership-status.server";
+import { refreshDartmouthSignals } from "~/lib/dartmouth-refresh.server";
 
 const db = prisma as any;
 const at = new Date("2026-10-01");
@@ -99,5 +100,28 @@ describe("recomputeMembershipStatus", () => {
     expect(await recomputeMembershipStatus("u1")).toBe("Alumni");
     expect(db.user.update).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe("syncAndRecomputeMembershipStatus", () => {
+  beforeEach(() => db.user.findUnique.mockResolvedValue(null));
+
+  it("returns whether the signals were refreshed and recomputes", async () => {
+    vi.mocked(refreshDartmouthSignals).mockResolvedValue(true);
+    expect(await syncAndRecomputeMembershipStatus("u1", { force: true })).toBe(true);
+    expect(db.user.findUnique).toHaveBeenCalled();
+    vi.mocked(refreshDartmouthSignals).mockResolvedValue(false);
+    expect(await syncAndRecomputeMembershipStatus("u1")).toBe(false);
+  });
+
+  it("swallows a failure by default so fire-and-forget callers never reject", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(refreshDartmouthSignals).mockRejectedValue(new Error("People API down"));
+    expect(await syncAndRecomputeMembershipStatus("u1")).toBe(false);
+  });
+
+  it("rethrows when asked not to swallow", async () => {
+    vi.mocked(refreshDartmouthSignals).mockRejectedValue(new Error("People API down"));
+    await expect(syncAndRecomputeMembershipStatus("u1", { swallow: false })).rejects.toThrow("People API down");
   });
 });

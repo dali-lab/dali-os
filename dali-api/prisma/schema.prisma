@@ -446,6 +446,8 @@ model User {
   labSubmissions        OnboardingLabSubmission[]       @relation("LabSubmissionLearner")
   labReviews            OnboardingLabSubmission[]       @relation("LabSubmissionReviewer")
   planningNotesEdited   PlanningNote[]
+
+  emsBookings EmsBooking[]
 }
 
 // A DALI lab member. userId is optional because a member may be known (e.g. via daliEmail)
@@ -5144,8 +5146,34 @@ model EducationSession {
   ceCredits       CECredit[]
   ceReflections   CEReflection[]
   formSubmissions FormSubmission[]
+  emsBooking      EmsBooking?
 
   @@index([offeringId, sequence])
+}
+
+enum EmsApprovalStatus {
+  Confirmed
+  Pending
+  Denied
+}
+
+// A room booked in Dartmouth EMS for one DALI record, saved by the EMS booking
+// extension. One nullable unique link per source; add a column for a new source.
+model EmsBooking {
+  id                 String            @id @default(cuid())
+  educationSessionId String?           @unique
+  educationSession   EducationSession? @relation(fields: [educationSessionId], references: [id], onDelete: Cascade)
+  emsReservationId   Int
+  emsSummaryLink     String?
+  emsRoomId          Int
+  roomName           String
+  approvalStatus     EmsApprovalStatus
+  bookedById         String?
+  bookedBy           User?             @relation(fields: [bookedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@index([emsReservationId])
 }
 
 // Invite events whose session or offering was deleted. The session-invite-sync
@@ -6655,13 +6683,43 @@ model ScheduledJob {
   lastStatus      JobRunStatus?
   lastError       String?
   lastDurationMs  Int?
+  lastStartedAt   DateTime?
+  lastItems       Int?
+  lastFailed      Int?
+  lastNote        String?
+  runs            JobRun[]
   updatedAt       DateTime      @updatedAt
   createdAt       DateTime      @default(now())
 }
 
 enum JobRunStatus {
   Success
+  Warning
   Error
+}
+
+enum JobRunTrigger {
+  Schedule
+  Kick
+  Manual
+}
+
+model JobRun {
+  id         String        @id @default(cuid())
+  jobName    String
+  job        ScheduledJob  @relation(fields: [jobName], references: [name], onDelete: Cascade)
+  trigger    JobRunTrigger
+  status     JobRunStatus
+  startedAt  DateTime
+  finishedAt DateTime
+  durationMs Int
+  items      Int           @default(0)
+  failed     Int           @default(0)
+  note       String?
+  error      String?
+
+  @@index([jobName, startedAt(sort: Desc)])
+  @@index([startedAt])
 }
 
 // A UI-configurable feature flag. The registry (app/lib/feature-flags.ts) is

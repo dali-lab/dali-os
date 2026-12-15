@@ -55,6 +55,15 @@ export function bookingKey(bookingId: string, kind: BookingEmailKind, revision?:
   return revision ? `booking:${bookingId}:${kind}:${revision}` : `booking:${bookingId}:${kind}`;
 }
 
+// notify() appends the recipient id.
+export function meetingReminderKey(kind: string, scheduledMeetingId: string, occurrenceStart: Date): string {
+  return `meeting.${kind}:${scheduledMeetingId}:${occurrenceStart.toISOString()}`;
+}
+
+export function interviewReminderKey(interviewId: string, kind: string, email: string): string {
+  return `hiring.interview.reminder:${interviewId}:${kind}:${email.toLowerCase()}`;
+}
+
 export function alumniInviteLaunchKey(batch: string, userId: string): string {
   return `alumni.invite.launch:${batch}:${userId}`;
 }

@@ -1,7 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { logAuditEvent } from "~/lib/audit";
 import { resolveGroupMembers } from "~/lib/groups.server";
-import { notify } from "~/lib/notify.server";
+import { notify, type NotifyResult } from "~/lib/notify.server";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { fullName } from "~/lib/display";
 import { formUsages, managingUsage } from "~/forms/lib/form-usages.server";
@@ -169,8 +169,8 @@ async function deliverReminder(args: {
   message: string;
   dedupKey: string;
   actorId: string | null;
-}): Promise<void> {
-  await notify({
+}): Promise<NotifyResult> {
+  return notify({
     eventType: "form.reminder",
     createdByUserId: args.actorId,
     message: {
@@ -257,7 +257,6 @@ export async function sendFormReminder(args: {
   return { ok: true, sent: recipients.length };
 }
 
-/** The automatic reminder before a form closes. Idempotent per close time. */
 export async function sendCloseReminder(args: {
   formId: string;
   message: (form: TrackerForm) => string;
@@ -268,12 +267,12 @@ export async function sendCloseReminder(args: {
   if (!form.published || !form.publicToken || !form.closesAt) return 0;
   const recipients = remindablePeople(tracked.people);
   if (recipients.length === 0) return 0;
-  await deliverReminder({
+  const result = await deliverReminder({
     form,
     userIds: recipients.map((p) => p.userId),
     message: args.message(form),
     dedupKey: `form.reminder:${form.id}:close:${form.closesAt.toISOString()}`,
     actorId: null,
   });
-  return recipients.length;
+  return Math.max(result.inApp, result.emailed, result.slackDmed);
 }

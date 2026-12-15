@@ -4,7 +4,6 @@ import type { Route } from "./+types/slides.$pageId";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { recordPageVisit } from "~/lib/user-pages.server";
 import { deckAccess, readDeckModel } from "~/lib/slide-decks.server";
-import { slidesLiveEnabled } from "~/lib/slide-live.server";
 import { transactDeck } from "~/collab/deck-live.server";
 import { deckMissingSlots, toRenderDeck } from "~/collab/read-deck.server";
 import { repairDeckSlots } from "~/components/slides/deck/deck-ops";
@@ -81,10 +80,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       collab = { token, userId, userName: presence?.name ?? fallback, photoUrl: presence?.photoUrl ?? null };
     }
   }
-  const slidesLive = await slidesLiveEnabled(userId, request);
   return {
     ...ancestry,
-    slidesLive,
     viewerId: userId,
     pageId: params.pageId,
     canEdit: access.canEdit,
@@ -95,12 +92,12 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     workspaceType: full.workspaceType,
     unknownVersion: !known,
     collab,
-    deck: collab && !slidesLive ? null : toRenderDeck(read),
+    deck: toRenderDeck(read),
   };
 }
 
 export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
-  const { collab, deck, title, iconEmoji, pageId, canManageAccess, workspaceType, unknownVersion, slidesLive, viewerId, canEdit, canComment, canModerateComments, link } = loaderData;
+  const { collab, deck, title, iconEmoji, pageId, canManageAccess, workspaceType, unknownVersion, viewerId, canEdit, canComment, canModerateComments, link } = loaderData;
   const page = collab ? (
     <SlidesEditor
       pageId={pageId}
@@ -114,7 +111,7 @@ export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
       collab={collab}
       link={link}
       actionsSlot={
-        slidesLive && canEdit ? ({ currentSlideId }) => <PresentMenu pageId={pageId} currentSlideId={currentSlideId} /> : undefined
+        canEdit ? ({ currentSlideId }) => <PresentMenu pageId={pageId} currentSlideId={currentSlideId} /> : undefined
       }
     />
   ) : (
@@ -128,7 +125,7 @@ export default function SlideDeckPage({ loaderData }: Route.ComponentProps) {
       />
     </>
   );
-  if (!slidesLive || !deck) return page;
+  if (!deck) return page;
   return (
     <DeckFollowLayer pageId={pageId} viewerId={viewerId} canEdit={canEdit} token={collab?.token ?? null} deck={{ ...deck, notes: {} }}>
       {page}

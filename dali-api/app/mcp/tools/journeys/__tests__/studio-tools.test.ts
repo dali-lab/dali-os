@@ -26,7 +26,7 @@ const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request } as never;
 beforeEach(() => {
   vi.clearAllMocks();
   state.draft = { title: "J", description: "", modules: [mod("a"), mod("b", [], { lab: createLab() })] };
-  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, leadDomainIds: [] });
+  server.resolveJourneyViewer.mockResolvedValue({ id: "me", isCore: false, isInstructor: false, leadDomainIds: [] });
   server.editDraft.mockImplementation(async (_v, id, edit) => {
     state.draft = JSON.parse(JSON.stringify(await edit(state.draft)));
     return { ok: true, draft: { id, ...state.draft }, version: "v2" };

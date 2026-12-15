@@ -373,20 +373,31 @@ export async function notify(args: {
     publishNotificationChange(rows.map((row) => row.recipientUserId));
   }
 
-  // A keyed in-app recipient whose row was deduped away is a full duplicate —
-  // skip its email/Slack too. (Keyed email-only recipients aren't in `keyed`;
-  // their outbox dedupKey enforces idempotency instead.)
-  const dedupedInApp = new Set(
-    keyed.filter((r) => !rowIdByUser.has(r.user.id)).map((r) => r.user.id),
-  );
+  // A deduped in-app row still gets the email or Slack it never got, so a retry after a
+  // failed enqueue sends them; the row's own sent marks outlive pruned outbox keys.
+  const alreadyEmailed = new Set<string>();
+  const alreadyDmed = new Set<string>();
+  const dedupedInApp = keyed.filter((r) => !rowIdByUser.has(r.user.id));
+  if (dedupedInApp.length > 0) {
+    const existing = await prisma.notification.findMany({
+      where: {
+        OR: dedupedInApp.map((r) => ({ recipientUserId: r.user.id, dedupKey: dedupKeyFor(r.recipient) })),
+      },
+      select: { id: true, recipientUserId: true, emailedAt: true, slackDmAt: true },
+    });
+    for (const row of existing) {
+      rowIdByUser.set(row.recipientUserId, row.id);
+      if (row.emailedAt) alreadyEmailed.add(row.recipientUserId);
+      if (row.slackDmAt) alreadyDmed.add(row.recipientUserId);
+    }
+  }
 
   // Outbound (email + Slack DM) → the outbox. Enqueue is the claim; drainNow at
   // the end attempts them inline so interactive sends still land in the request.
   const enqueuedIds: Array<string | null> = [];
 
   let emailed = 0;
-  for (const r of resolved.filter((x) => x.instantEmail)) {
-    if (dedupedInApp.has(r.user.id)) continue;
+  for (const r of resolved.filter((x) => x.instantEmail && !alreadyEmailed.has(x.user.id))) {
     // User.email is the address the member chose to be reached at; the rest is
     // education's recipientEmail() chain, whose netId fallback only fires for portal students. ccDartmouth delivers
     // to both work addresses in one comma-joined To:.
@@ -436,13 +447,10 @@ export async function notify(args: {
     }
   }
 
-  // Slack DM — prod-gated at enqueue so staging never writes a Slack row (the
-  // drain also refuses to send them, as defense-in-depth).
   let slackDmed = 0;
-  const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId);
+  const dmTargets = resolved.filter((r) => r.slackDm && r.user.slackUserId && !alreadyDmed.has(r.user.id));
   if (slackConfigured() && slackSendAllowed()) {
     for (const r of dmTargets) {
-      if (dedupedInApp.has(r.user.id)) continue;
       const m = merged(r.recipient);
       const key = dedupKeyFor(r.recipient);
       const enq = await enqueueOutbound({
@@ -463,6 +471,10 @@ export async function notify(args: {
   } else if (!slackSendAllowed() && dmTargets.length > 0) {
     console.info(
       `[slack-dm:${getAppEnv()}] skipped ${dmTargets.length} DM(s) for ${args.eventType} (prod-only; set NOTIFY_SLACK_DM_OVERRIDE=1 to test)`,
+    );
+  } else if (dmTargets.length > 0) {
+    console.warn(
+      `[slack-dm:${getAppEnv()}] dropped ${dmTargets.length} DM(s) for ${args.eventType}: SLACK_BOT_TOKEN is not set`,
     );
   }
 
