@@ -18,6 +18,7 @@ const { prismaMock, txMock } = vi.hoisted(() => {
     user: { findMany: vi.fn() },
     coreAssignment: { findMany: vi.fn() },
     adminMembership: { findMany: vi.fn() },
+    projectTerm: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   };
   return { prismaMock: p, txMock: tx };
@@ -73,6 +74,8 @@ vi.mock("../mentorship-pairings", () => ({
   findDomainsMissingMentors: vi.fn(),
 }));
 vi.mock("../github-team-sync", () => ({ grantTeamRepos: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
+vi.mock("~/partners/lib/partner-renewals.server", () => ({ setTermPi: vi.fn() }));
 
 import { finalizeStaffing, FinalizeInputError, FinalizeNotFoundError } from "../finalize-staffing.server";
 import { ensureChannel, inviteUsersToChannel, postMessage, slackConfigured } from "~/slack/lib/slack-client";
@@ -93,6 +96,8 @@ import { notifyAdminsOfPromotion } from "~/lib/promotion-notify.server";
 import { publishCycleChange } from "../staffing-events.server";
 import { derivePairings, findDomainsMissingMentors } from "../mentorship-pairings";
 import { grantTeamRepos } from "../github-team-sync";
+import { isCore } from "~/lib/roles";
+import { setTermPi } from "~/partners/lib/partner-renewals.server";
 
 const ACTOR = "actor-1";
 const request = new Request("http://localhost/x", { method: "POST" });
@@ -216,6 +221,52 @@ describe("saveFieldsOnly", () => {
   it("does not write when neither field is supplied", async () => {
     await run({ saveFieldsOnly: true });
     expect(updateProjectSettings).not.toHaveBeenCalled();
+    expect(setTermPi).not.toHaveBeenCalled();
+  });
+
+  it("sets a Core member as the project's PI for the cycle's term", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(setTermPi).mockResolvedValue(true);
+    await expect(run({ saveFieldsOnly: true, piUserId: "u-grace" })).resolves.toEqual({ saved: true });
+    expect(isCore).toHaveBeenCalledWith("u-grace", request);
+    expect(setTermPi).toHaveBeenCalledWith(prismaMock, {
+      projectId: PROJECT.id,
+      termId: CYCLE.termId,
+      piUserId: "u-grace",
+    });
+    expect(updateProjectSettings).not.toHaveBeenCalled();
+  });
+
+  it.each([[null], [""]])("clears the PI for %j without a Core check", async (piUserId) => {
+    vi.mocked(setTermPi).mockResolvedValue(true);
+    await run({ saveFieldsOnly: true, piUserId });
+    expect(isCore).not.toHaveBeenCalled();
+    expect(setTermPi).toHaveBeenCalledWith(prismaMock, {
+      projectId: PROJECT.id,
+      termId: CYCLE.termId,
+      piUserId: null,
+    });
+  });
+
+  it("rejects a PI who isn't Core and writes nothing", async () => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    await expect(run({ saveFieldsOnly: true, piUserId: "u-ada" })).rejects.toThrow(
+      new FinalizeInputError("A PI must be a Core member."),
+    );
+    expect(setTermPi).not.toHaveBeenCalled();
+  });
+
+  it("rejects a PI when the project isn't running in the cycle's term", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(setTermPi).mockResolvedValue(false);
+    await expect(run({ saveFieldsOnly: true, piUserId: "u-grace" })).rejects.toThrow(
+      new FinalizeInputError("This project isn't running this term, so it can't have a PI."),
+    );
+  });
+
+  it("ignores piUserId on a full run", async () => {
+    await run({ automations: ["assignments"], piUserId: "u-grace" });
+    expect(setTermPi).not.toHaveBeenCalled();
   });
 });
 
@@ -636,6 +687,23 @@ describe("slack step", () => {
         status: "ok",
         message: "#atlas (new) · 2 invited · 3 announced · 1 no Slack account",
       });
+    });
+
+    it("names the term's PI above the team", async () => {
+      prismaMock.projectTerm.findUnique.mockResolvedValue({ pi: { firstName: "Grace", lastName: "Hopper" } });
+      await run({ automations: ["slack"] });
+      expect(prismaMock.projectTerm.findUnique).toHaveBeenCalledWith({
+        where: { projectId_termId: { projectId: PROJECT.id, termId: CYCLE.termId } },
+        select: { pi: { select: { firstName: true, lastName: true } } },
+      });
+      const text = vi.mocked(enqueueOutbound).mock.calls[0][0].slackText as string;
+      expect(text).toContain("for the term :tada:\n\n*PI:* Grace Hopper\n\n*Team*\n");
+    });
+
+    it("leaves the PI line out when the term has no PI", async () => {
+      prismaMock.projectTerm.findUnique.mockResolvedValue({ pi: null });
+      await run({ automations: ["slack"] });
+      expect(vi.mocked(enqueueOutbound).mock.calls[0][0].slackText).not.toContain("PI");
     });
 
     it("reports an already posted welcome when the outbox dedups it", async () => {

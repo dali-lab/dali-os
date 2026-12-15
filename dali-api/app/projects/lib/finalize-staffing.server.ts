@@ -35,6 +35,8 @@ import { dedupeLiveAssignments } from "./staffing-board";
 import { publishCycleChange } from "./staffing-events.server";
 import { derivePairings, findDomainsMissingMentors } from "./mentorship-pairings";
 import { grantTeamRepos } from "./github-team-sync";
+import { isCore } from "~/lib/roles";
+import { setTermPi } from "~/partners/lib/partner-renewals.server";
 
 const AUTOMATIONS = ["assignments", "slack", "gmail", "github"] as const;
 type Automation = (typeof AUTOMATIONS)[number];
@@ -63,6 +65,7 @@ export type FinalizeStaffingBody = {
   githubTeamSlug?: string;
   saveFieldsOnly?: boolean;
   promoteMentors?: boolean;
+  piUserId?: string | null;
 };
 
 export type FinalizeStaffingResult =
@@ -114,6 +117,15 @@ export async function finalizeStaffing(
     if (body.githubTeamSlug !== undefined) patch.githubTeamSlug = body.githubTeamSlug;
     if (Object.keys(patch).length > 0) {
       await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
+    }
+    if (body.piUserId !== undefined) {
+      const piUserId = body.piUserId || null;
+      if (piUserId && !(await isCore(piUserId, request))) {
+        throw new FinalizeInputError("A PI must be a Core member.");
+      }
+      if (!(await setTermPi(prisma, { projectId: project.id, termId: cycle.termId, piUserId }))) {
+        throw new FinalizeInputError("This project isn't running this term, so it can't have a PI.");
+      }
     }
     return { saved: true };
   }
@@ -389,7 +401,7 @@ export async function finalizeStaffing(
             user: { select: SLACK_INVITE_USER_SELECT },
           },
         });
-        const [overrideRows, externalRows] = await Promise.all([
+        const [overrideRows, externalRows, projectTerm] = await Promise.all([
           prisma.staffingMentorRole.findMany({
             where: { staffingCycleId: cycle.id },
             select: { userId: true, isMentor: true },
@@ -397,6 +409,10 @@ export async function finalizeStaffing(
           prisma.externalMentor.findMany({
             where: { staffingCycleId: cycle.id, projectId: project.id },
             select: { domainId: true, user: { select: { firstName: true, lastName: true } } },
+          }),
+          prisma.projectTerm.findUnique({
+            where: { projectId_termId: { projectId: project.id, termId: cycle.termId } },
+            select: { pi: { select: { firstName: true, lastName: true } } },
           }),
         ]);
         const overrideByUser = new Map(overrideRows.map((r) => [r.userId, r.isMentor]));
@@ -488,10 +504,13 @@ export async function finalizeStaffing(
                 .join("\n\n")
             : "_No confirmed members yet._";
         const repoLines = (project.repoUrls ?? []).map((u) => `• ${u}`);
+        const pi = projectTerm?.pi;
+        const piLine = pi ? `*PI:* ${`${pi.firstName} ${pi.lastName}`.trim()}\n\n` : "";
         const text =
           `*Welcome to ${project.name} ${cycle.name}!* Here ${
             repoLines.length > 0 ? "are your team and repos" : "is your team"
           } for the term :tada:\n\n` +
+          piLine +
           `*Team*\n${teamBlock}` +
           (repoLines.length > 0 ? `\n\n*Repos*\n${repoLines.join("\n")}` : "");
         const welcome = await enqueueOutbound({
