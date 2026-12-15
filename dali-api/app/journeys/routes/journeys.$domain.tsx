@@ -7,16 +7,21 @@ import { countWaitingReviews, isJourneyMentor } from "~/journeys/lib/studio.serv
 import { cn } from "~/lib/cn";
 import { DomainNav } from "~/journeys/components/DomainNav";
 import { JourneyFeatureCard, JourneyInProgressCard, JourneyRow } from "~/journeys/components/JourneyCards";
+import { JourneyRowActions } from "~/journeys/components/JourneyRowActions";
 import {
   canCreateIn,
+  canDuplicateIn,
   createJourney,
+  deleteJourney,
+  duplicateJourney,
+  moveJourney,
   findDomain,
   loadDomainJourneys,
   loadJourneyTabs,
   requireJourneyViewer,
   toDomain,
 } from "~/journeys/lib/journeys.server";
-import { getJourneyProgress } from "~/journeys/lib/journey";
+import { getJourneyProgress, journeyTitle } from "~/journeys/lib/journey";
 import { editPath, journeyPath, JOURNEYS_HOME } from "~/journeys/lib/paths";
 import type { Journey } from "~/journeys/lib/types";
 
@@ -42,6 +47,8 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     tabs: tabList.map(toDomain),
     ...journeys,
     canCreate: canCreateIn(viewer, row.id),
+    canDuplicate: await canDuplicateIn(viewer, row.id),
+    moveTargets: tabList.filter((t) => t.id !== row.id && canCreateIn(viewer, t.id)).map((t) => ({ id: t.id, ...toDomain(t) })),
     waitingReviews: mentor ? await countWaitingReviews(viewer) : null,
   };
 }
@@ -51,16 +58,32 @@ export async function action({ request, params }: Route.ActionArgs) {
   const domain = await findDomain(params.domain);
   if (!domain) throw new Response("Not found", { status: 404 });
   const form = await request.formData();
-  if (form.get("intent") !== "create") return data({ error: "Unknown action." }, { status: 400 });
-  const result = await createJourney(viewer, domain.id, request);
+  const intent = form.get("intent");
+  const journeyId = String(form.get("journeyId") ?? "");
+  if (intent === "create") {
+    const result = await createJourney(viewer, domain.id, request);
+    if (!result.ok) return data({ error: result.error }, { status: result.status });
+    throw redirect(editPath(toDomain(domain).slug, result.id));
+  }
+  if (!journeyId) return data({ error: "Unknown action." }, { status: 400 });
+  const result =
+    intent === "duplicate"
+      ? await duplicateJourney(viewer, journeyId, request)
+      : intent === "delete"
+        ? await deleteJourney(viewer, journeyId, request)
+        : intent === "move"
+          ? await moveJourney(viewer, journeyId, String(form.get("domainId") ?? ""), request)
+          : null;
+  if (!result) return data({ error: "Unknown action." }, { status: 400 });
   if (!result.ok) return data({ error: result.error }, { status: result.status });
-  throw redirect(editPath(toDomain(domain).slug, result.id));
+  if (intent === "duplicate" && "id" in result) throw redirect(editPath(toDomain(domain).slug, String(result.id)));
+  return { ok: true };
 }
 
 type JourneyState = "in-progress" | "new" | "completed";
 
 export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
-  const { domain, tabs, published, drafts, progress, canCreate, waitingReviews } = loaderData;
+  const { domain, tabs, published, drafts, progress, canCreate, canDuplicate, moveTargets, waitingReviews } = loaderData;
   const creating = useNavigation().formData?.get("intent") === "create";
 
   const completedFor = useMemo(() => {
@@ -77,6 +100,16 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
   const journeys = published.map((s) => s.journey);
   const creators = new Map([...published, ...drafts].map((s) => [s.journey.id, { creator: s.creator }]));
+  const roles = new Map([...published, ...drafts].map((s) => [s.journey.id, s.role]));
+  const actionsFor = (j: Journey) => (
+    <JourneyRowActions
+      journeyId={j.id}
+      title={journeyTitle(j)}
+      canDuplicate={canDuplicate}
+      canManage={roles.get(j.id) === "owner"}
+      moveTargets={moveTargets}
+    />
+  );
   const inProgress = journeys.filter((j) => stateOf(j) === "in-progress");
   const notStarted = journeys
     .filter((j) => stateOf(j) === "new")
@@ -88,7 +121,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex min-w-0 flex-col gap-8">
+      <div className="flex min-w-0 flex-col gap-10">
         <header className="flex items-end justify-between gap-4">
           <div>
             <p className="text-sm text-os-grey">Journeys</p>
@@ -131,7 +164,7 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             </h2>
             <ul className="mt-1 divide-y divide-os-container">
               {otherNew.map((j) => (
-                <JourneyRow key={j.id} journey={j} href={href(j)} variant="new" {...creators.get(j.id)} />
+                <JourneyRow key={j.id} journey={j} href={href(j)} variant="new" actions={actionsFor(j)} {...creators.get(j.id)} />
               ))}
             </ul>
           </section>
@@ -144,20 +177,22 @@ export default function DomainJourneys({ loaderData }: Route.ComponentProps) {
             </h2>
             <ul className="mt-1 divide-y divide-os-container">
               {finished.map((j) => (
-                <JourneyRow key={j.id} journey={j} href={href(j)} variant="completed" {...creators.get(j.id)} />
+                <JourneyRow key={j.id} journey={j} href={href(j)} variant="completed" actions={actionsFor(j)} {...creators.get(j.id)} />
               ))}
             </ul>
           </section>
         )}
 
         {drafts.length > 0 && (
-          <section aria-labelledby="drafts-heading">
-            <h2 id="drafts-heading" className="text-sm font-medium text-os-grey">
+          <section aria-labelledby="drafts-heading" className="mt-10">
+            <h2 id="drafts-heading" className="flex items-center gap-2 font-heading text-lg font-semibold text-foreground">
+              <span className="h-2 w-2 rounded-full bg-os-amber" aria-hidden />
               Unpublished drafts
+              <span className="text-sm font-normal text-os-muted">{drafts.length}</span>
             </h2>
             <ul className="mt-1 divide-y divide-os-container">
               {drafts.map(({ journey, creator }) => (
-                <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} />
+                <JourneyRow key={journey.id} journey={journey} href={editPath(domain.slug, journey.id)} variant="draft" creator={creator} actions={actionsFor(journey)} />
               ))}
             </ul>
           </section>

@@ -15,7 +15,7 @@ const db = vi.hoisted(() => ({
   onboardingJourneyVersion: { findFirst: vi.fn(), create: vi.fn() },
   onboardingJourneyCollaborator: { findMany: vi.fn(), create: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
   domainLeadAssignment: { findMany: vi.fn() },
-  domain: { findMany: vi.fn() },
+  domain: { findMany: vi.fn(), findUnique: vi.fn() },
   projectAssignment: { findMany: vi.fn() },
   domainEligibility: { findMany: vi.fn() },
   instructorAssignment: { count: vi.fn() },
@@ -52,6 +52,7 @@ import {
   editDraft,
   isLastOwner,
   loadJourneyTabs,
+  moveJourney,
   loadLearnerJourney,
   loadPreviewJourney,
   publishJourney,
@@ -299,6 +300,48 @@ describe("discarding and deleting", () => {
     db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Editor" }]));
     expect(await deleteJourney(member, "j1")).toMatchObject({ ok: false, status: 403 });
     expect(await deleteJourney(core, "j1")).toEqual({ ok: true });
+  });
+});
+
+describe("moveJourney", () => {
+  const request = new Request("http://os.test/journeys/web");
+  const owned = () => row([{ userId: "me", role: "Owner" }]);
+  const actor = (userId: string) => ({ kind: "member", userId });
+
+  it("moves an owned journey into a domain the viewer can start journeys in, and records it", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(owned());
+    db.domain.findUnique.mockResolvedValue({ id: "dom-2" });
+    const viewer = { ...member, leadDomainIds: ["dom-2"] };
+    expect(await moveJourney(viewer, "j1", "dom-2", request)).toEqual({ ok: true, domainId: "dom-2" });
+    expect(db.onboardingJourney.update).toHaveBeenCalledWith({ where: { id: "j1" }, data: { domainId: "dom-2" } });
+    expect(emit).toHaveBeenCalledExactlyOnceWith(db, {
+      type: "journey.moved", entityId: "j1", actor: actor("me"), data: { fromDomainId: "dom-1", toDomainId: "dom-2" }, request,
+    });
+  });
+
+  it("only lets owners move", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "me", role: "Editor" }]));
+    expect(await moveJourney({ ...member, leadDomainIds: ["dom-2"] }, "j1", "dom-2")).toMatchObject({ ok: false, status: 403 });
+    expect(db.onboardingJourney.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a domain the viewer can't start journeys in", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(owned());
+    expect(await moveJourney(member, "j1", "dom-2")).toMatchObject({ ok: false, status: 403 });
+    expect(db.onboardingJourney.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses the domain it is already in and a domain that doesn't exist", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(owned());
+    expect(await moveJourney(core, "j1", "dom-1")).toMatchObject({ ok: false, status: 400 });
+    db.domain.findUnique.mockResolvedValue(null);
+    expect(await moveJourney(core, "j1", "nope")).toMatchObject({ ok: false, status: 404 });
+    expect(db.onboardingJourney.update).not.toHaveBeenCalled();
+  });
+
+  it("404s for a journey the viewer can't edit", async () => {
+    db.onboardingJourney.findUnique.mockResolvedValue(row([{ userId: "someone", role: "Owner" }]));
+    expect(await moveJourney(member, "j1", "dom-2")).toMatchObject({ ok: false, status: 404 });
   });
 });
 

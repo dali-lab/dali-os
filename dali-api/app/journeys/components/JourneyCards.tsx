@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { ArrowRight, CheckCircle2, CircleDashed } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
@@ -147,17 +148,19 @@ export function JourneyRow({
   href,
   variant,
   creator,
+  actions,
 }: JourneyMeta & {
   journey: Journey;
   /** The map, or the editor for a draft (a draft has no learner page yet). */
   href: string;
   variant: "new" | "completed" | "draft";
+  actions?: ReactNode;
 }) {
   return (
-    <li className="flex flex-col gap-4 py-5 md:flex-row md:items-center md:gap-8">
+    <li className="group relative -mx-3 flex flex-col gap-4 rounded-os-item px-3 py-5 transition-colors hover:bg-os-hover md:flex-row md:items-center md:gap-8">
       <div className="min-w-0 flex-1">
         <h3 className="font-semibold">
-          <Link to={href} className="transition-colors hover:text-os-accent">
+          <Link to={href} className="transition-colors after:absolute after:inset-0 after:content-['']">
             {journeyTitle(journey)}
           </Link>
         </h3>
@@ -185,12 +188,7 @@ export function JourneyRow({
             </>
           )}
         </p>
-        <Link
-          to={href}
-          className={buttonClasses(variant === "completed" ? "ghost" : "secondary", "md", "flex-1 md:w-40 md:flex-none")}
-        >
-          {variant === "new" ? "Open" : variant === "completed" ? "Review" : "Continue editing"}
-        </Link>
+        <div className="relative z-10 ml-auto flex w-8 justify-end">{actions}</div>
       </div>
     </li>
   );

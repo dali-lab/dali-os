@@ -668,6 +668,35 @@ export async function deleteJourney(
   return { ok: true };
 }
 
+/** Moves a journey to another domain. Owners only, and only into a domain the viewer can start journeys in. */
+export async function moveJourney(
+  viewer: JourneyViewer,
+  journeyId: string,
+  toDomainId: string,
+  request?: Request,
+  tx?: EventTx,
+): Promise<JourneyResult<{ domainId: string }>> {
+  const found = await editableRow(viewer, journeyId);
+  if (!found) return fail(404, "Journey not found.");
+  if (found.role !== "owner") return fail(403, "Only owners can move a journey.");
+  if (!canCreateIn(viewer, toDomainId)) return fail(403, "You can't move journeys into this domain.");
+  const fromDomainId = found.row.domainId;
+  if (fromDomainId === toDomainId) return fail(400, "It's already in this domain.");
+  const target = await prisma.domain.findUnique({ where: { id: toDomainId }, select: { id: true } });
+  if (!target) return fail(404, "Domain not found.");
+  await withEventsTx(tx, async (db) => {
+    await db.onboardingJourney.update({ where: { id: journeyId }, data: { domainId: toDomainId } });
+    await emit(db, {
+      type: "journey.moved",
+      entityId: journeyId,
+      actor: memberActor(viewer.id),
+      data: { fromDomainId, toDomainId },
+      request,
+    });
+  });
+  return { ok: true, domainId: toDomainId };
+}
+
 // ─── Progress ────────────────────────────────────────────────────────────────
 
 export async function startJourney(
