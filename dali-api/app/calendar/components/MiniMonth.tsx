@@ -129,14 +129,14 @@ export function MiniMonth({
                 weekBand
                   ? cn(
                       "font-semibold",
-                      isToday ? "bg-os-accent text-os-bg" : "bg-muted text-foreground",
+                      isToday ? "bg-os-accent text-os-on-accent" : "bg-muted text-foreground",
                       i % 7 === 0 && "rounded-l-md",
                       i % 7 === 6 && "rounded-r-md",
                     )
                   : cn(
                       "rounded-md",
                       isToday
-                        ? "bg-os-accent font-semibold text-os-bg"
+                        ? "bg-os-accent font-semibold text-os-on-accent"
                         : isFocus
                           ? "bg-muted font-semibold text-foreground"
                           : inMonth

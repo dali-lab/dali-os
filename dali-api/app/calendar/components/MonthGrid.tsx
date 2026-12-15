@@ -119,7 +119,7 @@ export function MonthGrid({
                 <span
                   className={cn(
                     "grid h-6 w-6 place-items-center rounded-full text-xs font-semibold",
-                    isToday ? "bg-os-accent text-os-bg" : inMonth ? "text-foreground" : "text-muted-foreground",
+                    isToday ? "bg-os-accent text-os-on-accent" : inMonth ? "text-foreground" : "text-muted-foreground",
                   )}
                 >
                   {day.dateUtc.getUTCDate()}
@@ -129,7 +129,7 @@ export function MonthGrid({
                     content={periodStart ? "First day of this pay period" : "Last day of this pay period"}
                     placement="bottom"
                   >
-                    <span className="rounded-full bg-accent-teal/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none text-accent-teal">
+                    <span className="rounded-full bg-os-accent/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide leading-none text-os-accent-ink">
                       {periodStart ? "Pay starts" : "Pay ends"}
                     </span>
                   </Tooltip>

@@ -5,6 +5,7 @@ import { AnchoredCard } from "~/components/ui/floating/AnchoredCard";
 import { useToast } from "~/components/ui/toast";
 import { cn } from "~/lib/cn";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button } from "~/components/ui/Button";
 
 // Manage the non-DALI jobs a member logs hours against. Lives next to the
 // timesheet role list because that's the only place these are used: they exist
@@ -158,13 +159,13 @@ export function CustomHiresManager({
               placeholder="e.g. Baker Library front desk"
               className="flex-1 rounded-full"
             />
-            <button
+            <Button variant="primary" size="sm"
               type="submit"
               disabled={!label.trim()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-os-accent px-4 py-1.5 text-sm font-semibold text-os-bg hover:bg-os-accent-hover disabled:opacity-50"
+              className="shrink-0"
             >
               <Plus className="h-3.5 w-3.5" /> Add
-            </button>
+            </Button>
           </form>
         </AnchoredCard>
       )}

@@ -22,6 +22,9 @@ import type { LoaderData, MemberClassDTO, CourseHitDTO } from "~/calendar/lib/ty
 // ── Helpers ───────────────────────────────────────────────────────────────
 import { minToHHMM, CUSTOM_WEEKDAYS, currentDestinationValue } from "~/calendar/lib/composer-fields";
 import { TextInput } from "~/components/ui/TextInput";
+import { CLASS_BG } from "~/calendar/lib/event-block";
+import { Button } from "~/components/ui/Button";
+import { Z } from "~/components/ui/z";
 
 export function ManagedClassRow({
   c,
@@ -41,7 +44,7 @@ export function ManagedClassRow({
     <li
       className="flex items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2"
     >
-      <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ backgroundColor: "#1E5779" }} />
+      <span className="h-3 w-3 shrink-0 rounded-[3px]" style={{ backgroundColor: CLASS_BG }} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-medium text-foreground">
           {c.title}
@@ -407,7 +410,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                   containerClassName="w-full"
                 />
                 {showCourseResults && trimmedCourseQuery.length >= 2 && (
-                  <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-background shadow-lg">
+                  <div className={`absolute left-0 right-0 top-full ${Z.popover} mt-1 max-h-60 overflow-y-auto rounded-md border border-border bg-background shadow-lg`}>
                     {courseHits.length > 0 && (
                       <div className="sticky top-0 flex items-center justify-between border-b border-border bg-background px-2.5 py-1 text-xs text-muted-foreground">
                         <span>Seats from last sync</span>
@@ -534,7 +537,7 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
                           }
                           className={cn(
                             "rounded-full border px-2.5 py-1 text-xs",
-                            on ? "border-transparent bg-os-accent text-os-bg" : "border-border text-muted-foreground",
+                            on ? "border-transparent bg-os-accent text-os-on-accent" : "border-border text-muted-foreground",
                           )}
                         >
                           {d.label}
@@ -586,13 +589,12 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
               {fetcher.data?.error && <p className="text-xs text-destructive">{fetcher.data.error}</p>}
 
               <div className="flex items-center gap-2">
-                <button
+                <Button variant="primary" size="md"
                   type="submit"
                   disabled={!canSubmit || submitting}
-                  className="os-btn-primary disabled:opacity-50"
                 >
                   {editingId ? "Save class" : "Add class"}
-                </button>
+                </Button>
                 {editingId && (
                   <button type="button" onClick={resetForm} className="os-btn-ghost">
                     Cancel

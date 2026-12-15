@@ -60,6 +60,7 @@ import { loadNotesStream } from "~/calendar/lib/meeting-notes-stream.server";
 import { simpleFilingEnabled } from "~/calendar/lib/simple-filing.server";
 import type { Route } from "./+types/calendar.meeting.$id";
 import { TextInput } from "~/components/ui/TextInput";
+import { Button, buttonClasses } from "~/components/ui/Button";
 
 export const meta: Route.MetaFunction = () => [{ title: "Meeting · DALI OS" }];
 
@@ -534,14 +535,13 @@ function ProposalRow({ meetingId, proposal: p }: { meetingId: string; proposal: 
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <button
+        <Button variant="primary" size="sm"
           type="button"
           disabled={busy}
           onClick={() => respond("accept")}
-          className="os-btn-primary os-btn-primary--sm"
         >
           Accept
-        </button>
+        </Button>
         <button type="button" disabled={busy} onClick={() => respond("decline")} className="os-btn-ghost py-1.5">
           Decline
         </button>
@@ -675,9 +675,9 @@ function MeetingProjectModal({
         {fetcher.data?.error && <p className="text-sm text-destructive">{fetcher.data.error}</p>}
       </div>
       <ModalFooter onCancel={onClose}>
-        <button type="button" disabled={!canSubmit} onClick={submit} className="os-btn-primary disabled:opacity-50">
+        <Button variant="primary" size="md" type="button" disabled={!canSubmit} onClick={submit}>
           {submitting ? "Saving…" : "Save"}
-        </button>
+        </Button>
       </ModalFooter>
     </Modal>
   );
@@ -813,7 +813,7 @@ export default function CalendarMeetingPage() {
         )}
         <div className="flex flex-wrap items-center gap-3">
           {d.meetingUrl && (
-            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className="os-btn-primary">
+            <a href={d.meetingUrl} target="_blank" rel="noreferrer" className={buttonClasses("primary", "md")}>
               <Video className="h-4 w-4" /> Join Google Meet
             </a>
           )}
