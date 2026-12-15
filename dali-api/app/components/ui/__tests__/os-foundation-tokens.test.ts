@@ -1,0 +1,123 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { PILL_TONES } from "../Pill";
+import { MODAL_TITLE_CLASS } from "../../Modal";
+
+const APP = resolve(__dirname, "../../..");
+const read = (p: string) => readFileSync(join(APP, p), "utf8");
+const css = read("app.css");
+
+function block(selector: string): string {
+  const start = css.indexOf(`${selector} {`);
+  expect(start, `${selector} block`).toBeGreaterThan(-1);
+  return css.slice(start, css.indexOf("\n}", start));
+}
+
+function sources(dir: string): string[] {
+  return readdirSync(join(APP, dir)).flatMap((name) => {
+    const rel = join(dir, name);
+    if (name === "__tests__" || /\.test\.tsx?$/.test(name)) return [];
+    if (statSync(join(APP, rel)).isDirectory()) return sources(rel);
+    return /\.tsx?$/.test(name) ? [rel] : [];
+  });
+}
+
+describe("shell token remaps", () => {
+  const shell = block(".os-shell,\nhtml.os-shell");
+
+  it("draws destructive in the os red, light and dark", () => {
+    expect(shell).toContain("--color-destructive: var(--color-os-red);");
+    expect(shell).toContain("--color-destructive-foreground: var(--color-os-bg);");
+  });
+
+  it("points the semantic ring at the focus token", () => {
+    expect(shell).toContain("--color-ring: var(--color-os-focus);");
+  });
+});
+
+describe("accent ink, on-accent label and focus ring", () => {
+  const shellAccent = css.slice(css.indexOf("--color-os-accent: color-mix(in srgb, var(--mode-accent, #8fb6f2) 70%, white);"));
+
+  it("derive from the active area inside the shell", () => {
+    expect(shellAccent).toContain("--color-os-accent-ink: var(--os-accent-ink);");
+    expect(shellAccent).toContain("--color-os-focus: var(--os-accent-ink);");
+    expect(shellAccent).toContain("--color-os-on-accent: color-mix(in srgb, var(--mode-accent-ink, #2f5fb5) 55%, black);");
+  });
+
+  it("fall back to the on-white ink outside the shell in light mode", () => {
+    const light = block("html.light");
+    expect(light).toContain("--color-os-accent-ink: #2f5fb5;");
+    expect(light).toContain("--color-os-focus: #2f5fb5;");
+  });
+
+  it.each([".os-shell .dali-btn--primary", ".os-btn-primary", ".os-btn-tint", "html:root .bg-os-accent.text-os-bg"])(
+    "%s labels the accent fill with the on-accent token",
+    (selector) => {
+      expect(block(selector)).toContain("color: var(--color-os-on-accent);");
+    },
+  );
+
+  it("leaves no other label recipe on an accent fill", () => {
+    expect(css).not.toMatch(/html\.light \.os-btn-primary\b/);
+    expect(css).not.toContain("70%, black)");
+  });
+
+  it("rings focused checks, radios and switches with the focus token", () => {
+    expect(css).toMatch(/\.os-shell input:focus-visible \+ \.dali-switch \{\n  --tw-ring-color: var\(--color-os-focus\);/);
+  });
+});
+
+describe("shared primitives", () => {
+  const files = [...sources("components/ui"), ...sources("components/shell"), "components/os-chrome.ts"];
+
+  it("never draw focus with the accent fill", () => {
+    const offenders = files.filter((f) => /focus(?:-visible|-within)?:ring-os-accent/.test(read(f)));
+    expect(offenders).toEqual([]);
+  });
+
+  it("label a solid accent fill only with the on-accent token", () => {
+    const pattern = /\bbg-os-accent\s[^"'`]*\btext-(?:os-bg|os-card|white|navy-deep)\b/;
+    const offenders = files.filter((f) => pattern.test(read(f)));
+    expect(offenders).toEqual([]);
+  });
+
+  it("Pill danger uses one red for chip and dot", () => {
+    expect(PILL_TONES.danger).toBe("bg-os-red/15 text-os-red");
+  });
+
+  it("dialog titles ask for the weight the title face loads", () => {
+    expect(MODAL_TITLE_CLASS).toContain("font-semibold");
+    expect(MODAL_TITLE_CLASS).not.toContain("font-medium");
+  });
+});
+
+describe("chrome layers and sizes", () => {
+  it.each(["components/LayoutOS.tsx", "components/LayoutPortalOS.tsx"])(
+    "%s stacks through Z, not literal z classes",
+    (file) => {
+      expect(read(file)).not.toMatch(/(?<![\w-])z-(?:\d+|\[\d+\])(?![\w-])/);
+    },
+  );
+
+  it("pins the chrome heights in px", () => {
+    expect(css).toContain("--spacing-os-topbar: 56px;");
+    expect(css).toContain("--spacing-os-pagebar: 44px;");
+    expect(css).toContain("--spacing-os-pagebar-btn: 32px;");
+    expect(css).toContain("--spacing-os-touch: 44px;");
+    expect(block("  .os-input--lg:not(.os-input--bare)")).toContain("height: var(--spacing-os-touch);");
+  });
+
+  it("puts the mobile drawer's rail on the rail's own scale", () => {
+    expect(read("components/LayoutOS.tsx")).toContain('<div className="os-rail-scale h-full">{renderRail(false)}</div>');
+  });
+});
+
+describe("org avatars", () => {
+  it("are rounded squares, never circles", () => {
+    const code = read("partners/components/org/OrgAvatar.tsx");
+    expect(code).toContain("rounded-lg");
+    expect(code).toContain("rounded-os-card");
+    expect(code).not.toContain("rounded-full");
+  });
+});

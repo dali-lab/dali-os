@@ -6,7 +6,7 @@ export const PILL_TONES = {
   accent: "bg-os-accent/15 text-os-accent",
   success: "bg-os-green/15 text-os-green",
   warning: "bg-os-amber/15 text-os-amber",
-  danger: "bg-destructive/15 text-destructive",
+  danger: "bg-os-red/15 text-os-red",
 } as const;
 
 export type PillTone = keyof typeof PILL_TONES;
