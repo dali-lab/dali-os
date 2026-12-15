@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { FakeAPIError, mockGetSession } = vi.hoisted(() => {
+const { FakeAPIError, mockGetSession, findFirst } = vi.hoisted(() => {
   class FakeAPIError extends Error {
     constructor(
       readonly status: string,
@@ -9,9 +9,10 @@ const { FakeAPIError, mockGetSession } = vi.hoisted(() => {
       super(status);
     }
   }
-  return { FakeAPIError, mockGetSession: vi.fn() };
+  return { FakeAPIError, mockGetSession: vi.fn(), findFirst: vi.fn() };
 });
 vi.mock("better-auth/api", () => ({ APIError: FakeAPIError, getSessionFromCtx: mockGetSession }));
+vi.mock("~/lib/db.server", () => ({ prisma: { authSession: { findFirst } } }));
 
 import {
   rejectAdminPluginRequest,
@@ -95,11 +96,24 @@ describe("rejectImpersonatedAuthRequest", () => {
     });
   });
 
-  it("refuses an impersonation session presented as a bearer token", async () => {
-    impersonated();
+  it("refuses an impersonation session presented only as a bearer token, which the cookie lookup cannot see", async () => {
+    mockGetSession.mockResolvedValue(null);
+    findFirst.mockResolvedValue({ grantId: null, impersonatedBy: "admin-1" });
     await expect(
       rejectImpersonatedAuthRequest(httpCtx("/list-sessions", { authorization: "Bearer tok" }, "GET")),
     ).rejects.toMatchObject({ status: "FORBIDDEN" });
+    expect(findFirst).toHaveBeenCalledWith({
+      where: { token: { in: ["tok"] } },
+      select: { grantId: true, impersonatedBy: true },
+    });
+    expect(mockGetSession).not.toHaveBeenCalled();
+  });
+
+  it("serves an ordinary session presented as a bearer token", async () => {
+    findFirst.mockResolvedValue({ grantId: null, impersonatedBy: null });
+    await expect(
+      rejectImpersonatedAuthRequest(httpCtx("/list-sessions", { authorization: "Bearer tok" }, "GET")),
+    ).resolves.toBeUndefined();
   });
 
   it.each(["/get-session", "/sign-out"])("still serves %s", async (path) => {

@@ -3,6 +3,7 @@ import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { getUserRoles, isInstructor, leadDomainIds } from "~/lib/roles";
+import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { fullName, primaryEmail } from "~/lib/display";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -227,10 +228,10 @@ export async function loadJourneyById(viewer: JourneyViewer, journeyId: string) 
 /** Instructors and approved enrollees of the paired offering may use its journey. */
 async function canUsePairedJourney(userId: string, offeringId: string): Promise<boolean> {
   const [instructor, enrolled] = await Promise.all([
-    prisma.instructorAssignment.count({ where: { offeringId, userId } }),
+    isOfferingInstructor(userId, offeringId),
     prisma.educationApplication.count({ where: { offeringId, applicantUserId: userId, status: "Approved" } }),
   ]);
-  return instructor > 0 || enrolled > 0;
+  return instructor || enrolled > 0;
 }
 
 /**

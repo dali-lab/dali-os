@@ -1,4 +1,5 @@
 import { APIError, getSessionFromCtx } from "better-auth/api";
+import { findBearerSession } from "~/lib/betterauth-oauth-guard.server";
 
 const ADMIN_PLUGIN_PREFIX = "/admin/";
 const ALLOWED_WHILE_IMPERSONATING = new Set(["/get-session", "/sign-out"]);
@@ -16,9 +17,10 @@ export function rejectAdminPluginRequest(ctx: any): void {
 export async function rejectImpersonatedAuthRequest(ctx: any): Promise<void> {
   if (!ctx?.request || ALLOWED_WHILE_IMPERSONATING.has(String(ctx?.path ?? ""))) return;
   const headers: Headers | undefined = ctx.request.headers;
-  if (!headers?.get("cookie") && !headers?.get("authorization")) return;
+  if (!headers) return;
+  const refuse = () => new APIError("FORBIDDEN", { message: "Impersonation is read-only" });
+  if ((await findBearerSession(headers))?.impersonatedBy) throw refuse();
+  if (!headers.get("cookie")) return;
   const session = await getSessionFromCtx(ctx);
-  if (session?.session?.impersonatedBy) {
-    throw new APIError("FORBIDDEN", { message: "Impersonation is read-only" });
-  }
+  if (session?.session?.impersonatedBy) throw refuse();
 }

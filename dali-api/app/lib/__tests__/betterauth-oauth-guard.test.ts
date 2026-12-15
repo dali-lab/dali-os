@@ -33,18 +33,18 @@ describe("rejectOAuthGrantAuthRequest", () => {
     ["POST", "/update-user"],
     ["POST", "/sign-out"],
   ])("refuses %s %s for an OAuth client's bearer token", async (method, path) => {
-    findFirst.mockResolvedValue({ id: "s1" });
+    findFirst.mockResolvedValue({ grantId: "g1", impersonatedBy: null });
     await expect(
       rejectOAuthGrantAuthRequest(httpCtx(path, { authorization: "Bearer oauth-tok" }, method)),
     ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
     expect(findFirst).toHaveBeenCalledWith({
-      where: { token: { in: ["oauth-tok"] }, grantId: { not: null } },
-      select: { id: true },
+      where: { token: { in: ["oauth-tok"] } },
+      select: { grantId: true, impersonatedBy: true },
     });
   });
 
   it("looks up a signed bearer by the token before its signature", async () => {
-    findFirst.mockResolvedValue({ id: "s1" });
+    findFirst.mockResolvedValue({ grantId: "g1", impersonatedBy: null });
     await expect(
       rejectOAuthGrantAuthRequest(httpCtx("/list-sessions", { authorization: "bearer oauth-tok.c2ln%3D" })),
     ).rejects.toMatchObject({ status: "UNAUTHORIZED" });
@@ -60,6 +60,7 @@ describe("rejectOAuthGrantAuthRequest", () => {
 
   it("serves a desktop or mobile bearer and a browser cookie that carry no grant", async () => {
     getSessionFromCtx.mockResolvedValue({ session: { id: "s1", grantId: null }, user: { id: "u1" } });
+    findFirst.mockResolvedValue({ grantId: null, impersonatedBy: null });
     await expect(
       rejectOAuthGrantAuthRequest(httpCtx("/get-session", { authorization: "Bearer desktop-tok" })),
     ).resolves.toBeUndefined();
@@ -75,7 +76,7 @@ describe("rejectOAuthGrantAuthRequest", () => {
   });
 
   it("lets the app's own server-side calls through, so /mcp can still read the session", async () => {
-    findFirst.mockResolvedValue({ id: "s1" });
+    findFirst.mockResolvedValue({ grantId: "g1", impersonatedBy: null });
     await expect(
       rejectOAuthGrantAuthRequest({ path: "/get-session", headers: new Headers({ authorization: "Bearer oauth-tok" }) }),
     ).resolves.toBeUndefined();

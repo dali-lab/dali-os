@@ -29,7 +29,7 @@ export const ELEVATED_ROLE_HELPERS = {
   "~/hiring/lib/cycle-access.server": ["canManageCycle", "seesAllCycleDomains"],
   "~/hiring/lib/my-work.server": ["hasHiringAccess"],
   "~/admin/lib/role-grants.server": ["canGrantRoles"],
-  "~/lib/offering-manager.server": ["isOfferingManager"],
+  "~/lib/offering-manager.server": ["isOfferingManager", "isOfferingInstructor"],
   "~/projects/lib/education-board.server": ["isCurrentTermInstructor"],
   "~/resources/lib/resources.server": ["ledDomainIds"],
 } as const;

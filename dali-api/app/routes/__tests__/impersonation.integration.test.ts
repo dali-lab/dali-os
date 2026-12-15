@@ -159,6 +159,28 @@ describe("impersonation (real auth library and database)", () => {
     expect(await prisma.passkey.count()).toBe(0);
   });
 
+  it("refuses the same endpoints when the impersonation session is sent only as a bearer token", async () => {
+    const { member, memberOwn } = await startImpersonation();
+    const { token } = await prisma.authSession.findFirstOrThrow({ where: { impersonatedBy: { not: null } } });
+
+    for (const [method, pathname, body] of [
+      ["GET", "/list-sessions", undefined],
+      ["GET", "/passkey/generate-register-options", undefined],
+      ["POST", "/revoke-other-sessions", {}],
+      ["POST", "/revoke-session", { token: memberOwn.token }],
+      ["POST", "/update-user", { name: "Changed" }],
+    ] as const) {
+      const res = await authRequest(pathname, "", { method, body, bearer: token });
+      expect(res.status, pathname).toBe(403);
+      expect(await res.text(), pathname).not.toContain(memberOwn.token);
+    }
+    expect(await prisma.authSession.count({ where: { userId: member.id, impersonatedBy: null } })).toBe(1);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).firstName).toBe("Ada");
+
+    const ownBearer = await authRequest("/list-sessions", "", { method: "GET", bearer: memberOwn.token });
+    expect(ownBearer.status).toBe(200);
+  });
+
   it("still answers get-session on the impersonation session", async () => {
     const { member, admin, impersonationCookie } = await startImpersonation();
     const res = await authRequest("/get-session", impersonationCookie, { method: "GET" });

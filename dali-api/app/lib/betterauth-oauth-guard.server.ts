@@ -17,21 +17,26 @@ function bearerTokenCandidates(headers: Headers): string[] {
   return [...new Set([raw, decoded, decoded.split(".")[0]])];
 }
 
+// hooks.before runs before the bearer plugin turns the header into a cookie, so a session presented
+// only as a bearer is looked up here.
+export async function findBearerSession(
+  headers: Headers,
+): Promise<{ grantId: string | null; impersonatedBy: string | null } | null> {
+  const tokens = bearerTokenCandidates(headers);
+  if (tokens.length === 0) return null;
+  return prisma.authSession.findFirst({
+    where: { token: { in: tokens } },
+    select: { grantId: true, impersonatedBy: true },
+  });
+}
+
 // An OAuth client's token is an MCP credential, so no BetterAuth endpoint serves it over HTTP.
-// This hook runs before the bearer plugin turns the header into a cookie, so the header is read here.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function rejectOAuthGrantAuthRequest(ctx: any): Promise<void> {
   if (!ctx?.request) return;
   const headers: Headers | undefined = ctx.request.headers;
   if (!headers) return;
-  const tokens = bearerTokenCandidates(headers);
-  if (tokens.length > 0) {
-    const row = await prisma.authSession.findFirst({
-      where: { token: { in: tokens }, grantId: { not: null } },
-      select: { id: true },
-    });
-    if (row) throw new APIError("UNAUTHORIZED");
-  }
+  if ((await findBearerSession(headers))?.grantId) throw new APIError("UNAUTHORIZED");
   if (!headers.get("cookie")) return;
   const session = await getSessionFromCtx(ctx);
   if (session?.session?.grantId) throw new APIError("UNAUTHORIZED");

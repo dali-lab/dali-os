@@ -64,6 +64,7 @@ const ARGS: Record<string, (request: Request) => unknown[]> = {
   hasHiringAccess: () => ["u1"],
   canGrantRoles: () => ["u1"],
   isOfferingManager: () => ["u1", "o1"],
+  isOfferingInstructor: () => ["u1", "o1"],
   isCurrentTermInstructor: (r) => ["u1", r],
   ledDomainIds: () => ["u1"],
 };

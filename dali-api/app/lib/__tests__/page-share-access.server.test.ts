@@ -32,6 +32,7 @@ vi.mock("~/lib/notify.server", () => ({ notify: vi.fn() }));
 import { prisma } from "~/lib/db.server";
 import { collectSubtree } from "~/lib/pages.server";
 import { isCore, isProjectMember } from "~/lib/roles";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { labDocAccess } from "~/lib/lab-documents.server";
@@ -328,6 +329,7 @@ describe("canManageSharing — who may change a page's sharing", () => {
     });
     m.instructorAssignment.findFirst.mockResolvedValue({ id: "ia" });
     expect(await canManageSharing(p, "u1")).toBe(true);
+    expect(await runWithoutElevatedRoles(() => canManageSharing(p, "u1"))).toBe(false);
     m.instructorAssignment.findFirst.mockResolvedValue(null);
     vi.mocked(isCore).mockResolvedValue(true);
     expect(await canManageSharing(p, "u1")).toBe(true);

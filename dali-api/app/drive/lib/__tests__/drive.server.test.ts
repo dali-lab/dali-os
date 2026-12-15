@@ -24,7 +24,10 @@ vi.mock("~/lib/roles", () => ({
   isLabMember: vi.fn().mockResolvedValue(true),
   getUserRoles: vi.fn().mockResolvedValue({ hasAlumniView: false }),
 }));
-vi.mock("~/lib/offering-manager.server", () => ({ isOfferingManager: vi.fn().mockResolvedValue(false) }));
+vi.mock("~/lib/offering-manager.server", async (orig) => ({
+  isOfferingInstructor: (await orig<typeof import("~/lib/offering-manager.server")>()).isOfferingInstructor,
+  isOfferingManager: vi.fn().mockResolvedValue(false),
+}));
 vi.mock("~/drive/lib/page-audience.server", () => ({
   summarizeAudience: vi.fn(async (_viewer: string, rows: Array<{ id: string }>) =>
     new Map(rows.map((r) => [r.id, { kind: "private", label: `aud:${r.id}`, permission: "Edit" }])),
@@ -35,6 +38,7 @@ import { prisma } from "~/lib/db.server";
 import { getPageAccess, getPageAccessBulk, governingScopeMap } from "~/lib/pageAccess.server";
 import { isCore, isProjectMember, getUserRoles } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { summarizeAudience } from "~/drive/lib/page-audience.server";
 import { loadDriveScope, buildLinkedProcessMap } from "~/drive/lib/drive.server";
 
@@ -606,6 +610,10 @@ describe("loadDriveScope — audience", () => {
     await loadDriveScope({ userSub: "u1", scope });
     expect(managers().canManageSharing("e")).toBe(true);
     expect(assignment).toHaveBeenCalledWith({ where: { userId: "u1", offeringId: "off-1" }, select: { id: true } });
+
+    vi.mocked(summarizeAudience).mockClear();
+    await runWithoutElevatedRoles(() => loadDriveScope({ userSub: "u1", scope }));
+    expect(managers().canManageSharing("e")).toBe(false);
   });
 
   it("does not summarise anything for the viewer's own Member drive", async () => {

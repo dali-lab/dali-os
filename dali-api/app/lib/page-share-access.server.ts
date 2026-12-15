@@ -21,6 +21,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from "~/lib/http-error
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { isCore, isProjectMember } from "~/lib/roles";
+import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { sharePermissionFor } from "~/lib/page-sharing.server";
 import { PAGE_ACCESS_SELECT, getPageAccess, resolvePageGeneralAccess, type PageAccessResult } from "~/lib/pageAccess.server";
 import type { GeneralAccess } from "~/lib/general-access";
@@ -107,11 +108,7 @@ export async function canManageSharing(
     case "EducationOffering": {
       if (page.workspaceId) {
         if (await isCore(userId)) return true;
-        const instructor = await prisma.instructorAssignment.findFirst({
-          where: { userId, offeringId: page.workspaceId },
-          select: { id: true },
-        });
-        if (instructor) return true;
+        if (await isOfferingInstructor(userId, page.workspaceId)) return true;
       }
       break;
     }
