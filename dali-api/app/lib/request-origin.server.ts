@@ -2,8 +2,7 @@ import { getApiBaseUrl, getAppEnv, getFrontendUrl } from "~/lib/app-env";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
-// Handlers under these paths never read the session cookie: each one requires a
-// signature, a shared secret, an API key or a bearer token of its own.
+// Each handler here authenticates with its own signature, secret, key or bearer token, never the cookie.
 const NON_COOKIE_PATHS = [
   "/mcp",
   "/api/v1",
@@ -36,11 +35,11 @@ export function allowedRequestOrigins(request: Request): Set<string> {
     const origin = originOf(base);
     if (origin) allowed.add(origin);
   }
+  const own = new URL(request.url);
+  // Fly terminates TLS, so the app sees http:// for a page the browser loaded over https from this same host.
+  allowed.add(`https://${own.host}`);
   // Local runs are reached on whatever port the dev server or test runner picked.
-  if (getAppEnv() === "dev") {
-    const own = originOf(request.url);
-    if (own) allowed.add(own);
-  }
+  if (getAppEnv() === "dev") allowed.add(own.origin);
   return allowed;
 }
 
@@ -58,7 +57,6 @@ export function checkRequestOrigin(request: Request): OriginVerdict {
   const namedOrigin = origin && origin !== "null" ? origin : null;
   if (namedOrigin && allowed.has(namedOrigin)) return { allowed: true };
 
-  // The browser computes this against the host it actually called, so it also covers a hostname the env doesn't name.
   const fetchSite = request.headers.get("Sec-Fetch-Site");
   if (fetchSite === "same-origin" || fetchSite === "none") return { allowed: true };
   if (namedOrigin) return { allowed: false, reason: "origin" };

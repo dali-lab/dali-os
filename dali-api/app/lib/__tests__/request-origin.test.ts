@@ -90,6 +90,14 @@ describe("checkRequestOrigin", () => {
     expect(allowed(req("/api/tasks", headers))).toBe(true);
   });
 
+  it("allows a hostname the env does not name, when the page came from that same host over https", () => {
+    const fly = "https://dali-os-staging.fly.dev";
+    const onFly = (origin: string) => req("/api/tasks", { Cookie: COOKIE, Origin: origin }, "POST", "http://dali-os-staging.fly.dev");
+    expect(allowed(onFly(fly))).toBe(true);
+    expect(allowed(onFly("http://dali-os-staging.fly.dev"))).toBe(false);
+    expect(allowed(onFly("https://evil.fly.dev"))).toBe(false);
+  });
+
   it("rejects a same-site fetch even when its Referer names the app", () => {
     const headers = { Cookie: COOKIE, "Sec-Fetch-Site": "same-site", Referer: `${APP}/tasks` };
     expect(allowed(req("/api/tasks", headers))).toBe(false);

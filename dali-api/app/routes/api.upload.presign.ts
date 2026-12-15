@@ -7,7 +7,7 @@ import { getUploadPost, isS3Configured } from '~/lib/s3.server'
 import {
   fileMatchesAccept,
   isBlockedUpload,
-  uploadCapForKey,
+  uploadCapForUploader,
 } from '~/lib/file-validation'
 import {
   isUploadKeyIssuedTo,
@@ -53,7 +53,9 @@ export async function action({ request }: { request: Request }) {
       return Response.json({ error: "Files can't be uploaded there" }, { status: 400 })
     }
     const userId = auth.user.sub
-    if (purpose.audience === 'labMember' && !(await isLabMember(userId, request))) {
+    let labMember: boolean | undefined
+    const checkLabMember = async () => (labMember ??= await isLabMember(userId, request))
+    if (purpose.audience === 'labMember' && !(await checkLabMember())) {
       return Response.json({ error: 'Forbidden' }, { status: 403 })
     }
     if (purpose.owner === 'dir' && purpose.ownerId !== userId) {
@@ -72,7 +74,7 @@ export async function action({ request }: { request: Request }) {
       scopedKey = mintUploadKey(requested.dir, requested.name, purpose.owner === 'tag' ? userId : null)
     }
     const fileName = requestedFileName(requested.name)
-    const cap = uploadCapForKey(scopedKey)
+    const cap = await uploadCapForUploader(scopedKey, checkLabMember)
 
     if (isBlockedUpload(fileName, contentType)) {
       return Response.json({ error: 'File type not allowed' }, { status: 400 })

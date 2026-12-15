@@ -15,10 +15,15 @@ export async function saveInfraConfig(opts: {
 }): Promise<{ ok: true } | { ok: false; error: string }> {
   const data = buildInfraConfigUpdate(infraConfigFromForm(opts.form));
   if (!opts.canLinkVault) delete data.vaultwardenGroupId;
+  const current = await prisma.project.findUnique({ where: { id: opts.projectId }, select: { neonProjectIds: true } });
   try {
-    await assertInfraLinkable(opts.projectId, { neonProjectIds: data.neonProjectIds, flyAppNames: data.flyAppNames });
+    await assertInfraLinkable(
+      opts.projectId,
+      { neonProjectIds: data.neonProjectIds, flyAppNames: data.flyAppNames },
+      { linkedNeonIds: current?.neonProjectIds ?? [] },
+    );
   } catch (err) {
-    return { ok: false, error: infraLinkRefusal(err) ?? "Neon couldn't confirm that database. Check the id and try again." };
+    return { ok: false, error: infraLinkRefusal(err) ?? "Neon couldn't confirm the database you added. Check the id and try again." };
   }
   if (data.vaultwardenGroupId && data.vaultwardenGroupId !== NEW_VAULT_GROUP) {
     const taken = await prisma.project.findFirst({

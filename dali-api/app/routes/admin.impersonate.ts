@@ -29,6 +29,38 @@ function backToSiteUsers(request: Request, error: ImpersonateError): Response {
   return redirect(back.pathname + back.search);
 }
 
+const inFlight = new Map<string, Promise<unknown>>();
+
+// Overlapping requests from one admin would put the role back while the other is still using it.
+function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
+  const result = (inFlight.get(key) ?? Promise.resolve()).then(run);
+  const settled = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  inFlight.set(key, settled);
+  void settled.then(() => {
+    if (inFlight.get(key) === settled) inFlight.delete(key);
+  });
+  return result;
+}
+
+// The admin plugin authorizes on User.role, which the app never grants, so the actor holds it only for this call.
+async function impersonateWithPluginRole(actorId: string, userId: string, request: Request): Promise<Headers> {
+  const actorRow = await prisma.user.findUnique({ where: { id: actorId }, select: { role: true } });
+  const previousRole = actorRow?.role ?? null;
+  const restoreRole = previousRole?.includes(PLUGIN_ADMIN_ROLE) ? "user" : previousRole;
+  try {
+    await prisma.user.update({ where: { id: actorId }, data: { role: PLUGIN_ADMIN_ROLE } });
+    const result = await auth.api.impersonateUser({ body: { userId }, headers: request.headers, returnHeaders: true });
+    return result.headers;
+  } finally {
+    await prisma.user
+      .update({ where: { id: actorId }, data: { role: restoreRole } })
+      .catch((err) => console.error("[impersonate] couldn't put back the admin's role", err));
+  }
+}
+
 export async function action({ request }: { request: Request }): Promise<Response> {
   const session = await resolveBetterAuthAuth(request);
   if (!session) return redirect("/login");
@@ -50,27 +82,11 @@ export async function action({ request }: { request: Request }): Promise<Respons
   });
   if (!target) return backToSiteUsers(request, "missing");
 
-  // The admin plugin authorizes on User.role, which the app never grants, so
-  // the actor holds it only for the duration of this call.
-  const actorRow = await prisma.user.findUnique({
-    where: { id: actor.sub },
-    select: { role: true },
-  });
-  const previousRole = actorRow?.role ?? null;
-  const restoreRole = previousRole?.includes(PLUGIN_ADMIN_ROLE) ? "user" : previousRole;
   let baHeaders: Headers;
   try {
-    await prisma.user.update({ where: { id: actor.sub }, data: { role: PLUGIN_ADMIN_ROLE } });
-    const result = await auth.api.impersonateUser({
-      body: { userId },
-      headers: request.headers,
-      returnHeaders: true,
-    });
-    baHeaders = result.headers;
+    baHeaders = await oneAtATime(actor.sub, () => impersonateWithPluginRole(actor.sub, userId, request));
   } catch {
     return backToSiteUsers(request, "failed");
-  } finally {
-    await prisma.user.update({ where: { id: actor.sub }, data: { role: restoreRole } });
   }
 
   await logAuditEvent({

@@ -111,6 +111,12 @@ export function uploadCapForKey(key: string): UploadCap {
   return DEFAULT_UPLOAD_CAP;
 }
 
+/** Anyone who can edit a Drive may upload to it, but only lab members get the large file-store cap. */
+export async function uploadCapForUploader(key: string, isLabMember: () => Promise<boolean>): Promise<UploadCap> {
+  const cap = uploadCapForKey(key);
+  return cap === FILE_STORE_UPLOAD_CAP && !(await isLabMember()) ? DEFAULT_UPLOAD_CAP : cap;
+}
+
 // Defense-in-depth: known-dangerous types/extensions rejected regardless of
 // what a caller's `accept` config says. Shared by the presign route and the
 // MCP upload tool so the two upload paths can't drift.

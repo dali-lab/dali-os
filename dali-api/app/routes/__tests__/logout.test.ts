@@ -42,9 +42,10 @@ describe("GET /logout", () => {
     expect(auth.api.signOut).not.toHaveBeenCalled();
   });
 
-  it("does not sign out when a cookie rides along with a bearer token", async () => {
-    expect(await get({ cookie: "dali.session_token=abc", authorization: "Bearer tok" })).toBeNull();
-    expect(auth.api.signOut).not.toHaveBeenCalled();
+  it("signs out a bearer client even when the platform attaches a cookie too", async () => {
+    const res = (await get({ cookie: "dali.session_token=abc", authorization: "Bearer tok" })) as Response;
+    expect(res.status).toBe(302);
+    expect(auth.api.signOut).toHaveBeenCalledTimes(1);
   });
 
   it("does not sign out a request with no credentials", async () => {

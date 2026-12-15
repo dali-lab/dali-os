@@ -47,9 +47,13 @@ export async function assertNotClaimedElsewhere(
 export async function assertInfraLinkable(
   projectId: string,
   link: { neonProjectIds?: string[]; flyAppNames?: string[] },
+  opts: { linkedNeonIds?: readonly string[] } = {},
 ): Promise<void> {
   for (const app of link.flyAppNames ?? []) assertFlyAppMutable(app);
-  for (const id of link.neonProjectIds ?? []) await assertNeonProjectUsable(id);
+  for (const id of link.neonProjectIds ?? []) {
+    if (opts.linkedNeonIds?.includes(id)) assertNeonProjectMutable(id);
+    else await assertNeonProjectUsable(id);
+  }
   await assertNotClaimedElsewhere(projectId, link);
 }
 

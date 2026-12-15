@@ -188,6 +188,45 @@ describe("POST /admin/impersonate — plugin role", () => {
     expect(roleWrites().at(-1)).toEqual({ where: { id: ACTOR_ID }, data: { role: "user" } });
   });
 
+  it("still signs the admin in as the user when putting the role back fails", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockPrisma.user.update = vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("db down"));
+    const res = await action({ request: makeRequest() } as any);
+    expect(res.status).toBe(302);
+    expect(location(res)).toBe("/");
+    expect(res.headers.getSetCookie()).toContain("dali.session=impersonate-token; Path=/; HttpOnly");
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
+  });
+
+  it("runs a double-submitted request after the first, so neither loses the role mid-call", async () => {
+    let releaseFirst!: () => void;
+    const rolesSeen: unknown[] = [];
+    mockImpersonate
+      .mockImplementationOnce(async () => {
+        await new Promise<void>((r) => (releaseFirst = r));
+        rolesSeen.push(roleWrites().at(-1)?.data.role);
+        return { headers: makeImpersonateHeaders(), response: {} };
+      })
+      .mockImplementationOnce(async () => {
+        rolesSeen.push(roleWrites().at(-1)?.data.role);
+        return { headers: makeImpersonateHeaders(), response: {} };
+      });
+
+    const first = action({ request: makeRequest() } as any);
+    const second = action({ request: makeRequest() } as any);
+    await vi.waitFor(() => expect(mockImpersonate).toHaveBeenCalledTimes(1));
+    releaseFirst();
+    const [a, b] = await Promise.all([first, second]);
+
+    expect([location(a), location(b)]).toEqual(["/", "/"]);
+    expect(rolesSeen).toEqual(["admin", "admin"]);
+    expect(roleWrites().map((w) => w.data.role)).toEqual(["admin", "user", "admin", "user"]);
+  });
+
   it("never touches the role for a request that stops before the plugin call", async () => {
     mockIsAdmin.mockResolvedValue(false);
     await action({ request: makeRequest() } as any);

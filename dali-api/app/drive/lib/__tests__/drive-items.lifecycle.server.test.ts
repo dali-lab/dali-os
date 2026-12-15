@@ -428,6 +428,20 @@ describe("restoreItem", () => {
     expect(restorePageSubtree).toHaveBeenCalledWith(expect.objectContaining({ pageId: "p1", rehome: true }));
   });
 
+  it("does not re-home a form out of a trashed limited folder for someone who cannot manage its sharing", async () => {
+    m.page.findUnique.mockResolvedValue(trashedChild({ kind: "Form" }));
+    vi.mocked(loadAncestorChain).mockResolvedValue([row("folder", { archivedAt: trashedAt, scopeKind: "Private" })]);
+    vi.mocked(getPageAccess).mockResolvedValue(view);
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: false });
+
+    expect(await restoreItem({ item: { type: "form", id: "p1" }, userId: "u1" })).toMatchObject({ ok: false, status: 403 });
+    expect(setFormArchived).not.toHaveBeenCalled();
+
+    vi.mocked(pageCapabilities).mockResolvedValue({ ...CAN, share: true });
+    expect(await restoreItem({ item: { type: "form", id: "p1" }, userId: "u1" })).toMatchObject({ ok: true });
+    expect(setFormArchived).toHaveBeenCalledWith("p1", null, "u1", { request: undefined });
+  });
+
   it("does not re-home a file out of a trashed limited folder for someone who cannot manage its sharing", async () => {
     m.projectFile.findUnique.mockResolvedValue({ id: "f1", workspaceType: "Lab", workspaceId: null, projectId: null, folderPageId: "folder", archivedAt: trashedAt });
     vi.mocked(canEditFile).mockResolvedValue(true);
