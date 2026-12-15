@@ -100,6 +100,8 @@ export function PageBar({
 
   return (
     <div
+      data-page-bar=""
+      data-panel-avoid=""
       className={cn(
         // Without the tab strip the bar is taller for air at the window edge;
         // content stays centered so the divider gap matches the top gap.

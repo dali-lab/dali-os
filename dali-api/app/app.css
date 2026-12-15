@@ -2891,3 +2891,14 @@ html.dark .guest-page {
     background: var(--color-os-well);
   }
 }
+
+@media (min-width: 48rem) {
+  :root[data-side-panel-open="md"] [data-panel-avoid] {
+    margin-right: var(--side-panel-w);
+  }
+}
+@media (min-width: 64rem) {
+  :root[data-side-panel-open="lg"] [data-panel-avoid] {
+    margin-right: var(--side-panel-w);
+  }
+}

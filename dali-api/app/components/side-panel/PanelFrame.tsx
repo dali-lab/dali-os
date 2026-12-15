@@ -1,14 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
-import { ChevronsRight, Maximize2, SquareArrowOutUpRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsRight, ChevronUp, Link2, Maximize2, SquareArrowOutUpRight } from "lucide-react";
 import { isInFloatingLayer, Tooltip } from "~/components/ui/floating";
 import { OverflowMenu } from "~/components/shell/OverflowMenu";
 import { PageBarSlotProvider, usePageBarTargetSetters } from "~/components/shell/page-bar-slot";
 import { cn } from "~/lib/cn";
-import { setKeptSidePanel, sidePanelHref, type SidePanel } from "~/lib/side-panel";
+import { useOptionalToast } from "~/components/ui/toast";
+import { copyText } from "~/lib/clipboard";
+import { isGlobalSidePanel, setKeptSidePanel, sidePanelHref, type RecordSidePanel } from "~/lib/side-panel";
 
 export const SIDE_PANEL_WIDTH_VAR = "--side-panel-w";
 const SHARE_KEY = "dali:side-panel:share";
+const RECORD_SHARE_KEY = "dali:side-panel:record-share";
+export const RECORD_PANEL_WIDTH = 480;
+export const STEP_DEBOUNCE_MS = 150;
+const DEFAULT_BAR_HEIGHT = 54;
 const PRE_MEASURE_WIDTH = 520;
 const MIN_WIDTH = 360;
 const MIN_PAGE_WIDTH = 480;
@@ -29,15 +35,15 @@ export function parsePanelShare(saved: string | null): number | null {
   return saved && Number.isFinite(share) && share > 0 && share <= 1 ? share : null;
 }
 
-function readShare(): number | null {
+function readShare(key: string): number | null {
   try {
-    return parsePanelShare(window.localStorage.getItem(SHARE_KEY));
+    return parsePanelShare(window.localStorage.getItem(key));
   } catch {
     return null;
   }
 }
 
-function editingElement(el: Element | null): HTMLElement | null {
+export function editingElement(el: Element | null): HTMLElement | null {
   if (!(el instanceof HTMLElement)) return null;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return el;
   return el.closest<HTMLElement>('[contenteditable=""], [contenteditable="true"]');
@@ -46,14 +52,24 @@ function editingElement(el: Element | null): HTMLElement | null {
 const HEADER_BUTTON =
   "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-os-grey transition-colors hover:bg-os-hover hover:text-foreground";
 
-export function PanelFrame(props: {
-  panel: SidePanel;
+export type PanelCrumb = { id: string; label: string; color?: string; onSelect?: () => void };
+
+export type PanelNav = { prev?: () => void; next?: () => void; position?: string };
+
+export type PanelFrameProps = {
+  panel: RecordSidePanel;
   title: string;
+  crumbs?: PanelCrumb[];
   icon?: string | null;
   onClose: () => void;
   children: ReactNode;
   footer?: ReactNode;
-}) {
+  fullPageHref?: string | null;
+  nav?: PanelNav;
+  focusHeading?: boolean;
+};
+
+export function PanelFrame(props: PanelFrameProps) {
   return (
     <PageBarSlotProvider>
       <PanelFrameInner {...props} />
@@ -61,60 +77,89 @@ export function PanelFrame(props: {
   );
 }
 
+function modalOpen(): boolean {
+  return document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
+}
+
 function PanelFrameInner({
   panel,
   title,
+  crumbs,
   icon = null,
   onClose,
   children,
   footer,
-}: {
-  panel: SidePanel;
-  title: string;
-  icon?: string | null;
-  onClose: () => void;
-  children: ReactNode;
-  footer?: ReactNode;
-}) {
+  fullPageHref,
+  nav,
+  focusHeading = false,
+}: PanelFrameProps) {
   const { actionsRef } = usePageBarTargetSetters();
-  const fullPage = sidePanelHref(panel);
-  const [width, setWidth] = useState(PRE_MEASURE_WIDTH);
+  const toast = useOptionalToast();
+  const record = !isGlobalSidePanel(panel);
+  const shareKey = record ? RECORD_SHARE_KEY : SHARE_KEY;
+  const fullPage = fullPageHref !== undefined ? fullPageHref : sidePanelHref(panel);
+  const [width, setWidth] = useState(record ? RECORD_PANEL_WIDTH : PRE_MEASURE_WIDTH);
+  const [bar, setBar] = useState({ top: 0, height: DEFAULT_BAR_HEIGHT });
   const asideRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startW: number } | null>(null);
+  const navRef = useRef(nav);
+  navRef.current = nav;
+  const lastStep = useRef(Number.NEGATIVE_INFINITY);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented || isInFloatingLayer(document.activeElement)) return;
-      const editing = editingElement(document.activeElement);
-      if (editing) {
-        editing.blur();
+      if (e.defaultPrevented || isInFloatingLayer(document.activeElement)) return;
+      if (e.key === "Escape") {
+        const editing = editingElement(document.activeElement);
+        if (editing) {
+          editing.blur();
+          return;
+        }
+        onClose();
         return;
       }
-      onClose();
+      if ((e.key !== "j" && e.key !== "k") || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+      const step = e.key === "j" ? navRef.current?.next : navRef.current?.prev;
+      if (!step || editingElement(document.activeElement) || modalOpen()) return;
+      e.preventDefault();
+      const now = Date.now();
+      if (now - lastStep.current < STEP_DEBOUNCE_MS) return;
+      lastStep.current = now;
+      step();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus({ preventScroll: true });
+  }, [focusHeading]);
+
   useLayoutEffect(() => {
     const fit = () => {
       const viewport = window.innerWidth;
-      const share = readShare();
+      const share = readShare(shareKey);
       const rowWidth = asideRef.current?.parentElement?.clientWidth ?? viewport;
-      setWidth(share ? clampPanelWidth(share * viewport, viewport) : defaultPanelWidth(viewport, rowWidth));
+      if (share) setWidth(clampPanelWidth(share * viewport, viewport));
+      else setWidth(record ? clampPanelWidth(RECORD_PANEL_WIDTH, viewport) : defaultPanelWidth(viewport, rowWidth));
+      const rect = document.querySelector("[data-page-bar]")?.getBoundingClientRect();
+      if (rect && rect.height > 0) setBar({ top: Math.max(0, Math.round(rect.top)), height: Math.round(rect.height) });
     };
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, []);
+  }, [shareKey, record]);
 
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty(SIDE_PANEL_WIDTH_VAR, `${width}px`);
+    root.dataset.sidePanelOpen = record ? "lg" : "md";
     return () => {
       root.style.removeProperty(SIDE_PANEL_WIDTH_VAR);
+      delete root.dataset.sidePanelOpen;
     };
-  }, [width]);
+  }, [width, record]);
 
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = { startX: e.clientX, startW: width };
@@ -129,20 +174,28 @@ function PanelFrameInner({
     if (!dragRef.current) return;
     dragRef.current = null;
     try {
-      window.localStorage.setItem(SHARE_KEY, String(width / window.innerWidth));
+      window.localStorage.setItem(shareKey, String(width / window.innerWidth));
     } catch {
       // the width just won't be remembered
     }
+  };
+
+  const copyLink = async () => {
+    if (await copyText(window.location.href)) toast?.success("Link copied");
+    else toast?.error("Could not copy the link.");
   };
 
   return (
     <aside
       ref={asideRef}
       aria-label={title || "Side panel"}
-      style={{ "--side-panel-w": `${width}px` } as React.CSSProperties}
+      data-side-panel={panel.type}
+      style={{ "--side-panel-w": `${width}px`, "--panel-top": `${bar.top}px` } as React.CSSProperties}
       className={cn(
         "fixed inset-0 z-40 flex flex-col bg-os-bg",
-        "md:sticky md:inset-auto md:top-[var(--os-shell-header-h,0px)] md:z-auto md:h-[calc(100dvh-var(--os-shell-header-h,0px))] md:w-[var(--side-panel-w)] md:shrink-0 md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",
+        record
+          ? "lg:inset-auto lg:bottom-0 lg:right-0 lg:top-[var(--panel-top)] lg:z-30 lg:w-[var(--side-panel-w)] lg:border-l lg:border-border lg:shadow-[-8px_0_24px_var(--color-os-hover)]"
+          : "md:inset-auto md:bottom-0 md:right-0 md:top-[var(--panel-top)] md:z-30 md:w-[var(--side-panel-w)] md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",
       )}
     >
       <div
@@ -152,9 +205,12 @@ function PanelFrameInner({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        className="absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize md:block"
+        className={cn("absolute inset-y-0 -left-1 z-10 hidden w-2 cursor-col-resize", record ? "lg:block" : "md:block")}
       />
-      <div className="flex h-11 shrink-0 items-center gap-1 px-2">
+      <div
+        style={{ height: bar.height }}
+        className="flex shrink-0 items-center gap-1 border-b border-os-container px-2"
+      >
         <Tooltip
           content={
             <>
@@ -173,13 +229,88 @@ function PanelFrameInner({
             </Link>
           </Tooltip>
         )}
-        {(icon || title) && (
-          <span className="ml-1 flex min-w-0 items-center gap-1.5 text-[13px] text-os-grey">
+        {(icon || title || crumbs?.length) && (
+          <div
+            ref={headingRef}
+            role="heading"
+            aria-level={2}
+            tabIndex={-1}
+            className="ml-1 flex min-w-0 items-center gap-1.5 text-[13px] font-normal text-os-grey outline-none"
+          >
             {icon && <span aria-hidden className="shrink-0">{icon}</span>}
-            <span className="truncate">{title}</span>
-          </span>
+            {crumbs?.length ? (
+              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 font-semibold">
+                {crumbs.map((c, i) => (
+                  <span key={c.id} className="flex min-w-0 items-center gap-1.5">
+                    {i > 0 && <ChevronRight className="h-3 w-3 shrink-0" aria-hidden />}
+                    {c.onSelect ? (
+                      <button type="button" onClick={c.onSelect} className="truncate hover:underline" style={{ color: c.color }}>
+                        {c.label}
+                      </button>
+                    ) : (
+                      <span className="truncate" style={{ color: c.color }}>
+                        {c.label}
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </nav>
+            ) : (
+              <span className="truncate">{title}</span>
+            )}
+          </div>
         )}
         <div className="flex-1" />
+        {nav?.position && (
+          <span aria-live="polite" className="shrink-0 px-1 text-xs tabular-nums text-os-grey">
+            {nav.position}
+          </span>
+        )}
+        {nav && (
+          <>
+            <Tooltip
+              content={
+                <>
+                  Previous <span className="ml-1 opacity-70">K</span>
+                </>
+              }
+            >
+              <button
+                type="button"
+                aria-label="Previous"
+                aria-keyshortcuts="k"
+                disabled={!nav.prev}
+                onClick={nav.prev}
+                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+              >
+                <ChevronUp className="h-4 w-4" aria-hidden />
+              </button>
+            </Tooltip>
+            <Tooltip
+              content={
+                <>
+                  Next <span className="ml-1 opacity-70">J</span>
+                </>
+              }
+            >
+              <button
+                type="button"
+                aria-label="Next"
+                aria-keyshortcuts="j"
+                disabled={!nav.next}
+                onClick={nav.next}
+                className={cn(HEADER_BUTTON, "disabled:opacity-40")}
+              >
+                <ChevronDown className="h-4 w-4" aria-hidden />
+              </button>
+            </Tooltip>
+          </>
+        )}
+        <Tooltip content="Copy link">
+          <button type="button" aria-label="Copy link" onClick={() => void copyLink()} className={HEADER_BUTTON}>
+            <Link2 className="h-4 w-4" aria-hidden />
+          </button>
+        </Tooltip>
         <div ref={actionsRef} className="flex items-center gap-1 empty:hidden" />
         {fullPage && panel.type === "help" && (
           <Link
@@ -193,9 +324,8 @@ function PanelFrameInner({
         )}
         <OverflowMenu />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4">{children}</div>
+      <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-4", record && "pt-3")}>{children}</div>
       {footer && <div className="shrink-0 px-4">{footer}</div>}
     </aside>
   );
 }
-
