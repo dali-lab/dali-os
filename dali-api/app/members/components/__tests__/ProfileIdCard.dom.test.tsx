@@ -116,4 +116,12 @@ describe("idCardChips", () => {
     expect(chips.map((c) => c.label)).toEqual(["Engineering · P2", "Staff", "Alumni", "Thayer", "Hiring team"]);
     expect(chips.at(-1)?.href).toBe("/members/groups");
   });
+
+  it("puts the member's local time last on its line, so the clock changing width moves nothing after it", async () => {
+    await mount({ member: { ...baseMember, timeZone: "America/New_York" } as ProfileMember });
+    const clock = [...container.querySelectorAll("span.tabular-nums")].find((s) => s.textContent?.endsWith(" now"))!;
+    expect(clock).toBeDefined();
+    expect(clock.textContent).toMatch(/^ · \d{1,2}:\d{2}\s?[AP]M now$/);
+    expect(clock.nextSibling).toBeNull();
+  });
 });
