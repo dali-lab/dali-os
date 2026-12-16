@@ -222,7 +222,7 @@ describe("settings", () => {
   const gear = () => document.querySelector("button[aria-label='Intent to work settings']") as HTMLButtonElement | null;
 
   it("puts a settings gear in the page row that opens the settings modal with the lock", async () => {
-    const d = data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } });
+    const d = data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Group" } } as never });
     const el = await mount(d);
     expect(el.querySelector('[data-testid="settings"]')).toBeNull();
     await act(async () => gear()!.click());
@@ -230,7 +230,7 @@ describe("settings", () => {
   });
 
   it("shows who the form locks the app for next to the status", async () => {
-    const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Mentors" } } }));
+    const el = await mount(data({ board: { gate: "ok", cycle: { id: "c1" }, binding: { gateAudience: "Mentors" } } as never }));
     expect(el.textContent).toContain("Required for mentors");
   });
 

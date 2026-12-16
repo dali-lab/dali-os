@@ -8,6 +8,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => undefined),
@@ -61,6 +62,8 @@ const candidate = (id: string, over: Record<string, unknown> = {}) => ({
       id: "c1",
       name: "26F",
       applicants: "Students",
+      termId: null,
+      startTermIds: [],
       statusUpdates: [{ newStatus: "Completed" }],
     },
   },
@@ -73,8 +76,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   tx = {
     applicationCycleStatusUpdate: { create: vi.fn() },
-    decision: { create: vi.fn(async () => ({ id: "dec-released" })), update: vi.fn() },
-    domainApplication: { findMany: vi.fn().mockResolvedValue([]) },
+    $queryRaw: vi.fn(async () => []),
+    decision: {
+      create: vi.fn(async () => ({ id: "dec-released" })),
+      update: vi.fn(),
+      findFirst: vi.fn(async () => ({ id: "dec-wl" })),
+    },
+    domainApplication: { findMany: vi.fn().mockResolvedValue([]), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   db.$transaction = vi.fn(async (fn: (t: any) => unknown) => fn(tx));
   db.domainApplication = { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn() };
@@ -446,7 +454,7 @@ describe("reorderWaitlist", () => {
       decisions: [decision(`dec-${id}`, "Waitlisted", rank)],
       application: {
         ...candidate(id).application,
-        applicationCycle: { id: "c1", name: "26F", applicants, statusUpdates: [] },
+        applicationCycle: { id: "c1", name: "26F", applicants, termId: null, startTermIds: [], statusUpdates: [] },
       },
     });
   const reorder = (order: string[], visible: (e: any) => boolean = () => true) =>

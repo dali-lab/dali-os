@@ -105,8 +105,8 @@ describe("GET /api/partner-applications/:id — payload", () => {
     const res = (await callLoader()) as Response;
     const body = await res.json();
     expect(body.coreMembers).toEqual([
-      { userId: "u-1", name: "Ada Lovelace" },
-      { userId: "u-2", name: "Zoe Zhang" },
+      { userId: "u-1", name: "Ada Lovelace", photoUrl: null },
+      { userId: "u-2", name: "Zoe Zhang", photoUrl: null },
     ]);
   });
 

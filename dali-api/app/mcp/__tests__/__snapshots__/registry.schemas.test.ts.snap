@@ -8145,7 +8145,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "manage_staffing",
-  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
+  "description": "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience), set_slot_mapping (which question or built-in value fills each board column; replaces the whole mapping). get_form's usedBy shows which rounds and slots a form is connected to, with each slot's current columns. Only the newest term with a form for a slot can have its form, open state or app lock changed. Staffing managers only.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -8161,7 +8161,8 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           "remove_board_member",
           "set_slot_form",
           "set_slot_published",
-          "set_slot_gate"
+          "set_slot_gate",
+          "set_slot_mapping"
         ]
       },
       "cycleId": {
@@ -8207,6 +8208,62 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
           null
         ],
         "description": "set_slot_gate: who must fill the form before using the app, or null to turn the lock off."
+      },
+      "columns": {
+        "type": "array",
+        "description": "set_slot_mapping: every board column, in order. Roles: level-up uses target-domain (Applying In) and target-level (Applying For); intent-to-work uses intent-status (with termId and optional statusMap); project-bids uses project (three of them). Any slot also takes display, submitter, hiredRoles and history columns. Start from the slot's columns in get_form usedBy.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string",
+              "description": "Column header."
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "question",
+                "builtin"
+              ]
+            },
+            "questionKey": {
+              "type": "string",
+              "description": "source question: the question's key from get_form."
+            },
+            "builtin": {
+              "type": "string",
+              "enum": [
+                "submitter",
+                "hiredRoles",
+                "projectHistory",
+                "termsInLab",
+                "currentRole"
+              ],
+              "description": "source builtin: the value to show."
+            },
+            "termId": {
+              "type": "string",
+              "description": "intent-status: the term this answer applies to."
+            },
+            "hidden": {
+              "type": "boolean",
+              "description": "Hide from the table; still shown on the row's detail."
+            },
+            "statusMap": {
+              "type": "object",
+              "description": "intent-status: answer option to status, like { \\"Yes\\": \\"Returning\\" }."
+            }
+          },
+          "required": [
+            "role",
+            "label",
+            "source"
+          ],
+          "additionalProperties": false
+        }
       },
       "userId": {
         "type": "string",
