@@ -157,6 +157,7 @@ function PanelFrameInner({
     return () => {
       root.style.removeProperty(SIDE_PANEL_WIDTH_VAR);
       delete root.dataset.sidePanelOpen;
+      delete root.dataset.sidePanelResizing;
     };
   }, [record]);
 
@@ -180,6 +181,7 @@ function PanelFrameInner({
   const onPointerDown = (e: React.PointerEvent) => {
     dragRef.current = { startX: e.clientX, startW: width, next: width, frame: 0 };
     e.currentTarget.setPointerCapture(e.pointerId);
+    document.documentElement.dataset.sidePanelResizing = "";
   };
   const onPointerMove = (e: React.PointerEvent) => {
     const drag = dragRef.current;
@@ -197,6 +199,7 @@ function PanelFrameInner({
     dragRef.current = null;
     if (drag.frame) cancelAnimationFrame(drag.frame);
     writeWidth(drag.next);
+    delete document.documentElement.dataset.sidePanelResizing;
     setWidth(drag.next);
     try {
       window.localStorage.setItem(shareKey, String(drag.next / window.innerWidth));
@@ -217,7 +220,7 @@ function PanelFrameInner({
       data-side-panel={panel.type}
       style={{ "--side-panel-w": `${width}px`, "--panel-top": `${bar.top}px` } as React.CSSProperties}
       className={cn(
-        "fixed inset-0 z-40 flex flex-col bg-os-bg",
+        "fixed inset-0 z-40 flex flex-col bg-os-bg motion-safe:animate-side-panel-in",
         record
           ? "lg:inset-auto lg:bottom-0 lg:right-0 lg:top-[var(--panel-top)] lg:z-30 lg:w-[var(--side-panel-w)] lg:border-l lg:border-border lg:shadow-[-8px_0_24px_var(--color-os-hover)]"
           : "md:inset-auto md:bottom-0 md:right-0 md:top-[var(--panel-top)] md:z-30 md:w-[var(--side-panel-w)] md:border-l md:border-border md:shadow-[-8px_0_24px_var(--color-os-hover)]",

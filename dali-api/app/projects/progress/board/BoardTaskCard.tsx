@@ -118,7 +118,7 @@ export function BoardTaskCard({
       onOpen={onOpen}
       testId="progress-card"
     >
-      <div className={cn("text-foreground", task.status === "Done" && "text-os-grey")}>{task.title}</div>
+      <div className={cn("text-sm leading-snug text-foreground [overflow-wrap:anywhere]", task.status === "Done" && "text-os-grey")}>{task.title}</div>
       <BoardCardMetaRow>
         {parent && (
           <span

@@ -1,22 +1,21 @@
 import { Link } from "react-router";
 import type { NavCluster } from "~/lib/cluster-nav";
+import { OsPageHeader } from "~/components/os-section";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
 import { useFeatureFlags } from "~/components/FeatureFlags";
 
-// Shared cluster-hub body: a heading + a card per section. Used by the Admin
+// Shared cluster-hub body: a screen-reader heading + a card per section. Used by the Admin
 // and Core cluster landing routes, which are otherwise identical. The cards
 // carry their destination's name and nothing else — a hub is a set of doors,
 // and a sentence under each one restates the label it sits below.
 export function ClusterHub({ cluster }: { cluster: NavCluster | undefined }) {
-  const { pageTitle, card, cardPad, heading, headingIcon } = useOsChrome();
+  const { card, cardPad, heading, headingIcon } = useOsChrome();
   const flags = useFeatureFlags();
   if (!cluster) return null;
   return (
     <div className={cn("flex flex-col", "gap-6")}>
-      <header>
-        <h1 className={pageTitle}>{cluster.label}</h1>
-      </header>
+      <OsPageHeader title={cluster.label} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {cluster.sections
           .filter((s) => !s.flag || flags[s.flag])

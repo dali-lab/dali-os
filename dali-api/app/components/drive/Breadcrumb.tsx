@@ -23,6 +23,7 @@ export function Breadcrumb({
   onNavigate,
   dragging,
   showRoot,
+  parentCrumb,
 }: {
   currentScope: DriveTreeScope | null;
   folderCrumbs: { id: string; title: string }[];
@@ -30,6 +31,7 @@ export function Breadcrumb({
   dragging: boolean;
   /** The trail starts at "Drive", which goes back to the list of drives (not in an embedded project tab). */
   showRoot: boolean;
+  parentCrumb?: { label: string; onSelect: () => void };
 }) {
   // The trail is always mounted at a constant height: appearing/disappearing as
   // you enter and leave a folder was the top source of vertical layout shift
@@ -62,6 +64,22 @@ export function Breadcrumb({
           <HardDrive className="w-4 h-4 text-os-accent" />
           Drive
         </button>
+      )}
+      {parentCrumb && (
+        <>
+          <ChevronRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+          <button
+            type="button"
+            data-testid="drive-crumb-parent"
+            onClick={(e) => {
+              e.stopPropagation();
+              parentCrumb.onSelect();
+            }}
+            className="inline-flex items-center rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-os-hover hover:text-foreground"
+          >
+            {parentCrumb.label}
+          </button>
+        </>
       )}
       {/* The scope crumb leads the trail and is now always shown while a scope
           is active — at a drive root it is the constant "you are here" that

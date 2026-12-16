@@ -13,7 +13,8 @@ vi.mock("~/hiring/lib/cycles", () => ({ getOpenCycles: vi.fn() }));
 vi.mock("~/hiring/lib/core-hiring.server", () => ({ isCoreCycleEligible: vi.fn() }));
 vi.mock("~/core/lib/taskboard.server", () => ({ loadCoreTaskboard: vi.fn() }));
 vi.mock("~/projects/lib/progress-board.server", () => ({ loadProgressBoardData: vi.fn() }));
-vi.mock("~/components/os-section", () => ({ OsPageHeader: () => null }));
+vi.mock("~/core/components/taskboard/WeekBanner", () => ({ WeekBanner: () => null }));
+vi.mock("~/core/lib/this-week.server", () => ({ loadThisWeek: vi.fn() }));
 vi.mock("~/projects/progress/ProgressTab", () => ({ ProgressTab: () => <div data-testid="progress-tab" /> }));
 
 import CoreTaskboardPage from "~/core/routes/core.hub";

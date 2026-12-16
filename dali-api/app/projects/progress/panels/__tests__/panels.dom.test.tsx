@@ -63,6 +63,23 @@ describe("TaskPanel autosave", () => {
     expect(title.value).toBe("Wire the thing");
   });
 
+  it("wraps the title, saving on Enter and reverting on Escape", async () => {
+    await render({ url: "/?side=task:t1" });
+    const title = byLabel<HTMLTextAreaElement>("Title")!;
+    expect(title.tagName).toBe("TEXTAREA");
+    const press = (key: string) =>
+      act(async () => {
+        title.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      });
+    await type(title, "Dropped");
+    await press("Escape");
+    expect(writes()).toEqual([]);
+    expect(title.value).toBe("Wire the thing");
+    await type(title, "Two\nlines");
+    await press("Enter");
+    expect(writes()).toEqual([{ url: "/api/tasks/t1", method: "PATCH", body: { title: "Two lines" } }]);
+  });
+
   it("saves the description on blur and clears it to null", async () => {
     await render({ url: "/?side=task:t1" });
     const desc = byLabel<HTMLTextAreaElement>("Description")!;

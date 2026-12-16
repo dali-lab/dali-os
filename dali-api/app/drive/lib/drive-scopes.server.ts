@@ -551,9 +551,11 @@ export async function loadProjectDriveScope({
   request,
   preloadedProjectPages,
   preloadedProjectFiles,
+  withOwners = false,
 }: {
   userSub: string;
   projectId: string;
+  withOwners?: boolean;
   projectName: string;
   projectIconEmoji: string | null;
   request: Request;
@@ -569,11 +571,12 @@ export async function loadProjectDriveScope({
     preloadedProjectFiles,
   });
 
-  return {
+  const scope = {
     id: `project:${projectId}`,
     label: projectName,
     iconEmoji: projectIconEmoji,
     items: withChildCounts(items),
     scopeAudience: "Project members",
   };
+  return withOwners ? (await withOwnerNames([scope]))[0]! : scope;
 }

@@ -21,6 +21,17 @@ export type SidePanelContentProps = {
   footer?: ReactNode;
 };
 
+export const SLIDE_OUT_MS = 180;
+
+function slideOut(aside: Element | null): Animation | null {
+  if (!aside?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return null;
+  return aside.animate([{ transform: "none" }, { transform: "translateX(100%)" }], {
+    duration: SLIDE_OUT_MS,
+    easing: "ease-in",
+    fill: "forwards",
+  });
+}
+
 export function SidePanelContent(props: SidePanelContentProps) {
   const slot = useSidePanelSlot();
   const [params] = useSearchParams();
@@ -86,11 +97,26 @@ function ConnectedPanel({
     [confirmDiscard],
   );
 
+  const leaving = useRef<Animation | null>(null);
+  useEffect(() => () => leaving.current?.cancel(), [type, id]);
+
   const close = useCallback(async () => {
-    await guard(onClose)();
+    if (leaving.current?.playState === "running") return;
+    if (!(await confirmDiscard())) return;
+    leaving.current = slideOut(document.querySelector(`aside[data-side-panel="${type}"]`));
+    if (leaving.current) {
+      delete document.documentElement.dataset.sidePanelOpen;
+      await leaving.current.finished.catch(() => {});
+    }
+    bypass.current = true;
+    try {
+      onClose();
+    } finally {
+      bypass.current = false;
+    }
     const target = typeof returnFocus === "function" ? returnFocus() : (returnFocus ?? opener.current);
     if (target?.isConnected) target.focus();
-  }, [guard, onClose, returnFocus]);
+  }, [confirmDiscard, type, onClose, returnFocus]);
 
   useEffect(() => {
     if (!isDirty) return;

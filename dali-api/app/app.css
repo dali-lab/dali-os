@@ -88,6 +88,7 @@
      card is selected, so the pane reads as opening beside the grid rather
      than the grid being replaced. */
   --animate-detail-panel: detail-panel 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  --animate-side-panel-in: side-panel-in 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
   --animate-detail-panel-left: detail-panel-left 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
 
   /* Gallery: the "N new posts" pill drops in under the tab strip, and the
@@ -873,6 +874,12 @@ select:not(:disabled) {
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+@keyframes side-panel-in {
+  from {
+    transform: translateX(100%);
   }
 }
 
@@ -2901,6 +2908,19 @@ html.dark .guest-page {
   }
   .os-glass-well {
     background: var(--color-os-well);
+  }
+}
+
+/* The page edge moves with the panel edge: keep these timings equal to the panel's slide in and out. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-panel-avoid] {
+    transition: margin-right 180ms ease-in;
+  }
+  :root[data-side-panel-open] [data-panel-avoid] {
+    transition: margin-right 220ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  :root[data-side-panel-resizing] [data-panel-avoid] {
+    transition: none;
   }
 }
 
