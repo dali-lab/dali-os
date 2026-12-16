@@ -73,8 +73,10 @@ describe("AchievementsBlock one-row view", () => {
       render(createElement(AchievementsBlock, { achievements: [mentor, locked], showLocked: true }));
       const more = [...container.querySelectorAll("button")].find((b) => b.textContent === "See more")!;
       expect(more.getAttribute("aria-expanded")).toBe("false");
+      expect(more.dataset.alt).toBe("See less");
       act(() => more.click());
       expect(more.textContent).toBe("See less");
+      expect(more.dataset.alt).toBe("See more");
       expect(more.getAttribute("aria-expanded")).toBe("true");
     } finally {
       if (desc) Object.defineProperty(HTMLElement.prototype, "offsetTop", desc);

@@ -127,9 +127,10 @@ export function AchievementsBlock({
             aria-expanded={expanded}
             aria-controls="achievements-list"
             onClick={() => setExpanded((v) => !v)}
-            className="text-sm font-semibold text-os-accent hover:underline"
+            data-alt={expanded ? "See more" : "See less"}
+            className="inline-grid justify-items-end text-sm font-semibold text-os-accent hover:underline after:invisible after:[grid-area:1/1] after:content-[attr(data-alt)]"
           >
-            {expanded ? "See less" : "See more"}
+            <span className="[grid-area:1/1]">{expanded ? "See less" : "See more"}</span>
           </button>
         )}
       </div>
