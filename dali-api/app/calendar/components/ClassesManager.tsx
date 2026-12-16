@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { pendingForm, useFetcherErrorToast } from "~/calendar/lib/fetcher-pending";
-import { X, Pencil, Trash2, RefreshCw, BookOpen, Plus, Check } from "lucide-react";
+import { Pencil, Trash2, RefreshCw, BookOpen, Plus, Check } from "lucide-react";
 import { TimeField as TimeComboField } from "~/components/ui/TimeField";
 import { Select, Tooltip } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
@@ -135,8 +135,6 @@ export function QuickAddButton({
   );
 }
 
-// The classes editor itself. Rendered inline by the Availability tab, and
-// wrapped by ClassesManagerModal for the places that still open it as a dialog.
 export function ClassesManagerBody({ data }: { data: LoaderData }) {
   const fetcher = useFetcher<{ error?: string } | null>();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -601,40 +599,5 @@ export function ClassesManagerBody({ data }: { data: LoaderData }) {
           </div>
         )}
     </>
-  );
-}
-
-export function ClassesManagerModal({ data, onClose }: { data: LoaderData; onClose: () => void }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/55 backdrop-blur-sm p-4 py-10">
-      <button type="button" className="fixed inset-0 cursor-default" aria-label="Close classes" onClick={onClose} tabIndex={-1} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Classes this term"
-        className="relative z-10 w-full max-w-lg rounded-xl cal-surface p-5"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="font-heading text-lg font-semibold text-foreground">
-            Classes{data.classTerm ? ` · ${data.classTerm.code}` : ""}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <ClassesManagerBody data={data} />
-      </div>
-    </div>
   );
 }

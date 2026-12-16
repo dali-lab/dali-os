@@ -11,14 +11,16 @@ import {
   archiveCategory,
   createCard,
   createCategory,
+  applyCardDefaultCategory,
   createFromReceipts,
   createNoReceipt,
   decideExpense,
-  deleteDraft,
+  deleteExpense,
   importStatement,
   markPaid,
   matchCharge,
   submitExpense,
+  undoStatementImport,
   unmatchCharge,
   updateCard,
   updateCategory,
@@ -84,6 +86,7 @@ export function toUpdateInput(raw: RawPatch): UpdateExpenseInput {
       out.totalCents = cents;
     }
   }
+  if ("projectId" in raw) out.projectId = typeof raw.projectId === "string" && raw.projectId ? raw.projectId : null;
   if (Array.isArray(raw.attendeeIds)) out.attendeeIds = raw.attendeeIds.filter((x): x is string => typeof x === "string");
   return out;
 }
@@ -102,6 +105,7 @@ async function applyLastChoice(viewer: ExpenseViewer, id: string): Promise<void>
   if (!last?.paidWith) return;
   try {
     await updateExpense(viewer, id, { paidWith: last.paidWith, cardId: last.cardId });
+    if (last.cardId) await applyCardDefaultCategory(viewer, id);
   } catch (e) {
     if (!(e instanceof ExpenseError)) throw e;
   }
@@ -176,8 +180,8 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
       return ok({ expenseId: id, message: "Withdrawn. It's a draft again." });
     }
     case "delete": {
-      await deleteDraft(viewer, requireId(form));
-      return ok({ message: "Draft deleted." });
+      await deleteExpense(viewer, requireId(form));
+      return ok({ message: "Expense deleted." });
     }
     case "decide": {
       const id = requireId(form);
@@ -234,9 +238,14 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
         date: text(form, "date"),
         merchant: text(form, "merchant"),
         amount: text(form, "amount"),
+        ...(optional(form, "status") ? { status: text(form, "status") } : {}),
         invertSign: form.get("invertSign") === "1",
       });
       return ok({ summary });
+    }
+    case "undo-statement": {
+      const { removed } = await undoStatementImport(viewer, requireId(form, "cardId"), requireId(form, "batchId"));
+      return ok({ message: `Removed ${removed} charge${removed === 1 ? "" : "s"}.` });
     }
     case "match-charge": {
       await matchCharge(viewer, requireId(form, "expenseId"), requireId(form, "chargeId"));
@@ -247,8 +256,10 @@ async function run(viewer: ExpenseViewer, intent: string, form: FormData): Promi
       return ok({ message: "Unmatched." });
     }
     case "request-receipt": {
-      const { notified } = await requestReceipt(viewer, requireId(form, "chargeId"));
-      return ok({ message: notified > 0 ? "Card holders were asked for a receipt." : "Card holders were asked recently." });
+      const userId = optional(form, "userId");
+      const { notified } = await requestReceipt(viewer, requireId(form, "chargeId"), new Date(), { userId });
+      const who = userId ? "They were" : "Card holders were";
+      return ok({ message: notified > 0 ? `${who} asked for a receipt.` : `${who} asked recently.` });
     }
     default:
       return Response.json({ ok: false, error: "Unknown request." }, { status: 400 });

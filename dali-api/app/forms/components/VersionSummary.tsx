@@ -1,7 +1,7 @@
+import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
 import { useSearchParams } from "react-router";
 import type { ReactNode } from "react";
 import { ResultsFilterBar, responseCountText, useAnswerFilters } from "~/forms/components/ResultsFilterBar";
-import { Button } from "~/components/ui/Button";
 import { FormTracker } from "~/forms/components/FormTracker";
 import { ExportCsvLink, resultsViewParams } from "~/forms/components/ResultsControls";
 import type { TrackerCounts } from "~/forms/lib/form-tracker";
@@ -191,16 +191,7 @@ export function VersionSummary({
       {tracker && <FormTracker formId={formId} counts={tracker} />}
 
       {summary.total === 0 ? (
-        narrowed ? (
-          <div className="flex flex-col items-center gap-3 py-12 text-center text-sm text-muted-foreground">
-            No responses match the current filters.
-            <Button variant="secondary" size="sm" onClick={clearFilters}>
-              Clear filters
-            </Button>
-          </div>
-        ) : (
-          <p className="py-12 text-center text-sm text-muted-foreground">No responses yet.</p>
-        )
+        <ResponsesEmptyState filtered={narrowed} onClear={clearFilters} />
       ) : (
         <div className="divide-y divide-os-container">
           {summary.questions.map((q) => (

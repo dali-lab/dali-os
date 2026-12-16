@@ -3,12 +3,13 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/roles", () => ({
   isAdmin: vi.fn(),
+  isLabMember: vi.fn(),
   currentTerm: vi.fn(),
 }));
 vi.mock("~/admin/lib/domain-leads.server", () => ({ addDomainLead: vi.fn(), removeDomainLead: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
-import { isAdmin, currentTerm } from "~/lib/roles";
+import { isAdmin, isLabMember, currentTerm } from "~/lib/roles";
 import { addDomainLead, removeDomainLead } from "~/admin/lib/domain-leads.server";
 import {
   runManageDomainLead,
@@ -40,6 +41,7 @@ const FAKE_TERM = { id: "term-26s", name: "26S" };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isLabMember).mockResolvedValue(true);
 });
 
 describe("manage_domain_lead", () => {
@@ -84,6 +86,17 @@ describe("manage_domain_lead", () => {
         request: expect.any(Request),
       });
       expect(out).toMatchObject({ id: "dla-1", termId: FAKE_TERM.id });
+    });
+
+    it("refuses a userId that is not a lab member", async () => {
+      vi.mocked(isAdmin).mockResolvedValue(true);
+      vi.mocked(isLabMember).mockResolvedValue(false);
+      vi.mocked(currentTerm).mockResolvedValue(FAKE_TERM as never);
+
+      await expect(
+        runManageDomainLead(makeCtx(), { action: "add", domainId: "d1", userId: "outsider" }),
+      ).rejects.toMatchObject({ name: "McpInvalidError", status: 400 });
+      expect(addDomainLead).not.toHaveBeenCalled();
     });
 
     it("throws InvalidError when there is no current term", async () => {

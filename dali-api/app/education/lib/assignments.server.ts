@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { notifyNewAssignment, notifyGraded } from "./notifications.server";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import type { SubmissionType } from "~/generated/prisma/client";
 
 /**
@@ -252,6 +253,20 @@ export async function submitAssignment(args: {
 
   const text = args.textContent.trim();
   const link = args.link?.trim() ?? "";
+
+  if (args.files.length > 0) {
+    const previous = await prisma.educationSubmission.findUnique({
+      where: { assignmentId_studentId: { assignmentId: args.assignmentId, studentId: args.studentId } },
+      select: { files: true },
+    });
+    const kept = new Set(
+      (Array.isArray(previous?.files) ? previous.files : []).map((f) => (f as { key?: unknown } | null)?.key),
+    );
+    const dir = `education/submissions/${args.assignmentId}`;
+    if (args.files.some((f) => !kept.has(f.key) && !isUploadKeyIssuedTo(f.key, args.studentId, dir))) {
+      return { error: "A file didn't upload. Add it again.", status: 400 };
+    }
+  }
 
   // Per-type validation and upsert payload.
   let upsertData: {

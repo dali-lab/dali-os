@@ -19,6 +19,7 @@ import {
   CORE_TITLE_MAX,
 } from "~/members/lib/bulk-limits";
 import { createGroup, updateGroup } from "~/members/lib/group-definitions.server";
+import { canEditGroup } from "~/members/lib/group-access";
 
 export const BULK_MESSAGE_EVENT_TYPE = "members.bulk_message";
 
@@ -58,7 +59,7 @@ export async function resolveLabMemberIds(ids: string[]): Promise<string[]> {
 }
 
 export async function addMembersToGroup(
-  args: Ctx & { memberIds: string[]; groupId?: string; newGroupName?: string },
+  args: Ctx & { memberIds: string[]; groupId?: string; newGroupName?: string; manageAllGroups: boolean },
 ): Promise<{ groupId: string; groupName: string; added: number }> {
   const memberIds = await resolveLabMemberIds(args.memberIds);
   if (args.groupId) {
@@ -66,6 +67,9 @@ export async function addMembersToGroup(
     if (!group) throw new BulkActionError("Group not found.", 404);
     if (group.type !== "Static" || group.systemKey) {
       throw new BulkActionError("Only groups made by hand can be edited here.");
+    }
+    if (!canEditGroup(group, { userId: args.actorId, manageAll: args.manageAllGroups })) {
+      throw new BulkActionError("Only people in this group, Core and Admin can change it.", 403);
     }
     if (group.archivedAt) throw new BulkActionError("That group is archived.");
     const existing = new Set(group.staticMemberIds);

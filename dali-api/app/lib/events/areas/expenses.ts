@@ -145,4 +145,12 @@ export const EXPENSES_EVENTS = {
     visibility: "expenses-card",
     audit: { action: "expense.statement.import" },
   },
+  "expense.statement.undone": {
+    label: "Card statement upload undone",
+    area: "expenses",
+    entity: "ExpenseCard",
+    data: z.object({ removed: z.number().int() }),
+    visibility: "expenses-card",
+    audit: { action: "expense.statement.undo" },
+  },
 } as const satisfies Record<string, EventDef>;

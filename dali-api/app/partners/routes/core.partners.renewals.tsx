@@ -6,7 +6,6 @@ import { requireAuth, isLabMemberSession } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, currentTerm } from "~/lib/roles";
 import { prisma } from "~/lib/db.server";
-import { logAuditEvent } from "~/lib/audit";
 import { TermFilter } from "~/components/TermFilter";
 import { PageRowControls } from "~/components/os-page";
 import { CalendarRange } from "lucide-react";
@@ -115,16 +114,9 @@ export async function action({ request }: Route.ActionArgs) {
     const termId = String(form.get("termId") ?? "");
     const piUserId = String(form.get("piUserId") ?? "") || null;
     if (piUserId && !(await isCore(piUserId))) return { error: "A PI must be a Core member." };
-    if (!(await setTermPi(prisma, { projectId, termId, piUserId }))) {
+    if (!(await setTermPi({ projectId, termId, piUserId, actorId: g.userId, request }))) {
       return { error: "That project is not active in that term." };
     }
-    await logAuditEvent({
-      action: "partner.renewal.update",
-      userId: g.userId,
-      targetId: projectId,
-      metadata: { renewalIntent: intent, termId, piUserId },
-      request,
-    });
     return { ok: true };
   }
 

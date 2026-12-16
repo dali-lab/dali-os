@@ -7,6 +7,7 @@ import { idSchema, parseJson } from "~/lib/validate";
 import { findRound } from "~/hiring/lib/cycle-timeline";
 import { loadCycleTimeline } from "~/hiring/lib/cycle-timeline.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { openDelibsSession } from "~/hiring/lib/delibs.server";
 
 const CreateDelibsSchema = z.object({
@@ -52,6 +53,9 @@ export async function action({ request, params }: Route.ActionArgs) {
   const body = await parseJson(request, CreateDelibsSchema);
   if (body instanceof Response) return body;
   const { domainId, roundId } = body;
+
+  const denied = await requireCycleAccess(request, auth.user.sub, params.cycleId!, domainId);
+  if (denied) return denied;
 
   if (!findRound(await loadCycleTimeline(params.cycleId!), roundId)) {
     return Response.json({ error: "That delib round isn't in this cycle's timeline." }, { status: 400 });

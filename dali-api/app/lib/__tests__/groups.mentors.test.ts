@@ -5,9 +5,11 @@ vi.mock("~/lib/roles", () => ({
   currentTerm: vi.fn(),
   getCoreAccessTermIds: vi.fn(),
   isLabMentor: vi.fn(),
+  activeDomainLeadWhere: async () => ({ termId: "lead-term" }),
 }));
 
 import { prisma } from "~/lib/db.server";
+import { elevatedRolesWithheld, runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { currentTerm, getCoreAccessTermIds, isLabMentor } from "~/lib/roles";
 import {
   resolveDynamicQuery,
@@ -109,6 +111,17 @@ describe("mentors group membership", () => {
     });
     expect(mockPrisma.coreAssignment!.findMany).toHaveBeenCalledOnce();
   });
+
+  it("counts only leads the term rule allows toward the hiring group", async () => {
+    mockPrisma.cycleReviewer!.findMany.mockResolvedValue([]);
+    mockPrisma.cycleInterviewer!.findMany.mockResolvedValue([]);
+
+    await resolveDynamicQueries(["hiring"]);
+
+    expect(mockPrisma.domainLeadAssignment!.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { termId: "lead-term" } }),
+    );
+  });
 });
 
 describe("mentors group membership, resolved per user", () => {
@@ -183,6 +196,52 @@ describe("mentors group membership, resolved per user", () => {
     }
 
     expect(inverse.sort()).toEqual(forward);
+  });
+});
+
+describe("role groups for a member-only caller", () => {
+  const dynamic = (id: string, dynamicQuery: string) => ({
+    id,
+    name: id,
+    type: "Dynamic",
+    dynamicQuery,
+    staticMemberIds: [],
+    systemKey: null,
+    archivedAt: null,
+    boundTermIds: [],
+  });
+
+  beforeEach(() => {
+    mockPrisma.groupDefinition!.findMany.mockResolvedValue([
+      dynamic("g-core", "core"),
+      dynamic("g-hiring", "hiring"),
+      dynamic("g-mentors", "mentors"),
+      dynamic("g-term", `term:${TERM}`),
+      { ...dynamic("g-static", ""), type: "Static", dynamicQuery: null, staticMemberIds: ["core-member"] },
+    ]);
+    mockPrisma.term!.findMany.mockResolvedValue([]);
+    mockPrisma.user!.findUnique.mockResolvedValue({ membershipStatus: "Active", daliMember: { userId: "core-member" } });
+    mockPrisma.coreAssignment!.findMany.mockResolvedValue([{ termId: TERM }]);
+    mockPrisma.domainLeadAssignment!.findMany.mockResolvedValue([{ id: "lead" }]);
+    mockPrisma.cycleReviewer!.findMany.mockResolvedValue([{ id: "rev" }]);
+    mockPrisma.cycleInterviewer!.findMany.mockResolvedValue([{ id: "int" }]);
+    mockPrisma.instructorAssignment!.findMany.mockResolvedValue([]);
+    mockPrisma.mentorshipPair!.findMany.mockResolvedValue([]);
+    vi.mocked(isLabMentor).mockImplementation(async () => !elevatedRolesWithheld());
+  });
+
+  it("leaves the Core, Hiring and Mentors groups and keeps term and hand-picked groups", async () => {
+    const full = await listVisibleGroupIdsForUser("core-member");
+    expect(full.map((g) => g.id).sort()).toEqual(["g-core", "g-hiring", "g-mentors", "g-static", "g-term"]);
+
+    const memberOnly = await runWithoutElevatedRoles(() => listVisibleGroupIdsForUser("core-member"));
+    expect(memberOnly.map((g) => g.id).sort()).toEqual(["g-static", "g-term"]);
+  });
+
+  it("leaves the Hiring group for a reviewer or lead who holds no Core post", async () => {
+    mockPrisma.coreAssignment!.findMany.mockResolvedValue([]);
+    const ids = await runWithoutElevatedRoles(() => listVisibleGroupIdsForUser("reviewer"));
+    expect(ids.map((g) => g.id)).toEqual([]);
   });
 });
 

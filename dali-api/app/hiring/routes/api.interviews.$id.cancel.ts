@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.interviews.$id.cancel";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { withEvents } from "~/lib/events/emit.server";
 import { cancelInterview } from "~/hiring/lib/interviews.server";
 import { parseJson } from "~/lib/validate";
@@ -25,10 +25,6 @@ export async function action({ request, params }: Route.ActionArgs) {
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
   }
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json({ error: "Only hiring leads can cancel interviews" }, { status: 403 });
-  }
-
   const body = (request.headers.get("content-type") ?? "").includes("application/json")
     ? await parseJson(request, CancelSchema)
     : CancelSchema.parse({});
@@ -45,6 +41,8 @@ export async function action({ request, params }: Route.ActionArgs) {
     },
   });
   if (!interview) return Response.json({ error: "Interview not found" }, { status: 404 });
+  const denied = await requireCycleAccess(request, auth.user.sub, interview.applicationCycleId);
+  if (denied) return denied;
   if (interview.status !== "Scheduled") {
     return Response.json({ error: "Only scheduled interviews can be cancelled" }, { status: 409 });
   }

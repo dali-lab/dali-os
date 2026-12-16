@@ -28,6 +28,11 @@ import { PresenceStatusProvider } from "~/components/presence/PresenceStatusProv
 import { useBackspaceNavigationGuard } from "~/hooks/useBackspaceNavigationGuard";
 import { THEME_BOOT_SRC } from "~/lib/theme";
 import { isBuildStale, isChunkLoadError, reloadForNewBuild } from "~/lib/stale-build";
+import { rejectCrossOriginRequest } from "~/lib/request-origin.server";
+
+export const middleware: Route.MiddlewareFunction[] = [
+  async ({ request }, next) => rejectCrossOriginRequest(request) ?? next(),
+];
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },

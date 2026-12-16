@@ -207,21 +207,22 @@ export async function meetingsForExternalEvents(
     byICalUID.set(e.iCalUID, m);
     if (!m.iCalUID) heal.set(m.id, e.iCalUID);
   }
-  if (heal.size > 0) {
-    await Promise.all(
-      [...heal].map(([id, iCalUID]) =>
-        prisma.scheduledMeeting.update({ where: { id }, data: { iCalUID } }).catch(() => {}),
-      ),
-    );
-  }
+  const healed = Promise.all(
+    [...heal].map(([id, iCalUID]) =>
+      prisma.scheduledMeeting.update({ where: { id }, data: { iCalUID } }).catch(() => {}),
+    ),
+  );
   // Re-key onto the ids the events themselves carry, so an instance of a
   // recurring meeting resolves through its master (or, detached, its stable
   // iCalUID) — then down to its own occurrence.
   const byEventId = new Map<string, EventMeetingDTO>();
   const trackedMeetings = meetings.filter((m) => m.googleEventOrigin === "Tracked");
-  const trackedMessages = trackedMeetings.length > 0 ? await trackedBlockedMessages(trackedMeetings) : new Map<string, string>();
-  const passThrough = trackedMeetings.length > 0 && (await trackedPassThroughEnabled());
-  const terms = meetings.some((m) => m.recurrenceRule) ? await repeatTermOptions() : [];
+  const [trackedMessages, passThrough, terms] = await Promise.all([
+    trackedMeetings.length > 0 ? trackedBlockedMessages(trackedMeetings) : new Map<string, string>(),
+    trackedMeetings.length > 0 && trackedPassThroughEnabled(),
+    meetings.some((m) => m.recurrenceRule) ? repeatTermOptions() : [],
+    healed,
+  ]);
   const now = new Date();
   for (const e of events) {
     if (!e.eventId) continue;

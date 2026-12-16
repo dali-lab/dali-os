@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useOsChrome } from '~/components/os-chrome'
 import { buttonClasses } from '~/components/ui/Button'
 import { cn } from '~/lib/cn'
@@ -7,6 +8,7 @@ import { useToast } from '~/components/ui/toast'
 import { changeReviewSubmission, type SubmissionAction } from '~/hiring/lib/review-submission'
 import { HelpCircle, X, Check } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
+import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { recordRouteVisit } from '~/lib/user-pages.server'
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
@@ -15,7 +17,7 @@ import { getCollabToken } from "~/lib/collab-token.server";
 import { getPresenceUser } from '~/lib/presence-user.server'
 import { requirePageSignedOrRedirect } from '~/hiring/lib/confidentiality'
 import { presignAnswers } from '~/hiring/lib/presign'
-import { applicationBlindLabel, blindUser } from '~/hiring/lib/anonymization.server'
+import { applicationBlindLabel, blindApplication } from '~/hiring/lib/anonymization.server'
 import { logApplicationView } from '~/hiring/lib/application-view-audit.server'
 import { openReview, updateReview } from '~/hiring/lib/reviews.server'
 import { listPriorApplications } from '~/hiring/lib/prior-applications.server'
@@ -54,7 +56,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     prisma.application.findUniqueOrThrow({
       where: { id: params.id },
       include: {
-        user: true,
+        user: { select: HIRING_APPLICANT_USER_SELECT },
         applicationFormVersion: true,
         applicationCycle: {
           include: {
@@ -70,7 +72,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         },
       },
     }),
-    prisma.user.findUniqueOrThrow({ where: { id: auth.user.sub } }),
+    prisma.user.findUniqueOrThrow({ where: { id: auth.user.sub }, select: HIRING_STAFF_USER_SELECT }),
     getCollabToken(request),
   ])
   const cycleId = applicationBase.applicationCycleId
@@ -160,7 +162,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // The pseudonym flows through the H1, page <title>, and recents because they
   // all render `${firstName} ${lastName}`.
   const blinded = blindLabel != null
-  if (blindLabel) applicationBase.user = blindUser(applicationBase.user, blindLabel)
+  if (blindLabel) blindApplication(applicationBase, blindLabel)
 
   void logApplicationView({
     userId: auth.user.sub,
@@ -252,8 +254,11 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   const userName = presenceUser?.name ?? fallbackName
 
+  const referenceLabels = await applicationReferenceLabels(application)
+
   return {
     application,
+    referenceLabels,
     reviewer,
     existingReview: review,
     educationEngagement,
@@ -356,6 +361,7 @@ export default function ReviewerApplicationReview() {
     currentUserId,
     presencePhotoUrl,
     presenceSubtitle,
+    referenceLabels,
   } = useLoaderData<typeof loader>()
   const submit = useSubmit()
   const revalidator = useRevalidator()
@@ -498,6 +504,7 @@ export default function ReviewerApplicationReview() {
           <ApplicationViewer
             application={application}
             questionLabels={questionLabels}
+            referenceLabels={referenceLabels}
             initialAnnotations={annotations}
             onAnnotationsChange={setAnnotations}
           />

@@ -1,11 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 // The route module pulls in its own server half (Prisma, Google) at import
 // time. Only shouldRevalidate is under test here, so stub that half out.
 vi.mock("~/calendar/lib/calendar-loader.server", () => ({ loadCalendarData: vi.fn() }));
 vi.mock("~/calendar/lib/calendar-actions.server", () => ({ submitCalendarAction: vi.fn() }));
 
-import { shouldRevalidate } from "~/calendar/routes/calendar";
+import { rememberLoadedWindow, shouldRevalidate } from "~/calendar/routes/calendar";
+import { fetchWindow, parseAnchor } from "~/calendar/lib/view-window";
 
 const url = (search: string) => new URL(`https://dali.test/calendar${search}`);
 
@@ -69,5 +70,39 @@ describe("calendar shouldRevalidate", () => {
     expect(
       check({ current: "?view=week", next: "?view=week", formMethod: "POST", defaultShouldRevalidate: false }),
     ).toBe(false);
+  });
+
+  describe("with a window already loaded", () => {
+    const NY = "America/New_York";
+    const loadedAt = (anchor: string) => {
+      const w = fetchWindow(NY, parseAnchor(anchor));
+      rememberLoadedWindow({ timezone: NY, fetchStartIso: w.start.toISOString(), fetchEndIso: w.end.toISOString() });
+    };
+    afterEach(() => rememberLoadedWindow(null));
+
+    it("pages to the next week from data in hand", () => {
+      loadedAt("2026-09-16");
+      expect(check({ current: "?view=week&anchor=2026-09-16", next: "?view=week&anchor=2026-09-23" })).toBe(false);
+    });
+
+    it("jumps to Today without a reload when today is in the loaded window", () => {
+      loadedAt(new Date().toISOString().slice(0, 10));
+      expect(check({ current: "?view=day&anchor=2020-01-01", next: "?view=day" })).toBe(false);
+    });
+
+    it("reloads when the new range runs past the loaded window", () => {
+      loadedAt("2026-09-16");
+      expect(check({ current: "?view=month&anchor=2026-09-16", next: "?view=month&anchor=2026-10-16" })).toBe(true);
+    });
+
+    it("reloads when another param changed alongside the anchor", () => {
+      loadedAt("2026-09-16");
+      expect(check({ current: "?anchor=2026-09-16", next: "?anchor=2026-09-23&settings=calendars" })).toBe(true);
+    });
+
+    it("still reloads after a mutation", () => {
+      loadedAt("2026-09-16");
+      expect(check({ current: "?anchor=2026-09-16", next: "?anchor=2026-09-23", formMethod: "POST" })).toBe(true);
+    });
   });
 });

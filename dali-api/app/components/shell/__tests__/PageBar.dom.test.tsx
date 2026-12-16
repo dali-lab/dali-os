@@ -60,7 +60,7 @@ async function mount({
   });
 }
 
-const bar = () => container.firstElementChild!.querySelector<HTMLElement>(".h-11, .h-\\[54px\\]")!;
+const bar = () => container.firstElementChild!.querySelector<HTMLElement>(".h-os-pagebar, .h-\\[54px\\]")!;
 const barButtons = () =>
   [...bar().lastElementChild!.querySelectorAll<HTMLElement>("button, a")].map((el) => el.getAttribute("aria-label") ?? el.textContent);
 const openMenu = () =>
@@ -227,7 +227,7 @@ describe("PageBar top spacing", () => {
 
   it("stays compact when the tab strip shows", async () => {
     await mount({ tabs: true });
-    expect(bar().className).toContain("h-11");
+    expect(bar().className).toContain("h-os-pagebar");
     expect(bar().className).not.toContain("pt-2.5");
   });
 });

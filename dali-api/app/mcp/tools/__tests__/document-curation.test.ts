@@ -14,10 +14,16 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 vi.mock("~/lib/roles", () => ({ isCore: vi.fn(), isProjectMember: vi.fn() }));
 vi.mock("~/lib/pages.server", () => ({ collectSubtree: vi.fn() }));
 vi.mock("~/drive/lib/file-lifecycle.server", () => ({ updateFile: vi.fn() }));
+vi.mock("~/drive/lib/item-access.server", () => ({ lockedOutByLimitedFolder: vi.fn() }));
+vi.mock("~/lib/pageAccess.server", () => ({ PAGE_ACCESS_SELECT: { id: true, partnerVisible: true, archivedAt: true }, getPageAccessBulk: vi.fn() }));
+vi.mock("~/lib/fileAccess.server", () => ({ filterViewableFiles: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { updateFile } from "~/drive/lib/file-lifecycle.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
+import { getPageAccessBulk } from "~/lib/pageAccess.server";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
 import { emit } from "~/lib/events/emit.server";
 import {
   runListDocumentSharing,
@@ -52,6 +58,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isProjectMember).mockResolvedValue(true);
+  vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(false);
+  vi.mocked(getPageAccessBulk).mockImplementation(
+    async (_u, pages) => new Map(pages.map((p) => [p.id, { canView: true, canEdit: true, canComment: true }])),
+  );
+  vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files);
   mockPrisma.page.findUnique.mockResolvedValue(PAGE);
   mockPrisma.page.count.mockResolvedValue(0);
   mockPrisma.page.update.mockResolvedValue({
@@ -100,7 +111,7 @@ describe("list_document_sharing", () => {
     expect(mockPrisma.projectFile.findMany).not.toHaveBeenCalled();
   });
 
-  it("walks pages by offset with an id tiebreak", async () => {
+  it("pages through pages in position order with an id tiebreak", async () => {
     const row = (id: string) => ({
       id,
       title: id,
@@ -111,42 +122,37 @@ describe("list_document_sharing", () => {
       archivedAt: null,
     });
     mockPrisma.project.findUnique.mockResolvedValue({ id: PID });
-    mockPrisma.page.count = vi.fn().mockResolvedValue(2);
-    mockPrisma.page.findMany.mockResolvedValueOnce([row("a"), row("b")]);
+    mockPrisma.page.findMany.mockResolvedValue([row("a"), row("b")]);
     const first = (await runListDocumentSharing(ME, { projectId: PID, kind: "pages", limit: 1 })) as Extract<
       DocumentSharingOut,
       { kind: "pages" }
     >;
     expect(first.pages.map((p) => p.id)).toEqual(["a"]);
-    expect(first.page.hasMore).toBe(true);
+    expect(first.page).toMatchObject({ hasMore: true, total: 2 });
     expect(mockPrisma.page.findMany.mock.calls.at(-1)![0].orderBy).toEqual([
       { position: "asc" },
       { id: "asc" },
     ]);
-    mockPrisma.page.findMany.mockResolvedValueOnce([row("b")]);
     const second = (await runListDocumentSharing(ME, {
       projectId: PID,
       kind: "pages",
       limit: 1,
       cursor: first.page.nextCursor!,
     })) as Extract<DocumentSharingOut, { kind: "pages" }>;
-    expect(mockPrisma.page.findMany.mock.calls.at(-1)![0]).toMatchObject({ skip: 1, take: 2 });
     expect(second.pages.map((p) => p.id)).toEqual(["b"]);
     expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
   });
 
-  it("walks files by keyset on createdAt and id", async () => {
+  it("pages through files in upload order", async () => {
     const row = (id: string) => ({
       id,
       title: id,
-      createdAt: new Date("2026-01-01T00:00:00Z"),
       partnerVisible: true,
       archivedAt: null,
       currentVersion: { fileName: "spec.pdf", sizeBytes: 1024 },
     });
     mockPrisma.project.findUnique.mockResolvedValue({ id: PID });
-    mockPrisma.projectFile.count = vi.fn().mockResolvedValue(2);
-    mockPrisma.projectFile.findMany.mockResolvedValueOnce([row("f-1"), row("f-2")]);
+    mockPrisma.projectFile.findMany.mockResolvedValue([row("f-1"), row("f-2")]);
     const first = (await runListDocumentSharing(ME, { projectId: PID, kind: "files", limit: 1 })) as Extract<
       DocumentSharingOut,
       { kind: "files" }
@@ -154,17 +160,50 @@ describe("list_document_sharing", () => {
     expect(first).not.toHaveProperty("pages");
     expect(first.files[0]).toMatchObject({ partnerVisible: true, fileName: "spec.pdf" });
     expect(first.page).toMatchObject({ hasMore: true, total: 2 });
-    mockPrisma.projectFile.findMany.mockResolvedValueOnce([row("f-2")]);
+    expect(mockPrisma.projectFile.findMany.mock.calls.at(-1)![0].orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
     const second = (await runListDocumentSharing(ME, {
       projectId: PID,
       kind: "files",
       limit: 1,
       cursor: first.page.nextCursor!,
     })) as Extract<DocumentSharingOut, { kind: "files" }>;
-    const args = mockPrisma.projectFile.findMany.mock.calls.at(-1)![0];
-    expect(args.orderBy).toEqual([{ createdAt: "asc" }, { id: "asc" }]);
-    expect(args.where.AND[1].OR).toHaveLength(2);
+    expect(second.files.map((f) => f.id)).toEqual(["f-2"]);
     expect(second.page).toMatchObject({ hasMore: false, nextCursor: null });
+  });
+
+  it("leaves out pages and files the caller cannot open, such as those in a limited folder", async () => {
+    mockPrisma.project.findUnique.mockResolvedValue({ id: PID });
+    const row = (id: string) => ({ id, title: id, kind: "FreeForm", partnerVisible: false, publicVisible: false, pinnedAt: null, archivedAt: null });
+    mockPrisma.page.findMany.mockResolvedValue([row("open"), row("hidden")]);
+    mockPrisma.page.count = vi.fn().mockResolvedValue(2);
+    vi.mocked(getPageAccessBulk).mockResolvedValue(
+      new Map([
+        ["open", { canView: true, canEdit: true, canComment: true }],
+        ["hidden", { canView: false, canEdit: false, canComment: false }],
+      ]),
+    );
+    const pages = (await runListDocumentSharing(ME, { projectId: PID, kind: "pages" })) as Extract<DocumentSharingOut, { kind: "pages" }>;
+    expect(pages.pages.map((p) => p.id)).toEqual(["open"]);
+    expect(pages.page).toMatchObject({ total: 1, hasMore: false });
+    expect(getPageAccessBulk).toHaveBeenCalledWith(ME, expect.any(Array), undefined, { includeArchived: true });
+
+    const file = (id: string) => ({ id, title: id, createdAt: new Date("2026-01-01T00:00:00Z"), partnerVisible: false, archivedAt: null, currentVersion: null });
+    mockPrisma.projectFile.count = vi.fn().mockResolvedValue(2);
+    mockPrisma.projectFile.findMany.mockResolvedValue([file("f-open"), file("f-hidden")]);
+    vi.mocked(filterViewableFiles).mockImplementation(async (_u, files) => files.filter((f) => f.id === "f-open"));
+    const files = (await runListDocumentSharing(ME, { projectId: PID, kind: "files" })) as Extract<DocumentSharingOut, { kind: "files" }>;
+    expect(files.files.map((f) => f.id)).toEqual(["f-open"]);
+    expect(files.page).toMatchObject({ total: 1, hasMore: false });
+
+    vi.mocked(getPageAccessBulk).mockResolvedValue(
+      new Map([
+        ["open", { canView: false, canEdit: false, canComment: false }],
+        ["hidden", { canView: true, canEdit: true, canComment: true }],
+      ]),
+    );
+    const firstOfOne = (await runListDocumentSharing(ME, { projectId: PID, kind: "pages", limit: 1 })) as Extract<DocumentSharingOut, { kind: "pages" }>;
+    expect(firstOfOne.pages.map((p) => p.id)).toEqual(["hidden"]);
+    expect(firstOfOne.page).toMatchObject({ total: 1, hasMore: false });
   });
 
   it("rejects a missing kind and a bad cursor", async () => {
@@ -187,6 +226,13 @@ describe("list_document_sharing", () => {
 });
 
 describe("set_document_sharing", () => {
+  it("refuses a project member a limited folder shuts out, and writes nothing", async () => {
+    vi.mocked(lockedOutByLimitedFolder).mockResolvedValue(true);
+    await expect(runSetDocumentSharing(ME, { pageId: "pg-1", publicVisible: true })).rejects.toThrow(CurationForbiddenError);
+    expect(lockedOutByLimitedFolder).toHaveBeenCalledWith(ME, "pg-1");
+    expect(mockPrisma.page.update).not.toHaveBeenCalled();
+  });
+
   it("changes only the flags passed", async () => {
     await runSetDocumentSharing(ME, { pageId: "pg-1", partnerVisible: true });
     const data = mockPrisma.page.update.mock.calls[0][0].data;

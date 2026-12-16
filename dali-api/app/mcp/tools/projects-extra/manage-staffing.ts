@@ -11,15 +11,9 @@ import {
   removeStaffingBoardMember,
   setStaffingMentorRole,
 } from "~/projects/lib/staffing-roster.server";
-import {
-  GATE_AUDIENCES,
-  SLOTS,
-  setSlotBinding,
-  setSlotGate,
-  setSlotPublished,
-  type GateAudience,
-  type Slot,
-} from "~/projects/lib/form-slots";
+import { GATE_AUDIENCES, SLOTS, type GateAudience, type Slot } from "~/projects/lib/form-slots";
+import { changeSlotForm, changeSlotLock, changeSlotOpen, saveSlotMapping } from "~/projects/lib/slot-settings.server";
+import { BUILTIN_SOURCES, parseColumnMapping, type ColumnMappingEntry } from "~/projects/lib/slot-roles";
 import { resolveTermCodes } from "../term-codes";
 
 async function requireStaffingManager(callerId: string) {
@@ -31,7 +25,7 @@ async function requireStaffingManager(callerId: string) {
 export const MANAGE_STAFFING_TOOL = {
   name: "manage_staffing",
   description:
-    "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.",
+    "Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience), set_slot_mapping (which question or built-in value fills each board column; replaces the whole mapping). get_form's usedBy shows which rounds and slots a form is connected to, with each slot's current columns. Only the newest term with a form for a slot can have its form, open state or app lock changed. Staffing managers only.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -48,6 +42,7 @@ export const MANAGE_STAFFING_TOOL = {
           "set_slot_form",
           "set_slot_published",
           "set_slot_gate",
+          "set_slot_mapping",
         ],
       },
       cycleId: {
@@ -75,6 +70,29 @@ export const MANAGE_STAFFING_TOOL = {
         type: ["string", "null"],
         enum: [...GATE_AUDIENCES.filter((a) => a !== "Group"), null],
         description: "set_slot_gate: who must fill the form before using the app, or null to turn the lock off.",
+      },
+      columns: {
+        type: "array",
+        description:
+          "set_slot_mapping: every board column, in order. Roles: level-up uses target-domain (Applying In) and target-level (Applying For); intent-to-work uses intent-status (with termId and optional statusMap); project-bids uses project (three of them). Any slot also takes display, submitter, hiredRoles and history columns. Start from the slot's columns in get_form usedBy.",
+        items: {
+          type: "object",
+          properties: {
+            role: { type: "string" },
+            label: { type: "string", description: "Column header." },
+            source: { type: "string", enum: ["question", "builtin"] },
+            questionKey: { type: "string", description: "source question: the question's key from get_form." },
+            builtin: { type: "string", enum: Object.keys(BUILTIN_SOURCES), description: "source builtin: the value to show." },
+            termId: { type: "string", description: "intent-status: the term this answer applies to." },
+            hidden: { type: "boolean", description: "Hide from the table; still shown on the row's detail." },
+            statusMap: {
+              type: "object",
+              description: "intent-status: answer option to status, like { \"Yes\": \"Returning\" }.",
+            },
+          },
+          required: ["role", "label", "source"],
+          additionalProperties: false,
+        },
       },
       userId: { type: "string", minLength: 1, description: "User.id. Every action except remove_external_mentor." },
       isMentor: { type: "boolean", description: "For set_mentor_role: true to mark as mentor, false to override as non-mentor." },
@@ -128,9 +146,10 @@ type ManageStaffingInput = {
   allowMove?: boolean;
   published?: boolean;
   gateAudience?: GateAudience | null;
+  columns?: Omit<ColumnMappingEntry, "order">[];
 };
 
-const SLOT_ACTIONS = new Set(["set_slot_form", "set_slot_published", "set_slot_gate"]);
+const SLOT_ACTIONS = new Set(["set_slot_form", "set_slot_published", "set_slot_gate", "set_slot_mapping"]);
 
 async function resolveCycleId(input: ManageStaffingInput): Promise<string> {
   if (input.cycleId) {
@@ -149,17 +168,25 @@ async function runSlotAction(
   callerId: string,
   cycleId: string,
   input: ManageStaffingInput,
+  request: Request | undefined,
 ): Promise<{ ok: true; movedFrom?: string }> {
   const slot = input.slot!;
   if (input.action === "set_slot_gate" && input.gateAudience === undefined) {
     throw new McpInvalidError("action 'set_slot_gate' requires: gateAudience (null turns the lock off)");
   }
+  if (input.action === "set_slot_mapping") {
+    const mapping = parseColumnMapping({ version: 1, entries: input.columns });
+    if (!mapping) throw new McpInvalidError("columns isn't a valid column list.");
+    const saved = await saveSlotMapping(cycleId, slot, mapping, callerId);
+    if (!saved.ok) throw new McpInvalidError(saved.error);
+    return { ok: true };
+  }
   const result =
     input.action === "set_slot_form"
-      ? await setSlotBinding(cycleId, slot, input.formId!, callerId, { allowMove: input.allowMove === true })
+      ? await changeSlotForm(cycleId, slot, input.formId!, callerId, { allowMove: input.allowMove === true })
       : input.action === "set_slot_published"
-        ? await setSlotPublished(cycleId, slot, input.published!, callerId)
-        : await setSlotGate(cycleId, slot, input.gateAudience ?? null, null, callerId);
+        ? await changeSlotOpen(cycleId, slot, input.published!, callerId, request)
+        : await changeSlotLock(cycleId, slot, input.gateAudience ?? null, callerId);
   if (!result.ok) throw new McpInvalidError(result.error);
   const { movedFrom } = result as { movedFrom?: string };
   return movedFrom ? { ok: true, movedFrom } : { ok: true };
@@ -185,6 +212,7 @@ export async function runManageStaffing(
     set_slot_form: ["slot", "formId"],
     set_slot_published: ["slot", "published"],
     set_slot_gate: ["slot"],
+    set_slot_mapping: ["slot", "columns"],
   });
 
   if (input.action === "assign") {
@@ -215,7 +243,7 @@ export async function runManageStaffing(
 
   const cycleId = await resolveCycleId(input);
 
-  if (SLOT_ACTIONS.has(input.action)) return runSlotAction(callerId, cycleId, input);
+  if (SLOT_ACTIONS.has(input.action)) return runSlotAction(callerId, cycleId, input, ctx?.request);
 
   // ── set_mentor_role ──────────────────────────────────────────────────────────
   if (input.action === "set_mentor_role") {

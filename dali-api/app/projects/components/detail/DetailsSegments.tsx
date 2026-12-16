@@ -661,65 +661,86 @@ function DetailsReadOs({
   );
 }
 
-/* Project details in edit mode: the read view's own card and rows, with each
-   value swapped for its field. Every field the `details` intent writes is
-   rendered — that write replaces the whole set, so a field left out of the
-   form would be cleared rather than kept. That is also why nothing here hides
-   behind a disclosure the way the read view's "Additional details" does. */
 export function DetailsEditOs({
   project,
   canEditFinance,
+  canEditIntegrations,
 }: {
   project: LoaderData["project"];
   canEditFinance: boolean;
+  canEditIntegrations: boolean;
 }) {
   const ic = OS_DETAIL_ICON;
+  const fixed = (value: string | null) => (
+    <p className="text-sm text-foreground sm:text-right break-all">{value || <span className="text-os-muted">Not set</span>}</p>
+  );
 
   return (
     <div className={OS_DETAIL_CARD}>
+      {!canEditIntegrations && (
+        <p className="pb-2 text-xs text-os-grey">
+          Core or Admin can change the calendar email, GitHub team, Slack channel and repositories.
+        </p>
+      )}
       <DetailEditRow icon={<Mail className={ic} />} label="Calendar email">
-        <TextInput
-          size="sm"
-          name="calendarEmail"
-          type="email"
-          defaultValue={project.calendarEmail ?? ""}
-          placeholder="projectname@dali.dartmouth.edu"
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="calendarEmail"
+            type="email"
+            defaultValue={project.calendarEmail ?? ""}
+            placeholder="projectname@dali.dartmouth.edu"
+          />
+        ) : (
+          fixed(project.calendarEmail)
+        )}
       </DetailEditRow>
 
       <DetailEditRow icon={<Github className={ic} />} label="GitHub team">
-        <TextInput
-          size="sm"
-          name="githubTeamSlug"
-          type="text"
-          defaultValue={project.githubTeamSlug ?? ""}
-          placeholder="project-team-name"
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="githubTeamSlug"
+            type="text"
+            defaultValue={project.githubTeamSlug ?? ""}
+            placeholder="project-team-name"
+          />
+        ) : (
+          fixed(project.githubTeamSlug)
+        )}
       </DetailEditRow>
 
       <DetailEditRow icon={<Slack className={ic} />} label="Slack channel">
-        <TextInput
-          size="sm"
-          name="slackChannelName"
-          type="text"
-          defaultValue={project.slackChannelName ?? ""}
-          placeholder="project-name"
-        />
+        {canEditIntegrations ? (
+          <TextInput
+            size="sm"
+            name="slackChannelName"
+            type="text"
+            defaultValue={project.slackChannelName ?? ""}
+            placeholder="project-name"
+          />
+        ) : (
+          fixed(project.slackChannelName)
+        )}
       </DetailEditRow>
 
       <DetailEditRow
         icon={<Layers className={ic} />}
         label="Repositories"
-        infoTip={<InfoTip content="One URL per line" />}
+        infoTip={canEditIntegrations ? <InfoTip content="One URL per line" /> : undefined}
       >
-        <TextArea
-          size="sm"
-          name="repoUrls"
-          rows={3}
-          defaultValue={project.repoUrls.join("\n")}
-          placeholder="https://github.com/dali-lab/…"
-          mono
-        />
+        {canEditIntegrations ? (
+          <TextArea
+            size="sm"
+            name="repoUrls"
+            rows={3}
+            defaultValue={project.repoUrls.join("\n")}
+            placeholder="https://github.com/dali-lab/…"
+            mono
+          />
+        ) : (
+          fixed(project.repoUrls.join(", "))
+        )}
       </DetailEditRow>
 
       <DetailEditRow
@@ -804,7 +825,7 @@ export function DetailsSegment({
         editing ? (
           <Form method="post" ref={formRef} className="os-form w-full">
             <input type="hidden" name="intent" value="details" />
-            <DetailsEditOs project={project} canEditFinance={canEditFinance} />
+            <DetailsEditOs project={project} canEditFinance={canEditFinance} canEditIntegrations={canEditFinance} />
           </Form>
         ) : (
           <DetailsReadOs project={project} canEditFinance={canEditFinance} />

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { requireAuth } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { parseJson } from "~/lib/validate";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import { createFileItem, reserveFileName, failureResponse, type Drive } from "~/drive/lib/drive-items.server";
 
 // POST /api/drive/files
@@ -80,7 +81,12 @@ export async function action({ request }: { request: Request }) {
     return withCors(request, Response.json({ title: reserved.title }));
   }
 
-  if (!raw.s3Key.startsWith("uploads/")) {
+  const uploadDirs = [
+    "drive-files",
+    "lab-files",
+    ...(raw.scope.kind === "Project" ? [`project-files/${raw.scope.projectId}`] : []),
+  ];
+  if (!isUploadKeyIssuedTo(raw.s3Key, userId, uploadDirs)) {
     return withCors(request, Response.json({ error: "Invalid file key" }, { status: 400 }));
   }
 

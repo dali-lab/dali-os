@@ -42,7 +42,7 @@ beforeEach(() => {
   (mockPrisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(mockPrisma));
   vi.clearAllMocks();
   vi.mocked(isCore).mockResolvedValue(true);
-  vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false } as never);
+  vi.mocked(getPageAccess).mockResolvedValue({ canEdit: false, limited: false } as never);
   vi.mocked(uniqueTitle).mockImplementation(async ({ title }) => title);
   vi.mocked(loadManageableNotebook).mockResolvedValue({} as never);
   mockPrisma.page.update.mockResolvedValue({

@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDialog } from "~/components/ui/dialog";
+import { useToast } from "~/components/ui/toast";
 import { Link, useSearchParams, useRevalidator } from "react-router";
 import { useEventStream } from "~/hooks/useEventStream";
-import { TermFilter } from "~/components/TermFilter";
 import type { TermOption } from "~/lib/terms.shared";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { KanbanBoard, type KanbanColumn } from "~/components/board/KanbanBoard";
 import {
   buildBoard,
+  countStaffed,
+  listNames,
   matchesBoardSearch,
+  possibleHireNames,
   projectFinalizeState,
   projectsInView,
   resolveAssignmentDomains,
   UNASSIGNED,
+  waitlistMembersInView,
+  type BoardWaitlistEntry,
   type MemberCardModel,
   type MemberInput,
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, ArrowUpRight, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, X, XCircle } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
@@ -28,15 +33,20 @@ import { Tooltip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
 import { MemberCard, MemberCardPreview } from "./MemberCard";
 import { RoleBadge } from "./RoleBadge";
-import { BidModal } from "./BidModal";
+import { BidSidePanel } from "./BidSidePanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { FinalizeModal } from "./FinalizeModal";
+import type { PiPerson } from "./PiPicker";
 import { FinalizeAllModal } from "./FinalizeAllModal";
 import { AddMemberFlow } from "./AddMemberFlow";
-import { DomainFilter } from "./DomainFilter";
+import { StaffingFilters } from "./StaffingFilters";
 import { sanitizeChannelName } from "~/slack/lib/channel-name";
 import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreementsButton";
 import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
+import { promotionConfirm } from "../lib/level-rules";
+import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
+import { StaffingPlanSubtitle } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -58,6 +68,8 @@ type Props = {
   domains: { id: string; name: string }[];
   selectedDomainId: string;
   projects: ProjectMeta[];
+  /** Planning's tentative staffing per project id for the term. */
+  plans?: Record<string, StaffingPlan>;
   members: MemberInput[];
   initialAssignments: Assignment[];
   // Manual within-column card order rows from the server (userId, columnKey,
@@ -68,12 +80,15 @@ type Props = {
   // ranked that aren't board columns, so cards/modal never show a raw id.
   projectNames: Record<string, string>;
   domainNames: Record<string, string>;
+  waitlist: BoardWaitlistEntry[];
   /** Staffing leads can drag. Members get a read-only board. */
   canManage: boolean;
+  pisByProject: Record<string, PiPerson>;
+  coreMembers: PiPerson[];
 };
 
 /** Name a card's member for confirm copy. */
-function cardName(card: MemberCardModel): string {
+function cardName(card: Pick<MemberCardModel, "firstName" | "lastName" | "email">): string {
   return [card.firstName, card.lastName].join(" ").trim() || card.email || "this member";
 }
 
@@ -84,14 +99,19 @@ export function StaffingBoard({
   domains,
   selectedDomainId,
   projects,
+  plans,
   members,
   initialAssignments,
   cardOrder,
   projectNames,
   domainNames,
+  waitlist,
   canManage,
+  pisByProject,
+  coreMembers,
 }: Props) {
   const dialog = useDialog();
+  const toast = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const revalidator = useRevalidator();
   const [assignments, setAssignments] = useState<Assignment[]>(initialAssignments);
@@ -103,9 +123,7 @@ export function StaffingBoard({
   // and full application text (bid answers + preference notes) — see
   // matchesBoardSearch. Client-side only; every field is already loaded.
   const [boardQuery, setBoardQuery] = useState("");
-  // Member + column whose bid modal is open (column highlights their current
-  // project among the bids), or null.
-  const [openBid, setOpenBid] = useState<{ userId: string; columnKey: string } | null>(null);
+  const bidPanel = useRecordPanel("bid");
   // Project id whose finalize modal is open, or null.
   const [finalizeProjectId, setFinalizeProjectId] = useState<string | null>(null);
   // Whether the "Finalize all" (whole-cycle) modal is open.
@@ -156,18 +174,33 @@ export function StaffingBoard({
     );
   }, [members]);
 
-  const membersForBoard = useMemo(
-    () =>
-      members.map((m) => ({
-        ...m,
-        domainLevels: domainLevelsByUser[m.userId] ?? m.domainLevels,
-      })),
-    [members, domainLevelsByUser],
-  );
+  const membersForBoard = useMemo(() => {
+    const roster = members.map((m) => ({
+      ...m,
+      domainLevels: domainLevelsByUser[m.userId] ?? m.domainLevels,
+    }));
+    const onBoardUserIds = new Set(roster.map((m) => m.userId));
+    return [
+      ...roster,
+      ...waitlistMembersInView(waitlist, {
+        domainId: selectedDomainId || null,
+        query: boardQuery,
+        onBoardUserIds,
+      }),
+    ];
+  }, [members, domainLevelsByUser, waitlist, selectedDomainId, boardQuery]);
 
   const upsertDomainLevel = useCallback(
     async (userId: string, domainId: string, level: Level, domainName: string) => {
       const prev = domainLevelsByUser[userId] ?? [];
+      const member = members.find((m) => m.userId === userId);
+      const promotion = promotionConfirm({
+        name: member ? cardName(member) : "this member",
+        domainName,
+        from: prev.find((d) => d.domainId === domainId)?.level ?? null,
+        to: level,
+      });
+      if (promotion && !(await dialog.confirm(promotion))) return;
       const next: DomainLevel[] = prev.some((d) => d.domainId === domainId)
         ? prev.map((d) => (d.domainId === domainId ? { ...d, level } : d))
         : [...prev, { domainId, domainName, level }];
@@ -204,7 +237,7 @@ export function StaffingBoard({
         setError(err instanceof Error ? err.message : "Failed to update domain");
       }
     },
-    [assignments, cycleId, domainLevelsByUser, revalidator],
+    [assignments, cycleId, dialog, domainLevelsByUser, members, revalidator],
   );
 
   const toggleAssignmentDomain = useCallback(
@@ -362,6 +395,8 @@ export function StaffingBoard({
     () => new Map(membersForBoard.map((m) => [m.userId, m])),
     [membersForBoard],
   );
+
+  const staffedCounts = useMemo(() => countStaffed(assignments), [assignments]);
 
   // Projects that were finalized and then edited since — surfaced as a banner
   // above the board so a lead notices without checking every column.
@@ -530,6 +565,66 @@ export function StaffingBoard({
       });
   }
 
+  async function acceptPossibleHire(card: MemberCardModel) {
+    const entry = card.possibleHire?.entries.find((e) => card.assignmentDomainIds.includes(e.domainId));
+    if (!entry) return;
+    const name = cardName(card);
+    const ahead = waitlist
+      .filter((w) => w.domainId === entry.domainId && w.rank < entry.rank && w.userId !== card.userId)
+      .sort((a, b) => a.rank - b.rank)[0];
+    const projectsOn = Array.from(
+      new Set(assignments.filter((a) => a.userId === card.userId).map((a) => projectNames[a.projectId] ?? "")),
+    ).filter(Boolean);
+    const ok = await dialog.confirm({
+      title: `Accept ${name} off the ${entry.domainName} waitlist?`,
+      description: (
+        <div className="flex flex-col gap-3">
+          <p>
+            This makes them a member, creates their DALI Google account and sends the acceptance email now. You
+            can't undo it.
+          </p>
+          <dl className="flex flex-col gap-1.5 rounded-os-item bg-os-well p-3 text-[13px]">
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Domain</dt>
+              <dd className="font-semibold text-foreground">{entry.domainName}, P1</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">Starts</dt>
+              <dd className="font-semibold text-foreground">{termCode}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt className="text-muted-foreground">On the board</dt>
+              <dd className="font-semibold text-foreground text-right">Stays on {listNames(projectsOn)}</dd>
+            </div>
+          </dl>
+          {ahead && (
+            <p className="flex items-start gap-2 text-[13px] text-os-amber">
+              <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden />
+              {`${ahead.firstName} ${ahead.lastName}`.trim()} is #{ahead.rank} on the {entry.domainName} waitlist and
+              stays on it.
+            </p>
+          )}
+        </div>
+      ),
+      confirmLabel: "Accept and send email",
+      onConfirm: async () => {
+        const res = await fetch("/api/staffing/possible-hire/accept", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cycleId, domainApplicationId: entry.domainApplicationId }),
+        });
+        if (!res.ok) {
+          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          return body?.error ?? "Couldn't accept them. Try again.";
+        }
+      },
+    });
+    if (!ok) return;
+    toast.success(`${name} is accepted. Their acceptance email is on its way.`);
+    revalidator.revalidate();
+  }
+
   // Remove a member from ONE project (× on a project-column card). Their rows on
   // other projects are untouched.
   async function removeFromProject(userId: string, projectId: string, name: string) {
@@ -616,8 +711,6 @@ export function StaffingBoard({
     }
   }
 
-  const openBidMember = openBid ? memberById.get(openBid.userId) ?? null : null;
-
   const termCode = terms.find((t) => t.id === termId)?.code ?? "";
 
   // Columns share one card fill; states separate by weight: the staging column
@@ -648,16 +741,35 @@ export function StaffingBoard({
     </div>
   );
 
+  const unassignedCards = board[UNASSIGNED] ?? [];
+  const waitlistCardCount = unassignedCards.filter((c) => c.possibleHire).length;
+
   const columns: KanbanColumn<MemberCardModel>[] = [
     {
       id: UNASSIGNED,
       title: "Unassigned",
-      subtitle: `${board[UNASSIGNED]?.length ?? 0} bidding`,
-      cards: board[UNASSIGNED] ?? [],
+      subtitle: `${unassignedCards.length - waitlistCardCount} bidding`,
+      cards: unassignedCards,
       className: shell("muted"),
       listClassName: listClass,
       headerExtra: <span />,
       renderEmpty: emptyDropTarget,
+      listHeader:
+        waitlistCardCount > 0 ? (
+          <div className="flex flex-col gap-0.5 px-0.5 pt-0.5">
+            <div className="flex items-baseline justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--os-role-violet-ink)]">
+                Waitlist
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {waitlistCardCount} start {termCode}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {canManage ? "Not hired yet. Drag onto a project to try them out." : "Not hired yet."}
+            </p>
+          </div>
+        ) : undefined,
     },
     ...shownProjects.map<KanbanColumn<MemberCardModel>>((p) => {
       const tone = p.status === "Active" ? "active" : "dim";
@@ -666,16 +778,18 @@ export function StaffingBoard({
         ...(board[p.id] ?? []),
         ...(externalCardsByProject.get(p.id) ?? []).filter(externalCardVisible),
       ];
-      const assignedCount = board[p.id]?.length ?? 0;
+      const possibleHires = possibleHireNames(membersForBoard, assignments, p.id);
+      const assignedCount = (board[p.id]?.length ?? 0) - possibleHires.length;
       const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
-      const subtitle =
-        finalizeState === "drifted"
-          ? `${assignedCount} assigned · ${pending} pending`
-          : finalizeState === "finalized"
-            ? `${assignedCount} assigned · finalized`
-            : assignedCount > 0
-              ? `${assignedCount} assigned · not finalized`
-              : `${assignedCount} assigned`;
+      const subtitle = (
+        <StaffingPlanSubtitle
+          projectName={p.name}
+          assignedCount={assignedCount}
+          possibleHires={possibleHires.length}
+          assignedByDomain={countAssignedByDomain(assignments, p.id)}
+          plan={plans?.[p.id]}
+        />
+      );
       const finalizeTooltip =
         finalizeState === "finalized"
           ? "Finalized. Re-run to set up Slack, GitHub, or email again."
@@ -684,8 +798,9 @@ export function StaffingBoard({
             : "Lock the roster and set up the project's Slack channel and GitHub team. Run this once all members are placed.";
       const finalizeIconClass = cn(
         "w-4 h-4",
-        finalizeState === "finalized" && "text-os-green",
-        finalizeState === "drifted" && "text-os-amber",
+        finalizeState === "finalized" && "text-os-green fill-os-green/20",
+        finalizeState === "drifted" && "text-destructive",
+        finalizeState !== "finalized" && finalizeState !== "drifted" && assignedCount > 0 && "text-destructive",
       );
       const finalizeIcon =
         finalizeState === "drifted" ? (
@@ -694,14 +809,16 @@ export function StaffingBoard({
             <span
               className={cn(
                 "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                "bg-os-amber/15 text-os-amber",
+                "bg-destructive/10 text-destructive",
               )}
             >
               {pending}
             </span>
           </span>
-        ) : (
+        ) : finalizeState === "finalized" ? (
           <CheckCircle2 className={finalizeIconClass} />
+        ) : (
+          <XCircle className={finalizeIconClass} />
         );
       const finalizeReadOnly =
         finalizeState === "finalized" || finalizeState === "drifted" ? (
@@ -718,22 +835,17 @@ export function StaffingBoard({
         title: (
           <span className="flex items-center gap-1.5 min-w-0">
             <ProjectIcon iconEmoji={p.iconEmoji} />
-            <span className="truncate">{p.name}</span>
-            {/* Straight through to the project. The column header is part of a
-                drag surface, so the press must not reach it. */}
-            <Tooltip content={`Open ${p.name}`}>
-              <Link
-                to={`/projects/${p.id}`}
-                prefetch="intent"
-                onMouseDown={(e) => e.stopPropagation()}
-                onPointerDown={(e) => e.stopPropagation()}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={`Open ${p.name}`}
-                className="shrink-0 rounded p-0.5 text-os-muted transition-colors hover:text-foreground"
-              >
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden />
-              </Link>
-            </Tooltip>
+            <Link
+              to={`/projects/${p.id}`}
+              prefetch="intent"
+              onMouseDown={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Open ${p.name}`}
+              className="min-w-0 truncate rounded transition-colors hover:text-os-accent hover:underline hover:underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            >
+              {p.name}
+            </Link>
           </span>
         ),
         subtitle,
@@ -741,7 +853,21 @@ export function StaffingBoard({
         className: shell(tone),
         listClassName: listClass,
         renderEmpty: emptyDropTarget,
-        headerExtra: canManage ? (
+        headerExtra: canManage && possibleHires.length > 0 ? (
+          <Tooltip
+            variant="rich"
+            content={`Accept or remove ${listNames(possibleHires)} first. Finalizing never accepts anyone off the waitlist.`}
+          >
+            <span
+              role="button"
+              aria-disabled="true"
+              aria-label={`Finalize ${p.name}`}
+              className="flex-shrink-0 inline-flex text-os-muted opacity-60"
+            >
+              <XCircle className="w-4 h-4" aria-hidden />
+            </span>
+          </Tooltip>
+        ) : canManage ? (
           <Tooltip variant="rich" content={finalizeTooltip}>
             <button
               type="button"
@@ -766,12 +892,6 @@ export function StaffingBoard({
 
   return (
     <div className="flex flex-col gap-3">
-      {canManage && (
-        <div className="flex flex-col gap-2">
-          <TermChannelBanner termId={termId} termCode={termCode} />
-          <IssueTermAgreementsBanner termId={termId} termCode={termCode} />
-        </div>
-      )}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -794,6 +914,31 @@ export function StaffingBoard({
               </button>
             )}
           </div>
+          <StaffingFilters
+            domains={domains}
+            domainId={selectedDomainId}
+            onDomainChange={(id) =>
+              setSearchParams(
+                (prev) => {
+                  if (id) prev.set("domain", id);
+                  else prev.delete("domain");
+                  return prev;
+                },
+                { replace: true },
+              )
+            }
+            terms={terms}
+            termId={termId}
+            onTermChange={(id) =>
+              setSearchParams(
+                (prev) => {
+                  prev.set("term", id);
+                  return prev;
+                },
+                { replace: true },
+              )
+            }
+          />
           {boardQuery.trim() && (
             <span className="text-xs text-muted-foreground whitespace-nowrap">
               {visibleMembers.length} of {membersForBoard.length} shown
@@ -836,37 +981,25 @@ export function StaffingBoard({
               variant="rich"
               content="Finalize every project on the board at once. Defaults to propagating assignments only; opt into Slack/GitHub/email per run."
             >
-              <Button variant="secondary" size="sm" onClick={() => setFinalizeAllOpen(true)}>
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />
+              <button
+                type="button"
+                onClick={() => setFinalizeAllOpen(true)}
+                className={cn(filterPillClass(), "focus:outline-none focus:ring-2 focus:ring-os-accent/40")}
+              >
+                <CheckCircle2 className="w-4 h-4" aria-hidden />
                 Finalize all
-              </Button>
+              </button>
             </Tooltip>
           )}
-          <DomainFilter
-            domains={domains}
-            value={selectedDomainId}
-            onChange={(id) => {
-              setSearchParams(
-                (prev) => {
-                  if (id) prev.set("domain", id);
-                  else prev.delete("domain");
-                  return prev;
-                },
-                { replace: true },
-              );
-            }}
-          />
-          <div className="flex items-center gap-2">
-            <TermFilter
-              terms={terms}
-              selected={termId}
-              includeAll={false}
-              replace
-              buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-            />
-          </div>
         </div>
       </div>
+
+      {canManage && (
+        <div className="flex flex-col gap-2">
+          <TermChannelBanner termId={termId} termCode={termCode} />
+          <IssueTermAgreementsBanner termId={termId} termCode={termCode} />
+        </div>
+      )}
 
       {driftedProjects.length > 0 && (
         <div
@@ -916,7 +1049,7 @@ export function StaffingBoard({
           <MemberCard
             card={card}
             projectNames={projectNames}
-            onOpenBid={() => setOpenBid({ userId: card.userId, columnKey: card.columnKey })}
+            onOpenBid={() => bidPanel.open(card.userId)}
             // Remove (×): external-mentor cards remove their placement; a project
             // column card removes them from just that project (any member, bid or
             // not); on the Unassigned column the × removes a manual board add —
@@ -936,6 +1069,14 @@ export function StaffingBoard({
                     : () => void removeFromProject(card.userId, card.columnKey, cardName(card))
             }
             draggable={canManage}
+            onAccept={
+              canManage &&
+              card.possibleHire &&
+              card.columnKey !== UNASSIGNED &&
+              card.possibleHire.staleDomainIds.length === 0
+                ? () => void acceptPossibleHire(card)
+                : undefined
+            }
             moveTargets={
               canManage && !card.isExternalMentor
                 ? [
@@ -951,7 +1092,7 @@ export function StaffingBoard({
               // Mentor/mentee role badge, on project-column cards for managers.
               // Default role follows the assignment level (P3 → mentor); the
               // override flips it. External mentors are inherently mentors.
-              if (!canManage || card.isExternalMentor) return undefined;
+              if (!canManage || card.isExternalMentor || card.possibleHire) return undefined;
               if (card.columnKey === UNASSIGNED) return undefined;
               const defaultMentor = card.level === "P3";
               const isMentor = mentorRoles[card.userId] ?? defaultMentor;
@@ -962,11 +1103,11 @@ export function StaffingBoard({
                 />
               );
             })()}
-            canEditDomains={canManage && !card.isExternalMentor}
+            canEditDomains={canManage && !card.isExternalMentor && !card.possibleHire}
             allDomains={domains}
             assignmentDomainIds={card.assignmentDomainIds}
             onToggleAssignmentDomain={
-              canManage && !card.isExternalMentor && card.columnKey !== UNASSIGNED
+              canManage && !card.isExternalMentor && !card.possibleHire && card.columnKey !== UNASSIGNED
                 ? (domainId) => void toggleAssignmentDomain(card.userId, card.columnKey, domainId)
                 : undefined
             }
@@ -994,29 +1135,16 @@ export function StaffingBoard({
         }}
       />
 
-      {openBidMember && (
-        <BidModal
-          open={true}
-          onClose={() => setOpenBid(null)}
-          memberName={`${openBidMember.firstName} ${openBidMember.lastName}`}
-          preferences={openBidMember.preferences}
-          bidFields={openBidMember.bidFields ?? []}
-          projectNames={projectNames}
-          boardProjects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
-          assignedProjectIds={Array.from(
-            new Set(
-              assignments
-                .filter((a) => a.userId === openBidMember.userId)
-                .map((a) => a.projectId),
-            ),
-          )}
-          canManage={canManage}
-          onPlace={(projectId) => {
-            void addMemberToProject(openBidMember.userId, projectId);
-            setOpenBid(null);
-          }}
-        />
-      )}
+      <BidSidePanel
+        cards={columns.flatMap((c) => c.cards)}
+        getMember={(userId) => memberById.get(userId)}
+        projectNames={projectNames}
+        boardProjects={projects.map((p) => ({ id: p.id, name: p.name, iconEmoji: p.iconEmoji }))}
+        assignedProjectIds={(userId) => Array.from(new Set(assignments.filter((a) => a.userId === userId).map((a) => a.projectId)))}
+        staffedCounts={staffedCounts}
+        canManage={canManage}
+        onPlace={(userId, projectId) => void addMemberToProject(userId, projectId)}
+      />
 
       {finalizeProjectId && (
         <FinalizeModal
@@ -1033,6 +1161,8 @@ export function StaffingBoard({
           defaultGithubSlug={
             projects.find((p) => p.id === finalizeProjectId)?.githubTeamSlug ?? ""
           }
+          pi={pisByProject[finalizeProjectId] ?? null}
+          coreMembers={coreMembers}
         />
       )}
 

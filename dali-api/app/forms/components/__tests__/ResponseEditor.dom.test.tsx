@@ -5,23 +5,12 @@ import { createRoot, type Root } from "react-dom/client";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock("~/components/Modal", () => ({
-  Modal: ({ open = true, children }: { open?: boolean; children: React.ReactNode }) => (open ? children : null),
-  MODAL_TITLE_CLASS: "",
-  ModalFooter: ({ children }: { children: React.ReactNode }) => children,
-  ModalHeader: ({ title, subtitle }: { title: string; subtitle?: string }) => (
-    <header>
-      <h2>{title}</h2>
-      {subtitle && <p data-subtitle>{subtitle}</p>}
-    </header>
-  ),
-}));
 vi.mock("~/components/ui/floating", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/components/ui/floating")>()),
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-import { ResponseEditor } from "~/forms/components/ResponseEditor";
+import { ResponseEditFields, ResponseEditFooter, useResponseEditor } from "~/forms/components/ResponseEditor";
 import { DialogProvider } from "~/components/ui/dialog";
 import type { Question } from "~/types";
 
@@ -70,13 +59,18 @@ function reply(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
 }
 
+function Harness({ active = true }: { active?: boolean }) {
+  const editor = useResponseEditor({ submissionId: "s1", active, onSaved });
+  return createElement("div", null, createElement(ResponseEditFields, { editor }), createElement(ResponseEditFooter, { editor, onCancel: onClose }));
+}
+
 async function render(data: unknown = DATA) {
   fetchMock.mockImplementationOnce(() => reply(200, data));
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () => {
-    root.render(createElement(DialogProvider, null, createElement(ResponseEditor, { submissionId: "s1", onClose, onSaved })));
+    root.render(createElement(DialogProvider, null, createElement(Harness)));
   });
 }
 
@@ -102,12 +96,10 @@ afterEach(async () => {
 describe("ResponseEditor", () => {
   it("shows the ranked choices as cards with the rest of the response below", async () => {
     await render();
-    expect(document.querySelector("h2")?.textContent).toBe("Edit Bruno Rodriguez Trejo's response");
-    expect(document.querySelector("[data-subtitle]")?.textContent).toBe("Project Bids Form 27W · Version 4");
     expect(ranks()).toEqual(["ITC Faculty-student engagement tool", "Evergreen", "SimpleWaiver"]);
     expect(container.textContent).toContain("Anyone you'd like to work with?");
     expect(container.textContent).not.toContain("Why p1a");
-    expect(button("Save changes")!.disabled).toBe(true);
+    expect(button("Save")!.disabled).toBe(true);
   });
 
   it("moves a whole project with its answers and saves only what changed", async () => {
@@ -117,7 +109,7 @@ describe("ResponseEditor", () => {
     expect(ranks()).toEqual(["Evergreen", "SimpleWaiver", "ITC Faculty-student engagement tool"]);
 
     fetchMock.mockImplementationOnce(() => reply(200, { ok: true, updatedAt: "2026-12-07T11:00:00.000Z" }));
-    await click(button("Save changes"));
+    await click(button("Save"));
     expect(fetchMock.mock.calls.at(-1)![0]).toBe("/api/forms/responses/s1/edit");
     expect(sentBody()).toEqual({
       baseUpdatedAt: DATA.baseUpdatedAt,
@@ -137,29 +129,33 @@ describe("ResponseEditor", () => {
     });
     await click(button("Move Evergreen up"));
     fetchMock.mockImplementationOnce(() => reply(200, { ok: true }));
-    await click(button("Save changes"));
+    await click(button("Save"));
     expect(sentBody().changes).toEqual({ p1: "evergreen", p1a: "Updated why", p2: "itc", p2a: "ITC why" });
   });
 
-  it("asks before discarding changes, and closes straight away when nothing changed", async () => {
+  it("shows Unsaved changes only once something changed, and Cancel hands back to the panel", async () => {
     await render();
-    await click(button("Cancel"));
-    expect(onClose).toHaveBeenCalledTimes(1);
-
+    expect(container.textContent).not.toContain("Unsaved changes");
     await click(button("Move Evergreen up"));
+    expect(container.textContent).toContain("Unsaved changes");
     await click(button("Cancel"));
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(document.body.textContent).toContain("Discard your changes?");
-    await click(button("Discard"));
-    expect(onClose).toHaveBeenCalledTimes(2);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not load until it is active", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(DialogProvider, null, createElement(Harness, { active: false }))));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("keeps the edits and offers a reload when someone else saved first", async () => {
     await render();
     await click(button("Move Evergreen up"));
     fetchMock.mockImplementationOnce(() => reply(409, { error: "Someone else changed this response." }));
-    await click(button("Save changes"));
+    await click(button("Save"));
     expect(container.querySelector("[role='alert']")?.textContent).toContain("Someone else changed this response.");
     expect(ranks()).toEqual(["Evergreen", "ITC Faculty-student engagement tool", "SimpleWaiver"]);
     expect(button("Reload")).not.toBeNull();

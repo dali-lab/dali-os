@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.domain-applications.$id.resend-invite";
 import { renderSlotMail } from "~/hiring/lib/slot-mail.server";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { notificationSlot } from "~/hiring/lib/email-variables";
 import { logAuditEvent } from "~/lib/audit";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
@@ -18,13 +18,6 @@ export async function action({ request, params }: Route.ActionArgs) {
 
   if (request.method !== "POST") {
     return Response.json({ error: "Method not allowed" }, { status: 405 });
-  }
-
-  if (!(await isCore(auth.user.sub))) {
-    return Response.json(
-      { error: "Only hiring leads can resend invites" },
-      { status: 403 },
-    );
   }
 
   const domainApp = await prisma.domainApplication.findUnique({
@@ -61,6 +54,8 @@ export async function action({ request, params }: Route.ActionArgs) {
       { status: 404 },
     );
   }
+  const denied = await requireCycleAccess(request, auth.user.sub, domainApp.application.applicationCycleId);
+  if (denied) return denied;
 
   // Only meaningful when the applicant is currently sitting at "invited but
   // not booked". Latest released decision must be InvitedToInterview, and

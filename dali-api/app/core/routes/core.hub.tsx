@@ -3,7 +3,8 @@ import type { Route } from "./+types/core.hub";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore } from "~/lib/roles";
-import { OsPageHeader } from "~/components/os-section";
+import { WeekBanner } from "~/core/components/taskboard/WeekBanner";
+import { loadThisWeek } from "~/core/lib/this-week.server";
 import { getOpenCycles } from "~/hiring/lib/cycles";
 import { isCoreCycleEligible } from "~/hiring/lib/core-hiring.server";
 import { loadCoreTaskboard } from "~/core/lib/taskboard.server";
@@ -35,7 +36,8 @@ export async function loader({ request }: Route.LoaderArgs) {
     canEditSettings: true,
     memberDirectory: board.options.members,
   });
-  return { ...board, progress, currentUserId: auth.user.sub, currentUserName };
+  const thisWeek = await loadThisWeek(request);
+  return { ...board, thisWeek, progress, currentUserId: auth.user.sub, currentUserName };
 }
 
 // Filters and the open task live in the query string; none of them need the board refetched.
@@ -57,10 +59,10 @@ export function shouldRevalidate({
 }
 
 export default function CoreTaskboardPage() {
-  const { tasks, options, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
+  const { tasks, options, thisWeek, progress, currentUserId, currentUserName } = useLoaderData<typeof loader>();
   return (
     <div className="flex flex-col gap-6">
-      <OsPageHeader title="Taskboard" />
+      <WeekBanner thisWeek={thisWeek} />
       {progress ? (
         <ProgressTab
           data={progress}

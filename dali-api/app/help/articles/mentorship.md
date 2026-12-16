@@ -77,7 +77,7 @@ Core can also send one mentor a reminder with the **Nudge** button on their card
 
 ### Link forms
 
-**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first.
+**Link forms** connects a form to each domain for the term, so the form icons in the grid show who has responded. Pick a term first. Each response is recorded under the term the form was linked for when it was filled, so reusing a form in a later term keeps earlier answers with their term, and unlinking a form keeps its responses. The same form can be linked for several domains and sides in mentorship. A form can serve one feature at a time otherwise. If the form is used somewhere else, the picker says where, and **Move it here** takes it off that feature.
 
 ### Fix a pairing
 

@@ -23,7 +23,7 @@ vi.mock("~/hiring/lib/confidentiality", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
-import { isCycleAdmin, isDomainLeadForCycle } from "~/lib/roles";
+import { isCycleAdmin, isDomainLeadForCycle, isLeadOfDomain } from "~/lib/roles";
 import { emit, emitMany } from "~/lib/events/emit.server";
 import { action } from "~/hiring/routes/api.domain-applications.$id.decisions";
 
@@ -66,6 +66,7 @@ beforeEach(() => {
   } as any);
   vi.mocked(isCycleAdmin).mockResolvedValue(false);
   vi.mocked(isDomainLeadForCycle).mockResolvedValue(false);
+  vi.mocked(isLeadOfDomain).mockResolvedValue(false);
   mockPrisma.domainApplication = {
     findUnique: vi.fn().mockResolvedValue({
       domainId: DOMAIN_ID,
@@ -85,7 +86,7 @@ beforeEach(() => {
 describe("POST /api/hiring/domain-applications/:id/decisions", () => {
   it("lets the application's own domain lead record a draft decision", async () => {
     vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
-    mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue({ id: "a1" });
+    vi.mocked(isLeadOfDomain).mockResolvedValue(true);
 
     const res = await post(draftMove);
 
@@ -106,9 +107,7 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
       request: expect.any(Request),
     });
     // A move is a draft: nothing is finalized or released here.
-    expect(mockPrisma.domainLeadAssignment.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: USER_ID, domainId: DOMAIN_ID } }),
-    );
+    expect(isLeadOfDomain).toHaveBeenCalledWith(USER_ID, DOMAIN_ID);
   });
 
   it("puts a hand-made invite in the first Interviews round when none is done", async () => {
@@ -150,7 +149,7 @@ describe("POST /api/hiring/domain-applications/:id/decisions", () => {
 
   it("refuses a domain lead of some other domain", async () => {
     vi.mocked(isDomainLeadForCycle).mockResolvedValue(true);
-    mockPrisma.domainLeadAssignment.findFirst.mockResolvedValue(null);
+    vi.mocked(isLeadOfDomain).mockResolvedValue(false);
 
     const res = await post(draftMove);
 

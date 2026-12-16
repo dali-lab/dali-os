@@ -12,6 +12,9 @@ export const REFERENCE_SOURCE_LABELS = {
   // `open-this-term`, the term is fixed at authoring time rather than
   // resolved to the current term at fill time.
   "projects:active-in-term": "Projects — active in a chosen term",
+  // Member-scoped: projects in the chosen term with planned spots in a domain
+  // the filling member is hired for. For project bids.
+  "projects:need-my-roles-in-term": "Projects that need my roles in a chosen term",
   "projects:my-organization": "Projects of my organization (partners)",
   "domains:active": "Domains — active",
   // Member-scoped: only the domains THIS member is eligible in. Resolved per
@@ -60,6 +63,7 @@ export function isReferenceSourceKey(
 // and the server loader filters by that term.
 const TERM_SCOPED_SOURCES = new Set<ReferenceSourceKey>([
   "projects:active-in-term",
+  "projects:need-my-roles-in-term",
 ]);
 
 export function referenceSourceNeedsTerm(

@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isDomainLead, isProjectMember } from "~/lib/roles";
+import { isOfferingInstructor } from "~/lib/offering-manager.server";
 import { confidentialityCleared, getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { resolvePhotoUrl } from "~/lib/photo";
@@ -250,11 +251,7 @@ export async function authorizeCollabDoc(
     const offeringId = assignment.offeringId ?? assignment.session?.offeringId;
     if (!offeringId) return deny;
     if (await isCore(userSub)) return allow;
-    const instructor = await prisma.instructorAssignment.findFirst({
-      where: { userId: userSub, offeringId },
-      select: { id: true },
-    });
-    return instructor !== null ? allow : deny;
+    return (await isOfferingInstructor(userSub, offeringId)) ? allow : deny;
   }
 
   // partnersow:{applicationId}:body — co-drafted SOW, intentionally editable
@@ -315,11 +312,7 @@ export async function authorizeCollabDoc(
     });
     if (!offering) return deny;
     if (await isCore(userSub)) return allow;
-    const instructor = await prisma.instructorAssignment.findFirst({
-      where: { userId: userSub, offeringId: id },
-      select: { id: true },
-    });
-    return instructor !== null ? allow : deny;
+    return (await isOfferingInstructor(userSub, id)) ? allow : deny;
   }
 
   // edusubmission:{submissionId}:content|feedback — collaborative assignment
@@ -342,11 +335,7 @@ export async function authorizeCollabDoc(
       submission.assignment.offeringId ?? submission.assignment.session?.offeringId;
     if (!offeringId) return deny;
     if (await isCore(userSub)) return allow;
-    const isInstructor =
-      (await prisma.instructorAssignment.findFirst({
-        where: { userId: userSub, offeringId },
-        select: { id: true },
-      })) !== null;
+    const isInstructor = await isOfferingInstructor(userSub, offeringId);
     if (field === "feedback") return isInstructor ? allow : deny;
     // content doc: the owning student, or an instructor reviewing it.
     return submission.studentId === userSub || isInstructor ? allow : deny;

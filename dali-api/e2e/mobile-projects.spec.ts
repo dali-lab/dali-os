@@ -180,8 +180,11 @@ test.describe('project progress on phones @mobile', () => {
       await card.click();
       const panel = page.locator('[data-side-panel]');
       await expect(panel).toBeVisible({ timeout: 15_000 });
-      expect(await panel.evaluate((el) => getComputedStyle(el).position)).toBe('sticky');
-      expect((await panel.boundingBox())!.width).toBeLessThan(600);
+      const box = (await panel.boundingBox())!;
+      expect(box.width).toBeLessThan(600);
+      expect(box.x + box.width).toBeGreaterThanOrEqual(1439);
+      const board = (await card.boundingBox())!;
+      expect(board.x + board.width).toBeLessThanOrEqual(box.x);
     } finally {
       await page.context().close();
     }

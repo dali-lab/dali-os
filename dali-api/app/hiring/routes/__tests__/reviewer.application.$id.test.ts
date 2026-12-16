@@ -423,6 +423,7 @@ describe("reviewer.application.$id loader — prior applications", () => {
     mockPrisma.application.findUniqueOrThrow = vi.fn().mockResolvedValue({
       id: APPLICATION_ID,
       applicationCycleId: CYCLE_ID,
+      userId: "u-1",
       answers: {},
       user: { id: "u-1", firstName: "Ada", lastName: "Lovelace" },
       applicationFormVersion: {
@@ -501,6 +502,47 @@ describe("reviewer.application.$id loader — prior applications", () => {
         expect(domain.status).toBeNull();
       }
     }
+  });
+
+  it("sends no applicant user id or name while the applicant is blinded", async () => {
+    setApplicationBaseAnonymize(true);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([
+      { id: DESIGN_REVIEWER_ID, domainId: DESIGN_DOMAIN_ID },
+    ]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([makeDA(DESIGN_DA_ID, DESIGN_DOMAIN_ID)]);
+    mockPrisma.decision = { findMany: vi.fn().mockResolvedValue([]) };
+    mockHistoryQuery();
+
+    const result: any = await callLoader();
+
+    expect(result.application.user).toEqual({ id: "", firstName: "Applicant 1", lastName: "" });
+    expect(result.application.userId).toBe("");
+    const payload = JSON.stringify(result.application);
+    expect(payload).not.toContain("u-1");
+    expect(payload).not.toContain("Ada");
+    expect(payload).not.toContain("Lovelace");
+    expect(getApplicantEmailEngagement).toHaveBeenCalledWith("u-1", { blinded: true });
+  });
+
+  it("asks for a name card only, for the applicant and for the reviewer", async () => {
+    setApplicationBaseAnonymize(false);
+    mockPrisma.cycleReviewer.findMany.mockResolvedValue([]);
+    mockPrisma.domainApplication.findMany.mockResolvedValue([]);
+    mockPrisma.decision = { findMany: vi.fn().mockResolvedValue([]) };
+    mockHistoryQuery();
+
+    await callLoader();
+
+    expect(mockPrisma.application.findUniqueOrThrow.mock.calls[0][0].include.user).toEqual({
+      select: { id: true, firstName: true, lastName: true },
+    });
+    expect(mockPrisma.user.findUniqueOrThrow.mock.calls[0][0].select).toEqual({
+      id: true,
+      firstName: true,
+      lastName: true,
+      daliEmail: true,
+      photoUrl: true,
+    });
   });
 
   it("keeps prior domain statuses when the current applicant is not blinded", async () => {

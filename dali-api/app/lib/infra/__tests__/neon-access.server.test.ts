@@ -8,8 +8,10 @@ const { neonMock, prismaMock, rosters, term, logAudit, logError } = vi.hoisted((
     listProjectGrants: vi.fn(),
     grantProjectAccess: vi.fn(),
     revokeProjectAccess: vi.fn(),
+    neonConfigured: vi.fn(),
+    listEndpoints: vi.fn(),
   },
-  prismaMock: { projectAssignment: { findMany: vi.fn() } },
+  prismaMock: { projectAssignment: { findMany: vi.fn() }, project: { findFirst: vi.fn() } },
   rosters: vi.fn(),
   term: vi.fn(),
   logAudit: vi.fn(),
@@ -39,6 +41,59 @@ beforeEach(() => {
   neonMock.inviteOrgCollaborators.mockResolvedValue(undefined);
   neonMock.grantProjectAccess.mockResolvedValue(undefined);
   neonMock.revokeProjectAccess.mockResolvedValue(undefined);
+});
+
+describe("syncProjectNeonAccess refusals", () => {
+  const untouched = () => {
+    expect(neonMock.listProjectGrants).not.toHaveBeenCalled();
+    expect(neonMock.inviteOrgCollaborators).not.toHaveBeenCalled();
+    expect(neonMock.grantProjectAccess).not.toHaveBeenCalled();
+    expect(neonMock.revokeProjectAccess).not.toHaveBeenCalled();
+    expect(logAudit).not.toHaveBeenCalled();
+  };
+
+  it("grants nothing on a protected Neon project and counts it as failed", async () => {
+    process.env.INFRA_PROTECTED_NEON_PROJECTS = "np-1";
+    try {
+      const r = await syncProjectNeonAccess(project);
+      expect(r).toMatchObject({ invited: 0, granted: 0, revoked: 0, failed: 1, payload: { grants: {} } });
+      untouched();
+      expect(logError).toHaveBeenCalledWith("infra.neon.access.refused", expect.anything(), { projectId: "p1", neonProjectId: "np-1" });
+    } finally {
+      delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
+    }
+  });
+
+  it("grants nothing on the Neon project this app's own database runs in", async () => {
+    const saved = process.env.DATABASE_URL;
+    process.env.DATABASE_URL = "postgresql://u:p@ep-own-1-pooler.us-east-2.aws.neon.tech/dali";
+    neonMock.neonConfigured.mockReturnValue(true);
+    neonMock.listEndpoints.mockResolvedValue([{ id: "ep-own-1" }]);
+    try {
+      expect(await syncProjectNeonAccess(project)).toMatchObject({ granted: 0, failed: 1 });
+      untouched();
+    } finally {
+      if (saved === undefined) delete process.env.DATABASE_URL;
+      else process.env.DATABASE_URL = saved;
+    }
+  });
+
+  it("grants nothing on a database another project also claims", async () => {
+    prismaMock.project.findFirst.mockResolvedValue({ name: "Atlas", neonProjectIds: ["np-1"], flyAppNames: [] });
+    expect(await syncProjectNeonAccess(project)).toMatchObject({ granted: 0, failed: 1 });
+    untouched();
+  });
+
+  it("still syncs the project's other databases", async () => {
+    process.env.INFRA_PROTECTED_NEON_PROJECTS = "np-1";
+    try {
+      const r = await syncProjectNeonAccess({ ...project, neonProjectIds: ["np-1", "np-2"] });
+      expect(neonMock.grantProjectAccess.mock.calls.every(([id]) => id === "np-2")).toBe(true);
+      expect(r).toMatchObject({ granted: 2, failed: 1 });
+    } finally {
+      delete process.env.INFRA_PROTECTED_NEON_PROJECTS;
+    }
+  });
 });
 
 describe("syncProjectNeonAccess", () => {

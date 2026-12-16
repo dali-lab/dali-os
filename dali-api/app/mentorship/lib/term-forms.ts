@@ -11,7 +11,13 @@ export function isTermFormRole(v: unknown): v is TermFormRole {
 
 export type TermFormResponse = {
   submittedAt: string;
-  rows: { key: string; label: string; value: string }[];
+  rows: {
+    key: string;
+    label: string;
+    value: string;
+    files?: { name: string; key: string }[];
+    kind?: "url" | "skills";
+  }[];
 };
 
 export type TermFormSlot = {

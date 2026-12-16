@@ -44,7 +44,12 @@ import { LIST_DRIVE_TRASH_TOOL, runListDriveTrash } from "./list-drive-trash";
 import { MANAGE_DRIVE_TRASH_TOOL_DEF, runManageDriveTrash } from "./manage-drive-trash";
 import { PURGE_DRIVE_ITEM_TOOL_DEF, runPurgeDriveItem } from "./purge-drive-item";
 import { MOVE_DRIVE_ITEM_TOOL, runMoveDriveItem } from "./move-drive-item";
-import { UPLOAD_DRIVE_FILE_TOOL, runUploadDriveFile } from "./upload-drive-file";
+import {
+  CREATE_DRIVE_FILE_UPLOAD_TOOL,
+  UPLOAD_DRIVE_FILE_TOOL,
+  runCreateDriveFileUpload,
+  runUploadDriveFile,
+} from "./upload-drive-file";
 import {
   LIST_BLOG_POSTS_TOOL,
   runListBlogPosts,
@@ -167,6 +172,11 @@ export const DOCS_TOOLS: McpTool[] = [
     def: MOVE_DRIVE_ITEM_TOOL,
     run: (ctx: McpCtx, args) =>
       runMoveDriveItem(ctx.user.id, args as Parameters<typeof runMoveDriveItem>[1]),
+  },
+  {
+    def: CREATE_DRIVE_FILE_UPLOAD_TOOL,
+    run: (ctx: McpCtx, args) =>
+      runCreateDriveFileUpload(ctx.user.id, args as Parameters<typeof runCreateDriveFileUpload>[1]),
   },
   {
     def: UPLOAD_DRIVE_FILE_TOOL,

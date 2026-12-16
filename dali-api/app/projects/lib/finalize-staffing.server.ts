@@ -9,6 +9,7 @@ import {
 } from "~/slack/lib/slack-client";
 import { resolveSlackIdsForInvite } from "~/slack/lib/slack-sync.server";
 import { ensureTeam, addTeamMember, isNo2fa } from "~/lib/github";
+import { isAllowedTeamSlug, normalizeGithubTeamSlug } from "~/lib/github-repo-policy.server";
 import {
   workspaceConfigured,
   deriveProjectEmails,
@@ -30,10 +31,13 @@ import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
 import { notifyAdminsOfPromotion, isLevelAdvance } from "~/lib/promotion-notify.server";
 import type { Level } from "~/lib/level";
-import { dedupeLiveAssignments } from "./staffing-board";
+import { dedupeLiveAssignments, listNames } from "./staffing-board";
 import { publishCycleChange } from "./staffing-events.server";
 import { derivePairings, findDomainsMissingMentors } from "./mentorship-pairings";
 import { grantTeamRepos } from "./github-team-sync";
+import { possibleHireBlockers } from "./staffing-waitlist.server";
+import { isCore } from "~/lib/roles";
+import { setTermPi } from "~/partners/lib/partner-renewals.server";
 
 const AUTOMATIONS = ["assignments", "slack", "gmail", "github"] as const;
 type Automation = (typeof AUTOMATIONS)[number];
@@ -62,6 +66,7 @@ export type FinalizeStaffingBody = {
   githubTeamSlug?: string;
   saveFieldsOnly?: boolean;
   promoteMentors?: boolean;
+  piUserId?: string | null;
 };
 
 export type FinalizeStaffingResult =
@@ -114,7 +119,23 @@ export async function finalizeStaffing(
     if (Object.keys(patch).length > 0) {
       await updateProjectSettings({ projectId: project.id, actorId, isCore: true, patch, request });
     }
+    if (body.piUserId !== undefined) {
+      const piUserId = body.piUserId || null;
+      if (piUserId && !(await isCore(piUserId, request))) {
+        throw new FinalizeInputError("A PI must be a Core member.");
+      }
+      if (!(await setTermPi({ projectId: project.id, termId: cycle.termId, piUserId, actorId, request }))) {
+        throw new FinalizeInputError("This project isn't running this term, so it can't have a PI.");
+      }
+    }
     return { saved: true };
+  }
+
+  const blockers = await possibleHireBlockers(cycle.id, project.id);
+  if (blockers.length > 0) {
+    throw new FinalizeInputError(
+      `Accept or remove ${listNames(blockers)} first. Possible hires aren't members yet, so ${project.name} can't be finalized.`,
+    );
   }
 
   const results: Record<Automation, StepResult> = {} as Record<Automation, StepResult>;
@@ -388,7 +409,7 @@ export async function finalizeStaffing(
             user: { select: SLACK_INVITE_USER_SELECT },
           },
         });
-        const [overrideRows, externalRows] = await Promise.all([
+        const [overrideRows, externalRows, projectTerm] = await Promise.all([
           prisma.staffingMentorRole.findMany({
             where: { staffingCycleId: cycle.id },
             select: { userId: true, isMentor: true },
@@ -396,6 +417,10 @@ export async function finalizeStaffing(
           prisma.externalMentor.findMany({
             where: { staffingCycleId: cycle.id, projectId: project.id },
             select: { domainId: true, user: { select: { firstName: true, lastName: true } } },
+          }),
+          prisma.projectTerm.findUnique({
+            where: { projectId_termId: { projectId: project.id, termId: cycle.termId } },
+            select: { pi: { select: { firstName: true, lastName: true } } },
           }),
         ]);
         const overrideByUser = new Map(overrideRows.map((r) => [r.userId, r.isMentor]));
@@ -487,10 +512,13 @@ export async function finalizeStaffing(
                 .join("\n\n")
             : "_No confirmed members yet._";
         const repoLines = (project.repoUrls ?? []).map((u) => `• ${u}`);
+        const pi = projectTerm?.pi;
+        const piLine = pi ? `*PI:* ${`${pi.firstName} ${pi.lastName}`.trim()}\n\n` : "";
         const text =
           `*Welcome to ${project.name} ${cycle.name}!* Here ${
             repoLines.length > 0 ? "are your team and repos" : "is your team"
           } for the term :tada:\n\n` +
+          piLine +
           `*Team*\n${teamBlock}` +
           (repoLines.length > 0 ? `\n\n*Repos*\n${repoLines.join("\n")}` : "");
         const welcome = await enqueueOutbound({
@@ -600,6 +628,8 @@ export async function finalizeStaffing(
       results.github = { status: "skipped", message: "GITHUB_ORG not set." };
     } else if (!slug) {
       results.github = { status: "skipped", message: "No team slug set." };
+    } else if (!isAllowedTeamSlug(normalizeGithubTeamSlug(slug) ?? "")) {
+      results.github = { status: "skipped", message: `Team "${slug}" can't be managed from DALI OS.` };
     } else if (
       (await prisma.project.count({
         where: { id: { not: project.id }, githubTeamSlug: { equals: slug, mode: "insensitive" } },

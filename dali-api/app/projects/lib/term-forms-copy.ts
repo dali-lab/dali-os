@@ -101,6 +101,7 @@ export function rowProgress(row: CopyRow): { text: string; pct: number | null } 
     };
   }
   if (c.expected === null) return { text: `${c.responded} responded`, pct: null };
+  if (c.responded > c.expected) return { text: `${c.responded} responded · ${c.expected} expected`, pct: 100 };
   return {
     text: `${c.responded} of ${c.expected} responded`,
     pct: c.expected === 0 ? null : Math.round((c.responded / c.expected) * 100),
@@ -137,6 +138,8 @@ export function rowActions(rows: CopyRow[]): RowAction[] {
     return action;
   });
 }
+
+export const PAST_TERM_LOCKED = "Only the newest term's form can be changed.";
 
 export function formsSummary(rows: CopyRow[]): string {
   const open = rows.filter((r) => r.state === "open").length;
@@ -206,4 +209,30 @@ export function splitLocal(iso: string | null, fallbackTime: string): { date: st
     date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
     time: `${p(d.getHours())}:${p(d.getMinutes())}`,
   };
+}
+
+export function changeFormWarning(responded: number, formName: string): string {
+  const who = responded === 1 ? "1 member already responded. Their answers stay" : `${responded} members already responded. Their answers stay`;
+  return `${who} under ${formName}'s questions. Members who haven't responded get the new form.`;
+}
+
+export function lockMissingNote(missing: number | null): string | null {
+  if (!missing) return null;
+  return missing === 1 ? "1 member hasn't responded yet." : `${missing} members haven't responded yet.`;
+}
+
+export function undoOpeningDescription(formName: string): string {
+  return `Nobody has responded yet. ${formName} goes back to not open and leaves members' Paperwork. You can open it again later.`;
+}
+
+const LOCK_WHO: Record<string, string> = {
+  Group: "everyone active",
+  Members: "returning members",
+  NewMembers: "new members",
+  Mentors: "mentors",
+};
+
+export function lockPillLabel(gateAudience: string | null): string | null {
+  const who = gateAudience ? LOCK_WHO[gateAudience] : undefined;
+  return who ? `Required for ${who}` : null;
 }

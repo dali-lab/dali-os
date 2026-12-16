@@ -17,11 +17,11 @@ Open **Roles & domains** at [/core/access](/core/access) to see who can do what.
 - Search by name, email or Core title.
 - Select a person to open their panel. Changes save as you make them.
 
-In a person's panel you can:
+In a person's panel you can set their level in each domain. Only an admin can change Core titles, domain leads and lab access; Core members see them but can't change them.
 
-- **Core**: add a Core title, or leave it empty for plain Core. Core lasts the whole Core cycle, through the next Spring for the handoff. Adding a title tells admins, since it affects pay. Remove a title with its small x.
+- **Core** (admins only): add a Core title, or leave it empty for plain Core. Core lasts the whole Core cycle, through the next Spring for the handoff. Adding a title tells admins, since it affects pay. Remove a title with its small x.
 - **Domains**: set the person's level in each domain, from **P1 · Learner** to **P2 · Doer** to **P3 · Mentor**, or choose **Remove from domain**. The level decides staffing and notifies them.
-- **Lead**: check **Lead** next to a domain to make them that domain's lead for the current term. Leads from other terms are listed so you can remove them.
+- **Lead** (admins only): check **Lead** next to a domain to make them that domain's lead for the current term. Leads from other terms are listed so you can remove them.
 
 **Lab access** (Member, Staff or Admin) can only be changed by an admin. Staff get admin access and are exempt from the student checklist. Admin gives everything in Admin, including payroll and platform settings. Admins listed in the server's admin list can't be changed here. Only admins can create or delete domains with **Manage domains**, and a domain can be deleted only when nothing uses it.
 
@@ -52,7 +52,7 @@ Past saves are kept under version history. Select the eye icon on one to see it 
 
 ## Check the outbox
 
-Every email and Slack message the app sends goes through the outbox. Open **Outbox** under Admin, Messaging at [/admin/messaging/outbox](/admin/messaging/outbox). Filter by status (**Pending**, **Sending**, **Sent**, **Failed**, **Canceled**) or search by recipient, event or subject. Open a message to see its details.
+Every email and Slack message the app sends goes through the outbox. Open **Outbox** under Admin, Messaging at [/admin/messaging/outbox](/admin/messaging/outbox). Filter by status (**Pending**, **Sending**, **Sent**, **Failed**, **Canceled**) or search by recipient, event or subject. Open a message to see its details. The subject of sign-in and code emails is hidden unless you are an admin.
 
 - **Retry** sends a failed message again. **Retry all failed** does this for every failed message that matches your search.
 - **Cancel send** stops a pending or failed message.

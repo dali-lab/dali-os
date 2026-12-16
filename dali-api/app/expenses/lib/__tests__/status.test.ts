@@ -47,8 +47,8 @@ describe("allowed transitions", () => {
   it.each<[ExpenseStatusValue]>([["DRAFT"], ["RETURNED"]])("filer submits a %s expense", (status) => {
     expect(ok(expense({ status }), "submit", filer)).toEqual({ ok: true, to: "SUBMITTED" });
   });
-  it("filer deletes a draft", () => {
-    expect(ok(expense(), "delete", filer)).toEqual({ ok: true, to: "DELETED" });
+  it.each<[ExpenseStatusValue]>([["DRAFT"], ["RETURNED"]])("filer deletes a %s expense", (status) => {
+    expect(ok(expense({ status }), "delete", filer)).toEqual({ ok: true, to: "DELETED" });
   });
   it("filer withdraws a submitted expense back to draft", () => {
     expect(ok(expense({ status: "SUBMITTED" }), "withdraw", filer)).toEqual({ ok: true, to: "DRAFT" });
@@ -89,7 +89,7 @@ describe("rejections", () => {
     update: ["DRAFT", "RETURNED"],
     submit: ["DRAFT", "RETURNED"],
     withdraw: ["SUBMITTED"],
-    delete: ["DRAFT"],
+    delete: ["DRAFT", "RETURNED"],
     approve: ["SUBMITTED"],
     return: ["SUBMITTED"],
     update_coding: ["SUBMITTED"],

@@ -56,7 +56,7 @@ function projectRow(over: Partial<{ githubTeamSlug: string | null; repoUrls: str
 }
 
 beforeEach(() => {
-  process.env.GITHUB_ORG = "dali-test-org";
+  process.env.GITHUB_ORG = "dali-lab";
   mockPrisma.project = { findUnique: vi.fn() };
 });
 afterEach(() => {
@@ -100,6 +100,44 @@ describe("syncProjectTeam", () => {
     );
     expect(grantRepo).toHaveBeenCalledTimes(2);
     expect(r.repos.find((x) => x.repo === "garbage")?.status).toBe("skipped");
+  });
+
+  it("grants nothing on a repo outside the allowed organizations or on a protected repo", async () => {
+    process.env.GITHUB_PROTECTED_REPOS = "dali-lab/dali-os";
+    mockPrisma.project.findUnique.mockResolvedValue(
+      projectRow({ repoUrls: ["https://github.com/other-org/private", "dali-lab/dali-os", "dali-lab/foo"] }),
+    );
+    const grantRepo = vi.fn().mockResolvedValue({});
+    __setGitHubClientForTests(fakeOctokit({ grantRepo }));
+    try {
+      const r = await syncProjectTeam("p1", TERM);
+      expect(grantRepo).toHaveBeenCalledTimes(1);
+      expect(grantRepo).toHaveBeenCalledWith(expect.objectContaining({ owner: "dali-lab", repo: "foo" }));
+      expect(r.repos.filter((x) => x.status === "skipped").map((x) => x.repo)).toEqual(["other-org/private", "dali-lab/dali-os"]);
+    } finally {
+      delete process.env.GITHUB_PROTECTED_REPOS;
+    }
+  });
+
+  it.each([
+    ["a protected team", "owners", "owners"],
+    ["a slug outside GitHub's character set", "../orgs/x", ""],
+  ])("touches nothing for %s", async (_what, slug, protectedTeams) => {
+    process.env.GITHUB_PROTECTED_TEAMS = protectedTeams;
+    mockPrisma.project.findUnique.mockResolvedValue(
+      projectRow({ githubTeamSlug: slug, assignments: [assignment("u1", "Ada", "Byte", "ada")] }),
+    );
+    const getByName = vi.fn();
+    const addMembership = vi.fn();
+    const grantRepo = vi.fn();
+    __setGitHubClientForTests(fakeOctokit({ getByName, addMembership, grantRepo }));
+    try {
+      const r = await syncProjectTeam("p1", TERM);
+      expect(r.status).toBe("skipped");
+      for (const call of [getByName, addMembership, grantRepo]) expect(call).not.toHaveBeenCalled();
+    } finally {
+      delete process.env.GITHUB_PROTECTED_TEAMS;
+    }
   });
 
   it("dedupes a member assigned in two domains to a single membership PUT", async () => {

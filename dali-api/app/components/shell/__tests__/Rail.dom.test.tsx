@@ -271,6 +271,17 @@ describe("Rail", () => {
     expect(q("[role='menu']")?.textContent).toContain("Settings");
     expect(q("[role='menu']")?.textContent).toContain("Log out");
   });
+
+  it("logs out with a POST, never a link", async () => {
+    await mount();
+    await act(async () => {
+      q("button[aria-haspopup='menu']")!.click();
+    });
+    const form = q("[role='menu'] form[action='/logout']") as HTMLFormElement;
+    expect(form.method).toBe("post");
+    expect(form.querySelector("button[type='submit']")?.textContent).toContain("Log out");
+    expect(q("a[href='/logout']")).toBeNull();
+  });
 });
 
 describe("Rail menu placement", () => {
@@ -296,19 +307,6 @@ describe("Rail menu placement", () => {
     expect(menu.style.width).toBe("240px");
   });
 
-  it("compact: opens the area menu 8px right of its trigger, level with its top", async () => {
-    stubRects();
-    const list = [area("projects"), area("core")];
-    await mount({ areas: list, activeArea: list[0], size: "compact" });
-    await act(async () => {
-      q("button[aria-haspopup='listbox']")!.click();
-    });
-    const menu = q("[role='listbox']")!;
-    expect(menu.style.top).toBe("600px");
-    expect(menu.style.left).toBe("260px");
-    expect(menu.style.width).toBe("264px");
-  });
-
   it("opens the account menu 8px above its button, at the button's measured left", async () => {
     stubRects();
     await mount();
@@ -319,49 +317,16 @@ describe("Rail menu placement", () => {
     expect(menu.style.bottom).toBe("208px");
     expect(menu.style.left).toBe("12px");
   });
-
-  it("compact: opens the account menu 8px right of its button, level with its bottom", async () => {
-    stubRects();
-    await mount({ size: "compact" });
-    await act(async () => {
-      q("button[aria-haspopup='menu']")!.click();
-    });
-    const menu = q("[role='menu']")!;
-    expect(menu.style.bottom).toBe("160px");
-    expect(menu.style.left).toBe("260px");
-  });
 });
 
-describe("Rail compact sizing", () => {
+describe("Rail sub-tabs", () => {
   const lab = { key: "lab", label: "Lab", icon: Settings, hubPath: "/lab", subtabs: [] };
   const subtabs = [
     { label: "Overview", href: "/lab", icon: Settings },
     { label: "Courses", href: "/lab/courses", icon: Settings },
   ];
 
-  it("compact: keeps the hide control, an icon-only search and the short wordmark", async () => {
-    await mount({ size: "compact" });
-    expect(q("button[aria-label='Hide sidebar']")).not.toBeNull();
-    expect(q("button[aria-label='Search']")!.textContent).toBe("");
-    expect(q("button[aria-label='DALI OS home']")!.textContent).toBe("d.");
-  });
-
-  it("compact: quick items and sub-tabs are icon-only with their labels as aria-labels", async () => {
-    await mount({
-      size: "compact",
-      path: "/calendar",
-      areas: [lab],
-      activeArea: lab,
-      activeSubtabs: subtabs,
-      activeHref: "/lab",
-    });
-    expect(q("button[aria-label='Calendar']")!.textContent).toBe("");
-    const row = q("button[aria-label='Overview']")!;
-    expect(row.textContent).toBe("");
-    expect(row.getAttribute("aria-current")).toBe("page");
-  });
-
-  it("expanded: the active sub-tab shows its label and marks the page", async () => {
+  it("the active sub-tab shows its label and marks the page", async () => {
     await mount({ areas: [lab], activeArea: lab, activeSubtabs: subtabs, activeHref: "/lab/courses" });
     const active = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "Courses")!;
     expect(active.getAttribute("aria-current")).toBe("page");
@@ -399,11 +364,6 @@ describe("Rail section order", () => {
     await mount({ favorites: [fav], areas: [lab, area("core")], activeArea: lab });
     expect(sectionsAfterDividers()).toEqual(["Favorite", "LAB"]);
     expect(container.textContent).not.toContain("Upcoming");
-  });
-
-  it("keeps Upcoming out of the compact rail", async () => {
-    await mount({ size: "compact", areas: [lab, area("core")], activeArea: lab, upcoming: [meeting] });
-    expect(container.textContent).not.toContain("Weekly sync");
   });
 });
 

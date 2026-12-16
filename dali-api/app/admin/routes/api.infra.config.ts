@@ -1,6 +1,3 @@
-// Save a project's infra config from the Admin console (Core, infra-dashboard
-// flag). Same save path as the project hub's Infrastructure section.
-
 import type { Route } from "./+types/api.infra.config";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";

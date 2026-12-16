@@ -148,6 +148,36 @@ describe("update_project", () => {
     );
   });
 
+  it.each([
+    { calendarEmail: "someone@dali.dartmouth.edu" },
+    { repoUrls: ["https://github.com/dali-lab/dali-os"] },
+    { githubTeamSlug: "owners" },
+    { slackChannelName: "general" },
+  ])("refuses a non-Core project member setting %j", async (patch) => {
+    vi.mocked(isCore).mockResolvedValue(false);
+    vi.mocked(isProjectMember).mockResolvedValue(true);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1" });
+    await expect(runUpdateProject("u1", { projectId: "p1", ...patch })).rejects.toMatchObject({
+      name: "UpdateProjectError",
+      status: 403,
+    });
+    expect(mockPrisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a repo outside the lab's GitHub org, even from Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(isProjectMember).mockResolvedValue(false);
+    mockPrisma.project.findUnique.mockResolvedValue({ id: "p1", repoUrls: [] });
+    await expect(
+      runUpdateProject("u1", { projectId: "p1", repoUrls: ["https://github.com/someone-else/repo"] }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(mockPrisma.project.update).not.toHaveBeenCalled();
+  });
+
+  it("says which fields are Core only", () => {
+    expect(UPDATE_PROJECT_TOOL.description).toContain("calendarEmail, repoUrls, githubTeamSlug and slackChannelName are Core only");
+  });
+
   it("refuses a non-Core member setting isPrivate", async () => {
     vi.mocked(isCore).mockResolvedValue(false);
     vi.mocked(isProjectMember).mockResolvedValue(true);

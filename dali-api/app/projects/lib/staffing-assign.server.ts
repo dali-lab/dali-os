@@ -3,9 +3,10 @@ import { logAuditEvent } from "~/lib/audit";
 import { afterCommit, emit, memberActor, withEvents, type EventTx } from "~/lib/events/emit.server";
 import { removeProjectAssignments } from "./project-assignments.server";
 import type { Level } from "~/lib/level";
-import { addOrUpdateEligibility } from "~/admin/lib/eligibility.server";
+import { applyEligibilityWithNotify } from "~/admin/lib/eligibility.server";
 import { publishCycleChange } from "./staffing-events.server";
 import { dedupeLiveAssignments } from "./staffing-board";
+import { possibleHireProblem } from "./staffing-waitlist.server";
 
 export class StaffingWriteError extends Error {
   constructor(
@@ -53,6 +54,8 @@ export async function assignStaffing(a: {
     if (found !== new Set(domains.map((d) => d.domainId)).size) {
       throw new StaffingWriteError("One or more domainIds do not exist or can't be staffed", 400);
     }
+    const problem = await possibleHireProblem({ userId, termId: cycle.termId, domains });
+    if (problem) throw new StaffingWriteError(problem, 400);
   }
 
   const ctx = { actorId, request: a.request };
@@ -187,7 +190,7 @@ export async function setDomainEligibility(a: {
     where: { userId, domainId },
     select: { id: true },
   });
-  await addOrUpdateEligibility({ userId, domainId, level, actorId, cycleId: cycleId ?? null, request: a.request });
+  await applyEligibilityWithNotify({ userId, domainId, level, actorId, cycleId: cycleId ?? null, request: a.request });
 
   if (cycle) await syncLiveAssignments({ cycle, userId, domainId, level, actorId, request: a.request });
 

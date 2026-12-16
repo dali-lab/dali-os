@@ -1,6 +1,6 @@
 import type { Route } from "./+types/api.cycles.$cycleId.accept-after-cycle";
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { acceptAfterCycle, loadAcceptForm, lookupApplicant } from "~/hiring/lib/post-cycle-accept.server";
 
@@ -8,10 +8,8 @@ async function gate(request: Request, cycleId: string) {
   const auth = await requireAuth(request);
   if (!auth.ok) return { response: auth.response };
   const userId = auth.user.sub;
-  const roles = await getUserRoles(userId, request);
-  if (!roles.isCore) {
-    return { response: Response.json({ error: "Forbidden" }, { status: 403 }) };
-  }
+  const denied = await requireCycleAccess(request, userId, cycleId);
+  if (denied) return { response: denied };
   const unsigned = await requireApiSignedOrForbidden(userId, cycleId);
   if (unsigned) return { response: unsigned };
   return { userId };

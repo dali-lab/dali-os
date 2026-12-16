@@ -3,7 +3,7 @@ import { logMcpToolCall, type McpToolOrigin, type ToolPrincipal } from "./audit.
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import { getUserRoles } from "~/lib/roles";
-import { audienceAllows, keyAllowsTool } from "./tool-policy";
+import { TOOL_AUDIENCE, audienceAllows, keyAllowsTool } from "./tool-policy";
 import {
   findRegistryTool,
   mapToolError,
@@ -71,16 +71,19 @@ async function runTool(name: string | undefined, rawArgs: unknown, caller: ToolC
   if (!tool || !principalAllows(tool.def.name, caller.principal)) return unknown;
 
   const { user, scopes, request, origin, clientId, clientName, principal } = caller;
-  if (tool.featureFlag) {
-    const roles = await getUserRoles(user.id, request);
-    if (!(await isFeatureEnabled(tool.featureFlag, user.id, roles, request))) return unknown;
-  }
+  const audience = TOOL_AUDIENCE[tool.def.name];
+  const roles = tool.featureFlag || audience ? await getUserRoles(user.id, request) : null;
+  if (tool.featureFlag && roles && !(await isFeatureEnabled(tool.featureFlag, user.id, roles, request))) return unknown;
   const audit = {
     auth: { user, origin, clientId, clientName, principal },
     toolName: tool.def.name,
     scope: tool.def.requiredScope,
     request,
   };
+  if (audience && roles && !audienceAllows(tool.def.name, roles)) {
+    await logMcpToolCall({ ...audit, errorCode: -32003 });
+    return { ok: false, code: -32003, status: 403, message: `Only ${audience === "admin" ? "Admin" : "Core"} can use this tool` };
+  }
   if (!scopes.includes(tool.def.requiredScope)) {
     await logMcpToolCall({ ...audit, errorCode: -32002 });
     return { ok: false, code: -32002, status: 403, message: `Missing required scope: ${tool.def.requiredScope}` };

@@ -15,6 +15,7 @@ import {
   type ContinuedInterestView,
 } from "~/hiring/lib/continued-interest.server";
 import { withdrawApplication } from "~/hiring/lib/application-status.server";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "My application · DALI OS" }];
 
@@ -74,6 +75,16 @@ export async function loader({ request }: Route.LoaderArgs) {
     }),
   );
 
+  const referenceLabels = await applicationReferenceLabels({
+    answers: rawGeneralAnswers,
+    generalChallengeVersion: { questions: generalQuestions },
+    domainApplications: domains.map((d) => ({
+      answers: d.answers,
+      challengeVersion: { questions: d.questions },
+      continuedInterest: d.continuedInterest,
+    })),
+  });
+
   return {
       cycleId: application.applicationCycleId,
       submittedAt: submittedUpdate.createdAt.toISOString(),
@@ -82,6 +93,7 @@ export async function loader({ request }: Route.LoaderArgs) {
       generalQuestions,
       generalAnswers,
       domains,
+      referenceLabels,
     };
 }
 
@@ -138,11 +150,13 @@ function DomainSection({
   questions,
   answers,
   continuedInterest,
+  referenceLabels,
 }: {
   name: string;
   questions: Question[];
   answers: Record<string, string>;
   continuedInterest: ContinuedInterestView | null;
+  referenceLabels: Record<string, string>;
 }) {
   return (
     <details className="group rounded-os-card border border-border overflow-hidden">
@@ -158,13 +172,14 @@ function DomainSection({
         </svg>
       </summary>
       <div className="px-6 py-5">
-        <QuestionList questions={questions} answers={answers} />
+        <QuestionList questions={questions} answers={answers} referenceLabels={referenceLabels} />
         {continuedInterest && (
           <div className="mt-5 border-t border-border pt-5">
             <p className="text-sm font-bold text-foreground mb-4">Continued interest</p>
             <QuestionList
               questions={continuedInterest.questions}
               answers={continuedInterest.answers}
+              referenceLabels={referenceLabels}
             />
           </div>
         )}
@@ -176,7 +191,7 @@ function DomainSection({
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function PortalApplication() {
-  const { cycleId, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains } =
+  const { cycleId, submittedAt, withdrawnAt, canWithdraw, generalQuestions, generalAnswers, domains, referenceLabels } =
     useLoaderData<typeof loader>();
 
   const isWithdrawn = withdrawnAt !== null;
@@ -279,7 +294,7 @@ export default function PortalApplication() {
             <h2 className="font-heading text-sm font-bold text-foreground uppercase tracking-wider mb-5">
               General Questions
             </h2>
-            <QuestionList questions={generalQuestions} answers={generalAnswers} />
+            <QuestionList questions={generalQuestions} answers={generalAnswers} referenceLabels={referenceLabels} />
           </div>
 
           {/* Domain sections */}
@@ -295,6 +310,7 @@ export default function PortalApplication() {
                   questions={d.questions}
                   answers={d.answers}
                   continuedInterest={d.continuedInterest}
+                  referenceLabels={referenceLabels}
                 />
               ))}
             </div>

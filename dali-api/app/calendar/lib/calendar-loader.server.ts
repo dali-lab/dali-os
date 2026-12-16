@@ -142,6 +142,7 @@ export async function loadCalendarData(
   // overlap each other and the Google chain instead of queuing behind it.
   // Prisma queries are lazy, so Promise.resolve is what actually starts them.
   const termP = currentTerm(request);
+  const repeatTermsP = repeatTermOptions();
   const settingsP = Promise.resolve(
     prisma.userAvailabilitySettings.findUnique({
       where: { userId },
@@ -259,13 +260,10 @@ export async function loadCalendarData(
       const crudEvents = externalRaw.filter(
         (e) => !timesheetCalendarId || e.calendarId !== timesheetCalendarId,
       );
-      const eventMeetings = await meetingsForExternalEvents(
-        crudEvents,
-        userId,
-        canMarkCoreMeeting,
-        labMember,
-      );
-      const attendeePeople = await loadAttendeePeople(eventPeopleEmails(crudEvents));
+      const [eventMeetings, attendeePeople] = await Promise.all([
+        meetingsForExternalEvents(crudEvents, userId, canMarkCoreMeeting, labMember),
+        loadAttendeePeople(eventPeopleEmails(crudEvents)),
+      ]);
       return { crudEvents, eventMeetings, attendeePeople };
     },
   );
@@ -280,7 +278,7 @@ export async function loadCalendarData(
     canMarkCoreMeeting,
     termFilter,
     timeEntryRows,
-    { weekStart, weekEnd, rangeStart, rangeEnd, view },
+    { weekStart, weekEnd, rangeStart, rangeEnd, fetchStart, fetchEnd, view },
     { calendarLinks },
     { crudEvents, eventMeetings, attendeePeople },
   ] = await Promise.all([
@@ -367,6 +365,8 @@ export async function loadCalendarData(
     view,
     rangeStartIso: rangeStart.toISOString(),
     rangeEndIso: rangeEnd.toISOString(),
+    fetchStartIso: fetchStart.toISOString(),
+    fetchEndIso: fetchEnd.toISOString(),
     externalEvents,
     ingestionError,
     googleHidden: hideGoogle,
@@ -395,7 +395,7 @@ export async function loadCalendarData(
       startTime: t.startTime ? t.startTime.toISOString() : null,
       endTime: t.endTime ? t.endTime.toISOString() : null,
     })),
-    repeatTerms: await repeatTermOptions(),
+    repeatTerms: await repeatTermsP,
     classTerm: term ? { id: term.id, code: term.code } : null,
     classTerms,
     memberClasses,

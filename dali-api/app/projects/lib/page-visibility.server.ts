@@ -2,6 +2,7 @@ import { prisma } from "~/lib/db.server";
 import { requireProjectEditAccess } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 import { setPageVisibility } from "~/drive/lib/page-update.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 
 // Shared body of the two page-sharing toggles: /api/pages/:id/partner-visible
 // and /api/pages/:id/public-visible. The audiences are orthogonal (a partner
@@ -37,6 +38,9 @@ export async function handlePageVisibility(
   }
   const gate = await requireProjectEditAccess(request, page.workspaceId);
   if (!gate.ok) return gate.response;
+  if (await lockedOutByLimitedFolder(gate.auth.user.sub, pageId, request)) {
+    return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
+  }
 
   let body: unknown;
   try {

@@ -67,6 +67,20 @@ describe("getUploadPost", () => {
     expect(minutesUntil(policy.expiration)).toBeLessThanOrEqual(15);
   });
 
+  it("refuses a key that would make the policy cover a whole prefix", async () => {
+    for (const key of ["uploads/${filename}", "uploads/applications/q1/${filename}", "uploads/a/{x}.png"]) {
+      await expect(getUploadPost(key, "text/csv")).rejects.toThrow(/template characters/);
+    }
+  });
+
+  it("never signs a starts-with condition on the key beyond the uploads scope", async () => {
+    const { fields } = await getUploadPost("uploads/doc-images/abc.png", "image/png");
+    const keyConditions = decodePolicy(fields).conditions.filter(
+      (c) => Array.isArray(c) && c[1] === "$key",
+    );
+    expect(keyConditions).toEqual([["starts-with", "$key", "uploads/"]]);
+  });
+
   it("defaults to the general 10 MB cap and five minutes", async () => {
     const { fields } = await getUploadPost("uploads/avatars/me.png", "image/png");
     const policy = decodePolicy(fields);

@@ -9,6 +9,8 @@ questions: ["How do I add a task to the Core board?","What are milestones and pl
 
 The Core area has two tabs for Core's own work. **Taskboard** is a board of Core's tasks. **Milestones** is the plan for a term, week by week. Only Core members can see them, and any Core member can edit everything.
 
+The banner above the Core taskboard shows this term week's dates and milestones, with a link to all of them.
+
 ## Taskboard
 
 Open **Taskboard** at [/core](/core). It has a Board and a List of Core's tasks, with weekly sprints that start the day after the Core meeting by default. Select a card to open the task in a panel, where you can add comments, a checklist, files, assignees and a due date. Press **C** or use **New task** to add one, and use **Filter** to narrow by owner or search. [Project progress, sprints and the board](/help/articles/project-progress) explains the views, sprints and deadlines.

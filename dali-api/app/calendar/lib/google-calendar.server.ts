@@ -373,6 +373,8 @@ async function pruneDeadSubCalendars(
 }
 
 export const MAX_EVENT_PAGES = 10;
+/** Google's largest events.list page, so a busy month is one request, not several in a row. */
+export const EVENTS_PAGE_SIZE = 2500;
 
 /** Pass one in to learn whether any calendar still had events past MAX_EVENT_PAGES. */
 export type EventReadReport = { truncated: boolean };
@@ -386,6 +388,10 @@ async function listEventPages<E>(
   if (token === FAKE_GCAL_TOKEN && fakeGcalEnabled()) {
     return fakeEventPages(calendarId, params) as E[];
   }
+  // A partial-response `fields` mask drops every key it doesn't name, so without
+  // this Google never returns the token and the read silently stops at one page.
+  const fields = params.get("fields");
+  if (fields && !/\bnextPageToken\b/.test(fields)) params.set("fields", `${fields},nextPageToken`);
   const items: E[] = [];
   let pageToken: string | undefined;
   for (let page = 0; page < MAX_EVENT_PAGES; page++) {
@@ -424,7 +430,7 @@ async function fetchEventsForCalendar(
     timeMax: end.toISOString(),
     singleEvents: "true", // expand recurring events into instances
     orderBy: "startTime",
-    maxResults: "250",
+    maxResults: String(EVENTS_PAGE_SIZE),
     fields:
       "items(id,summary,description,location,status,transparency,start,end," +
       "htmlLink,hangoutLink,conferenceData(entryPoints(entryPointType,uri))," +
@@ -568,10 +574,9 @@ export async function fetchBusyEvents(
           colorById,
           report,
         );
-        await prisma.userCalendarLink.update({
-          where: { id: l.id },
-          data: { lastSyncedAt: new Date(), syncError: null },
-        });
+        void prisma.userCalendarLink
+          .update({ where: { id: l.id }, data: { lastSyncedAt: new Date(), syncError: null } })
+          .catch(() => {});
         return events;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";
@@ -640,7 +645,7 @@ async function fetchAllEventsForCalendar(
     timeMax: end.toISOString(),
     singleEvents: "true",
     orderBy: "startTime",
-    maxResults: "250",
+    maxResults: String(EVENTS_PAGE_SIZE),
     fields:
       "items(id,iCalUID,recurringEventId,summary,description,location,status,transparency," +
       "start(dateTime,date),end(dateTime,date)," +
@@ -763,10 +768,9 @@ export async function fetchCalendarEvents(
         );
         await pruneDeadSubCalendars(l.id, l.subCalendarIds, deadCalendarIds);
         if (fatalError) throw fatalError;
-        await prisma.userCalendarLink.update({
-          where: { id: l.id },
-          data: { lastSyncedAt: new Date(), syncError: null },
-        });
+        void prisma.userCalendarLink
+          .update({ where: { id: l.id }, data: { lastSyncedAt: new Date(), syncError: null } })
+          .catch(() => {});
         return events;
       } catch (err) {
         const message = err instanceof Error ? err.message : "Unknown error";

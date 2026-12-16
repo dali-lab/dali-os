@@ -62,7 +62,6 @@ export type BindingRecord = {
   formId: string;
   formName: string;
   formVersionId: string | null;
-  latestVersionId: string | null;
   updatedAt: Date;
   published: boolean;
   publicToken: string | null;
@@ -102,7 +101,6 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
           publicToken: true,
           opensAt: true,
           closesAt: true,
-          versions: { orderBy: { versionNumber: "desc" }, take: 1, select: { id: true } },
         },
       },
     },
@@ -115,7 +113,6 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
     formId: r.formId,
     formName: r.form.name,
     formVersionId: r.formVersionId,
-    latestVersionId: r.form.versions[0]?.id ?? null,
     updatedAt: r.updatedAt,
     published: r.form.published,
     publicToken: r.form.publicToken,
@@ -129,21 +126,8 @@ export async function loadSlotBindings(slots: readonly string[] = TERM_FORM_SLOT
   }));
 }
 
-/** The binding currently receiving fills for a slot: the newest whose pinned
- *  version is the form's latest (or unpinned). */
 export function pickCollecting(bindings: BindingRecord[], slot: string): BindingRecord | null {
-  const byForm = new Map<string, BindingRecord[]>();
-  for (const b of bindings) {
-    if (b.slot === slot) byForm.set(b.formId, [...(byForm.get(b.formId) ?? []), b]);
-  }
-  const candidates = [...byForm.values()].flatMap((group) => {
-    const current = group.filter(
-      (b) => b.formVersionId == null || b.latestVersionId == null || b.formVersionId === b.latestVersionId,
-    );
-    // Editing a bound form makes versions no binding pins; fills then go to its latest term's binding.
-    return current.length > 0 ? current : [group.sort((a, b) => b.term.sortKey - a.term.sortKey)[0]];
-  });
-  return candidates.sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())[0] ?? null;
+  return bindings.filter((b) => b.slot === slot).sort((a, b) => b.term.sortKey - a.term.sortKey)[0] ?? null;
 }
 
 export function bindingState(b: BindingRecord, collecting: boolean, now: Date): TermFormState {

@@ -2,7 +2,7 @@ import type { Route } from "./+types/api.interviews.$id.reassign";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { parseJson, idSchema } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { canOverrideAvailability, seatEligible } from "~/hiring/lib/interviewer-pool";
@@ -43,7 +43,7 @@ export async function action({ request, params }: Route.ActionArgs) {
   // Core can reassign any seat. An interviewer on this interview can hand off
   // the OTHER seat (a no-show co-interviewer); their own seat stays on the
   // decline flow so an interview never loses both via self-service.
-  if (!(await isCore(auth.user.sub))) {
+  if (!(await canManageCycle(auth.user.sub, assignment.interview.applicationCycleId))) {
     if (assignment.status !== "Active" || assignment.interview.status !== "Scheduled") {
       return Response.json({ error: "This seat can no longer be handed off" }, { status: 400 });
     }

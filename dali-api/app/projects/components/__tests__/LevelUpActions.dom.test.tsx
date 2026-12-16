@@ -11,7 +11,7 @@ const confirm = vi.fn();
 vi.mock("~/components/ui/toast", () => ({ useToast: () => toast }));
 vi.mock("~/components/ui/dialog", () => ({ useDialog: () => ({ confirm }) }));
 
-import { LevelUpAction, type LevelUpRow } from "../LevelUpActions";
+import { LevelUpAction, useLevelUpTable, type LevelUpRow } from "../LevelUpActions";
 
 let root: Root;
 let container: HTMLDivElement;
@@ -98,5 +98,57 @@ describe("LevelUpAction", () => {
     const el = await mount(row({ targetPromotion: null }), true);
     expect(el.textContent).toBe("Map columns");
     expect(button("Dismiss")).toBeUndefined();
+  });
+
+  describe("useLevelUpTable", () => {
+    function Probe() {
+      const { tableProps } = useLevelUpTable(true, false);
+      return <div>{tableProps!.trailing[0].cell({ submissionId: "s1", userId: "u1", name: "Grace Hopper", targetPromotion: target })}</div>;
+    }
+    async function mountProbe(respond: () => Response) {
+      const posted: FormData[] = [];
+      container = document.createElement("div");
+      document.body.appendChild(container);
+      root = createRoot(container);
+      const router = createMemoryRouter([
+        {
+          path: "/",
+          loader: () => null,
+          action: async ({ request }) => {
+            posted.push(await request.formData());
+            return respond();
+          },
+          element: createElement(Probe),
+        },
+      ]);
+      await act(async () => {
+        root.render(createElement(RouterProvider, { router }));
+      });
+      return posted;
+    }
+
+    it("confirms with a question, then posts the promotion to the page action", async () => {
+      const posted = await mountProbe(() => Response.json({ ok: true }));
+      await act(async () => button("Level Up → P3")!.click());
+      expect(confirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Level up Grace Hopper to P3?", description: "Grace Hopper moves to P3 in Product.", confirmLabel: "Level up" }),
+      );
+      expect(posted).toHaveLength(1);
+      expect(["intent", "userId", "domainId", "targetLevel"].map((k) => posted[0].get(k))).toEqual(["level-up-member", "u1", "d1", "P3"]);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("shows the server's error as a toast", async () => {
+      await mountProbe(() => Response.json({ error: "Forbidden" }, { status: 403 }));
+      await act(async () => button("Level Up → P3")!.click());
+      expect(toast.error).toHaveBeenCalledWith("Forbidden");
+    });
+
+    it("does not post when Core backs out", async () => {
+      confirm.mockResolvedValue(false);
+      const posted = await mountProbe(() => Response.json({ ok: true }));
+      await act(async () => button("Level Up → P3")!.click());
+      expect(posted).toHaveLength(0);
+    });
   });
 });

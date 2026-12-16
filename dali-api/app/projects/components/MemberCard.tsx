@@ -1,21 +1,38 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRightLeft, GraduationCap, Plus } from "lucide-react";
+import { ArrowRightLeft, ArrowUp, GraduationCap, Plus } from "lucide-react";
+import { Link } from "react-router";
 import { IconButton } from "~/components/ui/IconButton";
+import { Button } from "~/components/ui/Button";
 import { fullName as buildFullName } from "~/lib/display";
 import { Avatar } from "~/components/ui/Avatar";
-import { RolePills } from "~/components/ui/RolePills";
 import { ALL_LEVELS, type Level } from "~/lib/level";
 import { UNASSIGNED, type DomainLevel, type MemberCardModel } from "../lib/staffing-board";
 import { Menu, Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import { cn } from "~/lib/cn";
+import { isLevelAdvance } from "../lib/level-rules";
 
 const LEVEL_BADGE: Record<Level, string> = {
-  P1: "bg-os-container text-os-grey",
-  P2: "bg-os-accent/15 text-os-accent",
-  P3: "bg-os-green/15 text-os-green",
+  P1: "bg-background/70 text-foreground",
+  P2: "bg-background/70 text-foreground",
+  P3: "bg-background/70 text-foreground",
 };
 
 type DomainOption = { id: string; name: string };
+
+export function hiredLevelOptions(hired: Level) {
+  return ALL_LEVELS.map((l) =>
+    l === hired
+      ? { value: l, label: l, description: "Hired level" }
+      : isLevelAdvance(hired, l)
+        ? {
+            value: l,
+            label: l,
+            description: "Promotion",
+            icon: <ArrowUp aria-hidden className="h-3.5 w-3.5 text-os-amber" />,
+          }
+        : { value: l, label: l, description: "Lower level" },
+  );
+}
 
 type Props = {
   card: MemberCardModel;
@@ -58,6 +75,8 @@ type Props = {
   onToggleAssignmentDomain?: (domainId: string) => void;
   moveTargets?: { key: string; label: string }[];
   onMove?: (columnKey: string) => void;
+  /** Accept a placed possible hire off the waitlist. */
+  onAccept?: () => void;
 };
 
 export function MemberCard({
@@ -78,6 +97,7 @@ export function MemberCard({
   onToggleAssignmentDomain,
   moveTargets,
   onMove,
+  onAccept,
 }: Props) {
   const fullName = buildFullName(card);
 
@@ -115,10 +135,16 @@ export function MemberCard({
       }}
       aria-label={`View ${fullName}'s bid`}
       className={cn(
-        "p-2.5 flex flex-col gap-1.5 select-none rounded-os-item bg-os-well border",
-        accentExternal ? "border-os-accent/40" : "border-transparent",
+        "p-2.5 flex flex-col gap-1.5 select-none rounded-os-item border",
+        card.possibleHire
+          ? card.possibleHire.staleDomainIds.length > 0
+            ? "border-dashed border-os-amber bg-os-amber/5"
+            : "border-dashed border-os-container-hi bg-background/60"
+          : accentExternal
+            ? "border-os-accent/40 bg-background"
+            : "border-os-container bg-background",
         draggable ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
-        isDragging ? "opacity-40" : "hover:bg-os-container/60",
+        isDragging ? "opacity-40" : "transition-shadow hover:shadow-[0_6px_16px_-10px_var(--color-os-shadow)]",
       )}
     >
       <MemberCardBody
@@ -135,6 +161,9 @@ export function MemberCard({
         moveTargets={moveTargets}
         onMove={onMove}
       />
+      {card.possibleHire && card.columnKey !== UNASSIGNED && (
+        <PossibleHireFooter card={card} onAccept={onAccept} />
+      )}
       {mentorSlot && (
         // Keep drag/click off the mentorship control: a press here must not
         // start a card drag or open the bid modal.
@@ -165,8 +194,8 @@ function ExternalMentorCard({
   onRemove?: () => void;
 }) {
   return (
-    <div className="p-2.5 flex flex-col gap-1.5 select-none border rounded-os-item bg-os-well border-os-accent/40">
-      <div className="flex items-start gap-2">
+    <div className="p-2.5 flex flex-col gap-1.5 select-none border rounded-os-item bg-background border-os-accent/40">
+      <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -234,7 +263,7 @@ function MemberCardBody({
 }) {
   return (
     <>
-      <div className="flex items-start gap-2">
+      <div className="flex items-center gap-2">
         <Avatar photoUrl={card.photoUrl} name={fullName} size="sm" userId={card.userId} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-1.5 flex-wrap">
@@ -253,6 +282,12 @@ function MemberCardBody({
                 </span>
               </Tooltip>
             )}
+            {card.possibleHire && card.possibleHire.entries.length > 0 && (
+              <span className="text-[11px] font-semibold text-[var(--os-role-violet-ink)]">
+                #{Math.min(...card.possibleHire.entries.map((e) => e.rank))}
+                {card.columnKey === UNASSIGNED ? "" : " on waitlist"}
+              </span>
+            )}
             {card.manuallyAdded && (
               <Tooltip
                 variant="rich"
@@ -266,12 +301,6 @@ function MemberCardBody({
               </Tooltip>
             )}
           </div>
-          <RolePills
-            isAdmin={card.isAdmin}
-            coreTitles={card.coreTitles}
-            size="sm"
-            className="mt-0.5"
-          />
         </div>
         {onMove && moveTargets && moveTargets.length > 0 && (
           <span
@@ -318,6 +347,9 @@ function MemberCardBody({
         )}
       </div>
 
+      {card.possibleHire ? (
+        <PossibleHireStrip card={card} />
+      ) : (
       <DomainLevelStrip
         card={card}
         canEdit={canEditDomains}
@@ -327,7 +359,8 @@ function MemberCardBody({
         assignmentDomainIds={assignmentDomainIds}
         onToggleAssignmentDomain={onToggleAssignmentDomain}
       />
-      <BidStrip card={card} projectNames={projectNames} />
+      )}
+      {!card.possibleHire && <BidStrip card={card} projectNames={projectNames} />}
     </>
   );
 }
@@ -392,7 +425,8 @@ function DomainLevelStrip({
 
   return (
     <div
-      className="flex flex-wrap gap-1 items-center"
+      data-testid="member-domain-strip"
+      className="flex flex-wrap gap-1 items-center self-start"
       onClick={(e) => e.stopPropagation()}
       onKeyDown={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
@@ -535,7 +569,7 @@ function DomainLevelChip({
           value={domain.level}
           ariaLabel={`Level for ${domain.domainName}`}
           onChange={(value) => onChangeLevel(value as Level)}
-          options={ALL_LEVELS.map((l) => ({ value: l, label: l }))}
+          options={hiredLevelOptions(domain.level)}
           buttonClassName={cn(
             "rounded border-0 px-1 py-0 text-[10px] font-bold focus:outline-none focus:ring-1 inline-flex items-center justify-between gap-0.5 transition-colors",
             "focus:ring-os-accent/40",
@@ -583,5 +617,74 @@ function BidStrip({
         </li>
       ))}
     </ol>
+  );
+}
+
+function PossibleHireStrip({ card }: { card: MemberCardModel }) {
+  const hire = card.possibleHire!;
+  const placed = card.columnKey !== UNASSIGNED;
+  const shown = placed ? hire.entries.filter((e) => card.assignmentDomainIds.includes(e.domainId)) : hire.entries;
+  const others = hire.entries.filter((e) => !shown.includes(e));
+  const first = hire.entries[0];
+  return (
+    <div className="flex flex-col gap-1" data-testid="possible-hire-strip">
+      <div className="flex flex-wrap gap-1">
+        {shown.map((e) => (
+          <span
+            key={e.domainId}
+            className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded bg-[var(--os-role-violet-fill)] text-[var(--os-role-violet-ink)]"
+          >
+            {placed ? `Possible hire · ${e.domainName} P1` : `Waitlisted · ${e.domainName}`}
+          </span>
+        ))}
+      </div>
+      {first && (
+        <p className="text-[11px] text-muted-foreground">
+          {first.cycleName}
+          {others.length > 0 && ` · also waitlisted in ${others.map((e) => e.domainName).join(", ")}`}
+          {" · "}
+          <Link
+            to={`/hiring/applications/${first.domainApplicationId}`}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            className="underline underline-offset-2 hover:text-foreground"
+          >
+            Application
+          </Link>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function PossibleHireFooter({ card, onAccept }: { card: MemberCardModel; onAccept?: () => void }) {
+  const hire = card.possibleHire!;
+  const stale = hire.staleDomainIds.length > 0;
+  const staleNames = card.domainLevels
+    .filter((d) => hire.staleDomainIds.includes(d.domainId))
+    .map((d) => d.domainName)
+    .join(", ");
+  return (
+    <div
+      className="flex items-center justify-between gap-2 border-t border-os-container pt-1.5"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      {stale ? (
+        <p className="text-[11px] text-os-amber">
+          No longer on the {staleNames} waitlist. Remove them to finalize.
+        </p>
+      ) : (
+        <>
+          <span className="text-[11px] text-muted-foreground">Not hired yet</span>
+          {onAccept && (
+            <Button size="xs" onClick={onAccept}>
+              Accept
+            </Button>
+          )}
+        </>
+      )}
+    </div>
   );
 }

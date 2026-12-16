@@ -3,7 +3,7 @@ import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember, isLabMember, getUserRoles } from "~/lib/roles";
 import { isOfferingManager } from "~/lib/offering-manager.server";
 import { pageCapabilities } from "~/drive/lib/item-access.server";
-import { canEditFile } from "~/lib/fileAccess.server";
+import { canEditFile, canManageFileSharing } from "~/lib/fileAccess.server";
 import { offeringSpaceState, projectSpaceState } from "~/lib/space-access.server";
 import { logAuditEvent } from "~/lib/audit";
 import { emit, memberActor, withEvents } from "~/lib/events/emit.server";
@@ -151,6 +151,8 @@ async function canEditDrive(userId: string, dest: Drive, request?: Request): Pro
   return !space.earlierOnly && (await isProjectMember(userId, dest.workspaceId!));
 }
 
+const limitedScopeId = (chain: ReadonlyArray<ChainRow>) => chain.find((row) => row.scopeKind !== null)?.id ?? null;
+
 type Resolved = { ok: true; dest: Drive; chain: ChainRow[] };
 
 /**
@@ -180,6 +182,20 @@ async function countHeldArtifacts(folderIds: string[]) {
     prisma.rubric.count({ where: { folderPageId: { in: folderIds } } }),
   ]);
   return agreements + rubrics;
+}
+
+async function firstLinkedFormBlocker(folderIds: string[]): Promise<string | null> {
+  const forms = await prisma.form.findMany({
+    where: { archivedAt: null, OR: [{ id: { in: folderIds } }, { folderPageId: { in: folderIds } }] },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const { formTrashBlocker } = await import("~/forms/lib/form-usages.server");
+  for (const form of forms) {
+    const blocker = await formTrashBlocker(form.id);
+    if (blocker) return `The form "${form.name}" is in this folder. ${blocker}`;
+  }
+  return null;
 }
 
 async function findFilesInFolders(folderIds: string[]) {
@@ -345,6 +361,13 @@ async function movePageItem({
 
   if (!canDest) {
     return fail(403, "You can't move documents into that destination");
+  }
+  if (limitedScopeId(sourceChain) !== limitedScopeId(parentChain)) {
+    const canShare = caps ? caps.share : (await pageCapabilities(userId, page, request, { withShare: true })).share;
+    if (!canShare) return fail(403, isForm ? "You can't move this form" : "You can't move this document");
+    if (sameWorkspace && !body.folderId && !(await canEditDrive(userId, dest, request))) {
+      return fail(403, "You can't move documents into that destination");
+    }
   }
 
   const rootRefusal = rootBoundMoveError(nearestRoot(sourceChain), nearestRoot(parentChain));
@@ -573,6 +596,12 @@ async function moveFileItem({
   }
 
   const sourceChain = file.folderPageId ? await loadAncestorChain(file.folderPageId) : [];
+  if (limitedScopeId(sourceChain) !== limitedScopeId(chain)) {
+    if (!(await canManageFileSharing(userId, file, request))) return fail(403, "You can't move this file");
+    if (sameWorkspace && !folder && !(await canEditDrive(userId, dest, request))) {
+      return fail(403, "You can't move files into that destination");
+    }
+  }
   const rootRefusal = rootBoundMoveError(nearestRoot(sourceChain), nearestRoot(chain));
   if (rootRefusal) return fail(400, rootRefusal);
 
@@ -775,6 +804,8 @@ async function trashPageItem({
   if (page.archivedAt !== null) return { ok: true, alreadyInTrash: true, archivedDescendants: 0, archivedFiles: 0 };
 
   if (isForm) {
+    const blocker = await (await import("~/forms/lib/form-usages.server")).formTrashBlocker(pageId);
+    if (blocker) return fail(409, blocker);
     await (await formWrites()).setFormArchived(pageId, new Date(), userId, { request });
     return { ok: true, alreadyInTrash: false, archivedDescendants: 0, archivedFiles: 0 };
   }
@@ -807,6 +838,8 @@ async function trashPageItem({
     if ((await countHeldArtifacts(folderIds)) > 0) {
       return fail(400, "This folder holds agreements or rubrics, which can't be moved to Trash. Move them out first.");
     }
+    const linked = await firstLinkedFormBlocker(folderIds);
+    if (linked) return fail(409, linked);
   }
 
   const reset: Prisma.PageUpdateManyMutationInput =
@@ -846,6 +879,7 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
   let folderId: string | null;
   let archivedAt: Date | null;
   let isForm = false;
+  let canLeaveLimit: () => Promise<boolean> = async () => true;
   if (item.type === "file") {
     const file = await prisma.projectFile.findUnique({
       where: { id: item.id },
@@ -862,6 +896,7 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     });
     if (!file) return fail(404, "File not found");
     if (!(await canEditFile(userId, file, request))) return fail(403, "You can't restore this file");
+    canLeaveLimit = () => canManageFileSharing(userId, file, request);
     drive = fileDrive(file);
     folderId = file.folderPageId;
     archivedAt = file.archivedAt;
@@ -872,10 +907,12 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     });
     if (!page) return fail(404, "Document not found");
     isForm = page.kind === "Form";
-    const allowed = isForm
-      ? await canManageForm(userId, item.id, request)
-      : (await pageCapabilities(userId, page, request, { includeArchived: true })).edit;
+    const caps = isForm ? null : await pageCapabilities(userId, page, request, { includeArchived: true, withShare: true });
+    const allowed = caps ? caps.edit : await canManageForm(userId, item.id, request);
     if (!allowed) return fail(403, "You can't restore this document");
+    canLeaveLimit = caps
+      ? async () => caps.share
+      : async () => (await pageCapabilities(userId, page, request, { includeArchived: true, withShare: true })).share;
     drive = driveOf(page);
     folderId = page.parentPageId;
     archivedAt = page.archivedAt;
@@ -893,6 +930,9 @@ export async function restoreItem(args: Common & { item: DriveItemRef }): Promis
     }
   }
   const rehome = folderId !== null && (chain.length === 0 || strayed || !ancestorsRestorable);
+  if (rehome && limitedScopeId(chain) !== null && !(await canLeaveLimit())) {
+    return fail(403, item.type === "file" ? "You can't restore this file" : "You can't restore this document");
+  }
   const bringBack = rehome ? [] : [...trashedAbove].reverse();
 
   for (const row of bringBack) {

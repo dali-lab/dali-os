@@ -271,11 +271,37 @@ describe("role-limited tools", () => {
     expect((await visibleToolDefs(MCP)).map((d) => d.name)).toContain("list_partner_orgs");
   });
 
-  it("still lets a hidden tool run, leaving the decision to the tool's own check", async () => {
+  it("refuses a Core-only tool to a member who isn't Core without running it, and audits the denial", async () => {
     h.getUserRoles.mockResolvedValue({ isCore: false });
     const run = (await import("~/mcp/registry")).findRegistryTool("list_partner_orgs")!.run as ReturnType<typeof vi.fn>;
-    run.mockRejectedValue(new McpForbiddenError("Core only"));
-    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({ ok: false, code: -32003, status: 403, message: "Core only" });
+    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({
+      ok: false,
+      code: -32003,
+      status: 403,
+      message: "Only Core can use this tool",
+    });
+    expect(run).not.toHaveBeenCalled();
+    expect(h.logMcpToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({ toolName: "list_partner_orgs", errorCode: -32003 }),
+    );
+  });
+
+  it("refuses a Core-only tool to Ask DALI on behalf of a member who isn't Core", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: false });
+    expect(await dispatchTool("list_partner_orgs", PAGE, ASK)).toMatchObject({ ok: false, status: 403 });
+  });
+
+  it("runs a Core-only tool for Core", async () => {
+    h.getUserRoles.mockResolvedValue({ isCore: true });
+    const run = (await import("~/mcp/registry")).findRegistryTool("list_partner_orgs")!.run as ReturnType<typeof vi.fn>;
+    run.mockResolvedValue({ orgs: [] });
+    expect(await dispatchTool("list_partner_orgs", PAGE, MCP)).toEqual({ ok: true, payload: { orgs: [] } });
+  });
+
+  it("does not look up roles for a tool with no audience and no flag", async () => {
+    h.readRun.mockResolvedValue({});
+    await dispatchTool("read_page", PAGE, MCP);
+    expect(h.getUserRoles).not.toHaveBeenCalled();
   });
 });
 

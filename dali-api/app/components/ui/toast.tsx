@@ -119,7 +119,7 @@ function ToastViewport({
   onDismiss: (id: number) => void;
 }) {
   return (
-    <div className={`pointer-events-none fixed inset-x-0 bottom-0 ${Z.modal} flex flex-col items-end gap-2 p-4 max-md:top-14 max-md:bottom-auto sm:p-6`}>
+    <div className={`pointer-events-none fixed inset-x-0 bottom-0 ${Z.modal} flex flex-col items-end gap-2 p-4 max-md:top-os-topbar max-md:bottom-auto sm:p-6`}>
       {toasts.map((t) => (
         <ToastItem key={t.id} toast={t} onDismiss={onDismiss} />
       ))}
@@ -258,6 +258,10 @@ function ToastItem({
       )}
     </div>
   );
+}
+
+export function useOptionalToast(): ToastApi | null {
+  return useContext(ToastContext);
 }
 
 export function useToast(): ToastApi {

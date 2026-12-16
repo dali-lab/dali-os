@@ -28,6 +28,7 @@ export const UPDATE_PROFILE_DEF = {
     "Edit your own profile fields. All fields are optional; provide only those you want to change. " +
     "firstName and lastName must both be non-empty if either is provided. " +
     "birthday must be YYYY-MM-DD. classYear must be 1900–2100. " +
+    "An alum cannot set a classYear that would make them a current member again; Core changes that. " +
     "personalEmail must contain @. Empty string clears a nullable field. " +
     "hideActivity true hides your online presence from other members. " +
     "bio is a collaborative document and cannot be changed here.",
@@ -87,6 +88,8 @@ const MESSAGES: Record<ProfileField, string> = {
   birthday: "birthday must be a valid date in YYYY-MM-DD format",
   handle: "That handle is already taken",
   netId: "A unique constraint was violated",
+  classYearLocked: "As an alum you can't set a classYear that would make you a current member again. Ask Core to change it",
+  netIdLocked: "Ask Core to change your NetID",
   askMeAbout: "askMeAbout takes up to 10 topics of 40 characters each",
   study: "majors and minors take up to 4 entries of 60 characters each",
   textLength: "Text must be 300 characters or fewer",

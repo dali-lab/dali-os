@@ -2,7 +2,6 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TaskBoardOptions } from "~/projects/lib/task-board";
-import { teamLine } from "~/education/components/taskboard/EducationBoardHeader";
 import { boardData, byLabel, click, cleanup, defaultOptions, flush, mockFetch, pick, q, render, task, type, type FetchCall } from "./harness";
 import { requestNewTask } from "../new-task/events";
 import type { ProgressBoardData, ProgressTimelineData } from "../types";
@@ -309,13 +308,5 @@ describe("Education new task", () => {
     await mount("/?due=all&offering=o2");
     await openDialog();
     expect(byLabel("Offering")!.textContent).toContain("Figma workshop");
-  });
-});
-
-describe("Education board header", () => {
-  it("names the term and the team", () => {
-    expect(teamLine("26F", 4)).toBe("Term 26F · Team: 4 instructors and Core");
-    expect(teamLine("26F", 1)).toBe("Term 26F · Team: 1 instructor and Core");
-    expect(teamLine(null, 0)).toBe("Team: 0 instructors and Core");
   });
 });

@@ -2,6 +2,7 @@ import type { Prisma, WorkspaceType } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
 import { afterCommit, emit, memberActor, SYSTEM, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { deleteObjects } from "~/lib/s3.server";
+import { isFileStoreKey } from "~/lib/upload-keys";
 
 type Via = "mcp";
 type Meta = Record<string, Prisma.InputJsonValue>;
@@ -152,7 +153,7 @@ export async function purgeFile(
       ? await db.projectFileVersion.findMany({ where: { s3Key: { in: keys } }, select: { s3Key: true } })
       : [];
     const stillUsed = new Set(shared.map((v) => v.s3Key));
-    const orphaned = keys.filter((k) => !stillUsed.has(k));
+    const orphaned = keys.filter((k) => !stillUsed.has(k) && isFileStoreKey(k));
     objectKeys = orphaned;
     if (orphaned.length) {
       let settle: (ok: boolean) => void = () => {};

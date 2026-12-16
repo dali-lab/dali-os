@@ -86,14 +86,28 @@ describe("addMembersToGroup", () => {
 
   it("appends only people not already in the group", async () => {
     db.groupDefinition.findUnique.mockResolvedValue(group);
-    const out = await addMembersToGroup({ ...ctx, memberIds: ["a", "b"], groupId: "g1" });
+    const out = await addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["a", "b"], groupId: "g1" });
     expect(out).toEqual({ groupId: "g1", groupName: "Crew", added: 1 });
     expect(updateGroup).toHaveBeenCalledWith(expect.objectContaining({ groupId: "g1", staticMemberIds: ["a", "b"] }));
   });
 
   it("writes nothing when everyone is already in", async () => {
     db.groupDefinition.findUnique.mockResolvedValue(group);
-    expect((await addMembersToGroup({ ...ctx, memberIds: ["a"], groupId: "g1" })).added).toBe(0);
+    expect((await addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["a"], groupId: "g1" })).added).toBe(0);
+    expect(updateGroup).not.toHaveBeenCalled();
+  });
+
+  it("lets someone in the group add people to it", async () => {
+    db.groupDefinition.findUnique.mockResolvedValue({ ...group, staticMemberIds: ["me"] });
+    await addMembersToGroup({ ...ctx, manageAllGroups: false, memberIds: ["b"], groupId: "g1" });
+    expect(updateGroup).toHaveBeenCalledWith(expect.objectContaining({ staticMemberIds: ["me", "b"] }));
+  });
+
+  it("refuses someone outside the group who isn't Core", async () => {
+    db.groupDefinition.findUnique.mockResolvedValue(group);
+    await expect(
+      addMembersToGroup({ ...ctx, manageAllGroups: false, memberIds: ["me"], groupId: "g1" }),
+    ).rejects.toMatchObject({ status: 403 });
     expect(updateGroup).not.toHaveBeenCalled();
   });
 
@@ -103,23 +117,23 @@ describe("addMembersToGroup", () => {
     ["archived", { archivedAt: new Date() }],
   ])("refuses a %s group", async (_n, over) => {
     db.groupDefinition.findUnique.mockResolvedValue({ ...group, ...over });
-    await expect(addMembersToGroup({ ...ctx, memberIds: ["b"], groupId: "g1" })).rejects.toBeInstanceOf(BulkActionError);
+    await expect(addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["b"], groupId: "g1" })).rejects.toBeInstanceOf(BulkActionError);
     expect(updateGroup).not.toHaveBeenCalled();
   });
 
   it("404s on a missing group", async () => {
     db.groupDefinition.findUnique.mockResolvedValue(null);
-    await expect(addMembersToGroup({ ...ctx, memberIds: ["b"], groupId: "nope" })).rejects.toMatchObject({ status: 404 });
+    await expect(addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["b"], groupId: "nope" })).rejects.toMatchObject({ status: 404 });
   });
 
   it("creates a new static group from a name", async () => {
-    const out = await addMembersToGroup({ ...ctx, memberIds: ["a", "b"], newGroupName: "  New  " });
+    const out = await addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["a", "b"], newGroupName: "  New  " });
     expect(createGroup).toHaveBeenCalledWith(expect.objectContaining({ name: "New", staticMemberIds: ["a", "b"] }));
     expect(out.added).toBe(2);
   });
 
   it("requires a name for a new group", async () => {
-    await expect(addMembersToGroup({ ...ctx, memberIds: ["a"], newGroupName: " " })).rejects.toThrow(/Name/);
+    await expect(addMembersToGroup({ ...ctx, manageAllGroups: true, memberIds: ["a"], newGroupName: " " })).rejects.toThrow(/Name/);
   });
 });
 

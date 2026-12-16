@@ -331,6 +331,22 @@ describe("discoverCalendarChanges", () => {
     expect(d.dirtyKeys.has("newevt")).toBe(true);
   });
 
+  it("tags each split with the calendar it was read from", async () => {
+    const marked = { parentEventId: "evt1", cut: new Date("2026-10-20T14:00:00Z") };
+    db.scheduledMeeting.findMany.mockResolvedValue([
+      { organizerCalendarLinkId: "tracker", organizerCalendarId: null },
+      { organizerCalendarLinkId: "mallory", organizerCalendarId: "side@group.calendar.google.com" },
+    ]);
+    mockChanges.mockImplementation(async ({ linkId }: { linkId: string }) =>
+      linkId === "tracker" ? [view({ id: "evt1_R20261020T140000" })] : [view({ id: "planted", continuation: marked })],
+    );
+    const d = await discoverCalendarChanges(NOW, new Set());
+    expect(d.splits.map((s) => [s.id, s.source])).toEqual([
+      ["evt1_R20261020T140000", { linkId: "tracker", calendarId: "primary" }],
+      ["planted", { linkId: "mallory", calendarId: "side@group.calendar.google.com" }],
+    ]);
+  });
+
   it("moves the cursor only when asked to commit, and only for calendars it read", async () => {
     mockChanges.mockResolvedValue([]);
     const d = await discoverCalendarChanges(NOW, new Set());

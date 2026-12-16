@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   formatSidePanel,
+  isGlobalSidePanel,
+  namedRecordPanel,
+  parseGlobalSidePanel,
   parseSidePanel,
+  rememberReplacedRecord,
+  takeReplacedRecord,
   resolvePanelLoad,
   sidePanelForUrl,
   sidePanelHref,
@@ -43,7 +48,7 @@ describe("side panel param", () => {
     });
   });
 
-  it.each([null, undefined, "", "doc", ":abc", "doc:", "task:abc", "doc:a/b", "doc:a?b"])(
+  it.each([null, undefined, "", "doc", ":abc", "doc:", "doc:a/b", "doc:a?b"])(
     "rejects %p",
     (value) => {
       expect(parseSidePanel(value)).toBeNull();
@@ -180,5 +185,44 @@ describe("visibleSidePanel", () => {
 
   it("drops a help panel on a move to another tab, like a document", () => {
     expect(visibleSidePanel(page({ state: { tabSwitch: true } }), kept("help:drive"))).toBeNull();
+  });
+});
+
+describe("record side panels", () => {
+  it("parses any lowercase type as a record panel and tells it apart from a global one", () => {
+    expect(parseSidePanel("task:abc_1")).toEqual({ type: "task", id: "abc_1" });
+    expect(parseSidePanel("applicant:x-y")).toEqual({ type: "applicant", id: "x-y" });
+    expect(isGlobalSidePanel(parseSidePanel("task:abc"))).toBe(false);
+    expect(isGlobalSidePanel(parseSidePanel("doc:abc"))).toBe(true);
+    expect(parseGlobalSidePanel("task:abc")).toBeNull();
+    expect(parseGlobalSidePanel("help:a")).toEqual({ type: "help", id: "a" });
+  });
+
+  it.each(["Task:1", "task:", ":1", "task1", "ta_sk:1", "task:a/b"])("rejects %p", (value) => {
+    expect(parseSidePanel(value)).toBeNull();
+  });
+
+  it("finds the record a url names", () => {
+    expect(namedRecordPanel("?view=list&side=story:s1")).toEqual({ type: "story", id: "s1" });
+    expect(namedRecordPanel("?side=doc:d1")).toBeNull();
+    expect(namedRecordPanel("")).toBeNull();
+  });
+
+  it("never shows a record from the url as a global panel, and a record wins over a carried one", () => {
+    expect(visibleSidePanel({ pathname: "/p", search: "?side=task:t1" }, null)).toBeNull();
+    expect(visibleSidePanel({ pathname: "/p", search: "?side=task:t1" }, { panel: "doc:d1", at: null })).toBeNull();
+  });
+
+  it("never carries a record from the kept store onto another page", () => {
+    expect(visibleSidePanel({ pathname: "/p", search: "" }, { panel: "task:t1", at: null })).toBeNull();
+    expect(visibleSidePanel({ pathname: "/p", search: "" }, { panel: "ask:dali", at: null })).toEqual({ type: "ask", id: "dali" });
+  });
+
+  it("remembers the record Ask replaced for one path and gives it back once", () => {
+    rememberReplacedRecord("/projects/p1", "task:t1");
+    expect(takeReplacedRecord("/projects/p2")).toBeNull();
+    rememberReplacedRecord("/projects/p1", "task:t1");
+    expect(takeReplacedRecord("/projects/p1")).toBe("task:t1");
+    expect(takeReplacedRecord("/projects/p1")).toBeNull();
   });
 });

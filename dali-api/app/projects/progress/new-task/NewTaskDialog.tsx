@@ -23,6 +23,7 @@ import { dueChipLabel, nextSessionCaption } from "../deadline";
 import { submitShortcutLabel } from "~/lib/shortcuts";
 import { createProjectTask } from "../task-client";
 import { dayOf, sendJson, toDayIso } from "../panels/autosave";
+import { DescriptionField } from "../DescriptionField";
 import { NO_PARENT, parentIds, parentOptions, parentValue } from "../panels/parent";
 import { flattenSprints, sprintCaption, sprintTitle } from "../sprints";
 import { NEW_TASK_EVENT, NEW_TASK_PARAM } from "./events";
@@ -143,6 +144,7 @@ function NewTaskForm() {
   });
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [createMore, setCreateMore] = useState(readCreateMore);
   const patchForm = (patch: Partial<NewTaskForm>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -182,7 +184,7 @@ function NewTaskForm() {
   }, [form, dialog, close]);
 
   async function submit() {
-    if (!canSubmit(form) || busy) return;
+    if (!canSubmit(form) || busy || uploading) return;
     setBusy(true);
     let id: string;
     try {
@@ -265,14 +267,13 @@ function NewTaskForm() {
           )}
         </div>
         <div className="px-5 pb-[18px] pt-1">
-          <MentionTextInput
-            multiline
-            autoGrow
+          <DescriptionField
             rows={1}
             ariaLabel="Description"
             placeholder="Description"
             value={form.description}
             onChange={(description) => patchForm({ description })}
+            onUploadingChange={setUploading}
             className="block w-full resize-none border-0 bg-transparent p-0 text-[15px] leading-[18px] text-os-fg outline-none placeholder:text-os-muted"
           />
         </div>
@@ -413,11 +414,10 @@ function NewTaskForm() {
           </div>
         )}
 
-        <div className="flex items-center gap-2.5 border-t border-os-well px-5 py-3">
-          <p className="min-w-0 flex-1 text-xs text-os-muted">Filled in from where you started. Only the title is required.</p>
+        <div className="flex items-center justify-end gap-2.5 border-t border-os-well px-5 py-3">
           <Toggle
             tone="os"
-            label="Create more"
+            label="Create more tasks"
             labelClassName="text-[13px] font-semibold text-os-grey"
             checked={createMore}
             onChange={(e) => {
@@ -425,7 +425,7 @@ function NewTaskForm() {
               writeCreateMore(e.target.checked);
             }}
           />
-          <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy}>
+          <Button onClick={() => void submit()} disabled={!canSubmit(form) || busy || uploading}>
             Create task
             <span className="font-mono text-[11px] font-normal">{submitShortcutLabel()}</span>
           </Button>

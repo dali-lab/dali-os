@@ -50,7 +50,7 @@ describe("Segmented in a form", () => {
     expect(radios(pills)[1].className).toContain("bg-os-accent");
     expect(radios(pills)[0].className).not.toContain("bg-os-accent");
     const tiles = form({ look: "tiles", defaultValue: "Present" });
-    expect(radios(tiles)[0].className).toContain("bg-accent-coral");
+    expect(radios(tiles)[0].className).toContain("bg-os-accent text-os-on-accent");
     expect(radios(tiles)[0].className).toContain("h-7 w-7");
   });
 

@@ -112,11 +112,11 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
           select: { id: true },
         })
       : Promise.resolve(null),
-    // DomainLeadAssignment.termId is required post-Phase-2; any row signals
-    // domain-lead authority for that user.
-    prisma.domainLeadAssignment.findFirst({ where: { userId }, select: { id: true } }),
-    // Any InstructorAssignment (any term) signals instructor authority —
-    // mirrors the domain-lead "any row" convention.
+    prisma.domainLeadAssignment.findFirst({
+      where: { userId, ...(await activeDomainLeadWhere(request)) },
+      select: { id: true },
+    }),
+    // Any InstructorAssignment (any term) signals instructor authority.
     prisma.instructorAssignment.findFirst({ where: { userId }, select: { id: true } }),
     prisma.cycleInterviewer.findFirst({ where: { userId }, select: { id: true } }),
     // Stored, authoritative membership status — one indexed column, no
@@ -147,7 +147,7 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
   const withheld = elevatedRolesWithheld();
   const isAdminVal = !withheld && (admin !== null || envIds.includes(userId));
   const isCoreVal = !withheld && core !== null;
-  const isInstructorVal = instructor !== null;
+  const isInstructorVal = !withheld && instructor !== null;
 
   return {
     isLabMember: member !== null,
@@ -155,9 +155,9 @@ async function computeGetUserRoles(userId: string, request?: Request): Promise<U
     // Admins are a superset of Core for access purposes.
     isCore: isAdminVal || isCoreVal,
     isAdmin: isAdminVal,
-    isDomainLead: domainLead !== null,
+    isDomainLead: !withheld && domainLead !== null,
     isInstructor: isInstructorVal,
-    isInterviewer: interviewer !== null,
+    isInterviewer: !withheld && interviewer !== null,
     hasAlumniView: userRow?.membershipStatus === "Alumni" && !isAdminVal && !isCoreVal,
     isStaff: !withheld && admin?.isStaff === true,
     canViewForms: isAdminVal || isCoreVal || isInstructorVal,
@@ -549,6 +549,7 @@ export async function isStaff(userId: string): Promise<boolean> {
 
 /** Instructor: has at least one InstructorAssignment (any term). */
 export async function isInstructor(userId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.instructorAssignment.findFirst({
     where: { userId },
     select: { id: true },
@@ -561,6 +562,7 @@ export async function isInstructor(userId: string): Promise<boolean> {
  * Core + Admin; Instructors are added on top.)
  */
 export async function canViewForms(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return computeCanViewForms(userId, request);
   return cachedForRequest(request, `canViewForms:${userId}`, () =>
     computeCanViewForms(userId, request),
@@ -578,14 +580,60 @@ async function computeCanViewForms(userId: string, request?: Request): Promise<b
  * access policy can diverge later.
  */
 export async function canViewStaffing(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return isCore(userId, request);
   return cachedForRequest(request, `canViewStaffing:${userId}`, () => isCore(userId, request));
 }
 
-/** DomainLead: has at least one DomainLeadAssignment. */
-export async function isDomainLead(userId: string): Promise<boolean> {
+/**
+ * The one rule for which DomainLeadAssignment rows carry authority: a row for
+ * the current term, or a row for the term before it while that domain has no
+ * lead for the current term yet (so last term's leads keep working through the
+ * break and the first days of a term, until their successors are named).
+ */
+export async function activeDomainLeadWhere(request?: Request) {
+  const term = await currentTerm(request);
+  if (!term) return { termId: { in: [] as string[] } };
+  const previous = await cachedForTtl(`term:before:${term.id}`, TERM_CACHE_TTL_MS, () =>
+    prisma.term.findFirst({
+      where: { sortKey: { lt: term.sortKey } },
+      orderBy: { sortKey: "desc" },
+      select: { id: true },
+    }),
+  );
+  if (!previous) return { termId: term.id };
+  return {
+    OR: [
+      { termId: term.id },
+      { termId: previous.id, domain: { domainLeadAssignments: { none: { termId: term.id } } } },
+    ],
+  };
+}
+
+/** Domain ids the user leads right now, per `activeDomainLeadWhere`. */
+export async function leadDomainIds(userId: string, request?: Request): Promise<string[]> {
+  if (elevatedRolesWithheld()) return [];
+  const rows = await prisma.domainLeadAssignment.findMany({
+    where: { userId, ...(await activeDomainLeadWhere(request)) },
+    select: { domainId: true },
+    distinct: ["domainId"],
+  });
+  return rows.map((r) => r.domainId);
+}
+
+export async function isLeadOfDomain(userId: string, domainId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const row = await prisma.domainLeadAssignment.findFirst({
-    where: { userId },
+    where: { userId, domainId, ...(await activeDomainLeadWhere(request)) },
+    select: { id: true },
+  });
+  return row !== null;
+}
+
+export async function isDomainLead(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
+  const row = await prisma.domainLeadAssignment.findFirst({
+    where: { userId, ...(await activeDomainLeadWhere(request)) },
     select: { id: true },
   });
   return row !== null;
@@ -609,6 +657,7 @@ export async function isCoreCycle(cycleId: string): Promise<boolean> {
  * tier used to gate creation, setup, decisions, and cross-reviewer edits.
  */
 export async function isCycleAdmin(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (await isAdmin(userId)) return true;
   if (await isCoreCycle(cycleId)) return false;
   return isCore(userId);
@@ -623,6 +672,7 @@ export async function isCycleAdmin(userId: string, cycleId: string): Promise<boo
  * applications.
  */
 export async function isDomainLeadForCycle(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!(await isDomainLead(userId))) return false;
   return !(await isCoreCycle(cycleId));
 }
@@ -864,6 +914,7 @@ export async function getCoreAccessTermIds(request?: Request): Promise<string[]>
  * `isCore`, so the board's view + mutate gates align.
  */
 export async function canManageStaffing(userId: string, request?: Request): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return isCore(userId, request);
   return cachedForRequest(request, `canManageStaffing:${userId}`, () => isCore(userId, request));
 }
@@ -893,6 +944,7 @@ export async function isLabMentor(
   termId?: string,
   request?: Request,
 ): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   if (!request) return computeIsLabMentor(userId, termId, request);
   return cachedForRequest(request, `isLabMentor:${userId}:${termId ?? ""}`, () =>
     computeIsLabMentor(userId, termId, request),
@@ -965,6 +1017,7 @@ async function computeIsLabMentor(
  * assignment on the cycle.
  */
 export async function hasCycleAccess(userId: string, cycleId: string): Promise<boolean> {
+  if (elevatedRolesWithheld()) return false;
   const roles = await getUserRoles(userId);
   if (roles.isAdmin) return true;
   if (!roles.isLabMember) return false;

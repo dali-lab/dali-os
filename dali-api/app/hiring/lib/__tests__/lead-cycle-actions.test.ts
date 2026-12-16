@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/forms/lib/form-binding.server", () => ({ withFormLock: vi.fn(async (_id: string, fn: () => unknown) => fn()), claimForm: vi.fn(async () => ({ ok: true, movedFrom: [] })) }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/hiring/lib/cycle-update.server", () => ({ updateCycle: vi.fn().mockResolvedValue([]) }));
 vi.mock("~/hiring/lib/cycle-domain.server", () => ({
@@ -21,6 +22,7 @@ vi.mock("~/hiring/lib/domain-windows.server", () => ({ canEditDomainSetup: vi.fn
 vi.mock("~/hiring/lib/cycles", () => ({ invalidateActiveCycles: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
+import { claimForm, withFormLock } from "~/forms/lib/form-binding.server";
 import { updateCycle } from "~/hiring/lib/cycle-update.server";
 import { addCycleDomains, removeCycleDomains, setCycleDomain } from "~/hiring/lib/cycle-domain.server";
 import { createCycleApplicationForm, createCycleContinuedInterestForm } from "~/hiring/lib/application-form.server";
@@ -134,6 +136,32 @@ describe("LEAD_CYCLE_ACTIONS", () => {
       expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { applicationFormId: "f1" }, actorId: ACTOR, request: expect.any(Request) });
       await run("set-application-form", { formId: "" });
       expect(updateCycle).toHaveBeenLastCalledWith({ cycleId: CYCLE, data: { applicationFormId: null }, actorId: ACTOR, request: expect.any(Request) });
+    });
+    it("set-application-form refuses a change once the cycle has left Draft", async () => {
+      db.applicationCycleStatusUpdate.findFirst.mockResolvedValue({ newStatus: "Open" });
+      vi.mocked(updateCycle).mockClear();
+      const res = await run("set-application-form", { formId: "f1" });
+      expect(res.status).toBe(409);
+      expect(updateCycle).not.toHaveBeenCalled();
+      const cleared = await run("set-application-form", { formId: "" });
+      expect(cleared.status).toBe(409);
+    });
+    it("set-application-form refuses a trashed form and a form used elsewhere", async () => {
+      vi.mocked(updateCycle).mockClear();
+      vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "That form no longer exists.", status: 404 });
+      expect((await run("set-application-form", { formId: "gone" })).status).toBe(404);
+      vi.mocked(claimForm).mockResolvedValueOnce({ ok: false, error: "Used elsewhere", status: 409, needsMove: true });
+      const res = await run("set-application-form", { formId: "f1" });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toEqual({ error: "Used elsewhere", needsMove: true });
+      expect(updateCycle).not.toHaveBeenCalled();
+    });
+    it("set-application-form passes the move acknowledgement", async () => {
+      await run("set-application-form", { formId: "f1", allowMove: "1" });
+      expect(claimForm).toHaveBeenLastCalledWith(
+        expect.objectContaining({ formId: "f1", selfKey: `hiring-application:${CYCLE}`, allowMove: true }),
+      );
+      expect(withFormLock).toHaveBeenCalledWith(expect.any(String), expect.any(Function));
     });
     it("create-continued-interest-form binds a new form for the actor", async () => {
       await run("create-continued-interest-form");

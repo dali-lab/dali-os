@@ -173,6 +173,7 @@ export const AUDIT_ACTIONS = [
   "member.resume.upload",
   "member.resume.delete",
   "project.chart-string.set",
+  "project.pi.set",
   "project.delete",
   "slack.connect",
   "slack.disconnect",
@@ -208,6 +209,7 @@ export const AUDIT_ACTIONS = [
   "email.sender.disable",
   "email.sender.cap",
   "email.sender.connect",
+  "email.sender.connect_refused",
   "email.attachment.download",
   "announcement.send",
   "announcement.schedule",
@@ -361,6 +363,7 @@ export const AUDIT_ACTIONS = [
   "mentorship.pair.update",
   "mentorship.pair.delete",
   "journey.delete",
+  "journey.move",
   "journey.access.grant",
   "journey.access.role",
   "journey.access.remove",
@@ -388,6 +391,7 @@ export const AUDIT_ACTIONS = [
   "infra.reap",
   "infra.config",
   "infra.setup.start",
+  "infra.setup.connect",
   "infra.setup.cancel",
   "infra.setup.resume",
   "infra.setup.retry",
@@ -447,6 +451,7 @@ export const AUDIT_ACTIONS = [
   "expense.category.update",
   "expense.category.archive",
   "expense.statement.import",
+  "expense.statement.undo",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

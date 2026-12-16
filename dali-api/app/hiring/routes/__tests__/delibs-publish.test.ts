@@ -117,6 +117,10 @@ describe("review submit / unsubmit", () => {
 });
 
 describe("delibs board writes", () => {
+  beforeEach(() => {
+    vi.mocked(isCycleAdmin).mockResolvedValue(true);
+  });
+
   it("moving a card publishes for the session's cycle", async () => {
     db.delibsSession.findUnique
       .mockResolvedValueOnce({ applicationCycleId: CYCLE })

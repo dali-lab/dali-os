@@ -92,7 +92,7 @@ describe("partner CRM settings action", () => {
   it("binds the survey form", async () => {
     vi.mocked(setSurveyFormBinding).mockResolvedValue({ ok: true });
     const res = await callAction({ intent: "bind-survey-form", formId: "form-1" });
-    expect(setSurveyFormBinding).toHaveBeenCalledWith("form-1", "core-1");
+    expect(setSurveyFormBinding).toHaveBeenCalledWith("form-1", "core-1", { allowMove: false });
     expect(res).toEqual({ ok: true });
   });
 
@@ -105,7 +105,7 @@ describe("partner CRM settings action", () => {
   it("surfaces an error from setSurveyFormBinding", async () => {
     vi.mocked(setSurveyFormBinding).mockResolvedValue({ ok: false, error: "gone" });
     const res = await callAction({ intent: "bind-survey-form", formId: "form-1" });
-    expect(res).toEqual({ error: "gone" });
+    expect(res).toEqual({ error: "gone", needsMove: false });
   });
 
   it("clears the survey form binding", async () => {

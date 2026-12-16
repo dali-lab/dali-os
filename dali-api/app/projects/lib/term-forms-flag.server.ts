@@ -1,7 +1,7 @@
 import { getUserRoles } from "~/lib/roles";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 
-export async function termFormsEnabled(request: Request, userId: string): Promise<boolean> {
+export async function termFormsEnabled(request: Request | undefined, userId: string): Promise<boolean> {
   const roles = await getUserRoles(userId, request);
   return isFeatureEnabled("core-term-forms", userId, roles, request);
 }

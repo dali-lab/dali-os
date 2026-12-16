@@ -4,6 +4,7 @@ import {
   type UrlCheckState,
 } from "~/components/form-builder/QuestionField";
 import { InfoBody } from "~/components/form-builder/info-body";
+import { FormPageHeading } from "~/forms/components/FormPager";
 import { hasNothingToPick } from "~/forms/lib/form-answers";
 
 // The per-question wrapper that every fill surface used to hand-write:
@@ -16,6 +17,7 @@ export interface FormFieldProps {
   value: string;
   onChange: (v: string) => void;
   disabled?: boolean;
+  uploadUrl?: string;
   // Optional wrapper id (e.g. portal.apply's `question-${key}` scroll anchor).
   id?: string;
   urlCheckState?: UrlCheckState;
@@ -35,6 +37,7 @@ export function FormField({
   value,
   onChange,
   disabled = false,
+  uploadUrl,
   id,
   urlCheckState,
   onUrlBlur,
@@ -43,11 +46,18 @@ export function FormField({
   belowField,
   renderField,
 }: FormFieldProps) {
-  // Layout-only divider — paginated surfaces strip these before rendering, but
-  // a flat FormFieldList render should just skip it rather than emit an empty
-  // labelled field.
   if (question.type === "pageBreak") {
-    return null;
+    return (
+      <div id={id}>
+        <FormPageHeading
+          page={{
+            title: question.data.label?.trim() || undefined,
+            subtitle: question.data.description?.trim() || undefined,
+            questions: [],
+          }}
+        />
+      </div>
+    );
   }
 
   if (question.type === "info") {
@@ -79,6 +89,7 @@ export function FormField({
           value={value}
           onChange={onChange}
           disabled={disabled}
+          uploadUrl={uploadUrl}
           urlCheckState={urlCheckState}
           onUrlBlur={onUrlBlur}
         />
@@ -93,7 +104,8 @@ export function FormField({
 
 export interface FormFieldListProps {
   questions: Question[];
-  disabled?: boolean;
+  disabled?: boolean | ((q: Question) => boolean);
+  uploadUrl?: string;
   labelClassName?: string;
   values?: Record<string, string>;
   onChange?: (key: string, v: string) => void;
@@ -109,6 +121,7 @@ export interface FormFieldListProps {
 export function FormFieldList({
   questions,
   disabled,
+  uploadUrl,
   labelClassName,
   values,
   onChange,
@@ -127,7 +140,8 @@ export function FormFieldList({
           question={q}
           value={values?.[q.key] ?? ""}
           onChange={(v) => onChange?.(q.key, v)}
-          disabled={disabled}
+          disabled={typeof disabled === "function" ? disabled(q) : disabled}
+          uploadUrl={uploadUrl}
           id={id?.(q)}
           labelClassName={labelClassName}
           labelSuffix={labelSuffix?.(q)}

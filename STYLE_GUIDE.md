@@ -27,8 +27,11 @@ Where it lives:
 
 Pixel sizes in this guide are what renders. The root is 15px (§1), so a
 rem-based class renders at 15/16 of its nominal size: `h-8` is 30px, `h-11` is
-41px, `text-sm` is 13px. Literal `px` values render as written. The desktop rail
-is the exception: `.os-rail-scale` puts it back on the 16px grid (§6.7).
+41px, `text-sm` is 13px. Literal `px` values render as written. Chrome heights
+that must be exact are px tokens: `os-topbar` 56px, `os-pagebar` 44px,
+`os-pagebar-btn` 32px and `os-touch` 44px (`h-os-touch`). The rail is the
+exception: `.os-rail-scale` puts it back on the 16px grid on desktop and in the
+mobile drawer (§6.7).
 
 `app.css` states each value once. The only `html:root` rules left are the
 utility patches at the end of the file (§2.3, §3); a test
@@ -47,7 +50,8 @@ utility patches at the end of the file (§2.3, §3); a test
   (§2.2, §2.6). A page never mixes two section tones, and status colors come
   from the status palettes, not from another section's tone.
 - **Quiet chrome.** Cards carry no shadow; the ground does the work. Only
-  floating things (popovers, dialogs, the mobile drawer) cast one.
+  floating things (popovers, dialogs, the mobile drawer) cast one. Journey
+  pages are the exception: their cards are glass (§4.0).
 - **Reuse, don't restyle.** Draw from `useOsChrome()`, the `.os-*` classes and
   the shared primitives instead of hand-rolling Tailwind. One-offs drift.
 
@@ -89,9 +93,10 @@ and a card is a quiet cool step **darker** than it.
 | `os-red`          | `#c0362f` | `#ff6b6b` | Status red: the danger `Pill` dot, `tone="danger"` buttons |
 | `--os-danger-ink` | `#c0362f` | `#ff6b6b` | Errors, required marks, destructive (same values as `os-red`) |
 
-`text-destructive` / `bg-destructive` (the shadcn alias, about 260 files) is **not**
-remapped inside the shell: it is `hsl(0 84% 60%)` in light and `hsl(0 72% 60%)`
-in dark, a different red from `os-red`. Prefer `os-red` in new code.
+Inside the shell `--color-destructive` is remapped to `os-red` (and
+`--color-destructive-foreground` to `os-bg`), so `text-destructive` /
+`bg-destructive` and `os-red` are the same red in both modes. Outside the shell
+destructive keeps the brand `hsl()` red.
 
 **The accent has two halves**, both keyed on the page's section. `LayoutOS`
 sets `--mode-accent` (the area's tint) and `--mode-accent-ink` (its ink) from
@@ -103,13 +108,15 @@ blue (`#8fb6f2` tint, `#2f5fb5` ink).
 | ------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `--color-os-accent` (`bg-os-accent`) | The area tint mixed 70% over white, in both modes                             | Fills: primary buttons, the pressed edit toggle, checked controls |
 | `--color-os-accent-hover`            | The area tint mixed 55% over white                                            | Hover on those fills                                              |
-| `--os-accent-ink`                    | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, thin selection washes                              |
+| `--os-accent-ink` (`os-accent-ink`)  | The area tint in dark, the area ink in light (fallback `#8fb6f2` / `#2f5fb5`) | Text, borders, thin selection washes                              |
+| `os-on-accent`                       | The area ink mixed 55% with black, in both modes                              | The label on any `bg-os-accent` fill                              |
+| `os-focus` (and `--color-ring`)      | Same as `--os-accent-ink`                                                     | Focus rings: `focus-visible:ring-os-focus`, no opacity            |
 
-The fill is pastel in both modes, so a label on it is never `os-bg`. The
-label is the area ink mixed 55% with black, in both modes
-(`color-mix(in srgb, var(--mode-accent-ink) 55%, black)`, what `<Button>`
-prints). `.os-btn-primary` and `chrome.actionBtnPrimary` still print a 70% mix
-in light and `os-bg` in dark; they are being aligned to the 55% label.
+The fill is pastel in both modes, so a label on it is never `os-bg`,
+`os-card` or white: it is always `text-os-on-accent`. `<Button>`,
+`.os-btn-primary`, `chrome.actionBtnPrimary` and the checked `Checkbox` all
+print it. A primary action is a `<Button>` (or `buttonClasses("primary")`);
+`.os-btn-primary` and `actionBtnPrimary` are on their way out.
 
 Outside the shell (auth screens, the partner portal) `os-accent` is the older
 solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
@@ -120,15 +127,13 @@ solid accent: `#0f6e7d` in light, `#a8d3de` in dark.
   flip with the mode. Don't write `hover:bg-white/5`; it vanishes in light mode.
 - `--color-os-overlay` is the scrim behind a dialog or the mobile nav.
 - `--color-os-shadow` tints every cast shadow.
-- A patch at the end of `app.css` points these utilities at `--os-accent-ink`
-  instead of the pastel fill: `text-os-accent`, `text-os-accent/80`,
-  `border-os-accent` and `/30`, `/35`, `/40`, `/50`, `/60`, and `bg-os-accent/5`,
-  `/10`, `/15`, `/20`, `/25`. It also turns `bg-os-accent text-os-bg` into the
-  70% label in light. Everything else on `os-accent` is the **fill**:
-  `bg-os-accent`, `bg-os-accent/70`, `/90`, every `ring-os-accent` (so focus
-  rings are pastel), `border-os-accent/20`, `outline-`, `stroke-`, `from-` and
-  `via-os-accent`. New code that wants the ink writes
-  `text-[var(--os-accent-ink)]` and skips the patch.
+- New code that wants the ink writes `text-os-accent-ink`,
+  `border-os-accent-ink/40`, `bg-os-accent-ink/10` and so on; `os-accent` is
+  the **fill**. A patch at the end of `app.css` still points the older
+  `text-os-accent`, `text-os-accent/80`, `border-os-accent` (and `/30`, `/35`,
+  `/40`, `/50`, `/60`) and `bg-os-accent/5` to `/25` at the ink, and labels
+  `bg-os-accent text-os-bg` with `os-on-accent`, until those call sites move
+  to the ink utilities.
 
 ### 2.4 Category palettes
 
@@ -218,7 +223,7 @@ Sizes below are rendered pixels at the 15px root.
 | -------------------------- | --------------------- | ------------------------------------------------------- |
 | Page title                 | `chrome.pageTitle`    | `text-2xl` (22.5px), bold, Mulish (`font-os`)           |
 | Section title              | `chrome.sectionTitle` | `text-base` (15px), semibold, heading face              |
-| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | `text-xl` (18.75px), heading face; `font-medium` renders semibold because only 600 and 700 are loaded |
+| Dialog title               | `MODAL_TITLE_CLASS` (via `ModalHeader`) | `text-xl` (18.75px), heading face, `font-semibold` |
 | Panel eyebrow              | `chrome.heading`      | `text-xs`, semibold, uppercase, `tracking-widest`, grey |
 | Section header in a dialog | `.os-section-header`  | 12px, bold, uppercase                                   |
 | Field caption              | `.os-field-label`     | 14px, semibold, sentence case, grey (`chrome.fieldLabel` is `text-sm`, 13px) |
@@ -257,14 +262,28 @@ Elevation: cards are flat. Popovers wear `OS_SURFACE_CLASS`
 (`shadow-[0_16px_40px_var(--color-os-shadow)]`); dialogs wear
 `0 24px 64px var(--color-os-shadow)`.
 
+### 4.0 Glass (journey and Drive pages)
+
+The one place cards are not flat. `.os-glass` (cards, panels, rows) and
+`.os-glass-well` (nested wells) are translucent surfaces that blur the soft
+neutral ground the journeys layout draws (`.os-glass-backdrop`, built from
+`os-container` tokens, never an area tone). Both live in `@layer components`, so
+a utility class still overrides them, and they turn solid under
+`prefers-reduced-transparency` or where `backdrop-filter` is unsupported. Code
+editors, lab panes and dialogs stay solid so text stays easy to read.
+
 ### 4.1 Layers
 
 `Z` in `ui/z.ts` holds the stacking classes. Use it for anything that floats
-above the page instead of typing a `z-[NN]` value.
+above the page instead of typing a `z-[NN]` value. A component that only
+stacks its own pieces (a grid's overlay over its cells) makes itself a stacking
+context with `isolate` and uses a small local `z-*` inside it, so it never
+competes with the app scale.
 
 | Key             | Class     | Use                                                                                      |
 | --------------- | --------- | ---------------------------------------------------------------------------------------- |
 | `Z.sticky`      | `z-10`    | Sticky headers and in-flow lifts                                                         |
+| `Z.shell`       | `z-20`    | The app's own chrome: rail, mobile top bar, the sticky shell header                      |
 | `Z.chrome`      | `z-30`    | Page chrome                                                                              |
 | `Z.chromeTop`   | `z-40`    | Chrome that sits over other chrome                                                       |
 | `Z.takeover`    | `z-[45]`  | Full-screen editors that cover the shell                                                 |
@@ -285,7 +304,7 @@ the page.
 ### 5.1 Page bar
 
 `shell/PageBar.tsx`. A single row on `os-bg` with a container hairline
-below: 54px tall, 41px (`h-11`) under the tab strip.
+below: 54px tall, 44px (`h-os-pagebar`) under the tab strip.
 
 - **Left:** back/forward (`TablessHistoryNav`, desktop widths only), the
   section's 22px `AreaTile`, the breadcrumb trail, then the `status` slot. The
@@ -304,12 +323,12 @@ below: 54px tall, 41px (`h-11`) under the tab strip.
   their own: `PageBarPortal slot="status" | "actions" | "presence"`,
   `PageBarMenuItems`, and `PageBarTitle` (makes the last crumb the title,
   renameable with `onRename`, optional emoji). Icon buttons use
-  `PAGE_BAR_BUTTON` (`h-8`, 30px square, `rounded-lg`, 18px grey icon,
+  `PAGE_BAR_BUTTON` (`h-os-pagebar-btn`, 32px square, `rounded-lg`, 18px grey icon,
   `bg-os-hover` on hover, presses to 0.94).
 
 ### 5.2 Mobile
 
-Below `md` the rail becomes a 52.5px (`h-14`) top bar on `os-nav` (menu,
+Below `md` the rail becomes a 56px (`h-os-topbar`) top bar on `os-nav` (menu,
 wordmark, feedback, search, the My Tasks link with its count badge, avatar) and a 276px drawer that slides over an
 `os-overlay` scrim. The feedback button moves from its floating corner into
 this bar, so nothing floats over the page. The partner portal's bar has its
@@ -418,7 +437,7 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
     email, url, number, password, tel, or `multiline`.
   - `TextInput` / `TextArea`: the bare control when the caption is laid out
     separately. `size` sm, md or lg (lg is 16px type below the `sm`
-    breakpoint, 15px above, so iOS does not zoom on focus; 41px tall);
+    breakpoint, 15px above, so iOS does not zoom on focus; 44px tall, `os-touch`);
     `invalid`, `mono`, `align="right"` (tabular numbers), `chars` (the native
     `size`). `variant`: `field`
     (well fill, hairline), `quiet` (field geometry, no fill or border at rest;
@@ -483,13 +502,45 @@ icon-only `IconButton`s in the card's top right. Choices the user must make
   `.os-section-header` divide a long dialog. The older `.os-modal-title` and
   `.os-modal-footer` classes have one or two users; don't add more.
 - A side sheet is `Drawer` (`ui/Drawer.tsx`, built on `Modal`): `title`,
-  `headerActions`, a pinned `footer`, `width` 360 or 480.
+  `headerActions`, a pinned `footer`, `width` 360 or 480, `side` right
+  (default) or left (mobile nav).
 - A card anchored beside a clicked rect (calendar composer, booking detail)
   is `AnchoredCard` (`ui/floating/AnchoredCard.tsx`), not a Modal.
 - Confirm, alert, prompt and pick-one (`dialog.choice({ title, options,
   selected })`) go through `useDialog()` / `useConfirmSubmit()`;
   feedback through `useToast()`. Never a hand-rolled `<Modal>` confirm, an
   inline "Delete → Confirm delete" button swap, or a two-click armed button.
+
+### 6.3.0 Which surface
+
+Ask: does the person need the page behind it while they use it?
+
+| Surface | Use for | Not for |
+| --- | --- | --- |
+| Side panel (`?side=`) | A record opened from a list or board that people read, edit and step through; documents, Help, Ask | Creating; confirms; small read-only cards |
+| `Modal` | Short focused work: a create form of a few fields, a picker, media, consent, a small read-only card. Up to `max-w-2xl` except media | Records worked down a list; long editors with their own list; a modal opened from a modal |
+| `useDialog` / `useConfirmSubmit` | Confirm, alert, prompt, pick one | More than one field or a preview |
+| `Drawer` | Secondary work that needs height but not the page: compose, mobile nav, a rail that doesn't fit | Records |
+| `AnchoredCard` / `Popover` | Quick create or a peek at the click; editing one field | Multi-section content |
+| Page | Long-lived work with its own list or sections | Quick actions |
+
+Record panels: a page renders `SidePanelContent` (`components/side-panel/`)
+while `useRecordPanel(type)` names it in the url; the panel portals into the
+shell's frame. Every panel runs the full height of the main area and its
+header shares the page bar's row. The header carries crumbs, a position
+("3 of 24", "Not in this list"), previous and next (`j` / `k`), Copy link and
+the page's actions. Records open at 480px, documents at 45%, both resizable.
+The panel slides in from the right and slides out on close or Esc; reduced motion skips both.
+One panel shows at a time. A list whose record wants most of the screen (an
+expense with its receipt) keeps its own layout rather than squeezing into the
+panel.
+
+Dismissing never throws away work. Content autosaves, or the surface passes
+`isDirty` and close, Esc, the scrim, previous and next, and navigating away
+ask "Discard changes?".
+
+Names: "panel" is the `?side=` panel, "drawer" is `Drawer`, "pane" or "rail"
+is a fixed column inside a page or editor.
 
 ### 6.3.1 Destructive actions
 
@@ -648,6 +699,9 @@ tone (§2.6).
 - **User row.** The avatar is a circle, like every avatar (§6.8).
 
 ### 6.8 Avatars
+
+Organizations are rounded squares (`OrgAvatar`: `rounded-lg` small,
+`rounded-os-card` large), so a partner logo never reads as a person.
 
 People are circles. `Avatar`, `ProfilePhotoAvatar`, the `PhotoUploadField`
 preview and the rail's user row all use `rounded-full`. Never use a rounded

@@ -62,6 +62,11 @@ export function toExpenseView(d: ExpenseDetail): ExpenseView {
     extractionError: x.extractionError ?? null,
     uncertain: uncertainFields(d.receipts),
     chargeId: x.chargeId ?? null,
+    teamMeal: x.summary?.teamMeal ?? false,
+    attendeeIds: d.attendeeIds,
+    attendeeNames: [],
+    projectId: d.projectId,
+    projectName: d.project?.name ?? null,
   };
 }
 

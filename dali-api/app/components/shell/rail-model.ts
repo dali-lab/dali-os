@@ -4,14 +4,6 @@ import { Download, HelpCircle, Settings, UserRound, type LucideIcon } from 'luci
 
 export type UserMenuEntry = { url: string; label: string; icon: LucideIcon }
 
-export type SidebarSize = 'expanded' | 'compact'
-
-export const RAIL_WIDTH = { expanded: 264, compact: 68, legacy: 276 } as const
-
-export function railWidth(size: SidebarSize, scalable: boolean): number {
-  return scalable ? RAIL_WIDTH[size] : RAIL_WIDTH.legacy
-}
-
 export function userMenuEntries({ desktopDownload }: { desktopDownload: boolean }): UserMenuEntry[] {
   return [
     { url: '/profile', label: 'Profile', icon: UserRound },

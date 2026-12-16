@@ -53,7 +53,7 @@ vi.mock("~/lib/audit", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { hasLabMemberRecord, requireAuth } from "~/lib/auth";
-import { isCore } from "~/lib/roles";
+import { isCore, isCycleAdmin } from "~/lib/roles";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import { sendWelcome, acceptanceEmailVars } from "~/members/lib/welcome.server";
@@ -293,6 +293,7 @@ describe("POST /api/hiring/decisions/:id/release", () => {
       notes: null,
       waitlistRank: null,
     });
+    setupApplicantContext();
 
     const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
     expect(res.status).toBe(409);
@@ -300,12 +301,27 @@ describe("POST /api/hiring/decisions/:id/release", () => {
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
 
+  it("returns 403 for a Core member on a cycle they are not the admin of", async () => {
+    setupAuth();
+    setupFinalDecision();
+    setupApplicantContext();
+    vi.mocked(isCycleAdmin).mockResolvedValue(false);
+
+    const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
+    expect(res.status).toBe(403);
+    expect(mockPrisma.decision.create).not.toHaveBeenCalled();
+    expect(mockEnqueue).not.toHaveBeenCalled();
+  });
+
   it("returns 403 when the caller is not a hiring lead", async () => {
-    vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub: USER_ID } } as any);
+    setupAuth();
+    setupFinalDecision();
+    setupApplicantContext();
     vi.mocked(isCore).mockResolvedValue(false);
 
     const res = await action({ request: makeRequest(), params: { id: DECISION_ID }, context: {} } as any);
     expect(res.status).toBe(403);
+    expect(vi.mocked(isCycleAdmin)).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
     expect(mockPrisma.decision.create).not.toHaveBeenCalled();
     expect(mockEnqueue).not.toHaveBeenCalled();
   });
@@ -750,4 +766,9 @@ describe("release events", () => {
       expect.objectContaining({ action: "decision.release.effects", targetId: "dec-released" }),
     );
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

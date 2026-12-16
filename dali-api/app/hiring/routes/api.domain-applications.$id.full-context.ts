@@ -1,8 +1,12 @@
 import type { Route } from "./+types/api.domain-applications.$id.full-context";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { getUserRoles, hasCycleAccess } from "~/lib/roles";
+import { hasCycleAccess } from "~/lib/roles";
+import { seesAllCycleDomains } from "~/hiring/lib/cycle-access.server";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
+import { formAnswerRows } from "~/forms/lib/answer-rows.server";
+import { presignAnswerRows } from "~/hiring/lib/presign";
+import type { Question } from "~/types";
 import { buildCriteriaLabelMap } from "~/hiring/lib/rubric-criteria";
 import { domainApplicationBlindLabel, blindUser } from "~/hiring/lib/anonymization.server";
 
@@ -65,8 +69,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   // they cover for this cycle. Cycle access alone would otherwise leak full
   // application content across domains an interviewer/other-domain reviewer
   // isn't assigned to.
-  const roles = await getUserRoles(auth.user.sub, request);
-  if (!roles.isCore && !roles.isDomainLead) {
+  if (!(await seesAllCycleDomains(auth.user.sub, cycleId, request))) {
     const assigned = await prisma.cycleReviewer.findFirst({
       where: { userId: auth.user.sub, applicationCycleId: cycleId, domainId: da.domainId },
       select: { id: true },
@@ -140,6 +143,17 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     })),
   }));
 
+  const [generalRows, challengeRows] = await Promise.all([
+    formAnswerRows(
+      (da.application.applicationFormVersion?.questions as unknown as Question[] | undefined) ?? [],
+      (da.application.answers as Record<string, unknown> | null) ?? {},
+    ).then(presignAnswerRows),
+    formAnswerRows(
+      (da.challengeFormVersion?.questions as unknown as Question[] | undefined) ?? [],
+      (da.answers as Record<string, unknown> | null) ?? {},
+    ).then(presignAnswerRows),
+  ]);
+
   const blindLabel = await domainApplicationBlindLabel({ cycleId, domainApplicationId: da.id });
   const applicant = blindLabel ? blindUser(da.application.user, blindLabel) : da.application.user;
 
@@ -150,11 +164,13 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         domain: da.domain ?? null,
         challengeQuestions: da.challengeFormVersion?.questions ?? [],
         interviewPrepNote: da.interviewPrepNote,
+        answerRows: challengeRows,
       },
       application: {
         id: da.application.id,
         answers: da.application.answers,
         generalQuestions: da.application.applicationFormVersion?.questions ?? [],
+        answerRows: generalRows,
         applicant,
       },
       reviews: da.reviews,

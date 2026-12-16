@@ -6,12 +6,14 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("~/lib/geocode.server", () => ({ geocodePlace: vi.fn() }));
+vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 vi.mock("~/lib/places/cities.server", () => ({ getCity: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { geocodePlace } from "~/lib/geocode.server";
 import { emit } from "~/lib/events/emit.server";
 import { getCity } from "~/lib/places/cities.server";
+import { isCore } from "~/lib/roles";
 import { updateProfileFields } from "../profile-update.server";
 
 const db = prisma as any;
@@ -23,6 +25,86 @@ beforeEach(() => {
   (prisma as any).$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
   db.user.findUnique.mockResolvedValue({ currentLocation: null });
   db.user.update.mockResolvedValue({});
+  vi.mocked(isCore).mockResolvedValue(false);
+});
+
+describe("fields the membership status is worked out from", () => {
+  const alum = {
+    classYear: 2020,
+    netId: "f00alum",
+    membershipStatus: "Alumni",
+    membershipStatusOverride: null,
+    graduatedAt: null,
+    dartmouthIsAlum: null,
+    dartmouthIsStudent: null,
+    dartmouthAffiliation: null,
+    dartmouthDepartmentClass: null,
+  };
+  const active = { ...alum, classYear: 2099, netId: null, membershipStatus: "Active" };
+
+  it.each([[2099], [""]])("stops an alum setting their own class year to %s", async (classYear) => {
+    db.user.findUnique.mockResolvedValue(alum);
+    await expect(updateProfileFields("u1", { classYear }, opts)).rejects.toMatchObject({
+      field: "classYearLocked",
+      status: 400,
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("treats a member whose class has graduated as an alum before the sync has run", async () => {
+    db.user.findUnique.mockResolvedValue({ ...alum, membershipStatus: "Active" });
+    await expect(updateProfileFields("u1", { classYear: 2099 }, opts)).rejects.toMatchObject({
+      field: "classYearLocked",
+    });
+  });
+
+  it("lets an alum correct their class year to another graduated year", async () => {
+    db.user.findUnique.mockResolvedValue(alum);
+    await updateProfileFields("u1", { classYear: 2019 }, opts);
+    expect(written()).toEqual({ classYear: 2019 });
+  });
+
+  it("lets an alum whose status does not rest on class year change it", async () => {
+    db.user.findUnique.mockResolvedValue({ ...alum, dartmouthIsAlum: true });
+    await updateProfileFields("u1", { classYear: 2099 }, opts);
+    expect(written()).toEqual({ classYear: 2099 });
+  });
+
+  it("stops an alum setting or changing their own NetID", async () => {
+    for (const row of [alum, { ...alum, netId: null }]) {
+      db.user.findUnique.mockResolvedValue(row);
+      await expect(updateProfileFields("u1", { netId: "f00kid" }, opts)).rejects.toMatchObject({
+        field: "netIdLocked",
+      });
+    }
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("stops a current member changing a NetID that is already set, but lets them add one", async () => {
+    db.user.findUnique.mockResolvedValue({ ...active, netId: "f00old" });
+    await expect(updateProfileFields("u1", { netId: "f00new" }, opts)).rejects.toMatchObject({
+      field: "netIdLocked",
+    });
+    db.user.findUnique.mockResolvedValue(active);
+    await updateProfileFields("u1", { netId: "f00new", classYear: 2100 }, opts);
+    expect(written()).toEqual({ netId: "f00new", classYear: 2100 });
+  });
+
+  it("accepts a save that repeats the stored values", async () => {
+    db.user.findUnique.mockResolvedValue(alum);
+    await updateProfileFields("u1", { netId: "F00ALUM", classYear: "2020", hometown: "Hanover" }, opts);
+    expect(written()).toEqual({ netId: "f00alum", classYear: 2020, hometown: "Hanover" });
+    expect(isCore).not.toHaveBeenCalled();
+  });
+
+  it("lets Core change both for a member", async () => {
+    db.user.findUnique.mockResolvedValue(alum);
+    vi.mocked(isCore).mockResolvedValue(true);
+    const request = new Request("http://x/members/u1");
+    await updateProfileFields("u1", { netId: "f00new", classYear: 2099 }, { ...opts, actorId: "core-1", request });
+    expect(isCore).toHaveBeenCalledWith("core-1", request);
+    expect(written()).toEqual({ netId: "f00new", classYear: 2099 });
+  });
 });
 
 describe("validation", () => {

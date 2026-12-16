@@ -20,7 +20,10 @@ import { listCertificateTemplates, getOfferingCertificateBinding } from "~/educa
 import { certificateEligibility } from "~/education/lib/certificates.server";
 import { listFeedbackResults, SESSION_FEEDBACK_SLOT, INSTRUCTOR_EXIT_SLOT } from "~/education/lib/feedback.server";
 import { getJourneyActivity, getOfferingJourney, listPairableJourneys } from "~/education/lib/journey-link.server";
+import { listBindableForms } from "~/forms/lib/form-binding.server";
 import { prisma } from "~/lib/db.server";
+import type { Question } from "~/types";
+import { formAnswerRows } from "~/forms/lib/answer-rows.server";
 import { repeatTermOptions } from "~/calendar/lib/repeat-terms.server";
 import { getCollabToken } from "~/lib/collab-token.server";
 import { listOfferingEmsBookings } from "~/education/lib/ems-booking.server";
@@ -120,13 +123,9 @@ export async function loadManageOffering(request: Request, offeringId: string) {
 
   // Feedback bindings + results. Instructors see anonymized rows; Core may
   // see identities (moderation escape hatch).
-  const [publishedForms, feedbackBindings, sessionFeedback, exitFeedback] =
+  const [bindableForms, feedbackBindings, sessionFeedback, exitFeedback] =
     await Promise.all([
-      prisma.form.findMany({
-        where: { published: true, publicToken: { not: null } },
-        select: { id: true, name: true },
-        orderBy: { name: "asc" },
-      }),
+      listBindableForms(),
       prisma.educationFormBinding.findMany({
         where: { offeringId: offeringId },
         select: { slot: true, formId: true },
@@ -149,6 +148,18 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     ]);
 
   const attendanceMatrix = await getAttendanceMatrix(offeringId);
+
+  const applicationsWithRows = await Promise.all(
+    applications.map(async (a) => ({
+      ...a,
+      answerRows: a.formSubmission
+        ? await formAnswerRows(
+            (a.formSubmission.formVersion.questions as unknown as Question[]) ?? [],
+            (a.formSubmission.answers as Record<string, unknown>) ?? {},
+          )
+        : [],
+    })),
+  );
 
   // Instructors split by membership: members flow through the checkbox picker
   // (set-instructors), external Dartmouth instructors through the invite
@@ -236,13 +247,13 @@ export async function loadManageOffering(request: Request, offeringId: string) {
     journey,
     journeyActivity,
     pairableJourneys: journey ? [] : await listPairableJourneys(gate.auth.user.sub, request),
-    publishedForms,
+    bindableForms,
     feedbackBindings,
     sessionFeedback,
     exitFeedback,
     feedbackSessionId: rosterSessionId,
     offering,
-    applications: applications.map((a) => ({
+    applications: applicationsWithRows.map((a) => ({
       ...a,
       note: notes.get(a.id)
         ? {

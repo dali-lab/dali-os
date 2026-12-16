@@ -199,6 +199,43 @@ describe("projects:my-organization", () => {
   });
 });
 
+describe("projects:need-my-roles-in-term", () => {
+  const eligFindMany = prisma.domainEligibility.findMany as ReturnType<typeof vi.fn>;
+
+  it("offers only the term's projects with planned spots in the member's hired, staffable domains", async () => {
+    eligFindMany.mockResolvedValue([{ domainId: "arvr" }, { domainId: "fullstack" }]);
+    const options = await resolveReferenceOptions("projects:need-my-roles-in-term", { userId: "u1", termId: "t1" });
+
+    expect(eligFindMany.mock.calls[0][0].where).toEqual({ userId: "u1", domain: { isSystem: false } });
+    expect(findMany.mock.calls[0][0].where).toEqual({
+      isPrivate: false,
+      status: { not: "Archived" },
+      projectTerms: { some: { termId: "t1" } },
+      roleRequests: { some: { termId: "t1", slots: { gt: 0 }, domainId: { in: ["arvr", "fullstack"] } } },
+    });
+    expect(options.map((o) => o.value)).toEqual(["p1"]);
+  });
+
+  it("honors the question's left-out projects", async () => {
+    eligFindMany.mockResolvedValue([{ domainId: "arvr" }]);
+    findMany.mockResolvedValue([projectRow(), projectRow({ id: "engs", name: "ENGS" })]);
+    const options = await resolveReferenceOptions("projects:need-my-roles-in-term", {
+      userId: "u1",
+      termId: "t1",
+      excludeIds: ["engs"],
+    });
+    expect(options.map((o) => o.value)).toEqual(["p1"]);
+  });
+
+  it("is empty with no hired domain, no member or no term, without listing projects", async () => {
+    eligFindMany.mockResolvedValue([]);
+    expect(await resolveReferenceOptions("projects:need-my-roles-in-term", { userId: "u1", termId: "t1" })).toEqual([]);
+    expect(await resolveReferenceOptions("projects:need-my-roles-in-term", { termId: "t1" })).toEqual([]);
+    expect(await resolveReferenceOptions("projects:need-my-roles-in-term", { userId: "u1" })).toEqual([]);
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
 describe("domains:my-eligibility", () => {
   const eligFindMany = prisma.domainEligibility.findMany as ReturnType<typeof vi.fn>;
 

@@ -7,7 +7,7 @@ import { visiblePages } from "~/forms/lib/form-logic";
 import { formatInstantWithZoneLabel } from "~/lib/timezone";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { useDialog } from "~/components/ui/dialog";
-import { buttonClasses } from "~/components/ui/Button";
+import { Button } from "~/components/ui/Button";
 import type { PortalDomain, PortalLoaderData, PortalTargetDomain } from "~/hiring/lib/internal-cycle-portal.server";
 import { DomainApplicationCard } from "~/hiring/components/ApplicationTracker";
 
@@ -232,7 +232,7 @@ function FormView({
     <div className="space-y-8">
       {showDomainPicker && (
         <section className={pager.index === 0 ? undefined : "hidden"}>
-          <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground mb-3">
+          <h2 className="font-heading text-lg font-semibold text-foreground mb-3">
             Target domains
           </h2>
           <p className="text-xs text-muted-foreground mb-3">
@@ -266,7 +266,7 @@ function FormView({
       )}
 
       <section className={showDomainPicker && pager.index === 0 ? "hidden" : undefined}>
-        <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-foreground mb-3">
+        <h2 className="font-heading text-lg font-semibold text-foreground mb-3">
           Questions
         </h2>
         <div className="space-y-5">
@@ -293,49 +293,41 @@ function FormView({
 
       <div className="flex flex-wrap items-center gap-3">
         {!pager.isFirst && (
-          <button
-            type="button"
-            onClick={pager.goBack}
-            disabled={busy}
-            className="px-5 py-2 rounded-full border-2 border-border text-sm font-semibold text-muted-foreground hover:border-os-accent hover:text-os-accent transition disabled:opacity-50"
-          >
+          <Button type="button" variant="secondary" size="sm" onClick={pager.goBack} disabled={busy}>
             Back
-          </button>
+          </Button>
         )}
         {pager.multi && (
           <span className="text-xs text-muted-foreground">
             Step {pager.index + 1 + domainPageOffset} of {pager.pages.length + domainPageOffset}
           </span>
         )}
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
           onClick={() => submitForm("save-draft")}
           disabled={busy}
-          className="px-5 py-2 rounded-full border-2 border-border text-sm font-semibold text-muted-foreground hover:border-os-accent hover:text-os-accent transition disabled:opacity-50"
         >
           {busy && fetcher.formData?.get("intent") === "save-draft" ? "Saving…" : "Save draft"}
-        </button>
+        </Button>
         {pager.isLast ? (
-          <button
-            type="button"
-            onClick={() => submitForm("submit")}
-            disabled={busy}
-            className={buttonClasses("primary", "md")}
-          >
+          <Button type="button" variant="primary" size="sm" onClick={() => submitForm("submit")} disabled={busy}>
             {busy && fetcher.formData?.get("intent") === "submit" ? "Submitting…" : "Submit"}
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => {
               const missing = pager.goNext((q) => answers[q.key]);
               if (missing) setError(`"${missing.data.label}" is required.`);
               else setError(null);
             }}
-            className={buttonClasses("primary", "md")}
           >
             Next
-          </button>
+          </Button>
         )}
       </div>
     </div>

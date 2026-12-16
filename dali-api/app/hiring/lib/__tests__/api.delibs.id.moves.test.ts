@@ -18,12 +18,13 @@ vi.mock("~/lib/roles");
 
 import { prisma } from "~/lib/db.server";
 import { requireAuth, requireCoreOrDomainLead } from "~/lib/auth";
-import { isCore, isDomainLead, hasCycleAccess } from "~/lib/roles";
+import { isCore, isCoreCycle, isDomainLead, isLeadOfDomain } from "~/lib/roles";
 import { action } from "~/hiring/routes/api.delibs.$id.moves";
 
 const USER_ID = "user-1";
 const SESSION_ID = "delibs-1";
 const CYCLE_ID = "cycle-1";
+const DOMAIN_ID = "domain-1";
 
 const mockTx: any = {
   delibsSession: {
@@ -44,7 +45,7 @@ beforeEach(() => {
   mockTx.delibsSession.update = vi.fn();
 
   (mockPrisma as any).delibsSession = {
-    findUnique: vi.fn().mockResolvedValue({ applicationCycleId: CYCLE_ID }),
+    findUnique: vi.fn().mockResolvedValue({ applicationCycleId: CYCLE_ID, domainId: DOMAIN_ID }),
   };
 
   // Run callback against mockTx; serialize concurrent transactions one at a
@@ -70,7 +71,8 @@ beforeEach(() => {
   } as any);
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isDomainLead).mockResolvedValue(true);
-  vi.mocked(hasCycleAccess).mockResolvedValue(true);
+  vi.mocked(isCoreCycle).mockResolvedValue(false);
+  vi.mocked(isLeadOfDomain).mockResolvedValue(true);
 });
 
 function makeRequest(body: Record<string, unknown>) {
@@ -264,9 +266,8 @@ describe("POST /api/hiring/delibs/:id/moves", () => {
     expect(mockTx.delibsSession.update).not.toHaveBeenCalled();
   });
 
-  it("returns 403 when the caller has a lead role but no access to the session's cycle", async () => {
-    vi.mocked(isCore).mockResolvedValue(true);
-    vi.mocked(hasCycleAccess).mockResolvedValue(false);
+  it("returns 403 for a lead of a different domain than the session's", async () => {
+    vi.mocked(isLeadOfDomain).mockImplementation(async (_userId, domainId) => domainId !== DOMAIN_ID);
 
     const res = await action({
       request: makeRequest({ cardId: "card-a", toColumn: "Interview" }),
@@ -291,7 +292,20 @@ describe("POST /api/hiring/delibs/:id/moves", () => {
     expect(mockPrisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it("calls hasCycleAccess with the session's applicationCycleId before proceeding", async () => {
+  it("returns 403 for a domain lead on a Lab members cycle", async () => {
+    vi.mocked(isCoreCycle).mockResolvedValue(true);
+
+    const res = await action({
+      request: makeRequest({ cardId: "card-a", toColumn: "Interview" }),
+      params: { id: SESSION_ID },
+      context: {},
+    } as any);
+
+    expect(res.status).toBe(403);
+    expect(mockPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("checks the caller leads the session's domain before proceeding", async () => {
     mockTx.delibsSession.findUnique.mockResolvedValue({
       id: SESSION_ID,
       roundId: "first",
@@ -315,6 +329,11 @@ describe("POST /api/hiring/delibs/:id/moves", () => {
     } as any);
 
     expect(res.status).toBe(200);
-    expect(hasCycleAccess).toHaveBeenCalledWith(USER_ID, CYCLE_ID);
+    expect(isLeadOfDomain).toHaveBeenCalledWith(USER_ID, DOMAIN_ID);
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

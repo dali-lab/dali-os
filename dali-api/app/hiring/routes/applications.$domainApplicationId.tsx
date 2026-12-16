@@ -1,4 +1,5 @@
 import { redirect, useLoaderData, useSearchParams } from "react-router";
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { setApplicationHiringNote } from "~/hiring/lib/application-status.server";
 import { isAdminOnlyCycle } from "~/hiring/lib/applicant-groups";
 import { safeParseJsonString } from "~/forms/lib/forms-data";
@@ -7,7 +8,7 @@ import { prisma } from "~/lib/db.server";
 import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { getUserRoles } from "~/lib/roles";
+import { getUserRoles, isLeadOfDomain } from "~/lib/roles";
 import { resolvePhotoUrl } from "~/lib/photo";
 import { requireApiSignedOrForbidden, requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { presignAnswers } from "~/hiring/lib/presign";
@@ -214,10 +215,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
   const canMoveStage =
     hasLeadAccess ||
     (leadSeesAllDomains &&
-      (await prisma.domainLeadAssignment.findFirst({
-        where: { userId: auth.user.sub, domainId: effectiveDomainId },
-        select: { id: true },
-      })) != null);
+      (await isLeadOfDomain(auth.user.sub, effectiveDomainId)));
 
   // Submitted reviews, interviews (+ assignments + latest note per assignment),
   // decisions, and delibs sessions for this DA — all in parallel.
@@ -562,6 +560,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     application,
     applicationId: da.application.id,
     questionLabels,
+    referenceLabels: await applicationReferenceLabels(application),
     criterionLabels,
     reviews,
     interviews,
@@ -642,6 +641,7 @@ export default function ApplicationReadOnlyDetail() {
           <ApplicationViewer
             application={data.application}
             questionLabels={data.questionLabels}
+            referenceLabels={data.referenceLabels}
             initialAnnotations={selected?.annotations ?? []}
             readOnly
           />

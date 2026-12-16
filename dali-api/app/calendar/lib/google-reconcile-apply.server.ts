@@ -105,6 +105,8 @@ export function toPlanMeeting(row: MeetingRow): PlanMeeting {
     participantUserIds: row.participantUserIds,
     googleAddedUserIds: row.googleAddedUserIds,
     googleOrganizerEmail: row.googleOrganizerEmail,
+    organizerCalendarLinkId: row.organizerCalendarLinkId,
+    organizerCalendarId: row.organizerCalendarId,
     googleSnapshot: asSnapshot(row.googleSnapshot),
     googlePushPending: row.googlePushPending,
     exceptions: row.exceptions,

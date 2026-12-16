@@ -100,7 +100,7 @@ describe("Checkbox / Radio / Toggle os-shell markers", () => {
   it("os tone draws the check in the page colour so it reads on the pale dark accent", () => {
     mount(createElement(Checkbox, { checked: true, onChange: () => {}, tone: "os" }));
     const mark = container.querySelector(".dali-check-mark")!.getAttribute("class")!;
-    expect(mark).toContain("text-os-bg");
+    expect(mark).toContain("text-os-on-accent");
     expect(mark).not.toContain("text-white");
     expect(container.querySelector(".dali-check")!.className).toContain("peer-checked:bg-os-accent");
   });

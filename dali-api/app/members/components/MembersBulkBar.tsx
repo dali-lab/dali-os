@@ -23,12 +23,14 @@ const RAISED =
 export function MembersBulkBar({
   selected,
   canEdit,
+  canGrantRoles,
   groups,
   domains,
   onClear,
 }: {
   selected: MemberRow[];
   canEdit: boolean;
+  canGrantRoles: boolean;
   groups: BulkGroupOption[];
   domains: BulkDomainOption[];
   onClear: () => void;
@@ -105,8 +107,8 @@ export function MembersBulkBar({
               </Button>
             }
           >
-            <MenuItem onSelect={() => setModal("core-title")}>Add Core title</MenuItem>
-            <MenuItem onSelect={() => setModal("domain-lead")}>Make domain lead</MenuItem>
+            {canGrantRoles && <MenuItem onSelect={() => setModal("core-title")}>Add Core title</MenuItem>}
+            {canGrantRoles && <MenuItem onSelect={() => setModal("domain-lead")}>Make domain lead</MenuItem>}
             <MenuItem onSelect={() => setModal("status")}>Change status</MenuItem>
           </Menu>
         )}

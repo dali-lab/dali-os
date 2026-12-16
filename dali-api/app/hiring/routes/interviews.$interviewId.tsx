@@ -1,8 +1,10 @@
 import { useState, useCallback } from 'react'
+import { applicationReferenceLabels } from "~/hiring/lib/application-reference-labels.server";
 import { useLoaderData, useSearchParams } from 'react-router'
 import { redirect } from 'react-router'
 import { Check, Video, MapPin, Users } from 'lucide-react'
 import { prisma } from '~/lib/db.server'
+import { HIRING_APPLICANT_USER_SELECT, HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from '~/lib/login-next'
 import { resolvePhotoUrl } from '~/lib/photo'
@@ -89,7 +91,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
       assignments: {
         include: {
           cycleInterviewer: {
-            include: { user: true },
+            include: { user: { select: HIRING_STAFF_USER_SELECT } },
           },
         },
       },
@@ -97,7 +99,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
         include: {
           application: {
             include: {
-              user: true,
+              user: { select: HIRING_APPLICANT_USER_SELECT },
               applicationFormVersion: { select: { questions: true, intro: true } },
               applicationCycle: { select: { name: true } },
             },
@@ -108,7 +110,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
             where: { submittedAt: { not: null } },
             orderBy: { submittedAt: 'asc' },
             include: {
-              cycleReviewer: { include: { user: true } },
+              cycleReviewer: { include: { user: { select: HIRING_STAFF_USER_SELECT } } },
             },
           },
         },
@@ -210,6 +212,19 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   }
 
+  const interviewApplication = interviewWithPresignedAnswers.domainApplication
+  const referenceLabels = await applicationReferenceLabels({
+    answers: interviewApplication.application.answers,
+    generalChallengeVersion: interviewApplication.application.applicationFormVersion,
+    domainApplications: [
+      {
+        answers: interviewApplication.answers,
+        challengeVersion: interviewApplication.challengeFormVersion,
+        continuedInterest: interviewApplication.continuedInterest,
+      },
+    ],
+  })
+
   // Build user display name for cursors
   const fallbackName = [member.firstName, member.lastName].filter(Boolean).join(' ') || auth.user.email
   const presenceUser = await getPresenceUser(auth.user.sub, fallbackName)
@@ -240,6 +255,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
 
   return {
       interview: interviewWithPresignedAnswers,
+      referenceLabels,
       educationEngagement,
       hiringEventEngagement,
       priorApplications,
@@ -275,6 +291,7 @@ const RECORD_CONSENT = {
 export default function InterviewDetailPage() {
   const {
     interview,
+    referenceLabels,
     myAssignment,
     criteriaByKey,
     collabToken,
@@ -477,6 +494,7 @@ export default function InterviewDetailPage() {
           <ApplicationViewer
             application={viewerApplication as any}
             questionLabels={questionLabels}
+            referenceLabels={referenceLabels}
             readOnly
           />
           <EducationEngagementPanel entries={educationEngagement} defaultOpen={false} />

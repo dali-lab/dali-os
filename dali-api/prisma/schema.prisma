@@ -82,9 +82,9 @@ model User {
   name          String  @default("")
 
   // ─── BetterAuth admin plugin (Phase 3 — impersonation) ────────────────────
-  // `role` exists only to satisfy the admin plugin's impersonate gate — the
-  // /admin/impersonate route JIT-sets it to "admin" for the acting admin;
-  // authorization otherwise stays in the role tables (AdminMembership et al.).
+  // `role` belongs to the admin plugin. /admin/impersonate holds "admin" on the
+  // acting admin only for the length of that request; authorization stays in
+  // the role tables (AdminMembership et al.).
   // The ban* columns are unused (we don't use the ban feature) but the plugin's
   // session hook references user.banned, so they must exist.
   role       String?
@@ -440,6 +440,7 @@ model User {
 
   // ─── Onboarding journeys ──────────────────────────────────────────────────
   journeysCreated       OnboardingJourney[]
+  journeyRevisions      OnboardingJourneyRevision[]
   journeyCollaborations OnboardingJourneyCollaborator[]
   journeyProgress       OnboardingJourneyProgress[]
   labSubmissions        OnboardingLabSubmission[]       @relation("LabSubmissionLearner")
@@ -3817,6 +3818,7 @@ model Term {
   courseOfferings       CourseOffering[]
   projectChartStrings   ProjectChartString[]
   mentorshipForms       MentorshipTermForm[]
+  mentorshipSubmissions FormSubmission[]
   coreMilestones        CoreMilestone[]
   maintenanceStarts     ProjectMaintenance[]
 
@@ -5901,6 +5903,11 @@ model FormSubmission {
   educationSessionId  String?
   educationSession    EducationSession?  @relation(fields: [educationSessionId], references: [id], onDelete: SetNull)
 
+  // Mentorship context, set when this submission was filled through a term
+  // form binding. Null for every other submission.
+  mentorshipTermId String?
+  mentorshipTerm   Term?   @relation(fields: [mentorshipTermId], references: [id], onDelete: SetNull)
+
   answers Json
 
   partnerApplication   PartnerApplication?
@@ -5918,6 +5925,7 @@ model FormSubmission {
   @@index([formVersionId])
   @@index([staffingCycleId, slot])
   @@index([educationOfferingId, slot])
+  @@index([formId, mentorshipTermId])
 }
 
 // The answers a response held before one manager edit, so an edit can be
@@ -8499,6 +8507,7 @@ model OnboardingJourney {
   progress      OnboardingJourneyProgress[]
   submissions   OnboardingLabSubmission[]
   versions      OnboardingJourneyVersion[]
+  revisions     OnboardingJourneyRevision[]
   offering      EducationOffering?
 
   @@index([domainId])
@@ -8518,6 +8527,24 @@ model OnboardingJourneyVersion {
   progress OnboardingJourneyProgress[]
 
   @@unique([journeyId, number])
+}
+
+// One point in a journey draft's edit history: who changed it and the content
+// after the change. Edits by the same person close together share one row.
+model OnboardingJourneyRevision {
+  id            String   @id @default(cuid())
+  createdAt     DateTime @default(now())
+  journeyId     String
+  authorId      String?
+  // "edit", "publish" or "restore".
+  kind          String
+  versionNumber Int?
+  content       Json
+
+  journey OnboardingJourney @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  author  User?             @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([journeyId, createdAt])
 }
 
 model OnboardingJourneyCollaborator {
@@ -8984,6 +9011,7 @@ model CardStatementCharge {
   refundOfChargeId String?
   importedById     String
   importedAt       DateTime              @default(now())
+  importBatchId    String?
   card             ExpenseCard           @relation(fields: [cardId], references: [id], onDelete: Restrict)
   refundOf         CardStatementCharge?  @relation("ChargeRefund", fields: [refundOfChargeId], references: [id], onDelete: SetNull)
   refunds          CardStatementCharge[] @relation("ChargeRefund")
@@ -8991,6 +9019,7 @@ model CardStatementCharge {
 
   @@unique([cardId, fingerprint])
   @@index([cardId, postedAt])
+  @@index([cardId, importBatchId])
 }
 
 enum BookingLinkKind {

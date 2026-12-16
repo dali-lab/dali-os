@@ -37,7 +37,7 @@ Opening a project from a link to the old Overview or Tasks tabs lands you on **P
 
 - **Everyone in the lab** can read any project page.
 - **Core, and anyone staffed on the project in any term**, can edit content: rename the project, change its icon, edit the description and details, work with epics, stories and tasks, and manage the project's files. Everyone else sees the same page read-only.
-- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Core also reassigns a team member's level from the Team section.
+- **Only Core** can change project scope and settings: status, visibility, recording policy, declared roles, terms, challenges, partner links and principal investigators. Only Core can also change the calendar email, GitHub team, Slack channel and repositories under **Project details**. Everyone else on the project sees those four as text when editing. Repositories are `https://github.com` links in the lab's GitHub organization. Core also reassigns a team member's level from the Team section.
 
 Core principal investigators are listed per term under **Principal Investigators** on **Project details**.
 

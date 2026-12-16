@@ -51,6 +51,7 @@ import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { COLLAB_SOURCES } from "~/collab/sources";
 import { authorizeCollabDoc } from "../collabAuth.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 
 const mockPrisma = prisma as any;
 
@@ -567,6 +568,23 @@ describe("authorizeCollabDoc", () => {
 
       mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia1" });
       expect(await authorizeCollabDoc("instr1", "edusubmission:s1:feedback")).toMatchObject(allowed());
+    });
+
+    it("gives an instructor's member-only caller no instructor access to course docs", async () => {
+      const db = mockPrisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>>;
+      db.educationAssignment = { findUnique: vi.fn().mockResolvedValue({ offeringId: "off1", session: null }) };
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue(submission("student1"));
+      mockPrisma.educationOffering.findUnique.mockResolvedValue({ id: "off1" });
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue({ id: "ia1" });
+      const docs = ["edusubmission:s1:feedback", "edusubmission:s1:content", "eduoffering:off1:description", "eduassignment:a1:instructions"];
+      for (const doc of docs) {
+        expect(await authorizeCollabDoc("instr1", doc), doc).toMatchObject(allowed());
+        expect(await runWithoutElevatedRoles(() => authorizeCollabDoc("instr1", doc)), doc).toMatchObject(denied());
+      }
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue(submission("instr1"));
+      expect(
+        await runWithoutElevatedRoles(() => authorizeCollabDoc("instr1", "edusubmission:s1:content")),
+      ).toMatchObject(allowed());
     });
   });
 

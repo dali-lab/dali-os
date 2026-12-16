@@ -264,6 +264,8 @@ const PROFILE_ERRORS: Record<ProfileField, string> = {
     "That NetID is already on another account — contact ops to merge or correct the duplicate.",
   unique:
     "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  classYearLocked: "That class year would make you a current member again. Ask Core to change it.",
+  netIdLocked: "Ask Core to change your NetID.",
   askMeAbout: "Pick up to 10 topics, 40 characters each.",
   study: "Add up to 4 majors or minors, 60 characters each.",
   textLength: "Keep it under 300 characters.",

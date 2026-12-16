@@ -83,7 +83,7 @@ describe("POST /api/hiring/decisions/:id/start-term", () => {
     vi.mocked(isCore).mockResolvedValue(false);
     const res = await post("t-27w");
     expect(res.status).toBe(403);
-    expect(db.decision.findUnique).not.toHaveBeenCalled();
+    expect(db.application.update).not.toHaveBeenCalled();
   });
 
   it("404s for an unknown decision", async () => {
@@ -108,4 +108,9 @@ describe("POST /api/hiring/decisions/:id/start-term", () => {
     } as any)) as Response;
     expect(res.status).toBe(405);
   });
+});
+
+beforeEach(async () => {
+  const roles = await import("~/lib/roles");
+  vi.mocked(roles.isCycleAdmin).mockImplementation(async (userId) => !!(await roles.isCore(userId)));
 });

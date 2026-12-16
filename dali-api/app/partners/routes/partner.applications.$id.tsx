@@ -27,6 +27,7 @@ import {
   loadSowEditorSession,
 } from "~/partners/lib/partner-sow-view.server";
 import { sowStatus } from "~/partners/lib/partner-sow";
+import { AnswerValue } from "~/forms/components/AnswerValue";
 import { formAnswerRows, type FormAnswerRow } from "~/forms/lib/answer-rows.server";
 import type { Question } from "~/types";
 import { Button } from "~/components/ui/Button";
@@ -298,7 +299,7 @@ export default function PartnerApplicationDetail({ actionData }: Route.Component
                 {formAnswers.map((row) => (
                   <div key={row.key}>
                     <dt className="mb-1 text-xs font-medium text-muted-foreground">{row.label}</dt>
-                    <dd className="whitespace-pre-wrap text-sm text-foreground">{row.value || "—"}</dd>
+                    <dd className="whitespace-pre-wrap text-sm text-foreground"><AnswerValue value={row.value} files={row.files} kind={row.kind} /></dd>
                   </div>
                 ))}
               </dl>

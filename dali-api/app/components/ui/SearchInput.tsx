@@ -28,7 +28,7 @@ export interface SearchInputProps
 // so a look change lands everywhere at once. The ref forwards to the <input> so
 // a modal's initialFocusRef (or any focus/scroll logic) still lands on the field.
 const BASE =
-  "w-full border border-border rounded-lg bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-accent/30";
+  "w-full border border-border rounded-lg bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-os-focus";
 
 const BARE = "w-full bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none";
 
@@ -49,7 +49,7 @@ export const SearchInput = forwardRef<HTMLInputElement, SearchInputProps>(
       return (
         <div
           className={cn(
-            variant === "bare" ? "w-full text-foreground" : cn(BASE, "focus-within:ring-2 focus-within:ring-os-accent/30"),
+            variant === "bare" ? "w-full text-foreground" : cn(BASE, "focus-within:ring-2 focus-within:ring-os-focus"),
             "flex items-center gap-1.5 pl-1.5 pr-3",
             size === "lg" ? "h-12" : size === "md" ? "h-9" : size === "xs" ? "h-7" : "h-8",
             containerClassName,

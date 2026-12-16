@@ -245,7 +245,7 @@ function FormSettingsFields({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <span className={heading}>Settings</span>
+        <span className={heading}>Responses</span>
         <Checkbox
           checked={oneResponse}
           onChange={(e) => saveSettings(e.target.checked, notify, isListed)}

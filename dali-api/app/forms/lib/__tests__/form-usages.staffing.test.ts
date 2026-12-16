@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   // Every other usage source empty; only the staffing binding matters here.
   for (const delegate of [
+    "mentorshipTermForm",
     "partnerApplicationFormBinding",
     "partnerSurveyFormBinding",
     "onboardingProfileFormBinding",
@@ -34,6 +35,7 @@ describe("staffing usage", () => {
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
       {
         slot: "intent-to-work",
+        staffingCycleId: "cyc-27w",
         staffingCycle: { term: { id: "term-27w", code: "27W" } },
       },
     ]);
@@ -80,6 +82,19 @@ describe("staffing usage", () => {
       );
     },
   );
+
+  it("carries each slot's saved columns, or null before any are matched", async () => {
+    const entry = { role: "target-level", label: "Applying For", source: "question", questionKey: "q-level", order: 0 };
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+      { slot: "level-up", staffingCycleId: "cyc-27w", columnMapping: { version: 1, entries: [entry] }, staffingCycle: { term: { id: "term-27w", code: "27W" } } },
+      { slot: "level-up", staffingCycleId: "cyc-26f", columnMapping: null, staffingCycle: { term: { id: "term-26f", code: "26F" } } },
+    ]);
+
+    const usages = await formUsages("form-1");
+
+    expect(usages.find((u) => u.termCode === "27W")?.columns).toEqual([entry]);
+    expect(usages.find((u) => u.termCode === "26F")?.columns).toBeNull();
+  });
 
   it("reports no staffing usage for an unbound form", async () => {
     mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([]);

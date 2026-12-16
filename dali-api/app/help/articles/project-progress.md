@@ -66,4 +66,4 @@ Select a story or an epic to open its panel beside the page. Stories keep notes,
 
 ## Add a task
 
-Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more** to keep the dialog open for the next task. Anywhere outside a project, the dialog first asks which project the task is for.
+Press **C** anywhere in the app, or choose **New task**, to open the new task dialog. Only the title is required. The dialog fills in the sprint, parent and owner from where you started, and you can change them. Turn on **Create more tasks** to keep the dialog open for the next task. To add a picture, drag an image onto the description, here or in an open task. Anywhere outside a project, the dialog first asks which project the task is for.

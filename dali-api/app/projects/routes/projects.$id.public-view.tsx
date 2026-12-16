@@ -10,6 +10,7 @@ import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { saveProjectShowcase } from "../lib/project-showcase.server";
+import { BadRequestError } from "~/lib/http-error";
 import { ProjectImageBanner } from "../components/ProjectImageBanner";
 import { ProjectViewSwitch } from "../components/ProjectViewSwitch";
 import { ProjectIcon } from "~/components/ProjectIcon";
@@ -209,7 +210,12 @@ export async function action({ request, params }: Route.ActionArgs) {
     data = { status: status as ProjectShowcaseStatus };
   }
 
-  await saveProjectShowcase({ projectId, actorId: auth.user.sub, data, request });
+  try {
+    await saveProjectShowcase({ projectId, actorId: auth.user.sub, data, request });
+  } catch (err) {
+    if (err instanceof BadRequestError) return { error: err.message };
+    throw err;
+  }
 
   return redirect(`/projects/${projectId}/public-view`);
 }

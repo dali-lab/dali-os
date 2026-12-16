@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const delegate of [
     "staffingCycleFormBinding",
+    "mentorshipTermForm",
     "partnerApplicationFormBinding",
     "partnerSurveyFormBinding",
     "onboardingProfileFormBinding",

@@ -12,6 +12,8 @@ export type CardForm = {
   categoryId: string;
   paidWith: string;
   reason: string;
+  attendeeIds: string[];
+  projectId: string;
 };
 
 export const OWN = "OWN";
@@ -26,7 +28,15 @@ export function initialForm(e: ExpenseView): CardForm {
     categoryId: e.categoryId ?? "",
     paidWith: e.paidWith === "OWN_CARD" ? OWN : e.cardId ? cardChoice(e.cardId) : "",
     reason: e.noReceiptReason ?? "",
+    attendeeIds: e.attendeeIds,
+    projectId: e.projectId ?? "",
   };
+}
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
+
+export function showsAttendees(e: ExpenseView, form: CardForm): boolean {
+  return e.teamMeal || form.attendeeIds.length > 0 || e.checks.some((c) => c.code === "team_meal_attendees");
 }
 
 export type CardMode = "edit" | "coding";
@@ -41,6 +51,8 @@ export function buildPatch(form: CardForm, e: ExpenseView, mode: CardMode): Reco
   if (form.date !== before.date) patch.purchasedAt = form.date || null;
   if (form.amount.trim() !== before.amount) patch.amount = form.amount.trim();
   if (e.noReceipt && form.reason !== before.reason) patch.noReceiptReason = form.reason;
+  if (form.projectId !== before.projectId) patch.projectId = form.projectId || null;
+  if (!sameIds(form.attendeeIds, before.attendeeIds)) patch.attendeeIds = form.attendeeIds;
   if (form.paidWith !== before.paidWith) {
     if (form.paidWith === OWN) Object.assign(patch, { paidWith: "OWN_CARD", cardId: null });
     else if (form.paidWith.startsWith("card:")) Object.assign(patch, { paidWith: "STAFF_CARD", cardId: form.paidWith.slice(5) });
@@ -83,7 +95,7 @@ export function permissionsFor(e: ExpenseView, viewer: ExpenseViewer): CardPermi
     canEdit: isFiler && (e.status === "DRAFT" || e.status === "RETURNED"),
     canDecide: e.status === "SUBMITTED" && canApproveExpense(viewer, ref),
     canWithdraw: isFiler && e.status === "SUBMITTED",
-    canDelete: isFiler && e.status === "DRAFT",
+    canDelete: isFiler && (e.status === "DRAFT" || e.status === "RETURNED"),
     canMarkPaid: e.status === "APPROVED" && e.paidWith === "OWN_CARD" && canMarkPaid(viewer, ref),
     canUnmatch: e.status === "APPROVED" && e.matched && canMatchCharge(viewer, ref),
   };

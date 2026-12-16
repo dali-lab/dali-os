@@ -266,7 +266,7 @@ export function Combobox<T extends string = string>({
                           isSelected ? "text-os-accent" : "opacity-0",
                         )}
                       />
-                      <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 flex-1 flex-col">
                         <span className="flex items-center gap-1.5 font-medium text-foreground">
                           {o.icon}
                           {renderLabel ? renderLabel(o, query.trim()) : o.label}

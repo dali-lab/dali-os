@@ -1,6 +1,7 @@
 import { redirect } from "react-router";
 import type { Route } from "./+types/confidentiality-agreements.$id";
 import { prisma } from "~/lib/db.server";
+import { HIRING_STAFF_USER_SELECT } from "~/hiring/lib/user-shapes";
 import { logAuditEvent } from "~/lib/audit";
 import { requireAuth, hasLabMemberRecord } from "~/lib/auth";
 import { renameAgreement, saveSigningVersion } from "~/signing/lib/document.server";
@@ -29,7 +30,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     where: { id: params.id, gateScope: "HiringCycle" },
     include: {
       versions: {
-        include: { createdBy: true },
+        include: { createdBy: { select: HIRING_STAFF_USER_SELECT } },
         orderBy: { versionNumber: "desc" },
       },
     },

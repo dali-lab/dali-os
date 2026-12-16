@@ -91,6 +91,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
       expense={data.expense}
       viewer={data.viewer}
       cards={data.fileableCards.length ? data.fileableCards : []}
+      filing={data.filing}
       categories={data.categories}
       actions={actions}
       onClose={close}
@@ -109,11 +110,7 @@ export function ExpensesPage({ data }: { data: ExpensesLoaderData }) {
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
         <h1 className="sr-only">{review ? "Expense review" : "Expenses"}</h1>
-        <p className="text-sm text-os-grey">
-          {review
-            ? "Approve what members filed, see every expense, and manage staff cards."
-            : "Drop a receipt and the details fill in automatically."}
-        </p>
+        {!review && <p className="text-sm text-os-grey">Drop a receipt and the details fill in automatically.</p>}
       </header>
 
       {tabs.length > 1 && <SegmentedTabButtons items={tabs} label="Expenses sections" />}

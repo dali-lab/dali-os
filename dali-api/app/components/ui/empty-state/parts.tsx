@@ -43,7 +43,7 @@ export function PlusBadge({ className }: { className: string }) {
 
 export function IconBadge({ icon }: { icon: ReactNode }) {
   return (
-    <div className="absolute -bottom-2.5 -right-2.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-os-accent text-os-bg">
+    <div className="absolute -bottom-2.5 -right-2.5 flex h-[22px] w-[22px] items-center justify-center rounded-full bg-os-accent text-os-on-accent">
       {icon}
     </div>
   );

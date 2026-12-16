@@ -231,7 +231,7 @@ function senderState(s: SenderInfo): { tone: Tone; label: string } {
 
 // One automated-email sender: the Gmail account DALI OS sends this area's mail
 // from (interview invites, partner invites, digests, sign-in links).
-function SenderRow({ sender: s }: { sender: SenderInfo }) {
+function SenderRow({ sender: s, canConnect }: { sender: SenderInfo; canConnect: boolean }) {
   const timeZone = useUserTimeZone();
   const fetcher = useFetcher();
   const dialog = useDialog();
@@ -305,12 +305,14 @@ function SenderRow({ sender: s }: { sender: SenderInfo }) {
         )}
       </div>
       <div className="flex items-center gap-1 md:justify-end">
-        <a
-          href={`/admin/authorize-gmail?purpose=${s.purpose}`}
-          className={s.sendAsEmail ? actionBtn() : actionBtnPrimary}
-        >
-          {s.sendAsEmail ? "Reconnect" : "Connect"}
-        </a>
+        {canConnect && (
+          <a
+            href={`/admin/authorize-gmail?purpose=${s.purpose}`}
+            className={s.sendAsEmail ? actionBtn() : actionBtnPrimary}
+          >
+            {s.sendAsEmail ? "Reconnect" : "Connect"}
+          </a>
+        )}
         {s.integrationId && (
           <Tooltip content="Disable">
             <button
@@ -346,7 +348,9 @@ export default function EmailSendersAdmin() {
       )}
       {gmailError && (
         <p role="alert" className="rounded-os-item bg-destructive/10 px-4 py-3 text-sm text-destructive">
-          Connecting failed ({gmailError}). Try again.
+          {gmailError === "wrong_account"
+            ? "That Google account is not an approved sender. Sign in to Google as one of the lab sender mailboxes and try again."
+            : `Connecting failed (${gmailError}). Try again.`}
         </p>
       )}
 
@@ -357,12 +361,13 @@ export default function EmailSendersAdmin() {
           </h2>
           <p className={cn(bodyText, "mt-1")}>
             The Gmail account DALI OS sends each area&apos;s automatic mail from: interview invites and decisions,
-            partner invites, notification digests and sign-in links. Unrelated to the inbox categories below.
+            partner invites, notification digests and sign-in links. Only an Admin can connect an account, and only an
+            approved lab sender mailbox. Unrelated to the inbox categories below.
           </p>
         </div>
         <ul className={panel}>
           {senders.map((s) => (
-            <SenderRow key={s.purpose} sender={s} />
+            <SenderRow key={s.purpose} sender={s} canConnect={canEdit} />
           ))}
         </ul>
       </section>

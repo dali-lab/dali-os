@@ -11,6 +11,8 @@ If you lead a domain, the **Domain** tab under [Hiring](/hiring) is your page fo
 
 If you don't lead a domain yet, the page says "You don't lead a domain yet."
 
+You lead a domain for a term. Your access carries over into the next term until that domain's leads for the new term are named. After that, only the new leads can manage the domain. The roster, reviews, deliberations and decisions you manage are your own domain's, and Lab members cycles are run by admins.
+
 ## What you see
 
 The page is a set of sections along the side. Which ones appear depends on the cycle's stage.
@@ -33,7 +35,7 @@ Deliberations appear once the cycle is Under Review. Each round is a separate bo
 
 1. In **Deliberations**, click **Start** for the round. The board opens with every qualifying application in the first column.
 2. Drag applications between columns. The columns depend on the round: a round that leads to interviews has **No Decision**, **Interview** and **Reject**, a middle round has **No Decision**, **Advance** and **Reject**, and the final round has **No Decision**, **Accept**, **Waitlist** and **Reject**. Everyone starts in **No Decision**, so move each person you want to accept, waitlist or reject. Changes save as you go, and reviewers watch a live read-only copy.
-3. Click a card to see the full application and all reviews. On rounds that lead to interviews, write the **Interview Prep Note** here. Interviewers see it on their interview page.
+3. Click a card to see the full application and all reviews in the side panel, beside the board. Use the arrows in the panel header, or **J** and **K**, to move to the next applicant. On rounds that lead to interviews, write the **Interview Prep Note** here. Interviewers see it on their interview page.
 4. When you are done, click **Close delibs** and confirm. Closing creates draft decisions. Anyone left in **No Decision** gets no decision. In earlier rounds, **Advance** creates no decision either: the closed board is what qualifies those people for the next round.
 
 A closed round can be reopened from the same row.

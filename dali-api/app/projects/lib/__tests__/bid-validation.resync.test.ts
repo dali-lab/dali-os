@@ -7,6 +7,7 @@ vi.mock("~/lib/db.server", () => ({
     formSubmission: { findMany: vi.fn(), update: vi.fn() },
     domainEligibility: { findMany: vi.fn() },
     projectDomain: { findMany: vi.fn() },
+    projectRoleRequest: { findMany: vi.fn(async () => []) },
     $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
   },
 }));

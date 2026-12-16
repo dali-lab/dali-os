@@ -43,7 +43,7 @@ describe("retention-janitor", () => {
     });
     expect(result.items).toBe(6);
     expect(result.note).toBe(
-      "notifications=3 taskReminders=2 meetingLogs=1 meetingRecordings=0 outboundStripped=0 outboundDeleted=0 jobRuns=0",
+      "notifications=3 taskReminders=2 meetingLogs=1 meetingRecordings=0 outboundStripped=0 subjectsStripped=0 outboundDeleted=0 jobRuns=0",
     );
   });
 
@@ -127,5 +127,25 @@ describe("retention-janitor", () => {
   it("registers a job run history setting defaulting to 30 days", () => {
     const setting = jobByName("retention-janitor")!.settings!.find((s) => s.key === "jobRunDays");
     expect(setting).toEqual({ key: "jobRunDays", label: "Keep job run history for", unit: "days", min: 1, max: 365, default: 30 });
+  });
+
+  it("clears the subject of sent sign-in and code mail after a day", async () => {
+    const now = new Date("2026-07-15T12:00:00Z");
+    await runRetentionJanitor({
+      now,
+      lastSuccessAt: null,
+      settings: { retentionMonths: 6, meetingTranscriptDays: 365, jobRunDays: 30 },
+    });
+    expect(mockPrisma.outboundMessage.updateMany).toHaveBeenCalledWith({
+      where: {
+        status: "Sent",
+        sentAt: { lt: new Date("2026-07-14T12:00:00Z") },
+        eventType: {
+          in: ["auth.email_otp", "auth.magic_link", "auth.verify_email", "account.contact_email_code", "booking.code"],
+        },
+        subject: { not: null },
+      },
+      data: { subject: null },
+    });
   });
 });

@@ -121,6 +121,25 @@ describe("get_application", () => {
     });
   });
 
+  it.each([
+    { isCore: true, isDomainLead: false },
+    { isCore: false, isDomainLead: true },
+  ])("limits %o to the domains they review on a Lab members cycle", async (flags) => {
+    mockPrisma.domainApplication.findUnique.mockResolvedValue(fakeDa);
+    vi.mocked(hasCycleAccess).mockResolvedValue(true);
+    vi.mocked(getUserRoles).mockResolvedValue({ isAdmin: false, ...flags } as any);
+    (prisma as any).applicationCycle.findUnique.mockResolvedValue({ applicants: "LabMembers" });
+    mockPrisma.cycleReviewer.findFirst.mockResolvedValue(null);
+    await expect(runGetApplication("u1", { domainApplicationId: "da1" })).rejects.toMatchObject({
+      status: 403,
+    });
+    expect(mockPrisma.cycleReviewer.findFirst).toHaveBeenCalledWith({
+      where: { userId: "u1", applicationCycleId: "cy1", domainId: "dom1" },
+      select: { id: true },
+    });
+    (prisma as any).applicationCycle.findUnique.mockReset();
+  });
+
   it("allows a reviewer assigned to the application's domain", async () => {
     mockPrisma.domainApplication.findUnique.mockResolvedValue(fakeDa);
     vi.mocked(hasCycleAccess).mockResolvedValue(true);

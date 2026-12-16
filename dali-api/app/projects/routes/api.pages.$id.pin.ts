@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.pages.$id.pin";
 import type { AuthSuccess } from "~/lib/auth";
 import { prisma } from "~/lib/db.server";
 import { setPagePinned } from "~/drive/lib/page-pin.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { requireProjectEditAccess, requireLabMemberSession } from "~/lib/auth";
 import { withCors, handlePreflight } from "~/lib/cors";
 
@@ -50,6 +51,9 @@ export async function action({ request, params }: Route.ActionArgs) {
     const gate = await requireProjectEditAccess(request, page.workspaceId!);
     if (!gate.ok) return gate.response;
     auth = gate.auth;
+  }
+  if (await lockedOutByLimitedFolder(auth.user.sub, pageId, request)) {
+    return withCors(request, Response.json({ error: "Forbidden" }, { status: 403 }));
   }
 
   let body: unknown;

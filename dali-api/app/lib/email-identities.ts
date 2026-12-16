@@ -32,3 +32,19 @@ export const EMAIL_PURPOSE_KEYS = Object.keys(EMAIL_PURPOSES) as EmailPurposeKey
 export function isEmailPurpose(value: unknown): value is EmailPurposeKey {
   return typeof value === "string" && value in EMAIL_PURPOSES;
 }
+
+export const DEFAULT_GMAIL_SENDER_ALLOWLIST = [
+  "applications@dali.dartmouth.edu",
+  "education@dali.dartmouth.edu",
+  "partners@dali.dartmouth.edu",
+  "notifications@dali.dartmouth.edu",
+];
+
+export function isAllowedSenderAccount(email: string, override?: string): boolean {
+  const fromEnv = (override ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  const allowed = fromEnv.length > 0 ? fromEnv : DEFAULT_GMAIL_SENDER_ALLOWLIST;
+  return allowed.includes(email.trim().toLowerCase());
+}

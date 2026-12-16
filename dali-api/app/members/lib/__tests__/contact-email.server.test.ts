@@ -155,7 +155,8 @@ describe("chooseContactEmail", () => {
     expect(db.user.update).not.toHaveBeenCalled();
     const mail = vi.mocked(enqueueOutbound).mock.calls[0][0];
     expect(mail).toMatchObject({ target: "ada@example.com", recipientUserId: "u1" });
-    expect(mail.subject).toBe(`Your DALI OS email change code: ${codeFromMail()}`);
+    expect(mail.subject).toBe("Your DALI OS email change code");
+    expect(mail.subject).not.toContain(codeFromMail());
     expect(mail.dedupKey).not.toContain(codeFromMail());
     expect(drainNow).toHaveBeenCalledWith(["ob1"]);
     expect(stored!.value).not.toContain(codeFromMail());

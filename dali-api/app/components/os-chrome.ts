@@ -6,11 +6,6 @@ import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 // dressed form — so a page's settings rail can repeat them four times over and
 // read from one source.
 
-/**
- * A dialog's card. `.os-modal-card` carries the 24px corner, hairline and cast
- * shadow (and its own padding). Pass the
- * size — every dialog picks its own — and nothing else.
- */
 export function modalCardClass(size?: string) {
   return cn(
     "os-modal-card",
@@ -87,7 +82,7 @@ export function useOsChrome() {
     /** The same control filled with the accent, for the row's lead actions (a
      *  meeting note's Attendance and Record). */
     actionBtnPrimary:
-      "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-os-accent bg-os-accent px-3 text-sm font-semibold text-os-bg transition-colors hover:border-os-accent-hover hover:bg-os-accent-hover touch:min-h-[40px] touch:min-w-[40px]",
+      "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-os-accent bg-os-accent px-3 text-sm font-semibold text-os-on-accent transition-colors hover:border-os-accent-hover hover:bg-os-accent-hover touch:min-h-[40px] touch:min-w-[40px]",
     /** The glyph inside `actionBtn`. The design draws its controls at 16px. */
     actionIcon: "h-4 w-4",
   };

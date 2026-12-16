@@ -63,6 +63,7 @@ import { PageBar } from '~/components/shell/PageBar'
 import { NewTaskAnywhere } from '~/projects/progress/new-task/NewTaskAnywhere'
 import { DockedNavigationProgress } from '~/components/NavigationProgress'
 import { PageBarSlotProvider, useShellHeaderHeight } from '~/components/shell/page-bar-slot'
+import { Z } from '~/components/ui/z'
 
 interface LayoutOSProps {
   user: { email: string; firstName?: string; lastName?: string }
@@ -246,6 +247,20 @@ export function LayoutOS({
   const accentArea =
     routeArea ??
     (['/calendar', '/email', '/drive', '/resources'].some((p) => path.startsWith(p)) ? activeArea : undefined)
+  const accentKey = accentArea?.key
+  useEffect(() => {
+    if (!accentKey) return
+    const vars: Record<string, string> = {
+      '--mode-accent': areaTint(accentKey),
+      '--mode-accent-hover': `color-mix(in srgb, ${areaTint(accentKey)} 78%, white)`,
+      '--mode-accent-ink': areaInk(accentKey),
+      '--mode-accent-ink-hover': `color-mix(in srgb, ${areaInk(accentKey)} 82%, black)`,
+    }
+    for (const [name, value] of Object.entries(vars)) document.body.style.setProperty(name, value)
+    return () => {
+      for (const name of Object.keys(vars)) document.body.style.removeProperty(name)
+    }
+  }, [accentKey])
   const adminAttention = useAdminAttention(activeArea?.key === 'admin', path)
   const activeSubtabs = activeArea ? visibleSubtabs(activeArea, roleFlags) : []
   const activeHref = activeArea ? activeSubtabHref(activeArea, path) : undefined
@@ -367,7 +382,6 @@ export function LayoutOS({
       onToggleBell={() => setBellOpen((o) => !o)}
       onOpenSearch={() => setPaletteOpen(true)}
       onHideRail={hideable ? toggleRail : undefined}
-      size="expanded"
       animated={hideable}
       favorites={favorites}
       onFavoritesChange={onFavoritesChange}
@@ -409,7 +423,7 @@ export function LayoutOS({
         } as React.CSSProperties
       }
       className={cn(
-        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-14 text-foreground md:flex-row md:pt-0',
+        'os-shell flex min-h-screen min-h-dvh flex-col bg-os-bg pt-os-topbar text-foreground md:flex-row md:pt-0',
         // `min-h-dvh` alone is a floor, so a page taller than the window still
         // grows the document — every `min-h-0`/`flex-1` below here can only
         // shrink against a *definite* height. A `fitViewport` page gets one, so
@@ -421,14 +435,14 @@ export function LayoutOS({
       )}
     >
       {!hideRail && (
-        <aside className="fixed inset-y-0 left-0 z-20 hidden w-[264px] flex-col border-r border-os-container bg-os-nav md:flex">
+        <aside className={`fixed inset-y-0 left-0 ${Z.shell} hidden w-[264px] flex-col border-r border-os-container bg-os-nav md:flex`}>
           <div className="os-rail-scale h-full">{renderRail(true)}</div>
           <RailEdgeHandle onToggle={toggleRail} />
         </aside>
       )}
 
       {/* Mobile top bar */}
-      <div className="os-nav-edge-b fixed inset-x-0 top-0 z-20 flex h-14 items-center justify-between bg-os-nav px-4 md:hidden">
+      <div className={`os-nav-edge-b fixed inset-x-0 top-0 ${Z.shell} flex h-os-topbar items-center justify-between bg-os-nav px-4 md:hidden`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -482,15 +496,15 @@ export function LayoutOS({
       {mobileNavOpen && (
         <>
           <div
-            className="fixed inset-0 z-30 bg-os-overlay md:hidden"
+            className={`fixed inset-0 ${Z.chrome} bg-os-overlay md:hidden`}
             onClick={() => setMobileNavOpen(false)}
             aria-hidden="true"
           />
           <aside
             id="os-mobile-nav"
-            className="os-nav-edge-r fixed inset-y-0 left-0 z-40 flex w-[276px] flex-col bg-os-nav shadow-xl md:hidden"
+            className={`os-nav-edge-r fixed inset-y-0 left-0 ${Z.chromeTop} flex w-[276px] flex-col bg-os-nav shadow-xl md:hidden`}
           >
-            {renderRail(false)}
+            <div className="os-rail-scale h-full">{renderRail(false)}</div>
           </aside>
         </>
       )}
@@ -513,7 +527,7 @@ export function LayoutOS({
         )}
         {/* Sticky because the page bar carries the document toolbar, which used
             to stick on its own (.doc-topbar). */}
-        <div ref={shellHeaderRef} className="relative sticky top-14 z-20 shrink-0 bg-os-bg md:top-0">
+        <div ref={shellHeaderRef} className={`relative sticky top-os-topbar ${Z.shell} shrink-0 bg-os-bg md:top-0`}>
           {showTabs && (
             <div className="hidden md:block">
               <DesktopTabStrip leading={hideRail ? railToggle : undefined} initial={tabsSnapshot} />

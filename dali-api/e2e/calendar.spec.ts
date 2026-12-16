@@ -48,6 +48,18 @@ test.describe('meeting with a guest and a room', () => {
     expect(res?.status()).toBe(404);
   });
 
+  test('the guest finds it with calendar search and lands on its day', async ({ page, loginAs }) => {
+    await loginAs({ daliEmail: GUEST.email });
+    await page.goto('/calendar');
+    await page.getByRole('button', { name: 'Search events' }).click();
+    await page.getByRole('textbox', { name: 'Search events' }).fill(title);
+    await page.getByRole('button', { name: new RegExp(title) }).click();
+    await expect(page).toHaveURL(new RegExp(`view=day.*anchor=${day}|anchor=${day}.*view=day`));
+
+    await page.keyboard.press('/');
+    await expect(page.getByRole('textbox', { name: 'Search events' })).toBeFocused();
+  });
+
   test('the meeting holds the room on the Rooms timeline', async ({ page, loginAs }) => {
     await loginAs({ daliEmail: GUEST.email });
     await page.goto(`/rooms?date=${day}`);

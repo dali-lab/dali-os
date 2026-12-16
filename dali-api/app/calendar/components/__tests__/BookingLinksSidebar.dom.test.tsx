@@ -111,5 +111,18 @@ describe("CalendarSidebar", () => {
     expect(bodyText()).not.toContain("Booking links");
     expect(bodyText()).not.toContain("Meet with");
   });
-});
 
+  it("opens the mobile calendars drawer from the toggle and closes it on Escape", async () => {
+    await mountPage(sidebar(false));
+    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+    await act(async () => {
+      document.body.querySelector<HTMLElement>("button[aria-label='Open calendars panel']")!.click();
+    });
+    const dialog = document.body.querySelector("[role='dialog']");
+    expect(dialog?.textContent).toContain("Calendars");
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(document.body.querySelector("[role='dialog']")).toBeNull();
+  });
+});

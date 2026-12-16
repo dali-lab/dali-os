@@ -2,7 +2,8 @@ import type { Route } from "./+types/api.domain-applications.$id.reviews";
 import { z } from "zod";
 import { prisma } from "~/lib/db.server";
 import { requireAuth } from "~/lib/auth";
-import { isCore, hasCycleAccess } from "~/lib/roles";
+import { hasCycleAccess } from "~/lib/roles";
+import { requireCycleAccess } from "~/hiring/lib/cycle-access.server";
 import { parseJson, idSchema } from "~/lib/validate";
 import { requireApiSignedOrForbidden } from "~/hiring/lib/confidentiality";
 import { createReviews } from "~/hiring/lib/reviews.server";
@@ -83,15 +84,13 @@ export async function action({ request, params }: Route.ActionArgs) {
   );
   if (gate) return gate;
 
-  if (!(await isCore(auth.user.sub))) {
-    const domainLead = await prisma.domainLeadAssignment.findFirst({
-      where: { userId: auth.user.sub, domainId },
-      select: { id: true },
-    });
-    if (!domainLead) {
-      return Response.json({ error: "Forbidden" }, { status: 403 });
-    }
-  }
+  const denied = await requireCycleAccess(
+    request,
+    auth.user.sub,
+    domainApp.application.applicationCycleId,
+    domainId,
+  );
+  if (denied) return denied;
 
   const cycle = await prisma.applicationCycle.findUniqueOrThrow({
     where: { id: domainApp.application.applicationCycleId },

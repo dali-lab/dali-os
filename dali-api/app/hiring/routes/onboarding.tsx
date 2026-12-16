@@ -416,8 +416,12 @@ export async function action({ request }: Route.ActionArgs) {
   if (intent === "bind-profile-form") {
     const formId = String(form.get("formId") ?? "");
     if (!formId) return Response.json({ error: "Choose a form to use." }, { status: 400 });
-    const result = await setOnboardingFormBinding(formId, auth.user.sub, request);
-    if (!result.ok) return Response.json({ error: result.error }, { status: 400 });
+    const result = await setOnboardingFormBinding(formId, auth.user.sub, request, undefined, {
+      allowMove: form.get("allowMove") === "1",
+    });
+    if (!result.ok) {
+      return Response.json({ error: result.error, needsMove: result.needsMove ?? false }, { status: result.needsMove ? 409 : 400 });
+    }
     return Response.json({ ok: true });
   }
 
@@ -716,15 +720,12 @@ export default function HiringOnboarding() {
   };
 
   const cycleValue = selectedCycleId ?? "";
-  const { bodyText, panel } = useOsChrome();
+  const { panel } = useOsChrome();
   const remindCycle = cycleValue === "all" ? "all" : cycleValue;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="sr-only">Onboarding</h1>
-        <p className={bodyText}>Accepted applicants and their onboarding progress.</p>
-      </div>
+      <h1 className="sr-only">Onboarding</h1>
 
       <div className={cn(panel, "p-4")}>
         <FormBindingRow

@@ -1,0 +1,535 @@
+import { useEffect, useMemo } from "react";
+import { useFetcher } from "react-router";
+import { DocEditor } from "~/components/doc";
+import type { PanelNav } from "~/components/side-panel/PanelFrame";
+import { SidePanelContent } from "~/components/side-panel/SidePanelContent";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
+import {
+  DECISION_TONES,
+  INTERVIEW_STATUS_TONES,
+  RECOMMENDATION_TONES,
+  STAGE_LABELS,
+} from "~/hiring/lib/labels";
+import { AnswerValue } from "~/forms/components/AnswerValue";
+import type { FormAnswerRow } from "~/forms/lib/answer-rows.server";
+import { Pill } from "~/components/ui/Pill";
+
+export function delibsOrder(columns: readonly string[], columnOrder: Record<string, string[]>): string[] {
+  return columns.flatMap((column) => columnOrder[column] ?? []);
+}
+
+export function applicantNav(order: readonly string[], id: string, open: (id: string) => void): PanelNav {
+  const at = order.indexOf(id);
+  if (at < 0) return {};
+  return {
+    position: `${at + 1} of ${order.length}`,
+    prev: at > 0 ? () => open(order[at - 1]!) : undefined,
+    next: at < order.length - 1 ? () => open(order[at + 1]!) : undefined,
+  };
+}
+
+export interface ApplicantPanelProps {
+  order: readonly string[];
+  collabToken?: string | null;
+  userName?: string;
+  editable?: boolean;
+}
+
+export function ApplicantPanel({ order, collabToken, userName, editable = false }: ApplicantPanelProps) {
+  const { id, open, close } = useRecordPanel("applicant");
+  const fetcher = useFetcher();
+
+  useEffect(() => {
+    if (id) fetcher.load(`/api/hiring/domain-applications/${id}/full-context`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const nav = useMemo(() => (id ? applicantNav(order, id, open) : undefined), [order, id, open]);
+  if (!id) return null;
+
+  const data = fetcher.data as any;
+  const isError = !!data && typeof data === "object" && "error" in data && fetcher.state === "idle";
+  const isCurrent = !!data && data.domainApplication?.id === id;
+  const isLoading = !isError && !isCurrent;
+  const applicant = isCurrent ? data.application.applicant : null;
+  const name = applicant ? `${applicant.firstName} ${applicant.lastName}` : "Applicant";
+
+  return (
+    <SidePanelContent
+      type="applicant"
+      id={id}
+      title={name}
+      crumbs={[{ id: "delibs", label: "Delibs", onSelect: close }, { id, label: name }]}
+      nav={nav}
+      onClose={close}
+    >
+      <ApplicantPanelBody
+        key={id}
+        domainApplicationId={id}
+        data={isCurrent ? data : null}
+        error={isError ? (data.error ?? "unknown error") : null}
+        isLoading={isLoading}
+        collabToken={collabToken}
+        userName={userName}
+        editable={editable}
+      />
+    </SidePanelContent>
+  );
+}
+
+function ApplicantPanelBody({
+  domainApplicationId,
+  data,
+  error,
+  isLoading,
+  collabToken,
+  userName,
+  editable,
+}: {
+  domainApplicationId: string;
+  data: any;
+  error: string | null;
+  isLoading: boolean;
+  collabToken?: string | null;
+  userName?: string;
+  editable: boolean;
+}) {
+  return (
+    <div className="flex flex-col gap-4 p-4" data-applicant-body={domainApplicationId}>
+      {isLoading && <p className="text-sm text-muted-foreground">Loading applicant context…</p>}
+      {error && <p className="text-sm text-destructive">Failed to load applicant context: {error}</p>}
+      {data && (
+        <>
+          <p className="text-xs text-muted-foreground">
+            {data.domainApplication.domain?.name ?? ""}
+            {data.decisions?.length > 0 && (
+              <>
+                {" · "}
+                <Pill dot={DECISION_TONES[data.decisions[0].type] ?? "neutral"}>
+                  {data.decisions[0].type} ({STAGE_LABELS[data.decisions[0].stage] ?? data.decisions[0].stage})
+                </Pill>
+              </>
+            )}
+          </p>
+          <AnswerSection
+            title="General Application"
+            rows={data.application.answerRows}
+          />
+          <AnswerSection
+            title={`${data.domainApplication.domain?.name ?? "Domain"} Challenge`}
+            rows={data.domainApplication.answerRows}
+          />
+          <ReviewsSection
+            reviews={data.reviews ?? []}
+            criteriaByKey={data.criteriaByKey ?? {}}
+            fieldContext={buildFieldContext(data)}
+          />
+          <InterviewPrepNoteSection
+            domainApplicationId={domainApplicationId}
+            editable={editable}
+            collabToken={collabToken}
+            userName={userName}
+            note={data.domainApplication.interviewPrepNote ?? null}
+          />
+          <InterviewSection interview={data.interviews?.[0] ?? null} />
+          <DecisionsSection decisions={data.decisions ?? []} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function InterviewPrepNoteSection({
+  domainApplicationId,
+  editable,
+  collabToken,
+  userName,
+  note,
+}: {
+  domainApplicationId: string;
+  editable: boolean;
+  collabToken?: string | null;
+  userName?: string;
+  note: string | null;
+}) {
+  const title = "Interview Prep Note";
+  const description = "Specific things to bring up in the interview.";
+
+  if (editable) {
+    return (
+      <section className="bg-card border border-border rounded-lg overflow-hidden">
+        <div className="px-4 py-2 bg-muted/50 border-b border-border">
+          <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        </div>
+        <div className="p-4 space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {description} Edited live with other leads; shown to interviewers.
+          </p>
+          {collabToken && userName ? (
+            <DocEditor
+              features="notes"
+              density="compact"
+              placeholder="Specific things to bring up in the interview…"
+              className="rounded-lg border border-border bg-card focus-within:ring-2 focus-within:ring-os-accent focus-within:border-transparent"
+              collab={{
+                documentName: `domainApplication:${domainApplicationId}:prepNote`,
+                token: collabToken,
+                userName,
+              }}
+            />
+          ) : (
+            <div className="p-3 bg-os-amber/10 rounded-lg border border-os-amber/40 text-sm text-os-amber">
+              Session expired — please refresh to enable collaborative editing.
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
+
+  // Read-only contexts (e.g. Final delibs, reviewer view): show the synced
+  // plaintext if present, otherwise hide the section entirely.
+  if (!note || note.trim().length === 0) return null;
+
+  return (
+    <section className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-4 py-2 bg-muted/50 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      </div>
+      <div className="p-4">
+        <p className="text-sm text-foreground bg-muted/50 rounded p-3 whitespace-pre-wrap">
+          {note}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+export function AnswerSection({ title, rows }: { title: string; rows: FormAnswerRow[] | undefined }) {
+  if (!rows || rows.length === 0) return null;
+  return (
+    <section className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-4 py-2 bg-muted/50 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      </div>
+      <div className="p-4 space-y-4">
+        {rows.map((r) => (
+          <div key={r.key}>
+            <div className="text-xs font-medium text-muted-foreground mb-1">{r.label}</div>
+            <div className="text-sm text-foreground bg-muted/50 rounded p-3 whitespace-pre-wrap">
+              <AnswerValue value={r.value} files={r.files} kind={r.kind} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+type FieldContext = Record<string, { label: string; answer: string }>;
+
+function buildFieldContext(data: any): FieldContext {
+  const ctx: FieldContext = {};
+  const generalQs = Array.isArray(data?.application?.generalQuestions)
+    ? data.application.generalQuestions
+    : [];
+  const generalAns = (data?.application?.answers && typeof data.application.answers === "object")
+    ? (data.application.answers as Record<string, unknown>)
+    : {};
+  const domainQs = Array.isArray(data?.domainApplication?.challengeQuestions)
+    ? data.domainApplication.challengeQuestions
+    : [];
+  const domainAns = (data?.domainApplication?.answers && typeof data.domainApplication.answers === "object")
+    ? (data.domainApplication.answers as Record<string, unknown>)
+    : {};
+  for (const q of generalQs) {
+    ctx[q.key] = {
+      label: q.data?.label ?? q.key,
+      answer: typeof generalAns[q.key] === "string" ? (generalAns[q.key] as string) : "",
+    };
+  }
+  for (const q of domainQs) {
+    ctx[q.key] = {
+      label: q.data?.label ?? q.key,
+      answer: typeof domainAns[q.key] === "string" ? (domainAns[q.key] as string) : "",
+    };
+  }
+  return ctx;
+}
+
+function ReviewAnnotations({
+  annotations,
+  fieldContext,
+}: {
+  annotations: Array<{ id: string; fieldKey: string; start: number; end: number; comment: string }>;
+  fieldContext: FieldContext;
+}) {
+  if (!annotations.length) return null;
+  // Group annotations by field so each section reads cleanly.
+  const byField = new Map<string, typeof annotations>();
+  for (const a of annotations) {
+    const list = byField.get(a.fieldKey) ?? [];
+    list.push(a);
+    byField.set(a.fieldKey, list);
+  }
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="text-[10px] uppercase tracking-wide font-semibold text-muted-foreground/70">
+        Notes
+      </div>
+      {Array.from(byField.entries()).map(([fieldKey, anns]) => {
+        const ctx = fieldContext[fieldKey];
+        const label = ctx?.label ?? fieldKey;
+        const answer = ctx?.answer ?? "";
+        return (
+          <div key={fieldKey} className="text-xs">
+            <div className="font-medium text-foreground/80 mb-1">{label}</div>
+            <ul className="space-y-1.5">
+              {anns.map((a) => {
+                const excerpt = answer
+                  ? answer.slice(Math.max(0, a.start), Math.max(a.start, a.end))
+                  : "";
+                return (
+                  <li key={a.id} className="bg-os-amber/10 border-l-2 border-os-amber/40 rounded-r p-2">
+                    {excerpt && (
+                      <div className="italic text-muted-foreground mb-1 whitespace-pre-wrap">
+                        “{excerpt}”
+                      </div>
+                    )}
+                    {a.comment && (
+                      <div className="text-foreground whitespace-pre-wrap">{a.comment}</div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function ReviewsSection({
+  reviews,
+  criteriaByKey,
+  fieldContext,
+}: {
+  reviews: any[];
+  criteriaByKey: Record<string, { label: string; maxScore?: number }>;
+  fieldContext: FieldContext;
+}) {
+  return (
+    <section className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-4 py-2 bg-muted/50 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">
+          Reviews ({reviews.filter((r) => r.submittedAt).length}/{reviews.length})
+        </h3>
+      </div>
+      {reviews.length === 0 ? (
+        <div className="px-4 py-6 text-center text-sm text-muted-foreground/70">
+          No reviewers assigned yet.
+        </div>
+      ) : (
+        <div className="divide-y divide-border">
+          {reviews.map((review) => {
+            const reviewer = review.cycleReviewer?.user;
+            const name = reviewer ? `${reviewer.firstName} ${reviewer.lastName}` : "Unknown";
+            const isSubmitted = !!review.submittedAt;
+            const scores = (review.scores ?? {}) as Record<string, number>;
+            return (
+              <div key={review.id} className="px-4 py-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-foreground">{name}</span>
+                    {isSubmitted ? (
+                      <Pill dot="success">Submitted</Pill>
+                    ) : (
+                      <Pill dot="warning">In Progress</Pill>
+                    )}
+                  </div>
+                  {review.overallRecommendation && (
+                    <Pill dot={RECOMMENDATION_TONES[review.overallRecommendation] ?? "neutral"}>
+                      {review.overallRecommendation}
+                    </Pill>
+                  )}
+                </div>
+
+                {Object.keys(scores).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {Object.entries(scores).map(([key, score]) => {
+                      if (score == null) return null;
+                      const meta = criteriaByKey[key];
+                      const label = meta?.label ?? key;
+                      return (
+                        <span
+                          key={key}
+                          className="text-xs bg-muted text-foreground/80 px-1.5 py-0.5 rounded"
+                          title={label}
+                        >
+                          {label.split(" ")[0]}: {score}
+                          {meta?.maxScore != null ? `/${meta.maxScore}` : ""}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-2">
+                  <div className="text-[10px] uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+                    Internal Feedback
+                  </div>
+                  {review.feedback ? (
+                    <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2 whitespace-pre-wrap">
+                      {review.feedback}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground/70 italic">
+                      No internal feedback provided
+                    </p>
+                  )}
+                </div>
+                <div className="mt-2">
+                  <div className="text-[10px] uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+                    Rejection Rationale
+                  </div>
+                  {review.rejectionRationale ? (
+                    <p className="text-xs text-destructive bg-destructive/10 rounded p-2 whitespace-pre-wrap">
+                      {review.rejectionRationale}
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground/70 italic">
+                      No rejection rationale provided
+                    </p>
+                  )}
+                </div>
+                <ReviewAnnotations
+                  annotations={Array.isArray(review.annotations) ? review.annotations : []}
+                  fieldContext={fieldContext}
+                />
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function InterviewSection({ interview }: { interview: any | null }) {
+  if (!interview) return null;
+  const assignments: any[] = Array.isArray(interview.assignments) ? interview.assignments : [];
+  return (
+    <section className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-4 py-2 bg-muted/50 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">Interview</h3>
+      </div>
+      <div className="px-4 py-3 space-y-2">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-muted-foreground">
+            {new Date(interview.startTime).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{" "}
+            {new Date(interview.startTime).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+          </span>
+          <Pill dot={INTERVIEW_STATUS_TONES[interview.status] ?? "neutral"}>{interview.status}</Pill>
+        </div>
+        {interview.recommendation && (
+          <div className="text-sm">
+            <span className="text-muted-foreground">Recommendation:</span>{" "}
+            <span className="font-medium text-foreground">{interview.recommendation}</span>
+          </div>
+        )}
+        {interview.recommendationNotes && (
+          <p className="text-xs text-muted-foreground bg-muted/50 rounded p-2 whitespace-pre-wrap">
+            {interview.recommendationNotes}
+          </p>
+        )}
+        {assignments.length > 0 && (
+          <div className="text-xs text-muted-foreground pt-1">
+            Interviewers:{" "}
+            {assignments
+              .map((a) => {
+                const m = a.cycleInterviewer?.user;
+                return m ? `${m.firstName} ${m.lastName}` : "?";
+              })
+              .join(", ")}
+          </div>
+        )}
+
+        {/* Joint interview notes (shared by interviewers). */}
+        <div className="pt-2 border-t border-border">
+          <div className="text-[10px] uppercase tracking-wide font-semibold text-muted-foreground/70 mb-1">
+            Interview notes
+          </div>
+          {interview.jointNotes ? (
+            <p className="text-sm text-foreground whitespace-pre-wrap">{interview.jointNotes}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground/70 italic">No interview notes.</p>
+          )}
+        </div>
+
+        {/* Per-interviewer recommendation notes, when present. */}
+        {assignments.some((a) => a.recNotes) && (
+          <div className="pt-2 space-y-2">
+            {assignments
+              .filter((a) => a.recNotes)
+              .map((a) => {
+                const m = a.cycleInterviewer?.user;
+                const who = m ? `${m.firstName} ${m.lastName}` : "Interviewer";
+                return (
+                  <div key={a.id}>
+                    <div className="text-xs font-medium text-muted-foreground">
+                      {who}&rsquo;s notes
+                    </div>
+                    <p className="mt-0.5 text-sm text-foreground whitespace-pre-wrap">
+                      {a.recNotes}
+                    </p>
+                  </div>
+                );
+              })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function DecisionsSection({ decisions }: { decisions: any[] }) {
+  if (decisions.length === 0) return null;
+  return (
+    <section className="bg-card border border-border rounded-lg overflow-hidden">
+      <div className="px-4 py-2 bg-muted/50 border-b border-border">
+        <h3 className="text-sm font-semibold text-foreground">Decision History</h3>
+      </div>
+      <div className="px-4 py-3 space-y-2">
+        {decisions.map((d) => (
+          <div key={d.id} className="text-sm">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Pill dot={DECISION_TONES[d.type] ?? "neutral"}>{d.type}</Pill>
+                <span className="text-xs text-muted-foreground">
+                  {STAGE_LABELS[d.stage] ?? d.stage}
+                </span>
+                {d.madeBy && (
+                  <span className="text-xs text-muted-foreground/70">
+                    by {d.madeBy.firstName} {d.madeBy.lastName}
+                  </span>
+                )}
+              </div>
+              <span className="text-xs text-muted-foreground/70">
+                {new Date(d.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                })}
+              </span>
+            </div>
+            {d.notes && (
+              <p className="mt-1 text-xs text-muted-foreground bg-muted/50 rounded p-2 whitespace-pre-wrap">
+                {d.notes}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

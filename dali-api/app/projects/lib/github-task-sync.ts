@@ -1,5 +1,6 @@
 import { prisma } from "~/lib/db.server";
 import { githubAppClient, parseRepo, isNotFound } from "~/lib/github";
+import { isAllowedRepo, isProjectMirrorRepo, normalizeRepo } from "~/lib/github-repo-policy.server";
 import type { TaskStatus } from "./task-board";
 
 // dalios Task → GitHub issue mirror. Fire-and-forget from route handlers
@@ -50,17 +51,7 @@ function buildIssueBody(task: TaskWithAssignees): string {
   return sections.join("\n\n");
 }
 
-// Normalize a Project.repoUrls entry into "owner/repo". Strips scheme/host,
-// trailing slash, and a `.git` suffix. Returns null if the result isn't a
-// clean "owner/repo".
-export function normalizeRepo(input: string): string | null {
-  let s = input.trim();
-  s = s.replace(/^https?:\/\/[^/]+\//, "");
-  s = s.replace(/^git@[^:]+:/, "");
-  s = s.replace(/\.git$/, "");
-  s = s.replace(/\/+$/, "");
-  return /^[^/\s]+\/[^/\s]+$/.test(s) ? s : null;
-}
+export { normalizeRepo };
 
 // ─── Loop suppression ───────────────────────────────────────────────────────
 // Inbound webhook deliveries for events we just caused would echo our own
@@ -109,8 +100,8 @@ export async function createIssueForTask(
   repoInput: string,
 ): Promise<TaskGithubMirror | null> {
   const repo = normalizeRepo(repoInput);
-  if (!repo) {
-    console.error(`github-task-sync: bad repo "${repoInput}" for task ${taskId}`);
+  if (!repo || !isAllowedRepo(repo)) {
+    console.error(`github-task-sync: repo "${repoInput}" refused for task ${taskId}`);
     return null;
   }
   try {
@@ -165,6 +156,7 @@ export async function syncIssueForTask(taskId: string): Promise<void> {
   try {
     const task = await loadTask(taskId);
     if (!task || !task.githubRepo || task.githubIssueNumber === null) return;
+    if (!isProjectMirrorRepo(task.githubRepo, task.project.repoUrls)) return;
 
     const { owner, repo: name } = parseRepo(task.githubRepo, "syncIssueForTask");
     const number = task.githubIssueNumber;
@@ -242,6 +234,7 @@ export async function closeIssueForTask(
   try {
     const task = await loadTask(taskId);
     if (!task || !task.githubRepo || task.githubIssueNumber === null) return;
+    if (!isProjectMirrorRepo(task.githubRepo, task.project.repoUrls)) return;
 
     const { owner, repo: name } = parseRepo(task.githubRepo, "closeIssueForTask");
     const number = task.githubIssueNumber;
@@ -284,7 +277,7 @@ type TaskWithAssignees = {
   githubIssueNumber: number | null;
   epic: { title: string } | null;
   domain: { displayName: string } | null;
-  project: { name: string };
+  project: { name: string; repoUrls: string[] };
   assignees: { user: { firstName: string; lastName: string; githubUsername: string | null } }[];
 };
 
@@ -303,7 +296,7 @@ async function loadTask(taskId: string): Promise<TaskWithAssignees | null> {
       githubIssueNumber: true,
       epic: { select: { title: true } },
       domain: { select: { displayName: true } },
-      project: { select: { name: true } },
+      project: { select: { name: true, repoUrls: true } },
       assignees: {
         select: {
           user: { select: { firstName: true, lastName: true, githubUsername: true } },

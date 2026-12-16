@@ -7,7 +7,7 @@ import { recordRouteVisit } from "~/lib/user-pages.server";
 import { requireAuth } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
 import { getCollabToken } from "~/lib/collab-token.server";
-import { isCycleAdmin } from "~/lib/roles";
+import { canManageCycle } from "~/hiring/lib/cycle-access.server";
 import { requirePageSignedOrRedirect } from "~/hiring/lib/confidentiality";
 import { GripVertical } from "lucide-react";
 import { useEventStream } from "~/hooks/useEventStream";
@@ -16,7 +16,8 @@ import { buildColumnOrder, dropCard, missingReviewsLabel } from "~/hiring/lib/de
 import { closeSummary, findRound, parseTimeline } from "~/hiring/lib/cycle-timeline";
 import { delibsQualifier } from "~/hiring/lib/cycle-stages.server";
 import { inReviewPipelineFilter } from "~/hiring/lib/application-pipeline-filter";
-import { ApplicantContextModal } from "~/hiring/components/delibs/ApplicantContextModal";
+import { ApplicantPanel, delibsOrder } from "~/hiring/components/delibs/ApplicantPanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
 import { buttonClasses } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
 import { RECOMMENDATION_TONES } from "~/hiring/lib/labels";
@@ -54,19 +55,7 @@ export async function loader({ request, params }: Route.LoaderArgs) {
     },
   });
 
-  // Access: the cycle's admin tier (Core hiring leads, Admins-only for Lab
-  // members cycles), or a domain lead for THIS session's domain. A
-  // lead for another domain can't open the board — and because Core cycles hang
-  // off the synthetic CORE domain (which regular leads don't hold), Core-cycle
-  // delibs stay limited to Admins (+ any explicit CORE lead).
-  const [admin, leadsThisDomain] = await Promise.all([
-    isCycleAdmin(auth.user.sub, session.applicationCycleId),
-    prisma.domainLeadAssignment.findFirst({
-      where: { userId: auth.user.sub, domainId: session.domainId },
-      select: { id: true },
-    }),
-  ]);
-  if (!admin && !leadsThisDomain) return redirect("/");
+  if (!(await canManageCycle(auth.user.sub, session.applicationCycleId, session.domainId))) return redirect("/");
 
   const confRedirect = await requirePageSignedOrRedirect(
     auth.user.sub,
@@ -212,8 +201,8 @@ export default function DelibsKanban() {
   const [dragItem, setDragItem] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [closing, setClosing] = useState(false);
-  const [selectedDomainApplicationId, setSelectedDomainApplicationId] =
-    useState<string | null>(null);
+  const applicantPanel = useRecordPanel("applicant");
+  const order = useMemo(() => delibsOrder(columns, columnOrder), [columns, columnOrder]);
 
   // Resync local columnOrder from the loader after a revalidation, so concurrent
   // moves by other leads (or newly qualifying apps) show up without a reload.
@@ -376,15 +365,12 @@ export default function DelibsKanban() {
         </div>
       </div>
 
-      {selectedDomainApplicationId && (
-        <ApplicantContextModal
-          domainApplicationId={selectedDomainApplicationId}
-          onClose={() => setSelectedDomainApplicationId(null)}
-          collabToken={collabToken}
-          userName={userName}
-          editable={round?.index === 0}
-        />
-      )}
+      <ApplicantPanel
+        order={order}
+        collabToken={collabToken}
+        userName={userName}
+        editable={round?.index === 0}
+      />
 
       {/* Kanban Board. Migrated from native HTML5 drag to @dnd-kit via the
           shared KanbanBoard primitive: keyboard drag now works, the stray
@@ -408,7 +394,7 @@ export default function DelibsKanban() {
             isClosed={isClosed}
             isDragging={isDragging}
             dragHandleProps={dragHandleProps}
-            onOpen={() => setSelectedDomainApplicationId(da.id)}
+            onOpen={() => applicantPanel.open(da.id)}
           />
         )}
         // A floating copy of the dragged card, portaled above the grid. Without

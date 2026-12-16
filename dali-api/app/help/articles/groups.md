@@ -1,7 +1,6 @@
 ---
 title: Member groups
 summary: See, create and manage groups of members, and where groups are used for sharing and invitations.
-audience: [core, admin, instructor]
 keywords: [groups, roster, audience, members, archive, auto group, custom group]
 paths: [/members/groups]
 questions: ["How do I create a group?","What is the difference between the two kinds of group?","Where are groups used?"]
@@ -9,7 +8,7 @@ questions: ["How do I create a group?","What is the difference between the two k
 
 Groups are named sets of members. You pick a group instead of adding people one by one, for example when inviting people to an event, sharing a document or sending an announcement.
 
-Only Core, Admin and Instructors can open the Groups page. Anyone else who goes to it lands on [People](/members).
+Every current member can open the Groups page and see each group's roster. Anyone can create a custom group. People in a custom group can change it, and Core and Admin can change any custom group.
 
 ## Open the page
 
@@ -23,7 +22,7 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 
 ## Two kinds of group
 
-**Custom groups** are the ones you make. You choose who is in them and you can change them.
+**Custom groups** are the ones members make. Anyone in the group, and Core and Admin, can change who is in it.
 
 **Auto groups** carry an **Auto** badge. They fill in by themselves from assignments: Core, the hiring team, mentors, alumni, and one group per project, domain, term and offering. You can't edit or delete them. Project and domain groups have an **Open in People directory** button that opens the directory filtered to the same people.
 
@@ -32,10 +31,12 @@ Click a group's name or the arrow to open it and see its roster. Each person lin
 1. Click **New group**.
 2. Enter a **Name**.
 3. Under **Duration**, choose **Ongoing** (stays active until you archive it) or **For specific term(s)** and pick the terms. A term-bound group archives itself once those terms have ended.
-4. Search for and select members. At least one is required. Only current-term lab members can be picked.
+4. Search for and select members. At least one is required. Only current-term lab members can be picked. Include yourself if you want to change the group later.
 5. Click **Create group**.
 
 ## Change a custom group
+
+You can change a custom group if you are in it, or if you are Core or Admin.
 
 - **Add member**: open the group, click **Add member**, search, and click a name.
 - Remove someone with the remove button on their card, then confirm **Remove**.

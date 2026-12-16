@@ -4,20 +4,26 @@ const m = vi.hoisted(() => ({
   notify: vi.fn(),
   flag: vi.fn(),
   resolveGroupMembers: vi.fn(),
+  approverUserIds: vi.fn(),
   prisma: {
     cardStatementCharge: { findUnique: vi.fn() },
-    notification: { findFirst: vi.fn() },
+    notification: { findMany: vi.fn() },
     expense: { findMany: vi.fn() },
     adminMembership: { findMany: vi.fn() },
+    expenseCard: { findMany: vi.fn() },
   },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: m.prisma }));
 vi.mock("~/lib/notify.server", () => ({ notify: m.notify }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: m.resolveGroupMembers }));
+vi.mock("../expenses.server", () => ({
+  approverUserIds: m.approverUserIds,
+  expenseLink: (id: string) => `/expenses?expense=${id}`,
+}));
 vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabledForEveryone: m.flag }));
 
 import type { ExpenseViewer } from "../access";
-import { requestReceipt, runUnpaidExpenseReminders } from "../reminders.server";
+import { requestReceipt, runFilerNudges, runReviewReminders, runStatementReminders, runUnpaidExpenseReminders } from "../reminders.server";
 
 const viewer = (over: Partial<ExpenseViewer> = {}): ExpenseViewer => ({ userId: "owner", isCore: false, isStaff: false, ownedCardIds: ["c1"], ...over });
 const charge = (over: Record<string, unknown> = {}) => ({
@@ -36,7 +42,7 @@ beforeEach(() => {
   m.notify.mockResolvedValue({ inApp: 1, emailed: 0, slackDmed: 0 });
   m.flag.mockResolvedValue(true);
   m.prisma.cardStatementCharge.findUnique.mockResolvedValue(charge());
-  m.prisma.notification.findFirst.mockResolvedValue(null);
+  m.prisma.notification.findMany.mockResolvedValue([]);
 });
 
 describe("requestReceipt", () => {
@@ -68,10 +74,42 @@ describe("requestReceipt", () => {
   });
 
   it("does not re-notify within 24 hours", async () => {
-    m.prisma.notification.findFirst.mockResolvedValue({ id: "n1" });
+    m.prisma.notification.findMany.mockResolvedValue([{ recipientUserId: "h1" }, { recipientUserId: "h2" }]);
     expect(await requestReceipt(viewer(), "ch1", NOW)).toEqual({ notified: 0 });
     expect(m.notify).not.toHaveBeenCalled();
-    expect(m.prisma.notification.findFirst.mock.calls[0][0].where.createdAt.gt).toEqual(new Date("2026-11-19T12:00:00Z"));
+    expect(m.prisma.notification.findMany.mock.calls[0][0].where.createdAt.gt).toEqual(new Date("2026-11-19T12:00:00Z"));
+  });
+
+  it("skips only the holders who were asked in the last 24 hours", async () => {
+    m.prisma.notification.findMany.mockResolvedValue([{ recipientUserId: "h1" }]);
+    expect(await requestReceipt(viewer(), "ch1", NOW)).toEqual({ notified: 1 });
+    expect(m.notify.mock.calls[0][0].recipients).toEqual([{ userId: "h2" }]);
+  });
+
+  it("notifies only the chosen holder", async () => {
+    const res = await requestReceipt(viewer(), "ch1", NOW, { userId: "h2" });
+    expect(res).toEqual({ notified: 1 });
+    expect(m.notify.mock.calls[0][0].recipients).toEqual([{ userId: "h2" }]);
+  });
+
+  it("lets a request name the card owner, and a group member", async () => {
+    m.prisma.cardStatementCharge.findUnique.mockResolvedValue(
+      charge({ card: { id: "c1", nickname: "Social", ownerId: "owner", holderIds: [], holderGroupIds: ["g1"] } }),
+    );
+    m.resolveGroupMembers.mockResolvedValue(["m1"]);
+    await requestReceipt(viewer({ userId: "core", isCore: true, ownedCardIds: [] }), "ch1", NOW, { userId: "owner" });
+    await requestReceipt(viewer({ userId: "core", isCore: true, ownedCardIds: [] }), "ch1", NOW, { userId: "m1" });
+    expect(m.notify.mock.calls.map((c) => c[0].recipients)).toEqual([[{ userId: "owner" }], [{ userId: "m1" }]]);
+  });
+
+  it("rejects a person who does not hold the card", async () => {
+    await expect(requestReceipt(viewer(), "ch1", NOW, { userId: "stranger" })).rejects.toMatchObject({ code: "invalid" });
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it("does not notify the requester even when named", async () => {
+    expect(await requestReceipt(viewer({ userId: "owner" }), "ch1", NOW, { userId: "owner" })).toEqual({ notified: 0 });
+    expect(m.notify).not.toHaveBeenCalled();
   });
 
   it("rejects people who neither own the card nor are Core", async () => {
@@ -185,5 +223,141 @@ describe("runUnpaidExpenseReminders", () => {
     m.prisma.expense.findMany.mockResolvedValue(Array.from({ length: 200 }, (_, i) => exp(`e${i}`, 15)));
     const res = await runUnpaidExpenseReminders({ now: NOW, lastSuccessAt: null, settings: {} });
     expect(res.note).toBe("checked only the oldest 200 expenses");
+  });
+});
+
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(NOW.getTime() - days * DAY);
+
+describe("runReviewReminders", () => {
+  const exp = (id: string, daysAgo: number) => ({
+    id,
+    submitterId: "filer",
+    paidWith: "STAFF_CARD",
+    merchant: "Acme",
+    total: { toString: () => "40.00" },
+    submittedAt: ago(daysAgo),
+    card: { ownerId: "owner", archivedAt: null },
+  });
+  const run = (settings = { afterDays: 3, everyDays: 7 }) => runReviewReminders({ now: NOW, lastSuccessAt: null, settings });
+
+  beforeEach(() => {
+    m.approverUserIds.mockResolvedValue(["s1", "owner"]);
+  });
+
+  it("does nothing when the flag is off", async () => {
+    m.flag.mockResolvedValue(false);
+    expect(await run()).toEqual({ items: 0, note: "expenses flag is off" });
+    expect(m.prisma.expense.findMany).not.toHaveBeenCalled();
+  });
+
+  it("only looks at submitted expenses older than the cutoff", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([]);
+    await run();
+    expect(m.prisma.expense.findMany.mock.calls[0][0].where).toEqual({ status: "SUBMITTED", submittedAt: { lte: ago(3) } });
+  });
+
+  it("reminds the approvers with a link and a bucket that changes once per window", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 4), exp("e2", 11)]);
+    const res = await run();
+    expect(res).toMatchObject({ items: 2, failed: 0 });
+    const [first, second] = m.notify.mock.calls.map((c) => c[0]);
+    expect(first).toMatchObject({
+      eventType: "expense.review_reminder",
+      recipients: [{ userId: "s1" }, { userId: "owner" }],
+      message: { title: "Waiting for review: Acme $40.00", link: "/expenses?expense=e1", dedupKey: "expense-review:e1:0" },
+    });
+    expect(second.message.dedupKey).toBe("expense-review:e2:1");
+  });
+
+  it("skips an expense with no approver", async () => {
+    m.approverUserIds.mockResolvedValue([]);
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 4)]);
+    expect(await run()).toMatchObject({ items: 0 });
+    expect(m.notify).not.toHaveBeenCalled();
+  });
+
+  it("counts a failed expense and keeps going", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", 4), exp("e2", 5)]);
+    m.notify.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({ inApp: 1, emailed: 0, slackDmed: 0 });
+    expect(await run()).toMatchObject({ items: 1, failed: 1 });
+  });
+});
+
+describe("runFilerNudges", () => {
+  const exp = (id: string, status: string, daysAgo: number) => ({
+    id,
+    submitterId: "filer",
+    status,
+    merchant: null,
+    total: null,
+    updatedAt: ago(daysAgo),
+  });
+  const run = () => runFilerNudges({ now: NOW, lastSuccessAt: null, settings: { idleDays: 7 } });
+
+  it("does nothing when the flag is off", async () => {
+    m.flag.mockResolvedValue(false);
+    expect(await run()).toEqual({ items: 0, note: "expenses flag is off" });
+  });
+
+  it("only looks at idle drafts and returned expenses", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([]);
+    await run();
+    expect(m.prisma.expense.findMany.mock.calls[0][0].where).toEqual({
+      status: { in: ["DRAFT", "RETURNED"] },
+      updatedAt: { lte: ago(7) },
+    });
+  });
+
+  it("words the nudge by status and tells only the filer", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", "DRAFT", 8), exp("e2", "RETURNED", 16)]);
+    expect(await run()).toMatchObject({ items: 2 });
+    const [draft, returned] = m.notify.mock.calls.map((c) => c[0]);
+    expect(draft).toMatchObject({ eventType: "expense.idle_nudge", recipients: [{ userId: "filer" }] });
+    expect(draft.message.title).toBe("Not submitted yet: Expense");
+    expect(returned.message.title).toBe("Still returned: Expense");
+    expect(draft.message.dedupKey).not.toBe(returned.message.dedupKey);
+  });
+
+  it("keys the nudge to the last edit so an edit restarts the window", async () => {
+    m.prisma.expense.findMany.mockResolvedValue([exp("e1", "DRAFT", 8)]);
+    await run();
+    const first = m.notify.mock.calls[0][0].message.dedupKey;
+    m.prisma.expense.findMany.mockResolvedValue([{ ...exp("e1", "DRAFT", 8), updatedAt: ago(7.5) }]);
+    await run();
+    expect(m.notify.mock.calls[1][0].message.dedupKey).not.toBe(first);
+  });
+});
+
+describe("runStatementReminders", () => {
+  const card = { id: "c1", nickname: "Programs Visa", last4: "4821", ownerId: "owner" };
+  const run = (now: Date, dayOfMonth = 5) => runStatementReminders({ now, lastSuccessAt: null, settings: { dayOfMonth } });
+
+  beforeEach(() => {
+    m.prisma.expenseCard.findMany.mockResolvedValue([card]);
+  });
+
+  it("does nothing when the flag is off", async () => {
+    m.flag.mockResolvedValue(false);
+    expect(await run(NOW)).toEqual({ items: 0, note: "expenses flag is off" });
+  });
+
+  it("waits for the day of the month", async () => {
+    expect(await run(new Date("2026-11-04T12:00:00Z"))).toEqual({ items: 0 });
+    expect(m.prisma.expenseCard.findMany).not.toHaveBeenCalled();
+  });
+
+  it("tells each active card's owner once per month", async () => {
+    expect(await run(NOW)).toMatchObject({ items: 1 });
+    expect(m.prisma.expenseCard.findMany.mock.calls[0][0].where).toEqual({ archivedAt: null });
+    expect(m.notify.mock.calls[0][0]).toMatchObject({
+      eventType: "expense.statement_reminder",
+      recipients: [{ userId: "owner" }],
+      message: {
+        title: "Upload this month's statement for Programs Visa \u00b7\u00b74821",
+        link: "/core/expenses?tab=cards&card=c1",
+        dedupKey: "expense-statement:c1:2026-11",
+      },
+    });
   });
 });

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator, useSearchParams } from "react-router";
-import { ResponseEditor } from "~/forms/components/ResponseEditor";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { PagerLinks } from "~/components/ui/Pager";
 import type {
@@ -14,7 +13,10 @@ import { ExportCsvLink } from "~/forms/components/ResultsControls";
 import { ResultsFilterBar, responseCountText, useAnswerFilters } from "~/forms/components/ResultsFilterBar";
 import type { TrackerCounts } from "~/forms/lib/form-tracker";
 import { ResponseTable, type ColumnControls } from "~/forms/components/ResponseTable";
-import { ResponseDrawer } from "~/forms/components/ResponseDrawer";
+import { ResponsesEmptyState } from "~/forms/components/ResponsesEmptyState";
+import { ResponsePanel, type PanelResponse } from "~/forms/components/ResponsePanel";
+import { useRecordPanel } from "~/components/side-panel/use-side-panel";
+import { RESPONSES_PAGE_SIZE } from "~/forms/lib/page-size";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, {
@@ -34,10 +36,11 @@ function formatTimestamp(iso: string): string {
   });
 }
 
-function responseSubtitle(response: ResponseRow): string {
+function responseSubtitle(response: ResponseRow, versionNumber: number): string {
   return [
     response.email,
-    formatTimestamp(response.createdAt),
+    `Submitted ${formatTimestamp(response.createdAt)}`,
+    `Version ${versionNumber}`,
     response.edited && "Edited",
     response.slot,
     response.submitterIp && `IP ${response.submitterIp}`,
@@ -58,9 +61,13 @@ function PartnerApplicationLink({ response }: { response: ResponseRow }) {
   );
 }
 
-function ResponseDelete({ response }: { response: ResponseRow }) {
+function ResponseDelete({ response, onDeleted }: { response: ResponseRow; onDeleted: () => void }) {
   const fetcher = useFetcher<{ ok?: true; error?: string }>();
   const confirmSubmit = useConfirmSubmit();
+  const done = fetcher.data?.ok === true;
+  useEffect(() => {
+    if (done) onDeleted();
+  }, [done, onDeleted]);
   if (response.deleteBlocked) {
     return (
       <p className="text-xs text-muted-foreground">
@@ -135,8 +142,8 @@ export function VersionResults({
   const urlQuery = searchParams.get("q") ?? "";
   const slot = searchParams.get("slot") ?? "";
   const [query, setQuery] = useState(urlQuery);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [editing, setEditing] = useState<string | null>(null);
+  const { id: openId, open: openResponse, close: closeResponse } = useRecordPanel("response");
+  const [stepTo, setStepTo] = useState<{ page: number; end: "first" | "last" } | null>(null);
   const revalidator = useRevalidator();
   const answerFilters = useAnswerFilters(filterQuestions);
   const narrowed = Boolean(urlQuery || slot || answerFilters.active.length);
@@ -182,7 +189,31 @@ export function VersionResults({
     return `?${next.toString()}`;
   }
 
-  const selected = responses.find((r) => r.id === openId) ?? null;
+  function stepPage(target: number, end: "first" | "last") {
+    setStepTo({ page: target, end });
+    const next = new URLSearchParams(searchParams);
+    if (target > 1) next.set("page", String(target));
+    else next.delete("page");
+    setSearchParams(next, { replace: true, preventScrollReset: true });
+  }
+
+  useEffect(() => {
+    if (!stepTo || stepTo.page !== page) return;
+    setStepTo(null);
+    const target = stepTo.end === "first" ? responses[0] : responses[responses.length - 1];
+    if (target) openResponse(target.id);
+  }, [stepTo, page, responses, openResponse]);
+
+  const panelRows: PanelResponse[] = responses.map((r) => ({
+    id: r.id,
+    submissionId: r.id,
+    name: r.name,
+    subtitle: responseSubtitle(r, versionNumber),
+    fields: r.rows,
+    lead: <PartnerApplicationLink response={r} />,
+    canEdit: !r.editBlocked,
+    actions: <ResponseDelete response={r} onDeleted={closeResponse} />,
+  }));
   const hasSlotColumn = slotOptions.length > 0;
   const trackerLine = tracker && <FormTracker formId={formId} counts={tracker} />;
   return (
@@ -201,10 +232,8 @@ export function VersionResults({
         <>
           {lead}
           {trackerLine}
-          <div className="text-center py-12 rounded-os-card bg-os-card">
-            <p className="text-sm text-muted-foreground">
-              No responses to v{versionNumber} yet.
-            </p>
+          <div className="rounded-os-card bg-os-card">
+            <ResponsesEmptyState>{`Answers to v${versionNumber} show up here as people submit the form.`}</ResponsesEmptyState>
           </div>
         </>
       ) : (
@@ -239,14 +268,7 @@ export function VersionResults({
 
           <div className="rounded-os-card bg-os-card overflow-hidden">
             {rows.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 px-4 py-8 text-center text-sm text-muted-foreground">
-                No responses match the current filters.
-                {narrowed && (
-                  <Button variant="secondary" size="sm" onClick={clearFilters}>
-                    Clear filters
-                  </Button>
-                )}
-              </div>
+              <ResponsesEmptyState filtered onClear={narrowed ? clearFilters : undefined} />
             ) : (
               <ResponseTable
                 lead={[
@@ -258,7 +280,7 @@ export function VersionResults({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setOpenId(r.id);
+                          openResponse(r.id);
                         }}
                         className="text-left hover:underline"
                       >
@@ -307,7 +329,7 @@ export function VersionResults({
                 rows={rows}
                 rowKey={(r) => r.id}
                 value={(r, key) => r.values.get(key) ?? ""}
-                onOpen={(r) => setOpenId(r.id)}
+                onOpen={(r) => openResponse(r.id)}
                 controls={columnControls}
               />
             )}
@@ -324,34 +346,18 @@ export function VersionResults({
         </>
       )}
 
-      <ResponseDrawer
-        open={selected !== null}
-        onClose={() => setOpenId(null)}
-        title={selected?.name ?? ""}
-        subtitle={selected ? responseSubtitle(selected) : undefined}
-        fields={selected?.rows ?? []}
-        lead={selected && <PartnerApplicationLink response={selected} />}
-        footer={
-          selected && (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {!selected.editBlocked && (
-                <Button variant="primary" size="sm" onClick={() => setEditing(selected.id)}>
-                  Edit response
-                </Button>
-              )}
-              <ResponseDelete response={selected} />
-            </div>
-          )
-        }
-      />
-      {editing && (
-        <ResponseEditor
-          submissionId={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            revalidator.revalidate();
-          }}
+      {openId && (
+        <ResponsePanel
+          id={openId}
+          rows={panelRows}
+          listLabel="Responses"
+          offset={(page - 1) * RESPONSES_PAGE_SIZE}
+          total={matchCount}
+          onPrevPage={page > 1 ? () => stepPage(page - 1, "last") : undefined}
+          onNextPage={hasNext ? () => stepPage(page + 1, "first") : undefined}
+          onOpen={openResponse}
+          onClose={closeResponse}
+          onSaved={() => revalidator.revalidate()}
         />
       )}
     </div>

@@ -22,7 +22,7 @@ import { defaultReturnTerm, hasOpenReturn } from "~/partners/lib/partner-returns
 import { loadSurveyForm } from "~/partners/lib/partner-survey.server";
 import { projectContextLine } from "~/partners/lib/partner-project-status";
 import { currentCardTerm } from "~/partners/lib/partner-home";
-import type { Question } from "~/types";
+import type { PartnerSurveyFormData } from "~/partners/components/PartnerSurveyForm";
 
 export type PartnerEpicDetail = {
   id: string;
@@ -98,7 +98,7 @@ export type PartnerWrapUp = {
   returnTerm: { id: string; code: string } | null;
   returnOpen: boolean;
   // Set while the survey was sent and not yet answered.
-  survey: { questions: Question[]; description: unknown; versionUpdatedAt: string } | null;
+  survey: PartnerSurveyFormData | null;
 };
 
 export type PartnerProjectViewData = {
@@ -411,7 +411,14 @@ export async function loadPartnerProjectView(
       returnTerm,
       returnOpen,
       survey: survey
-        ? { questions: survey.questions, description: survey.description, versionUpdatedAt: survey.versionUpdatedAt }
+        ? {
+            name: survey.name,
+            questions: survey.questions,
+            description: survey.description,
+            confirmationMessage: survey.confirmationMessage,
+            prefill: survey.prefill,
+            versionUpdatedAt: survey.versionUpdatedAt,
+          }
         : null,
     };
   }

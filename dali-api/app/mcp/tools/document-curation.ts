@@ -1,12 +1,12 @@
 import { prisma } from "~/lib/db.server";
 import { isCore, isProjectMember } from "~/lib/roles";
 import { setPageVisibility } from "~/drive/lib/page-update.server";
+import { PAGE_ACCESS_SELECT, getPageAccessBulk } from "~/lib/pageAccess.server";
+import { filterViewableFiles } from "~/lib/fileAccess.server";
+import { lockedOutByLimitedFolder } from "~/drive/lib/item-access.server";
 import { updateFile } from "~/drive/lib/file-lifecycle.server";
 import {
-  keysetPage,
-  keysetWindow,
-  offsetPage,
-  offsetWindow,
+  pageArray,
   pageProps,
   type PageArgs,
   type PageInfo,
@@ -130,27 +130,19 @@ export async function runListDocumentSharing(
   const archivedFilter = input.includeArchived ? {} : { archivedAt: null };
 
   if (input.kind === "pages") {
-    const window = offsetWindow(input, SHARING_PAGE_LIMITS);
-    const where = { workspaceType: "Project" as const, workspaceId: input.projectId, ...archivedFilter };
-    const [fetched, total] = await Promise.all([
-      prisma.page.findMany({
-        where,
-        orderBy: [{ position: "asc" }, { id: "asc" }],
-        skip: window.skip,
-        take: window.take,
-        select: {
-          id: true,
-          title: true,
-          kind: true,
-          partnerVisible: true,
-          publicVisible: true,
-          pinnedAt: true,
-          archivedAt: true,
-        },
-      }),
-      prisma.page.count({ where }),
-    ]);
-    const { rows, page } = offsetPage(fetched, window, total);
+    const all = await prisma.page.findMany({
+      where: { workspaceType: "Project", workspaceId: input.projectId, ...archivedFilter },
+      orderBy: [{ position: "asc" }, { id: "asc" }],
+      select: {
+        ...PAGE_ACCESS_SELECT,
+        title: true,
+        kind: true,
+        publicVisible: true,
+        pinnedAt: true,
+      },
+    });
+    const access = await getPageAccessBulk(callerId, all, undefined, { includeArchived: true });
+    const { rows, page } = pageArray(all.filter((p) => access.get(p.id)?.canView), input, SHARING_PAGE_LIMITS);
     return {
       kind: "pages",
       page,
@@ -166,30 +158,24 @@ export async function runListDocumentSharing(
     };
   }
 
-  const window = keysetWindow(
-    input,
-    SHARING_PAGE_LIMITS,
-    [{ field: "createdAt", direction: "asc", type: "date" }],
-    "asc",
-  );
-  const where = { projectId: input.projectId, ...archivedFilter };
-  const [fetched, total] = await Promise.all([
-    prisma.projectFile.findMany({
-      where: { AND: [where, window.where] },
-      orderBy: window.orderBy,
-      take: window.take,
-      select: {
-        id: true,
-        createdAt: true,
-        title: true,
-        partnerVisible: true,
-        archivedAt: true,
-        currentVersion: { select: { fileName: true, sizeBytes: true } },
-      },
-    }),
-    prisma.projectFile.count({ where }),
-  ]);
-  const { rows, page } = keysetPage(fetched, window, total);
+  const all = await prisma.projectFile.findMany({
+    where: { projectId: input.projectId, ...archivedFilter },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      title: true,
+      partnerVisible: true,
+      archivedAt: true,
+      projectId: true,
+      workspaceType: true,
+      workspaceId: true,
+      folderPageId: true,
+      linkAccess: true,
+      linkPermission: true,
+      currentVersion: { select: { fileName: true, sizeBytes: true } },
+    },
+  });
+  const { rows, page } = pageArray(await filterViewableFiles(callerId, all), input, SHARING_PAGE_LIMITS);
   return {
     kind: "files",
     page,
@@ -219,6 +205,7 @@ export async function runSetDocumentSharing(
     throw new CurationInvalidError("Archived documents can't be shared. Restore it first");
   }
   await requireProjectEdit(callerId, page.workspaceId!);
+  if (await lockedOutByLimitedFolder(callerId, page.id)) throw new CurationForbiddenError();
 
   if (input.partnerVisible === undefined && input.publicVisible === undefined) {
     throw new CurationInvalidError("Nothing to change");

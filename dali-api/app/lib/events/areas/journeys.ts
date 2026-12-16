@@ -37,6 +37,14 @@ export const JOURNEYS_EVENTS = {
     visibility: "journeys-core-or-actor",
     audit: { action: "journey.delete" },
   },
+  "journey.moved": {
+    label: "Journey moved to another domain",
+    area: "journeys",
+    entity: "OnboardingJourney",
+    data: z.object({ fromDomainId: z.string(), toDomainId: z.string() }),
+    visibility: "journeys-authors",
+    audit: { action: "journey.move" },
+  },
   "journey.access.granted": {
     label: "Journey access granted",
     area: "journeys",

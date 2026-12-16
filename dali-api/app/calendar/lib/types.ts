@@ -368,6 +368,9 @@ export type LoaderData = {
   view: CalendarView;
   rangeStartIso: string;
   rangeEndIso: string;
+  /** The window `externalEvents` and `timeEntries` were read for; any range inside it draws without a reload. */
+  fetchStartIso: string;
+  fetchEndIso: string;
   // External (Google) events for display: real titles + per-calendar colour,
   // straight from events.list (not the merged availability intervals, which
   // drop titles). Manual blocks render separately from data.manualBlocks.

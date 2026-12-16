@@ -174,7 +174,7 @@ async function storedAnswers(submissionId: string): Promise<Record<string, strin
   }
 }
 
-const editor = (page: Page) => page.getByRole('dialog').filter({ hasText: "Bruno Fixture's response" });
+const editor = (page: Page) => page.locator('[data-side-panel="response"]');
 const rankLabels = (dialog: Locator) => dialog.locator('[data-rank-card] button[aria-expanded] span').allTextContents();
 const shot = async (page: Page, name: string) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
@@ -229,7 +229,7 @@ test('Core reorders a member\'s project bids from the staffing board, with mouse
   await page.goto(`/core/project-bids?term=${fixture.termId}`);
   await page.getByRole('button', { name: 'Bruno Fixture', exact: true }).click();
   await shot(page, '2-board-drawer');
-  await page.getByRole('button', { name: 'Edit response' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
   const dialog = editor(page);
   await expect(dialog.locator('[data-rank-card]')).toHaveCount(3);
@@ -261,8 +261,8 @@ test('Core reorders a member\'s project bids from the staffing board, with mouse
   await expect(dialog.locator('[data-rank-card="1"] textarea').first()).toHaveValue('Evergreen excites me');
   await shot(page, '5-reordered-expanded');
 
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 
   expect(await storedAnswers(fixture.bidsSubmissionId)).toEqual({
     learn: 'Product thinking',
@@ -274,11 +274,11 @@ test('Core reorders a member\'s project bids from the staffing board, with mouse
 
   await page.reload();
   await expect(page.locator('tbody tr', { hasText: 'Bruno Fixture' })).toContainText('Evergreen');
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Edit response' })).toBeHidden();
+  await page.getByRole('button', { name: 'Close panel' }).click();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeHidden();
   await shot(page, '6-board-after-save');
   await page.getByRole('button', { name: 'Bruno Fixture', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit response' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect.poll(() => rankLabels(editor(page))).toEqual(['Evergreen', 'SimpleWaiver', 'ITC Faculty-student engagement tool']);
   await shot(page, '7-after-reload');
 });
@@ -287,14 +287,14 @@ test('Core reorders choices on an engineering bids form from its results', async
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   await page.goto(`/forms/edit/${ENGS_FORM}?view=results&show=responses`);
   await page.locator('tbody tr', { hasText: 'Bruno Fixture' }).click();
-  await page.getByRole('button', { name: 'Edit response' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
 
   const dialog = editor(page);
   await expect.poll(() => rankLabels(dialog)).toEqual(['BRIC Installations', 'Smart Microscope', 'Pathology QC Device']);
   await dialog.getByRole('button', { name: 'Move Smart Microscope up' }).click();
   await shot(page, '8-engineering-form');
-  await dialog.getByRole('button', { name: 'Save changes' }).click();
-  await expect(dialog).toBeHidden();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
 
   expect(await storedAnswers(fixture.engsSubmissionId)).toEqual({
     c1: 'Smart Microscope', c1a: 'Microscope why',
@@ -303,17 +303,17 @@ test('Core reorders choices on an engineering bids form from its results', async
   });
 });
 
-test('closing with unsaved changes asks first and keeps the saved response', async ({ page, loginAs }) => {
+test('cancelling with unsaved changes asks first and keeps the saved response', async ({ page, loginAs }) => {
   await loginAs({ daliEmail: 'admin@dali.dartmouth.edu' });
   await page.goto(`/forms/edit/${ENGS_FORM}?view=results&show=responses`);
   await page.locator('tbody tr', { hasText: 'Bruno Fixture' }).click();
-  await page.getByRole('button', { name: 'Edit response' }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   const dialog = editor(page);
   await expect(dialog.locator('[data-rank-card]')).toHaveCount(3);
   const before = await storedAnswers(fixture.engsSubmissionId);
   await dialog.getByRole('button', { name: 'Move BRIC Installations up' }).click();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await page.getByRole('button', { name: 'Discard' }).click();
-  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   expect(await storedAnswers(fixture.engsSubmissionId)).toEqual(before);
 });

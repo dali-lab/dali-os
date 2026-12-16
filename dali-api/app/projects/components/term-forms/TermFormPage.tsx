@@ -3,16 +3,17 @@ import { useEffect, useState } from "react";
 import { useRevalidator, useSearchParams } from "react-router";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
-import { Segmented } from "~/components/ui/Segmented";
 import { Menu } from "~/components/ui/floating";
 import { useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
 import { PageBarMenuItems, PageBarPortal } from "~/components/shell/page-bar-slot";
+import { PageTabRow } from "~/components/os-page";
 import { StaffingBoardPage } from "~/projects/components/StaffingBoardPage";
 import { AddResponseDialog } from "~/projects/components/AddResponseDialog";
 import { useLevelUpTable } from "~/projects/components/LevelUpActions";
 import { postTermFormAction } from "~/projects/lib/term-forms-client";
 import {
+  lockPillLabel,
   pageSubtitle,
   rowChip,
   seasonName,
@@ -30,6 +31,7 @@ import { MissingList } from "./MissingList";
 import { emptyIntentGroup, filterByIntent, IntentGroupBar, OddBidders, OtherBidFormsDialog } from "./BidIntent";
 import { OpenDialog, RemindDialog } from "./TermFormDialogs";
 import { TermPicker, type PickerData } from "./TermPicker";
+import { TermFormSettingsModal } from "./TermFormSettingsModal";
 
 export type TermFormPageData = {
   slot: TermFormSlot;
@@ -45,7 +47,7 @@ export type TermFormPageData = {
   forms: { id: string; name: string; published: boolean }[];
 };
 
-type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | null;
+type DialogName = "open" | "reopen" | "remind" | "other-bid-forms" | "settings" | null;
 type View = "responded" | "missing";
 
 export function TermFormPage({ data }: { data: TermFormPageData }) {
@@ -104,6 +106,8 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
   }, [requested]);
 
   const levelUp = useLevelUpTable(canManage, canManage);
+  const gateAudience = board?.gate === "ok" ? (board.binding?.gateAudience ?? null) : null;
+  const lockLabel = binding ? lockPillLabel(gateAudience) : null;
   const formName = binding?.formName ?? null;
   const done = () => {
     setDialog(null);
@@ -155,6 +159,11 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
       <div className="flex flex-wrap items-center gap-3">
         <TermPicker slot={slot} selected={term} picker={picker} />
         <Pill tone={chip.tone} size="sm">{chip.label}</Pill>
+        {lockLabel && (
+          <Pill tone="warning" size="sm">
+            {lockLabel}
+          </Pill>
+        )}
         {binding && (
           <span className="text-sm text-os-grey">{pageSubtitle(row, formName)}</span>
         )}
@@ -215,16 +224,22 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
 
       {term && binding && board && (
         <>
-          {config.hasMissing && (
-            <Segmented<View>
-              ariaLabel="Responses or missing"
-              value={view}
-              onChange={setView}
-              className="self-start"
-              options={[
-                { value: "responded", label: "Responded", count: responded },
-                { value: "missing", label: "Missing", count: missingCount ?? 0, disabled: missingCount === null },
-              ]}
+          {(config.hasMissing || canManage) && (
+            <PageTabRow
+              label="Responses or missing"
+              tabs={
+                config.hasMissing
+                  ? [
+                      { label: "Responded", count: responded, active: view === "responded", onClick: () => setView("responded") },
+                      ...(missingCount === null
+                        ? []
+                        : [{ label: "Missing", count: missingCount, active: view === "missing", onClick: () => setView("missing") }]),
+                    ]
+                  : []
+              }
+              onSettings={canManage ? () => setDialog("settings") : undefined}
+              settingsActive={dialog === "settings"}
+              settingsLabel={`${config.label} settings`}
             />
           )}
           {view === "missing" && config.hasMissing ? (
@@ -253,9 +268,7 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
                   : undefined
               }
               termForm={{ adding, onAddClose: () => setAdding(false) }}
-            >
-              {slot === "level-up" && levelUp.dialog}
-            </StaffingBoardPage>
+            />
           )}
         </>
       )}
@@ -295,6 +308,21 @@ export function TermFormPage({ data }: { data: TermFormPageData }) {
           intentGroup={bids?.hasIntent ? intentGroup : undefined}
           onClose={() => setDialog(null)}
           onDone={done}
+        />
+      )}
+      {dialog === "settings" && term && binding && (
+        <TermFormSettingsModal
+          slot={slot}
+          slotLabel={config.label}
+          term={term}
+          binding={binding}
+          state={row.state}
+          forms={forms}
+          responded={responded}
+          missing={missingCount}
+          gateAudience={gateAudience}
+          onClose={() => setDialog(null)}
+          onChanged={() => revalidator.revalidate()}
         />
       )}
       {dialog === "other-bid-forms" && term && bids && binding && (

@@ -7,27 +7,43 @@ export const SIDE_PARAM = "side";
 
 export type SidePanel = { type: "doc"; id: string } | { type: "help"; id: string } | { type: "ask"; id: "dali" };
 
+export type RecordSidePanel = { type: string; id: string };
+
 export const ASK_PANEL: SidePanel = { type: "ask", id: "dali" };
 
-const TYPES = new Set<SidePanel["type"]>(["doc", "help", "ask"]);
+const GLOBAL_TYPES = new Set<string>(["doc", "help", "ask"]);
 
-export function parseSidePanel(value: string | null | undefined): SidePanel | null {
+export function isGlobalSidePanel(panel: { type: string } | null | undefined): panel is SidePanel {
+  return !!panel && GLOBAL_TYPES.has(panel.type);
+}
+
+export function parseSidePanel(value: string | null | undefined): SidePanel | RecordSidePanel | null {
   if (!value) return null;
   const at = value.indexOf(":");
   if (at <= 0) return null;
-  const type = value.slice(0, at) as SidePanel["type"];
+  const type = value.slice(0, at);
   const id = value.slice(at + 1);
-  if (!TYPES.has(type) || !/^[\w-]+$/.test(id)) return null;
+  if (!/^[a-z-]+$/.test(type) || !/^[\w-]+$/.test(id)) return null;
   if (type === "ask") return id === ASK_PANEL.id ? ASK_PANEL : null;
-  return { type, id };
+  return { type, id } as SidePanel | RecordSidePanel;
 }
 
-export function formatSidePanel(panel: SidePanel): string {
+export function parseGlobalSidePanel(value: string | null | undefined): SidePanel | null {
+  const parsed = parseSidePanel(value);
+  return isGlobalSidePanel(parsed) ? parsed : null;
+}
+
+export function namedRecordPanel(search: string): RecordSidePanel | null {
+  const parsed = parseSidePanel(new URLSearchParams(search).get(SIDE_PARAM));
+  return parsed && !isGlobalSidePanel(parsed) ? parsed : null;
+}
+
+export function formatSidePanel(panel: RecordSidePanel): string {
   return `${panel.type}:${panel.id}`;
 }
 
 /** The page a panel item opens as when promoted to the main view, if it has one. */
-export function sidePanelHref(panel: SidePanel): string | null {
+export function sidePanelHref(panel: RecordSidePanel): string | null {
   if (panel.type === "doc") return `/documents/${panel.id}`;
   return panel.type === "help" ? `/help/articles/${panel.id}` : null;
 }
@@ -60,8 +76,10 @@ export function visibleSidePanel(
 ): SidePanel | null {
   const state = location.state as { tabSwitch?: boolean; keepPanel?: boolean } | null | undefined;
   const leftTab = state?.tabSwitch === true && state.keepPanel !== true;
-  const named = parseSidePanel(new URLSearchParams(location.search).get(SIDE_PARAM));
-  const carried = parseSidePanel(kept?.panel);
+  const namedParam = parseSidePanel(new URLSearchParams(location.search).get(SIDE_PARAM));
+  if (namedParam && !isGlobalSidePanel(namedParam)) return null;
+  const named = isGlobalSidePanel(namedParam) ? namedParam : null;
+  const carried = parseGlobalSidePanel(kept?.panel);
   const openedHere = kept?.at != null && kept.at === location.key;
   const panel =
     named && !(leftTab && named.type === "ask")
@@ -77,6 +95,18 @@ export function visibleSidePanel(
 /** The url a desktop tab records: its own document panel, never Ask. */
 export function tabUrlWithSidePanel(url: string, panel: SidePanel | null): string {
   return withSidePanel(url, panel?.type === "ask" ? null : panel);
+}
+
+let replacedRecord: { path: string; param: string } | null = null;
+
+export function rememberReplacedRecord(path: string, param: string | null) {
+  replacedRecord = param ? { path, param } : null;
+}
+
+export function takeReplacedRecord(path: string): string | null {
+  const found = replacedRecord && replacedRecord.path === path ? replacedRecord.param : null;
+  replacedRecord = null;
+  return found;
 }
 
 let kept: KeptSidePanel | null = null;

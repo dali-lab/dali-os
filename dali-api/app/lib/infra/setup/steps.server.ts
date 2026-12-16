@@ -7,6 +7,8 @@ import { normalizeRepo } from "~/projects/lib/github-task-sync";
 import * as fly from "~/lib/infra/fly.server";
 import * as neon from "~/lib/infra/neon.server";
 import { assertFlyAppMutable, assertNeonProjectMutable } from "~/lib/infra/guard.server";
+import { assertInfraLinkable } from "~/lib/infra/link-guard.server";
+import { isAllowedRepo } from "~/lib/github-repo-policy.server";
 import { getFlyWriteTokenForOrg } from "~/lib/infra/project-infra.server";
 import { createProjectVaultGroup } from "~/lib/infra/vault-sync.server";
 import { vaultwardenConfigured } from "~/lib/infra/vaultwarden.server";
@@ -120,7 +122,7 @@ function existingRepoName(project: ProjectRow): string | null {
   const org = process.env.GITHUB_ORG;
   for (const url of project.repoUrls) {
     const norm = normalizeRepo(url);
-    if (norm && norm.split("/")[0] === org) return norm.split("/")[1];
+    if (norm && norm.split("/")[0] === org && isAllowedRepo(norm)) return norm.split("/")[1];
   }
   return null;
 }
@@ -233,10 +235,11 @@ async function connect(ctx: StepContext): Promise<StepResult> {
   if (!appName || !orgSlug || (!neonId && !repoName && !ctx.options.app)) {
     return { status: "skipped", message: "Nothing to connect" };
   }
-  assertFlyAppMutable(appName);
+  await assertInfraLinkable(ctx.projectId, { flyAppNames: [appName], neonProjectIds: neonId ? [neonId] : [] });
   const token = await flyToken(orgSlug);
   const parts: string[] = [];
   let secretsVersion: number | null = null;
+  await audit(ctx, "infra.setup.connect", appName, { orgSlug, neonProjectId: neonId, repo: repoName });
   if (neonId) {
     secretsVersion = await fly.setSecret(token, appName, "DATABASE_URL", await neon.getConnectionUri(neonId));
     parts.push("DATABASE_URL on the app");

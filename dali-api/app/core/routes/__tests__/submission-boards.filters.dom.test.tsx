@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, useLocation } from "react-router";
+import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 
 const prisma = vi.hoisted(() => ({
   term: { findMany: vi.fn() },
-  staffingCycle: { findMany: vi.fn() },
+  staffingCycle: { findMany: vi.fn(), findUnique: vi.fn() },
+  staffingCycleFormBinding: { findFirst: vi.fn() },
   formVersion: { findFirst: vi.fn() },
   formSubmission: { findMany: vi.fn() },
   domain: { findMany: vi.fn() },
@@ -49,6 +51,7 @@ vi.mock("~/projects/lib/submission-view.server", () => ({
 }));
 vi.mock("~/components/ui/toast", () => ({
   useToast: () => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), info: vi.fn() }),
+  useOptionalToast: () => null,
 }));
 vi.mock("~/components/ui/dialog", () => ({
   useDialog: () => ({ confirm: vi.fn(), prompt: vi.fn() }),
@@ -118,7 +121,11 @@ async function mount(board: (typeof BOARDS)[number], entry: string = board.path)
       loader: board.route.loader as never,
       shouldRevalidate: board.route.shouldRevalidate as never,
       Component: () =>
-        createElement("div", null, createElement(board.route.default as never), createElement(LocationProbe)),
+        createElement(
+          SidePanelSlotProvider,
+          null,
+          createElement("div", null, createElement(board.route.default as never), createElement(LocationProbe)),
+        ),
     },
   ]);
   container = document.createElement("div");
@@ -388,25 +395,28 @@ describe.each(BOARDS)("$name response table", (board) => {
     expect(text()).not.toContain("Collecting with");
   });
 
-  it("opens a member in the drawer and keeps it in the URL", async () => {
+  const panel = () => document.querySelector("[data-side-panel-slot] [data-side-panel=response]");
+
+  it("opens a member in the side panel and keeps it in the URL", async () => {
     await mount(board);
     await act(async () => memberButton()!.click());
-    expect(new URLSearchParams(search).get("open")).toBe("ada");
-    const drawer = document.querySelector("[role='dialog']")!;
+    expect(new URLSearchParams(search).get("side")).toMatch(/^response:/);
+    const drawer = panel()!;
     expect(drawer.textContent).toContain("Coming back?");
     expect(drawer.textContent).toContain("Terms in lab");
     expect(drawer.textContent).toContain("Not in the table");
   });
 
-  it("opens the drawer for the member in the URL", async () => {
+  it("opens the panel for the member in an old ?open= link", async () => {
     await mount(board, `${board.path}?open=ada`);
-    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Ada Example");
+    expect(panel()?.textContent).toContain("Ada Example");
+    expect(new URLSearchParams(search).get("open")).toBeNull();
   });
 
   const addButton = () =>
     Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Add response");
   const deleteButton = () =>
-    Array.from(document.querySelectorAll("[role='dialog'] button")).find((b) => b.textContent === "Delete response");
+    Array.from(document.querySelectorAll("[data-side-panel-slot] button")).find((b) => b.textContent === "Delete response");
 
   it("offers Add response to managers on a single term only", async () => {
     await mount(board);
@@ -424,14 +434,14 @@ describe.each(BOARDS)("$name response table", (board) => {
     expect(deleteButton()).toBeUndefined();
   });
 
-  it("lets managers delete from the drawer, and says who added a response", async () => {
+  it("lets managers delete from the panel, and says who added a response", async () => {
     vi.mocked(buildSubmissionView).mockResolvedValue({
       rows: [{ ...row("ada", "Ada Example", ["d-design"]), submissionId: "s1", enteredBy: "Grace Example" }],
       tableColumns: [],
     } as never);
     await mount(board, `${board.path}?open=ada`);
     expect(deleteButton()).toBeTruthy();
-    expect(document.querySelector("[role='dialog']")?.textContent).toContain("Added by Grace Example");
+    expect(panel()?.textContent).toContain("Added by Grace Example");
     const form = deleteButton()!.closest("form")!;
     expect(new FormData(form).get("intent")).toBe("delete-response");
     expect(new FormData(form).get("submissionId")).toBe("s1");

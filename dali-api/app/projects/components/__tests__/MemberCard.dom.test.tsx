@@ -58,3 +58,45 @@ describe("MemberCard Move to", () => {
     expect(moveButton(container)).toBeNull();
   });
 });
+
+describe("MemberCard domain strip", () => {
+  it("only covers its chips, so a click beside them opens the bid", () => {
+    const { container } = mount({ canEditDomains: true, allDomains: [], onAddDomain: vi.fn() });
+    const strip = container.querySelector("[data-testid='member-domain-strip']")!;
+    expect(strip.className.split(" ")).toContain("self-start");
+  });
+});
+
+describe("MemberCard level menu", () => {
+  it("marks the hired level and flags higher levels as promotions", () => {
+    const onChangeDomainLevel = vi.fn();
+    mount({
+      card: { ...card, domainLevels: [{ domainId: "d1", domainName: "Fullstack Dev", level: "P1" }] },
+      canEditDomains: true,
+      allDomains: [{ id: "d1", name: "Fullstack Dev" }],
+      onChangeDomainLevel,
+    });
+    click(document.body.querySelector<HTMLButtonElement>("[aria-label='Level for Fullstack Dev']")!);
+    const option = (l: string) =>
+      [...document.body.querySelectorAll("[role='option']")].find((el) => el.textContent?.startsWith(l))!;
+    expect(option("P1").textContent).toBe("P1Hired level");
+    expect(option("P2").textContent).toBe("P2Promotion");
+    expect(option("P3").querySelector("svg.text-os-amber")).not.toBeNull();
+    expect(option("P1").querySelector("svg.text-os-amber")).toBeNull();
+    click(option("P3") as HTMLElement);
+    expect(onChangeDomainLevel).toHaveBeenCalledWith("d1", "P3");
+  });
+
+  it("calls a level below the hired one lower, with no promotion mark", () => {
+    mount({
+      card: { ...card, domainLevels: [{ domainId: "d1", domainName: "Fullstack Dev", level: "P3" }] },
+      canEditDomains: true,
+      allDomains: [{ id: "d1", name: "Fullstack Dev" }],
+      onChangeDomainLevel: vi.fn(),
+    });
+    click(document.body.querySelector<HTMLButtonElement>("[aria-label='Level for Fullstack Dev']")!);
+    const p1 = [...document.body.querySelectorAll("[role='option']")].find((el) => el.textContent?.startsWith("P1"))!;
+    expect(p1.textContent).toBe("P1Lower level");
+    expect(p1.querySelector("svg.text-os-amber")).toBeNull();
+  });
+});

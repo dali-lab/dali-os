@@ -1,6 +1,7 @@
 import { test, expect, dismissFirstRunPrompts } from './fixtures';
 import type { Page, Locator } from '@playwright/test';
 import { setFeatureFlag } from './helpers';
+import { mintUploadKey } from '../app/lib/upload-keys';
 
 // E2E tests for the Finder/Google-Drive-style Drive hub.
 //
@@ -461,9 +462,11 @@ test.describe('Drive hub', () => {
     expect(folderRes.ok(), `Create folder failed: ${await folderRes.text()}`).toBe(true);
     const { id: folderId } = await folderRes.json() as { id: string };
 
+    const sessionRes = await page.request.get('/api/auth/get-session');
+    const { user } = await sessionRes.json() as { user: { id: string } };
     const fileRes = await page.request.post('/api/drive/files', {
       data: {
-        s3Key: `uploads/e2e-${stamp}.txt`,
+        s3Key: mintUploadKey('drive-files', `e2e-${stamp}.txt`, user.id),
         title: `e2e-${stamp}.txt`,
         fileName: `e2e-${stamp}.txt`,
         contentType: 'text/plain',
@@ -617,7 +620,8 @@ test.describe('Drive spaces (flag on)', () => {
     for (const id of ['drive-space-mine', 'drive-space-lab', 'drive-space-core', 'drive-space-all-projects', 'drive-space-past', 'drive-space-trash']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
-    await expect(page.getByTestId('drive-space-core-tag')).toHaveText('Core only');
+    // The Core tag is a lock icon now, named through aria-label rather than visible text.
+    await expect(page.getByTestId('drive-space-core-tag')).toHaveAttribute('aria-label', 'Core only');
   });
 
   test('(S1) a space page has its header, Owner and Who can see it columns, and the New menu', async ({ page }) => {
@@ -655,7 +659,8 @@ test.describe('Drive spaces (flag on)', () => {
     await expect(page).toHaveURL(/scope=past/);
     await expect(page.getByRole('heading', { name: 'Past', level: 1 })).toBeVisible();
     await expect(page.getByTestId('drive-past')).toContainText('nothing can be edited');
-    await expect(page.getByTestId('past-filters').getByRole('combobox')).toHaveCount(3);
+    await page.getByTestId('past-filters').getByRole('button', { name: 'Filter' }).click();
+    await expect(page.getByTestId('past-filters').getByRole('menuitem')).toHaveText(['Term', 'Kind', 'Membership']);
   });
 
   test('Trash opens from the column', async ({ page }) => {

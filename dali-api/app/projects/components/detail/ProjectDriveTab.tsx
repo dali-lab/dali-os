@@ -6,7 +6,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { usePageRowScoped, type PageRowControl } from "~/components/os-page";
+import { useFeatureFlag } from "~/components/FeatureFlags";
+import { SpacesLayoutContext } from "~/components/drive/spaces/spaces-layout";
 import type { DriveBrowserProps } from "~/components/drive/DriveBrowser";
 import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import { useNavigate, useRevalidator } from "react-router";
@@ -30,6 +31,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { Toggle } from "~/components/ui/Toggle";
 import type { DriveTreeScope } from "~/drive/lib/drive-scopes.server";
 import type { DriveItem } from "~/drive/lib/drive.server";
+import { DriveFilters, type TypeOption } from "~/components/drive/DriveFilters";
 import { DriveBrowser } from "~/components/drive/DriveBrowser";
 import type { RowActions } from "~/components/drive/DriveBrowser";
 import { DRIVE_TOOLBAR_BTN } from "~/components/drive/toolbar";
@@ -95,6 +97,7 @@ export function ProjectDriveTab({
 }) {
   const revalidator = useRevalidator();
   const navigate = useNavigate();
+  const spacesLayout = useFeatureFlag("drive-spaces");
   const dialog = useDialog();
   const toast = useToast();
   const [search, setSearch] = useState("");
@@ -409,16 +412,12 @@ export function ProjectDriveTab({
   );
 
   const filterControl = (
-    <div data-testid="drive-filter">
-      <Select<ProjectDriveTypeFilter>
-        value={typeFilter}
-        onChange={setTypeFilter}
-        ariaLabel="Filter by type"
-        align="right"
-        options={PROJECT_TYPE_FILTERS.map((f) => ({ value: f.value, label: f.label, icon: f.icon }))}
-        buttonClassName={cn(filterPillClass(), "w-full sm:w-40")}
-      />
-    </div>
+    <DriveFilters
+      items={projectDriveScope.items}
+      typeOptions={PROJECT_TYPE_FILTERS.filter((f) => f.value !== "all") as TypeOption<Exclude<ProjectDriveTypeFilter, "all">>[]}
+      typeValue={typeFilter}
+      onTypeChange={setTypeFilter}
+    />
   );
 
   // The same New control the unified Drive wears — this tab is the same
@@ -464,30 +463,8 @@ export function ProjectDriveTab({
     </Menu>
   );
 
-  const scoped = usePageRowScoped();
-  const rowControls: NonNullable<DriveBrowserProps["rowControls"]> = ({ search, view }) => {
-    const controls: PageRowControl[] = [search];
-    if (canEdit) {
-      controls.push(
-        { key: "new-doc", label: "New document", icon: FileText, onClick: () => void createDoc() },
-        { key: "new-folder", label: "New folder", icon: FolderPlus, onClick: () => void createFolder() },
-      );
-    }
-    if (view) controls.push(view);
-    if (canEdit) {
-      controls.push({
-        key: "upload",
-        label: uploading ? "Uploading…" : "Upload",
-        icon: Upload,
-        primary: true,
-        disabled: uploading,
-        onClick: () => inputRef.current?.click(),
-      });
-    }
-    return controls;
-  };
-
   return (
+    <SpacesLayoutContext.Provider value={spacesLayout}>
     <DriveHistoryContext.Provider value={history}>
       <DriveBrowser
         scopes={visibleScopes}
@@ -511,8 +488,9 @@ export function ProjectDriveTab({
             : undefined
         }
         filterControl={filterControl}
-        newMenu={scoped ? undefined : newMenu}
-        rowControls={rowControls}
+        newMenu={newMenu}
+        parentCrumb={{ label: "Projects", onSelect: () => void navigate("/drive?scope=projects") }}
+        onLeaveToDrive={() => void navigate("/drive")}
         embeddedScopeId={scopeId}
         onTogglePartnerVisible={canEdit ? togglePagePartnerVisible : undefined}
         hasActivePartner={hasActivePartner}
@@ -537,5 +515,6 @@ export function ProjectDriveTab({
         />
       )}
     </DriveHistoryContext.Provider>
+    </SpacesLayoutContext.Provider>
   );
 }

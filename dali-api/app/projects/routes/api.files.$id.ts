@@ -10,6 +10,7 @@ import { renameItem, trashItem, failureResponse } from "~/drive/lib/drive-items.
 import { getDownloadUrl } from "~/lib/s3.server";
 import { downloadFileName } from "~/lib/file-download-name";
 import { hydrateAuthors } from "~/lib/collabAuth.server";
+import { isUploadKeyIssuedTo } from "~/lib/upload-keys";
 import { notifyFileNewVersion } from "../lib/file-notifications.server";
 
 // GET    /api/files/:id           — version list (newest first) + signed download URLs
@@ -157,7 +158,8 @@ export async function action({ request, params }: Route.ActionArgs) {
   }
 
   // intent === "version" — append a new version and make it current.
-  if (!body.s3Key.startsWith("uploads/")) {
+  const versionDirs = ["lab-files", ...(file.projectId ? [`project-files/${file.projectId}`] : [])];
+  if (!isUploadKeyIssuedTo(body.s3Key, auth.user.sub, versionDirs)) {
     return withCors(request, Response.json({ error: "Invalid file key" }, { status: 400 }));
   }
   const version = await addFileVersion({

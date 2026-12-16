@@ -133,7 +133,7 @@ function AllTickedArt() {
     <Tile art="all-ticked" className="flex-col items-stretch justify-center gap-1.5 px-3.5">
       {["w-11", "w-[34px]", "w-10"].map((width) => (
         <div key={width} className="flex items-center gap-1.5">
-          <div className="flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-[3px] bg-os-accent text-os-bg">
+          <div className="flex h-2.5 w-2.5 shrink-0 items-center justify-center rounded-[3px] bg-os-accent text-os-on-accent">
             <CheckGlyph className="h-2 w-2" />
           </div>
           <div className={`h-1 rounded-full bg-os-container ${width}`} />

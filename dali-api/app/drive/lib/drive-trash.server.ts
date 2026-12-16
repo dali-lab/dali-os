@@ -2,7 +2,7 @@ import { prisma } from "~/lib/db.server";
 import type { Prisma } from "~/generated/prisma/client";
 import { getPageAccessBulk } from "~/lib/pageAccess.server";
 import { canEditFile } from "~/lib/fileAccess.server";
-import { canEditProject } from "~/lib/project-access.server";
+import { projectEditorUpgrade } from "~/drive/lib/item-access.server";
 import { getUserRoles } from "~/lib/roles";
 import { itemCapabilities } from "~/lib/item-capabilities";
 import { DRIVE_PAGE_KINDS } from "~/drive/lib/drive.server";
@@ -214,15 +214,7 @@ async function editablePageIds(userId: string, rows: PageRow[], request?: Reques
         return;
       }
       const result = access.get(page.id) ?? { canView: false, canEdit: false };
-      let projectCanEdit = false;
-      if (!result.canEdit && page.workspaceType === "Project" && page.workspaceId) {
-        let pending = projectEditor.get(page.workspaceId);
-        if (!pending) {
-          pending = canEditProject(userId, page.workspaceId, request);
-          projectEditor.set(page.workspaceId, pending);
-        }
-        projectCanEdit = await pending;
-      }
+      const projectCanEdit = await projectEditorUpgrade(userId, page, result, request, projectEditor);
       const caps = itemCapabilities({
         access: projectCanEdit ? { ...result, canView: true, canEdit: true } : result,
         workspaceType: page.workspaceType,

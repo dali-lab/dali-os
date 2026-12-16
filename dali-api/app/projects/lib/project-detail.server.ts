@@ -41,6 +41,7 @@ import {
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -105,7 +106,7 @@ export async function loadProjectDetail({
         select: {
           piUserId: true,
           pi: {
-            select: { id: true, firstName: true, lastName: true, daliEmail: true },
+            select: { id: true, firstName: true, lastName: true, daliEmail: true, photoUrl: true },
           },
           term: {
             select: {
@@ -541,14 +542,16 @@ export async function loadProjectDetail({
   // Per-term Principal Investigator (Core lead on this project for the term).
   // Keyed by termId so the team section can label each term with its PI and
   // (for Core viewers) swap it inline.
-  const pisByTerm: Record<string, { userId: string; name: string } | null> =
+  const pisByTerm: Record<string, { userId: string; name: string; photoUrl: string | null } | null> =
     Object.fromEntries(
-      project.projectTerms.map((pt) => [
-        pt.term.id,
-        pt.pi
-          ? { userId: pt.pi.id, name: personName(pt.pi) }
-          : null,
-      ]),
+      await Promise.all(
+        project.projectTerms.map(async (pt) => [
+          pt.term.id,
+          pt.pi
+            ? { userId: pt.pi.id, name: personName(pt.pi), photoUrl: await resolvePhotoUrl(pt.pi.photoUrl) }
+            : null,
+        ]),
+      ),
     );
   // Core-only member list fuels the PI picker; everyone else sees a read-only
   // label so we skip the query.
@@ -782,6 +785,7 @@ export async function loadProjectDetail({
       request,
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
+      withOwners: await isFeatureEnabled("drive-spaces", auth.user.sub, roles, request),
     }),
     loadInfraCard(params.id, auth.user.sub, request),
     // Core-only: the project's chart string history, for the Payroll panel.

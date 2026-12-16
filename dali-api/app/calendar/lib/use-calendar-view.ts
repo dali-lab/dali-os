@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router";
 import { buildGridDays, type GridDay } from "~/calendar/lib/layers";
-import { parseAnchor, parseView, viewWindow } from "~/calendar/lib/view-window";
+import { parseAnchor, parseView, viewWindow, weekWindow } from "~/calendar/lib/view-window";
 import type { CalendarView } from "~/calendar/lib/types";
 
 // The month/week/day/agenda URL state every calendar surface shares: which view
@@ -42,6 +42,8 @@ export type CalendarViewState = {
   view: CalendarView;
   rangeStart: Date;
   rangeEnd: Date;
+  /** The Sunday-start week holding the anchor, whatever the view; the timesheet totals key off it. */
+  weekStartIso: string;
   days: GridDay[];
   /** The day the view is centred on — what prev/next and the label key off. */
   focusDate: Date;
@@ -66,13 +68,13 @@ export function useCalendarView(timezone: string): CalendarViewState {
     1,
     Math.round((rangeEnd.getTime() - rangeStart.getTime()) / 86_400_000),
   );
-  const days = buildGridDays(rangeStart.toISOString(), dayCount);
+  const days = buildGridDays(rangeStart.toISOString(), dayCount, timezone);
   // For month view rangeStart is the Sunday before the 1st, so +14d lands
   // mid-month. Agenda shares the month window, so its focus tracks the month too.
   const focusDate =
     view === "month" || view === "agenda"
       ? new Date(rangeStart.getTime() + 14 * 86_400_000)
-      : rangeStart;
+      : days[0].dateUtc;
   const anchorMonth = { year: focusDate.getUTCFullYear(), month: focusDate.getUTCMonth() + 1 };
 
   const setParams = (mut: (p: URLSearchParams) => void) =>
@@ -104,6 +106,7 @@ export function useCalendarView(timezone: string): CalendarViewState {
     view,
     rangeStart,
     rangeEnd,
+    weekStartIso: weekWindow(timezone, anchorParam).start.toISOString(),
     days,
     focusDate,
     anchorMonth,

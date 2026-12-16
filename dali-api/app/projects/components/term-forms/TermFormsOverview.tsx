@@ -43,7 +43,7 @@ function ActionCell({ action, row }: { action: RowAction; row: TermFormRow }) {
   return (
     <Link
       to={termFormHref(row.slot, row.term.id, { action: action.kind })}
-      className={buttonClasses(action.primary ? "primary" : "secondary", "sm")}
+      className={cn(buttonClasses(action.primary ? "primary" : "secondary", "sm"), "whitespace-nowrap")}
     >
       {action.label}
     </Link>
@@ -64,7 +64,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
     : "Every response is in.";
 
   return (
-    <div className="mx-auto flex w-full max-w-[880px] flex-col gap-8">
+    <div className="flex w-full flex-col gap-8">
       <h1 className="sr-only">Term forms</h1>
       <NeedsCoreList count={needsCore.count} items={items} emptyNote={status} />
       <section className="flex flex-col gap-3" aria-label="Forms">
@@ -78,7 +78,7 @@ export function TermFormsOverview({ rows, needsCore, reuse }: TermFormsOverviewP
               <li
                 key={row.slot}
                 className={cn(
-                  "grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:grid-cols-[28px_minmax(0,1fr)_200px_96px_120px] items-center md:gap-4 border-b border-os-container px-4 py-3 last:border-0",
+                  "grid grid-cols-[28px_minmax(0,1fr)_auto] gap-x-3 gap-y-2 md:grid-cols-[28px_minmax(0,1fr)_240px_96px_150px] items-center md:gap-4 border-b border-os-container px-4 py-3 last:border-0",
                   row.state === "not-open" && !row.term ? "text-os-muted" : "",
                 )}
               >
