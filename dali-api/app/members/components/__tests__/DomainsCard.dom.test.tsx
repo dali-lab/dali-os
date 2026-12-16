@@ -15,7 +15,7 @@ afterEach(() => {
   container.remove();
 });
 
-async function mount(isSelf: boolean) {
+async function mount(isSelf: boolean, extra: Record<string, unknown> = {}) {
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -34,6 +34,7 @@ async function mount(isSelf: boolean) {
             canManage: true,
             isSelf,
             allowedLevels: ["P1", "P2", "P3"],
+            ...extra,
           }),
         ),
     },
@@ -54,5 +55,16 @@ describe("DomainsCard", () => {
     await mount(true);
     expect(container.textContent).not.toContain("Add role");
     expect(container.textContent).toContain("Engineering");
+  });
+
+  it("renders nothing when there are no roles and nothing to add", async () => {
+    await mount(false, { eligibilities: [], canManage: false });
+    expect(container.textContent).toBe("");
+  });
+
+  it("drops the all-assigned note once every domain is taken", async () => {
+    await mount(false, { allDomains: [{ id: "d1", displayName: "Engineering" }] });
+    expect(container.textContent).not.toContain("All active domains");
+    expect(container.textContent).not.toContain("Add role");
   });
 });

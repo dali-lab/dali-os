@@ -773,22 +773,17 @@ export function DomainsCard({
   const canAdd = canManage && !isSelf;
   const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
+  if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
+
   return (
-    <article className="rounded-3xl bg-os-bg overflow-hidden h-full">
-      <CardHeader
-        title="Roles"
-      />
-      <div className="px-6 pb-5 flex flex-col gap-2.5">
+    <article className="h-full overflow-hidden rounded-3xl bg-os-bg">
+      <CardHeader title="Roles" />
+      <div className="flex flex-col px-6 pb-5">
         {roleLabels.map((r) => (
-          <div key={r} className={LIST_ROW}>
-            <span className="text-sm font-medium text-foreground">{r}</span>
-          </div>
-        ))}
-        {eligibilities.length === 0 && !canAdd && (
-          <p className="text-sm text-os-muted italic">
-            No domain eligibilities yet.
+          <p key={r} className="border-b border-os-container/60 py-3 text-sm font-medium text-foreground last:border-b-0">
+            {r}
           </p>
-        )}
+        ))}
         {eligibilities.map((e) => (
           <EligibilityRow
             key={e.id}
@@ -801,15 +796,10 @@ export function DomainsCard({
           />
         ))}
         {canAdd && available.length > 0 && (
-          <AddEligibility domains={available} allowedLevels={allowedLevels} />
+          <div className="pt-3">
+            <AddEligibility domains={available} allowedLevels={allowedLevels} />
+          </div>
         )}
-        {canAdd &&
-          available.length === 0 &&
-          eligibilities.length === allDomains.length && (
-            <p className="text-xs text-os-muted">
-              All active domains are assigned.
-            </p>
-          )}
       </div>
     </article>
   );
@@ -1178,10 +1168,6 @@ export function WalletPassRow({
   );
 }
 
-/** A row in one of those lists — a link or a fact, on the card's well. */
-const LIST_ROW =
-  "flex items-center justify-between gap-2 rounded-xl bg-os-card px-4 py-2 text-sm";
-
 // Core-only inline level editor for one project assignment. Posts to the same
 // resource route the project hub used to call; the guards (eligibility ceiling,
 // mentee-blocked demotion) are enforced server-side and previewed here.
@@ -1290,7 +1276,7 @@ export function EligibilityRow({
   const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
   const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-os-card px-4 py-3">
+    <div className="flex flex-col gap-2.5 border-b border-os-container/60 py-3 last:border-b-0">
       {next && viewing && (
         <LevelUpModal
           memberName={memberName}
@@ -1307,14 +1293,10 @@ export function EligibilityRow({
           }}
         />
       )}
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-[15px] font-extrabold leading-5 text-foreground">
-          {eligibility.domain.displayName}
-        </span>
-        <span className="text-[13px] leading-4 text-os-grey">
-          {rank > 0 ? `Level ${rank} of ${LEVEL_LADDER.length}` : eligibility.level}
-        </span>
-      </div>
+      <span className="text-[15px] font-extrabold leading-5 text-foreground">
+        {eligibility.domain.displayName}
+        {rank === 0 && <span className="font-semibold text-os-grey"> · {eligibility.level}</span>}
+      </span>
       <div className="flex items-center gap-1.5" aria-hidden>
         {LEVEL_LADDER.map((l, i) => (
           <span
@@ -1346,7 +1328,7 @@ export function EligibilityRow({
         )}
       </div>
       {canManage && !isSelf && (
-        <div className="flex items-center gap-1 border-t border-os-container pt-2">
+        <div className="flex items-center gap-1">
           <Button
             variant="secondary"
             size="xs"

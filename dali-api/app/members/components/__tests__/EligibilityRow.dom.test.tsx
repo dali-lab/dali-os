@@ -90,9 +90,10 @@ describe("EligibilityRow", () => {
 });
 
 describe("EligibilityRow level ladder", () => {
-  it("names the level as a step on the three-level ladder", async () => {
+  it("shows the ladder without a separate Level N of 3 label", async () => {
     await mount("P2", false);
-    expect(container.textContent).toContain("Level 2 of 3");
+    expect(container.textContent).not.toContain("Level 2 of 3");
+    expect(container.textContent).toContain("P2 Doer");
     expect(container.textContent).toContain("P1 Learner");
     expect(container.textContent).toContain("P3 Mentor");
   });
