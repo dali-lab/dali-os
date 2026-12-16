@@ -73,4 +73,13 @@ describe("WorkExperienceCard", () => {
     expect(named("Edit").className).toContain("touch:before:-inset-y-[9px]");
     expect(named("Remove").className).toContain("touch:before:-inset-y-[9px]");
   });
+
+  it("wraps a long location, link or email in a job instead of cutting it off", async () => {
+    const url = "https://www.figma.com/file/aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789/Design-System-Accessibility-Audit";
+    await mount({
+      experiences: [{ ...job, location: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales", description: url }] as never,
+    });
+    const desc = [...container.querySelectorAll("p")].find((p) => p.textContent === url)!;
+    expect(desc.closest("div")!.className).toContain("wrap-anywhere");
+  });
 });

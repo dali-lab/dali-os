@@ -785,7 +785,7 @@ export function WorkExperienceCard({
               key={w.id}
               className="flex items-start gap-4 border-b border-os-container py-3 last:border-0 last:pb-0"
             >
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 wrap-anywhere">
                 <p className="text-sm font-semibold text-foreground">{w.position}</p>
                 <p className="text-sm text-foreground">{w.company}</p>
                 <p className="mt-0.5 text-[13px] text-os-grey">
