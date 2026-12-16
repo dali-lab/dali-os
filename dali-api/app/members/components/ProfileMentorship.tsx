@@ -316,7 +316,7 @@ function Goals({
               type="button"
               aria-label={`Remove ${g.text}`}
               onClick={() => send({ intent: "delete-goal", goalId: g.id })}
-              className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100"
+              className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:-m-3.5 pointer-coarse:p-3.5 pointer-coarse:opacity-100"
             >
               <X className="size-4" aria-hidden />
             </button>
@@ -338,7 +338,7 @@ function Goals({
                 }
                 if (e.key === "Escape") setText("");
               }}
-              placeholder={goals.length === 0 ? "Type a goal and press Enter" : "Add a goal"}
+              placeholder="Add a goal"
               className="min-w-0 flex-1 !rounded-none !border-0 !bg-transparent !p-0 text-[15px] leading-5 text-foreground !shadow-none !outline-none !ring-0 placeholder:text-os-muted"
             />
           </li>
