@@ -142,7 +142,7 @@ export function AchievementsBlock({
       >
         {shown.map((a) => (
           <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
-            <Tooltip variant="rich" content={<MedalCard achievement={a} />}>
+            <Tooltip variant="rich" openOnTap content={<MedalCard achievement={a} />}>
               <span tabIndex={0} aria-label={`${a.title}: ${a.description}`} className="rounded-md">
                 {a.earned ? <Medal achievementKey={a.key} /> : <LockedMedal />}
               </span>

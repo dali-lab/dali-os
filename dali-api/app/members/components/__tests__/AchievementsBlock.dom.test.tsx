@@ -39,6 +39,29 @@ describe("AchievementsBlock", () => {
   });
 });
 
+describe("AchievementsBlock on touch", () => {
+  const press = (el: Element, pointerType: string) =>
+    act(() => {
+      const down = new MouseEvent("pointerdown", { bubbles: true });
+      Object.defineProperty(down, "pointerType", { value: pointerType });
+      el.dispatchEvent(down);
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+  const tip = () => document.querySelector('[role="tooltip"]')?.textContent ?? null;
+
+  it("shows what a medal means when it is tapped", () => {
+    render(createElement(AchievementsBlock, { achievements: [mentor] }));
+    press(container.querySelector('[tabindex="0"]')!, "touch");
+    expect(tip()).toContain("Mentored another member.");
+  });
+
+  it("leaves mouse clicks to the hover tip", () => {
+    render(createElement(AchievementsBlock, { achievements: [mentor] }));
+    press(container.querySelector('[tabindex="0"]')!, "mouse");
+    expect(tip()).toBeNull();
+  });
+});
+
 describe("MedalCard", () => {
   it("shows the medal's title and what it took, with no Unlocked tag", () => {
     render(createElement(MedalCard, { achievement: mentor }));

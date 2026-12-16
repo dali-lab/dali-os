@@ -12,6 +12,7 @@ import {
   offset,
   safePolygon,
   shift,
+  useClick,
   useDismiss,
   useFloating,
   useFocus,
@@ -59,6 +60,9 @@ export const Tooltip = forwardRef<
     /** Hover open delay, ms. Focus opens immediately. */
     delay?: number;
     disabled?: boolean;
+    /** Also open on a touch tap, for tips on a non-interactive trigger that a
+     *  phone would otherwise never show. */
+    openOnTap?: boolean;
     className?: string;
   }
 >(function Tooltip(
@@ -69,6 +73,7 @@ export const Tooltip = forwardRef<
     variant = "label",
     delay = 250,
     disabled = false,
+    openOnTap = false,
     className,
     // A parent floating primitive (Popover/Menu) that uses this Tooltip as its
     // `trigger` clones us with a ref + reference props (onClick, aria-expanded…).
@@ -96,9 +101,10 @@ export const Tooltip = forwardRef<
     handleClose: variant === "rich" ? safePolygon() : null,
   });
   const focus = useFocus(context);
+  const tap = useClick(context, { enabled: openOnTap, ignoreMouse: true });
   const dismiss = useDismiss(context);
   const role = useRole(context, { role: "tooltip" });
-  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, dismiss, role]);
+  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, tap, dismiss, role]);
 
   const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
     duration: 120,
