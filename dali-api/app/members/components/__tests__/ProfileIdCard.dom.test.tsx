@@ -116,6 +116,13 @@ describe("ProfileIdCard worst-case text", () => {
     expect(h1.className).toContain("wrap-anywhere");
     expect(h1.nextElementSibling?.className).toContain("wrap-anywhere");
   });
+
+  it("breaks a long detail only where it has to, not mid-word at every line end", async () => {
+    await mount({ member: { ...baseMember, major: "Computer Science modified with Digital Arts" } as ProfileMember });
+    const major = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Computer Science modified with Digital Arts")!;
+    expect(major.className).toContain("wrap-anywhere");
+    expect(major.className).not.toContain("break-all");
+  });
 });
 
 describe("idCardChips", () => {
@@ -139,7 +146,9 @@ describe("idCardChips", () => {
     await mount({ member: { ...baseMember, timeZone: "America/New_York" } as ProfileMember });
     const clock = [...container.querySelectorAll("span.tabular-nums")].find((s) => s.textContent?.endsWith(" now"))!;
     expect(clock).toBeDefined();
-    expect(clock.textContent).toMatch(/^ · \d{1,2}:\d{2}\s?[AP]M now$/);
+    expect(clock.textContent).toMatch(/^· \d{1,2}:\d{2}\s?[AP]M now$/);
+    expect(clock.className).toContain("whitespace-nowrap");
+    expect(clock.previousSibling?.textContent).toMatch(/ $/);
     expect(clock.nextSibling).toBeNull();
   });
 });

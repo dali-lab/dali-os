@@ -98,7 +98,7 @@ function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }
       <span aria-hidden className="shrink-0 [&>svg]:size-[18px]">
         {icon}
       </span>
-      <span className="min-w-0 break-all">{children}</span>
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </li>
   );
 }
@@ -183,8 +183,8 @@ export function ProfileIdCard({
           {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
           {member.timeZone && (
             <DetailLine icon={<Clock />}>
-              {formatZoneLabel(member.timeZone)}
-              <span className={cn("tabular-nums", !localTime && "invisible")}> · {localTime ?? "12:00 PM"} now</span>
+              {formatZoneLabel(member.timeZone)}{" "}
+              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>· {localTime ?? "12:00 PM"} now</span>
             </DetailLine>
           )}
           {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}

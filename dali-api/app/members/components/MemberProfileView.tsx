@@ -586,7 +586,7 @@ export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
   ].filter((r) => includeEmpty || Boolean(r.value));
 }
 
-function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: boolean }) {
+export function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: boolean }) {
   const rows = moreAboutRows(member, canEdit);
   const [adding, setAdding] = useState<string | null>(null);
   if (rows.length === 0) return null;
@@ -597,7 +597,7 @@ function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: bo
         {rows.map((r) => (
           <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
             <dt className="shrink-0 text-os-grey">{r.label}</dt>
-            <dd className="flex min-w-0 flex-1 justify-end break-all text-right text-foreground">
+            <dd className="flex min-w-0 flex-1 justify-end wrap-anywhere text-right text-foreground">
               {r.value ??
                 (adding === r.field ? (
                   <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
