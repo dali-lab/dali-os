@@ -269,7 +269,7 @@ function MenteeToggle({
               active ? "bg-os-bg font-extrabold text-foreground shadow-[0_1px_2px_var(--color-os-shadow)]" : "font-semibold text-os-grey",
             )}
           >
-            <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" />
+            <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" className="shrink-0" />
             {m.person.firstName}
             {due && <span aria-label="Note due" className="size-[7px] rounded-full bg-os-red" />}
           </button>
@@ -405,10 +405,10 @@ function SelfMentee({
   return (
     <div className="flex flex-col gap-4">
       <section className={cn(CARD, "flex flex-wrap items-center gap-x-5 gap-y-4 px-6 py-5")}>
-        <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" />
+        <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" className="shrink-0" />
         <div className="flex min-w-32 flex-1 flex-col gap-1">
           <span className={EYEBROW}>Your mentor</span>
-          <Link to={`/members/${mentor.id}`} className="text-xl font-extrabold leading-6 text-foreground">
+          <Link to={`/members/${mentor.id}`} className="wrap-anywhere text-xl font-extrabold leading-6 text-foreground">
             {mentor.name}
           </Link>
           <span className="text-sm text-os-grey">
@@ -489,7 +489,7 @@ function SelfMentor({
               className={cn("flex flex-col gap-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container/60")}
             >
               <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
+                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
                 <div className="flex min-w-0 flex-col">
                   <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
                     {m.person.name}
@@ -556,9 +556,9 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
           <span className={EYEBROW}>Mentor</span>
           <div className="flex items-center gap-3.5">
-            <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" />
-            <div className="flex flex-col">
-              <Link to={`/members/${pairing.person.id}`} className="text-lg font-extrabold leading-[22px] text-foreground">
+            <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
+            <div className="flex min-w-0 flex-col">
+              <Link to={`/members/${pairing.person.id}`} className="wrap-anywhere text-lg font-extrabold leading-[22px] text-foreground">
                 {pairing.person.name}
               </Link>
               <span className="text-sm text-os-grey">{pairing.person.role}</span>
@@ -603,7 +603,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
           <span className={EYEBROW}>Mentees</span>
           {data.mentees.map((m) => (
             <div key={m.pairId} className="flex items-center gap-3">
-              <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="lg" />
+              <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="lg" className="shrink-0" />
               <div className="flex min-w-0 flex-1 flex-col">
                 <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
                   {m.person.name}
@@ -619,7 +619,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
           <div className="flex flex-col gap-3">
             {data.mentees.map((m) => (
               <div key={m.pairId} className="flex items-center gap-2.5">
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" />
+                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" className="shrink-0" />
                 <div className={CHECKIN_CELLS}>
                   {m.row?.cells.map((c) => (
                     <GridCellView
@@ -660,8 +660,8 @@ function PastList({ title, past }: { title: string; past: PastPairing[] }) {
           key={`${p.person.id}-${p.termCode}`}
           className={cn("flex items-center gap-3 py-2", i < past.length - 1 && "border-b border-os-container/60")}
         >
-          <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" />
-          <Link to={`/members/${p.person.id}`} className="text-sm font-bold leading-[18px] text-os-grey hover:text-foreground">
+          <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" className="shrink-0" />
+          <Link to={`/members/${p.person.id}`} className="min-w-0 wrap-anywhere text-sm font-bold leading-[18px] text-os-grey hover:text-foreground">
             {p.person.name}
           </Link>
           <span className="min-w-0 flex-1 truncate text-[13px] text-os-muted">
@@ -687,10 +687,10 @@ function PublicMentee({
     <div className="flex flex-col gap-4">
       {pairing && (
         <section className={cn(CARD, "flex items-center gap-5 px-6 py-5")}>
-          <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" />
+          <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={EYEBROW}>Current mentor</span>
-            <Link to={`/members/${pairing.person.id}`} className="text-xl font-extrabold leading-6 text-foreground">
+            <Link to={`/members/${pairing.person.id}`} className="wrap-anywhere text-xl font-extrabold leading-6 text-foreground">
               {pairing.person.name}
             </Link>
             <span className="text-sm text-os-grey">
@@ -717,9 +717,9 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
                 to={`/members/${m.person.id}`}
                 className="flex items-center gap-3.5 rounded-2xl bg-os-card px-4 py-3.5 transition-colors hover:bg-os-card-hover"
               >
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" />
+                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="text-[17px] font-extrabold leading-[22px] text-foreground">{m.person.name}</span>
+                  <span className="wrap-anywhere text-[17px] font-extrabold leading-[22px] text-foreground">{m.person.name}</span>
                   <span className="truncate text-[13px] text-os-grey">
                     {m.person.role} · on {m.projectName}
                   </span>

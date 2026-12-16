@@ -186,6 +186,34 @@ describe("ProfileMentorshipTab on a phone", () => {
   });
 });
 
+describe("ProfileMentorshipTab with a long name", () => {
+  const long = (id: string) => {
+    const p = pairing(id, "Aleksandra");
+    return { ...p, person: { ...p.person, name: "Aleksandra Wolfeschlegelsteinhausenbergerdorff" } };
+  };
+  const nameLinks = () => [...container.querySelectorAll('a[href^="/members/"]')].filter((a) => a.textContent?.includes("Wolfe"));
+
+  it("wraps the mentor's name in every view instead of running past the card", async () => {
+    for (const mode of ["self", "admin", "public"] as const) {
+      await mount(base(mode, { mentor: long("p1"), pastMentors: [{ person: long("p9").person, projectName: "Tuck", termCode: "26W" }] }));
+      expect(nameLinks().length).toBeGreaterThan(0);
+      for (const a of nameLinks()) expect(a.className).toContain("wrap-anywhere");
+      act(() => root.unmount());
+      container.remove();
+    }
+    await mount(base("public", { mentees: [long("p2")] }));
+    const mentee = [...container.querySelectorAll("span")].find((s) => s.textContent === "Aleksandra Wolfeschlegelsteinhausenbergerdorff")!;
+    expect(mentee.className).toContain("wrap-anywhere");
+    expect(mentee.parentElement?.previousElementSibling?.className).toContain("shrink-0");
+  });
+
+  it("keeps the mentor's avatar round next to a name that wraps", async () => {
+    await mount(base("admin", { mentor: long("p1") }));
+    const avatar = container.querySelector('[aria-label="Aleksandra Wolfeschlegelsteinhausenbergerdorff"]')!;
+    expect(avatar.className).toContain("shrink-0");
+  });
+});
+
 describe("notesForCells", () => {
   it("lists exactly the written weeks the cells show, newest first, with their text", () => {
     const row = { cells: [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "submitted")] } as never;
