@@ -1442,7 +1442,8 @@ function AddEligibility({
 
 // ─── Email list edit ─────────────────────────────────────────────────────────
 
-function EmailListEdit({
+// The school addresses are fixed; the member keeps one personal address.
+export function EmailListEdit({
   daliEmail,
   dartmouthEmail,
   personalEmail,
@@ -1451,22 +1452,8 @@ function EmailListEdit({
   dartmouthEmail: string | null;
   personalEmail: string | null;
 }) {
-  const [entries, setEntries] = useState<string[]>(
-    personalEmail ? [personalEmail] : [],
-  );
-
-  function add() {
-    setEntries((prev) => [...prev, ""]);
-  }
-
-  function remove(i: number) {
-    setEntries((prev) => prev.filter((_, idx) => idx !== i));
-  }
-
-  function update(i: number, val: string) {
-    setEntries((prev) => prev.map((e, idx) => (idx === i ? val : e)));
-  }
-
+  // null hides the field, so the saved form clears the address.
+  const [entry, setEntry] = useState<string | null>(personalEmail);
   const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
 
   return (
@@ -1480,33 +1467,35 @@ function EmailListEdit({
           <span className="truncate">{email}</span>
         </div>
       ))}
-      {entries.map((email, i) => (
-        <div key={i} className="flex items-center gap-1.5">
+      {entry !== null ? (
+        <div className="flex items-center gap-1.5">
           <input
             name="personalEmail"
             type="email"
-            value={email}
-            onChange={(e) => update(i, e.target.value)}
+            aria-label="Personal email"
+            value={entry}
+            onChange={(e) => setEntry(e.target.value)}
             className="w-full"
           />
           <button
             type="button"
-            onClick={() => remove(i)}
+            onClick={() => setEntry(null)}
             aria-label="Remove email"
             className="shrink-0 text-os-muted hover:text-destructive transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
-      ))}
-      <button
-        type="button"
-        onClick={add}
-        className="self-start inline-flex items-center gap-1 text-[12px] font-medium text-os-muted hover:text-foreground transition-colors"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        Add email
-      </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setEntry("")}
+          className="self-start inline-flex items-center gap-1 text-[12px] font-medium text-os-muted hover:text-foreground transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          Add email
+        </button>
+      )}
     </div>
   );
 }
