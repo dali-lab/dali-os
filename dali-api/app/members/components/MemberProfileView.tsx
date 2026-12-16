@@ -174,7 +174,7 @@ export function MemberProfileView({
     <div className="flex flex-col gap-3">
       <PresenceBar className="self-end" />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
+      <div className="@container grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
       <ProfileIdCard
         member={member}
         photoUrlResolved={photoUrlResolved}

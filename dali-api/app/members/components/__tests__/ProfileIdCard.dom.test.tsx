@@ -94,6 +94,13 @@ describe("ProfileIdCard", () => {
     expect(container.querySelector('[aria-label="Edit your profile"]')?.textContent).toBe("Edit");
   });
 
+  it("splits into two columns by the room it has, not the window, and only below the desktop layout", async () => {
+    await mount({});
+    const card = container.querySelector("aside")!;
+    expect(card.className).toContain("@xl:max-lg:grid-cols-2");
+    expect(card.className).not.toMatch(/(^|\s)sm:/);
+  });
+
   it("drops the DALI profile eyebrow", async () => {
     await mount({});
     expect(container.textContent).not.toContain("DALI profile");

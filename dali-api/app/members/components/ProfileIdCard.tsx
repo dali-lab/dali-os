@@ -140,7 +140,7 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="grid grid-cols-1 gap-5 rounded-[30px] bg-os-id-card p-6 text-os-id-ink sm:grid-cols-2 sm:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-[30px] bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3.5">
@@ -192,8 +192,8 @@ export function ProfileIdCard({
         {pass}
       </div>
 
-      <div className="flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:mt-auto lg:flex-col lg:items-stretch">
-        <div className="flex min-h-9 items-center justify-between gap-3 sm:justify-start lg:justify-between">
+      <div className="flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between lg:mt-auto">
+        <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
           {links.length > 0 && (
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
@@ -219,7 +219,7 @@ export function ProfileIdCard({
           )}
         </div>
         {(onEditProfile || cta) && (
-          <div className="flex flex-col gap-2 sm:w-[300px] sm:shrink-0 lg:w-auto">
+          <div className="flex flex-col gap-2 @xl:max-lg:w-[300px] @xl:max-lg:shrink-0">
             {onEditProfile && (
               <button
                 type="button"
