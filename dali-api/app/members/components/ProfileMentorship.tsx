@@ -39,7 +39,7 @@ export function ProfileMentorshipTab({
   if (data.mode === "self") {
     return (
       data.mentees.length > 0 ? (
-        <SelfMentor data={data} term={term} collabToken={collabToken} userName={userName} />
+        <SelfMentor data={data} collabToken={collabToken} userName={userName} />
       ) : data.mentor ? (
         <SelfMentee pairing={data.mentor} term={term} collabToken={collabToken} userName={userName} />
       ) : null
@@ -458,12 +458,10 @@ function SelfMentee({
 
 function SelfMentor({
   data,
-  term,
   collabToken,
   userName,
 }: {
   data: ProfileMentorship;
-  term: string;
   collabToken: string | null;
   userName: string;
 }) {

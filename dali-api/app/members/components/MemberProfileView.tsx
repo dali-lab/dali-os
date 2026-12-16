@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useOpenBeside } from "~/components/side-panel/use-side-panel";
 import {
   Form,
   Link,
@@ -13,7 +12,6 @@ import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
 import {
   ArrowRight,
   AtSign,
-  Briefcase,
   Cake,
   Clock,
   FileText,
@@ -21,7 +19,6 @@ import {
   Github,
   Globe,
   GraduationCap,
-  Layers,
   Linkedin,
   Lock,
   Mail,
@@ -31,30 +28,24 @@ import {
   Pencil,
   Phone,
   Plus,
-  Shield,
   Trash2,
   Upload,
   User as UserIcon,
-  UsersRound,
   Utensils,
   Wallet,
   X,
 } from "lucide-react";
-import { ProjectIcon } from "~/components/ProjectIcon";
-import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { Avatar } from "~/components/ui/Avatar";
 import { PresenceProvider } from "~/components/collab/PresenceProvider";
 import { PresenceBar } from "~/components/collab/PresenceBar";
 import {
   DetailEditRow,
-  DetailRow,
   OS_DETAIL_ICON,
   PageTabRow,
 } from "~/components/os-page";
 import { useOsChrome } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { PersonalNotesRail } from "./PersonalNotesRail";
-import { BasedInField, structuredPlace } from "./BasedInField";
+import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { ProfileIdCard } from "./ProfileIdCard";
@@ -78,7 +69,7 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ, formatZoneLabel } from "~/lib/timezone";
+import { APPLICATION_TZ } from "~/lib/timezone";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -86,13 +77,7 @@ import type {
 } from "~/members/lib/profile-page.server";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
-import { attendanceCopy } from "~/education/lib/session-time";
 import { WarningCaseSection } from "~/mentorship/components/WarningCaseSection";
-
-// A member reads as a project does: the same hero (the photo as this page's
-// icon, the name at 32px, its labelled clusters to the right), the same tab
-// strip, and the same sections — a title on the page ground with its content on
-// one card under it. See app/components/os-page.tsx for the shared parts.
 
 const TABS = ["profile", "activity", "mentorship"] as const;
 type Tab = (typeof TABS)[number];
@@ -138,9 +123,6 @@ export function MemberProfileView({
     presenceSubtitle,
     allowedLevels,
     mentorship,
-    notes,
-    sharedWithMe,
-    favoriteIds,
     achievements,
     compliance,
     wallet,
@@ -176,11 +158,6 @@ export function MemberProfileView({
     if (location.hash === "#project-assignments") setTab("activity");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.hash]);
-
-  const openBeside = useOpenBeside();
-  function openNote(note: { id: string; title: string }) {
-    openBeside({ href: `/documents/${note.id}` });
-  }
 
   // Live "last active" for this member's header (respects their hide-activity
   // setting server-side). A snapshot of `now` per render is fine — the poll
@@ -359,8 +336,6 @@ export function MemberProfileView({
   );
 }
 
-// ─── Hero ───────────────────────────────────────────────────────────────────
-
 function TabCount({ count, label }: { count: number; label: string }) {
   return (
     <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-red px-1.5 text-[11px] font-extrabold leading-none text-os-bg">
@@ -379,44 +354,6 @@ function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }
       <h3 className="flex-1 text-lg font-extrabold leading-6 text-foreground">{title}</h3>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
-  );
-}
-
-/** Inline edit / cancel+save controls for a profile card header. */
-function CardEditControls({
-  editing,
-  onEdit,
-  onCancel,
-  onSave,
-  busy,
-}: {
-  editing: boolean;
-  onEdit: () => void;
-  onCancel: () => void;
-  onSave: () => void;
-  busy?: boolean;
-}) {
-  if (editing) {
-    return (
-      <div className="flex items-center justify-end gap-2">
-        <Button variant="secondary" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button onClick={onSave} disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
-          Save
-        </Button>
-      </div>
-    );
-  }
-  return (
-    <button
-      type="button"
-      onClick={onEdit}
-      className="inline-flex items-center gap-1 text-[12px] font-semibold text-os-grey hover:text-foreground border border-os-container hover:border-os-container-hi px-2.5 py-1 rounded-full transition-colors"
-    >
-      <Pencil className="w-3 h-3" />
-      Edit
-    </button>
   );
 }
 
@@ -459,7 +396,7 @@ function PersonalHiddenFields({
   );
 }
 
-// ─── About card ─────────────────────────────────────────────────────────────
+// ─── Edit profile ───────────────────────────────────────────────────────────
 
 const ABOUT_FIELDS = new Set([
   "pronouns",
@@ -472,27 +409,6 @@ const ABOUT_FIELDS = new Set([
   "birthday",
   "dietaryRestrictions",
 ]);
-
-function aboutDetails(member: ProfileMember) {
-  const ic = "h-3.5 w-3.5";
-  return [
-    { label: "Handle", icon: null, value: member.handle ? `@${member.handle}` : null },
-    { label: "Pronouns", icon: <UserIcon className={ic} />, value: member.pronouns },
-    { label: "NetID", icon: <Fingerprint className={ic} />, value: member.netId },
-    { label: "Major", icon: <GraduationCap className={ic} />, value: member.major },
-    { label: "Class year", icon: <GraduationCap className={ic} />, value: member.classYear ? `Class of ${member.classYear}` : null },
-    { label: "Hometown", icon: <MapPin className={ic} />, value: member.hometown },
-    { label: "Based in", icon: <MapPinned className={ic} />, value: member.currentLocation },
-    { label: "Birthday", icon: <Cake className={ic} />, value: formatBirthday(member.birthday) },
-    { label: "Dietary", icon: <Utensils className={ic} />, value: member.dietaryRestrictions },
-    ...memberEmails(member).map((e) => ({ label: "Email", icon: <Mail className={ic} />, value: e })),
-    { label: "Phone", icon: <Phone className={ic} />, value: member.phoneNumber },
-    { label: "Personal site", icon: <Globe className={ic} />, value: member.personalSite ? member.personalSite.replace(/^https?:\/\//, "").replace(/\/$/, "") : null, href: member.personalSite },
-    { label: "GitHub", icon: <Github className={ic} />, value: member.githubUsername, href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null },
-    { label: "LinkedIn", icon: <Linkedin className={ic} />, value: member.linkedinUrl ? member.linkedinUrl.replace(/^https?:\/\//, "").replace(/\/$/, "") : null, href: member.linkedinUrl },
-    { label: "Time zone", icon: <Clock className={ic} />, value: member.timeZone ? formatZoneLabel(member.timeZone) : null },
-  ].filter((r): r is typeof r & { value: string; href?: string | null } => Boolean(r.value));
-}
 
 function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
   const submit = useSubmit();
@@ -649,13 +565,18 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
                 />
               </DetailEditRow>
         </div>
-        <CardEditControls editing onEdit={() => {}} onCancel={onClose} onSave={save} />
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={save} className="!bg-foreground !text-os-bg hover:!opacity-90">
+            Save
+          </Button>
+        </div>
       </div>
     </Form>
   );
 }
-
-// ─── Contact card ────────────────────────────────────────────────────────────
 
 const CONTACT_FIELDS = new Set([
   "phoneNumber",
@@ -668,7 +589,7 @@ const CONTACT_FIELDS = new Set([
 
 const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
-// ─── Domains card ────────────────────────────────────────────────────────────
+// ─── More about and roles ───────────────────────────────────────────────────
 
 export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
   return [
@@ -1073,7 +994,7 @@ function WorkExperienceModal({
   );
 }
 
-// ─── Groups card ─────────────────────────────────────────────────────────────
+// ─── Check-in pass and assignment levels ────────────────────────────────────
 
 export function WalletPassRow({
   wallet,
@@ -1239,7 +1160,7 @@ function ProfileLevelEditor({
   );
 }
 
-// ─── Education (self + Core viewers only — loader sends null otherwise) ─────
+// ─── Domain ladder ──────────────────────────────────────────────────────────
 
 export function EligibilityRow({
   eligibility,
@@ -1604,12 +1525,6 @@ function EmailListEdit({
 }
 
 // ─── Field plumbing ─────────────────────────────────────────────────────────
-
-function memberEmails(member: ProfileMember): string[] {
-  return [member.daliEmail, member.dartmouthEmail, member.personalEmail].filter(
-    (e): e is string => Boolean(e),
-  );
-}
 
 function timeZoneOptions(): string[] {
   const supportedValuesOf = (
