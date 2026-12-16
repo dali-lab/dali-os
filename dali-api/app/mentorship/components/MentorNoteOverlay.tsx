@@ -43,7 +43,7 @@ export function MentorNoteOverlay({
       open={noteId != null}
       onClose={onClose}
       labelledBy={TITLE_ID}
-      containerClassName={modalCardClass("max-w-3xl !p-6 sm:!p-8")}
+      containerClassName={modalCardClass("h-[85vh] max-w-3xl !p-6 sm:!p-8")}
     >
       <div className="relative">
         {prev && <WeekArrow step={prev} side="left" />}
