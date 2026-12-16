@@ -12,7 +12,6 @@ const prisma = vi.hoisted(() => ({
   staffingBoardMember: { findMany: vi.fn() },
   projectTerm: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
-  projectTerm: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
 vi.mock("~/lib/auth", () => ({
