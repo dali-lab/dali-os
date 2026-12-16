@@ -86,8 +86,6 @@ import type {
 } from "~/members/lib/profile-page.server";
 import { useAvatarStatus } from "~/components/presence/PresenceStatusProvider";
 import { formatLastActive } from "~/lib/presence";
-import { isNewMember, isBirthdayToday } from "~/members/lib/warmth";
-import { NewBadge, BirthdayBadge } from "~/members/components/WarmthBadges";
 import { attendanceCopy } from "~/education/lib/session-time";
 import { WarningCaseSection } from "~/mentorship/components/WarningCaseSection";
 
@@ -194,22 +192,11 @@ export function MemberProfileView({
       : presence?.lastActiveAt
         ? formatLastActive(new Date(presence.lastActiveAt), new Date())
         : null;
-  const showNewBadge =
-    !isAlumni &&
-    isNewMember(
-      {
-        onboardedAt: member.onboardedAt ? new Date(member.onboardedAt) : null,
-        createdAt: new Date(member.createdAt),
-      },
-      new Date(),
-    );
   const [editingAbout, setEditingAbout] = useState(false);
   const editableAssignments = new Map(
     projectHistory.filter((g) => g.isCurrent).flatMap((g) => g.assignments.map((a) => [a.id, a] as const)),
   );
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
-  const showBirthday =
-    !!member.birthday && isBirthdayToday(new Date(member.birthday), new Date());
 
   const page = (
     <div className="flex flex-col gap-3">
@@ -224,8 +211,6 @@ export function MemberProfileView({
         isStaff={isStaff}
         isAlumni={isAlumni}
         groups={canSeeGroups ? groups : []}
-        showNewBadge={showNewBadge}
-        showBirthday={showBirthday}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
         pass={

@@ -17,10 +17,8 @@ import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
 import { formatZoneLabel } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
-import { NewBadge, BirthdayBadge } from "./WarmthBadges";
 
 const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
-const RING = "flex size-9 shrink-0 items-center justify-center rounded-full";
 
 export function idCardChips({
   member,
@@ -53,7 +51,7 @@ export function idCardChips({
 }
 
 export function idCardLinks(member: ProfileMember) {
-  return [
+  const links = [
     {
       key: "github",
       label: "GitHub",
@@ -79,6 +77,7 @@ export function idCardLinks(member: ProfileMember) {
       icon: <Phone className="size-4" aria-hidden />,
     },
   ];
+  return links.filter((l): l is typeof l & { href: string } => Boolean(l.href));
 }
 
 function useLocalTime(timeZone: string | null): string | null {
@@ -113,8 +112,6 @@ export function ProfileIdCard({
   isStaff,
   isAlumni,
   groups,
-  showNewBadge,
-  showBirthday,
   presenceState,
   presenceLabel,
   onEditProfile,
@@ -128,13 +125,10 @@ export function ProfileIdCard({
   isStaff: boolean;
   isAlumni: boolean;
   groups: ProfilePageData["groups"];
-  showNewBadge: boolean;
-  showBirthday: boolean;
   presenceState: string | null;
   presenceLabel: string | null;
   onEditProfile?: () => void;
   cta?: ReactNode;
-  /** The check-in pass row, under the details. */
   pass?: ReactNode;
 }) {
   const name = `${member.firstName} ${member.lastName}`;
@@ -147,40 +141,9 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative grid grid-cols-1 gap-5 overflow-hidden rounded-[30px] bg-os-id-card p-6 text-os-id-ink sm:grid-cols-2 sm:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-[30px] bg-os-id-card p-6 text-os-id-ink sm:grid-cols-2 sm:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
-      <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
-      <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />
-
-      <div className="relative flex flex-col gap-4">
-        <div className="flex min-h-[30px] items-center justify-between gap-2">
-          <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em]">DALI profile</span>
-          <div className="flex items-center gap-2">
-            {showNewBadge && <NewBadge />}
-            {showBirthday && <BirthdayBadge />}
-            {onEditProfile &&
-              (isSelf ? (
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                  Edit
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  aria-label={`Edit ${member.firstName}'s profile`}
-                  className="flex size-[30px] items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                </button>
-              ))}
-          </div>
-        </div>
-
+      <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3.5">
           <div className="shrink-0">
             <ProfilePhotoAvatar
@@ -191,10 +154,21 @@ export function ProfileIdCard({
               size="card"
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <h1 className="text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
             {subline && <p className="text-[13px] font-semibold leading-[18px]">{subline}</p>}
           </div>
+          {onEditProfile && (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
+              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
+            >
+              <Pencil className="size-3.5" aria-hidden />
+              Edit
+            </button>
+          )}
         </div>
 
         {chips.length > 0 && (
@@ -214,25 +188,14 @@ export function ProfileIdCard({
         )}
       </div>
 
-      <div className="relative flex flex-col gap-4 sm:pt-[46px] lg:pt-0">
+      <div className="flex flex-col gap-4">
         <ul className="flex flex-col gap-2.5">
           {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
           {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
-          {member.currentLocation ? (
-            <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>
-          ) : (
-            isSelf &&
-            onEditProfile && (
-              <DetailLine icon={<MapPin />}>
-                <button type="button" onClick={onEditProfile} className="underline underline-offset-2">
-                  Add city
-                </button>
-              </DetailLine>
-            )
-          )}
+          {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
           {member.timeZone && (
             <DetailLine icon={<Clock />}>
-              {localTime ? `${localTime} now · ` : ""}
+              <span className={cn("tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now · </span>
               {formatZoneLabel(member.timeZone)}
             </DetailLine>
           )}
@@ -241,50 +204,32 @@ export function ProfileIdCard({
         {pass}
       </div>
 
-      <div className="relative flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:mt-auto lg:flex-col lg:items-stretch">
-        {(links.length > 0 || presenceLabel) && (
-          <div className="flex items-center justify-between gap-3 sm:justify-start lg:justify-between">
+      <div className="flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:mt-auto lg:flex-col lg:items-stretch">
+        <div className="flex min-h-9 items-center justify-between gap-3 sm:justify-start lg:justify-between">
+          {links.length > 0 && (
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
-                  {l.href ? (
-                    <a
-                      href={l.href}
-                      target={l.key === "phone" ? undefined : "_blank"}
-                      rel="noreferrer"
-                      aria-label={l.label}
-                      className={cn(RING, "bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90")}
-                    >
-                      {l.icon}
-                    </a>
-                  ) : isSelf && onEditProfile ? (
-                    <button
-                      type="button"
-                      onClick={onEditProfile}
-                      aria-label={`Add ${l.label}`}
-                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
-                    >
-                      {l.icon}
-                    </button>
-                  ) : (
-                    <span
-                      aria-label={`No ${l.label}`}
-                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
-                    >
-                      {l.icon}
-                    </span>
-                  )}
+                  <a
+                    href={l.href}
+                    target={l.key === "phone" ? undefined : "_blank"}
+                    rel="noreferrer"
+                    aria-label={l.label}
+                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
+                  >
+                    {l.icon}
+                  </a>
                 </li>
               ))}
             </ul>
-            {presenceLabel && (
-              <span className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-                {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
-                {presenceLabel}
-              </span>
-            )}
-          </div>
-        )}
+          )}
+          {presenceLabel && (
+            <span className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
+              {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
+              {presenceLabel}
+            </span>
+          )}
+        </div>
         {cta && <div className="sm:w-[300px] sm:shrink-0 lg:w-auto">{cta}</div>}
       </div>
     </aside>

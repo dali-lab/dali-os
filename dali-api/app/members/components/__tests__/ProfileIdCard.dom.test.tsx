@@ -46,8 +46,6 @@ async function mount(props: Partial<Parameters<typeof ProfileIdCard>[0]>) {
     isStaff: false,
     isAlumni: false,
     groups: [],
-    showNewBadge: false,
-    showBirthday: false,
     presenceState: null,
     presenceLabel: "Active 2 days ago",
     ...props,
@@ -78,31 +76,27 @@ describe("ProfileIdCard", () => {
     expect(text).toContain("Active 2 days ago");
   });
 
-  it("links the ones a member filled in and shows the rest as empty rings to visitors", async () => {
-    await mount({});
-    expect(container.querySelector('a[aria-label="GitHub"]')?.getAttribute("href")).toBe("https://github.com/mira");
-    expect(labelled("Add ")).toEqual([]);
-    expect(labelled("No ")).toEqual(["No LinkedIn", "No Personal site", "No Phone"]);
-  });
-
-  it("offers to add missing links and a city on your own card", async () => {
+  it("links only the links a member filled in, with no empty placeholders", async () => {
     await mount({ isSelf: true, onEditProfile: () => {} });
-    expect(labelled("Add ")).toEqual(["Add LinkedIn", "Add Personal site", "Add Phone"]);
-    expect(container.textContent).toContain("Add city");
+    expect(container.querySelector('a[aria-label="GitHub"]')?.getAttribute("href")).toBe("https://github.com/mira");
+    expect(container.querySelectorAll('[aria-label="Links"] li')).toHaveLength(1);
+    expect(labelled("Add ")).toEqual([]);
+    expect(labelled("No ")).toEqual([]);
+    expect(container.textContent).not.toContain("Add city");
   });
 
-  it("gives an admin a pencil to edit someone else's card, and the member an Edit pill", async () => {
+  it("gives the member and an admin the same Edit button", async () => {
     await mount({ onEditProfile: () => {} });
-    expect(container.querySelector('[aria-label="Edit Mira\'s profile"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Edit Mira\'s profile"]')?.textContent).toBe("Edit");
     act(() => root.unmount());
     container.remove();
     await mount({ isSelf: true, onEditProfile: () => {} });
-    expect([...container.querySelectorAll("button")].some((b) => b.textContent === "Edit")).toBe(true);
+    expect(container.querySelector('[aria-label="Edit your profile"]')?.textContent).toBe("Edit");
   });
 
-  it("does not offer Add city on someone else's card", async () => {
+  it("drops the DALI profile eyebrow", async () => {
     await mount({});
-    expect(container.textContent).not.toContain("Add city");
+    expect(container.textContent).not.toContain("DALI profile");
   });
 });
 
