@@ -153,21 +153,10 @@ export function ProfileIdCard({
               size="card"
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-col gap-0.5">
             <h1 className="text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
             {subline && <p className="text-[13px] font-semibold leading-[18px]">{subline}</p>}
           </div>
-          {onEditProfile && (
-            <button
-              type="button"
-              onClick={onEditProfile}
-              aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
-              className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
-            >
-              <Pencil className="size-3.5" aria-hidden />
-              Edit
-            </button>
-          )}
         </div>
 
         {chips.length > 0 && (
@@ -229,7 +218,22 @@ export function ProfileIdCard({
             </span>
           )}
         </div>
-        {cta && <div className="sm:w-[300px] sm:shrink-0 lg:w-auto">{cta}</div>}
+        {(onEditProfile || cta) && (
+          <div className="flex flex-col gap-2 sm:w-[300px] sm:shrink-0 lg:w-auto">
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-os-id-chip px-4 py-3 text-[15px] font-extrabold text-os-id-chip-ink transition-opacity hover:opacity-90"
+              >
+                <Pencil className="size-4" aria-hidden />
+                Edit
+              </button>
+            )}
+            {cta}
+          </div>
+        )}
       </div>
     </aside>
   );
