@@ -173,6 +173,13 @@ describe("ProfileMentorshipTab on a phone", () => {
     expect(container.querySelector<HTMLInputElement>('input[aria-label="New goal"]')?.placeholder).toBe("Add a goal");
   });
 
+  it("lets a mentee's mentor card wrap its 1:1 actions below instead of crushing the name", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Jonah") }));
+    const card = container.querySelector('a[href="/members/u-p1"]')!.closest("section")!;
+    expect(card.className).toContain("flex-wrap");
+    expect(container.querySelector('a[href="/members/u-p1"]')!.parentElement!.className).toContain("min-w-32");
+  });
+
   it("wraps Core's view of a mentee's check-ins the same way", async () => {
     await mount(base("admin", { mentor: pairing("p1", "Jonah", weeks) }));
     expect(cellRows()[0]).not.toBeNull();

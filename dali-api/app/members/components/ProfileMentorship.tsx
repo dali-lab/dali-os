@@ -404,9 +404,9 @@ function SelfMentee({
   const mentor = pairing.person;
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(CARD, "flex items-center gap-5 px-6 py-5")}>
+      <section className={cn(CARD, "flex flex-wrap items-center gap-x-5 gap-y-4 px-6 py-5")}>
         <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-32 flex-1 flex-col gap-1">
           <span className={EYEBROW}>Your mentor</span>
           <Link to={`/members/${mentor.id}`} className="text-xl font-extrabold leading-6 text-foreground">
             {mentor.name}
