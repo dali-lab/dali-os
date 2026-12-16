@@ -62,6 +62,10 @@ describe("InlineFieldEditor", () => {
     const input = container.querySelector('input[name="hometown"]:not([type="hidden"])')!;
     expect(input.className).toContain("min-w-32");
     expect(container.querySelector("form")!.className).toContain("flex-wrap");
+    const buttons = [...container.querySelectorAll("button")];
+    expect(buttons.map((b) => b.textContent)).toEqual(["Cancel", "Save"]);
+    expect(buttons[0].parentElement).toBe(buttons[1].parentElement);
+    expect(buttons[0].parentElement).not.toBe(container.querySelector("form"));
   });
 
   it("stays open and shows the error when the save is rejected", async () => {

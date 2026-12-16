@@ -649,12 +649,14 @@ export function InlineFieldEditor({
       ) : (
         <input name={field} type="text" aria-label={label} autoFocus className="min-w-32 flex-1" />
       )}
-      <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy} className="shrink-0">
-        Cancel
-      </Button>
-      <Button type="submit" size="xs" disabled={busy} className="shrink-0 !bg-foreground !text-os-bg hover:!opacity-90">
-        Save
-      </Button>
+      <div className="flex shrink-0 gap-1.5">
+        <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy}>
+          Cancel
+        </Button>
+        <Button type="submit" size="xs" disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
+          Save
+        </Button>
+      </div>
       {error && (
         <p role="alert" className="basis-full text-right text-xs text-destructive">
           {error}
