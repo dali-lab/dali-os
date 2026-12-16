@@ -61,6 +61,9 @@ export async function applyEligibilityWithNotify(args: {
   return row;
 }
 
-export async function removeEligibility(args: { id: string }) {
-  await prisma.domainEligibility.deleteMany({ where: { id: args.id } });
+/** Pass userId to only delete the row if it belongs to that member. */
+export async function removeEligibility(args: { id: string; userId?: string }) {
+  await prisma.domainEligibility.deleteMany({
+    where: args.userId ? { id: args.id, userId: args.userId } : { id: args.id },
+  });
 }

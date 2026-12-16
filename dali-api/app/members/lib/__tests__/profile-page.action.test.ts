@@ -307,13 +307,13 @@ describe("Core-only eligibility intents", () => {
     expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
   });
 
-  it("lets Core remove an eligibility but requires its id", async () => {
+  it("lets Core remove an eligibility from this profile only, and requires its id", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     expect(await run({ intent: "remove-eligibility", eligibilityId: "" }, { targetId: OTHER })).toEqual({
       error: "Missing eligibility id.",
     });
     expect(await run({ intent: "remove-eligibility", eligibilityId: "el1" }, { targetId: OTHER })).toBeNull();
-    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1" });
+    expect(removeEligibility).toHaveBeenCalledWith({ id: "el1", userId: OTHER });
   });
 });
 

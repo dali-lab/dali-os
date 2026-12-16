@@ -772,7 +772,7 @@ export async function runProfileAction({
     }
     const eligibilityId = String(form.get("eligibilityId") ?? "");
     if (!eligibilityId) return { error: "Missing eligibility id." };
-    await removeEligibility({ id: eligibilityId });
+    await removeEligibility({ id: eligibilityId, userId: targetId });
     return null;
   }
 
