@@ -40,25 +40,22 @@ describe("AchievementsBlock", () => {
 });
 
 describe("MedalCard", () => {
-  it("shows the medal's title, what it took, and that it's unlocked", () => {
+  it("shows the medal's title and what it took, with no Unlocked tag", () => {
     render(createElement(MedalCard, { achievement: mentor }));
-    expect(container.textContent).toContain("Passing the Torch");
-    expect(container.textContent).toContain("Mentored another member.");
-    expect(container.textContent).toContain("Unlocked");
+    expect(container.textContent).toBe("Passing the TorchMentored another member.");
   });
 });
 
 describe("AchievementsBlock for Admin and Self", () => {
-  it("adds the locked medals after the earned ones with an unlocked count", () => {
+  it("adds the locked medals after the earned ones, with no unlocked count", () => {
     render(createElement(AchievementsBlock, { achievements: [locked, mentor], showLocked: true }));
     expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Passing the Torch", "Four Terms"]);
-    expect(container.textContent).toContain("1 of 2 unlocked");
+    expect(container.textContent).not.toContain("unlocked");
   });
 
-  it("tags a locked medal's card as locked", () => {
-    render(createElement(MedalCard, { achievement: locked }));
-    expect(container.textContent).toContain("Locked");
-    expect(container.textContent).not.toContain("Unlocked");
+  it("renders nothing when a visitor has no earned medals to see", () => {
+    render(createElement(AchievementsBlock, { achievements: [locked] }));
+    expect(container.textContent).toBe("");
   });
 });
 
