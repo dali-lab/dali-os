@@ -57,6 +57,13 @@ describe("InlineFieldEditor", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  it("keeps the field usable on a narrow card by wrapping Cancel and Save below it", async () => {
+    await mount();
+    const input = container.querySelector('input[name="hometown"]:not([type="hidden"])')!;
+    expect(input.className).toContain("min-w-32");
+    expect(container.querySelector("form")!.className).toContain("flex-wrap");
+  });
+
   it("stays open and shows the error when the save is rejected", async () => {
     const { posted, onDone } = await mount(vi.fn(), { error: "Birthday must be a valid date." });
     const input = container.querySelector<HTMLInputElement>('input[name="hometown"]:not([type="hidden"])')!;

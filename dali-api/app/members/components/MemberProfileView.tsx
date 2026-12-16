@@ -645,9 +645,9 @@ export function InlineFieldEditor({
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={new Set([field])} />
       {field === "birthday" ? (
-        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="min-w-0 flex-1" />
+        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="min-w-32 flex-1" />
       ) : (
-        <input name={field} type="text" aria-label={label} autoFocus className="min-w-0 flex-1" />
+        <input name={field} type="text" aria-label={label} autoFocus className="min-w-32 flex-1" />
       )}
       <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy} className="shrink-0">
         Cancel
