@@ -8,7 +8,7 @@ import {
   useSearchParams,
   useSubmit,
 } from "react-router";
-import { Select, Tooltip, InfoTip } from "~/components/ui/floating";
+import { Select } from "~/components/ui/floating";
 import {
   ArrowRight,
   AtSign,
@@ -52,7 +52,6 @@ import { ProfileIdCard } from "./ProfileIdCard";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
-import { buttonClasses } from "~/components/ui/Button";
 import { DateField } from "~/components/ui/DateField";
 import { useConfirmSubmit, useDialog } from "~/components/ui/dialog";
 import { useToast } from "~/components/ui/toast";
@@ -281,7 +280,6 @@ export function MemberProfileView({
               >
                 <MessageSquare className="size-4 text-os-grey" aria-hidden />
                 {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
-                <span className="ml-auto text-xs font-medium text-os-accent">Go to reviews →</span>
               </Link>
             )}
 
@@ -435,11 +433,7 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow
-                icon={<AtSign className={ic} />}
-                label="Handle"
-                infoTip={<InfoTip content="How people @mention you" />}
-              >
+              <DetailEditRow icon={<AtSign className={ic} />} label="Handle">
                 <input
                   name="handle"
                   type="text"
@@ -505,11 +499,7 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
                   className="w-full resize-y"
                 />
               </DetailEditRow>
-              <DetailEditRow
-                icon={<Mail className={ic} />}
-                label="Email"
-                infoTip={<InfoTip content="DALI and Dartmouth emails are managed by your institution." />}
-              >
+              <DetailEditRow icon={<Mail className={ic} />} label="Email">
                 <EmailListEdit
                   daliEmail={member.daliEmail}
                   dartmouthEmail={member.dartmouthEmail}
@@ -1434,20 +1424,9 @@ function AddEligibility({
       >
         Cancel
       </button>
-      <Tooltip
-        content={!domainId ? "Select a domain first." : undefined}
-        variant="rich"
-      >
-        <span>
-          <button
-            type="submit"
-            disabled={submitting || !domainId}
-            className={buttonClasses("primary", "sm")}
-          >
-            Add
-          </button>
-        </span>
-      </Tooltip>
+      <Button type="submit" size="sm" disabled={submitting || !domainId}>
+        Add
+      </Button>
       </div>
     </fetcher.Form>
   );

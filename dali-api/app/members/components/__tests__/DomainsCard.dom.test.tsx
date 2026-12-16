@@ -67,4 +67,13 @@ describe("DomainsCard", () => {
     expect(container.textContent).not.toContain("All active domains");
     expect(container.textContent).not.toContain("Add role");
   });
+
+  it("opens Add role with a plain Add button that waits for a domain", async () => {
+    await mount(false);
+    const addRole = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add role"))!;
+    await act(async () => addRole.click());
+    const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "Add") as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    expect(document.body.textContent).not.toContain("Select a domain first");
+  });
 });
