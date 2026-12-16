@@ -154,8 +154,8 @@ export function ProfileIdCard({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {subline && <p className="text-[13px] font-semibold leading-[18px]">{subline}</p>}
+            <h1 className="wrap-anywhere text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+            {subline && <p className="wrap-anywhere text-[13px] font-semibold leading-[18px]">{subline}</p>}
           </div>
         </div>
 

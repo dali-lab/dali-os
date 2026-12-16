@@ -107,6 +107,17 @@ describe("ProfileIdCard", () => {
   });
 });
 
+describe("ProfileIdCard worst-case text", () => {
+  it("lets a long unbroken surname and handle wrap inside the card", async () => {
+    const lastName = "Wolfeschlegelsteinhausenbergerdorff";
+    await mount({ member: { ...baseMember, lastName, handle: "awolfeschlegelsteinhausenbergerdorff" } as ProfileMember });
+    const h1 = container.querySelector("h1")!;
+    expect(h1.textContent).toBe(`Mira ${lastName}`);
+    expect(h1.className).toContain("wrap-anywhere");
+    expect(h1.nextElementSibling?.className).toContain("wrap-anywhere");
+  });
+});
+
 describe("idCardChips", () => {
   it("shows a status and a group with the same name once", () => {
     const chips = idCardChips({ member: baseMember, groups: [{ id: "g", name: "Alumni" }] as never, isStaff: false, isAlumni: true });
