@@ -42,7 +42,7 @@ function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = 
 function osSegmentedItemClass(active: boolean, size: SegmentedSize, variant: SegmentedVariant = "island") {
   if (variant === "pill")
     return cn(
-      "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 py-2 text-[15px] leading-5 transition-colors",
+      "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-[15px] leading-5 transition-colors",
       active ? "bg-foreground font-extrabold text-os-bg" : "font-semibold text-os-grey hover:text-foreground",
     );
   return cn(

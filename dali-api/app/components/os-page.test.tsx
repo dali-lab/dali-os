@@ -88,6 +88,13 @@ describe("PageTabRow", () => {
     expect(buttonLabels(container)).toEqual(expect.arrayContaining(["Export", "New"]));
   });
 
+  it("caps the island at the row's width so a long tablist scrolls inside it instead of being clipped", () => {
+    const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
+    const island = container.querySelector('[data-slot="island"]')!;
+    expect(island.className).toContain("max-w-full");
+    expect(island.querySelector('[role="tablist"]')!.className).toContain("overflow-x-auto");
+  });
+
   it("omits the gear without onSettings", () => {
     const { container } = renderDom(<PageTabRow label="Sections" tabs={TABS} />);
     expect(container.querySelector('button[aria-label="Settings"]')).toBeNull();
