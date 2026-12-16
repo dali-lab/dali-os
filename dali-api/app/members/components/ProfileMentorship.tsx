@@ -210,9 +210,7 @@ function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: M
               <span className="text-[13px] font-extrabold leading-[18px] text-foreground">
                 Week {n.week} <span className="font-semibold text-os-grey">· {noteDate(n.weekOfIso)}</span>
               </span>
-              <span className={cn("text-[13px] leading-[18px]", n.text ? "text-foreground/85" : "italic text-os-muted")}>
-                {n.text || "Nothing written yet"}
-              </span>
+              {n.text && <span className="text-[13px] leading-[18px] text-foreground/85">{n.text}</span>}
             </span>
           </button>
         </li>
@@ -284,22 +282,17 @@ function Goals({
   goals,
   canAdd,
   title,
-  hint,
 }: {
   pairId: string;
   goals: PairGoal[];
   canAdd: boolean;
   title: ReactNode;
-  hint?: ReactNode;
 }) {
   const { send } = useDetails(pairId);
   const [text, setText] = useState("");
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="flex items-center justify-between gap-3">
-        {title}
-      </div>
-      {hint}
+      {title}
       <ul className="flex flex-col">
         {goals.map((g, i) => (
           <li
@@ -445,18 +438,10 @@ function SelfMentee({
             goals={pairing.goals}
             canAdd
             title={<h3 className="text-lg font-extrabold leading-6 text-foreground">Your {term} goals</h3>}
-            hint={
-              <p className="text-[13px] leading-[18px] text-os-grey">
-                Set with {mentor.firstName} at your first 1:1. Only you and {mentor.firstName} can see these.
-              </p>
-            }
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3.5 px-6 py-5 lg:w-[44%] lg:shrink-0")}>
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-extrabold leading-6 text-foreground">Notes</h3>
-            <span className="text-xs text-os-grey">Shared with {mentor.firstName}</span>
-          </div>
+          <h3 className="text-lg font-extrabold leading-6 text-foreground">Notes</h3>
           <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} />
         </section>
       </div>
@@ -537,24 +522,11 @@ function SelfMentor({
               pairId={active.pairId}
               goals={active.goals}
               canAdd
-              title={
-                <div className="flex w-full items-baseline justify-between">
-                  <span className={EYEBROW}>{active.person.firstName}&apos;s goals</span>
-                  <span className="text-xs text-os-muted">
-                    {active.goals.filter((g) => g.doneAt).length} of {active.goals.length}
-                  </span>
-                </div>
-              }
+              title={<span className={EYEBROW}>{active.person.firstName}&apos;s goals</span>}
             />
-            <p className="pt-2 text-xs leading-4 text-os-muted">
-              Shared with {active.person.firstName} · either of you can add and check these off
-            </p>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-2xl bg-os-card px-5 py-4">
-            <div className="flex items-baseline justify-between">
-              <span className={EYEBROW}>Notes</span>
-              <span className="text-xs text-os-muted">Shared with {active.person.firstName}</span>
-            </div>
+            <span className={EYEBROW}>Notes</span>
             <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} />
           </div>
         </div>
@@ -718,17 +690,13 @@ function PublicMentee({
           <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={EYEBROW}>Current mentor</span>
-            <span className="text-xl font-extrabold leading-6 text-foreground">{pairing.person.name}</span>
+            <Link to={`/members/${pairing.person.id}`} className="text-xl font-extrabold leading-6 text-foreground">
+              {pairing.person.name}
+            </Link>
             <span className="text-sm text-os-grey">
               {pairing.person.role} · Mentoring {memberFirstName} since {pairing.sinceTermCode}
             </span>
           </div>
-          <Link
-            to={`/members/${pairing.person.id}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-os-container px-4 py-2 text-sm font-semibold text-foreground hover:border-os-container-hi"
-          >
-            View profile ›
-          </Link>
         </section>
       )}
       <PastList title="Past mentors" past={past} />

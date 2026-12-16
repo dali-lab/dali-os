@@ -99,7 +99,8 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).toContain("Engineering · P1 · 6 check-ins this term");
     expect(text()).toContain("Next 1:1 · Thu, 4:00 PM");
     expect(text()).toContain("Your 26S goals");
-    expect(text()).toContain("Only you and Jonah can see these.");
+    expect(text()).not.toContain("Only you and Jonah can see these.");
+    expect(text()).not.toContain("Shared with Jonah");
     expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     expect(container.querySelector('[data-testid="notepad"]')).not.toBeNull();
     expect(text()).toContain("Notes from your 1:1s are shared between Jonah and Core only.");
@@ -119,6 +120,7 @@ describe("ProfileMentorshipTab", () => {
     expect(tabs.map((t) => t.textContent)).toEqual(["SDSam", "RDRiya"]);
     expect([...container.querySelectorAll('a[href^="/members/"]')].map((a) => a.textContent)).toEqual(["Sam Doe", "Riya Doe"]);
     expect(text()).toContain("Sam's goals");
+    expect(text()).not.toContain("either of you");
     await act(async () => (tabs[1] as HTMLButtonElement).click());
     expect(text()).toContain("Riya's goals");
   });
@@ -129,6 +131,7 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).toContain("26S check-ins");
     expect(text()).not.toContain("Mentorship notes");
     expect(text()).toContain("Great pairing session");
+    expect(text()).not.toContain("Nothing written yet");
     expect(text()).not.toContain("goals");
   });
 
@@ -141,6 +144,8 @@ describe("ProfileMentorshipTab", () => {
       }),
     );
     expect(text()).toContain("Mentoring Mira since 26W");
+    expect(text()).not.toContain("View profile");
+    expect(container.querySelector('a[href="/members/u-p1"]')?.textContent).toBe("Jonah Doe");
     expect(text()).toContain("Past mentors");
     expect(text()).toContain("Current mentees · 26S");
     expect(text()).not.toContain("Next 1:1");
