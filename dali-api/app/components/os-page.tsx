@@ -71,7 +71,7 @@ export function DetailEditRow({
   children: ReactNode;
 }) {
   return (
-    <div className="col-span-2 grid grid-cols-subgrid items-center gap-x-6 border-b border-os-container py-3 last:border-0">
+    <div className="col-span-full grid grid-cols-subgrid items-center gap-x-6 gap-y-2 border-b border-os-container py-3 last:border-0">
       <span className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
         {icon}
         {label}

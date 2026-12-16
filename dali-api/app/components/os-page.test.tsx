@@ -4,6 +4,7 @@ import { act } from "react";
 import { Download, List, Plus, Search, LayoutGrid } from "lucide-react";
 import { renderDom, click } from "~/test-utils/render";
 import {
+  DetailEditRow,
   PageRowControls,
   PageRowControlsScope,
   PageTabRow,
@@ -392,5 +393,20 @@ describe("PageRowControls", () => {
     const Probe = () => <span data-testid="probe">{String(usePageRowScoped())}</span>;
     expect(renderDom(<Probe />).container.textContent).toBe("false");
     expect(renderDom(<PageRowControlsScope><Probe /></PageRowControlsScope>).container.textContent).toBe("true");
+  });
+});
+
+describe("DetailEditRow", () => {
+  it("spans every column of its form, so a one-column form stacks the label over the field", () => {
+    const { container } = renderDom(
+      <div className="grid grid-cols-1 sm:grid-cols-[max-content_1fr]">
+        <DetailEditRow icon={null} label="Handle">
+          <input name="handle" />
+        </DetailEditRow>
+      </div>,
+    );
+    const row = container.querySelector("input")!.closest(".grid-cols-subgrid")!;
+    expect(row.className).toContain("col-span-full");
+    expect(row.className).not.toContain("col-span-2");
   });
 });

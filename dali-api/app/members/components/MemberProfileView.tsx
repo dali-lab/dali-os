@@ -420,7 +420,7 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
       <div className="flex flex-col gap-3">
-        <div className={cn(formClass, "grid grid-cols-[max-content_1fr]")}>
+        <div className={cn(formClass, "grid grid-cols-1 sm:grid-cols-[max-content_1fr]")}>
               <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
                 <input
                   name="pronouns"
