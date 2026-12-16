@@ -44,6 +44,7 @@ export function FormBindingRow({
   create,
   locked,
   onSaved,
+  changeConfirm,
 }: {
   title: string;
   description: string;
@@ -51,10 +52,13 @@ export function FormBindingRow({
   forms: BindableForm[];
   action?: string;
   bindIntent: string;
-  clearIntent: string;
+  /** Leave out where a binding can't be removed, only changed. */
+  clearIntent?: string;
   fields?: Record<string, string>;
   publishSlot?: string;
-  removeDescription: string;
+  removeDescription?: string;
+  /** Asked before switching an existing binding to another form. */
+  changeConfirm?: { title: string; description: string };
   openNote?: string;
   unpublishedNote?: string;
   create?: { intent: string; label: string };
@@ -122,6 +126,9 @@ export function FormBindingRow({
             onSubmit={(e) => {
               const id = new FormData(e.currentTarget).get("formId");
               tried.current = typeof id === "string" ? id : null;
+              if (binding && changeConfirm) {
+                void confirmSubmit({ ...changeConfirm, confirmLabel: "Use this form" })(e);
+              }
             }}
           >
             <input type="hidden" name="intent" value={bindIntent} />
@@ -153,13 +160,13 @@ export function FormBindingRow({
               </Button>
             </make.Form>
           )}
-          {binding && (
+          {binding && clearIntent && (
             <clear.Form
               method="post"
               action={action}
               onSubmit={confirmSubmit({
                 title: `Remove the ${title.toLowerCase()}?`,
-                description: removeDescription,
+                description: removeDescription ?? "",
                 confirmLabel: "Remove",
                 tone: "destructive",
               })}

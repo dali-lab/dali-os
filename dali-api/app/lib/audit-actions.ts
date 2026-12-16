@@ -173,6 +173,7 @@ export const AUDIT_ACTIONS = [
   "member.resume.upload",
   "member.resume.delete",
   "project.chart-string.set",
+  "project.pi.set",
   "project.delete",
   "slack.connect",
   "slack.disconnect",

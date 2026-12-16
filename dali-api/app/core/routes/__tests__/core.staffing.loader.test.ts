@@ -10,6 +10,7 @@ const prisma = vi.hoisted(() => ({
   staffingCardOrder: { findMany: vi.fn() },
   formSubmission: { findMany: vi.fn() },
   staffingBoardMember: { findMany: vi.fn() },
+  projectTerm: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
 }));
 vi.mock("~/lib/db.server", () => ({ prisma }));
@@ -23,6 +24,14 @@ vi.mock("~/lib/roles", () => ({
   canManageStaffing: vi.fn(),
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => u) }));
+vi.mock("~/lib/core-members.server", () => ({
+  listActiveCoreMembers: vi.fn(async () => []),
+  personName: (p: { firstName: string | null; lastName: string | null }) => [p.firstName, p.lastName].filter(Boolean).join(" "),
+}));
+vi.mock("~/projects/lib/staffing-waitlist.server", () => ({
+  listBoardWaitlist: vi.fn(async () => []),
+  nonMemberIds: vi.fn(async () => new Set<string>()),
+}));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () => null) }));
 vi.mock("~/components/collab/PresenceProvider", () => ({ PresenceProvider: () => null }));
@@ -97,6 +106,7 @@ beforeEach(() => {
   prisma.staffingCardOrder.findMany.mockResolvedValue([]);
   prisma.formSubmission.findMany.mockResolvedValue([]);
   prisma.staffingBoardMember.findMany.mockResolvedValue([]);
+  prisma.projectTerm.findMany.mockResolvedValue([]);
   prisma.user.findMany.mockResolvedValue([]);
   vi.mocked(loadStaffingPlans).mockResolvedValue({});
 });

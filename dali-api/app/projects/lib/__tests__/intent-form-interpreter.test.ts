@@ -58,7 +58,7 @@ describe("interpretIntentForm", () => {
   it("rejects a term not in the cycle's term set", () => {
     const r = interpretIntentForm({ s1: "Returning" }, mapping, ["other"]);
     expect(r).toMatchObject({ ok: false });
-    if (!r.ok) expect(r.error).toMatch(/out of date/);
+    if (!r.ok) expect(r.error).toBe("The intent form's columns don't match this round's terms. Match them again.");
   });
 
   it("returns no rows (not an error) when nothing was submitted", () => {

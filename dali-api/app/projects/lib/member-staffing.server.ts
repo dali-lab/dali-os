@@ -46,7 +46,7 @@ export async function listMemberStaffingForms(
         staffingCycle: { termId: { in: termIds } },
         form: { published: true, publicToken: { not: null } },
       },
-      orderBy: { updatedAt: "desc" },
+      orderBy: [{ staffingCycle: { term: { sortKey: "desc" } } }, { updatedAt: "desc" }],
       select: {
         staffingCycleId: true,
         form: { select: { name: true, publicToken: true } },

@@ -8,15 +8,20 @@ const stop = (e: SyntheticEvent) => e.stopPropagation();
 export function StaffingPlanSubtitle({
   projectName,
   assignedCount,
+  possibleHires = 0,
   assignedByDomain,
   plan,
 }: {
   projectName: string;
   assignedCount: number;
+  possibleHires?: number;
   assignedByDomain: Map<string, number>;
   plan: StaffingPlan | undefined;
 }) {
-  const assigned = `${assignedCount} assigned`;
+  const assigned =
+    possibleHires > 0
+      ? `${assignedCount} assigned · ${possibleHires} possible hire${possibleHires === 1 ? "" : "s"}`
+      : `${assignedCount} assigned`;
   if (!plan) return <>{assigned}</>;
   return (
     <span className="inline-flex items-center gap-1">

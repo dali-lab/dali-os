@@ -78,7 +78,7 @@ export function interpretIntentForm(
       return {
         ok: false,
         error:
-          "The intent form's column mapping is out of date for this cycle's terms — re-map it.",
+          "The intent form's columns don't match this round's terms. Match them again.",
       };
     }
     const raw = answers[e.questionKey];

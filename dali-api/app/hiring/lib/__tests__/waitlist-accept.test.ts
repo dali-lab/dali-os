@@ -11,6 +11,7 @@ const ONE_TIME = vi.hoisted(() => "provisioned-once");
 
 vi.mock("~/lib/db.server", () => ({ prisma: {} }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn(async () => undefined) }));
+vi.mock("~/lib/notify.server", () => ({ notify: vi.fn(async () => undefined) }));
 vi.mock("~/lib/outbound.server", () => ({
   enqueueOutbound: vi.fn(async () => ({ id: "om-1", deduped: false })),
   drainNow: vi.fn(async () => undefined),
@@ -45,6 +46,8 @@ vi.mock("~/hiring/lib/hiring-emails.server", () => ({ getHiringEmail: vi.fn() })
 
 import { prisma } from "~/lib/db.server";
 import { enqueueOutbound } from "~/lib/outbound.server";
+import { logAuditEvent } from "~/lib/audit";
+import { notify } from "~/lib/notify.server";
 import { promoteToMember } from "~/members/lib/membership.server";
 import { getHiringEmail } from "~/hiring/lib/hiring-emails.server";
 import { acceptFromWaitlist } from "~/hiring/lib/waitlist.server";
@@ -64,25 +67,33 @@ function setupWaitlisted(
     cycleTermCode?: string | null;
     offerRespondBy?: Date | null;
     startTermIds?: string[];
+    applicants?: "Students" | "LabMembers";
+    latestDecisionId?: string;
   } = {},
 ) {
   const tx = {
     applicationCycleStatusUpdate: { create: vi.fn() },
-    decision: { create: vi.fn(async () => ({ id: "dec-released" })), update: vi.fn() },
-    domainApplication: { findMany: vi.fn(async () => []) },
+    $queryRaw: vi.fn(async () => []),
+    decision: {
+      create: vi.fn(async () => ({ id: "dec-released" })),
+      update: vi.fn(),
+      findFirst: vi.fn(async () => ({ id: "dec-waitlisted" })),
+    },
+    domainApplication: { findMany: vi.fn(async () => []), updateMany: vi.fn(async () => ({ count: 0 })) },
   };
   db.domainApplication = {
     findUnique: vi.fn(async () => ({
       id: "da-1",
       domain: { id: "dom-1", name: "Engineering", displayName: "Engineering" },
       application: {
+        id: "app-1",
         applicationCycleId: "cycle-1",
         userId: "applicant-1",
         user: { firstName: "Ada", dartmouthEmail: "ada@dartmouth.edu", netId: null },
         startTermId: opts.startTermCode ? `t-${opts.startTermCode}` : null,
         startTerm: opts.startTermCode ? { code: opts.startTermCode } : null,
         applicationCycle: {
-          applicants: "Students",
+          applicants: opts.applicants ?? "Students",
           offerRespondBy: opts.offerRespondBy ?? null,
           waitlistRespondBy: null,
           termId: opts.cycleTermCode ? `t-${opts.cycleTermCode}` : null,
@@ -104,8 +115,9 @@ function templates(letter: { subject: string; body: string }, withCreds = true) 
   );
 }
 
-function accept() {
+function accept(source?: "staffing") {
   return acceptFromWaitlist({
+    ...(source ? { source } : {}),
     domainApplicationId: "da-1",
     actorId: "lead-1",
     request: new Request("http://localhost/api/waitlist/da-1/accept", { method: "POST" }),
@@ -213,5 +225,68 @@ describe("acceptFromWaitlist — acceptance email", () => {
     expect(sentEmail().bodyHtml).toContain(
       `Log in with ada.lovelace@dali.dartmouth.edu and ${ONE_TIME}.`,
     );
+  });
+});
+
+describe("acceptFromWaitlist, staffing flow", () => {
+  it("refuses without writing when the latest released decision changed under the lock", async () => {
+    const tx = setupWaitlisted();
+    tx.decision.findFirst.mockResolvedValue({ id: "dec-someone-else" });
+    templates({ subject: "Welcome", body: "Hi" });
+
+    expect(await accept()).toEqual({
+      ok: false,
+      reason: "not-waitlisted",
+      message: "Someone already accepted or removed them from the waitlist.",
+    });
+    expect(tx.decision.create).not.toHaveBeenCalled();
+    expect(tx.domainApplication.updateMany).not.toHaveBeenCalled();
+    expect(promoteToMember).not.toHaveBeenCalled();
+    expect(enqueueOutbound).not.toHaveBeenCalled();
+  });
+
+  it("closes the applicant's other open applications as accepted elsewhere", async () => {
+    const tx = setupWaitlisted();
+    templates({ subject: "Welcome", body: "Hi" });
+
+    await accept();
+    expect(tx.domainApplication.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ applicationId: "app-1", id: { not: "da-1" } }),
+      data: expect.objectContaining({ closureReason: "AcceptedElsewhere" }),
+    });
+  });
+
+  it("records the waitlists source by default and staffing when passed", async () => {
+    setupWaitlisted();
+    templates({ subject: "Welcome", body: "Hi" });
+
+    await accept();
+    await accept("staffing");
+    const calls = vi.mocked(logAuditEvent).mock.calls.filter((c) => c[0].action === "waitlist.accept.effects");
+    expect(calls[0][0].metadata).toMatchObject({ source: "waitlists", inAppNotified: false });
+    expect(calls[1][0].metadata).toMatchObject({ source: "staffing" });
+  });
+
+  it("sends the in-app notification for a lab members cycle", async () => {
+    setupWaitlisted({ applicants: "LabMembers" });
+    templates({ subject: "Welcome", body: "Hi" });
+
+    await accept("staffing");
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        eventType: "hiring.core_decision",
+        createdByUserId: "lead-1",
+        recipients: [{ userId: "applicant-1" }],
+      }),
+    );
+    const audit = vi.mocked(logAuditEvent).mock.calls.find((c) => c[0].action === "waitlist.accept.effects");
+    expect(audit?.[0].metadata).toMatchObject({ inAppNotified: true });
+  });
+
+  it("does not notify in-app for a students cycle", async () => {
+    setupWaitlisted();
+    templates({ subject: "Welcome", body: "Hi" });
+    await accept();
+    expect(notify).not.toHaveBeenCalled();
   });
 });

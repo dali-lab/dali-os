@@ -7,7 +7,8 @@ import { SidePanelSlotProvider } from "~/components/side-panel/slot";
 
 const prisma = vi.hoisted(() => ({
   term: { findMany: vi.fn() },
-  staffingCycle: { findMany: vi.fn() },
+  staffingCycle: { findMany: vi.fn(), findUnique: vi.fn() },
+  staffingCycleFormBinding: { findFirst: vi.fn() },
   formVersion: { findFirst: vi.fn() },
   formSubmission: { findMany: vi.fn() },
   domain: { findMany: vi.fn() },

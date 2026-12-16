@@ -81,6 +81,24 @@ describe("StaffingPlanSubtitle", () => {
     expect(parent).not.toHaveBeenCalled();
   });
 
+  it("keeps the possible hires count before the plan", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        createElement(StaffingPlanSubtitle, {
+          projectName: "Alpha",
+          assignedCount: 2,
+          possibleHires: 1,
+          assignedByDomain: new Map(),
+          plan,
+        }),
+      );
+    });
+    expect(container.textContent).toBe("2 assigned · 1 possible hire ·3 planned");
+  });
+
   it("labels a plan with no spots and leaves out what wasn't set", async () => {
     await mount({ spots: [], total: 0, pi: null, funding: null, note: "Waiting on the partner" });
     expect(trigger()!.textContent).toBe("Planning");
