@@ -264,8 +264,8 @@ export function MemberProfileView({
           page's tab body. */}
       <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
-          <div className="grid grid-cols-1 gap-4 xl:flex-1 xl:grid-cols-2 xl:grid-rows-[minmax(0,1fr)_auto]">
-            <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
+            <div className="flex flex-col gap-4 empty:hidden">
               <MoreAboutCard member={member} canEdit={canEdit} />
               <WorkExperienceCard
                 memberId={member.id}
@@ -684,9 +684,9 @@ function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: bo
   const [adding, setAdding] = useState<string | null>(null);
   if (rows.length === 0) return null;
   return (
-    <article className="flex flex-1 flex-col overflow-hidden rounded-3xl bg-os-bg">
+    <article className="overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="flex flex-1 flex-col justify-evenly px-6 pb-3">
+      <dl className="flex flex-col px-6 pb-3">
         {rows.map((r) => (
           <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
             <dt className="shrink-0 text-os-grey">{r.label}</dt>
@@ -776,7 +776,7 @@ export function DomainsCard({
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
   return (
-    <article className="h-full overflow-hidden rounded-3xl bg-os-bg">
+    <article className="overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader title="Roles" />
       <div className="flex flex-col px-6 pb-5">
         {roleLabels.map((r) => (
@@ -807,7 +807,7 @@ export function DomainsCard({
 
 // ─── Work experience card ────────────────────────────────────────────────────
 
-function WorkExperienceCard({
+export function WorkExperienceCard({
   memberId,
   experiences,
   canEdit,
@@ -837,6 +837,8 @@ function WorkExperienceCard({
     if (ok) remove.submit({ intent: "delete-experience", experienceId: w.id }, { method: "post" });
   }
 
+  if (experiences.length === 0 && !canEdit && !resume) return null;
+
   return (
     <article className="overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader
@@ -861,10 +863,7 @@ function WorkExperienceCard({
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
       <div className="px-6 pb-5">
-        {experiences.length === 0 ? (
-          <p className="text-sm text-os-muted italic">Nothing here yet</p>
-        ) : (
-          experiences.map((w) => (
+        {experiences.map((w) => (
             <div
               key={w.id}
               className="flex items-start gap-4 border-b border-os-container py-3 last:border-0 last:pb-0"
@@ -893,8 +892,7 @@ function WorkExperienceCard({
                 </div>
               )}
             </div>
-          ))
-        )}
+          ))}
       </div>
       {editing && (
         <WorkExperienceModal
