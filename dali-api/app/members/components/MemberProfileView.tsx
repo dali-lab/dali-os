@@ -891,34 +891,38 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex items-center gap-2 px-5 pb-3 text-[13px] text-os-grey">
-      <FileText className="h-4 w-4 shrink-0" aria-hidden />
-      <span className="min-w-0 truncate text-foreground">{resume.fileName}</span>
-      <span className="shrink-0">Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
-      <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
-        View
-      </a>
-      {isSelf && (
-        <>
-          <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={RESUME_ACTION_CLASS}>
-            Replace
-          </button>
-          <button type="button" disabled={busy} onClick={() => void remove()} className={RESUME_ACTION_CLASS}>
-            Remove
-          </button>
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".pdf"
-            aria-label="Replace resume"
-            className="sr-only"
-            onChange={(e) => {
-              replace(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </>
-      )}
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-6 pb-3 text-[13px] text-os-grey">
+      <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
+        <FileText className="h-4 w-4 shrink-0" aria-hidden />
+        <span className="min-w-0 truncate text-foreground" title={resume.fileName}>{resume.fileName}</span>
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>Uploaded {formatUploadedAt(resume.uploadedAt)}</span>
+        <a href={endpoint} target="_blank" rel="noreferrer" className={RESUME_ACTION_CLASS}>
+          View
+        </a>
+        {isSelf && (
+          <>
+            <button type="button" disabled={busy} onClick={() => inputRef.current?.click()} className={RESUME_ACTION_CLASS}>
+              Replace
+            </button>
+            <button type="button" disabled={busy} onClick={() => void remove()} className={RESUME_ACTION_CLASS}>
+              Remove
+            </button>
+            <input
+              ref={inputRef}
+              type="file"
+              accept=".pdf"
+              aria-label="Replace resume"
+              className="sr-only"
+              onChange={(e) => {
+                replace(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </>
+        )}
+      </span>
     </div>
   );
 }
