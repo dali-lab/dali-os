@@ -31,8 +31,7 @@ export const handle = {
 export async function loader({ request, params }: Route.LoaderArgs) {
   const data = await loadProfilePage({ request, targetId: params.id });
   // After loadProfilePage's gate (it throws on redirect/not-found), so only a
-  // viewable profile lands in the viewer's recents. Scoped to this route, not
-  // the shared loader — Settings reuses loadProfilePage for the self profile.
+  // viewable profile lands in the viewer's recents.
   const auth = await requireAuth(request);
   if (auth.ok) {
     recordRouteVisit(

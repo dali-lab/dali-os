@@ -40,13 +40,13 @@ const OTHER = "u-other";
 
 async function run(
   fields: Record<string, string>,
-  { sub = ME, targetId = ME, path }: { sub?: string; targetId?: string; path?: string } = {},
+  { sub = ME, targetId = ME }: { sub?: string; targetId?: string } = {},
 ) {
   vi.mocked(requireAuth).mockResolvedValue({ ok: true, user: { sub } } as never);
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
   return runProfileAction({
-    request: new Request(`http://localhost${path ?? `/members/${targetId}`}`, { method: "POST", body }),
+    request: new Request(`http://localhost/members/${targetId}`, { method: "POST", body }),
     targetId,
   });
 }
@@ -157,9 +157,9 @@ describe("profile field save", () => {
     expect(db.user.update).not.toHaveBeenCalled();
   });
 
-  it("redirects back to /profile for self-service saves and /members/:id otherwise", async () => {
-    const self = (await run(profile(), { path: "/profile" })) as Response;
-    expect(self.headers.get("Location")).toBe("/profile");
+  it("redirects back to the member's page after a save", async () => {
+    const self = (await run(profile())) as Response;
+    expect(self.headers.get("Location")).toBe(`/members/${ME}`);
     vi.mocked(isAdmin).mockResolvedValue(true);
     const other = (await run(profile(), { targetId: OTHER })) as Response;
     expect(other.headers.get("Location")).toBe(`/members/${OTHER}`);

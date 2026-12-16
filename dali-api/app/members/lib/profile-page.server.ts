@@ -1,7 +1,5 @@
-// Shared loader + action helpers for the unified profile page used by both
-// /profile (self) and /members/:id. Keeping these in one place ensures the
-// two routes stay byte-for-byte equivalent except for which user id they
-// resolve.
+// Loader and action for the profile page at /members/:id (/profile redirects
+// there for your own).
 
 import {
   updateProfileFields,
@@ -201,10 +199,8 @@ export type ProfilePageData = {
   /** Re-exported so the view can render the Domains & levels picker without
    *  needing its own admin import. */
   allowedLevels: readonly Level[];
-  /** Mentorship pairings + note count for this member. Populated only when
-   *  the VIEWER is a lab mentor or Core AND they are not looking at their
-   *  own profile — mentees never see anything about notes written about
-   *  them. Null in every other case. */
+  /** Mentorship warnings about this member. Only for Core on someone else's
+   *  profile with the warnings flag on; a member never sees their own. */
   warningCase: { warnings: MemberWarningCase[]; people: { id: string; name: string }[] } | null;
   /** The Mentorship tab: Self, Core (admin) or a lab mentor (public) view.
    *  Null hides the tab (anyone else, or no pairings on record). */
@@ -730,7 +726,7 @@ export async function runProfileAction({
     // pass carrying the new barcode so the dead-barcode window is minimised.
     // Self-guards (no-op when unconfigured) and never throws.
     await pushWalletPassUpdate(targetId);
-    return redirect(redirectPathFor(request, targetId));
+    return redirect(`/members/${targetId}`);
   }
 
   if (intent === "nudge-ce") {
@@ -785,7 +781,7 @@ export async function runProfileAction({
       where: { id: targetId },
       data: { photoUrl: photoUrlRaw === "" ? null : photoUrlRaw },
     });
-    return redirect(redirectPathFor(request, targetId));
+    return redirect(`/members/${targetId}`);
   }
 
   if (intent === "import-experiences") {
@@ -840,16 +836,5 @@ export async function runProfileAction({
     throw e;
   }
 
-  return redirect(redirectPathFor(request, targetId));
-}
-
-// /profile saves stay on /profile; /members/:id saves stay there. Falling
-// back to the member page if the referer is missing keeps the response from
-// landing somewhere random.
-function redirectPathFor(request: Request, targetId: string): string {
-  try {
-    const url = new URL(request.url);
-    if (url.pathname === "/profile") return "/profile";
-  } catch {}
-  return `/members/${targetId}`;
+  return redirect(`/members/${targetId}`);
 }
