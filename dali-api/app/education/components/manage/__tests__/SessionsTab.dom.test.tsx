@@ -272,10 +272,18 @@ describe("SessionsTab room bookings", () => {
     expect(bookLink()?.getAttribute("target")).toBe("_blank");
   });
 
+  it("links Core to the extension's install instructions", async () => {
+    await mount(makeData(twoSessions, { isCore: true }));
+    await click(roomsButton());
+    const link = Array.from(dialog()?.querySelectorAll("a") ?? []).find((a) => a.textContent === "How to install it");
+    expect(link?.getAttribute("href")).toBe("/help/articles/ems-booking-extension");
+  });
+
   it("is read only for instructors who aren't Core", async () => {
     await mount(makeData(twoSessions, { emsBookings: { s1: booked("Pending")("s1") } }));
     await click(roomsButton());
     expect(bookLink()).toBeUndefined();
+    expect(dialog()?.textContent).not.toContain("How to install it");
     expect(buttonByText(/Room needs approval/)).toBeUndefined();
     expect(dialog()?.textContent).toContain("Room needs approval");
   });

@@ -65,4 +65,5 @@ Do this only against **Local** or **Staging**. On Production it writes a real bo
 ```
 npm test          # node:test, no dependencies
 npm run package   # dist/ems-extension-<version>.zip
+npm run package:store   # dist/ems-extension-<version>-store.zip, production DALI OS only, for the Chrome Web Store (see STORE_LISTING.md)
 ```

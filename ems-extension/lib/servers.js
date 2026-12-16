@@ -6,10 +6,20 @@ export const SERVERS = {
 
 export const DEFAULT_SERVER = "production";
 
-export function serverKey(value) {
-  return typeof value === "string" && Object.hasOwn(SERVERS, value) ? value : DEFAULT_SERVER;
+function hostPattern(base) {
+  const { protocol, hostname } = new URL(base);
+  return `${protocol}//${hostname}/*`;
 }
 
-export function baseFor(value) {
-  return SERVERS[serverKey(value)].base;
+export function availableServers(hostPermissions = []) {
+  const keys = Object.keys(SERVERS).filter((key) => hostPermissions.includes(hostPattern(SERVERS[key].base)));
+  return keys.includes(DEFAULT_SERVER) ? keys : [DEFAULT_SERVER, ...keys];
+}
+
+export function serverKey(value, available = Object.keys(SERVERS)) {
+  return typeof value === "string" && Object.hasOwn(SERVERS, value) && available.includes(value) ? value : DEFAULT_SERVER;
+}
+
+export function baseFor(value, available) {
+  return SERVERS[serverKey(value, available)].base;
 }
