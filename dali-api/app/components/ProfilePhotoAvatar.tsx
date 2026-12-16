@@ -190,7 +190,7 @@ export function ProfilePhotoAvatar({
             aria-label={previewUrl ? "Replace profile photo" : "Upload profile photo"}
             title={previewUrl ? "Replace photo" : "Upload photo"}
             className={cn(
-              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-bg border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60",
+              "absolute bottom-0 right-0 rounded-full bg-os-accent text-os-bg border-2 border-os-bg shadow-sm flex items-center justify-center transition-opacity hover:opacity-90 disabled:opacity-60 touch:before:absolute touch:before:-inset-[9px] touch:before:rounded-full touch:before:content-['']",
               size === "card" ? "w-7 h-7" : "w-8 h-8",
             )}
           >

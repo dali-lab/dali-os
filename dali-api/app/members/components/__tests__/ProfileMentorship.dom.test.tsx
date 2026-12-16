@@ -168,8 +168,8 @@ describe("ProfileMentorshipTab on a phone", () => {
   it("keeps the remove-goal button visible and finger-sized on touch screens", async () => {
     await mount(base("self", { mentor: pairing("p1", "Jonah") }));
     const remove = container.querySelector('button[aria-label="Remove Lead a workshop"]')!;
-    expect(remove.className).toContain("pointer-coarse:opacity-100");
-    expect(remove.className).toContain("pointer-coarse:p-3.5");
+    expect(remove.className).toContain("touch:opacity-100");
+    expect(remove.className).toContain("touch:p-[14px]");
     expect(container.querySelector<HTMLInputElement>('input[aria-label="New goal"]')?.placeholder).toBe("Add a goal");
   });
 

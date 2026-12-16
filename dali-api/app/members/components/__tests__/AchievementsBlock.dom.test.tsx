@@ -97,6 +97,7 @@ describe("AchievementsBlock one-row view", () => {
       const more = [...container.querySelectorAll("button")].find((b) => b.textContent === "See more")!;
       expect(more.getAttribute("aria-expanded")).toBe("false");
       expect(more.dataset.alt).toBe("See less");
+      expect(more.className).toContain("touch:before:-inset-y-[13px]");
       act(() => more.click());
       expect(more.textContent).toBe("See less");
       expect(more.dataset.alt).toBe("See more");

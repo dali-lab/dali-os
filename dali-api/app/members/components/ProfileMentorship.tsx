@@ -316,7 +316,7 @@ function Goals({
               type="button"
               aria-label={`Remove ${g.text}`}
               onClick={() => send({ intent: "delete-goal", goalId: g.id })}
-              className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 pointer-coarse:-m-3.5 pointer-coarse:p-3.5 pointer-coarse:opacity-100"
+              className="text-os-muted opacity-0 transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 touch:-m-[14px] touch:p-[14px] touch:opacity-100"
             >
               <X className="size-4" aria-hidden />
             </button>

@@ -64,4 +64,13 @@ describe("WorkExperienceCard", () => {
     expect(container.textContent).toContain("Product Designer");
     expect(container.textContent).toContain("Figma");
   });
+
+  it("gives Add, Edit and Remove a 44px tall tap area on touch screens", async () => {
+    await mount({ canEdit: true, isSelf: true, experiences: [job] as never });
+    const buttons = [...container.querySelectorAll("button")];
+    const named = (name: string) => buttons.find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
+    expect(named("+ Add").className).toContain("touch:before:-inset-y-[13px]");
+    expect(named("Edit").className).toContain("touch:before:-inset-y-[9px]");
+    expect(named("Remove").className).toContain("touch:before:-inset-y-[9px]");
+  });
 });

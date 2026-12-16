@@ -602,7 +602,7 @@ function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: bo
                 (adding === r.field ? (
                   <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
                 ) : (
-                  <button type="button" onClick={() => setAdding(r.field)} className="font-semibold text-os-accent hover:underline">
+                  <button type="button" onClick={() => setAdding(r.field)} className={cn("font-semibold text-os-accent hover:underline", TAP_AREA)}>
                     + Add
                   </button>
                 ))}
@@ -797,12 +797,13 @@ export function WorkExperienceCard({
               </div>
               {canEdit && (
                 <div className="flex shrink-0 items-center">
-                  <IconButton label="Edit" icon={Pencil} onClick={() => setEditing(w)} />
+                  <IconButton label="Edit" icon={Pencil} onClick={() => setEditing(w)} className={ICON_TAP_AREA} />
                   <IconButton
                     label="Remove"
                     icon={Trash2}
                     tone="destructive"
                     onClick={() => void onDelete(w)}
+                    className={ICON_TAP_AREA}
                   />
                 </div>
               )}
@@ -826,8 +827,16 @@ export function WorkExperienceCard({
   );
 }
 
-const CARD_PILL_CLASS =
-  "inline-flex items-center gap-1 text-sm font-semibold text-os-accent hover:underline";
+// Grows a short text control's tap area to 44px tall on touch screens without moving anything.
+const TAP_AREA = "relative touch:before:absolute touch:before:-inset-x-1.5 touch:before:-inset-y-[13px] touch:before:content-['']";
+
+// The job row's paired icon buttons sit edge to edge, so they only grow taller.
+const ICON_TAP_AREA = "relative touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-[9px] touch:before:content-['']";
+
+const CARD_PILL_CLASS = cn(
+  "inline-flex items-center gap-1 text-sm font-semibold text-os-accent hover:underline",
+  TAP_AREA,
+);
 
 const RESUME_ACTION_CLASS = "font-semibold text-os-grey hover:text-foreground transition-colors";
 
@@ -1027,7 +1036,7 @@ export function WalletPassRow({
     }
   }
 
-  const LINK = "font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50";
+  const LINK = cn("font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
 
   return (
     <div className="flex flex-col gap-1">
