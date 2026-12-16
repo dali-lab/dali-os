@@ -148,11 +148,8 @@ export type ProfilePageData = {
   /** Every term the member was staffed, newest first. Level editing applies
    *  only to the current term's group. */
   projectHistory: TermGroup<ProfileProjectAssignment>[];
+  /** The member's own unsubmitted application reviews; 0 for anyone else. */
   pendingReviews: number;
-  /** True only when the subject has unsubmitted reviews — gates the activity
-   *  row so we don't show "No reviews in progress" to viewers of someone who
-   *  isn't on the reviewer roster this cycle. */
-  showReviewsRow: boolean;
   isSelf: boolean;
   /** The stored resume; the file key never leaves the server. Null unless the
    *  viewer is the member or an admin. */
@@ -245,7 +242,8 @@ export type ProfilePageData = {
   canRevokeWalletPass: boolean;
   /** Custom and lab-wide groups this member belongs to. Project/domain/term/
    *  offering groups are excluded — those are already shown elsewhere on the
-   *  profile as assignments and domain eligibilities. */
+   *  profile as assignments and domain eligibilities. Empty unless
+   *  canSeeGroups. */
   groups: Array<{ id: string; name: string; kind: GroupKind }>;
   /** Whether the viewer may see the Groups card at all — mirrors the Groups
    *  page's own canViewForms gate (Core/Admin/Instructor). */
@@ -413,7 +411,7 @@ export async function loadProfilePage({
 
   const viewerId = auth.user.sub;
 
-  const [member, canManageEligibility, adminViewer, viewerIsLabMentor, term, roles, collabToken] =
+  const [member, canManageEligibility, adminViewer, viewerIsLabMentor, term, roles, collabToken, canSeeGroups] =
     await Promise.all([
     prisma.user.findUnique({
     where: { id: targetId },
@@ -483,6 +481,7 @@ export async function loadProfilePage({
       currentTerm(request),
       getUserRoles(targetId, request),
       getCollabToken(request),
+      canViewForms(viewerId, request),
       isSelf ? redirectIfPendingOnboarding(targetId) : undefined,
     ]);
   if (!member) throw new Response("Not found", { status: 404 });
@@ -504,7 +503,6 @@ export async function loadProfilePage({
     allDomains,
     photoUrlResolved,
     presenceUser,
-    canSeeGroups,
     memberGroups,
     { projectAssignmentRows, menteeCountByProjectDomain },
     pendingReviews,
@@ -526,12 +524,13 @@ export async function loadProfilePage({
     }),
     resolvePhotoUrl(member.photoUrl),
     getPresenceUser(viewerId),
-    canViewForms(viewerId, request),
-    listActiveGroupsForUser(targetId, request),
+    canSeeGroups ? listActiveGroupsForUser(targetId, request) : [],
     loadProjectAssignments(targetId, canManageEligibility, term),
-    prisma.applicationReview.count({
-      where: { cycleReviewer: { userId: targetId }, submittedAt: null },
-    }),
+    isSelf
+      ? prisma.applicationReview.count({
+          where: { cycleReviewer: { userId: targetId }, submittedAt: null },
+        })
+      : 0,
     loadHiredRoles(targetId, term),
     // An impersonating admin gets neither private notes on the profile they
     // are wearing nor that member's "shared with me" inbox.
@@ -617,6 +616,10 @@ export async function loadProfilePage({
   return {
     member: {
       ...memberFields,
+      // Someone who can't edit only ever sees the personal address as the
+      // card's fallback when there's no school address.
+      personalEmail:
+        canEdit || !(member.daliEmail || member.dartmouthEmail) ? member.personalEmail : null,
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
@@ -646,7 +649,6 @@ export async function loadProfilePage({
       agreements: compliance?.agreements,
     }),
     pendingReviews,
-    showReviewsRow: pendingReviews > 0,
     isSelf,
     resume:
       resumeKey && resumeFileName && resumeUploadedAt && (isSelf || adminViewer)

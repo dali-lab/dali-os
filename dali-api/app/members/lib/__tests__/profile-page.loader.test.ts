@@ -79,7 +79,8 @@ vi.mock("~/education/lib/engagement.server", () => ({
 import { requireAuth, redirectNonMemberToPortal, isImpersonating } from "~/lib/auth";
 import { listProfileNotes, listSharedWithMe } from "~/members/lib/personal-notes.server";
 import { walletAppleConfigured } from "~/wallet/lib/wallet-apple.server";
-import { getUserRoles, isAdmin, isCore, isLabMentor } from "~/lib/roles";
+import { canViewForms, getUserRoles, isAdmin, isCore, isLabMentor } from "~/lib/roles";
+import { listActiveGroupsForUser } from "~/lib/groups.server";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { getEducationProfile } from "~/education/lib/engagement.server";
 import { loadLevelUpRequest } from "~/members/lib/level-up-request.server";
@@ -110,6 +111,7 @@ beforeEach(() => {
   vi.mocked(isCore).mockResolvedValue(false);
   vi.mocked(isAdmin).mockResolvedValue(false);
   vi.mocked(isLabMentor).mockResolvedValue(false);
+  vi.mocked(canViewForms).mockResolvedValue(false);
   prisma.user.findUnique.mockResolvedValue(MEMBER);
   prisma.domain.findMany.mockResolvedValue([]);
   prisma.projectAssignment.findMany.mockResolvedValue([]);
@@ -382,10 +384,37 @@ describe("loadProfilePage private data", () => {
     ]);
   });
 
-  it("only flags the reviews row when the member has unsubmitted reviews", async () => {
+  it("counts unsubmitted reviews only for the member themself", async () => {
     prisma.applicationReview.count.mockResolvedValue(3);
-    const data = await run();
-    expect(data).toMatchObject({ pendingReviews: 3, showReviewsRow: true });
+    expect((await run()).pendingReviews).toBe(0);
+    expect(prisma.applicationReview.count).not.toHaveBeenCalled();
+
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    expect((await run("u1")).pendingReviews).toBe(3);
+  });
+
+  it("sends group memberships only to viewers who may see groups", async () => {
+    vi.mocked(listActiveGroupsForUser).mockResolvedValue([{ id: "g1", name: "Alumni" }] as never);
+    expect((await run()).groups).toEqual([]);
+    expect(listActiveGroupsForUser).not.toHaveBeenCalled();
+
+    vi.mocked(canViewForms).mockResolvedValue(true);
+    await run();
+    expect(listActiveGroupsForUser).toHaveBeenCalledWith("u2", request);
+  });
+
+  it("keeps a personal email from viewers who can't edit when a school address is shown instead", async () => {
+    const withEmails = { ...MEMBER, daliEmail: "ada@dali.dartmouth.edu", personalEmail: "ada@example.com" };
+    prisma.user.findUnique.mockResolvedValue(withEmails);
+    expect((await run()).member.personalEmail).toBeNull();
+
+    prisma.user.findUnique.mockResolvedValue({ ...withEmails, daliEmail: null });
+    expect((await run()).member.personalEmail).toBe("ada@example.com");
+
+    prisma.user.findUnique.mockResolvedValue(withEmails);
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    expect((await run()).member.personalEmail).toBe("ada@example.com");
   });
 
   it("serialises dates and omits the raw department class", async () => {

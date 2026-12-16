@@ -105,7 +105,6 @@ export function MemberProfileView({
     isAlumni,
     projectHistory,
     pendingReviews,
-    showReviewsRow,
     isSelf,
     resume,
     coffeeChatSent,
@@ -273,7 +272,7 @@ export function MemberProfileView({
               <WarningCaseSection warnings={data.warningCase.warnings} people={data.warningCase.people} />
             )}
 
-            {isSelf && showReviewsRow && (
+            {isSelf && pendingReviews > 0 && (
               <Link
                 to="/hiring?view=reviews"
                 className="flex items-center gap-2 rounded-[14px] bg-os-bg px-5 py-3 text-sm text-foreground hover:bg-os-card-hover"
