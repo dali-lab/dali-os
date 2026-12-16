@@ -45,6 +45,8 @@ import { IssueTermAgreementsButton } from "~/signing/components/IssueTermAgreeme
 import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
 import { promotionConfirm } from "../lib/level-rules";
+import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
+import { StaffingPlanSubtitle } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -66,6 +68,8 @@ type Props = {
   domains: { id: string; name: string }[];
   selectedDomainId: string;
   projects: ProjectMeta[];
+  /** Planning's tentative staffing per project id for the term. */
+  plans?: Record<string, StaffingPlan>;
   members: MemberInput[];
   initialAssignments: Assignment[];
   // Manual within-column card order rows from the server (userId, columnKey,
@@ -95,6 +99,7 @@ export function StaffingBoard({
   domains,
   selectedDomainId,
   projects,
+  plans,
   members,
   initialAssignments,
   cardOrder,
@@ -776,10 +781,15 @@ export function StaffingBoard({
       const possibleHires = possibleHireNames(membersForBoard, assignments, p.id);
       const assignedCount = (board[p.id]?.length ?? 0) - possibleHires.length;
       const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
-      const subtitle =
-        possibleHires.length > 0
-          ? `${assignedCount} assigned · ${possibleHires.length} possible hire${possibleHires.length === 1 ? "" : "s"}`
-          : `${assignedCount} assigned`;
+      const subtitle = (
+        <StaffingPlanSubtitle
+          projectName={p.name}
+          assignedCount={assignedCount}
+          possibleHires={possibleHires.length}
+          assignedByDomain={countAssignedByDomain(assignments, p.id)}
+          plan={plans?.[p.id]}
+        />
+      );
       const finalizeTooltip =
         finalizeState === "finalized"
           ? "Finalized. Re-run to set up Slack, GitHub, or email again."

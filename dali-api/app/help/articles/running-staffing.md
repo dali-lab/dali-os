@@ -3,8 +3,8 @@ title: Running staffing
 summary: For Core and Admins, how to set up the term's forms, place members on the staffing board, review level ups, finalize projects and issue term agreements.
 audience: [core, admin]
 paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
-keywords: [staffing board, waitlist, possible hire, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
-questions: ["How do I place members on the staffing board?","How do I finalize staffing and issue term agreements?","How do I hire someone off the waitlist during staffing?"]
+keywords: [staffing board, planned spots, tentative staffing, team size, funding, waitlist, possible hire, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
+questions: ["How do I set up the term's staffing forms?","How do I place members or waitlisted hires on the staffing board?","How do I finalize staffing and issue term agreements?"]
 ---
 
 Staffing is the term-by-term process that places members on projects. Core members and Admins run it from four pages under Core: **Staffing**, **Intent to Work**, **Project Bids** and **Level Up**. Members never see these pages. They only fill out forms. See [How staffing works](/help/articles/staffing) for the member side.
@@ -21,7 +21,7 @@ Intent to Work, Project Bids and Level Up each read from a form you connect for 
 4. Use **Send to members** to open the Announcements composer with the form attached. Connecting a form does not tell anyone.
 5. Map the form's questions to columns and choose **Save columns**. The roles that matter are:
    - Intent to Work: a **Status** question for each term you care about, with each answer mapped to Returning, Off this term, Graduating, On leave or Unsure.
-   - Project Bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**. The mapping is not complete until all three picks and both of those are placed.
+   - Project Bids: three **Project** picks, in order, plus **Submitted by** and **Hired roles**. The mapping is not complete until all three picks and both of those are placed. To let members bid only on projects that need their roles, set each pick's data source to **Projects that need my roles in a chosen term** and choose the term. Each member then sees only projects with spots planned in [Planning](/core/partners/planning) for a domain they're hired in, and a pick outside those is refused when they submit.
    - Level Up: **Applying In** (the domain) and **Applying For** (the level), which enable the Level Up button, plus **Submitted by**.
    - Anything else can be a view-only column.
    - Any slot can also add automatic columns that fill themselves from the member's record: **Project history** (every project and the terms they worked on it), **Terms in lab** (the count and each term) and **Current role** (each domain and level, plus any Core title, from their latest term).
@@ -49,6 +49,7 @@ On [Level Up](/core/level-up), a row with a target domain and level has a **Leve
 
 - Choose a card to open the member's bid in the side panel, beside the board. The panel shows the member's domains and where they're placed, their ranked projects, their general answers, and their answers for each project. Press **Place here** next to a ranked project, or pick any other project from **Place on another project**, which shows how many people each project has. The next bid in that column opens. Use the arrows in the panel header, or **J** and **K**, to move between bids. A card that says **Bid unresolved** means none of their picks matched an open role, so place them yourself.
 - On a card, change a domain's level with the level chip, or add another domain with the add control. These set the member's domain level, which is the highest level they can be staffed at in that domain. The level menu marks their hired level, and flags higher levels with an arrow as promotions. Picking a higher level asks you to confirm, takes effect right away rather than at finalize, and sends Admins a notice.
+- Under each project's name, choose **N planned** to see what [Planning](/core/partners/planning) set for the term: the spots in each domain next to how many are placed so far, the team size, the PI, the partner's funding and fee, and the planning note. Projects with nothing planned show only how many are assigned.
 - On a card in a project column, the Mentor or Mentee badge sets how that person is paired for mentorship. It defaults to mentor at P3.
 - **Add member** puts someone who did not bid onto the board, in Unassigned. It can also add an external mentor to a project with **Add as external mentor**, choosing the project and domain, then **Add mentor**.
 - Use the search box and the domain picker to narrow the board.

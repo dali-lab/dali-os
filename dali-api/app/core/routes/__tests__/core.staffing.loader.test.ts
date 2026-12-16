@@ -10,6 +10,7 @@ const prisma = vi.hoisted(() => ({
   staffingCardOrder: { findMany: vi.fn() },
   formSubmission: { findMany: vi.fn() },
   staffingBoardMember: { findMany: vi.fn() },
+  projectTerm: { findMany: vi.fn() },
   user: { findMany: vi.fn() },
   projectTerm: { findMany: vi.fn() },
 }));
@@ -24,6 +25,14 @@ vi.mock("~/lib/roles", () => ({
   canManageStaffing: vi.fn(),
 }));
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (u: string | null) => u) }));
+vi.mock("~/lib/core-members.server", () => ({
+  listActiveCoreMembers: vi.fn(async () => []),
+  personName: (p: { firstName: string | null; lastName: string | null }) => [p.firstName, p.lastName].filter(Boolean).join(" "),
+}));
+vi.mock("~/projects/lib/staffing-waitlist.server", () => ({
+  listBoardWaitlist: vi.fn(async () => []),
+  nonMemberIds: vi.fn(async () => new Set<string>()),
+}));
 vi.mock("~/lib/collab-token.server", () => ({ getCollabToken: vi.fn(async () => "tok") }));
 vi.mock("~/lib/presence-user.server", () => ({ getPresenceUser: vi.fn(async () => null) }));
 vi.mock("~/components/collab/PresenceProvider", () => ({ PresenceProvider: () => null }));
@@ -33,20 +42,14 @@ vi.mock("~/projects/components/StaffingBoard", () => ({ StaffingBoard: () => nul
 vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: vi.fn() }));
 vi.mock("~/projects/lib/form-slots", () => ({ getSlotBinding: vi.fn() }));
 vi.mock("~/projects/lib/submission-view.server", () => ({ buildSubmissionView: vi.fn() }));
-vi.mock("~/lib/core-members.server", async (orig) => ({
-  ...(await orig<typeof import("~/lib/core-members.server")>()),
-  listActiveCoreMembers: vi.fn(async () => []),
-}));
-vi.mock("~/projects/lib/staffing-waitlist.server", () => ({
-  listBoardWaitlist: vi.fn(async () => []),
-  nonMemberIds: vi.fn(async () => new Set()),
-}));
+vi.mock("~/projects/lib/staffing-plan.server", () => ({ loadStaffingPlans: vi.fn() }));
 
 import { requireAuth, redirectToPortalUnlessLabMember } from "~/lib/auth";
 import { canViewStaffing, canManageStaffing } from "~/lib/roles";
 import { ensureStaffingCycle } from "~/projects/lib/staffing-cycle";
 import { getSlotBinding } from "~/projects/lib/form-slots";
 import { buildSubmissionView } from "~/projects/lib/submission-view.server";
+import { loadStaffingPlans } from "~/projects/lib/staffing-plan.server";
 import { loader } from "../core.staffing";
 
 const TERM = {
@@ -104,8 +107,47 @@ beforeEach(() => {
   prisma.staffingCardOrder.findMany.mockResolvedValue([]);
   prisma.formSubmission.findMany.mockResolvedValue([]);
   prisma.staffingBoardMember.findMany.mockResolvedValue([]);
-  prisma.user.findMany.mockResolvedValue([]);
   prisma.projectTerm.findMany.mockResolvedValue([]);
+  prisma.user.findMany.mockResolvedValue([]);
+  vi.mocked(loadStaffingPlans).mockResolvedValue({});
+});
+
+describe("planning on the board", () => {
+  it("loads Planning's plan for the term's columns, strays included, with non-system domain names", async () => {
+    prisma.project.findMany.mockImplementation(async ({ where }: any) =>
+      where.id ? [project("p2", "Beta")] : [project("p1", "Alpha")],
+    );
+    prisma.domain.findMany.mockResolvedValue([
+      { id: "d1", displayName: "iOS", isSystem: false },
+      { id: "core", displayName: "Core", isSystem: true },
+    ]);
+    const requests = [
+      { projectId: "p1", domainId: "d1", slots: 2 },
+      { projectId: "p2", domainId: "d1", slots: 1 },
+    ];
+    prisma.projectRoleRequest.findMany.mockResolvedValue(requests);
+    const plan = { spots: [{ domainId: "d1", name: "iOS", slots: 2 }], total: 2, pi: null, funding: null, note: null };
+    vi.mocked(loadStaffingPlans).mockResolvedValue({ p1: plan });
+
+    const data = await run();
+
+    expect(prisma.projectRoleRequest.findMany).toHaveBeenCalledWith({
+      where: { termId: "t1" },
+      select: { projectId: true, domainId: true, slots: true },
+    });
+    const args = vi.mocked(loadStaffingPlans).mock.calls[0][0];
+    expect(args.termId).toBe("t1");
+    expect([...args.projectIds].sort()).toEqual(["p1", "p2"]);
+    expect(args.roleRequests).toEqual(requests);
+    expect([...args.domainNames]).toEqual([["d1", "iOS"]]);
+    expect(data.plans).toEqual({ p1: plan });
+  });
+
+  it("doesn't load plans for a viewer who can't see staffing", async () => {
+    vi.mocked(canViewStaffing).mockResolvedValue(false);
+    await run();
+    expect(loadStaffingPlans).not.toHaveBeenCalled();
+  });
 });
 
 describe("staffing loader", () => {

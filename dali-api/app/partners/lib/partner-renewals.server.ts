@@ -149,15 +149,33 @@ export async function loadRenewalCards(
 
 type Db = typeof prisma;
 
-export async function setTermPi(
-  db: Db,
-  input: { projectId: string; termId: string; piUserId: string | null },
-): Promise<boolean> {
-  const { count } = await db.projectTerm.updateMany({
-    where: { projectId: input.projectId, termId: input.termId },
-    data: { piUserId: input.piUserId },
+export async function setTermPi(input: {
+  projectId: string;
+  termId: string;
+  piUserId: string | null;
+  actorId: string;
+  request?: Request;
+}): Promise<boolean> {
+  return withEvents(async (tx) => {
+    const row = await tx.projectTerm.findUnique({
+      where: { projectId_termId: { projectId: input.projectId, termId: input.termId } },
+      select: { piUserId: true },
+    });
+    if (!row) return false;
+    if (row.piUserId === input.piUserId) return true;
+    await tx.projectTerm.update({
+      where: { projectId_termId: { projectId: input.projectId, termId: input.termId } },
+      data: { piUserId: input.piUserId },
+    });
+    await emit(tx, {
+      type: "project.pi.changed",
+      entityId: input.projectId,
+      actor: memberActor(input.actorId),
+      data: { termId: input.termId, from: row.piUserId, to: input.piUserId },
+      request: input.request,
+    });
+    return true;
   });
-  return count > 0;
 }
 
 export async function applyContinue(
