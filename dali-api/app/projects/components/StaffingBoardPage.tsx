@@ -100,12 +100,14 @@ function Loaded<R extends Row>({
     <div className="flex flex-col gap-4">
       {!termForm && <Header label={label} />}
 
-      {!data.isAll && (
+      {!data.isAll && !termForm && (
         <BoardSettings
           slotLabel={label}
           binding={data.binding}
           forms={data.selectableForms}
           canManage={data.canManage}
+          pastTerm={data.pastTerm}
+          inTermForm={!!termForm}
         />
       )}
 
@@ -120,8 +122,8 @@ function Loaded<R extends Row>({
 
       {data.mappingWarning && (
         <div className="rounded-md border border-os-amber/40 bg-os-amber/10 px-3 py-2 text-sm text-os-amber">
-          <span className="font-medium">Heads up:</span> {data.mappingWarning} Submissions are still
-          recorded; affected columns just won’t feed staffing until you fix the mapping.
+          {data.mappingWarning} Responses still come in, but those columns stay empty until you match them
+          again.
         </div>
       )}
 

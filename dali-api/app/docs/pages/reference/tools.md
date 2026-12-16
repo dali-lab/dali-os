@@ -3771,7 +3771,7 @@ Edit what's on one slide of a Drive slide deck: text boxes, images, shapes, char
 
 ### `manage_staffing`
 
-Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience). get_form's usedBy shows which rounds and slots a form is connected to. Staffing managers only.
+Manage staffing. Actions: assign (propose a member's placement on a project; Proposed rows only, Confirmed/Declined stay as the audit trail), set_eligibility (a member's level ceiling in a domain), set_mentor_role (mark a user as mentor/non-mentor), add_external_mentor / remove_external_mentor (external mentor entries on a project), add_board_member / remove_board_member (who appears on the board), set_slot_form (connect a form to a round's Intent to Work, Project Bids or Level Up slot, or disconnect it), set_slot_published (open or close a slot's form; Forms can't publish a form staffing manages), set_slot_gate (lock the app to a slot's form for an audience), set_slot_mapping (which question or built-in value fills each board column; replaces the whole mapping). get_form's usedBy shows which rounds and slots a form is connected to, with each slot's current columns. Only the newest term with a form for a slot can have its form, open state or app lock changed. Staffing managers only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Core members
@@ -3780,8 +3780,17 @@ Manage staffing. Actions: assign (propose a member's placement on a project; Pro
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `action` | enum | Yes | One of `"assign"`, `"set_eligibility"`, `"set_mentor_role"`, `"add_external_mentor"`, `"remove_external_mentor"`, `"add_board_member"`, `"remove_board_member"`, `"set_slot_form"`, `"set_slot_published"`, `"set_slot_gate"`. |
+| `action` | enum | Yes | One of `"assign"`, `"set_eligibility"`, `"set_mentor_role"`, `"add_external_mentor"`, `"remove_external_mentor"`, `"add_board_member"`, `"remove_board_member"`, `"set_slot_form"`, `"set_slot_published"`, `"set_slot_gate"`, `"set_slot_mapping"`. |
 | `allowMove` | boolean | No | set_slot_form: confirm taking the form off the round that holds it now. Without it, a form already collecting elsewhere is refused. |
+| `columns[]` | object[] | No | set_slot_mapping: every board column, in order. Roles: level-up uses target-domain (Applying In) and target-level (Applying For); intent-to-work uses intent-status (with termId and optional statusMap); project-bids uses project (three of them). Any slot also takes display, submitter, hiredRoles and history columns. Start from the slot's columns in get_form usedBy. |
+| `columns[].builtin` | enum | No | source builtin: the value to show. One of `"submitter"`, `"hiredRoles"`, `"projectHistory"`, `"termsInLab"`, `"currentRole"`. |
+| `columns[].hidden` | boolean | No | Hide from the table; still shown on the row's detail. |
+| `columns[].label` | string | No | Column header. |
+| `columns[].questionKey` | string | No | source question: the question's key from get_form. |
+| `columns[].role` | string | No |  |
+| `columns[].source` | enum | No | One of `"question"`, `"builtin"`. |
+| `columns[].statusMap` | object | No | intent-status: answer option to status, like { "Yes": "Returning" }. |
+| `columns[].termId` | string | No | intent-status: the term this answer applies to. |
 | `cycleId` | string | No | StaffingCycle.id. Every action except set_eligibility; the set_slot_* actions take this or termCode. Minimum length 1. |
 | `domainId` | string | No | Domain.id. add_external_mentor, set_eligibility. Minimum length 1. |
 | `domains[]` | object[] | No | assign: one entry per domain they'll work in on the project. Required unless projectId is null. |

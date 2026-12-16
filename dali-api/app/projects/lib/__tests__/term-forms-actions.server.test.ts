@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   sendFormReminder: vi.fn(),
   ensureCycle: vi.fn(),
   audit: vi.fn(),
+  claimForm: vi.fn(),
 }));
 
 vi.mock("~/lib/db.server");
@@ -33,6 +34,10 @@ vi.mock("~/forms/lib/form-publish.server", async () => ({
 }));
 vi.mock("~/forms/lib/form-tracker.server", () => ({ sendFormReminder: m.sendFormReminder }));
 vi.mock("~/projects/lib/staffing-cycle", () => ({ ensureStaffingCycle: m.ensureCycle }));
+vi.mock("~/forms/lib/form-binding.server", () => ({
+  claimForm: m.claimForm,
+  withFormLock: (_id: string, fn: () => unknown) => fn(),
+}));
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
@@ -42,11 +47,15 @@ import {
   emitTermFormPublished,
 } from "~/projects/lib/term-form-events.server";
 import {
+  changeTermForm,
   closeTermForm,
   dismissLevelUpRequest,
   handleTermFormsAction,
   openForTerm,
   reopenTermForm,
+  setTermFormCloseDate,
+  setTermFormLock,
+  undoTermFormOpening,
 } from "~/projects/lib/term-forms-actions.server";
 
 const db = prisma as unknown as Record<string, Record<string, ReturnType<typeof vi.fn>>> & {
@@ -88,6 +97,7 @@ beforeEach(() => {
   m.setFormPublished.mockResolvedValue({ ok: true });
   m.ensureCycle.mockResolvedValue({ id: "cyc-t27w" });
   m.audit.mockResolvedValue(undefined);
+  m.claimForm.mockResolvedValue({ ok: true, movedFrom: [] });
   db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => fn(db));
   db.term.findUnique.mockResolvedValue(T27W);
   db.staffingCycleFormBinding.findMany.mockResolvedValue([bindingRow({ id: "old", term: T26F, published: true })]);
@@ -327,6 +337,178 @@ describe("reopenTermForm", () => {
   });
 });
 
+describe("changeTermForm", () => {
+  const args = { actorId: "core", slot: "intent-to-work", termId: "t26f", formId: "form-2" };
+
+  beforeEach(() => {
+    db.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
+  });
+
+  it("rebinds the term to a new version of the chosen form and moves the open state across", async () => {
+    expect(await changeTermForm(args)).toEqual({ ok: true });
+    expect(db.formVersion.create).toHaveBeenCalledWith({
+      data: { formId: "form-2", versionNumber: 3, questions: [{ key: "q1" }], intro: "Hi", createdById: "core" },
+      select: { id: true, versionNumber: true },
+    });
+    expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+      where: { id: "old" },
+      data: { formId: "form-2", formVersionId: "v3", updatedById: "core" },
+    });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, tx: db });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-2", true, {
+      actor: ACTOR,
+      window: { opensAt: null, closesAt: null },
+      tx: db,
+    });
+    expect(emitTermFormBindingChanged).toHaveBeenCalledWith(db, {
+      binding: { id: "old", slot: "intent-to-work", cycleId: "cyc-t26f" },
+      change: "bound",
+      actor: ACTOR,
+    });
+    expect(db.staffingCycleFormBinding.delete).not.toHaveBeenCalled();
+  });
+
+  it("keeps a closed term closed and carries the columns from the form's last use in this slot", async () => {
+    db.staffingCycleFormBinding.findMany.mockResolvedValue([bindingRow({ id: "old", term: T26F, published: false })]);
+    db.staffingCycleFormBinding.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ columnMapping: { version: 1, entries: [{ key: "q1" }] } });
+    await changeTermForm(args);
+    expect(m.setFormPublished).not.toHaveBeenCalledWith("form-1", false, expect.anything());
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-2", false, expect.objectContaining({ tx: db }));
+    expect(db.staffingCycleFormBinding.update.mock.calls[0][0].data.columnMapping).toEqual({
+      version: 1,
+      entries: [{ key: "q1" }],
+    });
+  });
+
+  it("refuses the same form, a form with no questions, and a form another term form uses", async () => {
+    expect(await changeTermForm({ ...args, formId: "form-1" })).toMatchObject({ ok: false, status: 400 });
+    expect(await changeTermForm({ ...args, formId: "" })).toMatchObject({ ok: false, error: "Pick a form." });
+    db.formVersion.findFirst.mockResolvedValueOnce(null);
+    expect(await changeTermForm(args)).toMatchObject({ ok: false, error: "That form has no questions yet." });
+    db.staffingCycleFormBinding.findFirst.mockResolvedValueOnce({ slot: "project-bids" });
+    expect(await changeTermForm(args)).toMatchObject({
+      ok: false,
+      status: 409,
+      error: "That form is already used for Project Bids. Pick a different form.",
+    });
+    expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+  });
+
+  it("asks before taking the form from another feature, then moves it when allowed", async () => {
+    m.claimForm.mockResolvedValueOnce({ ok: false, error: "This form is already used by Partner survey.", status: 409, needsMove: true });
+    expect(await changeTermForm(args)).toMatchObject({ ok: false, status: 409, needsMove: true });
+    expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+    await changeTermForm({ ...args, allowMove: true });
+    expect(m.claimForm).toHaveBeenLastCalledWith(expect.objectContaining({ allowMove: true, selfKey: "staffing:cyc-t26f:intent-to-work" }));
+  });
+
+  it("is Core only and only changes the collecting term", async () => {
+    m.canManage.mockResolvedValue(false);
+    expect(await changeTermForm(args)).toMatchObject({ ok: false, status: 403 });
+    m.canManage.mockResolvedValue(true);
+    db.staffingCycleFormBinding.findMany.mockResolvedValue([
+      bindingRow({ id: "old", term: T26F, published: false }),
+      bindingRow({ id: "new", term: T27W, published: true, updatedAt: "2026-12-01" }),
+    ]);
+    expect(await changeTermForm(args)).toMatchObject({ ok: false, status: 409 });
+  });
+});
+
+describe("setTermFormCloseDate", () => {
+  const args = { actorId: "core", slot: "intent-to-work", termId: "t26f", now: NOW };
+
+  it("sets the close date and leaves the form open", async () => {
+    const closesAt = new Date("2026-12-19T04:59:00Z");
+    expect(await setTermFormCloseDate({ ...args, closesAt })).toEqual({ ok: true });
+    expect(m.setFormPublished).toHaveBeenCalledExactlyOnceWith("form-1", true, { actor: ACTOR, window: { closesAt } });
+    expect(emitTermFormPublished).not.toHaveBeenCalled();
+  });
+
+  it("clears the close date", async () => {
+    await setTermFormCloseDate({ ...args, closesAt: null });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, { actor: ACTOR, window: { closesAt: null } });
+  });
+
+  it("refuses a past date and a closed form", async () => {
+    expect(await setTermFormCloseDate({ ...args, closesAt: new Date("2026-12-01") })).toMatchObject({
+      ok: false,
+      error: "Pick a close date in the future.",
+    });
+    db.staffingCycleFormBinding.findMany.mockResolvedValue([bindingRow({ id: "old", term: T26F, published: false })]);
+    expect(await setTermFormCloseDate({ ...args, closesAt: null })).toMatchObject({ ok: false, status: 409 });
+    expect(m.setFormPublished).not.toHaveBeenCalled();
+  });
+
+  it("is Core only", async () => {
+    m.canManage.mockResolvedValue(false);
+    expect(await setTermFormCloseDate({ ...args, closesAt: null })).toMatchObject({ ok: false, status: 403 });
+  });
+});
+
+describe("setTermFormLock", () => {
+  const args = { actorId: "core", slot: "intent-to-work", termId: "t26f" };
+
+  beforeEach(() => {
+    db.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "old" });
+  });
+
+  it("locks the app for an audience on the term's binding", async () => {
+    expect(await setTermFormLock({ ...args, audience: "Group" })).toEqual({ ok: true });
+    expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+      where: { id: "old" },
+      data: { gateAudience: "Group", gateAudienceGroupId: null, updatedById: "core" },
+    });
+    expect(emitTermFormBindingChanged).toHaveBeenCalledWith(db, expect.objectContaining({ change: "gate" }));
+  });
+
+  it("unlocks with an empty audience", async () => {
+    await setTermFormLock({ ...args, audience: "" });
+    expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith({
+      where: { id: "old" },
+      data: { gateAudience: null, gateAudienceGroupId: null, updatedById: "core" },
+    });
+  });
+
+  it("rejects an unknown audience and non-Core", async () => {
+    expect(await setTermFormLock({ ...args, audience: "Everyone" })).toMatchObject({ ok: false, status: 400 });
+    m.canManage.mockResolvedValue(false);
+    expect(await setTermFormLock({ ...args, audience: "Group" })).toMatchObject({ ok: false, status: 403 });
+    expect(db.staffingCycleFormBinding.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("undoTermFormOpening", () => {
+  const args = { actorId: "core", slot: "intent-to-work", termId: "t26f" };
+
+  it("unpublishes and removes the binding when nobody has responded", async () => {
+    db.formSubmission.count.mockResolvedValue(0);
+    expect(await undoTermFormOpening(args)).toEqual({ ok: true });
+    expect(db.formSubmission.count).toHaveBeenCalledWith({ where: { staffingCycleId: "cyc-t26f", slot: "intent-to-work" } });
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", false, { actor: ACTOR, tx: db });
+    expect(db.staffingCycleFormBinding.delete).toHaveBeenCalledWith({ where: { id: "old" } });
+    expect(emitTermFormBindingChanged).toHaveBeenCalledWith(db, {
+      binding: { id: "old", slot: "intent-to-work", cycleId: "cyc-t26f" },
+      change: "cleared",
+      actor: ACTOR,
+    });
+  });
+
+  it("refuses once anyone has responded", async () => {
+    db.formSubmission.count.mockResolvedValue(1);
+    expect(await undoTermFormOpening(args)).toMatchObject({ ok: false, status: 409 });
+    expect(db.staffingCycleFormBinding.delete).not.toHaveBeenCalled();
+    expect(m.setFormPublished).not.toHaveBeenCalled();
+  });
+
+  it("is Core only", async () => {
+    m.canManage.mockResolvedValue(false);
+    expect(await undoTermFormOpening(args)).toMatchObject({ ok: false, status: 403 });
+    expect(db.formSubmission.count).not.toHaveBeenCalled();
+  });
+});
+
 describe("dismissLevelUpRequest", () => {
   it("writes reviewedAt and reviewedById", async () => {
     db.formSubmission.findUnique.mockResolvedValue({ slot: "level-up", reviewedAt: null });
@@ -387,6 +569,39 @@ describe("handleTermFormsAction", () => {
 
   it("rejects an unknown intent", async () => {
     expect((await handleTermFormsAction(post({ intent: "nope" }))).status).toBe(400);
+  });
+
+  it("passes needsMove back so the picker can ask before moving a form", async () => {
+    db.staffingCycleFormBinding.findFirst.mockResolvedValue(null);
+    m.claimForm.mockResolvedValueOnce({ ok: false, error: "Used by Partner survey.", status: 409, needsMove: true });
+    const res = await handleTermFormsAction(post({ intent: "change-form", slot: "intent-to-work", termId: "t26f", formId: "form-2" }));
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Used by Partner survey.", needsMove: true });
+  });
+
+  it("sets a close date, rejecting one that isn't a date", async () => {
+    const bad = await handleTermFormsAction(post({ intent: "set-close-date", slot: "intent-to-work", termId: "t26f", closesAt: "soon" }));
+    expect(bad.status).toBe(400);
+    const res = await handleTermFormsAction(
+      post({ intent: "set-close-date", slot: "intent-to-work", termId: "t26f", closesAt: "2099-01-20T05:00:00.000Z" }),
+    );
+    expect(res.status).toBe(200);
+    expect(m.setFormPublished).toHaveBeenCalledWith("form-1", true, {
+      actor: ACTOR,
+      window: { closesAt: new Date("2099-01-20T05:00:00.000Z") },
+    });
+  });
+
+  it("routes set-lock and undo-open", async () => {
+    db.staffingCycleFormBinding.findUnique.mockResolvedValue({ id: "old" });
+    const lock = await handleTermFormsAction(post({ intent: "set-lock", slot: "intent-to-work", termId: "t26f", gateAudience: "Mentors" }));
+    expect(lock.status).toBe(200);
+    expect(db.staffingCycleFormBinding.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ gateAudience: "Mentors" }) }),
+    );
+    db.formSubmission.count.mockResolvedValue(2);
+    const undo = await handleTermFormsAction(post({ intent: "undo-open", slot: "intent-to-work", termId: "t26f" }));
+    expect(undo.status).toBe(409);
   });
 
   it("opens with the dates and reminder toggle from the form", async () => {

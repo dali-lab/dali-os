@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  changeFormWarning,
+  lockMissingNote,
+  lockPillLabel,
+  undoOpeningDescription,
   combineLocal,
   dayBefore,
   formsSummary,
@@ -241,5 +245,34 @@ describe("dates", () => {
 
   it("finds the day before", () => {
     expect(dayBefore("2026-11-21T12:00:00.000Z")).toBe("2026-11-20T12:00:00.000Z");
+  });
+});
+
+describe("settings copy", () => {
+  it("warns how many answers stay with the old form", () => {
+    expect(changeFormWarning(58, "Winter intent form")).toBe(
+      "58 members already responded. Their answers stay under Winter intent form's questions. Members who haven't responded get the new form.",
+    );
+    expect(changeFormWarning(1, "Form")).toMatch(/^1 member already responded\./);
+  });
+
+  it("counts who is still missing for the lock, and says nothing when nobody is or it's unknown", () => {
+    expect(lockMissingNote(3)).toBe("3 members haven't responded yet.");
+    expect(lockMissingNote(1)).toBe("1 member hasn't responded yet.");
+    expect(lockMissingNote(0)).toBeNull();
+    expect(lockMissingNote(null)).toBeNull();
+  });
+
+  it("names the locked audience on the pill", () => {
+    expect(lockPillLabel("Group")).toBe("Required for everyone active");
+    expect(lockPillLabel("Mentors")).toBe("Required for mentors");
+    expect(lockPillLabel(null)).toBeNull();
+    expect(lockPillLabel("Unknown")).toBeNull();
+  });
+
+  it("explains what undoing an opening does", () => {
+    expect(undoOpeningDescription("Winter intent form")).toBe(
+      "Nobody has responded yet. Winter intent form goes back to not open and leaves members' Paperwork. You can open it again later.",
+    );
   });
 });

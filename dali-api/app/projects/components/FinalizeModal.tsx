@@ -10,6 +10,7 @@ import { useDialog } from "~/components/ui/dialog";
 import { PairingReviewPanel } from "~/mentorship/components/PairingReviewPanel";
 import { buttonClasses } from "~/components/ui/Button";
 import { PromoteMentorsNotice, useNonP3Mentors } from "./PromoteMentorsNotice";
+import { PiPicker, type PiPerson } from "./PiPicker";
 
 type Automation = "assignments" | "slack" | "gmail" | "github";
 
@@ -63,6 +64,8 @@ export function FinalizeModal({
   projectName,
   defaultSlackChannel,
   defaultGithubSlug,
+  pi,
+  coreMembers,
 }: {
   open: boolean;
   onClose: () => void;
@@ -74,6 +77,8 @@ export function FinalizeModal({
   // project-name-derived channel; GitHub to the project's stored slug (or "").
   defaultSlackChannel?: string;
   defaultGithubSlug?: string;
+  pi: PiPerson | null;
+  coreMembers: PiPerson[];
 }) {
   const dialog = useDialog();
   const revalidator = useRevalidator();
@@ -92,6 +97,9 @@ export function FinalizeModal({
   const [savingFields, setSavingFields] = useState(false);
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const fieldsDirty = slackChannel !== initialSlack || githubSlug !== initialGithub;
+
+  const [piUserId, setPiUserId] = useState<string | null>(pi?.userId ?? null);
+  const [savingPi, setSavingPi] = useState(false);
 
   const nonP3Mentors = useNonP3Mentors(open, cycleId, projectId);
   const [promoteMentors, setPromoteMentors] = useState(true);
@@ -128,6 +136,39 @@ export function FinalizeModal({
       setError(err instanceof Error ? err.message : "Network error");
     } finally {
       setSavingFields(false);
+    }
+  }
+
+  async function savePi(next: string | null) {
+    const previous = piUserId;
+    setPiUserId(next);
+    setSavingPi(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/staffing/finalize", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cycleId,
+          projectId,
+          automations: [],
+          saveFieldsOnly: true,
+          piUserId: next,
+        }),
+      });
+      if (!res.ok) {
+        const json = (await res.json().catch(() => ({}))) as { error?: string };
+        setPiUserId(previous);
+        setError(json.error ?? `Save failed: ${res.status}`);
+        return;
+      }
+      revalidator.revalidate();
+    } catch (err) {
+      setPiUserId(previous);
+      setError(err instanceof Error ? err.message : "Network error");
+    } finally {
+      setSavingPi(false);
     }
   }
 
@@ -234,6 +275,19 @@ export function FinalizeModal({
           {error}
         </div>
       )}
+
+      <div className="mb-3 flex items-center gap-3 rounded-os-item bg-os-well p-3">
+        <span className="text-sm font-medium text-foreground">PI</span>
+        <div className="min-w-0 flex-1">
+          <PiPicker
+            value={piUserId}
+            pi={pi}
+            coreMembers={coreMembers}
+            disabled={running || savingPi}
+            onChange={(v) => void savePi(v)}
+          />
+        </div>
+      </div>
 
       <PromoteMentorsNotice
         mentors={nonP3Mentors}

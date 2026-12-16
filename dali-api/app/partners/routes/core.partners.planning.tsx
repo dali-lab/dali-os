@@ -180,7 +180,7 @@ export async function action({ request }: Route.ActionArgs) {
   if (piUserId && !(await isCore(piUserId, request))) {
     return Response.json({ error: "A PI must be a Core member." }, { status: 400 });
   }
-  if (!(await setTermPi(prisma, { projectId, termId, piUserId }))) {
+  if (!(await setTermPi({ projectId, termId, piUserId, actorId: auth.user.sub, request }))) {
     return Response.json(
       { error: "That project is not active in that term." },
       { status: 400 },

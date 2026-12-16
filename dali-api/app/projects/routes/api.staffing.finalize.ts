@@ -20,7 +20,8 @@ function isBody(x: unknown): x is FinalizeStaffingBody {
     (o.slackChannel === undefined || typeof o.slackChannel === "string") &&
     (o.githubTeamSlug === undefined || typeof o.githubTeamSlug === "string") &&
     (o.saveFieldsOnly === undefined || typeof o.saveFieldsOnly === "boolean") &&
-    (o.promoteMentors === undefined || typeof o.promoteMentors === "boolean")
+    (o.promoteMentors === undefined || typeof o.promoteMentors === "boolean") &&
+    (o.piUserId === undefined || o.piUserId === null || typeof o.piUserId === "string")
   );
 }
 

@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link, useSubmit } from "react-router";
-import { Select } from "~/components/ui/floating";
 import { Folder, ChevronRight, ChevronDown } from "lucide-react";
 import { useOsChrome } from "~/components/os-chrome";
 import { Avatar } from "~/components/ui/Avatar";
 import { Pill } from "~/components/ui/Pill";
+import { PiPicker } from "~/projects/components/PiPicker";
 import { type LoaderData } from "~/projects/components/detail/types";
 
 /* One term's roster. Split out of TeamSection because the current term renders
@@ -104,13 +104,6 @@ export function PrincipalInvestigatorsSection({
         {rows.map((t) => {
           const pi = pisByTerm[t.id] ?? null;
           const isCurrent = currentTermId !== null && t.id === currentTermId;
-          const options = [
-            { value: "", label: "No PI" },
-            ...(pi && !coreMembers.some((m) => m.userId === pi.userId)
-              ? [{ value: pi.userId, label: pi.name }]
-              : []),
-            ...coreMembers.map((m) => ({ value: m.userId, label: m.name })),
-          ];
           return (
             <div
               key={t.id}
@@ -125,17 +118,18 @@ export function PrincipalInvestigatorsSection({
                 )}
               </div>
               {canEdit ? (
-                <Select
+                <PiPicker
                   ariaLabel={`PI for ${t.code}`}
-                  value={pi?.userId ?? ""}
+                  value={pi?.userId ?? null}
+                  pi={pi}
+                  coreMembers={coreMembers}
                   onChange={(v) => {
                     const form = new FormData();
                     form.set("intent", "pi");
                     form.set("termId", t.id);
-                    form.set("piUserId", v);
+                    form.set("piUserId", v ?? "");
                     submit(form, { method: "post" });
                   }}
-                  options={options}
                 />
               ) : (
                 <div className="text-sm text-foreground">
