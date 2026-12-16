@@ -202,6 +202,26 @@ const LOADERS = {
     });
     return toProjectOptions(projects, ctx.termId);
   },
+  "projects:need-my-roles-in-term": async (ctx?: ReferenceContext) => {
+    if (!ctx?.termId || !ctx.userId) return [];
+    const termId = ctx.termId;
+    const hired = await prisma.domainEligibility.findMany({
+      where: { userId: ctx.userId, domain: { isSystem: false } },
+      select: { domainId: true },
+    });
+    if (hired.length === 0) return [];
+    const projects = await prisma.project.findMany({
+      where: {
+        ...NOT_PRIVATE,
+        status: { not: "Archived" },
+        projectTerms: { some: { termId } },
+        roleRequests: { some: { termId, slots: { gt: 0 }, domainId: { in: hired.map((h) => h.domainId) } } },
+      },
+      orderBy: { name: "asc" },
+      select: PROJECT_CARD_SELECT,
+    });
+    return toProjectOptions(projects, termId);
+  },
   // Every project the filler's orgs ever partnered on: ended, archived and
   // private included, since a past partner may come back for support.
   "projects:my-organization": async (ctx?: ReferenceContext) => {

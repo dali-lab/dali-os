@@ -9,7 +9,9 @@
 // (see pickDomain) just to give the board a column and satisfy the row's unique
 // key; the domains a member is actually available for are shown separately from
 // their DomainEligibility. preferenceRank carries the bid's 1-based rank.
-// (ProjectRoleRequest is headcount display only; it never gates bids.)
+// Which projects a member may pick is the form's job: the
+// "projects:need-my-roles-in-term" source offers only projects with planned
+// spots in the member's hired domains, and submit validation enforces it.
 
 import { prisma } from "~/lib/db.server";
 import type { Level } from "~/lib/level";
@@ -95,14 +97,21 @@ export async function validateBids(
   // available for separately (DomainEligibility chips); the bid itself is one
   // entry per project. We still pick a single domainId to satisfy the row's
   // unique key + give the board a column to place it in.
-  const projectDomains = await prisma.projectDomain.findMany({
-    where: { projectId: { in: effectiveBids.map((b) => b.projectId) } },
-    select: { projectId: true, domainId: true },
-  });
+  const bidProjectIds = effectiveBids.map((b) => b.projectId);
+  const [projectDomains, plannedDomains] = await Promise.all([
+    prisma.projectDomain.findMany({
+      where: { projectId: { in: bidProjectIds } },
+      select: { projectId: true, domainId: true },
+    }),
+    prisma.projectRoleRequest.findMany({
+      where: { projectId: { in: bidProjectIds }, termId: cycle.termId, slots: { gt: 0 } },
+      select: { projectId: true, domainId: true },
+    }),
+  ]);
   const domainsByProject = new Map<string, string[]>();
-  for (const d of projectDomains) {
+  for (const d of [...projectDomains, ...plannedDomains]) {
     const list = domainsByProject.get(d.projectId) ?? [];
-    list.push(d.domainId);
+    if (!list.includes(d.domainId)) list.push(d.domainId);
     domainsByProject.set(d.projectId, list);
   }
 
