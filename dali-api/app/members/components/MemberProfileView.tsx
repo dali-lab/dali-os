@@ -629,19 +629,22 @@ export function InlineFieldEditor({
   label: string;
   onDone: () => void;
 }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<{ error?: string } | null>();
   const { formClass } = useOsChrome();
   const busy = fetcher.state !== "idle";
+  const error = busy ? undefined : fetcher.data?.error;
   const submitted = useRef(false);
   useEffect(() => {
-    if (submitted.current && fetcher.state === "idle") onDone();
-  }, [fetcher.state, onDone]);
+    if (!submitted.current || fetcher.state !== "idle") return;
+    submitted.current = false;
+    if (!fetcher.data?.error) onDone();
+  }, [fetcher.state, fetcher.data, onDone]);
   return (
     <fetcher.Form
       method="post"
       onSubmit={() => (submitted.current = true)}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className={cn(formClass, "flex min-w-0 items-center gap-1.5")}
+      className={cn(formClass, "flex min-w-0 flex-wrap items-center justify-end gap-1.5")}
     >
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={new Set([field])} />
@@ -656,6 +659,11 @@ export function InlineFieldEditor({
       <Button type="submit" size="xs" disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
         Save
       </Button>
+      {error && (
+        <p role="alert" className="basis-full text-right text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </fetcher.Form>
   );
 }

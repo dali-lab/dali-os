@@ -23,14 +23,14 @@ afterEach(() => {
   container.remove();
 });
 
-async function mount(onDone = vi.fn()) {
+async function mount(onDone = vi.fn(), result: { error: string } | null = null) {
   const posted: FormData[] = [];
   const Stub = createRoutesStub([
     {
       path: "/",
       action: async ({ request }) => {
         posted.push(await request.formData());
-        return null;
+        return result;
       },
       Component: () => createElement(InlineFieldEditor, { member, field: "hometown", label: "Hometown", onDone }),
     },
@@ -55,6 +55,16 @@ describe("InlineFieldEditor", () => {
     expect(posted[0].get("netId")).toBe("f00abcd");
     expect(posted[0].get("dietaryRestrictions")).toBe("Vegetarian");
     expect(onDone).toHaveBeenCalled();
+  });
+
+  it("stays open and shows the error when the save is rejected", async () => {
+    const { posted, onDone } = await mount(vi.fn(), { error: "Birthday must be a valid date." });
+    const input = container.querySelector<HTMLInputElement>('input[name="hometown"]:not([type="hidden"])')!;
+    input.value = "Seattle";
+    await act(async () => container.querySelector("form")!.requestSubmit());
+    expect(posted).toHaveLength(1);
+    expect(onDone).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe("Birthday must be a valid date.");
   });
 
   it("closes without saving on Cancel", async () => {
