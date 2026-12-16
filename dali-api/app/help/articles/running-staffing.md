@@ -3,7 +3,7 @@ title: Running staffing
 summary: For Core and Admins, how to set up the term's forms, place members on the staffing board, review level ups, finalize projects and issue term agreements.
 audience: [core, admin]
 paths: [/core/staffing, /core/intent-to-work, /core/project-bids, /core/level-up, /core/term-forms, /core/term-forms/:slot, /projects/staffing, /projects/intent-to-work, /projects/project-bids, /projects/level-up]
-keywords: [staffing board, waitlist, possible hire, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
+keywords: [staffing board, planned spots, tentative staffing, team size, funding, waitlist, possible hire, finalize, finalize all, intent to work, project bids, level up, term agreements, domain eligibility, unassigned, term channel, external mentor]
 questions: ["How do I set up the term's staffing forms?","How do I place members or waitlisted hires on the staffing board?","How do I finalize staffing and issue term agreements?"]
 ---
 
