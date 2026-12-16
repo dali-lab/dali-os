@@ -257,11 +257,9 @@ const PROFILE_ERRORS: Record<ProfileField, string> = {
   timeZone: "That timezone isn't a recognized IANA zone.",
   classYear: "Class year must be a 4-digit year.",
   birthday: "Birthday must be a valid date.",
-  handle: "That handle is already taken — pick another.",
-  netId:
-    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
-  unique:
-    "That NetID is already on another account — contact ops to merge or correct the duplicate.",
+  handle: "That handle is already taken. Pick another.",
+  netId: "That NetID is already on another account. Ask ops to merge or fix the duplicate.",
+  unique: "One of these values is already on another account.",
 };
 
 const TEXT_FIELDS = [
