@@ -153,6 +153,24 @@ describe("ProfileMentorshipTab", () => {
   });
 });
 
+describe("ProfileMentorshipTab on a phone", () => {
+  const weeks = [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "future")];
+  const cellRows = () =>
+    [...container.querySelectorAll('a[href^="/mentorship/notes/"]')].map((a) => a.closest("[class*=grid-cols-5]"));
+
+  it("wraps a mentor's check-in weeks into rows of five under each mentee", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Sam", weeks)] }));
+    const [row] = cellRows();
+    expect(row?.className).toContain("sm:flex");
+    expect(row?.parentElement?.className).toContain("flex-col");
+  });
+
+  it("wraps Core's view of a mentee's check-ins the same way", async () => {
+    await mount(base("admin", { mentor: pairing("p1", "Jonah", weeks) }));
+    expect(cellRows()[0]).not.toBeNull();
+  });
+});
+
 describe("notesForCells", () => {
   it("lists exactly the written weeks the cells show, newest first, with their text", () => {
     const row = { cells: [cell(1, "submitted", "Good"), cell(2, "missing"), cell(3, "submitted")] } as never;

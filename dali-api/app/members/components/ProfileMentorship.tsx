@@ -22,6 +22,8 @@ import type {
 } from "~/members/lib/profile-mentorship.server";
 
 const CARD = "rounded-3xl bg-os-bg";
+const CHECKIN_CELLS =
+  "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
 const EYEBROW = "text-[13px] font-extrabold uppercase leading-4 tracking-[0.12em] text-os-grey";
 
 export function ProfileMentorshipTab({
@@ -484,9 +486,9 @@ function SelfMentor({
           {data.mentees.map((m, i) => (
             <div
               key={m.pairId}
-              className={cn("flex items-center gap-4 py-2.5", i < data.mentees.length - 1 && "border-b border-os-container/60")}
+              className={cn("flex flex-col gap-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container/60")}
             >
-              <div className="flex w-[180px] shrink-0 items-center gap-3 2xl:w-[220px]">
+              <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" />
                 <div className="flex min-w-0 flex-col">
                   <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
@@ -495,7 +497,7 @@ function SelfMentor({
                   <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
                 </div>
               </div>
-              <div className="flex min-w-0 flex-1 items-center justify-between gap-1.5">
+              <div className={CHECKIN_CELLS}>
                 {m.row?.cells.map((c) => (
                   <GridCellView
                     key={c.week}
@@ -566,7 +568,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
         </section>
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
           <span className={EYEBROW}>{term} check-ins</span>
-          <div className="flex items-center justify-between gap-1">
+          <div className={CHECKIN_CELLS}>
             {pairing.row &&
               cells.map((c) => (
                 <GridCellView
@@ -618,7 +620,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
             {data.mentees.map((m) => (
               <div key={m.pairId} className="flex items-center gap-2.5">
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" />
-                <div className="flex flex-1 items-center justify-between gap-1">
+                <div className={CHECKIN_CELLS}>
                   {m.row?.cells.map((c) => (
                     <GridCellView
                       key={c.week}
