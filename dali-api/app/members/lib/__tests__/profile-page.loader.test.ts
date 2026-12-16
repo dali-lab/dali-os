@@ -342,7 +342,7 @@ describe("loadProfilePage private data", () => {
     vi.mocked(walletAppleConfigured).mockReturnValue(false);
   });
 
-  it("shows the eligibility ceiling and mentee counts only to Core, for the current term", async () => {
+  it("loads this term's assignments with their level guards for Core only", async () => {
     const row = {
       id: "a1",
       level: "P2",
@@ -350,7 +350,6 @@ describe("loadProfilePage private data", () => {
       projectId: "p1",
       project: { id: "p1", name: "Analytical Engine", iconEmoji: null },
       domain: { name: "Engineering" },
-      term: { id: "t1", code: "26F", sortKey: 20263 },
     };
     prisma.projectAssignment.findMany.mockResolvedValue([row]);
     prisma.user.findUnique.mockResolvedValue({
@@ -359,14 +358,42 @@ describe("loadProfilePage private data", () => {
     });
     prisma.mentorshipPair.groupBy.mockResolvedValue([{ projectId: "p1", domainId: "d1", _count: { _all: 2 } }]);
 
-    const peer = await run();
-    expect(peer.projectHistory[0].assignments[0]).toMatchObject({ eligibilityLevel: null, activeMenteeCount: 0 });
+    expect((await run()).editableAssignments).toEqual([]);
     expect(prisma.mentorshipPair.groupBy).not.toHaveBeenCalled();
+    const peerQueries = prisma.projectAssignment.findMany.mock.calls.length;
 
     vi.mocked(isCore).mockResolvedValue(true);
     const core = await run();
+    expect(prisma.projectAssignment.findMany.mock.calls.length).toBeGreaterThan(peerQueries);
+    expect(prisma.projectAssignment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "u2", termId: "t1" } }),
+    );
     expect(prisma.mentorshipPair.groupBy.mock.calls[0][0].where).toEqual({ mentorUserId: "u2", termId: "t1" });
-    expect(core.projectHistory[0].assignments[0]).toMatchObject({ eligibilityLevel: "P3", activeMenteeCount: 2 });
+    expect(core.editableAssignments).toEqual([
+      {
+        id: "a1",
+        level: "P2",
+        project: row.project,
+        domain: { name: "Engineering" },
+        eligibilityLevel: "P3",
+        activeMenteeCount: 2,
+      },
+    ]);
+  });
+
+  it("lists active domains only for Core adding a role on someone else's profile", async () => {
+    prisma.domain.findMany.mockResolvedValue([{ id: "d1", displayName: "Engineering" }]);
+    expect((await run()).allDomains).toEqual([]);
+    expect(prisma.domain.findMany).not.toHaveBeenCalled();
+
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect((await run()).allDomains).toEqual([{ id: "d1", displayName: "Engineering" }]);
+
+    prisma.user.findUnique.mockResolvedValue({ ...MEMBER, id: "u1" });
+    prisma.dALIMember.findUnique.mockResolvedValue({ onboardedAt: new Date() });
+    prisma.domain.findMany.mockClear();
+    expect((await run("u1")).allDomains).toEqual([]);
+    expect(prisma.domain.findMany).not.toHaveBeenCalled();
   });
 
   it("labels the hired roles held this term", async () => {

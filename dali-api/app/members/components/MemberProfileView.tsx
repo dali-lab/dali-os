@@ -103,7 +103,6 @@ export function MemberProfileView({
     roleLabels,
     isStaff,
     isAlumni,
-    projectHistory,
     pendingReviews,
     isSelf,
     resume,
@@ -168,9 +167,7 @@ export function MemberProfileView({
         ? formatLastActive(new Date(presence.lastActiveAt), new Date())
         : null;
   const [editingAbout, setEditingAbout] = useState(false);
-  const editableAssignments = new Map(
-    projectHistory.filter((g) => g.isCurrent).flatMap((g) => g.assignments.map((a) => [a.id, a] as const)),
-  );
+  const editableAssignments = new Map(data.editableAssignments.map((a) => [a.id, a]));
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
 
   const page = (

@@ -37,7 +37,6 @@ import {
   achievementsForMember,
   type Achievement,
 } from "~/members/lib/achievements.server";
-import { groupAssignmentsByTerm, type TermGroup } from "./project-history";
 import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib/member-staffing.server";
 import { listMySignedDocuments } from "~/signing/lib/state.server";
 import {
@@ -128,8 +127,7 @@ export type ProfileProjectAssignment = {
   /** Guards for the Core-only inline level editor, mirroring
    *  /api/projects/assignments/:id/level: the eligibility ceiling a level
    *  can't exceed, and the count of mentees this member still holds on the
-   *  assignment (a demotion is blocked while > 0). Null/0 for viewers who
-   *  can't edit — the read-only badge doesn't need them. */
+   *  assignment (a demotion is blocked while > 0). */
   eligibilityLevel: string | null;
   activeMenteeCount: number;
 };
@@ -145,9 +143,9 @@ export type ProfilePageData = {
    *  badge — independent of isStaff, so an alum-turned-staff shows both. */
   isAlumni: boolean;
   termCode: string | null;
-  /** Every term the member was staffed, newest first. Level editing applies
-   *  only to the current term's group. */
-  projectHistory: TermGroup<ProfileProjectAssignment>[];
+  /** This term's project assignments, for Core's inline level editor on the
+   *  Activity history. Empty for everyone else. */
+  editableAssignments: ProfileProjectAssignment[];
   /** The member's own unsubmitted application reviews; 0 for anyone else. */
   pendingReviews: number;
   isSelf: boolean;
@@ -191,6 +189,8 @@ export type ProfilePageData = {
      *  live at /projects/my-staffing. Empty outside an open cycle. */
     staffingForms: MemberStaffingForm[];
   } | null;
+  /** Active domains, for Core's "Add role" on someone else's profile. Empty
+   *  for everyone else. */
   allDomains: Array<{ id: string; displayName: string }>;
   photoUrlResolved: string | null;
   collabToken: string | null;
@@ -279,13 +279,15 @@ const TEXT_FIELDS = [
   "personalEmail",
 ] as const;
 
-async function loadProjectAssignments(
+// Only Core edits assignment levels, and only this term's. The demotion
+// guard needs the mentee counts on each assignment.
+async function loadEditableAssignments(
   targetId: string,
-  canManageEligibility: boolean,
-  term: { id: string } | null,
-) {
-  const projectAssignmentRows = await prisma.projectAssignment.findMany({
-    where: { userId: targetId },
+  term: { id: string },
+  eligibilityByDomain: Map<string, string>,
+): Promise<ProfileProjectAssignment[]> {
+  const rows = await prisma.projectAssignment.findMany({
+    where: { userId: targetId, termId: term.id },
     select: {
       id: true,
       level: true,
@@ -293,28 +295,24 @@ async function loadProjectAssignments(
       projectId: true,
       project: { select: { id: true, name: true, iconEmoji: true } },
       domain: { select: { name: true } },
-      term: { select: { id: true, code: true, sortKey: true } },
     },
     orderBy: { project: { name: "asc" } },
   });
-  // Inline level editing is Core-only; the demotion guard needs the mentee
-  // counts, so they are only fetched when the editor will render.
-  const menteeCountByProjectDomain = new Map<string, number>();
-  if (
-    canManageEligibility &&
-    term &&
-    projectAssignmentRows.some((a) => a.term.id === term.id)
-  ) {
-    const grouped = await prisma.mentorshipPair.groupBy({
-      by: ["projectId", "domainId"],
-      where: { mentorUserId: targetId, termId: term.id },
-      _count: { _all: true },
-    });
-    for (const g of grouped) {
-      menteeCountByProjectDomain.set(`${g.projectId}:${g.domainId}`, g._count._all);
-    }
-  }
-  return { projectAssignmentRows, menteeCountByProjectDomain };
+  if (rows.length === 0) return [];
+  const menteeCounts = await prisma.mentorshipPair.groupBy({
+    by: ["projectId", "domainId"],
+    where: { mentorUserId: targetId, termId: term.id },
+    _count: { _all: true },
+  });
+  const menteeCount = new Map(menteeCounts.map((g) => [`${g.projectId}:${g.domainId}`, g._count._all]));
+  return rows.map((a) => ({
+    id: a.id,
+    level: a.level,
+    project: a.project,
+    domain: a.domain,
+    eligibilityLevel: eligibilityByDomain.get(a.domainId) ?? null,
+    activeMenteeCount: menteeCount.get(`${a.projectId}:${a.domainId}`) ?? 0,
+  }));
 }
 
 // Admin is an access grant and "Lab Member" is what everyone on the page is,
@@ -498,13 +496,16 @@ export async function loadProfilePage({
   // Education engagement is for the member themself and Core, not peer browsing.
   const canSeeEducation = isSelf || canManageEligibility;
   const hideNotes = isImpersonating(auth);
+  const eligibilityByDomain = new Map(
+    member.domainEligibilities.map((e) => [e.domain.id, e.level as string]),
+  );
 
   const [
     allDomains,
     photoUrlResolved,
     presenceUser,
     memberGroups,
-    { projectAssignmentRows, menteeCountByProjectDomain },
+    editableAssignments,
     pendingReviews,
     [coreTitles, domainLeadRows, instructorRows, technigalaRows],
     notes,
@@ -517,15 +518,17 @@ export async function loadProfilePage({
     resumeReviewSent,
     mentorship,
   ] = await Promise.all([
-    prisma.domain.findMany({
-      where: { active: true },
-      select: { id: true, displayName: true },
-      orderBy: { displayName: "asc" },
-    }),
+    canManageEligibility && !isSelf
+      ? prisma.domain.findMany({
+          where: { active: true },
+          select: { id: true, displayName: true },
+          orderBy: { displayName: "asc" },
+        })
+      : [],
     resolvePhotoUrl(member.photoUrl),
     getPresenceUser(viewerId),
     canSeeGroups ? listActiveGroupsForUser(targetId, request) : [],
-    loadProjectAssignments(targetId, canManageEligibility, term),
+    canManageEligibility && term ? loadEditableAssignments(targetId, term, eligibilityByDomain) : [],
     isSelf
       ? prisma.applicationReview.count({
           where: { cycleReviewer: { userId: targetId }, submittedAt: null },
@@ -563,31 +566,6 @@ export async function loadProfilePage({
     ? { apple: walletAppleConfigured(), google: walletGoogleConfigured() }
     : null;
   const canRevokeWalletPass = isSelf || canManageEligibility;
-
-  const eligibilityByDomain = new Map(
-    member.domainEligibilities.map((e) => [e.domain.id, e.level as string]),
-  );
-  const projectHistory = groupAssignmentsByTerm(
-    projectAssignmentRows,
-    term?.id ?? null,
-  ).map((g) => ({
-    ...g,
-    assignments: g.assignments.map(
-      (a): ProfileProjectAssignment => ({
-        id: a.id,
-        level: a.level,
-        project: a.project,
-        domain: { name: a.domain.name },
-        eligibilityLevel:
-          canManageEligibility && g.isCurrent
-            ? eligibilityByDomain.get(a.domainId) ?? null
-            : null,
-        activeMenteeCount: g.isCurrent
-          ? menteeCountByProjectDomain.get(`${a.projectId}:${a.domainId}`) ?? 0
-          : 0,
-      }),
-    ),
-  }));
 
   const roleLabels = [
     ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)),
@@ -641,7 +619,7 @@ export async function loadProfilePage({
     isStaff: roles.isStaff,
     isAlumni: roles.isAlumni,
     termCode: term?.code ?? null,
-    projectHistory,
+    editableAssignments,
     history: await loadActivityHistory({
       targetId,
       onboardedAt: memberDaliMember?.onboardedAt ?? null,
