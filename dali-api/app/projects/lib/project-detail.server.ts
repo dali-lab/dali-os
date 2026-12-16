@@ -41,6 +41,7 @@ import {
   type ProjectWorkStatus,
 } from "~/projects/lib/project-status";
 import { loadProgressBoardData } from "~/projects/lib/progress-board.server";
+import { isFeatureEnabled } from "~/lib/feature-flags.server";
 import { loadProjectDriveScope } from "~/drive/lib/drive-scopes.server";
 import { PROJECT_PAGE_SELECT, PROJECT_FILE_SELECT } from "~/drive/lib/drive.server";
 
@@ -784,6 +785,7 @@ export async function loadProjectDetail({
       request,
       preloadedProjectPages: pageRows,
       preloadedProjectFiles: fileRows,
+      withOwners: await isFeatureEnabled("drive-spaces", auth.user.sub, roles, request),
     }),
     loadInfraCard(params.id, auth.user.sub, request),
     // Core-only: the project's chart string history, for the Payroll panel.

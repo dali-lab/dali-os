@@ -275,3 +275,43 @@ describe("SidePanelHost first paint", () => {
     expect(html("/p")).not.toContain("data-side-panel=");
   });
 });
+
+describe("SidePanelContent closing transition", () => {
+  const closeButton = () => document.querySelector<HTMLButtonElement>("[aria-label='Close panel']")!;
+
+  afterEach(() => {
+    delete (HTMLElement.prototype as { animate?: unknown }).animate;
+    vi.unstubAllGlobals();
+    onClose.mockClear();
+  });
+
+  function stubAnimation() {
+    let finish!: () => void;
+    const finished = new Promise<void>((r) => (finish = r));
+    const animate = vi.fn(() => ({ finished, playState: "running", cancel: vi.fn() }));
+    (HTMLElement.prototype as { animate?: unknown }).animate = animate;
+    return { animate, finish };
+  }
+
+  it("slides out before closing, and only once", async () => {
+    const { animate, finish } = stubAnimation();
+    await mount();
+    expect(document.documentElement.dataset.sidePanelOpen).toBe("lg");
+    await act(async () => closeButton().click());
+    expect(document.documentElement.dataset.sidePanelOpen).toBeUndefined();
+    await act(async () => closeButton().click());
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes at once when reduced motion is on", async () => {
+    const { animate } = stubAnimation();
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    await mount();
+    await act(async () => closeButton().click());
+    expect(animate).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

@@ -103,6 +103,8 @@ export type DriveBrowserProps = {
   newMenu?: ReactNode;
   /** With a page row above, the controls to hand it, built around the browser's own search and view toggle; those leave the listing header. Without one, the standalone toolbar stays. */
   rowControls?: (own: { search: PageSearchControl; view: PageToggleControl | null }) => PageRowControl[];
+  parentCrumb?: { label: string; onSelect: () => void };
+  onLeaveToDrive?: () => void;
   /** Overflow ("…") menu for the toolbar's occasional destinations. Owned by
    *  the hub; sits at the end of the row, right of the search field. */
   overflowMenu?: ReactNode;
@@ -174,6 +176,8 @@ export function DriveBrowser({
   filterControl,
   newMenu,
   rowControls,
+  parentCrumb,
+  onLeaveToDrive,
   overflowMenu,
   tagFilter,
   onShareItem,
@@ -967,10 +971,13 @@ export function DriveBrowser({
                 currentScope={currentScope}
                 folderCrumbs={folderCrumbs}
                 onNavigate={(scopeId, folderId) => {
-                  if (!consumeSuppressedClick()) onNavigate(scopeId, folderId);
+                  if (consumeSuppressedClick()) return;
+                  if (scopeId === null && onLeaveToDrive) onLeaveToDrive();
+                  else onNavigate(scopeId, folderId);
                 }}
                 dragging={!!activeDrag}
-                showRoot={!embeddedScopeId}
+                showRoot={!embeddedScopeId || !!onLeaveToDrive}
+                parentCrumb={parentCrumb}
               />
               {!inRow && (
                 <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -1130,7 +1137,7 @@ export function DriveBrowser({
                 className={cn(
                   "relative min-w-0 min-h-[420px] overflow-hidden rounded-os-item select-none",
                   !spacesLayout && "border border-border",
-                  "p-1.5 focus:outline-none focus:ring-1 focus:ring-inset focus:ring-os-accent/30",
+                  "p-1.5 focus:outline-none",
                   // Room under the last row for the floating selection bar.
                   // Padding below the content moves nothing above it.
                   showBulk && "pb-14",

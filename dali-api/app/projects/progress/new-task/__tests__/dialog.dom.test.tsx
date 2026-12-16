@@ -42,9 +42,9 @@ describe("New task dialog", () => {
     expect(dialog()).toBeNull();
     await openDialog();
     expect(dialog()!.textContent).toContain("New task");
-    expect(dialog()!.textContent).toContain("Filled in from where you started. Only the title is required.");
+    expect(dialog()!.textContent).not.toContain("Filled in from where you started");
     expect(dialog()!.textContent).toContain("Ada (you)");
-    expect(dialog()!.textContent).toContain("Create more");
+    expect(dialog()!.textContent).toContain("Create more tasks");
     expect(byLabel("Status")).not.toBeNull();
   });
 
@@ -190,7 +190,7 @@ describe("New task dialog", () => {
     expect(creates()[0]!.body).toMatchObject({ title: "From description", description: "Details" });
   });
 
-  it("keeps the dialog open and the chips with Create more, clearing the title", async () => {
+  it("keeps the dialog open and the chips with Create more tasks, clearing the title", async () => {
     await render({});
     await openDialog();
     const toggle = q<HTMLInputElement>("[role=dialog] input[role=switch]")!;
@@ -206,7 +206,7 @@ describe("New task dialog", () => {
     expect(creates().map((c) => (c.body as { title: string; status: string }).status)).toEqual(["InProgress", "InProgress"]);
   });
 
-  it("remembers Create more for the next time", async () => {
+  it("remembers Create more tasks for the next time", async () => {
     window.localStorage.setItem(CREATE_MORE_KEY, "1");
     await render({});
     await openDialog();

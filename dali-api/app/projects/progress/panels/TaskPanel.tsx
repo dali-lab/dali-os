@@ -361,6 +361,8 @@ function TaskPanelBody({ id, onClose }: { id: string; onClose: () => void }) {
 
       <div className="flex flex-col gap-3 rounded-[10px] bg-os-card px-4 py-3.5">
         <TextAreaField
+          key={task.id}
+          images
           ariaLabel="Description"
           value={task.description ?? ""}
           disabled={!canEdit}

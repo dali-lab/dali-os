@@ -4,12 +4,13 @@ import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { IconButton } from "~/components/ui/IconButton";
-import { InlineEdit } from "~/components/ui/InlineEdit";
+import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { MentionTextInput } from "~/components/MentionTextInput";
 import { Markdown } from "~/components/Markdown";
 import { cn } from "~/lib/cn";
 import { CHECKLIST_MAX_ITEMS, CHECKLIST_MAX_TEXT, type ChecklistItem } from "~/projects/lib/task-checklist";
+import { DescriptionField } from "../DescriptionField";
 import { sendJson, useDraft } from "./autosave";
 
 export const PANEL_VALUE =
@@ -52,14 +53,30 @@ export function TitleField({
   ariaLabel?: string;
   onCommit: (next: string) => void;
 }) {
+  const [draft, setDraft] = useDraft(value);
+  const reverting = useRef(false);
   return (
-    <InlineEdit
+    <TextArea
       variant="quiet"
-      ariaLabel={ariaLabel}
-      value={value}
+      autosize
+      rows={1}
+      aria-label={ariaLabel}
+      value={draft}
       disabled={disabled}
-      onSave={onCommit}
-      className="text-2xl font-bold tracking-[-0.01em] disabled:opacity-100"
+      onChange={(e) => setDraft(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onBlur={() => {
+        const next = draft.trim();
+        if (!reverting.current && next && next !== value) onCommit(next);
+        else setDraft(value);
+        reverting.current = false;
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== "Escape") return;
+        e.preventDefault();
+        reverting.current = e.key === "Escape";
+        e.currentTarget.blur();
+      }}
+      className="text-2xl font-bold leading-tight tracking-[-0.01em] disabled:opacity-100"
     />
   );
 }
@@ -72,6 +89,7 @@ export function TextAreaField({
   rows = 4,
   onCommit,
   markdown = false,
+  images = false,
   className = "w-full rounded-md border border-border bg-background px-2.5 py-2 text-sm text-foreground",
 }: {
   value: string;
@@ -81,6 +99,7 @@ export function TextAreaField({
   rows?: number;
   onCommit: (next: string) => void;
   markdown?: boolean;
+  images?: boolean;
   className?: string;
 }) {
   const [draft, setDraft] = useDraft(value);
@@ -99,17 +118,30 @@ export function TextAreaField({
         if (draft !== value) onCommit(draft);
       }}
     >
-      <MentionTextInput
-        multiline
-        autoGrow
-        rows={rows}
-        ariaLabel={ariaLabel}
-        value={draft}
-        onChange={setDraft}
-        disabled={disabled}
-        placeholder={placeholder}
-        className={className}
-      />
+      {images ? (
+        <DescriptionField
+          rows={rows}
+          ariaLabel={ariaLabel}
+          value={draft}
+          onChange={setDraft}
+          onImagesChange={onCommit}
+          disabled={disabled}
+          placeholder={placeholder}
+          className={className}
+        />
+      ) : (
+        <MentionTextInput
+          multiline
+          autoGrow
+          rows={rows}
+          ariaLabel={ariaLabel}
+          value={draft}
+          onChange={setDraft}
+          disabled={disabled}
+          placeholder={placeholder}
+          className={className}
+        />
+      )}
     </div>
   );
 }

@@ -530,6 +530,7 @@ shell's frame. Every panel runs the full height of the main area and its
 header shares the page bar's row. The header carries crumbs, a position
 ("3 of 24", "Not in this list"), previous and next (`j` / `k`), Copy link and
 the page's actions. Records open at 480px, documents at 45%, both resizable.
+The panel slides in from the right and slides out on close or Esc; reduced motion skips both.
 One panel shows at a time. A list whose record wants most of the screen (an
 expense with its receipt) keeps its own layout rather than squeezing into the
 panel.
