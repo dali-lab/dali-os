@@ -1,7 +1,6 @@
 import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
-import { IdCardCta } from "./ProfileIdCard";
 
 const REQUEST_BUTTONS = {
   CoffeeChat: {
@@ -46,42 +45,29 @@ function CardRequest({
   kind,
   firstName,
   sent,
-  primary,
 }: {
   kind: keyof typeof REQUEST_BUTTONS;
   firstName: string;
   sent: boolean;
-  primary: boolean;
 }) {
   const { copy, done, send, error } = useRequest(kind, firstName, sent);
   const Icon = copy.icon;
   return (
     <div className="flex flex-col gap-1">
-      {primary ? (
-        <IdCardCta
-          icon={<Icon />}
-          title={done ? copy.sentLabel : copy.label}
-          subtitle={done ? `We let ${firstName} know` : `Find a time with ${firstName}`}
-          onClick={() => void send()}
-          disabled={done}
-        />
-      ) : (
-        <button
-          type="button"
-          onClick={() => void send()}
-          disabled={done}
-          className="inline-flex items-center gap-1.5 self-start rounded-full bg-os-id-chip px-3.5 py-2 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90 disabled:opacity-70"
-        >
-          <Icon className="size-3.5" aria-hidden />
-          {done ? copy.sentLabel : copy.label}
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={() => void send()}
+        disabled={done}
+        className="flex w-full items-center justify-center gap-2 rounded-full bg-os-id-cta px-4 py-3 text-[15px] font-extrabold text-os-id-chip transition-opacity hover:opacity-95 disabled:opacity-70"
+      >
+        <Icon className="size-4" aria-hidden />
+        {done ? copy.sentLabel : copy.label}
+      </button>
       {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }
 
-/** The ID card's version: the first open request is the big call to action. */
 export function ProfileRequestCta({
   openTo,
   firstName,
@@ -96,15 +82,8 @@ export function ProfileRequestCta({
   if (!(openTo.coffeeChats || openTo.resumeReviews)) return null;
   return (
     <div className="flex flex-col gap-2">
-      {openTo.resumeReviews && openTo.coffeeChats && (
-        <CardRequest kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} primary={false} />
-      )}
-      <CardRequest
-        kind={openTo.coffeeChats ? "CoffeeChat" : "ResumeReview"}
-        firstName={firstName}
-        sent={openTo.coffeeChats ? coffeeChatSent : resumeReviewSent}
-        primary
-      />
+      {openTo.coffeeChats && <CardRequest kind="CoffeeChat" firstName={firstName} sent={coffeeChatSent} />}
+      {openTo.resumeReviews && <CardRequest kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} />}
     </div>
   );
 }

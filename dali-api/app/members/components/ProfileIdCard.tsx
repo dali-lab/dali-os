@@ -1,7 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import {
-  ArrowRight,
   Calendar,
   Clock,
   Github,
@@ -233,39 +232,5 @@ export function ProfileIdCard({
         {cta && <div className="sm:w-[300px] sm:shrink-0 lg:w-auto">{cta}</div>}
       </div>
     </aside>
-  );
-}
-
-export function IdCardCta({
-  icon,
-  title,
-  subtitle,
-  onClick,
-  disabled,
-}: {
-  icon: ReactNode;
-  title: string;
-  subtitle: string;
-  onClick?: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-full bg-os-id-cta py-2 pl-2.5 pr-2.5 text-left transition-opacity hover:opacity-95 disabled:opacity-70"
-    >
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink [&>svg]:size-5">
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-base font-extrabold leading-5 text-os-id-chip">{title}</span>
-        <span className="text-xs leading-4 text-os-id-cta-sub">{subtitle}</span>
-      </span>
-      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink">
-        <ArrowRight className="size-4" strokeWidth={2.4} />
-      </span>
-    </button>
   );
 }
