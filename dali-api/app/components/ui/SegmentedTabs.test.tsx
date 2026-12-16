@@ -132,4 +132,35 @@ describe("SegmentedTabButtons pill variant", () => {
     expect(active.className).toContain("bg-foreground");
     expect(idle.className).not.toContain("bg-foreground");
   });
+
+  it("sizes every label to its extrabold width so the active weight can't shift neighbors", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        createElement(SegmentedTabButtons, {
+          variant: "pill",
+          items: [
+            { label: "Profile", active: true, onClick: () => {} },
+            { label: "Activity", onClick: () => {} },
+          ],
+        }),
+      );
+    });
+    const labels = [...container.querySelectorAll<HTMLElement>('[role="tab"] [data-label]')];
+    expect(labels.map((l) => l.dataset.label)).toEqual(["Profile", "Activity"]);
+    for (const l of labels) expect(l.className).toContain("after:font-extrabold");
+    expect(container.querySelector('[role="tab"]')?.textContent).toBe("Profile");
+  });
+
+  it("leaves the island's labels as plain text", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(SegmentedTabButtons, { items: [{ label: "Day", active: true, onClick: () => {} }] }));
+    });
+    expect(container.querySelector("[data-label]")).toBeNull();
+  });
 });

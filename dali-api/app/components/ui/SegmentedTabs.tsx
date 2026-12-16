@@ -62,17 +62,29 @@ function SubtabLabel({
   count,
   badge,
   active,
+  reserveBold,
 }: {
   label: string;
   icon?: LucideIcon;
   count?: number;
   badge?: ReactNode;
   active?: boolean;
+  /** Size the label to its extrabold width so selecting a tab doesn't nudge its neighbors. */
+  reserveBold?: boolean;
 }) {
   return (
     <>
       {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden />}
-      {label}
+      {reserveBold ? (
+        <span
+          data-label={label}
+          className="inline-flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:font-extrabold after:content-[attr(data-label)]"
+        >
+          {label}
+        </span>
+      ) : (
+        label
+      )}
       {badge}
       {count !== undefined && (
         <span
@@ -109,7 +121,14 @@ export function SegmentedTabButtons({
   const itemClass = (item: SegmentedTab) =>
     cn(osSegmentedItemClass(!!item.active, size, variant), stretch && "flex-1 justify-center");
   const content = (item: SegmentedTab) => (
-    <SubtabLabel label={item.label} icon={item.icon} count={item.count} badge={item.badge} active={item.active} />
+    <SubtabLabel
+      label={item.label}
+      icon={item.icon}
+      count={item.count}
+      badge={item.badge}
+      active={item.active}
+      reserveBold={variant === "pill"}
+    />
   );
 
   if (items.length > 0 && items.every((i) => i.href)) {
