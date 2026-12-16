@@ -597,7 +597,7 @@ function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: bo
         {rows.map((r) => (
           <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
             <dt className="shrink-0 text-os-grey">{r.label}</dt>
-            <dd className="flex min-w-0 justify-end break-all text-right text-foreground">
+            <dd className="flex min-w-0 flex-1 justify-end break-all text-right text-foreground">
               {r.value ??
                 (adding === r.field ? (
                   <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
@@ -640,19 +640,19 @@ export function InlineFieldEditor({
       method="post"
       onSubmit={() => (submitted.current = true)}
       onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className={cn(formClass, "flex min-w-0 flex-wrap items-center justify-end gap-1.5")}
+      className={cn(formClass, "-my-2 flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5")}
     >
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={new Set([field])} />
       {field === "birthday" ? (
-        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="w-40" />
+        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="min-w-0 flex-1" />
       ) : (
-        <input name={field} type="text" aria-label={label} autoFocus className="w-40 min-w-0" />
+        <input name={field} type="text" aria-label={label} autoFocus className="min-w-0 flex-1" />
       )}
-      <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy}>
+      <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy} className="shrink-0">
         Cancel
       </Button>
-      <Button type="submit" size="xs" disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
+      <Button type="submit" size="xs" disabled={busy} className="shrink-0 !bg-foreground !text-os-bg hover:!opacity-90">
         Save
       </Button>
       {error && (

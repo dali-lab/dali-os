@@ -74,4 +74,14 @@ describe("InlineFieldEditor", () => {
     expect(onDone).toHaveBeenCalled();
     expect(posted).toHaveLength(0);
   });
+
+  it("fits inside the row it opens in, so the rows below don't jump", async () => {
+    await mount();
+    const form = container.querySelector("form")!;
+    expect(form.className).toContain("-my-2");
+    expect(form.className).toContain("flex-1");
+    const input = container.querySelector<HTMLInputElement>('input[name="hometown"]:not([type="hidden"])')!;
+    expect(input.className).toContain("flex-1");
+    expect(input.className).not.toContain("w-40");
+  });
 });
