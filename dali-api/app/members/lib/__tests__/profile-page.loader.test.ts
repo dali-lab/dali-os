@@ -39,6 +39,7 @@ vi.mock("~/projects/lib/member-staffing.server", () => ({ listMemberStaffingForm
 vi.mock("~/signing/lib/state.server", () => ({ listMySignedDocuments: vi.fn(async () => []) }));
 vi.mock("~/lib/roles", () => ({
   canViewForms: vi.fn(async () => false),
+  coreRoleLabel: (title: string | null) => title || "Core",
   currentTerm: vi.fn(async () => ({ id: "t1", code: "26F" })),
   getUserRoles: vi.fn(async () => ({ isStaff: false, isAlumni: false })),
   instructorRoleLabel: vi.fn(() => "Instructor"),
@@ -373,7 +374,7 @@ describe("loadProfilePage private data", () => {
     prisma.technigalaAssignment.findMany.mockResolvedValue([{ id: "t" }]);
     const data = await run();
     expect(data.roleLabels).toEqual([
-      "Core — Director",
+      "Director",
       "Core",
       "Engineering Lead",
       "Instructor",

@@ -42,6 +42,7 @@ import { listMemberStaffingForms, type MemberStaffingForm } from "~/projects/lib
 import { listMySignedDocuments } from "~/signing/lib/state.server";
 import {
   canViewForms,
+  coreRoleLabel,
   currentTerm,
   getUserRoles,
   instructorRoleLabel,
@@ -590,7 +591,7 @@ export async function loadProfilePage({
   }));
 
   const roleLabels = [
-    ...coreTitles.map((c) => (c.leadTitle ? `Core — ${c.leadTitle}` : "Core")),
+    ...coreTitles.map((c) => coreRoleLabel(c.leadTitle)),
     ...domainLeadRows.map((d) => `${d.domain.displayName} Lead`),
     // Named by what they teach: "Instructor" alone doesn't identify a post, and
     // a member can hold several in one term.
