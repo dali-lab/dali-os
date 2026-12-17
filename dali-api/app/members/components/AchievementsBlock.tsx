@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useOsChrome } from "~/components/os-chrome";
 import { Tooltip } from "~/components/ui/floating";
 import type { Achievement, AchievementKey } from "~/members/lib/achievements.server";
 
@@ -31,7 +32,7 @@ const MEDAL: Record<
     ring: "ring-os-accent/30",
     fill: "bg-os-accent/15",
     ink: "text-os-accent",
-    shape: "rounded-xl",
+    shape: "rounded-os-item",
   },
   "multi-domain": {
     Icon: Layers,
@@ -59,7 +60,7 @@ const MEDAL: Record<
     ring: "ring-accent-pink/30",
     fill: "bg-accent-pink/15",
     ink: "text-accent-pink",
-    shape: "rounded-xl",
+    shape: "rounded-os-item",
   },
   mentor: {
     Icon: Users,
@@ -116,11 +117,12 @@ export function AchievementsBlock({
     ro.observe(el);
     return () => ro.disconnect();
   }, [shown.length]);
+  const { sectionTitle } = useOsChrome();
   if (shown.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 px-6 py-2">
+    <section className="flex flex-col gap-3 rounded-os-card bg-os-card p-5">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-extrabold leading-6 text-foreground">Achievements</h2>
+        <h2 className={sectionTitle}>Achievements</h2>
         {(overflows || expanded) && (
           <button
             type="button"
@@ -161,9 +163,9 @@ function LockedMedal() {
   return (
     <span
       aria-hidden
-      className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-dashed !border-os-container-hi"
+      className="flex h-11 w-11 items-center justify-center rounded-os-item bg-os-well"
     >
-      <Lock className="h-4 w-4 text-os-muted" strokeWidth={2} />
+      <Lock className="h-4 w-4 text-os-muted" />
     </span>
   );
 }
@@ -173,7 +175,7 @@ function Medal({ achievementKey }: { achievementKey: AchievementKey }) {
   const { Icon } = m;
   return (
     <span aria-hidden className={`flex h-11 w-11 items-center justify-center ring-1 ${m.shape} ${m.fill} ${m.ring}`}>
-      <Icon className={`h-5 w-5 ${m.ink}`} strokeWidth={2} />
+      <Icon className={`h-5 w-5 ${m.ink}`} />
     </span>
   );
 }
@@ -181,7 +183,7 @@ function Medal({ achievementKey }: { achievementKey: AchievementKey }) {
 export function MedalCard({ achievement }: { achievement: Achievement }) {
   return (
     <div className="flex max-w-[220px] flex-col gap-0.5">
-      <span className="font-bold">{achievement.title}</span>
+      <span className="font-semibold">{achievement.title}</span>
       <span>{achievement.description}</span>
     </div>
   );

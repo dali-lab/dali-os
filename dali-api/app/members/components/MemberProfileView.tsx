@@ -211,17 +211,14 @@ export function MemberProfileView({
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
 
-      <div className="flex min-w-0 flex-col overflow-hidden rounded-[28px] bg-os-card lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
-      <div className="shrink-0 px-4 pt-4 sm:px-5 sm:pt-5">
+      <div className="flex min-w-0 flex-col lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
+      <div className="shrink-0">
       <PageTabRow
         label="Profile sections"
         variant="pill"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
-          badge:
-            t === "activity" && openWarnings > 0 ? (
-              <TabCount count={openWarnings} label="open warnings" />
-            ) : undefined,
+          count: t === "activity" && openWarnings > 0 ? openWarnings : undefined,
           active: tab === t,
           onClick: () => setTab(t),
         }))}
@@ -229,7 +226,7 @@ export function MemberProfileView({
       </div>
 
       {actionError && (
-        <div className="mx-4 mt-3 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive sm:mx-5">
+        <div className="mt-3 rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {actionError}
         </div>
       )}
@@ -237,7 +234,7 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar os-scroll-fade overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <WorkExperienceCard
@@ -283,10 +280,11 @@ export function MemberProfileView({
             )}
 
             {compliance ? (
-              <div className="flex flex-col gap-4 xl:min-h-[220px] xl:flex-1 xl:flex-row xl:items-stretch">
+              <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
                 <StandingCard compliance={compliance} isSelf={isSelf} termCode={data.termCode} />
                 <HistoryTimeline
                   groups={data.history}
+                  plain
                   renderTrailing={
                     canManageEligibility && !isSelf
                       ? (e) => {
@@ -333,22 +331,15 @@ export function MemberProfileView({
   );
 }
 
-function TabCount({ count, label }: { count: number; label: string }) {
-  return (
-    <span className="grid h-5 min-w-5 place-items-center rounded-full bg-os-red px-1.5 text-[11px] font-extrabold leading-none text-os-bg">
-      {count}
-      <span className="sr-only"> {label}</span>
-    </span>
-  );
-}
-
 // ─── Profile card helpers ────────────────────────────────────────────────────
 
-/** Title row for each white card on the profile sheet. */
+const PROFILE_CARD = "overflow-hidden rounded-os-card bg-os-card";
+
 function CardHeader({ title, trailing }: { title: string; trailing?: ReactNode }) {
+  const { sectionTitle } = useOsChrome();
   return (
-    <div className="flex items-center gap-3 px-6 pt-5 pb-2">
-      <h3 className="flex-1 text-lg font-extrabold leading-6 text-foreground">{title}</h3>
+    <div className="flex min-h-7 items-center gap-3 px-5 pt-5 pb-1">
+      <h3 className={cn(sectionTitle, "flex-1")}>{title}</h3>
       {trailing && <div className="shrink-0">{trailing}</div>}
     </div>
   );
@@ -558,7 +549,7 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={save} className="!bg-foreground !text-os-bg hover:!opacity-90">
+          <Button onClick={save}>
             Save
           </Button>
         </div>
@@ -594,11 +585,11 @@ export function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canE
   const [adding, setAdding] = useState<string | null>(null);
   if (rows.length === 0) return null;
   return (
-    <article className="overflow-hidden rounded-3xl bg-os-bg">
+    <article className={PROFILE_CARD}>
       <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="flex flex-col px-6 pb-3">
+      <dl className="flex flex-col px-5 pb-3">
         {rows.map((r) => (
-          <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container/60 py-3 text-sm leading-[18px] last:border-b-0">
+          <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container py-3 text-sm leading-[18px] last:border-b-0">
             <dt className="shrink-0 text-os-grey">{r.label}</dt>
             <dd className="flex min-w-0 flex-1 justify-end wrap-anywhere text-right text-foreground">
               {r.value ??
@@ -656,7 +647,7 @@ export function InlineFieldEditor({
         <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy}>
           Cancel
         </Button>
-        <Button type="submit" size="xs" disabled={busy} className="!bg-foreground !text-os-bg hover:!opacity-90">
+        <Button type="submit" size="xs" disabled={busy}>
           Save
         </Button>
       </div>
@@ -697,7 +688,7 @@ export function DomainsCard({
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-os-bg">
+    <article className={PROFILE_CARD}>
       <CardHeader
         title="Roles"
         trailing={
@@ -709,9 +700,9 @@ export function DomainsCard({
           )
         }
       />
-      <div className="flex flex-col px-6 pb-5">
+      <div className="flex flex-col px-5 pb-5">
         {roleLabels.map((r) => (
-          <p key={r} className="border-b border-os-container/60 py-3 text-sm font-medium text-foreground last:border-b-0">
+          <p key={r} className="border-b border-os-container py-3 text-sm font-medium text-foreground last:border-b-0">
             {r}
           </p>
         ))}
@@ -771,7 +762,7 @@ export function WorkExperienceCard({
   if (experiences.length === 0 && !canEdit && !resume) return null;
 
   return (
-    <article className="@container overflow-hidden rounded-3xl bg-os-bg">
+    <article className={cn("@container", PROFILE_CARD)}>
       <CardHeader
         title="Work experience"
         trailing={
@@ -793,7 +784,7 @@ export function WorkExperienceCard({
       {importEnabled && resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      <ul className="flex flex-col px-6 pb-5">
+      <ul className="flex flex-col px-5 pb-5">
         {experiences.map((w) => (
           <li key={w.id} className="flex flex-col gap-1.5 border-b border-os-container py-3 last:border-0 last:pb-0">
             <div className="flex items-start gap-3">
@@ -907,7 +898,7 @@ function ResumeLine({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-6 pb-3 text-[13px] text-os-grey">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-5 pb-3 text-[13px] text-os-grey">
       <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
         <FileText className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 truncate text-foreground" title={resume.fileName}>{resume.fileName}</span>
@@ -996,7 +987,7 @@ function WorkExperienceModal({
         <input type="hidden" name="intent" value="save-experience" />
         {experience && <input type="hidden" name="experienceId" value={experience.id} />}
         {fetcher.data?.error && (
-          <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <p className="rounded-os-item bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {fetcher.data.error}
           </p>
         )}
@@ -1174,7 +1165,7 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="inline-flex items-center gap-1 rounded-full bg-os-card px-2.5 py-1 text-xs font-bold leading-4 text-foreground transition-colors hover:bg-os-card-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+        buttonClassName="inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
       />
       {error && (
         <span className="text-[10px] leading-tight text-destructive" role="alert">
@@ -1337,20 +1328,20 @@ function LevelUpModal({
         <div className="flex items-center gap-3">
           <Avatar name={memberName} size="md" photoUrl={null} />
           <div className="flex flex-col">
-            <span className="text-base font-bold text-foreground">{memberName}</span>
+            <span className="text-base font-semibold text-foreground">{memberName}</span>
             <span className="text-[13px] text-os-grey">{submitted}</span>
           </div>
         </div>
-        <div className="flex items-center gap-3 rounded-xl bg-os-card px-3.5 py-3 text-[15px]">
+        <div className="flex items-center gap-3 rounded-os-item bg-os-well px-3.5 py-3 text-sm">
           <span className="text-os-grey">{from.level} {from.name}</span>
           <ArrowRight className="size-4 text-foreground" aria-hidden />
-          <span className="font-extrabold text-foreground">{to.level} {to.name}</span>
+          <span className="font-semibold text-foreground">{to.level} {to.name}</span>
         </div>
         <dl className="flex flex-col">
           {request.answers.map((a, i) => (
-            <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
-              <dt className="text-[13px] font-bold text-os-grey">{a.label}</dt>
-              <dd className={cn("text-[15px] leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
+            <div key={i} className="flex flex-col gap-1 border-b border-os-container py-3 last:border-b-0">
+              <dt className="text-[13px] font-medium text-os-grey">{a.label}</dt>
+              <dd className={cn("text-sm leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
                 {a.value || "No answer"}
               </dd>
             </div>
