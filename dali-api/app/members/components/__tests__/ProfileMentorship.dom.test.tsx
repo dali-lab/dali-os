@@ -164,7 +164,7 @@ describe("ProfileMentorshipTab", () => {
       [base("self", { mentor: pairing("p1", "Jonah") }), ["Your 26S goals", "Notes"]],
       [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes"]],
       [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins"]],
-      [base("admin", { mentees: [pairing("p2", "Sam")] }), ["Mentees", "26S check-ins"]],
+      [base("admin", { mentees: [pairing("p2", "Sam")] }), ["26S mentees"]],
       [base("public", { mentees: [pairing("p2", "Sam")] }), ["Current mentees · 26S"]],
     ];
     for (const [data, expected] of views) {
@@ -369,5 +369,16 @@ describe("ProfileMentorshipTab with mentees", () => {
     await mount(base("self", { mentor: pairing("p1", "Noor"), mentees: [pairing("p2", "Sam")] }));
     expect(text()).toContain("Your mentees");
     expect(text()).not.toContain("Your mentor");
+  });
+});
+
+describe("Core viewing a mentor", () => {
+  it("lists each mentee once, with their check-ins on the same row", async () => {
+    await mount(base("admin", { mentees: [pairing("p2", "Casey", [cell(1, "submitted", "Good")]), pairing("p3", "Marcus")] }));
+    expect(container.querySelectorAll('a[href="/members/u-p2"]')).toHaveLength(1);
+    expect(container.querySelectorAll("section")[0].querySelector("h3")!.textContent).toBe("26S mentees");
+    const row = container.querySelector('a[href="/members/u-p2"]')!.closest(".border-b")!;
+    expect(row.querySelector('a[aria-label^="Week 1"]')).not.toBeNull();
+    expect(container.querySelector('[aria-label="Mentees"]')).not.toBeNull();
   });
 });

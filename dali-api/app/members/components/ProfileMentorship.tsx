@@ -540,15 +540,6 @@ function SelfMentor({
 
 // ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
 
-function CheckInsHeader({ term, right }: { term: string; right: ReactNode }) {
-  return (
-    <div className="flex items-baseline justify-between">
-      <h3 className={CARD_TITLE}>{term} check-ins</h3>
-      <span className="text-sm text-os-grey tabular-nums">{right}</span>
-    </div>
-  );
-}
-
 function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing: CurrentPairing; term: string }) {
   const { open, overlay } = useNoteOverlay([pairing.row]);
   const cells = pairing.row?.cells ?? [];
@@ -601,46 +592,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
   return (
     <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
       {overlay}
-      <div className="flex shrink-0 flex-col gap-4 xl:flex-row">
-        <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <h3 className={CARD_TITLE}>Mentees</h3>
-          {data.mentees.map((m) => (
-            <div key={m.pairId} className="flex items-center gap-3">
-              <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="lg" className="shrink-0" />
-              <div className="flex min-w-0 flex-1 flex-col">
-                <Link to={`/members/${m.person.id}`} className={cn(NAME, "truncate text-sm")}>
-                  {m.person.name}
-                </Link>
-                <span className="text-sm text-os-grey">{m.person.role}</span>
-              </div>
-              {m.oneOnOne && <OneOnOnePill slot={m.oneOnOne} compact />}
-            </div>
-          ))}
-        </section>
-        <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <CheckInsHeader term={term} right={data.currentWeek != null ? `Week ${data.currentWeek} of ${data.weekCount}` : ""} />
-          <div className="flex flex-col gap-3">
-            {data.mentees.map((m) => (
-              <div key={m.pairId} className="flex items-center gap-2.5">
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" className="shrink-0" />
-                <div className={CHECKIN_CELLS}>
-                  {m.row?.cells.map((c) => (
-                    <GridCellView
-                      key={c.week}
-                      cell={c}
-                      row={m.row!}
-                      termId={data.termId!}
-                      highlightMissing
-                      isCurrent={c.week === data.currentWeek}
-                      onOpenNote={open}
-                    />
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+      <MenteeRows data={data} title={`${term} mentees`} onOpenNote={open} highlightMissing showOneOnOne />
       <section className={cn(CARD, "flex flex-col gap-1 p-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <div className="flex items-center gap-4 pb-3">
           <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
