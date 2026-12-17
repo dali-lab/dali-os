@@ -49,18 +49,18 @@ async function mount(isSelf: boolean, extra: Record<string, unknown> = {}) {
 describe("DomainsCard", () => {
   it("lets Core add a role on someone else's profile", async () => {
     await mount(false);
-    expect(container.textContent).toContain("Add role");
+    expect(container.querySelector('button[aria-label="Add role"]')).not.toBeNull();
   });
 
   it("presses Add role in and rings it in the accent on keyboard focus", async () => {
     await mount(false);
-    const addRole = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add role"))!;
+    const addRole = container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]')!;
     expect(addRole.className).toContain(CARD_PRESSABLE);
   });
 
   it("hides Add role on your own profile, even for Core", async () => {
     await mount(true);
-    expect(container.textContent).not.toContain("Add role");
+    expect(container.querySelector('button[aria-label="Add role"]')).toBeNull();
     expect(container.textContent).toContain("Engineering");
   });
 
@@ -72,12 +72,24 @@ describe("DomainsCard", () => {
   it("drops the all-assigned note once every domain is taken", async () => {
     await mount(false, { allDomains: [{ id: "d1", displayName: "Engineering" }] });
     expect(container.textContent).not.toContain("All active domains");
-    expect(container.textContent).not.toContain("Add role");
+    expect(container.querySelector('button[aria-label="Add role"]')).toBeNull();
+  });
+
+  it("adds a role from the card header's text action, like Work experience, with no dashed box", async () => {
+    await mount(false);
+    const addRole = container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]')!;
+    expect(addRole.textContent).toBe("+ Add");
+    expect(container.innerHTML).not.toContain("border-dashed");
+    await act(async () => addRole.click());
+    expect(container.querySelector('button[aria-label="Add role"]')).toBeNull();
+    const cancel = [...container.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
+    await act(async () => cancel.click());
+    expect(container.querySelector('button[aria-label="Add role"]')).not.toBeNull();
   });
 
   it("opens Add role with a plain Add button that waits for a domain", async () => {
     await mount(false);
-    const addRole = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add role"))!;
+    const addRole = container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]')!;
     await act(async () => addRole.click());
     const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "Add") as HTMLButtonElement;
     expect(add.disabled).toBe(true);

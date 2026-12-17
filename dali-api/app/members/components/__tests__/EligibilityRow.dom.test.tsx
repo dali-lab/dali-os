@@ -50,42 +50,57 @@ async function mount(level: string, canManage = true, extra: Record<string, unkn
 const button = (label: string) =>
   [...container.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement | undefined;
 
+const menuButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Change Engineering role"]');
+
+async function openMenu() {
+  await act(async () => menuButton()!.click());
+  return [...document.body.querySelectorAll<HTMLElement>("[role='menuitem']")];
+}
+
 describe("EligibilityRow", () => {
-  it("hides the level controls on your own profile, even for Core", async () => {
+  it("hides the role menu on your own profile, even for Core", async () => {
     await mount("P2", true, { isSelf: true });
+    expect(menuButton()).toBeNull();
     expect(button("Promote")).toBeUndefined();
-    expect(button("Demote")).toBeUndefined();
     expect(button("Remove")).toBeUndefined();
   });
 
-  it("shows the level with promote, demote and remove buttons for Core", async () => {
+  it("puts promote, demote and remove for this domain in one menu, remove last", async () => {
     await mount("P2");
     expect(container.textContent).toContain("P2");
-    expect(button("Promote")!.disabled).toBe(false);
-    expect(button("Demote")!.disabled).toBe(false);
-    expect(button("Remove")).toBeDefined();
+    const items = await openMenu();
+    expect(items.map((i) => i.textContent)).toEqual(["Promote to P3 Mentor", "Demote to P1 Learner", "Remove from Engineering"]);
+    expect(items[2].className).toContain("text-destructive");
   });
 
-  it("disables demote at the lowest level and promote at the highest", async () => {
+  it("leaves out demote at the lowest level and promote at the highest, rather than disabling them", async () => {
     await mount("P1");
-    expect(button("Demote")!.disabled).toBe(true);
+    expect((await openMenu()).map((i) => i.textContent)).toEqual(["Promote to P2 Doer", "Remove from Engineering"]);
     act(() => root.unmount());
     container.remove();
+    document.body.innerHTML = "";
     await mount("P3");
-    expect(button("Promote")!.disabled).toBe(true);
+    expect((await openMenu()).map((i) => i.textContent)).toEqual(["Demote to P2 Doer", "Remove from Engineering"]);
   });
 
   it("promotes one level at a time", async () => {
     const seen = await mount("P2");
-    await act(async () => button("Promote")!.click());
+    const [promote] = await openMenu();
+    await act(async () => promote.click());
     expect(seen).toEqual([{ intent: "set-eligibility-level", level: "P3" }]);
+  });
+
+  it("asks before removing", async () => {
+    await mount("P2");
+    const items = await openMenu();
+    await act(async () => items[2].click());
+    expect(document.body.textContent).toContain("Remove Engineering?");
   });
 
   it("shows only the level to viewers who cannot manage it", async () => {
     await mount("P2", false);
     expect(container.textContent).toContain("P2");
-    expect(button("Promote")).toBeUndefined();
-    expect(button("Remove")).toBeUndefined();
+    expect(menuButton()).toBeNull();
   });
 });
 

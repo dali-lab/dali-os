@@ -8,7 +8,7 @@ import {
   useSearchParams,
   useSubmit,
 } from "react-router";
-import { Select } from "~/components/ui/floating";
+import { Menu, Select } from "~/components/ui/floating";
 import {
   ArrowRight,
   AtSign,
@@ -25,6 +25,7 @@ import {
   MapPin,
   MapPinned,
   MessageSquare,
+  MoreHorizontal,
   Pencil,
   Phone,
   Plus,
@@ -687,16 +688,27 @@ export function DomainsCard({
   canManage: boolean;
   allowedLevels: readonly Level[];
 }) {
+  const [adding, setAdding] = useState(false);
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
-  const canAdd = canManage && !isSelf;
+  const canAdd = canManage && !isSelf && available.length > 0;
   const requestedOn = levelUpRequest ? eligibilities.find((e) => e.level !== "P3")?.id : undefined;
 
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
   return (
     <article className="overflow-hidden rounded-3xl bg-os-bg">
-      <CardHeader title="Roles" />
+      <CardHeader
+        title="Roles"
+        trailing={
+          canAdd &&
+          !adding && (
+            <button type="button" aria-label="Add role" onClick={() => setAdding(true)} className={cn(CARD_PILL_CLASS, CARD_PRESSABLE)}>
+              + Add
+            </button>
+          )
+        }
+      />
       <div className="flex flex-col px-6 pb-5">
         {roleLabels.map((r) => (
           <p key={r} className="border-b border-os-container/60 py-3 text-sm font-medium text-foreground last:border-b-0">
@@ -714,9 +726,9 @@ export function DomainsCard({
             memberName={memberName}
           />
         ))}
-        {canAdd && available.length > 0 && (
+        {canAdd && adding && (
           <div className="pt-3">
-            <AddEligibility domains={available} allowedLevels={allowedLevels} />
+            <AddEligibility domains={available} allowedLevels={allowedLevels} onDone={() => setAdding(false)} />
           </div>
         )}
       </div>
@@ -1184,8 +1196,7 @@ export function EligibilityRow({
 }: {
   eligibility: ProfileMember["domainEligibilities"][number];
   canManage: boolean;
-  /** Your own profile: the level controls are Core's, shown only when
-   *  looking at someone else. */
+  /** Your own profile: role changes are Core's, shown only on someone else. */
   isSelf?: boolean;
   allowedLevels: readonly Level[];
   request?: LevelUpRequest;
@@ -1194,8 +1205,12 @@ export function EligibilityRow({
   const [viewing, setViewing] = useState(false);
   const setFetcher = useFetcher();
   const removeFetcher = useFetcher();
-  const confirmSubmit = useConfirmSubmit();
+  const { confirm } = useDialog();
+  const { iconBtn } = useOsChrome();
+  const domain = eligibility.domain.displayName;
   const levelIndex = allowedLevels.indexOf(eligibility.level as Level);
+  const up = levelIndex >= 0 && levelIndex < allowedLevels.length - 1 ? allowedLevels[levelIndex + 1] : undefined;
+  const down = levelIndex > 0 ? allowedLevels[levelIndex - 1] : undefined;
   const setLevel = (level: Level) => {
     const fd = new FormData();
     fd.set("intent", "set-eligibility-level");
@@ -1203,11 +1218,22 @@ export function EligibilityRow({
     fd.set("level", level);
     setFetcher.submit(fd, { method: "post" });
   };
+  async function remove() {
+    const ok = await confirm({
+      title: `Remove ${domain}?`,
+      description: "They can't be staffed in this domain until it's added back.",
+      confirmLabel: "Remove",
+      tone: "destructive",
+    });
+    if (ok) removeFetcher.submit({ intent: "remove-eligibility", eligibilityId: eligibility.id }, { method: "post" });
+  }
   const rank = LEVEL_LADDER.findIndex((l) => l.level === eligibility.level) + 1;
   const next = request && rank < LEVEL_LADDER.length ? LEVEL_LADDER[rank] : undefined;
   const prev = rank > 1 ? LEVEL_LADDER[rank - 2] : undefined;
+  const levelName = (level: Level) => LEVEL_LADDER.find((l) => l.level === level)?.name;
+  const busy = setFetcher.state !== "idle" || removeFetcher.state !== "idle";
   return (
-    <div className="flex flex-col gap-2.5 border-b border-os-container/60 py-3 last:border-b-0">
+    <div className="flex flex-col gap-2.5 border-b border-os-container py-3 last:border-b-0">
       {next && viewing && (
         <LevelUpModal
           memberName={memberName}
@@ -1224,17 +1250,36 @@ export function EligibilityRow({
           }}
         />
       )}
-      <span className="text-[15px] font-extrabold leading-5 text-foreground">
-        {eligibility.domain.displayName}
-        {rank === 0 && <span className="font-semibold text-os-grey"> · {eligibility.level}</span>}
-      </span>
-      <div className="flex items-center gap-1.5" aria-hidden>
+      <div className="flex min-h-7 items-center gap-2">
+        <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">
+          {domain}
+          {rank === 0 && <span className="font-normal text-os-grey"> · {eligibility.level}</span>}
+        </span>
+        {canManage && !isSelf && (
+          <Menu
+            align="right"
+            ariaLabel={`${domain} role`}
+            trigger={
+              <button type="button" aria-label={`Change ${domain} role`} disabled={busy} className={cn(iconBtn, ICON_TAP_AREA)}>
+                <MoreHorizontal className="size-4" aria-hidden />
+              </button>
+            }
+          >
+            {up && <Menu.Item onSelect={() => setLevel(up)}>{`Promote to ${up} ${levelName(up) ?? ""}`.trim()}</Menu.Item>}
+            {down && <Menu.Item onSelect={() => setLevel(down)}>{`Demote to ${down} ${levelName(down) ?? ""}`.trim()}</Menu.Item>}
+            <Menu.Item destructive onSelect={() => void remove()}>
+              {`Remove from ${domain}`}
+            </Menu.Item>
+          </Menu>
+        )}
+      </div>
+      <div className="flex items-center gap-1" aria-hidden>
         {LEVEL_LADDER.map((l, i) => (
           <span
             key={l.level}
             className={cn(
-              "h-2 flex-1 rounded-sm",
-              i < rank ? "bg-foreground" : next?.level === l.level ? "bg-os-amber" : "bg-os-container",
+              "h-1.5 flex-1 rounded-full",
+              i < rank ? "bg-os-accent" : next?.level === l.level ? "bg-os-amber/60" : "bg-os-container",
             )}
           />
         ))}
@@ -1243,7 +1288,7 @@ export function EligibilityRow({
         {LEVEL_LADDER.map((l) =>
           next?.level === l.level ? (
             <span key={l.level} className="flex flex-col items-end gap-0.5">
-              <span className="font-extrabold text-os-amber">{l.level} · requested</span>
+              <span className="font-medium text-os-amber">{l.level} · requested</span>
               <button type="button" onClick={() => setViewing(true)} className={TEXT_ACTION}>
                 View response
               </button>
@@ -1251,50 +1296,13 @@ export function EligibilityRow({
           ) : (
             <span
               key={l.level}
-              className={l.level === eligibility.level ? "font-extrabold text-foreground" : "text-os-grey"}
+              className={l.level === eligibility.level ? "font-semibold text-foreground" : "text-os-grey"}
             >
               {l.level} {l.name}
             </span>
           ),
         )}
       </div>
-      {canManage && !isSelf && (
-        <div className="flex items-center gap-1">
-          <Button
-            variant="secondary"
-            size="xs"
-            disabled={levelIndex <= 0 || setFetcher.state !== "idle"}
-            onClick={() => setLevel(allowedLevels[levelIndex - 1])}
-          >
-            Demote
-          </Button>
-          <Button
-            variant="secondary"
-            size="xs"
-            disabled={levelIndex < 0 || levelIndex >= allowedLevels.length - 1 || setFetcher.state !== "idle"}
-            onClick={() => setLevel(allowedLevels[levelIndex + 1])}
-          >
-            Promote
-          </Button>
-          <removeFetcher.Form
-            method="post"
-            className="ml-auto inline"
-            onSubmit={confirmSubmit({
-              title: `Remove ${eligibility.domain.displayName} eligibility?`,
-              description:
-                "This member will no longer be eligible to be staffed in this domain. You can add it back later.",
-              confirmLabel: "Remove",
-              tone: "destructive",
-            })}
-          >
-            <input type="hidden" name="intent" value="remove-eligibility" />
-            <input type="hidden" name="eligibilityId" value={eligibility.id} />
-            <Button type="submit" variant="ghost" size="xs" className="hover:text-destructive">
-              Remove
-            </Button>
-          </removeFetcher.Form>
-        </div>
-      )}
     </div>
   );
 }
@@ -1374,13 +1382,14 @@ const LEVEL_LADDER = [
 function AddEligibility({
   domains,
   allowedLevels,
+  onDone,
 }: {
   domains: Array<{ id: string; displayName: string }>;
   allowedLevels: readonly Level[];
+  onDone: () => void;
 }) {
   const { fieldLabel, formClass } = useOsChrome();
   const fetcher = useFetcher();
-  const [open, setOpen] = useState(false);
   const [domainId, setDomainId] = useState("");
   const [level, setLevel] = useState<Level>("P1");
   const submitting = fetcher.state !== "idle";
@@ -1391,64 +1400,42 @@ function AddEligibility({
       wasSubmitting.current = true;
     } else if (wasSubmitting.current) {
       wasSubmitting.current = false;
-      setOpen(false);
-      setDomainId("");
-      setLevel("P1");
+      onDone();
     }
-  }, [submitting]);
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className={cn("flex w-full items-center gap-2 rounded-2xl border-2 border-dashed !border-os-container-hi px-4 py-2 text-sm font-bold text-os-accent hover:bg-os-card", CARD_PRESSABLE)}
-      >
-        <Plus className="size-4" aria-hidden />
-        Add role
-      </button>
-    );
-  }
+  }, [submitting, onDone]);
 
   return (
     <fetcher.Form method="post" className={cn("flex flex-col gap-3", formClass)}>
       <input type="hidden" name="intent" value="add-eligibility" />
       <div className="flex items-end gap-2">
-      <label className={cn(fieldLabel, "min-w-0 flex-1")}>
-        <span>Domain</span>
-        <Select
-          name="domainId"
-          value={domainId as string}
-          onChange={(v) => setDomainId(v)}
-          placeholder="Select a domain…"
-          required
-          options={domains.map((d) => ({ value: d.id, label: d.displayName }))}
-        />
-      </label>
-      <label className={fieldLabel}>
-        <span>Level</span>
-        <Select
-          name="level"
-          value={level}
-          onChange={(v) => setLevel(v as Level)}
-          options={allowedLevels.map((l) => ({ value: l, label: l }))}
-        />
-      </label>
+        <label className={cn(fieldLabel, "min-w-0 flex-1")}>
+          <span>Domain</span>
+          <Select
+            name="domainId"
+            value={domainId}
+            onChange={(v) => setDomainId(v)}
+            placeholder="Select a domain…"
+            required
+            options={domains.map((d) => ({ value: d.id, label: d.displayName }))}
+          />
+        </label>
+        <label className={fieldLabel}>
+          <span>Level</span>
+          <Select
+            name="level"
+            value={level}
+            onChange={(v) => setLevel(v as Level)}
+            options={allowedLevels.map((l) => ({ value: l, label: l }))}
+          />
+        </label>
       </div>
       <div className="flex items-center justify-end gap-2">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen(false);
-          setDomainId("");
-        }}
-        className="px-3.5 py-1.5 text-[13px] font-semibold text-os-grey hover:text-foreground"
-      >
-        Cancel
-      </button>
-      <Button type="submit" size="sm" disabled={submitting || !domainId}>
-        Add
-      </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={submitting || !domainId}>
+          Add
+        </Button>
       </div>
     </fetcher.Form>
   );
