@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link, useFetcher } from "react-router";
-import { ArrowRight, Bell } from "lucide-react";
+import { ArrowRight, Bell, Circle, CircleCheck } from "lucide-react";
+import { buttonClasses } from "~/components/ui/Button";
+import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
@@ -43,10 +45,7 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
       title: "CE credit",
       note: `${ce.credits} of 1 course${ce.credits === 1 ? "" : "s"}`,
       action: ce.compliant ? null : isSelf ? (
-          <Link
-            to="/education"
-            className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-3 py-1.5 text-sm font-bold text-os-green"
-          >
+          <Link to="/education" className={buttonClasses("secondary", "xs")}>
             Find a course
             <ArrowRight className="size-3.5" aria-hidden />
           </Link>
@@ -85,13 +84,13 @@ function ResponseButton({ form }: { form: StaffingForm }) {
           <dl className="flex flex-col">
             {response.answers.map((a, i) => (
               <div key={i} className="flex flex-col gap-1 border-b border-os-container/60 py-3 last:border-b-0">
-                <dt className="text-[13px] font-bold text-os-grey">{a.label}</dt>
+                <dt className="text-[13px] font-medium text-os-grey">{a.label}</dt>
                 <dd className={cn("whitespace-pre-line text-[15px] leading-[22px]", a.value ? "text-foreground" : "text-os-muted")}>
                   {a.value || "No answer"}
                 </dd>
               </div>
             ))}
-            {response.answers.length === 0 && <p className="text-sm italic text-os-muted">No answers recorded</p>}
+            {response.answers.length === 0 && <p className="text-sm text-os-muted">No answers recorded</p>}
           </dl>
           <Link to={response.detailHref} className={cn("text-sm", TEXT_ACTION)}>
             Open in Core
@@ -111,7 +110,7 @@ function NudgeButton() {
         type="button"
         disabled={fetcher.state !== "idle" || sent}
         onClick={() => fetcher.submit({ intent: "nudge-ce" }, { method: "post" })}
-        className="inline-flex items-center gap-1.5 rounded-full bg-os-green/15 px-3 py-1.5 text-sm font-bold text-os-green disabled:opacity-70"
+        className={buttonClasses("secondary", "xs")}
       >
         {sent ? "Nudged" : "Nudge"}
         <Bell className="size-3.5" aria-hidden />
@@ -130,29 +129,23 @@ export function StandingCard({
   isSelf: boolean;
   termCode: string | null;
 }) {
+  const { sectionTitle } = useOsChrome();
   const items = standingItems(compliance, isSelf);
   if (items.length === 0) return null;
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-[14px] bg-os-bg px-6 py-5">
-      <h3 className="text-lg font-extrabold leading-6 text-foreground">{termCode ?? "This term"} standing</h3>
+    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-os-card bg-os-card p-5">
+      <h3 className={sectionTitle}>{termCode ?? "This term"} standing</h3>
       <ul className="flex flex-col">
-        {items.map((item, i) => (
-          <li
-            key={item.key}
-            className={cn("flex items-center gap-3 py-2.5", i < items.length - 1 ? "border-b border-os-green/20" : "pb-0")}
-          >
+        {items.map((item) => (
+          <li key={item.key} className="flex items-center gap-3 border-b border-os-container py-3 last:border-b-0 last:pb-0">
             {item.done ? (
-              <span aria-label="Done" className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-green text-os-bg">
-                <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
-                  <path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" strokeWidth="3" />
-                </svg>
-              </span>
+              <CircleCheck aria-label="Done" className="size-5 shrink-0 text-os-green" />
             ) : (
-              <span aria-label="Not done" className="size-8 shrink-0 rounded-full border-2 border-dashed !border-os-green" />
+              <Circle aria-label="Not done" className="size-5 shrink-0 text-os-muted" />
             )}
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[15px] font-extrabold leading-5 text-foreground">{item.title}</span>
-              <span className="text-[13px] leading-[18px] text-os-grey">{item.note}</span>
+              <span className="text-sm font-medium text-foreground">{item.title}</span>
+              <span className="text-sm text-os-grey">{item.note}</span>
             </span>
             {item.action && <span className="shrink-0">{item.action}</span>}
           </li>
@@ -166,18 +159,20 @@ export function StandingCard({
 
 function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNode }) {
   return (
-    <li className="relative flex gap-3.5 py-1.5">
-      <span className="flex w-4 shrink-0 justify-center pt-[22px]">
-        <span aria-hidden className="size-2.5 shrink-0 rounded-full border-2 !border-os-muted bg-os-bg" />
+    <li className="relative flex gap-4 py-3">
+      <span className="flex w-3 shrink-0 justify-center pt-1.5">
+        <span aria-hidden className="relative size-2 shrink-0 rounded-full bg-os-container-hi" />
       </span>
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="text-[13px] leading-[18px] text-os-muted">{event.date ? shortDate(event.date) : " "}</span>
-        <span className={cn("text-[15px] leading-5 text-foreground", event.strong ? "font-extrabold" : "font-semibold")}>
-          <span className="font-medium text-os-grey">{event.verb}</span> {event.title}
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="text-sm leading-5 text-foreground">
+          <span className="text-os-grey">{event.verb}</span>{" "}
+          <span className={event.strong ? "font-semibold" : "font-medium"}>{event.title}</span>
         </span>
-        <span className="text-[13px] leading-[18px] text-os-grey">{event.meta}</span>
+        <span className="text-sm text-os-grey">
+          {[event.meta, event.date ? shortDate(event.date) : null].filter(Boolean).join(" · ")}
+        </span>
       </span>
-      {trailing && <span className="shrink-0 self-start pl-3 pt-[20px]">{trailing}</span>}
+      {trailing && <span className="shrink-0 self-start">{trailing}</span>}
     </li>
   );
 }
@@ -188,27 +183,25 @@ export function HistoryTimeline({
   renderTrailing,
 }: {
   groups: HistoryGroup[];
-  /** Public view: straight on the grey sheet, with white term bands. */
+  /** Alone on the tab (no standing card beside it): no inner scroll. */
   plain?: boolean;
   renderTrailing?: (event: HistoryEvent) => ReactNode;
 }) {
-  const band = plain ? "bg-os-bg" : "bg-os-card";
+  const { sectionTitle, heading } = useOsChrome();
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col gap-1",
-        !plain && "rounded-[14px] bg-os-bg px-6 py-5 no-scrollbar os-scroll-fade overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
+        "flex min-w-0 flex-col gap-5 rounded-os-card bg-os-card p-5",
+        !plain && "no-scrollbar os-scroll-fade overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >
-      {!plain && <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">History</h3>}
-      {groups.length === 0 && <p className="text-sm italic text-os-muted">Nothing here yet</p>}
+      <h3 className={sectionTitle}>History</h3>
+      {groups.length === 0 && <p className="text-sm text-os-muted">Nothing here yet</p>}
       {groups.map((g) => (
-        <div key={g.termCode} className="flex flex-col">
-          <div className={cn("rounded-lg px-3 py-2 text-[13px] font-extrabold leading-4 tracking-[0.08em] text-foreground", band)}>
-            {g.termCode}
-          </div>
-          <ul className="relative flex flex-col pb-4 pt-1.5">
-            <span aria-hidden className="absolute inset-y-5 left-[7px] w-0.5 bg-os-container" />
+        <div key={g.termCode} className="flex flex-col gap-1">
+          <h4 className={heading}>{g.termCode}</h4>
+          <ul className="relative flex flex-col">
+            <span aria-hidden className="absolute inset-y-5 left-[5.5px] w-px bg-os-container" />
             {g.events.map((e) => (
               <EventRow key={e.key} event={e} trailing={renderTrailing?.(e)} />
             ))}

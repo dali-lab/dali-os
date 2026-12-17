@@ -108,11 +108,19 @@ describe("HistoryTimeline", () => {
     expect(text).toContain("26S");
     expect(text).toContain("Mar 30");
     expect(text).toContain("Joined Tuck Alumni Connect");
+    expect(text).toContain("Project · Engineering · P1 · Mar 30");
   });
 
-  it("drops the card and title in the public view", async () => {
+  it("keeps the card and title in the public view, without an inner scroll", async () => {
     await render(createElement(HistoryTimeline, { groups, plain: true }));
-    expect(container.textContent).not.toContain("History");
+    expect(container.textContent).toContain("History");
+    expect(container.querySelector("section")!.className).not.toContain("overflow-y-auto");
+  });
+
+  it("labels each term with the quiet eyebrow, not a filled band, and nothing in bold", async () => {
+    await render(createElement(HistoryTimeline, { groups }));
+    expect(container.querySelector("h4")!.className).toContain("uppercase");
+    expect(container.innerHTML).not.toMatch(/font-(bold|extrabold)/);
   });
 
   it("lets Core put a level editor beside a project", async () => {
