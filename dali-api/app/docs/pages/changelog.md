@@ -17,9 +17,11 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `import_card_statement` accepts an optional `status` column in its mapping and returns `skippedPending`. The `expense.statement.undone` event fires when a statement upload is undone.
 - `manage_staffing` `set_slot_mapping` sets which question or built-in value fills each column of an Intent to Work, Project Bids or Level Up board. `get_form` `usedBy` shows each staffing slot's current `columns`.
 - The `project.pi.changed` event fires when a project's PI for a term is set or cleared, with the old and new PI.
+- `manage_resources_page` renames, publishes and unpublishes a Resources hub.
 
 ### Changed
 
+- `outline_content`, `get_content_blocks`, `edit_content` and `point_at_content` accept a Resources hub as `target`: `{ type: 'resourcesPage', id: hubId }`. Only the hub's editors can edit it or point in it.
 - `finalize_staffing`: the Slack welcome post names the project's PI for the term when one is set.
 - `import_card_statement` skips a charge with the same date, merchant and amount as one already imported. `list_card_charges` has a `waiting` state for a charge whose expense is filed but not reviewed.
 - `manage_expense` `delete` also deletes a returned expense, not only a draft.

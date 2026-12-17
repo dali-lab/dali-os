@@ -11,6 +11,7 @@ vi.mock("~/lib/roles", () => ({ getUserRoles: vi.fn() }));
 vi.mock("~/lib/collabAuth.server", () => ({ authorizeCollabDoc: vi.fn() }));
 vi.mock("~/blog/lib/blog-post.server", () => ({ findBlogPost: vi.fn() }));
 vi.mock("../blog-posts", () => ({ requireViewer: vi.fn() }));
+vi.mock("~/resources/lib/resources.server", () => ({ loadHubAccess: vi.fn() }));
 vi.mock("../../editable-page", () => ({ loadEditablePage: vi.fn() }));
 vi.mock("~/collab/edit.server", () => {
   class DocEditError extends Error {
@@ -58,6 +59,7 @@ import { prisma } from "~/lib/db.server";
 import { authorizeCollabDoc } from "~/lib/collabAuth.server";
 import { findBlogPost } from "~/blog/lib/blog-post.server";
 import { requireViewer } from "../blog-posts";
+import { loadHubAccess } from "~/resources/lib/resources.server";
 import { loadEditablePage } from "../../editable-page";
 import { DocEditError, applyDocOps, getDocBlocks, outlineDoc } from "~/collab/edit.server";
 import {
@@ -79,6 +81,7 @@ const db = prisma as any;
 const ctx = { user: { id: "me" }, scopes: ["mcp:write"], request: new Request("http://x") } as any;
 const PAGE = { type: "page" as const, id: "pg1" };
 const POST = { type: "blogPost" as const, id: "bp1" };
+const HUB = { type: "resourcesPage" as const, id: "hub1" };
 const announce = vi.fn();
 const EDITED = { touched: ["b1"], hashes: { b1: "h2" }, treeHashes: {}, range: { start: 1, end: 2 }, results: [{ action: "update", blockIds: ["b1"] }] };
 const OUTLINE_ROW = { type: "paragraph", depth: 0, parentId: null, preview: "", childCount: 0, hash: "h" };
@@ -91,6 +94,7 @@ beforeEach(() => {
   vi.mocked(loadEditablePage).mockResolvedValue({ id: "pg1", contentDocId: null } as any);
   vi.mocked(requireViewer).mockResolvedValue({ id: "me", core: false });
   vi.mocked(findBlogPost).mockResolvedValue({ post: { id: "bp1" }, canEdit: true, canApprove: false } as any);
+  vi.mocked(loadHubAccess).mockResolvedValue({ hub: { id: "hub1" }, canEdit: true } as any);
   vi.mocked(agentAnnouncer).mockResolvedValue(announce);
   vi.mocked(docViewerCount).mockReturnValue(2);
   vi.mocked(applyDocOps).mockImplementation(async (_n, _o, _a, opts) => {
@@ -150,6 +154,43 @@ describe("access", () => {
 
     vi.mocked(findBlogPost).mockResolvedValue(null);
     await expect(runOutlineContent(ctx, { target: POST })).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe("resources hubs", () => {
+  const DELETE = [{ action: "delete", blockId: "b1", expectedHash: "h" }];
+
+  it("reads a hub the caller can see, checked as them", async () => {
+    vi.mocked(loadHubAccess).mockResolvedValue({ hub: { id: "hub1" }, canEdit: false } as any);
+    vi.mocked(outlineDoc).mockResolvedValue({ blocks: [] });
+    await runOutlineContent(ctx, { target: HUB });
+    expect(loadHubAccess).toHaveBeenCalledWith("me", { hubId: "hub1" }, ctx.request);
+    expect(outlineDoc).toHaveBeenCalledWith("resources:hub1:body");
+  });
+
+  it("is not found when the hub is hidden from the caller", async () => {
+    vi.mocked(loadHubAccess).mockResolvedValue(null);
+    await expect(runOutlineContent(ctx, { target: HUB })).rejects.toMatchObject({ status: 404 });
+    await expect(runEditContent(ctx, { target: HUB, edits: DELETE })).rejects.toMatchObject({ status: 404 });
+    expect(outlineDoc).not.toHaveBeenCalled();
+    expect(applyDocOps).not.toHaveBeenCalled();
+  });
+
+  it("refuses edits and pointing from a member who can only read the hub", async () => {
+    vi.mocked(loadHubAccess).mockResolvedValue({ hub: { id: "hub1" }, canEdit: false } as any);
+    await expect(runEditContent(ctx, { target: HUB, edits: DELETE })).rejects.toMatchObject({ status: 403 });
+    await expect(runPointAtContent(ctx, { target: HUB, blockId: "b1" })).rejects.toMatchObject({ status: 403 });
+    expect(applyDocOps).not.toHaveBeenCalled();
+    expect(pointAgent).not.toHaveBeenCalled();
+  });
+
+  it("edits a hub its editor can change, without touching the page table", async () => {
+    const result = await runEditContent(ctx, { target: HUB, edits: DELETE });
+    expect(vi.mocked(applyDocOps).mock.calls[0]![0]).toBe("resources:hub1:body");
+    expect(vi.mocked(applyDocOps).mock.calls[0]![2]).toBe("me");
+    expect(db.page.update).not.toHaveBeenCalled();
+    expect(announce.mock.calls[0]![0].presenceRoom).toBeUndefined();
+    expect(result).toMatchObject({ target: HUB, hashes: { b1: "h2" }, seenBy: 2 });
   });
 });
 

@@ -4980,19 +4980,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "outline_content",
-  "description": "List a page's or blog post's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
+  "description": "List a page's, blog post's or Resources hub's blocks, one row each: id, type, depth, parentId, an 80-character text preview, childCount, table size, hash, and for blocks with children a treeHash covering the block and everything under it. Start here before edit_content: it gives you block ids and the hashes edit_content checks. Then fetch only the blocks you need with get_content_blocks.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5026,19 +5027,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_content_blocks",
-  "description": "Read chosen blocks of a page or blog post, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
+  "description": "Read chosen blocks of a page, blog post or Resources hub, each with its hash (and treeHash when it has children). format 'markdown' (default) returns each block as Markdown, including its children; mentions read as [@Name](/members/<id>), page links as [Title](/documents/<id>). markdownSafe: false means Markdown can't hold that block exactly (callouts, toggles, columns, embeds, signing fields); edit those with JSON (the 'json' field is included for them). format 'json' returns BlockNote JSON for every block. Omit blockIds for every top-level block.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5077,19 +5079,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "edit_content",
-  "description": "Edit part of a page or blog post without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.\\nRead block ids and hashes with outline_content / get_content_blocks first; every edit on an existing block needs its expectedHash, and a stale one fails with BLOCK_CHANGED plus the block's current content. A block you already changed earlier in the same call needs no new hash.\\nReturns the new hash (and treeHash) of every block you touched, and seenBy: how many people had it open (null when unknown).",
+  "description": "Edit part of a page, blog post or Resources hub without resending the whole body. Edits apply in order, all or none, live to anyone who has it open. Before a delete, replace_all or children replacement the current state is saved to version history.\\nRead block ids and hashes with outline_content / get_content_blocks first; every edit on an existing block needs its expectedHash, and a stale one fails with BLOCK_CHANGED plus the block's current content. A block you already changed earlier in the same call needs no new hash.\\nReturns the new hash (and treeHash) of every block you touched, and seenBy: how many people had it open (null when unknown).",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -5234,19 +5237,20 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "point_at_content",
-  "description": "Put your caret, or a selection, in a page or blog post people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
+  "description": "Put your caret, or a selection, in a page, blog post or Resources hub people have open, to show them what you're looking at or about to change. Changes no content. Everyone with it open sees it under your name and colour for about a minute. blockId comes from outline_content. selectTo selects from the caret to a second point (its blockId defaults to the same block). edit_content already leaves your caret after what it wrote. Returns seenBy: how many people have it open (null when unknown); 0 means nobody saw it.",
   "inputSchema": {
     "type": "object",
     "properties": {
       "target": {
         "type": "object",
-        "description": "The document: { type: 'page', id: pageId } or { type: 'blogPost', id: postId }.",
+        "description": "The document: { type: 'page', id: pageId }, { type: 'blogPost', id: postId } or { type: 'resourcesPage', id: hubId } (a Resources hub from list_resources_pages).",
         "properties": {
           "type": {
             "type": "string",
             "enum": [
               "page",
-              "blogPost"
+              "blogPost",
+              "resourcesPage"
             ]
           },
           "id": {
@@ -10452,7 +10456,7 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
 }
 {
   "name": "get_resources_page",
-  "description": "One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
+  "description": "One Resources page: title, domain, published state and its page as Markdown. Pass hubId or domainId. A draft hub is not found unless you can edit it. To change part of the page, use edit_content with target { type: 'resourcesPage', id: hubId }. Long pages come back in chunks of limit characters: pass page.nextCursor as cursor until page.hasMore is false.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -10480,6 +10484,44 @@ exports[`MCP registered tool definitions > keeps every tool name, description, s
     "additionalProperties": false
   },
   "requiredScope": "mcp:read"
+}
+{
+  "name": "manage_resources_page",
+  "description": "Change a Resources hub's details. Actions: rename (title, up to 120 characters), publish (all members see it), unpublish (back to a draft only its editors see). Only Core, the hub's creator and the leads of its domain this term can change a hub. To edit the page itself, use edit_content with target { type: 'resourcesPage', id: hubId }.",
+  "inputSchema": {
+    "type": "object",
+    "properties": {
+      "action": {
+        "type": "string",
+        "enum": [
+          "rename",
+          "publish",
+          "unpublish"
+        ]
+      },
+      "hubId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A hub id from list_resources_pages."
+      },
+      "domainId": {
+        "type": "string",
+        "minLength": 1,
+        "description": "A domain id from list_domains. Used when hubId is not given."
+      },
+      "title": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 120,
+        "description": "For rename."
+      }
+    },
+    "required": [
+      "action"
+    ],
+    "additionalProperties": false
+  },
+  "requiredScope": "mcp:write"
 }
 {
   "name": "list_expenses",
