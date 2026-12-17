@@ -382,3 +382,12 @@ describe("Core viewing a mentor", () => {
     expect(container.querySelector('[aria-label="Mentees"]')).not.toBeNull();
   });
 });
+
+describe("past pairings", () => {
+  it("stacks role and project under the name on phones and shows the full text on hover", async () => {
+    await mount(base("public", { pastMentors: [{ person: person("ava", "Ava"), projectName: "Tuck", termCode: "26W" }] }));
+    const role = [...container.querySelectorAll("span")].find((s) => s.textContent?.includes("· Tuck"))!;
+    expect(role.getAttribute("title")).toBe(role.textContent);
+    expect(role.parentElement!.className).toContain("flex-col sm:flex-row");
+  });
+});

@@ -616,13 +616,15 @@ function PastList({ title, past }: { title: string; past: PastPairing[] }) {
           className={cn("flex items-center gap-3 py-2.5", i < past.length - 1 && "border-b border-os-container")}
         >
           <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" className="shrink-0" />
-          <Link to={`/members/${p.person.id}`} className="min-w-0 wrap-anywhere text-sm font-medium text-foreground hover:underline">
-            {p.person.name}
-          </Link>
-          <span className="min-w-0 flex-1 truncate text-sm text-os-grey">
-            {p.person.role} · {p.projectName}
-          </span>
-          <span className="text-sm text-os-grey">{p.termCode}</span>
+          <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-3">
+            <Link to={`/members/${p.person.id}`} className="min-w-0 self-start wrap-anywhere text-sm font-medium text-foreground hover:underline sm:self-auto">
+              {p.person.name}
+            </Link>
+            <span title={`${p.person.role} · ${p.projectName}`} className="min-w-0 flex-1 truncate text-sm text-os-grey">
+              {p.person.role} · {p.projectName}
+            </span>
+          </div>
+          <span className="shrink-0 text-sm text-os-grey">{p.termCode}</span>
         </div>
       ))}
     </section>
@@ -675,7 +677,7 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">
                   <span className={cn(NAME, "wrap-anywhere text-base")}>{m.person.name}</span>
-                  <span className="truncate text-sm text-os-grey">
+                  <span title={`${m.person.role} · on ${m.projectName}`} className="truncate text-sm text-os-grey">
                     {m.person.role} · on {m.projectName}
                   </span>
                 </span>
