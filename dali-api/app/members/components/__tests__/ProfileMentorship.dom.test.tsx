@@ -408,7 +408,7 @@ describe("shared notepad", () => {
 
   it("sets the notes at the goals' text size, reaching into the editor", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));
-    expect(container.querySelector('[data-testid="notepad"]')!.className).toContain("[&_.bn-editor]:!text-sm");
+    expect(container.querySelector('[data-testid="notepad-frame"]')!.className).toContain("doc-canvas--small");
   });
 
   it("names the notepad for screen readers by who the notes are with", async () => {

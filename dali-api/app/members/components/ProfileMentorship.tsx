@@ -367,7 +367,7 @@ function Notepad({
   }, [pageId, fetcher.data?.pageId, revalidate]);
   if (!id || !collabToken) return <p className="text-sm text-os-muted">Opening your notepad…</p>;
   return (
-    <div data-testid="notepad-frame" className="-mx-2 rounded-os-item px-2 py-1 transition-colors focus-within:bg-os-hover">
+    <div data-testid="notepad-frame" className="doc-canvas--small -mx-2 rounded-os-item px-2 py-1 transition-colors focus-within:bg-os-hover">
       <DocEditor
         key={id}
         features="notes"
@@ -375,7 +375,7 @@ function Notepad({
         collab={{ documentName: pageDocName(id), token: collabToken, userName }}
         placeholder="Type a note…"
         ariaLabel={`Notes with ${withName}`}
-        className="dali-doc--flush min-h-24 [&_.bn-editor]:!text-sm"
+        className="dali-doc--flush min-h-24"
       />
     </div>
   );
