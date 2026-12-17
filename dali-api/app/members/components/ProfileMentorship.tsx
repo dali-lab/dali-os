@@ -11,7 +11,7 @@ import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
-import { CARD_PRESSABLE, TEXT_ACTION } from "./profile-styles";
+import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 import { formatOneOnOne, type OneOnOne } from "~/mentorship/lib/one-on-one";
@@ -121,7 +121,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
       align="right"
       ariaLabel="Set your 1:1 time"
       trigger={
-        <button type="button" className={cn("text-[13px]", TEXT_ACTION)}>
+        <button type="button" className={cn("text-[13px]", TEXT_ACTION, TOUCH_TARGET)}>
           {slot ? "Reschedule" : "Set a 1:1 time"}
         </button>
       }
@@ -307,7 +307,8 @@ function Goals({
           </li>
         ))}
         {canAdd && (
-          <li className="-mx-2 flex items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
+          <li>
+            <label className="-mx-2 flex cursor-text items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
             <span aria-hidden className="size-4 shrink-0 rounded border border-border bg-background" />
             <input
               aria-label="New goal"
@@ -326,6 +327,7 @@ function Goals({
               style={{ backgroundColor: "transparent" }}
               className="min-w-0 flex-1 appearance-none rounded-none border-0 p-0 text-sm leading-5 text-foreground shadow-none outline-none ring-0 placeholder:text-os-muted"
             />
+            </label>
           </li>
         )}
         {!canAdd && goals.length === 0 && <li className="py-2 text-sm text-os-muted">No goals yet.</li>}
@@ -397,7 +399,7 @@ function SelfMentee({
         <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" className="shrink-0" />
         <div className="flex min-w-32 flex-1 flex-col gap-1">
           <span className={EYEBROW}>Your mentor</span>
-          <Link to={`/members/${mentor.id}`} className={cn(NAME, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
+          <Link to={`/members/${mentor.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
             {mentor.name}
           </Link>
           <span className="text-sm text-os-grey">
@@ -480,8 +482,8 @@ function MenteeRows({
           <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
             <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
             <div className="flex min-w-0 flex-col items-start">
-              <Link to={`/members/${m.person.id}`} title={m.person.name} className={cn(NAME, "max-w-full truncate text-sm hover:underline")}>
-                {m.person.name}
+              <Link to={`/members/${m.person.id}`} title={m.person.name} className={cn(NAME, TOUCH_TARGET, "flex max-w-full text-sm hover:underline")}>
+                <span className="truncate">{m.person.name}</span>
               </Link>
               <span className="text-sm text-os-grey">{m.person.role}</span>
               {showOneOnOne && m.oneOnOne && (
@@ -571,7 +573,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           <div className="flex items-center gap-3.5">
             <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
             <div className="flex min-w-0 flex-col">
-              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-base")}>
+              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, TOUCH_TARGET, "self-start wrap-anywhere text-base")}>
                 {pairing.person.name}
               </Link>
               <span className="text-sm text-os-grey">{pairing.person.role}</span>

@@ -312,8 +312,31 @@ describe("goal list shapes", () => {
 describe("add a goal", () => {
   it("shows keyboard focus on the add-a-goal row, not just a caret", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));
-    const row = container.querySelector('input[aria-label="New goal"]')!.closest("li")!;
+    const row = container.querySelector('input[aria-label="New goal"]')!.closest("label")!;
     expect(row.className).toContain("focus-within:bg-os-hover");
+  });
+
+  it("makes the whole add-a-goal row a label, so a tap anywhere in it focuses the input", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const input = container.querySelector('input[aria-label="New goal"]')!;
+    const label = input.closest("label")!;
+    expect(label.parentElement!.tagName).toBe("LI");
+    expect(label.className).toContain("py-3");
+  });
+});
+
+describe("touch targets", () => {
+  it("grows Set a 1:1 time and the mentee name links to 44px on touch screens", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const setTime = [...container.querySelectorAll("button")].find((b) => /Set a 1:1 time|Reschedule/.test(b.textContent ?? ""))!;
+    expect(setTime.className).toContain("touch:before:-inset-y-[13px]");
+    act(() => root.unmount());
+    container.remove();
+    await mount(base("self", { mentees: [pairing("p2", "Casey")] }));
+    const link = container.querySelector('a[href="/members/u-p2"]')!;
+    expect(link.className).toContain("touch:before:-inset-y-[13px]");
+    expect(link.className).not.toContain("truncate");
+    expect(link.querySelector("span")!.className).toContain("truncate");
   });
 });
 
