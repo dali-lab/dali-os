@@ -143,9 +143,22 @@ describe("ListView", () => {
   });
 
   it("shows the search art when filters leave no tasks", async () => {
+    await render("/?view=list&owner=nobody");
+    expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
+  });
+
+  it("still calls an empty sprint empty when a filter is on", async () => {
     await render(`/?view=list&sprint=${new Date(start + 14 * DAY).toISOString().slice(0, 10)}&overdue=1`);
+    expect(container.textContent).toContain("No tasks here");
+    expect(container.textContent).not.toContain("No tasks match");
+  });
+
+  it("says filters matched nothing when Show done off hides every task in the sprint", async () => {
+    window.localStorage.setItem("dali.progress.display.p1", JSON.stringify({ showDone: false }));
+    await render("/?view=list", true, tasks.filter((t) => t.id === "c"));
     expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
     expect(container.textContent).toContain("No tasks match");
+    expect(container.textContent).not.toContain("No tasks here");
   });
 
   it("puts the empty state outside the sideways-scrolling table so it stays on screen", async () => {

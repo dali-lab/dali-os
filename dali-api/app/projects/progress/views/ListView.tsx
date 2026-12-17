@@ -16,7 +16,7 @@ import { useProgress } from "../context";
 import { flattenSprints, formatDay } from "../sprints";
 import { useDueFilter } from "../hooks";
 import { useRegisterTaskOrder } from "../task-order";
-import { DEFAULT_DUE, LIST_COLUMN_LABELS, activeFilterCount, type ListColumn } from "../state";
+import { LIST_COLUMN_LABELS, type ListColumn } from "../state";
 import type { ProgressTask } from "../types";
 import { BulkBar } from "../list/BulkBar";
 import { postBulk, type BulkRequest } from "../list/bulk-client";
@@ -127,7 +127,7 @@ function Cell({ task, column, lookups, todayMs, memberPhotos, statusLabels, alum
   }
 }
 
-export function ListView({ tasks, allTasks, sprint, filters, display, openTask }: ListViewProps) {
+export function ListView({ tasks, allTasks, sprint, display, openTask }: ListViewProps) {
   const { data, options, boardKind, projectId, canEdit } = useProgress();
   const toast = useToast();
   const revalidator = useRevalidator();
@@ -145,14 +145,15 @@ export function ListView({ tasks, allTasks, sprint, filters, display, openTask }
   const lookups = useMemo(() => buildListLookups(options, sprints, alumNames), [options, sprints, alumNames]);
   const memberPhotos = useMemo(() => new Map(data.members.map((m) => [m.id, m.photoUrl])), [data.members]);
   const columns = visibleListColumns(boardKind, display);
-  const { scope: scopeByDue, active: dueActive, due } = useDueFilter();
+  const { scope: scopeByDue } = useDueFilter();
+  const sprintStart = sprint.all ? null : (sprint.selected?.startsOn ?? null);
   const rows = useMemo(
     () =>
       sortListTasks(
         scopeByDue(
           scopeListTasks(
             tasks,
-            sprint.all ? null : (sprint.selected?.startsOn ?? null),
+            sprintStart,
             display.showDone,
             boardPolicy(boardKind).display.hiddenWhenOff,
           ),
@@ -160,13 +161,11 @@ export function ListView({ tasks, allTasks, sprint, filters, display, openTask }
         sort,
         lookups,
       ),
-    [tasks, sprint.all, sprint.selected, display.showDone, boardKind, sort, lookups, scopeByDue],
+    [tasks, sprintStart, display.showDone, boardKind, sort, lookups, scopeByDue],
   );
 
   const boardHasTasks = allTasks.length > 0;
-  const filtered =
-    boardHasTasks &&
-    (activeFilterCount(filters) > 0 || !!filters.query || !!filters.initiative || (dueActive && due !== DEFAULT_DUE));
+  const filtered = allTasks.some((t) => sprintStart === null || t.sprintStartsOn === sprintStart);
   const emptySprint = boardHasTasks && !filtered;
   const rowIds = useMemo(() => rows.map((r) => r.id), [rows]);
   useRegisterTaskOrder(rowIds);
