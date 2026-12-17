@@ -4,7 +4,10 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 
-vi.mock("~/components/doc/DocEditor", () => ({ DocEditor: () => createElement("div", { "data-testid": "notepad" }) }));
+vi.mock("~/components/doc/DocEditor", () => ({
+  DocEditor: (p: { className?: string; ariaLabel?: string }) =>
+    createElement("div", { "data-testid": "notepad", className: p.className, "data-aria-label": p.ariaLabel }),
+}));
 
 import { ProfileMentorshipTab, notesForCells } from "../ProfileMentorship";
 import type { CurrentPairing, ProfileMentorship } from "~/members/lib/profile-mentorship.server";
@@ -320,6 +323,15 @@ describe("your mentor card", () => {
     const link = container.querySelector('a[href="/members/u-p1"]')!;
     expect(link.className).toContain("self-start");
     expect(link.className).toContain("hover:underline");
+  });
+});
+
+describe("shared notepad", () => {
+  it("starts three lines tall and grows with the notes", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const pad = container.querySelector('[data-testid="notepad"]')!;
+    expect(pad.className).toContain("min-h-24");
+    expect(pad.className).not.toContain("min-h-[160px]");
   });
 });
 

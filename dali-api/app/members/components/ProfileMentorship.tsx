@@ -361,7 +361,7 @@ function Notepad({
       density="compact"
       collab={{ documentName: pageDocName(id), token: collabToken, userName }}
       placeholder="Type a note…"
-      className="dali-doc--flush min-h-[160px] text-sm"
+      className="dali-doc--flush min-h-24 text-sm"
     />
   );
 }
