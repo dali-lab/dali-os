@@ -20,7 +20,7 @@ import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.
 export const ID_CARD_PRESSABLE =
   "outline-none transition-[opacity,scale] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
 
-const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
+const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-[13px] font-medium leading-4 text-os-id-chip-ink";
 
 export function idCardChips({
   member,
@@ -143,7 +143,7 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="grid grid-cols-1 gap-5 rounded-[30px] bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3.5">
@@ -157,8 +157,14 @@ export function ProfileIdCard({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="wrap-anywhere text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {subline && <p className="wrap-anywhere text-[13px] font-semibold leading-[18px]">{subline}</p>}
+            <h1 className="wrap-anywhere text-[26px] font-bold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+            {subline && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
+            {presenceLabel && (
+              <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
+                {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
+                {presenceLabel}
+              </p>
+            )}
           </div>
         </div>
 
@@ -207,19 +213,13 @@ export function ProfileIdCard({
                     target={l.key === "phone" ? undefined : "_blank"}
                     rel="noreferrer"
                     aria-label={l.label}
-                    className={cn("flex size-9 shrink-0 items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink hover:opacity-90", ID_CARD_PRESSABLE)}
+                    className={cn("flex size-9 shrink-0 items-center justify-center rounded-os-item bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
                   >
                     {l.icon}
                   </a>
                 </li>
               ))}
             </ul>
-          )}
-          {presenceLabel && (
-            <span className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-              {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
-              {presenceLabel}
-            </span>
           )}
         </div>
         {(onEditProfile || cta) && (
@@ -229,7 +229,7 @@ export function ProfileIdCard({
                 type="button"
                 onClick={onEditProfile}
                 aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
-                className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-os-id-chip px-4 py-3 text-[15px] font-extrabold text-os-id-chip-ink hover:opacity-90", ID_CARD_PRESSABLE)}
+                className={cn("flex w-full items-center justify-center gap-2 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
               >
                 <Pencil className="size-4" aria-hidden />
                 Edit

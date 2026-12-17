@@ -60,7 +60,7 @@ function CardRequest({
         type="button"
         onClick={() => void send()}
         disabled={done}
-        className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-os-id-cta px-4 py-3 text-[15px] font-extrabold text-os-id-chip hover:opacity-95 disabled:opacity-70", ID_CARD_PRESSABLE)}
+        className={cn("flex w-full items-center justify-center gap-2 rounded-os-item bg-os-id-cta px-4 py-2.5 text-sm font-semibold text-os-id-chip hover:opacity-90 disabled:opacity-70", ID_CARD_PRESSABLE)}
       >
         <Icon className="size-4" aria-hidden />
         {done ? copy.sentLabel : copy.label}

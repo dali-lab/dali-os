@@ -119,6 +119,12 @@ describe("ProfileIdCard", () => {
     }
   });
 
+  it("shows last active under the name, beside the handle", async () => {
+    await mount({});
+    const nameBlock = container.querySelector("h1")!.parentElement!;
+    expect(nameBlock.textContent).toContain("Active 2 days ago");
+  });
+
   it("drops the DALI profile eyebrow", async () => {
     await mount({});
     expect(container.textContent).not.toContain("DALI profile");
