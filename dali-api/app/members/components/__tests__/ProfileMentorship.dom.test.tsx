@@ -266,7 +266,8 @@ describe("mentorship notes list", () => {
       }),
     );
     const notes = [...container.querySelectorAll<HTMLButtonElement>("li > button")];
-    expect(notes.map((b) => b.getAttribute("aria-label"))).toEqual(["Week 2, Room for improvement", "Week 1, Excellent"]);
+    expect(notes.map((b) => b.getAttribute("aria-label"))).toEqual([null, null]);
+    expect(notes.map((b) => b.querySelector("span > span")!.textContent)).toEqual(["Week 2, Room for improvement", "Week 1, Excellent"]);
     for (const b of notes) {
       const face = b.querySelector("svg")!;
       expect(face.parentElement).toBe(b);
@@ -276,6 +277,19 @@ describe("mentorship notes list", () => {
     expect(notes[0].querySelector("svg")!.getAttribute("class")).toContain("text-os-amber");
     expect(notes[1].querySelector("svg")!.getAttribute("class")).toContain("text-os-green");
     expect(container.querySelector('[aria-label="Note due"]')).toBeNull();
+  });
+});
+
+describe("a note's text in the notes list", () => {
+  it("is part of the row's name and wraps a long pasted link instead of clipping it", async () => {
+    const url = "https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789/edit";
+    const p = { ...pairing("p1", "Jonah", [cell(1, "submitted", "Good")]), notes: [{ id: "n1", weekOfIso: "x", vibe: "Good" as const, text: url }] };
+    await mount(base("admin", { mentor: p }));
+    const row = container.querySelector<HTMLButtonElement>("li > button")!;
+    expect(row.hasAttribute("aria-label")).toBe(false);
+    expect(row.textContent).toContain(url);
+    const text = [...row.querySelectorAll("span")].find((s) => s.textContent === url)!;
+    expect(text.className).toContain("wrap-anywhere");
   });
 });
 

@@ -199,13 +199,15 @@ function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: M
           <button
             type="button"
             onClick={() => onOpen(n.id)}
-            aria-label={`Week ${n.week}${n.vibe ? `, ${VIBE_META[n.vibe].label}` : ""}`}
             className={cn("-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-os-item px-2 py-3 text-left hover:bg-os-hover", CARD_PRESSABLE)}
           >
             <VibeFace vibe={n.vibe} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm text-foreground">Week {n.week}</span>
-              {n.text && <span className="text-sm text-os-grey">{n.text}</span>}
+              <span className="text-sm text-foreground">
+                Week {n.week}
+                {n.vibe && <span className="sr-only">, {VIBE_META[n.vibe].label}</span>}
+              </span>
+              {n.text && <span className="wrap-anywhere text-sm text-os-grey">{n.text}</span>}
             </span>
           </button>
         </li>
