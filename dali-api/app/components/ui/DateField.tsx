@@ -401,7 +401,7 @@ export function DateField({
     "rounded px-1.5 py-0.5 text-sm font-medium text-foreground hover:bg-muted focus:outline-none focus:ring-1 focus:ring-os-accent/40";
 
   return (
-    <span className={cn("inline-block", className)}>
+    <span className={cn("relative inline-block", className)}>
       {name && (
         <input
           type={mode}
