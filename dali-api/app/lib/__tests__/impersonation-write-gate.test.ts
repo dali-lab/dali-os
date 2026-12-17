@@ -6,12 +6,10 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const mockResolveBetterAuthAuth = vi.hoisted(() => vi.fn());
-const mockGetBetterAuthUser = vi.hoisted(() => vi.fn());
 const mockStopImpersonating = vi.hoisted(() => vi.fn());
 
 vi.mock("~/lib/betterauth-compat.server", () => ({
   resolveBetterAuthAuth: mockResolveBetterAuthAuth,
-  getBetterAuthUser: mockGetBetterAuthUser,
 }));
 vi.mock("~/lib/betterauth.server", () => ({
   auth: { api: { stopImpersonating: mockStopImpersonating } },
@@ -120,12 +118,11 @@ describe("requireAuth on the member's own session", () => {
 });
 
 // The write gate must never trap an admin inside a session they cannot leave.
-// /admin/stop-impersonating resolves its own session via getBetterAuthUser, so
+// /admin/stop-impersonating resolves its own session via resolveBetterAuthAuth, so
 // it does not pass through requireAuth at all — this pins that.
 describe("/admin/stop-impersonating", () => {
   it("still works from an impersonated session, despite being a POST", async () => {
     impersonated();
-    mockGetBetterAuthUser.mockResolvedValue({ sub: "member-1" });
     mockStopImpersonating.mockResolvedValue({
       headers: new Headers({ "set-cookie": "dali.session_token=restored" }),
     });
