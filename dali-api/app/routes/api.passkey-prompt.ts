@@ -2,6 +2,7 @@ import type { Route } from "./+types/api.passkey-prompt";
 import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
 import { prisma } from "~/lib/db.server";
 import {
+  passkeyPromptDismissed,
   shouldOfferPasskey,
   setPasskeyPromptDismissed,
 } from "~/lib/passkey-prompt.server";
@@ -19,6 +20,7 @@ import {
 //        /passkey/verify-registration — this route only manages the nag cookie.
 
 export async function loader({ request }: Route.LoaderArgs) {
+  if (passkeyPromptDismissed(request)) return { offer: false };
   // Require a BetterAuth session, not just any session: enrollment hits a
   // BetterAuth endpoint, so a user still on a legacy session (requireAuth would
   // honor it) would get a 401 from the ceremony. The legacy-session upgrade

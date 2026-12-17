@@ -30,6 +30,7 @@ import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { currentTermStrict } from "~/lib/roles";
 import { loadShellUser } from "~/lib/shell-user.server";
 import { loadLabProgress } from "~/alumni/lib/alumni-onboarding.server";
+import { listMyProjectTasks } from "~/lib/tasks.server";
 import { loader } from "../home";
 
 beforeEach(() => {
@@ -37,6 +38,23 @@ beforeEach(() => {
 });
 
 describe("home loader", () => {
+  it("starts the task and alumni reads without waiting for the viewer's row", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.mocked(listMyProjectTasks).mockClear();
+    vi.mocked(readOnlyRoles).mockClear();
+    vi.mocked(loadShellUser).mockImplementationOnce(async () => {
+      await gate;
+      return { timeZone: "America/New_York", birthday: null, alumniOnboardedAt: null, alumniOnboardingStep: null } as never;
+    });
+    const pending = loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(listMyProjectTasks).toHaveBeenCalled();
+    expect(readOnlyRoles).toHaveBeenCalled();
+    release();
+    expect(await pending).toMatchObject({ tz: "America/New_York" });
+  });
+
   it("gives alumni the home page instead of sending them to Community", async () => {
     const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     expect(res).not.toBeInstanceOf(Response);
