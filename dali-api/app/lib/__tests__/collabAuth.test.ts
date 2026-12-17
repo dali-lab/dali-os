@@ -50,6 +50,7 @@ import { partnerHasProjectAccess } from "~/partners/lib/partner-access";
 import { getCycleConfidentialityState } from "~/hiring/lib/confidentiality";
 import { PAGE_ACCESS_SELECT, getPageAccess } from "~/lib/pageAccess.server";
 import { COLLAB_SOURCES } from "~/collab/sources";
+import { submissionDocRoom } from "~/education/lib/assignments.server";
 import { authorizeCollabDoc } from "../collabAuth.server";
 import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 
@@ -553,6 +554,13 @@ describe("authorizeCollabDoc", () => {
       mockPrisma.educationSubmission.findUnique.mockResolvedValue(submission("user1"));
       mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
       expect(await authorizeCollabDoc("user1", "edusubmission:s1:content")).toMatchObject(allowed());
+    });
+
+    it("allows the owning student on the room their submission is bound to", async () => {
+      mockPrisma.educationSubmission.findUnique.mockResolvedValue(submission("user1"));
+      mockPrisma.instructorAssignment.findFirst.mockResolvedValue(null);
+      expect(await authorizeCollabDoc("user1", submissionDocRoom("s1"))).toMatchObject(allowed());
+      expect(mockPrisma.educationSubmission.findUnique).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "s1" } }));
     });
 
     it("rejects a different student on someone else's content doc", async () => {
