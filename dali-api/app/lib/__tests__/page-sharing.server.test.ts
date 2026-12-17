@@ -19,6 +19,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateFavoritesForShares: vi.fn() }));
 vi.mock("~/lib/groups.server", () => ({
   listVisibleGroupIdsForUser: vi.fn().mockResolvedValue([]),
   resolveGroupMembers: vi.fn().mockResolvedValue([]),
@@ -26,6 +27,7 @@ vi.mock("~/lib/groups.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { invalidateFavoritesForShares } from "~/lib/layout-cache.server";
 import { listVisibleGroupIdsForUser } from "~/lib/groups.server";
 import { elevatedRolesWithheld, runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 import {
@@ -209,6 +211,19 @@ describe("removePageShare", () => {
       data: { principalType: "Group", principalId: "g1" },
       request: undefined,
     });
+  });
+
+  it("drops the page from the removed principal's cached sidebar", async () => {
+    m.pageShare.findFirst.mockResolvedValue({ principalType: "User", principalId: "u1" });
+    await removePageShare("p1", "s1", "actor");
+    expect(invalidateFavoritesForShares).toHaveBeenCalledWith([{ principalType: "User", principalId: "u1" }]);
+  });
+
+  it("keeps the cached sidebar when the delete fails", async () => {
+    m.pageShare.findFirst.mockResolvedValue({ principalType: "User", principalId: "u1" });
+    m.pageShare.deleteMany.mockRejectedValue(new Error("boom"));
+    await expect(removePageShare("p1", "s1", "actor")).rejects.toThrow("boom");
+    expect(invalidateFavoritesForShares).not.toHaveBeenCalled();
   });
 
   it("does nothing for a stale share id", async () => {
