@@ -104,7 +104,11 @@ const baseData = () => ({
   },
   people: PEOPLE,
   unplaced: 0,
-  filterOptions: { classYears: [{ value: 2020, count: 2 }], roles: [], projects: [] },
+  filterOptions: {
+    classYears: [{ value: 2020, count: 2 }],
+    roles: [] as { value: string; count: number }[],
+    projects: [] as { id: string; name: string; term: string; count: number }[],
+  },
   events: [event("ev1"), event("on1", { online: true, location: "Online", lat: null, lng: null, title: "Online chat" })],
   tz: "America/New_York",
   openTo: { coffeeChats: false, resumeReviews: false },
@@ -143,8 +147,9 @@ async function mount(
   });
 }
 
-const click = async (el: Element) =>
+const click = async (el: Element | null) =>
   act(async () => {
+    if (!el) throw new Error("click: element not found");
     (el as HTMLElement).dispatchEvent(new MouseEvent("click", { bubbles: true }));
   });
 const button = (name: string | RegExp) =>

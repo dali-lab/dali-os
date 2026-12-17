@@ -9,8 +9,8 @@ describe("status meanings use the os status tokens", () => {
     ["education/components/RosterMatrix.tsx", "text-os-green"],
     ["components/ui/Pill.tsx", 'success: "bg-os-green/15 text-os-green"'],
     ["education/routes/education.tsx", 'Approved: "success"'],
-    ["members/components/ComplianceBlock.tsx", "bg-os-green text-os-bg"],
-    ["members/components/MemberProfileView.tsx", '"bg-os-green"'],
+    ["members/components/ProfileActivity.tsx", "text-os-green"],
+    ["members/components/ProfileIdCard.tsx", "bg-os-green"],
     ["admin/components/PayrollUploadModal.tsx", "text-os-green"],
     ["projects/components/FinalizeModal.tsx", 'text-os-green">{savedNote}'],
   ])("%s marks success with os-green", (file, needle) => {

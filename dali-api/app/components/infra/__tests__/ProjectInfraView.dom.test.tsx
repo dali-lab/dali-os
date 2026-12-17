@@ -66,6 +66,9 @@ afterEach(() => {
 
 const hrefs = () => Array.from(container.querySelectorAll("a")).map((a) => a.getAttribute("href"));
 
+// The Fly chart only plots a recent window, so a fixed calendar day ages out of it.
+const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
 describe("ProjectInfraView", () => {
   it("links each Fly app and machine to Fly", () => {
     render();
@@ -148,7 +151,7 @@ describe("ProjectInfraView", () => {
   it("shows the Fly traffic chart once daily Fly usage exists", () => {
     render(
       fleet({
-        flyDaily: [{ day: "2026-10-24", app: "web", requests: 1200, errors_5xx: 3, p95_ms: 420, memory_peak_bytes: 5e8 }],
+        flyDaily: [{ day: yesterday(), app: "web", requests: 1200, errors_5xx: 3, p95_ms: 420, memory_peak_bytes: 5e8 }],
       }),
     );
     expect(container.textContent).toContain("Requests1,200");
@@ -158,7 +161,7 @@ describe("ProjectInfraView", () => {
   it("doesn't say there are no samples when only a chart has data", () => {
     render(
       fleet({
-        flyDaily: [{ day: "2026-10-24", app: "web", requests: 1, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null }],
+        flyDaily: [{ day: yesterday(), app: "web", requests: 1, errors_5xx: 0, p95_ms: null, memory_peak_bytes: null }],
       }),
     );
     expect(container.textContent).not.toContain("No usage samples yet.");
