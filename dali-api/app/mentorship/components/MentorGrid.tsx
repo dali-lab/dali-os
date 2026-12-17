@@ -81,7 +81,7 @@ export function NotePreview({ noteId, week }: { noteId: string; week: number }) 
     <div className="flex flex-col gap-1">
       <span className="text-xs text-os-grey">Week {week}</span>
       {text ? (
-        <span className="whitespace-pre-wrap">{text}</span>
+        <span className="whitespace-pre-wrap wrap-anywhere">{text}</span>
       ) : failed ? (
         <span className="text-os-muted">Couldn't load this note</span>
       ) : text === null ? (

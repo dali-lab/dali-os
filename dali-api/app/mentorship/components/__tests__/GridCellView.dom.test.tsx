@@ -108,4 +108,14 @@ describe("GridCellView", () => {
     expect(container.querySelector("span")!.className).toBe("text-xs text-os-grey");
     vi.unstubAllGlobals();
   });
+
+  it("breaks a long pasted link inside the hover card instead of running past it", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ contentJson: [{ type: "paragraph", content: [{ type: "text", text: "https://docs.google.com/document/d/1aBcDeFgHiJkLmNoPqRsTuVwXyZ" }] }] }))));
+    await act(async () => {
+      root.render(createElement(NotePreview, { noteId: "url-1", week: 2 }));
+    });
+    const text = [...container.querySelectorAll("span")].find((s) => s.textContent?.startsWith("https://"));
+    expect(text?.className).toContain("wrap-anywhere");
+    vi.unstubAllGlobals();
+  });
 });
