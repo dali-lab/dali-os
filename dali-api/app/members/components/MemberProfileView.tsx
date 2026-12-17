@@ -207,7 +207,7 @@ export function MemberProfileView({
         }
       />
 
-      <Modal open={editingAbout && canEdit} onClose={() => setEditingAbout(false)} labelledBy="edit-profile-title" containerClassName={modalCardClass("max-w-xl")}>
+      <Modal open={editingAbout && canEdit} onClose={() => setEditingAbout(false)} labelledBy="edit-profile-title" containerClassName={cn(modalCardClass("max-w-xl"), "flex flex-col")}>
         <ModalHeader titleId="edit-profile-title" title="Edit profile" onClose={() => setEditingAbout(false)} />
         <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
       </Modal>
@@ -424,11 +424,14 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
   }
 
   return (
-    <Form method="post" ref={formRef}>
+    <Form method="post" ref={formRef} className="flex min-h-0 flex-col">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
-      <div className="flex flex-col gap-3">
-        <div className={cn(formClass, "grid grid-cols-1 sm:grid-cols-[max-content_1fr]")}>
+      <div className="flex min-h-0 flex-col gap-3">
+        <div
+          data-testid="edit-profile-fields"
+          className={cn(formClass, "grid min-h-0 grid-cols-1 overflow-y-auto overscroll-contain os-scroll-fade sm:grid-cols-[max-content_1fr]")}
+        >
               <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns" htmlFor={`${fid}-pronouns`}>
                 <input
                   id={`${fid}-pronouns`}
@@ -575,7 +578,7 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
                 />
               </DetailEditRow>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div data-testid="edit-profile-footer" className="flex shrink-0 items-center justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

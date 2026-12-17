@@ -102,4 +102,14 @@ describe("AboutEditor", () => {
     const form = container.querySelector("form")!;
     expect(new FormData(form).getAll("timeZone")).toEqual(["America/New_York"]);
   });
+
+  it("keeps Save and Cancel outside the scrolling field list", async () => {
+    await renderEditor();
+    const fields = container.querySelector("[data-testid='edit-profile-fields']")!;
+    const footer = container.querySelector("[data-testid='edit-profile-footer']")!;
+    expect(fields.className).toContain("overflow-y-auto");
+    expect(fields.contains(footer)).toBe(false);
+    expect(footer.textContent).toContain("Save");
+    expect(footer.textContent).toContain("Cancel");
+  });
 });
