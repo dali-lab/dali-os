@@ -62,6 +62,18 @@ describe("GridCellView", () => {
     expect(container.textContent).toContain("Week 4, note written");
   });
 
+  it("puts the mentee's name in each cell's name, so a column of mentees' weeks reads apart", () => {
+    render(cell({ vibe: "Bad" }), { menteeName: "Sunny" });
+    expect(container.querySelector("a")!.getAttribute("aria-label")).toBe("Sunny, week 4, Concerning, open note");
+  });
+
+  it("names an empty week as writing that mentee's note, without reading the digit twice", () => {
+    render(cell({ state: "missing", noteId: null, vibe: null, canCreate: true }), { menteeName: "Sunny" });
+    const button = container.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe("Write Sunny's week 4 note");
+    expect(button.querySelector("span")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("starts loading the row's note previews when the pointer reaches a week", () => {
     const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
     vi.stubGlobal("fetch", fetchMock);

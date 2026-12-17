@@ -501,6 +501,7 @@ function MenteeRows({
                 highlightMissing={highlightMissing}
                 isCurrent={c.week === data.currentWeek}
                 onOpenNote={onOpenNote}
+                menteeName={m.person.firstName}
               />
             ))}
           </div>

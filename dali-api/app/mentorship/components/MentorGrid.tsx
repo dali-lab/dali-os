@@ -561,6 +561,7 @@ export function GridCellView({
   highlightMissing,
   isCurrent,
   onOpenNote,
+  menteeName = row.mentee?.firstName,
 }: {
   cell: GridCell;
   row: GridMenteeRow;
@@ -568,8 +569,11 @@ export function GridCellView({
   highlightMissing: boolean;
   isCurrent: boolean;
   onOpenNote: (noteId: string) => void;
+  /** Names the cell for screen readers, so a column of mentees' weeks reads apart. */
+  menteeName?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  const who = menteeName ? `${menteeName}, week ${cell.week}` : `Week ${cell.week}`;
 
   // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
   const base =
@@ -586,7 +590,7 @@ export function GridCellView({
     return (
       <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50` : UNFILLED}`}>
         {num}
-        <span className="sr-only">Week {cell.week}, note written</span>
+        <span className="sr-only">{who}, note written</span>
       </span>
     );
   }
@@ -611,7 +615,7 @@ export function GridCellView({
             if (cell.noteId) onOpenNote(cell.noteId);
           }}
           onPointerEnter={() => prefetchRow(row)}
-          aria-label={`Week ${cell.week}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
+          aria-label={`${who}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
           {num}
@@ -669,16 +673,16 @@ export function GridCellView({
   }
 
   return (
-    <Tooltip content={`Week ${cell.week} — click to open or create this week's note`}>
+    <Tooltip content={`Week ${cell.week}: open or start this week's note`}>
       <button
         type="button"
         onClick={openNote}
         disabled={busy}
+        aria-label={menteeName ? `Write ${menteeName}'s week ${cell.week} note` : `Write the week ${cell.week} note`}
         className={`group ${base} ${style} ${hover}`}
       >
-        <span className="group-hover:hidden">{num}</span>
+        <span aria-hidden className="group-hover:hidden">{num}</span>
         <Plus className="hidden h-3 w-3 text-foreground group-hover:block" aria-hidden />
-        <span className="sr-only">Open note for week {cell.week}</span>
       </button>
     </Tooltip>
   );
