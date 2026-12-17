@@ -120,7 +120,7 @@ function SegmentedThumb({ thumb }: { thumb: { left: number; width: number } | nu
 function osSegmentedItemClass(active: boolean, size: SegmentedSize, hasThumb = false) {
   return cn(
     "relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
-    size === "sm" && "px-3 py-1 text-xs touch:py-[10px]",
+    size === "sm" && "px-3 py-1 text-xs touch:min-h-[40px]",
     size === "toolbar" && "h-[30px] px-3.5 text-sm touch:h-[40px]",
     size === "md" && "h-[30px] px-[14px] text-sm touch:h-[40px]",
     active

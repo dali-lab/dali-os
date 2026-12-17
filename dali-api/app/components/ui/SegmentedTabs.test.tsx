@@ -43,13 +43,16 @@ describe("SegmentedTabButtons", () => {
 });
 
 describe("SegmentedTabButtons island", () => {
-  function mountItems(items: Parameters<typeof SegmentedTabButtons>[0]["items"]) {
+  function mountItems(
+    items: Parameters<typeof SegmentedTabButtons>[0]["items"],
+    size?: Parameters<typeof SegmentedTabButtons>[0]["size"],
+  ) {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
       root.render(
-        createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "View" })),
+        createElement(MemoryRouter, null, createElement(SegmentedTabButtons, { items, label: "View", size })),
       );
     });
     return [...container.querySelectorAll<HTMLElement>('[role="tab"], a')];
@@ -72,6 +75,11 @@ describe("SegmentedTabButtons island", () => {
       { label: "Week", onClick: () => {} },
     ]);
     expect(tabs.every((t) => t.className.split(" ").includes("touch:h-[40px]"))).toBe(true);
+  });
+
+  it("keeps small tabs at least 40px tall on touch screens", () => {
+    const tabs = mountItems([{ label: "Day", active: true, onClick: () => {} }], "sm");
+    expect(tabs[0].className.split(" ")).toContain("touch:min-h-[40px]");
   });
 
   it("renders an icon beside the label", () => {

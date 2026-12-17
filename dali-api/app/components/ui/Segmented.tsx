@@ -133,7 +133,6 @@ export function Segmented<T extends string>({
             onClick={() => pick(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              // 36px total at md (28px thumb inside the 4px-padded frame).
               "relative inline-flex items-center justify-center font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus",
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "pills" &&
