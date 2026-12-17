@@ -378,6 +378,13 @@ describe("shared notepad", () => {
     expect(pad.className).not.toContain("min-h-[160px]");
   });
 
+  it("shows keyboard focus on the notepad the way the add-a-goal row does", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const frame = container.querySelector('[data-testid="notepad-frame"]')!;
+    expect(frame.contains(container.querySelector('[data-testid="notepad"]'))).toBe(true);
+    expect(frame.className).toContain("focus-within:bg-os-hover");
+  });
+
   it("names the notepad for screen readers by who the notes are with", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));
     expect(container.querySelector('[data-testid="notepad"]')!.getAttribute("data-aria-label")).toBe("Notes with Noor");
