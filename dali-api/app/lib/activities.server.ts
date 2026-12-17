@@ -283,34 +283,31 @@ export async function resolveActiveActivitiesForUser(
   );
   const rows = upcoming.filter((a) => a.startsAt <= now && a.endsAt >= now);
 
-  const out: ActiveActivity[] = [];
-  for (const a of rows) {
-    if (!(await isAssigned(a, userId, roles))) continue;
-    const mech = mechanicServer(a.kind);
-    const overlay = mech?.overlayPayload?.(a, pathname) ?? null;
-    // Only the mechanics that summarize need the member's events; fetch them
-    // lazily so a non-summarizing mechanic (or none) costs no extra query.
-    let progressLabel: string | null = null;
-    if (mech?.bannerSummary) {
-      // In Team mode the bar counts the TEAM's progress — a code a partner
-      // found is found, so a bar reading "2/8" next to a partner's "5/8" would
-      // just be wrong. One extra indexed read, and only for team activities.
-      const team = await resolveTeamForMember(a, userId);
-      const events = await prisma.activityEvent.findMany({
-        where: { activityId: a.id, userId: team ? { in: team.memberIds } : userId },
-      });
-      progressLabel = mech.bannerSummary(a, events);
-    }
-    out.push({
-      id: a.id,
-      kind: a.kind as ActivityKind,
-      name: a.name,
-      endsAt: a.endsAt.toISOString(),
-      overlay,
-      progressLabel,
-    });
-  }
-  return out;
+  const resolved = await Promise.all(
+    rows.map(async (a): Promise<ActiveActivity | null> => {
+      if (!(await isAssigned(a, userId, roles))) return null;
+      const mech = mechanicServer(a.kind);
+      const overlay = mech?.overlayPayload?.(a, pathname) ?? null;
+      let progressLabel: string | null = null;
+      if (mech?.bannerSummary) {
+        // Team mode counts the team's progress, so the bar matches every teammate's.
+        const team = await resolveTeamForMember(a, userId);
+        const events = await prisma.activityEvent.findMany({
+          where: { activityId: a.id, userId: team ? { in: team.memberIds } : userId },
+        });
+        progressLabel = mech.bannerSummary(a, events);
+      }
+      return {
+        id: a.id,
+        kind: a.kind as ActivityKind,
+        name: a.name,
+        endsAt: a.endsAt.toISOString(),
+        overlay,
+        progressLabel,
+      };
+    }),
+  );
+  return resolved.filter((a): a is ActiveActivity => a !== null);
 }
 
 // ─── Surface route ───────────────────────────────────────────────────────────

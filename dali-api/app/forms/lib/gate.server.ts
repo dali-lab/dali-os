@@ -27,17 +27,12 @@ export async function getBoundFormGateOutstanding(
 ): Promise<OutstandingBoundForm | null> {
   const term = await currentTerm(request);
   if (!term) return null;
-  const cycle = await prisma.staffingCycle.findUnique({
-    where: { termId: term.id },
-    select: { id: true },
-  });
-  if (!cycle) return null;
 
   // Only bound slots that are actually locked and fillable (published form with
   // a token) can gate anyone.
   const bindings = await prisma.staffingCycleFormBinding.findMany({
     where: {
-      staffingCycleId: cycle.id,
+      staffingCycle: { termId: term.id },
       gateAudience: { not: null },
       form: { published: true, publicToken: { not: null } },
     },
@@ -60,7 +55,6 @@ export async function getBoundFormGateOutstanding(
   // Cohorts drive the audience match; full-time staff resolve to NO_COHORTS, so
   // they never match and are never gated. Fixed-group membership is precomputed
   // once so includes() stays synchronous (mirrors state.server.ts).
-  const cohorts = await getSignerCohorts(userId, request);
   const fixedGroupIds = [
     ...new Set(
       bindings
@@ -68,10 +62,11 @@ export async function getBoundFormGateOutstanding(
         .map((b) => b.gateAudienceGroupId as string),
     ),
   ];
-  const userGroupIds = new Set<string>();
-  for (const gid of fixedGroupIds) {
-    if ((await resolveGroupMembers(gid)).includes(userId)) userGroupIds.add(gid);
-  }
+  const [cohorts, memberOf] = await Promise.all([
+    getSignerCohorts(userId, request),
+    Promise.all(fixedGroupIds.map(async (gid) => ((await resolveGroupMembers(gid)).includes(userId) ? gid : null))),
+  ]);
+  const userGroupIds = new Set(memberOf.filter((gid): gid is string => gid !== null));
 
   for (const b of bindings) {
     const audience = b.gateAudience;
@@ -85,23 +80,15 @@ export async function getBoundFormGateOutstanding(
     // audience and the form's own fill audience are set independently, so a
     // mismatch would dead-end them on the fill page's access screen. Re-check
     // the real fill gate before redirecting.
-    const access = await formFillAccess(
-      { id: b.formId },
-      userId,
-      request,
-    );
+    const [access, cycleIds] = await Promise.all([
+      formFillAccess({ id: b.formId }, userId, request),
+      boundSlotCycleIds(b.formId, b.slot),
+    ]);
     if (access !== "ok") continue;
     // Filled already (one-and-done) ⇒ nothing owed. Spans every cycle the form
     // is bound to, not just this term's, so a re-bind doesn't gate a member
     // back into a form they've filled.
-    if (
-      await existingBoundSubmission(
-        userId,
-        await boundSlotCycleIds(b.formId, b.slot),
-        b.slot,
-      )
-    )
-      continue;
+    if (await existingBoundSubmission(userId, cycleIds, b.slot)) continue;
     return {
       token: b.form.publicToken as string,
       slot: b.slot,

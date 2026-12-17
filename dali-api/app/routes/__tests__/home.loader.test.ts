@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findMany: vi.fn(async () => []) } } }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(async () => null),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -16,7 +15,7 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   savedOnboardingStep: (raw: string | null) => (raw === "lab" || raw === "about" ? raw : null),
 }));
 vi.mock("~/lib/tasks.server", () => ({ listMyProjectTasks: vi.fn(async () => []), listOpenTasks: vi.fn(async () => []) }));
-vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({})) }));
+vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({ isLabMember: true })) }));
 vi.mock("~/components/CommandPalette", () => ({ resultIcon: vi.fn() }));
 vi.mock("~/members/lib/home-timeline.server", () => ({
   loadHomeEvents: vi.fn(async () => [{ id: "e1" }]),
@@ -31,6 +30,7 @@ import { readOnlyRoles } from "~/lib/read-only-roles.server";
 import { currentTermStrict } from "~/lib/roles";
 import { loadShellUser } from "~/lib/shell-user.server";
 import { loadLabProgress } from "~/alumni/lib/alumni-onboarding.server";
+import { listMyProjectTasks } from "~/lib/tasks.server";
 import { loader } from "../home";
 
 beforeEach(() => {
@@ -38,6 +38,23 @@ beforeEach(() => {
 });
 
 describe("home loader", () => {
+  it("starts the task and alumni reads without waiting for the viewer's row", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.mocked(listMyProjectTasks).mockClear();
+    vi.mocked(readOnlyRoles).mockClear();
+    vi.mocked(loadShellUser).mockImplementationOnce(async () => {
+      await gate;
+      return { timeZone: "America/New_York", birthday: null, alumniOnboardedAt: null, alumniOnboardingStep: null } as never;
+    });
+    const pending = loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(listMyProjectTasks).toHaveBeenCalled();
+    expect(readOnlyRoles).toHaveBeenCalled();
+    release();
+    expect(await pending).toMatchObject({ tz: "America/New_York" });
+  });
+
   it("gives alumni the home page instead of sending them to Community", async () => {
     const res = await loader({ request: new Request("http://localhost/"), params: {}, context: {} } as never);
     expect(res).not.toBeInstanceOf(Response);

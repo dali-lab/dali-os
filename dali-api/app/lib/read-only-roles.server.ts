@@ -1,5 +1,6 @@
 import { getUserRoles } from "~/lib/roles";
 import { cachedForLayout } from "~/lib/layout-cache.server";
+import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 
 /**
  * The viewer's roles through the layout cache, up to a TTL stale (see
@@ -10,6 +11,7 @@ import { cachedForLayout } from "~/lib/layout-cache.server";
  */
 export function readOnlyRoles(userId: string, request: Request) {
   return cachedForLayout(userId, "roles", () => getUserRoles(userId, request), {
+    variant: elevatedRolesWithheld() ? "withheld" : "",
     shouldCache: (roles) => roles.isLabMember,
   });
 }

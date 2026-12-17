@@ -139,7 +139,7 @@ describe("invalidation", () => {
     await read();
     expect(table.findMany).toHaveBeenCalledTimes(2);
     await nextTick();
-    expect(bus.published).toEqual([["reference-cache", model]]);
+    expect(bus.published.filter(([topic]) => topic === "reference-cache")).toEqual([["reference-cache", model]]);
   });
 
   it("leaves the other tables cached", async () => {

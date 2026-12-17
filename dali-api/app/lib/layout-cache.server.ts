@@ -83,19 +83,28 @@ export function cachedForLayout<T>(
 // Tables whose writes change a cached piece for anyone. Every write to one
 // clears its pieces lab-wide (via the db.ts hook registered below), so no
 // write site can forget to.
-// UserFavorite is left out on purpose: page visits write it on every load,
-// so user-pages.server.ts clears favorites for the starring user only.
+// Left out on purpose because they are written too often to clear lab-wide;
+// the write sites that change a cached read clear it instead: UserFavorite
+// (page visits), PageShare (share removal, meeting sync, form audience),
+// SigningSignature (a mentor's countersigned agreement), Form (publish and
+// audience changes), User (membership status).
 export const LAYOUT_PIECES_BY_MODEL = {
   AdminMembership: ["roles"],
-  CoreAssignment: ["roles"],
-  InstructorAssignment: ["roles"],
+  DALIMember: ["roles"],
+  CoreAssignment: ["roles", "mentor", "gates"],
+  InstructorAssignment: ["roles", "mentor"],
   DomainLeadAssignment: ["roles", "mentor"],
+  DomainEligibility: ["mentor"],
   CycleInterviewer: ["roles", "hiring"],
   CycleReviewer: ["hiring"],
-  ProjectAssignment: ["mentor"],
+  ProjectAssignment: ["mentor", "gates"],
   MentorshipPair: ["gates"],
+  SigningDocument: ["gates"],
+  SigningDocumentVersion: ["gates"],
   SigningBinding: ["gates"],
+  StaffingCycle: ["gates"],
   StaffingCycleFormBinding: ["gates"],
+  GroupDefinition: ["gates"],
   Activity: ["activities"],
 } as const satisfies Record<string, readonly LayoutPiece[]>;
 
@@ -131,6 +140,15 @@ export function invalidateLayoutCache(piece: LayoutPiece, userIds?: string[]): v
   // the other machines once per piece per tick rather than once per row.
   if (pendingLabWide.size === 0) setImmediate(flushLabWide);
   pendingLabWide.add(piece);
+}
+
+/** After a share is removed: favorites for the user it named, or for everyone when it named a group. */
+export function invalidateFavoritesForShares(
+  shares: readonly { principalType: string; principalId: string }[],
+): void {
+  if (shares.length === 0) return;
+  if (shares.some((s) => s.principalType !== "User")) return invalidateLayoutCache("favorites");
+  invalidateLayoutCache("favorites", shares.map((s) => s.principalId));
 }
 
 const pendingLabWide = new Set<LayoutPiece>();
