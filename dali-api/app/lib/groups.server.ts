@@ -332,6 +332,7 @@ export type VisibleGroup = {
   // "archived because its term ended" from "someone archived it".
   archivedAt: string | null;
   boundTermIds: string[];
+  createdById: string | null;
 };
 
 // The lookups isGroupArchived needs, resolved once per list so a whole page of
@@ -425,6 +426,7 @@ type GroupRow = {
   systemKey: string | null;
   archivedAt: Date | null;
   boundTermIds: string[];
+  createdById: string | null;
 };
 
 const GROUP_ROW_SELECT = {
@@ -436,6 +438,7 @@ const GROUP_ROW_SELECT = {
   systemKey: true,
   archivedAt: true,
   boundTermIds: true,
+  createdById: true,
 } as const;
 
 async function toVisibleGroups(
@@ -458,6 +461,7 @@ async function toVisibleGroups(
     archived: isGroupArchived(g, archiveContext),
     archivedAt: g.archivedAt ? g.archivedAt.toISOString() : null,
     boundTermIds: g.boundTermIds,
+    createdById: g.createdById,
   }));
 }
 

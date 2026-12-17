@@ -21,6 +21,7 @@ const ACTIVE_GROUP = {
   archived: false,
   archivedAt: null,
   boundTermIds: [],
+  createdById: null,
 };
 const ARCHIVED_GROUP = {
   ...ACTIVE_GROUP,
