@@ -463,6 +463,13 @@ describe("Core viewing a mentor", () => {
     const list = card.querySelector("h3")!.nextElementSibling!;
     expect(list.className).toContain("lg:overflow-y-auto");
   });
+
+  it("keeps the notes rows' hover bleed inside the scroller, so the list never scrolls sideways", async () => {
+    await mount(base("admin", { mentees: [pairing("p2", "Casey", [cell(1, "submitted", "Good")])] }));
+    const list = container.querySelectorAll("section")[1].querySelector("h3")!.nextElementSibling!;
+    expect(list.className.split(/\s+/)).toEqual(expect.arrayContaining(["-mx-2", "px-2", "lg:overflow-x-hidden"]));
+    expect(list.querySelector("li > button")!.className).toContain("-mx-2");
+  });
 });
 
 describe("past pairings", () => {

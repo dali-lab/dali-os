@@ -558,7 +558,7 @@ function NotesCard({ title, children }: { title: string; children: ReactNode }) 
   return (
     <section className={cn(CARD, "flex flex-col gap-2 p-5 lg:min-h-[240px]")}>
       <h3 className={CARD_TITLE}>{title}</h3>
-      <div className="no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{children}</div>
+      <div className="no-scrollbar os-scroll-fade -mx-2 overscroll-none px-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">{children}</div>
     </section>
   );
 }
