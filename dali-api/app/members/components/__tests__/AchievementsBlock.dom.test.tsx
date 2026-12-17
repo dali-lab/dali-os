@@ -107,6 +107,29 @@ describe("AchievementsBlock one-row view", () => {
     }
   });
 
+  it("collapses to the first row's own height with room for the ring, so no sliver of the next row shows", () => {
+    const top = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetTop");
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetTop", {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.tagName === "LI" ? 2 + [...this.parentElement!.children].indexOf(this) * 80 : 0;
+      },
+    });
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get: () => 64 });
+    try {
+      render(createElement(AchievementsBlock, { achievements: [mentor, locked], showLocked: true }));
+      const list = container.querySelector<HTMLElement>("#achievements-list")!;
+      expect(list.style.maxHeight).toBe("68px");
+      expect(list.className).toContain("p-0.5");
+      act(() => [...container.querySelectorAll("button")].find((b) => b.textContent === "See more")!.click());
+      expect(list.style.maxHeight).toBe("");
+    } finally {
+      if (top) Object.defineProperty(HTMLElement.prototype, "offsetTop", top);
+      if (height) Object.defineProperty(HTMLElement.prototype, "offsetHeight", height);
+    }
+  });
+
   it("has no See more when everything fits on one row", () => {
     render(createElement(AchievementsBlock, { achievements: [mentor] }));
     expect(container.textContent).not.toContain("See more");

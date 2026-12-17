@@ -104,12 +104,19 @@ export function AchievementsBlock({
   const listRef = useRef<HTMLUListElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
+  // The first row's real height, so collapsed shows that row and no sliver of the next.
+  const [rowHeight, setRowHeight] = useState<number | null>(null);
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
     const measure = () => {
       const first = el.firstElementChild as HTMLElement | null;
-      setOverflows(!!first && [...el.children].some((c) => (c as HTMLElement).offsetTop > first.offsetTop));
+      const items = [...el.children] as HTMLElement[];
+      setOverflows(!!first && items.some((c) => c.offsetTop > first.offsetTop));
+      if (first) {
+        const row = items.filter((c) => c.offsetTop === first.offsetTop);
+        setRowHeight(Math.max(...row.map((c) => c.offsetTop + c.offsetHeight)) + first.offsetTop);
+      }
     };
     measure();
     if (typeof ResizeObserver === "undefined") return;
@@ -140,7 +147,8 @@ export function AchievementsBlock({
       <ul
         ref={listRef}
         id="achievements-list"
-        className={`flex flex-wrap items-start gap-4 ${expanded ? "" : "max-h-[80px] overflow-hidden"}`}
+        style={!expanded && rowHeight ? { maxHeight: rowHeight } : undefined}
+        className={`relative flex flex-wrap items-start gap-4 p-0.5 ${expanded ? "" : "max-h-[84px] overflow-hidden"}`}
       >
         {shown.map((a) => (
           <li key={a.key} className="flex w-24 flex-col items-center gap-1.5">
