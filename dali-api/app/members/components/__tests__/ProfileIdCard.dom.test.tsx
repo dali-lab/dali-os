@@ -132,6 +132,16 @@ describe("ProfileIdCard", () => {
     expect(nameBlock.textContent).toContain("Active 2 days ago");
   });
 
+  it("holds the last-active line's height while presence loads, so the name doesn't jump when it arrives", async () => {
+    await mount({ presenceLabel: null, presencePending: true });
+    const placeholder = container.querySelector("h1")!.parentElement!.querySelector("p.invisible");
+    expect(placeholder?.getAttribute("aria-hidden")).toBe("true");
+    act(() => root.unmount());
+    container.remove();
+    await mount({ presenceLabel: null, presencePending: false });
+    expect(container.querySelector("h1")!.parentElement!.querySelector("p.invisible")).toBeNull();
+  });
+
   it("drops the DALI profile eyebrow", async () => {
     await mount({});
     expect(container.textContent).not.toContain("DALI profile");

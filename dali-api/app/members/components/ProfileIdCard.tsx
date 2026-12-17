@@ -116,6 +116,7 @@ export function ProfileIdCard({
   groups,
   presenceState,
   presenceLabel,
+  presencePending = false,
   onEditProfile,
   cta,
   pass,
@@ -129,6 +130,8 @@ export function ProfileIdCard({
   groups: ProfilePageData["groups"];
   presenceState: string | null;
   presenceLabel: string | null;
+  /** The presence poll hasn't answered yet: hold the line so the name doesn't jump. */
+  presencePending?: boolean;
   onEditProfile?: () => void;
   cta?: ReactNode;
   pass?: ReactNode;
@@ -159,11 +162,17 @@ export function ProfileIdCard({
           <div className="flex min-w-0 flex-col gap-0.5">
             <h1 className="wrap-anywhere text-[26px] font-bold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
             {subline && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
-            {presenceLabel && (
+            {presenceLabel ? (
               <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
                 {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
                 {presenceLabel}
               </p>
+            ) : (
+              presencePending && (
+                <p aria-hidden className="invisible text-xs leading-4">
+                  Active now
+                </p>
+              )
             )}
           </div>
         </div>

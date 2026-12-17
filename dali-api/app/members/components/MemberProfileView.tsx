@@ -188,6 +188,7 @@ export function MemberProfileView({
         groups={canSeeGroups ? groups : []}
         presenceState={presence?.state ?? null}
         presenceLabel={presenceLabel}
+        presencePending={presence === undefined}
         pass={
           (isSelf && wallet) || canRevokeWalletPass ? (
             <WalletPassRow wallet={wallet} isSelf={isSelf} canRevoke={canRevokeWalletPass} />
