@@ -7,6 +7,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "~/lib/cn";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
+import { VIBES, VIBE_META } from "../lib/vibe";
 
 const TITLE_ID = "mentor-note-overlay-title";
 
@@ -110,10 +111,18 @@ export function MentorNoteOverlay({
             {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
           </p>
         ) : (
-          // The loaded note's shape (vibe row, then a three-line editor), so
-          // nothing moves when it lands.
+          // The loaded note's shape (the vibe chips, wrapping as they will,
+          // then a three-line editor), so nothing moves when it lands.
           <div role="status" data-testid="note-loading" className="flex flex-col gap-4">
-            <p className="flex min-h-8 items-center text-sm text-os-muted">Loading notes…</p>
+            <div className="relative flex min-h-8 flex-wrap items-center gap-1.5">
+              {VIBES.map((v) => (
+                <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm">
+                  <span className="size-4" />
+                  {VIBE_META[v].label}
+                </span>
+              ))}
+              <p className="absolute inset-0 flex items-center text-sm text-os-muted">Loading notes…</p>
+            </div>
             <div aria-hidden className="min-h-24" />
           </div>
         )}

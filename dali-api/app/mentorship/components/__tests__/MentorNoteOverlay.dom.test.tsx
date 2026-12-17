@@ -50,6 +50,10 @@ describe("MentorNoteOverlay", () => {
     expect(status.textContent).toContain("Loading notes");
     expect(status.querySelector(".min-h-8")).not.toBeNull();
     expect(status.querySelector(".min-h-24")).not.toBeNull();
+    const chips = [...status.querySelectorAll('[data-testid="vibe-placeholder"]')];
+    expect(chips.map((c) => c.textContent)).toEqual(["Excellent", "Room for improvement", "Concerning"]);
+    for (const c of chips) expect(c.className).toContain("invisible");
+    expect(chips[0].parentElement!.className).toContain("flex-wrap");
     expect(status.parentElement!.className).not.toContain("min-h-36");
     expect(status.closest(".os-modal-card")!.className).not.toMatch(/(^|\s)h-\[85vh\]/);
   });
