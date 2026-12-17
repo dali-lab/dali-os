@@ -454,10 +454,11 @@ describe("Core viewing a mentor", () => {
     expect(container.querySelectorAll("section")[1].querySelector("h3")!.textContent).toBe("Marcus's notes");
   });
 
-  it("keeps the notes card a usable height under a long mentee list and scrolls only the notes", async () => {
+  it("sizes the notes card to its notes, keeps a usable floor under a long mentee list and scrolls only the notes", async () => {
     await mount(base("admin", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
     const card = container.querySelectorAll("section")[1];
     expect(card.className).toContain("lg:min-h-[240px]");
+    expect(card.className).not.toContain("flex-1");
     expect(card.className).not.toContain("overflow-y-auto");
     const list = card.querySelector("h3")!.nextElementSibling!;
     expect(list.className).toContain("lg:overflow-y-auto");

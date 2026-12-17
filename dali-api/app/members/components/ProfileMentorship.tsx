@@ -552,11 +552,11 @@ function SelfMentor({
 
 // ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
 
-/** A titled notes card whose list scrolls under its title, with a floor so a
- *  tall mentee list above can't squeeze it to nothing. */
+/** A titled notes card as tall as its notes. When the column runs short the
+ *  list scrolls under its title, down to a floor that keeps it readable. */
 function NotesCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={cn(CARD, "flex flex-col gap-2 p-5 lg:min-h-[240px] lg:flex-1")}>
+    <section className={cn(CARD, "flex flex-col gap-2 p-5 lg:min-h-[240px]")}>
       <h3 className={CARD_TITLE}>{title}</h3>
       <div className="no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{children}</div>
     </section>
