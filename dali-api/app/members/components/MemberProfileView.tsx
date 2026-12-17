@@ -641,6 +641,12 @@ export function DomainsCard({
   allowedLevels: readonly Level[];
 }) {
   const [adding, setAdding] = useState(false);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const wasAdding = useRef(false);
+  useEffect(() => {
+    if (wasAdding.current && !adding) addRef.current?.focus();
+    wasAdding.current = adding;
+  }, [adding]);
   const assignedDomainIds = new Set(eligibilities.map((e) => e.domain.id));
   const available = allDomains.filter((d) => !assignedDomainIds.has(d.id));
   const canAdd = canManage && !isSelf && available.length > 0;
@@ -655,7 +661,7 @@ export function DomainsCard({
         trailing={
           canAdd &&
           !adding && (
-            <button type="button" aria-label="Add role" onClick={() => setAdding(true)} className={cn(CARD_PILL_CLASS, CARD_PRESSABLE)}>
+            <button ref={addRef} type="button" aria-label="Add role" onClick={() => setAdding(true)} className={cn(CARD_PILL_CLASS, CARD_PRESSABLE)}>
               + Add
             </button>
           )
@@ -1354,6 +1360,11 @@ function AddEligibility({
   const [level, setLevel] = useState<Level>("P1");
   const submitting = fetcher.state !== "idle";
   const wasSubmitting = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, []);
 
   useEffect(() => {
     if (submitting) {
@@ -1365,7 +1376,15 @@ function AddEligibility({
   }, [submitting, onDone]);
 
   return (
-    <fetcher.Form method="post" className={cn("flex flex-col gap-3", formClass)}>
+    <fetcher.Form
+      ref={formRef}
+      method="post"
+      className={cn("flex flex-col gap-3", formClass)}
+      onKeyDown={(e) => {
+        // An open Select's list is portaled out of the form; its Escape is its own.
+        if (e.key === "Escape" && formRef.current?.contains(e.target as Node)) onDone();
+      }}
+    >
       <input type="hidden" name="intent" value="add-eligibility" />
       <div className="flex items-end gap-2">
         <label className={cn(fieldLabel, "min-w-0 flex-1")}>

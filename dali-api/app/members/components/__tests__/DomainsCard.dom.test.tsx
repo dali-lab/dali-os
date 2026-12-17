@@ -95,4 +95,27 @@ describe("DomainsCard", () => {
     expect(add.disabled).toBe(true);
     expect(document.body.textContent).not.toContain("Select a domain first");
   });
+
+  it("moves focus into the add form, closes it on Escape, and hands focus back to Add role", async () => {
+    await mount(false);
+    const addRole = () => container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]');
+    await act(async () => addRole()!.click());
+    const form = container.querySelector("form")!;
+    expect(form.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement?.textContent).toContain("Select a domain");
+    await act(async () => {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector("form")).toBeNull();
+    expect(document.activeElement).toBe(addRole());
+  });
+
+  it("hands focus back to Add role after Cancel", async () => {
+    await mount(false);
+    const addRole = () => container.querySelector<HTMLButtonElement>('button[aria-label="Add role"]');
+    await act(async () => addRole()!.click());
+    const cancel = [...container.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
+    await act(async () => cancel.click());
+    expect(document.activeElement).toBe(addRole());
+  });
 });
