@@ -49,10 +49,18 @@ describe("ProfileRequestCta", () => {
     expect(texts()).toEqual(["Resume review"]);
   });
 
-  it("shows both requests as the same kind of button, coffee chat first", async () => {
+  it("leads with a solid coffee chat and makes resume review the quieter second ask", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true } });
     expect(texts()).toEqual(["Coffee chat", "Resume review"]);
-    expect(new Set(buttons().map((b) => b.className)).size).toBe(1);
+    const [coffee, resume] = buttons();
+    expect(coffee.className).toContain("bg-os-id-cta");
+    expect(resume.className).not.toContain("bg-os-id-cta");
+    expect(resume.className).toContain("bg-os-id-chip/80");
+  });
+
+  it("keeps a lone resume review solid", async () => {
+    await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
+    expect(buttons()[0].className).toContain("bg-os-id-cta");
   });
 
   it("presses in and shows a focus ring like the card's Edit button", async () => {

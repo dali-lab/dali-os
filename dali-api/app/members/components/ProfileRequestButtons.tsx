@@ -47,10 +47,13 @@ function CardRequest({
   kind,
   firstName,
   sent,
+  primary,
 }: {
   kind: keyof typeof REQUEST_BUTTONS;
   firstName: string;
   sent: boolean;
+  /** The first ask is the solid button; any after it take the card's quiet style. */
+  primary: boolean;
 }) {
   const { copy, done, send, error } = useRequest(kind, firstName, sent);
   const Icon = copy.icon;
@@ -60,7 +63,11 @@ function CardRequest({
         type="button"
         onClick={() => void send()}
         disabled={done}
-        className={cn("flex w-full items-center justify-center gap-2 rounded-os-item bg-os-id-cta px-4 py-2.5 text-sm font-semibold text-os-id-chip hover:opacity-90 disabled:opacity-70", ID_CARD_PRESSABLE)}
+        className={cn(
+          "flex w-full items-center justify-center gap-2 rounded-os-item px-4 py-2.5 text-sm font-semibold disabled:opacity-70",
+          primary ? "bg-os-id-cta text-os-id-chip hover:opacity-90" : "bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip",
+          ID_CARD_PRESSABLE,
+        )}
       >
         <Icon className="size-4" aria-hidden />
         {done ? copy.sentLabel : copy.label}
@@ -84,8 +91,10 @@ export function ProfileRequestCta({
   if (!(openTo.coffeeChats || openTo.resumeReviews)) return null;
   return (
     <div className="flex flex-col gap-2">
-      {openTo.coffeeChats && <CardRequest kind="CoffeeChat" firstName={firstName} sent={coffeeChatSent} />}
-      {openTo.resumeReviews && <CardRequest kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} />}
+      {openTo.coffeeChats && <CardRequest kind="CoffeeChat" firstName={firstName} sent={coffeeChatSent} primary />}
+      {openTo.resumeReviews && (
+        <CardRequest kind="ResumeReview" firstName={firstName} sent={resumeReviewSent} primary={!openTo.coffeeChats} />
+      )}
     </div>
   );
 }
