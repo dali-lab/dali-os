@@ -296,6 +296,16 @@ describe("goals with long text", () => {
   });
 });
 
+describe("goal list shapes", () => {
+  it("draws the add-a-goal marker in the same shape as the goal checkboxes", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const marker = container.querySelector('input[aria-label="New goal"]')!.previousElementSibling!;
+    const box = container.querySelector(".dali-check")!;
+    const radius = (c: string) => c.split(/\s+/).filter((k) => k.startsWith("rounded"));
+    expect(radius(marker.className)).toEqual(radius(box.className));
+  });
+});
+
 describe("1:1 pill", () => {
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
