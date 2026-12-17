@@ -43,7 +43,7 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
       key: "ce",
       done: ce.compliant,
       title: "CE credit",
-      note: `${ce.credits} of 1 course${ce.credits === 1 ? "" : "s"}`,
+      note: `${ce.credits} of 1 course`,
       action: ce.compliant ? null : isSelf ? (
           <Link to="/education" className={buttonClasses("secondary", "xs")}>
             Find a course

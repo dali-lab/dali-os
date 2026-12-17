@@ -39,7 +39,8 @@ describe("StandingCard", () => {
     expect(text).toContain("26S standing");
     expect(text).not.toContain("done");
     expect(text).toContain("Submitted Oct 28");
-    expect(text).toContain("0 of 1 courses");
+    expect(text).toContain("0 of 1 course");
+    expect(text).not.toContain("courses");
   });
 
   it("gives the member a link only to forms still open, and to courses", () => {
