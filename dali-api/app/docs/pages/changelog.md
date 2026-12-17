@@ -46,6 +46,7 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 - `update_project` only takes an `imageUrl` storage key that was uploaded for that project. Links and cover patterns work as before.
 - `GET /api/v1/public/media` only serves member photos, project images and images in story bodies.
 - `list_resources_pages`, `get_resources_page`, `list_my_booking_links`, `list_alumni_roster`, `list_outreach_alumni`, `manage_alumni_initiative` and `manage_outreach_alum` no longer depend on a feature flag.
+- The expense tools (`list_expenses`, `get_expense`, `create_expense_receipt_upload`, `manage_expense`, `decide_expense`, `list_expense_categories`, `list_expense_cards`, `manage_expense_card`, `manage_expense_category`, `create_card_statement_upload`, `import_card_statement` and `list_card_charges`) no longer depend on a feature flag.
 - Instructors can create journeys in any domain with `manage_journey` (create), and `list_journeys` reports `canCreateIn: "any domain"` for them.
 
 ## November 2026

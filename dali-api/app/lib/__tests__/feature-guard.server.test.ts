@@ -39,12 +39,19 @@ beforeEach(() => {
 });
 
 describe("guardFeatureOutsideAlumniView", () => {
-  const opts = { flag: "paperwork" as const, page: false, json: (error: string) => ({ error }), unauthorizedMessage: "nope" };
+  const opts = { flag: "drive-spaces" as const, page: false, json: (error: string) => ({ error }), unauthorizedMessage: "nope" };
 
   it("returns the user and roles for a member with the flag on, checking the named flag", async () => {
     const r = await guardFeatureOutsideAlumniView(request, opts);
     expect(r).toMatchObject({ ok: true, userId: "u1", roles: { hasAlumniView: false } });
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("paperwork", "u1", { hasAlumniView: false }, request);
+    expect(m.isFeatureEnabled).toHaveBeenCalledWith("drive-spaces", "u1", { hasAlumniView: false }, request);
+  });
+
+  it("checks no flag when none is named", async () => {
+    m.isFeatureEnabled.mockResolvedValue(false);
+    const { flag: _flag, ...unflagged } = opts;
+    expect(await guardFeatureOutsideAlumniView(request, unflagged)).toMatchObject({ ok: true, userId: "u1" });
+    expect(m.isFeatureEnabled).not.toHaveBeenCalled();
   });
 
   it("answers signed-out as 401 JSON for APIs and a login redirect for pages", async () => {
@@ -98,13 +105,13 @@ describe("guardPaperwork", () => {
     expect(forbidden.ok === false && (await body(forbidden.response))).toEqual({ error: "Forbidden" });
   });
 
-  it("checks the paperwork flag and returns the user", async () => {
+  it("returns the user without checking a feature flag", async () => {
     expect(await guardPaperwork(request, { page: true })).toEqual({ ok: true, userId: "u1", roles: { hasAlumniView: false } });
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("paperwork", "u1", expect.anything(), request);
+    expect(m.isFeatureEnabled).not.toHaveBeenCalled();
   });
 
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
+  it("404s alumni", async () => {
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     const out = await guardPaperwork(request, { page: true });
     expect(out.ok === false && out.response.status).toBe(404);
   });
@@ -124,10 +131,10 @@ describe("guardExpenses", () => {
     expect(forbidden.ok === false && (await body(forbidden.response))).toEqual({ ok: false, error: "Forbidden" });
   });
 
-  it("loads the viewer and checks the expenses flag", async () => {
+  it("loads the viewer without checking a feature flag", async () => {
     m.loadExpenseViewer.mockResolvedValue({ userId: "u1" });
     expect(await guardExpenses(request, write)).toEqual({ ok: true, viewer: { userId: "u1" } });
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("expenses", "u1", expect.anything(), request);
+    expect(m.isFeatureEnabled).not.toHaveBeenCalled();
   });
 
   it("blocks writes while impersonating but allows reads", async () => {
@@ -145,10 +152,10 @@ describe("guardExpenses", () => {
     expect((await guardExpenses(request, write)).ok).toBe(true);
   });
 
-  it("404s alumni and a flag that is off before reporting the impersonation block", async () => {
+  it("404s alumni before reporting the impersonation block", async () => {
     m.isImpersonating.mockReturnValue(true);
     m.impersonationAllowsWrites.mockReturnValue(false);
-    m.isFeatureEnabled.mockResolvedValue(false);
+    m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
     const out = await guardExpenses(request, write);
     expect(out.ok === false && out.response.status).toBe(404);
   });

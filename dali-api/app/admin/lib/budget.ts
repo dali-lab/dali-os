@@ -47,22 +47,17 @@ const NON_PROJECT_GROUP_NAME = "Non-project (Core / Instructor / External / unma
  * lines (no BudgetEntry) appear with revenue 0. An empty term returns zeroed
  * totals with no groups — never throws.
  */
-export async function getBudgetData(
-  termId: string,
-  opts: { purchases?: boolean } = {},
-): Promise<BudgetData> {
+export async function getBudgetData(termId: string): Promise<BudgetData> {
   const [entries, notes, expenses, projects, purchaseSums] = await Promise.all([
     prisma.budgetEntry.findMany({ where: { termId } }),
     prisma.budgetNote.findMany({ where: { termId } }),
     computeExpensesByProjectChartTerm(termId),
     prisma.project.findMany({ select: { id: true, name: true } }),
-    opts.purchases
-      ? prisma.expense.groupBy({
-          by: ["projectId", "chartString"],
-          where: { termId, status: { in: ["APPROVED", "PAID"] }, chartString: { not: null } },
-          _sum: { total: true },
-        })
-      : Promise.resolve([]),
+    prisma.expense.groupBy({
+      by: ["projectId", "chartString"],
+      where: { termId, status: { in: ["APPROVED", "PAID"] }, chartString: { not: null } },
+      _sum: { total: true },
+    }),
   ]);
 
   const projectName = new Map(projects.map((p) => [p.id, p.name]));

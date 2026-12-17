@@ -88,7 +88,7 @@ describe("pageBarCrumbs for alumni", () => {
       path,
       trail: resolvePageBarTrail(matches as never, path, "")?.crumbs ?? [],
       title,
-      flags: { "refer-a-partner": true },
+      flags: {},
       roles,
     }).map((c) => (c.to ? `${c.label} → ${c.to}` : c.label));
 
@@ -166,23 +166,23 @@ describe("pageBarCrumbs for alumni", () => {
   });
 });
 
-describe("pageBarCrumbs with paperwork on", () => {
+describe("pageBarCrumbs under Paperwork", () => {
   const leaf = (pathname: string, label: string) => [{ pathname, handle: { breadcrumb: () => label }, data: {} }];
-  const crumbsAt = (path: string, matches: unknown[], title: string, paperwork: boolean) =>
+  const crumbsAt = (path: string, matches: unknown[], title: string) =>
     pageBarCrumbs({
       path,
       trail: resolvePageBarTrail(matches as never, path.split("?")[0], "")?.crumbs ?? [],
       title,
-      flags: { expenses: true, "refer-a-partner": true, paperwork },
+      flags: {},
     }).map((c) => (c.to ? `${c.label} → ${c.to}` : c.label));
 
   it("files Expenses under Paperwork, which claims it in the rail", () => {
-    expect(crumbsAt("/expenses", leaf("/expenses", "Expenses"), "Expenses", true)).toEqual([
+    expect(crumbsAt("/expenses", leaf("/expenses", "Expenses"), "Expenses")).toEqual([
       "Lab → /projects",
       "Paperwork → /paperwork",
       "Expenses",
     ]);
-    expect(crumbsAt("/expenses?expense=abc", leaf("/expenses", "Expenses"), "Expenses", true)).toEqual([
+    expect(crumbsAt("/expenses?expense=abc", leaf("/expenses", "Expenses"), "Expenses")).toEqual([
       "Lab → /projects",
       "Paperwork → /paperwork",
       "Expenses",
@@ -190,12 +190,12 @@ describe("pageBarCrumbs with paperwork on", () => {
   });
 
   it("files Refer a partner and its pages under Paperwork", () => {
-    expect(crumbsAt("/refer", [], "Refer a partner", true)).toEqual([
+    expect(crumbsAt("/refer", [], "Refer a partner")).toEqual([
       "Lab → /projects",
       "Paperwork → /paperwork",
       "Refer a partner",
     ]);
-    expect(crumbsAt("/refer/new", [], "New referral", true)).toEqual([
+    expect(crumbsAt("/refer/new", [], "New referral")).toEqual([
       "Lab → /projects",
       "Paperwork → /paperwork",
       "Refer → /refer",
@@ -204,12 +204,7 @@ describe("pageBarCrumbs with paperwork on", () => {
   });
 
   it("does not repeat Paperwork on its own page", () => {
-    expect(crumbsAt("/paperwork", [], "Paperwork", true)).toEqual(["Lab → /projects", "Paperwork"]);
-  });
-
-  it("keeps Expenses and Refer a partner straight under Lab with paperwork off", () => {
-    expect(crumbsAt("/expenses", leaf("/expenses", "Expenses"), "Expenses", false)).toEqual(["Lab → /projects", "Expenses"]);
-    expect(crumbsAt("/refer/new", [], "New referral", false)).toEqual(["Lab → /projects", "Refer → /refer", "New"]);
+    expect(crumbsAt("/paperwork", [], "Paperwork")).toEqual(["Lab → /projects", "Paperwork"]);
   });
 });
 

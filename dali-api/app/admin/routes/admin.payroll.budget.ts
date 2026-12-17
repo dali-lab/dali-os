@@ -2,8 +2,7 @@ import type { Route } from "./+types/admin.payroll.budget";
 import { z } from "zod";
 import { requireAuth, forbidden } from "~/lib/auth";
 import { redirectToLogin } from "~/lib/login-next";
-import { isAdmin, getUserRoles } from "~/lib/roles";
-import { isFeatureEnabled } from "~/lib/feature-flags.server";
+import { isAdmin } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import {
   getBudgetData,
@@ -40,13 +39,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     });
   }
 
-  const purchases = await isFeatureEnabled(
-    "expenses",
-    auth.user.sub,
-    await getUserRoles(auth.user.sub, request),
-    request,
-  );
-  const budget = await getBudgetData(termId, { purchases });
+  const budget = await getBudgetData(termId);
   return Response.json({ ok: true, budget, termId } satisfies BudgetLoaderData);
 }
 

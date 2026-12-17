@@ -229,9 +229,6 @@ export function LayoutOS({
   // Every nav matcher below has to be handed the same map.
   const navFlags = {
     'onboarding-journeys': useFeatureFlag('onboarding-journeys'),
-    'refer-a-partner': useFeatureFlag('refer-a-partner'),
-    expenses: useFeatureFlag('expenses'),
-    paperwork: useFeatureFlag('paperwork'),
     'core-term-forms': useFeatureFlag('core-term-forms'),
     'infra-dashboard': useFeatureFlag('infra-dashboard'),
   }

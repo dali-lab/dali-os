@@ -13,7 +13,6 @@ const m = vi.hoisted(() => {
     isImpersonating: fn(),
     impersonationAllowsWrites: fn(),
     getUserRoles: fn(),
-    isFeatureEnabled: fn(),
     loadExpenseViewer: fn(),
     lib: {
       archiveCard: fn(), archiveCategory: fn(), createCard: fn(), createCategory: fn(), createFromReceipts: fn(),
@@ -38,7 +37,6 @@ vi.mock("~/lib/auth", () => ({
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302, headers: { Location: "/login" } })) }));
 vi.mock("~/lib/roles", () => ({ getUserRoles: m.getUserRoles }));
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: m.isFeatureEnabled }));
 vi.mock("../../lib/viewer.server", () => ({ loadExpenseViewer: m.loadExpenseViewer }));
 vi.mock("../../lib/expenses.server", () => m.lib);
 vi.mock("../../lib/charge-filing.server", () => ({ getChargeForFiling: m.getChargeForFiling }));
@@ -80,7 +78,6 @@ beforeEach(() => {
   m.isImpersonating.mockReturnValue(false);
   m.impersonationAllowsWrites.mockReturnValue(false);
   m.getUserRoles.mockResolvedValue({ hasAlumniView: false });
-  m.isFeatureEnabled.mockResolvedValue(true);
   m.loadExpenseViewer.mockResolvedValue(viewer());
   m.lib.listCards.mockResolvedValue([]);
   m.lib.listCategories.mockResolvedValue([]);
@@ -101,11 +98,6 @@ describe("loader gating", () => {
     m.isLabMemberSession.mockResolvedValue(false);
     const r = await thrown(run("/expenses"));
     expect(r!.headers.get("Location")).toBe("/portal");
-  });
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await thrown(run("/expenses")))!.status).toBe(404);
-    expect(m.isFeatureEnabled).toHaveBeenCalledWith("expenses", "u1", { hasAlumniView: false }, expect.any(Request));
   });
   it("404s for alumni", async () => {
     m.getUserRoles.mockResolvedValue({ hasAlumniView: true });
@@ -144,11 +136,6 @@ describe("loader gating", () => {
 describe("Expense review gating", () => {
   it("404s for anyone outside Core", async () => {
     m.loadExpenseViewer.mockResolvedValue(viewer({ ownedCardIds: ["k1"] }));
-    expect((await thrown(review("/core/expenses")))!.status).toBe(404);
-  });
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    m.loadExpenseViewer.mockResolvedValue(viewer({ isCore: true }));
     expect((await thrown(review("/core/expenses")))!.status).toBe(404);
   });
   it("opens every expense for Core who approve nothing, and 404s their approvals tab", async () => {
@@ -336,11 +323,6 @@ describe("loader data", () => {
 });
 
 describe("action gating", () => {
-  it("404s when the flag is off", async () => {
-    m.isFeatureEnabled.mockResolvedValue(false);
-    expect((await post({ intent: "delete", id: "e1" })).status).toBe(404);
-    expect(m.lib.deleteExpense).not.toHaveBeenCalled();
-  });
   it("401s when signed out", async () => {
     m.requireAuth.mockResolvedValue({ ok: false });
     expect((await post({ intent: "delete", id: "e1" })).status).toBe(401);

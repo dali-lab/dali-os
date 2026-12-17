@@ -429,7 +429,6 @@ Start uploading a card statement CSV. Returns a presigned S3 POST, a ready curl 
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, adds records only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -459,7 +458,6 @@ Start uploading one receipt for an expense. Returns a presigned S3 POST, a ready
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, adds records only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -613,7 +611,6 @@ Approve or return a submitted expense. Staff can decide any expense, and a card'
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -932,7 +929,6 @@ One expense with its receipts (short-lived download links), extracted fields, ca
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Read only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1378,7 +1374,6 @@ Import a statement CSV uploaded with create_card_statement_upload into a card. T
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1621,7 +1616,6 @@ List imported statement charges on a card, newest first. state 'needs_receipt' i
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Read only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1826,7 +1820,6 @@ List staff cards the caller can see: Core sees all, a card owner sees their card
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Read only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1840,7 +1833,6 @@ List expense categories with their chart strings and keyword hints, in display o
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Read only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -1854,7 +1846,6 @@ List expenses, or export them as a file. scope 'mine' (default) is the caller's 
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Read only
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2895,7 +2886,6 @@ Create and change expenses, with the same rules as the Expenses page. Money is a
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2923,7 +2913,6 @@ Core only. Add or change a staff card. Actions: 'create' (needs nickname, last4 
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |
@@ -2945,7 +2934,6 @@ Core only. Add or change an expense category. Actions: 'create' (needs label; op
 - **Who can use it:** Any member the tool's own checks allow
 - **API keys:** Not available to API keys
 - **Effect:** Writes, can change or remove existing records
-- **Feature flag:** `expenses`
 
 | Name | Type | Required | Notes |
 | --- | --- | --- | --- |

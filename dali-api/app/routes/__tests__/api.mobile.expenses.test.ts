@@ -12,8 +12,6 @@ vi.mock("~/lib/mobile-auth.server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/lib/mobile-auth.server")>()),
   requireMobileUser: (...a: unknown[]) => requireMobileUser(...a),
 }));
-const flag = vi.fn();
-vi.mock("~/lib/feature-flags.server", () => ({ isFeatureEnabled: (...a: unknown[]) => flag(...a) }));
 const getUserRoles = vi.fn();
 vi.mock("~/lib/roles", () => ({ getUserRoles: (...a: unknown[]) => getUserRoles(...a) }));
 const getUploadPost = vi.fn();
@@ -77,15 +75,14 @@ const detail = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   requireMobileUser.mockResolvedValue({ ok: true, userId: "u1", auth: {} });
-  flag.mockResolvedValue(true);
   getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: false });
   svc.loadExpenseViewer.mockResolvedValue(viewer);
   getUploadPost.mockImplementation(async (key: string) => ({ url: "https://bucket", fields: { key } }));
 });
 
 describe("gating", () => {
-  it("returns 404 on every route when the flag is off", async () => {
-    flag.mockResolvedValue(false);
+  it("returns 404 on every route for alumni", async () => {
+    getUserRoles.mockResolvedValue({ isLabMember: true, hasAlumniView: true });
     const results = await Promise.all([
       call(optionsLoader, req("GET")),
       call(uploadsAction, req("POST", { files: [{ contentType: "image/jpeg", fileName: "a.jpg" }] })),

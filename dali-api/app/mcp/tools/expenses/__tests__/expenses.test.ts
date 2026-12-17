@@ -77,7 +77,7 @@ beforeEach(() => {
 });
 
 describe("tool definitions", () => {
-  it("registers every expected tool behind the expenses flag", () => {
+  it("registers every expected tool with no feature flag", () => {
     expect(EXPENSES_TOOLS.map((t) => t.def.name).sort()).toEqual(
       [
         "list_expenses", "get_expense", "create_expense_receipt_upload", "manage_expense", "decide_expense",
@@ -85,8 +85,7 @@ describe("tool definitions", () => {
         "create_card_statement_upload", "import_card_statement", "list_card_charges",
       ].sort(),
     );
-    expect(EXPENSES_TOOLS.every((t) => t.featureFlag === "expenses")).toBe(true);
-    expect(FEATURE_FLAGS.some((f) => f.key === "expenses")).toBe(true);
+    expect(EXPENSES_TOOLS.every((t) => t.featureFlag === undefined)).toBe(true);
   });
 
   it("uses read scope for reads and write scope for writes", () => {
