@@ -285,10 +285,10 @@ function Goals({
               onChange={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
               className="shrink-0 [&>span]:mt-0"
             />
-            <span className={cn("min-w-0 flex-1 text-sm leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
+            <span className={cn("min-w-0 flex-1 wrap-anywhere text-sm leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
               {g.text}
             </span>
-            {g.doneAt && <span className="text-xs text-os-grey tabular-nums">{shortDate(g.doneAt)}</span>}
+            {g.doneAt && <span className="shrink-0 text-xs text-os-grey tabular-nums">{shortDate(g.doneAt)}</span>}
             <button
               type="button"
               aria-label={`Remove ${g.text}`}

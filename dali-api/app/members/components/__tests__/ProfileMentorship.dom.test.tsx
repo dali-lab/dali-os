@@ -286,6 +286,16 @@ describe("notesForCells", () => {
   });
 });
 
+describe("goals with long text", () => {
+  it("wraps a goal with a URL instead of running it under its done date", async () => {
+    const url = "Read https://www.nngroup.com/articles/ten-usability-heuristics/";
+    await mount(base("self", { mentor: { ...pairing("p1", "Noor"), goals: [{ id: "g", text: url, doneAt: "2026-12-15T00:00:00.000Z" }] } as never }));
+    const goal = [...container.querySelectorAll("span")].find((s) => s.textContent === url)!;
+    expect(goal.className).toContain("wrap-anywhere");
+    expect(goal.nextElementSibling!.className).toContain("shrink-0");
+  });
+});
+
 describe("1:1 pill", () => {
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
