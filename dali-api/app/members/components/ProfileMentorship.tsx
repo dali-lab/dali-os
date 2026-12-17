@@ -386,7 +386,7 @@ function SelfMentee({
         <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" className="shrink-0" />
         <div className="flex min-w-32 flex-1 flex-col gap-1">
           <span className={EYEBROW}>Your mentor</span>
-          <Link to={`/members/${mentor.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
+          <Link to={`/members/${mentor.id}`} className={cn(NAME, "self-start wrap-anywhere text-lg leading-6 hover:underline")}>
             {mentor.name}
           </Link>
           <span className="text-sm text-os-grey">

@@ -314,6 +314,15 @@ describe("add a goal", () => {
   });
 });
 
+describe("your mentor card", () => {
+  it("links the mentor's name only across the name, underlined on hover like the other names", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const link = container.querySelector('a[href="/members/u-p1"]')!;
+    expect(link.className).toContain("self-start");
+    expect(link.className).toContain("hover:underline");
+  });
+});
+
 describe("1:1 pill", () => {
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
