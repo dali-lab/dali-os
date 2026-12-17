@@ -50,7 +50,7 @@ export function ProfileMentorshipTab({
       data.mentees.length > 0 ? (
         <SelfMentor data={data} collabToken={collabToken} userName={userName} />
       ) : data.mentor ? (
-        <SelfMentee pairing={data.mentor} term={term} collabToken={collabToken} userName={userName} />
+        <SelfMentee pairing={data.mentor} collabToken={collabToken} userName={userName} />
       ) : null
     );
   }
@@ -59,7 +59,7 @@ export function ProfileMentorshipTab({
       data.mentees.length > 0 ? (
         <AdminMentor data={data} term={term} />
       ) : data.mentor ? (
-        <AdminMentee data={data} pairing={data.mentor} term={term} />
+        <AdminMentee data={data} pairing={data.mentor} term={term} memberFirstName={memberFirstName} />
       ) : null
     );
   }
@@ -387,12 +387,10 @@ function Notepad({
 
 function SelfMentee({
   pairing,
-  term,
   collabToken,
   userName,
 }: {
   pairing: CurrentPairing;
-  term: string;
   collabToken: string | null;
   userName: string;
 }) {
@@ -434,11 +432,11 @@ function SelfMentee({
             pairId={pairing.pairId}
             goals={pairing.goals}
             canAdd
-            title={<h3 className={CARD_TITLE}>Your {term} goals</h3>}
+            title={<h3 className={CARD_TITLE}>Your goals</h3>}
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-          <h3 className={CARD_TITLE}>Notes</h3>
+          <h3 className={CARD_TITLE}>Notes with {mentor.firstName}</h3>
           <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
         </section>
       </div>
@@ -544,7 +542,7 @@ function SelfMentor({
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-          <h3 className={CARD_TITLE}>Notes</h3>
+          <h3 className={CARD_TITLE}>Notes with {active.person.firstName}</h3>
           <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
         </section>
       </div>
@@ -565,7 +563,17 @@ function NotesCard({ title, children }: { title: string; children: ReactNode }) 
   );
 }
 
-function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing: CurrentPairing; term: string }) {
+function AdminMentee({
+  data,
+  pairing,
+  term,
+  memberFirstName,
+}: {
+  data: ProfileMentorship;
+  pairing: CurrentPairing;
+  term: string;
+  memberFirstName: string;
+}) {
   const { open, overlay } = useNoteOverlay([pairing.row]);
   const cells = pairing.row?.cells ?? [];
   return (
@@ -603,7 +611,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           </div>
         </section>
       </div>
-      <NotesCard title="Notes">
+      <NotesCard title={`${memberFirstName}'s notes`}>
         <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
       </NotesCard>
     </div>

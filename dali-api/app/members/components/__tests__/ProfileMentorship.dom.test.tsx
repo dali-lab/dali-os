@@ -101,7 +101,7 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).toContain("Your mentor");
     expect(text()).toContain("Engineering · P1 · 6 check-ins this term");
     expect(text()).toContain("Next 1:1 · Thu, 4:00 PM");
-    expect(text()).toContain("Your 26S goals");
+    expect(text()).toContain("Your goals");
     expect(text()).not.toContain("Only you and Jonah can see these.");
     expect(text()).not.toContain("Shared with Jonah");
     expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
@@ -161,9 +161,9 @@ describe("ProfileMentorshipTab", () => {
   it("titles every card the way the profile's other tabs do, in sentence case", async () => {
     const titles = () => [...container.querySelectorAll("h3")].map((h) => [h.textContent, h.className]);
     const views: Array<[ProfileMentorship, string[]]> = [
-      [base("self", { mentor: pairing("p1", "Jonah") }), ["Your 26S goals", "Notes"]],
-      [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes"]],
-      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins", "Notes"]],
+      [base("self", { mentor: pairing("p1", "Jonah") }), ["Your goals", "Notes with Jonah"]],
+      [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes with Sam"]],
+      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins", "Mira's notes"]],
       [base("admin", { mentees: [pairing("p2", "Sam")] }), ["26S mentees", "Sam's notes"]],
       [base("public", { mentees: [pairing("p2", "Sam")] }), ["Current mentees · 26S"]],
     ];
@@ -394,7 +394,7 @@ describe("mentor's own view", () => {
     await mount(base("self", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
     const sections = [...container.querySelectorAll("section")];
     const titles = sections.map((sec) => sec.querySelector("h3")?.textContent);
-    expect(titles).toEqual(["Your mentees", "Casey's goals", "Notes"]);
+    expect(titles).toEqual(["Your mentees", "Casey's goals", "Notes with Casey"]);
     for (const sec of sections) expect(sec.querySelector("section, .rounded-os-item.bg-os-well")).toBeNull();
     expect(container.querySelector('[aria-label="Mentees"]')!.closest("section")).toBeNull();
   });
