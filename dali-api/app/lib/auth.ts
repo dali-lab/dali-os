@@ -99,7 +99,7 @@ function isReadOnlyMethod(method: string): boolean {
 // through.
 //
 // Exiting impersonation is deliberately NOT routed through here:
-// /admin/stop-impersonating resolves its own session via getBetterAuthUser, so
+// /admin/stop-impersonating resolves its own session via resolveBetterAuthAuth, so
 // this block can never trap an admin inside a session they can't leave.
 export async function requireAuth(
   request: Request,

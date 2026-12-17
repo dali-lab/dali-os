@@ -6,14 +6,14 @@
 // be able to exit it. The plugin itself validates the session state.
 
 import { redirect } from "react-router";
-import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
+import { resolveBetterAuthAuth } from "~/lib/betterauth-compat.server";
 import { auth } from "~/lib/betterauth.server";
 import { logAuditEvent } from "~/lib/audit";
 import { clearAdminSessionCookieHeader, redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
 
 export async function action({ request }: { request: Request }): Promise<Response> {
-  const actor = await getBetterAuthUser(request);
-  if (actor) {
+  const current = await resolveBetterAuthAuth(request);
+  if (current) {
     try {
       const { headers: baHeaders } = await auth.api.stopImpersonating({
         headers: request.headers,
@@ -21,7 +21,9 @@ export async function action({ request }: { request: Request }): Promise<Respons
       });
       await logAuditEvent({
         action: "admin.impersonate.stop",
-        userId: actor.sub,
+        userId: current.impersonatedBy ?? current.user.sub,
+        targetId: current.user.sub,
+        metadata: { targetUserId: current.user.sub },
         request,
       });
       const responseHeaders = new Headers();
