@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Smile, Meh, Frown, Flag } from "lucide-react";
-import { Avatar } from "~/components/ui/Avatar";
 import { Tooltip, InfoTip } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc";
 import { pageDocName } from "~/collab/roomName";
@@ -44,20 +43,23 @@ function fmt(d: string) {
 }
 
 const EDITOR_CLASS = "min-h-[24rem]";
-// In the overlay the card supplies the gutter, so drop BlockNote's own 54px
-// inline inset — the notes text then starts on the same edge as the title.
-const OVERLAY_EDITOR_CLASS = "min-h-[16rem] [&_.bn-editor]:!px-0";
+// In the overlay the card supplies the gutter, so the text sits flush with the title.
+const OVERLAY_EDITOR_CLASS = "dali-doc--flush min-h-[12rem]";
 
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
+
+function VibeIcon({ vibe }: { vibe: Vibe }) {
+  const Icon = VIBE_ICON[vibe];
+  return <Icon className={cn("size-4", VIBE_META[vibe].ink)} aria-hidden />;
+}
 
 /**
  * The mentor-note body: title, date/author, vibe check, divider, free-text
  * notes. Shared by the full-page route and the overlay opened from the
  * mentorship grid, so the two can't drift.
  *
- * `variant="overlay"` renders inside a dialog card: no page-level panel
- * (the card is the surface), a close-aware title id, and even inline padding
- * so the header, vibe row, divider and editor share one left/right edge.
+ * `variant="overlay"` is only the vibe and the note; the dialog around it
+ * owns the title, the week and the actions.
  */
 export function MentorNoteView({
   data,
@@ -100,7 +102,81 @@ export function MentorNoteView({
   // card supplies the outer padding, so header, vibe row and editor all sit on
   // the card's own gutter.
   const editorClass = overlay ? OVERLAY_EDITOR_CLASS : EDITOR_CLASS;
-  const rowPad = overlay ? "" : "px-3 sm:px-[54px]";
+
+  const editor =
+    data.canEdit && data.collabToken ? (
+      <DocEditor
+        features="notes"
+        collab={{
+          documentName: pageDocName(data.pageId),
+          token: data.collabToken,
+          userName: data.userName,
+        }}
+        placeholder="What went well, what's blocked, what to follow up on…"
+        className={editorClass}
+      />
+    ) : (
+      <DocEditor features="notes" editable={false} initialContent={data.contentJson} className={editorClass} />
+    );
+
+  const warnModal = warnOpen && (
+    <SubmitWarningModal member={{ id: data.mentee.id, name: fullName(data.mentee) }} onClose={() => setWarnOpen(false)} />
+  );
+
+  if (overlay) {
+    const statusText =
+      status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "error" ? "Save failed, try again" : null;
+    return (
+      <div className="flex w-full min-w-0 flex-col gap-4">
+        {warnModal}
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
+          {data.canEdit ? (
+            <div role="group" aria-label="Vibe" className="flex flex-wrap items-center gap-1.5">
+              {VIBES.map((v) => {
+                const Icon = VIBE_ICON[v];
+                const active = vibe === v;
+                return (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => pickVibe(v)}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm transition-colors",
+                      active ? VIBE_META[v].pill : "border-os-container text-os-grey hover:bg-os-hover hover:text-foreground",
+                    )}
+                  >
+                    <Icon className={cn("size-4", active ? "" : VIBE_META[v].ink)} aria-hidden />
+                    {VIBE_META[v].label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+              {vibe ? (
+                <>
+                  <VibeIcon vibe={vibe} />
+                  {VIBE_META[vibe].label}
+                </>
+              ) : (
+                <span className="text-os-muted">No vibe yet</span>
+              )}
+            </span>
+          )}
+          {statusText && <span className="text-xs text-os-grey">{statusText}</span>}
+          {data.canWarn && vibe === "Bad" && (
+            <Button variant="secondary" size="xs" className="ml-auto" onClick={() => setWarnOpen(true)}>
+              <Flag className="h-3.5 w-3.5" aria-hidden />
+              Submit a warning
+            </Button>
+          )}
+        </div>
+        {editor}
+      </div>
+    );
+  }
+  const rowPad = "px-3 sm:px-[54px]";
 
   const body = (
     <>
@@ -141,7 +217,7 @@ export function MentorNoteView({
               return (
                 <Tooltip
                   key={v}
-                  content="Read only — only the mentor or Core can set the vibe."
+                  content="Read only. Only the mentor or Core can set the vibe."
                   variant="rich"
                 >
                   {/* Disabled buttons don't fire hover events; span captures them. */}
@@ -176,68 +252,27 @@ export function MentorNoteView({
       )}
 
       {/* Subtle rule between the structured vibe check and the free-text notes. */}
-      <hr className={cn("border-0 border-t border-border/60", overlay ? "" : "mx-3 sm:mx-[54px]")} />
+      <hr className="mx-3 border-0 border-t border-border/60 sm:mx-[54px]" />
 
-      {data.canEdit && data.collabToken ? (
-        <DocEditor
-          features="notes"
-          collab={{
-            documentName: pageDocName(data.pageId),
-            token: data.collabToken,
-            userName: data.userName,
-          }}
-          placeholder="What went well, what's blocked, what to follow up on…"
-          className={editorClass}
-        />
-      ) : (
-        <DocEditor
-          features="notes"
-          editable={false}
-          initialContent={data.contentJson}
-          className={editorClass}
-        />
-      )}
+      {editor}
     </>
   );
 
   return (
     <div className="flex flex-col gap-4 w-full min-w-0">
-      {warnOpen && (
-        <SubmitWarningModal
-          member={{ id: data.mentee.id, name: fullName(data.mentee) }}
-          onClose={() => setWarnOpen(false)}
-        />
-      )}
+      {warnModal}
       <header className="flex flex-col gap-1">
-        {overlay ? (
-          // Overlay header: the mentee is the title — photo left, name right,
-          // centred on each other. The pr-10 keeps the name clear of the close button.
-          <div className="flex items-center gap-3 pr-10">
-            <Avatar
-              photoUrl={data.mentee.photoUrl ?? null}
-              name={fullName(data.mentee)}
-              size="md"
-            />
-            <h1
-              id={titleId}
-              className="font-heading text-xl font-medium text-foreground min-w-0 truncate"
-            >
-              {fullName(data.mentee)}
-            </h1>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h1 id={titleId} className={pageTitle}>
-              Notes on {fullName(data.mentee)}
-            </h1>
-            {data.canWarn && (
-              <Button variant="secondary" size="sm" onClick={() => setWarnOpen(true)}>
-                <Flag className="h-3.5 w-3.5" aria-hidden />
-                Submit a warning
-              </Button>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 id={titleId} className={pageTitle}>
+            Notes on {fullName(data.mentee)}
+          </h1>
+          {data.canWarn && (
+            <Button variant="secondary" size="sm" onClick={() => setWarnOpen(true)}>
+              <Flag className="h-3.5 w-3.5" aria-hidden />
+              Submit a warning
+            </Button>
+          )}
+        </div>
         <p className="text-base text-os-grey">
           {data.weekNumber != null && `Week ${data.weekNumber} · `}
           {fmt(data.weekOfIso)}
@@ -248,15 +283,11 @@ export function MentorNoteView({
         </p>
         <p className={cn(bodyText, "inline-flex items-center gap-1")}>
           Author: {fullName(data.mentor)}
-          <InfoTip content="Mentor notes are visible to all lab mentors and Core members — not to the mentee. Only the author or Core can edit a note." />
+          <InfoTip content="Mentor notes are visible to all lab mentors and Core members, not to the mentee. Only the author or Core can edit a note." />
         </p>
       </header>
 
-      {overlay ? (
-        <div className="flex flex-col gap-4">{body}</div>
-      ) : (
-        <section className={cn(panel, "flex flex-col gap-4 py-6")}>{body}</section>
-      )}
+      <section className={cn(panel, "flex flex-col gap-4 py-6")}>{body}</section>
     </div>
   );
 }

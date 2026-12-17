@@ -1,19 +1,18 @@
 import { useEffect } from "react";
 import { useFetcher } from "react-router";
-import { Modal } from "~/components/Modal";
+import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
+import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 
 const TITLE_ID = "mentor-note-overlay-title";
 
 /**
  * A mentee's weekly note, opened over the mentorship grid instead of
- * navigating away. It loads the same loader as the /mentorship/notes/:id page
- * (so access checks, the page ensure and recents all behave identically) and
- * renders the shared <MentorNoteView>. The grid stays mounted underneath, so
- * closing returns to exactly where the viewer was.
+ * navigating away. It loads the /mentorship/notes/:id loader (same access
+ * checks) and shows the mentee, the week, the vibe and the note. Nothing else.
  */
 type WeekStep = { label: string; onClick: () => void };
 
@@ -25,7 +24,7 @@ export function MentorNoteOverlay({
 }: {
   noteId: string | null;
   onClose: () => void;
-  /** Steps to the pairing's previous or next written week, beside the card. */
+  /** Steps to the pairing's previous or next written week. */
   prev?: WeekStep | null;
   next?: WeekStep | null;
 }) {
@@ -37,51 +36,41 @@ export function MentorNoteOverlay({
   }, [noteId, load]);
 
   const data = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
+  const title = data ? `${data.mentee.firstName} ${data.mentee.lastName}`.trim() : "Mentor notes";
+  const week = data ? (data.weekNumber != null ? `Week ${data.weekNumber}` : weekOf(data.weekOfIso)) : null;
 
   return (
-    <Modal
-      open={noteId != null}
-      onClose={onClose}
-      labelledBy={TITLE_ID}
-      containerClassName={modalCardClass("h-[85vh] max-w-3xl !p-6 sm:!p-8")}
-    >
-      <div className="relative">
-        {prev && <WeekArrow step={prev} side="left" />}
-        {next && <WeekArrow step={next} side="right" />}
-        <IconButton
-          label="Close notes"
-          icon={X}
-          onClick={onClose}
-          className="absolute right-0 top-0 z-10 p-1.5 rounded-full"
-        />
+    <Modal open={noteId != null} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-2xl")}>
+      <ModalHeader
+        titleId={TITLE_ID}
+        title={title}
+        subtitle={week}
+        onClose={onClose}
+        actions={
+          (prev || next) && (
+            <>
+              <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev?.onClick} disabled={!prev} />
+              <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next?.onClick} disabled={!next} />
+            </>
+          )
+        }
+      />
+      <div className="min-h-[16rem] max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain">
         {data ? (
-          <MentorNoteView data={data} variant="overlay" titleId={TITLE_ID} />
+          <MentorNoteView data={data} variant="overlay" />
         ) : (
-          <div className="py-16 text-center text-sm text-muted-foreground" role="status">
-            <span id={TITLE_ID} className="sr-only">Mentor notes</span>
+          <p className="py-16 text-center text-sm text-os-muted" role="status">
             Loading notes…
-          </div>
+          </p>
         )}
+      </div>
+      <div className="mt-5 flex justify-end">
+        <Button onClick={onClose}>Done</Button>
       </div>
     </Modal>
   );
 }
 
-function WeekArrow({ step, side }: { step: WeekStep; side: "left" | "right" }) {
-  const Icon = side === "left" ? ChevronLeft : ChevronRight;
-  return (
-    <button
-      type="button"
-      onClick={step.onClick}
-      aria-label={step.label}
-      className={`fixed top-1/2 hidden w-[72px] -translate-y-1/2 flex-col items-center gap-2 md:flex ${
-        side === "left" ? "left-[calc(50%-455px)]" : "right-[calc(50%-455px)]"
-      }`}
-    >
-      <span className="flex size-12 items-center justify-center rounded-full bg-os-bg text-foreground shadow-[0_6px_20px_var(--color-os-shadow)] transition-transform hover:scale-105">
-        <Icon className="size-5" strokeWidth={2.2} aria-hidden />
-      </span>
-      <span className="text-[13px] font-bold leading-4 text-os-on-band">{step.label}</span>
-    </button>
-  );
+function weekOf(iso: string) {
+  return `Week of ${new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
 }

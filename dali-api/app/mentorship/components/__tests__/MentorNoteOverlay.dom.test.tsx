@@ -14,20 +14,54 @@ afterEach(() => {
   container.remove();
 });
 
+async function mount(props: Record<string, unknown>, loader: () => unknown) {
+  const Stub = createRoutesStub([
+    { path: "/", Component: () => createElement(MentorNoteOverlay, { noteId: "n1", onClose: () => {}, ...props }) },
+    { path: "/mentorship/notes/:id", loader },
+  ]);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+}
+
+const note = {
+  id: "n1",
+  pageId: "p1",
+  weekOfIso: "2026-11-02T00:00:00Z",
+  weekNumber: 6,
+  contentJson: null,
+  vibe: "Good",
+  mentor: { id: "m1", firstName: "Admin", lastName: "User" },
+  mentee: { id: "u1", firstName: "Mira", lastName: "Chen" },
+  projectName: "Proj",
+  termCode: "26F",
+  domainDisplay: "Eng",
+  canEdit: false,
+  canWarn: false,
+  collabToken: null,
+  userName: "Admin User",
+};
+
 describe("MentorNoteOverlay", () => {
-  it("opens at its full height while the note loads, so the card doesn't grow when it arrives", async () => {
-    const Stub = createRoutesStub([
-      { path: "/", Component: () => createElement(MentorNoteOverlay, { noteId: "n1", onClose: () => {} }) },
-      { path: "/mentorship/notes/:id", loader: () => new Promise(() => {}) },
-    ]);
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+  it("holds the body's height while the note loads, sized to content rather than a fixed tall card", async () => {
+    await mount({}, () => new Promise(() => {}));
     const status = document.body.querySelector('[role="status"]');
     expect(status?.textContent).toContain("Loading notes");
-    const card = status!.closest(".os-modal-card");
-    expect(card?.className).toContain("h-[85vh]");
-    expect(card?.className).toContain("max-h-[85vh]");
+    expect(status!.parentElement!.className).toContain("min-h-[16rem]");
+    expect(status!.closest(".os-modal-card")!.className).not.toMatch(/(^|\s)h-\[85vh\]/);
+  });
+
+  it("shows one title, the week number, the vibe and the note, and nothing else", async () => {
+    await mount({ next: { label: "Week 7", onClick: () => {} } }, () => note);
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    const card = document.body.querySelector(".os-modal-card")!;
+    expect(card.querySelector("h2")!.textContent).toBe("Mira Chen");
+    const text = card.textContent ?? "";
+    expect(text).toContain("Week 6");
+    expect(text).toContain("Excellent");
+    expect(text).not.toMatch(/Nov 2|Author|Open in Drive|Vibe check/);
+    expect(card.querySelector('[aria-label="Week 7"]')).not.toBeNull();
+    expect([...card.querySelectorAll("button")].filter((b) => b.textContent === "Done")).toHaveLength(1);
   });
 });
