@@ -221,13 +221,23 @@ export function Combobox<T extends string = string>({
             onBlur: () => close(),
           })}
         />
-        <ChevronDown
-          className={cn(
-            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180",
-          )}
+        {/* The whole control opens the list, not just the text: the chevron is a
+            press target that keeps focus in the input. */}
+        <span
           aria-hidden
-        />
+          onMouseDown={(e) => {
+            if (disabled) return;
+            e.preventDefault();
+            if (open) close();
+            else {
+              inputRef.current?.focus();
+              setOpen(true);
+            }
+          }}
+          className={cn("-my-2 flex shrink-0 cursor-pointer items-center self-stretch pr-3 pl-1", disabled && "cursor-not-allowed")}
+        >
+          <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </span>
       </div>
       {open && (
         <FloatingPortal>

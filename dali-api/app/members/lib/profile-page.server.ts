@@ -483,7 +483,7 @@ export async function loadProfilePage({
     ]);
   if (!member) throw new Response("Not found", { status: 404 });
 
-  const canEdit = isSelf;
+  const canEdit = isSelf || adminViewer;
   const canEditWork = adminViewer || isSelf;
   const canSeeCompliance = isSelf || canManageEligibility;
   const mentorshipMode: MentorshipMode | null = isSelf
@@ -784,7 +784,7 @@ export async function runProfileAction({
   }
 
   if (intent === "update-photo") {
-    if (auth.user.sub !== targetId) {
+    if (auth.user.sub !== targetId && !(await isAdmin(auth.user.sub))) {
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
@@ -800,8 +800,7 @@ export async function runProfileAction({
   }
 
   const isSelf = auth.user.sub === targetId;
-  const isWorkIntent = intent === "save-experience" || intent === "delete-experience";
-  if (!isSelf && !(isWorkIntent && (await isAdmin(auth.user.sub)))) {
+  if (!isSelf && !(await isAdmin(auth.user.sub))) {
     return { error: "You don't have permission to edit this member." };
   }
 

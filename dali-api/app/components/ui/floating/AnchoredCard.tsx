@@ -6,6 +6,7 @@ import {
   FloatingPortal,
   offset,
   shift,
+  type Placement,
   useDismiss,
   useFloating,
   useInteractions,
@@ -25,6 +26,8 @@ export function AnchoredCard({
   className,
   draggable = false,
   excludeRef,
+  placement = "right-start",
+  fallbackPlacement = "left-start",
   children,
 }: {
   anchor?: DOMRect | null;
@@ -35,6 +38,9 @@ export function AnchoredCard({
   draggable?: boolean;
   /** A press on this node (usually the trigger) is not an outside press. */
   excludeRef?: RefObject<HTMLElement | null>;
+  /** Which side of the anchor the card opens on, and where it flips to when there is no room. */
+  placement?: Placement;
+  fallbackPlacement?: Placement;
   children: ReactNode;
 }) {
   const [dragPos, setDragPos] = useState<{ left: number; top: number } | null>(null);
@@ -45,11 +51,11 @@ export function AnchoredCard({
       if (!open) onClose();
     },
     strategy: "fixed",
-    placement: "right-start",
+    placement,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(MARGIN),
-      flip({ padding: MARGIN, fallbackPlacements: ["left-start"] }),
+      flip({ padding: MARGIN, fallbackPlacements: [fallbackPlacement] }),
       shift({ padding: MARGIN }),
     ],
   });

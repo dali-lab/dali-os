@@ -88,7 +88,7 @@ describe("ProfileIdCard", () => {
   it("leaves no empty links row above Edit when the member has no links", async () => {
     await mount({ member: { ...baseMember, githubUsername: null } as ProfileMember, onEditProfile: () => {} });
     expect(container.querySelector('[aria-label="Links"]')).toBeNull();
-    expect(container.querySelector(".min-h-9")).toBeNull();
+    expect(container.querySelector("div.min-h-9")).toBeNull();
   });
 
   it("gives the member and an admin the same Edit button", async () => {
@@ -149,18 +149,33 @@ describe("ProfileIdCard", () => {
 });
 
 describe("ProfileIdCard worst-case text", () => {
-  it("hugs its content, caps at the column height and scrolls only its details, keeping the actions in view", async () => {
+  it("runs the full length of the column and scrolls only its details, keeping the actions in view", async () => {
     await mount({ isSelf: true, onEditProfile: () => {} });
     const card = container.querySelector("aside")!;
-    expect(card.className).toContain("lg:max-h-[max(480px,calc(100dvh-9.5rem))]");
-    expect(card.className).not.toMatch(/(^|\s)lg:(min-)?h-\[/);
+    // Ellie's rule: the profile sidebar is full length. Do not cap it to its content.
+    expect(card.className).toContain("lg:h-[calc(100dvh-9.5rem)]");
+    expect(card.className).toContain("lg:min-h-[480px]");
+    expect(card.className).not.toContain("lg:max-h-");
     const body = container.querySelector("[data-testid='id-card-body']")!;
     expect(body.className).toContain("lg:overflow-y-auto");
-    expect(body.className).toContain("os-scroll-fade");
+    expect(body.className).toContain("lg:os-scroll-fade");
     const edit = container.querySelector("button[aria-label='Edit your profile']")!;
     expect(edit).not.toBeNull();
     expect(body.contains(edit)).toBe(false);
-    expect(body.contains(container.querySelector("h1"))).toBe(true);
+    // The photo and name stay put; only the details below them scroll.
+    expect(body.contains(container.querySelector("h1"))).toBe(false);
+    // Edit sits in the footer, after the scrolling region, so it rests at the card bottom.
+    expect(body.compareDocumentPosition(edit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the extras behind a Show more toggle, shown only when something is filled in", async () => {
+    await mount({ more: [{ field: "dietaryRestrictions", label: "Dietary", value: "Vegetarian" }] });
+    expect(container.textContent).not.toContain("Vegetarian");
+    const toggle = [...container.querySelectorAll("button")].find((b) => b.textContent === "Show more")!;
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    await act(async () => toggle.click());
+    expect(container.textContent).toContain("Dietary: Vegetarian");
+    expect(toggle.textContent).toBe("Show less");
   });
 
   it("lists the details above the chips, so a long chip list can't push the email out of view", async () => {
@@ -169,7 +184,7 @@ describe("ProfileIdCard worst-case text", () => {
     const email = [...body.querySelectorAll("li")].find((l) => l.textContent === "mira@dali.dartmouth.edu")!;
     const chips = body.querySelector("ul[aria-label='Roles and groups']")!;
     expect(email.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(body.className).not.toContain("no-scrollbar");
+    expect(body.className).toContain("no-scrollbar");
   });
 
   it("names the details region and lets the keyboard reach it only when it scrolls", async () => {

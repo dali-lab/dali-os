@@ -13,6 +13,7 @@ import {
   ArrowRight,
   AtSign,
   Cake,
+  Calendar,
   Clock,
   FileText,
   Fingerprint,
@@ -49,7 +50,7 @@ import { cn } from "~/lib/cn";
 import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
-import { ProfileIdCard } from "./ProfileIdCard";
+import { ID_CARD_PRESSABLE, ProfileIdCard } from "./ProfileIdCard";
 import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
@@ -174,7 +175,7 @@ export function MemberProfileView({
   const openWarnings = data.warningCase?.warnings.filter((w) => w.status === "open").length ?? 0;
 
   const page = (
-    <div className="flex flex-col gap-3">
+    <div className="os-profile flex flex-col gap-3">
       <PresenceBar className="self-end" />
 
       <div className="@container grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[280px_minmax(0,1fr)] 2xl:grid-cols-[320px_minmax(0,1fr)] 2xl:gap-8">
@@ -195,6 +196,26 @@ export function MemberProfileView({
           ) : undefined
         }
         onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
+        editor={editingAbout && canEdit ? <AboutEditor member={member} onClose={() => setEditingAbout(false)} /> : undefined}
+        editorActions={
+          <>
+            <button
+              type="button"
+              onClick={() => setEditingAbout(false)}
+              className={cn("rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form={ABOUT_FORM_ID}
+              className={cn("rounded-os-item bg-os-id-ink px-5 py-2.5 text-sm font-semibold text-os-id-card hover:opacity-90", ID_CARD_PRESSABLE)}
+            >
+              Save
+            </button>
+          </>
+        }
+        more={moreAboutRows(member)}
         cta={
           isSelf ? undefined : (
             <ProfileRequestCta
@@ -207,16 +228,10 @@ export function MemberProfileView({
         }
       />
 
-      <Modal open={editingAbout && canEdit} onClose={() => setEditingAbout(false)} labelledBy="edit-profile-title" containerClassName={cn(modalCardClass("max-w-xl"), "flex flex-col")}>
-        <ModalHeader titleId="edit-profile-title" title="Edit profile" onClose={() => setEditingAbout(false)} />
-        <AboutEditor member={member} onClose={() => setEditingAbout(false)} />
-      </Modal>
-
       <div className="flex min-w-0 flex-col lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px]">
       <div className="shrink-0">
       <PageTabRow
         label="Profile sections"
-        variant="pill"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
           id: `profile-tab-${t}`,
@@ -244,7 +259,7 @@ export function MemberProfileView({
         className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       >
         {tab === "profile" && (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <WorkExperienceCard
               memberId={member.id}
               experiences={member.workExperiences}
@@ -268,7 +283,6 @@ export function MemberProfileView({
                 isSelf={isSelf}
                 allowedLevels={allowedLevels}
               />
-              <MoreAboutCard member={member} />
             </div>
             <div className="xl:col-span-2">
               <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
@@ -411,176 +425,129 @@ const ABOUT_FIELDS = new Set([
   "dietaryRestrictions",
 ]);
 
+/** One line of the inline editor: the same icon the card shows, then the field.
+ *  The label is spoken, and the field carries it as its placeholder. */
+const GROUP = "flex flex-col gap-3";
+
+function InlineEditRow({
+  icon,
+  label,
+  htmlFor,
+  children,
+}: {
+  icon: ReactNode;
+  label: string;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-3">
+      <span aria-hidden className="mt-[9px] shrink-0 text-os-id-ink/70 [&>svg]:size-[18px] [&>svg]:stroke-[1.5]">
+        {icon}
+      </span>
+      <div className="min-w-0 flex-1">
+        <label htmlFor={htmlFor} className="sr-only">
+          {label}
+        </label>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Edit profile, in place: the blue card's own lines turn into fields. */
+export const ABOUT_FORM_ID = "profile-about-form";
+
 export function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
-  const submit = useSubmit();
-  const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
-  const ic = OS_DETAIL_ICON;
   const fid = useId();
 
-  function save() {
-    if (formRef.current) submit(formRef.current);
-    onClose();
-  }
+  const text = (name: string, label: string, value: string | null | undefined, extra?: { type?: string; inputMode?: "tel" }) => (
+    <input
+      id={`${fid}-${name}`}
+      name={name}
+      type={extra?.type ?? "text"}
+      inputMode={extra?.inputMode}
+      defaultValue={value ?? ""}
+      placeholder={label}
+      className="w-full"
+    />
+  );
 
   return (
-    <Form method="post" ref={formRef} className="flex min-h-0 flex-col">
+    <Form method="post" id={ABOUT_FORM_ID} onSubmit={() => onClose()} className="flex min-h-0 flex-col gap-4">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
-      <div className="flex min-h-0 flex-col gap-3">
-        <div
-          data-testid="edit-profile-fields"
-          className={cn(formClass, "grid min-h-0 grid-cols-1 overflow-y-auto overscroll-contain os-scroll-fade sm:grid-cols-[max-content_1fr]")}
-        >
-              <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns" htmlFor={`${fid}-pronouns`}>
-                <input
-                  id={`${fid}-pronouns`}
-                  name="pronouns"
-                  type="text"
-                  defaultValue={member.pronouns ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<AtSign className={ic} />} label="Handle" htmlFor={`${fid}-handle`}>
-                <input
-                  id={`${fid}-handle`}
-                  name="handle"
-                  type="text"
-                  defaultValue={member.handle ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID" htmlFor={`${fid}-netId`}>
-                <input
-                  id={`${fid}-netId`}
-                  name="netId"
-                  type="text"
-                  defaultValue={member.netId ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<GraduationCap className={ic} />} label="Major" htmlFor={`${fid}-major`}>
-                <input
-                  id={`${fid}-major`}
-                  name="major"
-                  type="text"
-                  defaultValue={member.major ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<GraduationCap className={ic} />}
-                label="Class year"
-                htmlFor={`${fid}-classYear`}
-              >
-                <input
-                  id={`${fid}-classYear`}
-                  name="classYear"
-                  type="number"
-                  defaultValue={member.classYear?.toString() ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<MapPin className={ic} />} label="Hometown" htmlFor={`${fid}-hometown`}>
-                <input
-                  id={`${fid}-hometown`}
-                  name="hometown"
-                  type="text"
-                  defaultValue={member.hometown ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<MapPinned className={ic} />} label="Based in">
-                <BasedInField value={member} />
-              </DetailEditRow>
-              <DetailEditRow icon={<Cake className={ic} />} label="Birthday">
-                <DateField
-                  mode="date"
-                  name="birthday"
-                  defaultValue={birthdayInputValue(member.birthday)}
-                  ariaLabel="Birthday"
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Utensils className={ic} />}
-                label="Dietary restrictions"
-                htmlFor={`${fid}-dietaryRestrictions`}
-              >
-                <textarea
-                  id={`${fid}-dietaryRestrictions`}
-                  name="dietaryRestrictions"
-                  rows={2}
-                  defaultValue={member.dietaryRestrictions ?? ""}
-                  className="w-full resize-y"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Mail className={ic} />} label="Email">
-                <EmailListEdit
-                  daliEmail={member.daliEmail}
-                  dartmouthEmail={member.dartmouthEmail}
-                  personalEmail={member.personalEmail}
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Phone className={ic} />} label="Phone" htmlFor={`${fid}-phoneNumber`}>
-                <input
-                  id={`${fid}-phoneNumber`}
-                  name="phoneNumber"
-                  type="text"
-                  inputMode="tel"
-                  defaultValue={member.phoneNumber ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Globe className={ic} />}
-                label="Personal site"
-                htmlFor={`${fid}-personalSite`}
-              >
-                <input
-                  id={`${fid}-personalSite`}
-                  name="personalSite"
-                  type="url"
-                  defaultValue={member.personalSite ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow icon={<Clock className={ic} />} label="Time zone">
-                <TimeZoneField
-                  name="timeZone"
-                  defaultValue={member.timeZone ?? ""}
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Github className={ic} />}
-                label="GitHub username"
-                htmlFor={`${fid}-githubUsername`}
-              >
-                <input
-                  id={`${fid}-githubUsername`}
-                  name="githubUsername"
-                  type="text"
-                  defaultValue={member.githubUsername ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
-              <DetailEditRow
-                icon={<Linkedin className={ic} />}
-                label="LinkedIn URL"
-                htmlFor={`${fid}-linkedinUrl`}
-              >
-                <input
-                  id={`${fid}-linkedinUrl`}
-                  name="linkedinUrl"
-                  type="url"
-                  defaultValue={member.linkedinUrl ?? ""}
-                  className="w-full"
-                />
-              </DetailEditRow>
+      <div data-testid="edit-profile-fields" className={cn(formClass, "os-profile-form flex flex-col gap-5 pt-1")}>
+        <div className={GROUP}>
+        <InlineEditRow icon={<UserIcon />} label="Pronouns" htmlFor={`${fid}-pronouns`}>
+          {text("pronouns", "Pronouns", member.pronouns)}
+        </InlineEditRow>
+        <InlineEditRow icon={<AtSign />} label="Handle" htmlFor={`${fid}-handle`}>
+          {text("handle", "Handle", member.handle)}
+        </InlineEditRow>
         </div>
-        <ModalFooter onCancel={onClose} className="shrink-0">
-          <Button onClick={save}>Save</Button>
-        </ModalFooter>
+        <div className={GROUP}>
+        <InlineEditRow icon={<GraduationCap />} label="Major" htmlFor={`${fid}-major`}>
+          {text("major", "Major", member.major)}
+        </InlineEditRow>
+        <InlineEditRow icon={<Calendar />} label="Class year" htmlFor={`${fid}-classYear`}>
+          {text("classYear", "Class year", member.classYear?.toString(), { type: "number" })}
+        </InlineEditRow>
+        </div>
+        <div className={GROUP}>
+        <InlineEditRow icon={<MapPinned />} label="Based in">
+          <BasedInField value={member} />
+        </InlineEditRow>
+        <InlineEditRow icon={<Clock />} label="Time zone">
+          <TimeZoneField name="timeZone" defaultValue={member.timeZone ?? ""} />
+        </InlineEditRow>
+        </div>
+        <div className={GROUP}>
+        <InlineEditRow icon={<Mail />} label="Email">
+          <EmailListEdit
+            daliEmail={member.daliEmail}
+            dartmouthEmail={member.dartmouthEmail}
+            personalEmail={member.personalEmail}
+          />
+        </InlineEditRow>
+        <InlineEditRow icon={<Phone />} label="Phone" htmlFor={`${fid}-phoneNumber`}>
+          {text("phoneNumber", "Phone", member.phoneNumber, { inputMode: "tel" })}
+        </InlineEditRow>
+        </div>
+        <div className={GROUP}>
+        <InlineEditRow icon={<Globe />} label="Personal site" htmlFor={`${fid}-personalSite`}>
+          {text("personalSite", "Personal site", member.personalSite, { type: "url" })}
+        </InlineEditRow>
+        <InlineEditRow icon={<Github />} label="GitHub username" htmlFor={`${fid}-githubUsername`}>
+          {text("githubUsername", "GitHub username", member.githubUsername)}
+        </InlineEditRow>
+        <InlineEditRow icon={<Linkedin />} label="LinkedIn URL" htmlFor={`${fid}-linkedinUrl`}>
+          {text("linkedinUrl", "LinkedIn URL", member.linkedinUrl, { type: "url" })}
+        </InlineEditRow>
+        </div>
+        <div className={GROUP}>
+        <p className="text-xs font-semibold uppercase tracking-widest text-os-id-sub">More about you</p>
+        <InlineEditRow icon={<Fingerprint />} label="NetID" htmlFor={`${fid}-netId`}>
+          {text("netId", "NetID", member.netId)}
+        </InlineEditRow>
+        <InlineEditRow icon={<MapPin />} label="Hometown" htmlFor={`${fid}-hometown`}>
+          {text("hometown", "Hometown", member.hometown)}
+        </InlineEditRow>
+        <InlineEditRow icon={<Cake />} label="Birthday">
+          <DateField mode="date" name="birthday" defaultValue={birthdayInputValue(member.birthday)} ariaLabel="Birthday" className="w-full" />
+        </InlineEditRow>
+        <InlineEditRow icon={<Utensils />} label="Dietary restrictions" htmlFor={`${fid}-dietaryRestrictions`}>
+          <textarea
+            id={`${fid}-dietaryRestrictions`}
+            name="dietaryRestrictions"
+            rows={2}
+            defaultValue={member.dietaryRestrictions ?? ""}
+            placeholder="Dietary restrictions"
+            className="w-full resize-y"
+          />
+        </InlineEditRow>
+        </div>
       </div>
     </Form>
   );
@@ -606,24 +573,6 @@ export function moreAboutRows(member: ProfileMember) {
     { field: "birthday", label: "Birthday", value: formatBirthday(member.birthday) },
     { field: "dietaryRestrictions", label: "Dietary", value: member.dietaryRestrictions },
   ].filter((r) => Boolean(r.value));
-}
-
-export function MoreAboutCard({ member }: { member: ProfileMember }) {
-  const rows = moreAboutRows(member);
-  if (rows.length === 0) return null;
-  return (
-    <article className={PROFILE_CARD}>
-      <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="flex flex-col px-5 pb-2">
-        {rows.map((r) => (
-          <div key={r.field} className="flex items-center justify-between gap-4 border-b border-os-container py-3 text-sm last:border-b-0">
-            <dt className="shrink-0 text-os-grey">{r.label}</dt>
-            <dd className="min-w-0 flex-1 wrap-anywhere text-right text-foreground">{r.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </article>
-  );
 }
 
 export function DomainsCard({
@@ -660,7 +609,7 @@ export function DomainsCard({
   if (roleLabels.length === 0 && eligibilities.length === 0 && !canAdd) return null;
 
   return (
-    <article className={PROFILE_CARD}>
+    <article className={cn(PROFILE_CARD, "flex-1")}>
       <CardHeader
         title="Roles"
         trailing={
@@ -724,6 +673,7 @@ export function WorkExperienceCard({
   const importEnabled = useFeatureFlag("work-history-import");
   const remove = useFetcher();
   const { confirm } = useDialog();
+  const { iconBtn } = useOsChrome();
 
   async function onDelete(w: WorkExperienceItem) {
     const ok = await confirm({
@@ -738,7 +688,7 @@ export function WorkExperienceCard({
   if (!showsWorkCard(experiences, canEdit, resume)) return null;
 
   return (
-    <article className={cn("@container", PROFILE_CARD)}>
+    <article className={cn("@container h-full", PROFILE_CARD)}>
       <CardHeader
         title="Work experience"
         trailing={
@@ -761,38 +711,45 @@ export function WorkExperienceCard({
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
       <ul className="flex flex-col px-5 pb-5">
-        {experiences.map((w) => (
-          <li key={w.id} className="flex flex-col gap-1.5 border-b border-os-container py-3 last:border-0 last:pb-0">
-            <div className="flex items-start gap-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 @sm:flex-row @sm:items-baseline">
-                <div className="min-w-0 flex-1 wrap-anywhere">
-                  <p className="text-sm font-semibold text-foreground">{w.position}</p>
-                  <p className="text-sm text-os-grey">
-                    {[w.company, w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ")}
-                  </p>
+        {experiences.map((w) => {
+          const place = [w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ");
+          return (
+            <li key={w.id} className="flex flex-col gap-2 border-b border-os-container py-4 first:pt-1 last:border-0 last:pb-0">
+              <div className="flex items-start gap-3">
+                {/* Role and dates share the first line, company and place the second. */}
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5 wrap-anywhere">
+                  <div className="flex flex-col @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
+                    <p className="min-w-0 text-sm font-medium text-foreground">{w.position}</p>
+                    <p className="shrink-0 text-sm text-os-grey tabular-nums">{formatMonthRange(w.startMonth, w.endMonth)}</p>
+                  </div>
+                  <div className="flex flex-col text-sm text-os-grey @xs:flex-row @xs:items-baseline @xs:justify-between @xs:gap-4">
+                    <p className="min-w-0">{w.company}</p>
+                    {place && <p className="@xs:max-w-[55%] @xs:text-right">{place}</p>}
+                  </div>
                 </div>
-                <p className="shrink-0 text-sm text-os-grey tabular-nums @sm:text-right">
-                  {formatMonthRange(w.startMonth, w.endMonth)}
-                </p>
+                {canEdit && (
+                  <Menu
+                    align="right"
+                    ariaLabel={`${w.position} actions`}
+                    trigger={
+                      <button type="button" aria-label={`Change ${w.position}`} className={cn(iconBtn, ICON_TAP_AREA, "-my-1")}>
+                        <MoreHorizontal className="size-4" aria-hidden />
+                      </button>
+                    }
+                  >
+                    <Menu.Item onSelect={() => setEditing(w)}>Edit</Menu.Item>
+                    <Menu.Item destructive onSelect={() => void onDelete(w)}>
+                      Remove
+                    </Menu.Item>
+                  </Menu>
+                )}
               </div>
-              {canEdit && (
-                <div className="-my-1 flex shrink-0 items-center">
-                  <IconButton label={`Edit ${w.position}`} icon={Pencil} onClick={() => setEditing(w)} className={ICON_TAP_AREA} />
-                  <IconButton
-                    label={`Remove ${w.position}`}
-                    icon={Trash2}
-                    tone="destructive"
-                    onClick={() => void onDelete(w)}
-                    className={ICON_TAP_AREA}
-                  />
-                </div>
+              {w.description && (
+                <p className="whitespace-pre-line text-sm text-foreground wrap-anywhere">{w.description}</p>
               )}
-            </div>
-            {w.description && (
-              <p className="whitespace-pre-line text-sm text-foreground wrap-anywhere">{w.description}</p>
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       {editing && (
         <WorkExperienceModal
@@ -1437,50 +1394,25 @@ export function EmailListEdit({
   dartmouthEmail: string | null;
   personalEmail: string | null;
 }) {
-  // null hides the field, so the saved form clears the address.
-  const [entry, setEntry] = useState<string | null>(personalEmail);
   const locked = [daliEmail, dartmouthEmail].filter(Boolean) as string[];
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
       {locked.map((email) => (
-        <div
-          key={email}
-          className="flex items-center gap-2 rounded-os-item bg-os-well px-3 py-1.5 text-sm text-os-grey"
-        >
-          <Lock className="w-3 h-3 shrink-0" />
+        <div key={email} className="flex min-h-9 items-center gap-2 px-1 text-sm text-os-id-ink/70">
           <span className="truncate">{email}</span>
+          <Lock aria-label="Verified, can't be changed" role="img" className="ml-auto size-3.5 shrink-0 opacity-70" />
         </div>
       ))}
-      {entry !== null ? (
-        <div className="flex items-center gap-1.5">
-          <input
-            name="personalEmail"
-            type="email"
-            aria-label="Personal email"
-            value={entry}
-            onChange={(e) => setEntry(e.target.value)}
-            className="w-full"
-          />
-          <button
-            type="button"
-            onClick={() => setEntry(null)}
-            aria-label="Remove email"
-            className="shrink-0 text-os-muted hover:text-destructive transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ) : (
-        <button
-          type="button"
-          onClick={() => setEntry("")}
-          className="self-start inline-flex items-center gap-1 text-[12px] font-medium text-os-muted hover:text-foreground transition-colors"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Add email
-        </button>
-      )}
+      {/* One personal email: edit it, or empty it to remove it. */}
+      <input
+        name="personalEmail"
+        type="email"
+        aria-label="Personal email"
+        placeholder="Personal email"
+        defaultValue={personalEmail ?? ""}
+        className="w-full"
+      />
     </div>
   );
 }

@@ -65,13 +65,12 @@ describe("WorkExperienceCard", () => {
     expect(container.textContent).toContain("Figma");
   });
 
-  it("gives Add, Edit and Remove a 44px tall tap area on touch screens", async () => {
+  it("gives Add and each job's menu a 44px tall tap area on touch screens", async () => {
     await mount({ canEdit: true, isSelf: true, experiences: [job] as never });
     const buttons = [...container.querySelectorAll("button")];
     const named = (name: string) => buttons.find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
     expect(named("+ Add").className).toContain("touch:before:-inset-y-[13px]");
-    expect(named("Edit Product Designer").className).toContain("touch:before:-inset-y-[9px]");
-    expect(named("Remove Product Designer").className).toContain("touch:before:-inset-y-[9px]");
+    expect(named("Change Product Designer").className).toContain("touch:before:-inset-y-[9px]");
   });
 
   it("closes the Add job dialog with the shared footer's Cancel, the same as Edit profile", async () => {
@@ -83,14 +82,14 @@ describe("WorkExperienceCard", () => {
     expect(cancel.className).not.toContain("dali-btn--ghost");
   });
 
-  it("names each job's Edit and Remove after the job", async () => {
+  it("names each job's menu after the job, one button per job", async () => {
     await mount({
       canEdit: true,
       isSelf: true,
       experiences: [job, { ...job, id: "w2", position: "Design Intern" }] as never,
     });
     const names = [...container.querySelectorAll("li button")].map((b) => b.getAttribute("aria-label"));
-    expect(names).toEqual(["Edit Product Designer", "Remove Product Designer", "Edit Design Intern", "Remove Design Intern"]);
+    expect(names).toEqual(["Change Product Designer", "Change Design Intern"]);
   });
 
   it("wraps a long location, link or email in a job instead of cutting it off", async () => {
@@ -100,19 +99,25 @@ describe("WorkExperienceCard", () => {
     });
     const desc = [...container.querySelectorAll("p")].find((p) => p.textContent === url)!;
     expect(desc.className).toContain("wrap-anywhere");
-    const meta = [...container.querySelectorAll("p")].find((p) => p.textContent?.includes("Llanfair"))!;
-    expect(meta.closest("div")!.className).toContain("wrap-anywhere");
+    const place = [...container.querySelectorAll("p")].find((p) => p.textContent?.includes("Llanfair"))!;
+    expect(place.closest("li")!.querySelector("div.wrap-anywhere")).not.toBeNull();
   });
 
-  it("leads with the role, then company and place as quiet meta, with the dates on their own aligned line", async () => {
-    await mount({ experiences: [job] as never });
-    const [title, meta, dates] = [...container.querySelectorAll("li p")];
+  it("puts the role and dates on one line and the company and place on the next, so neither side is empty", async () => {
+    await mount({ experiences: [{ ...job, location: "New York, NY" }] as never });
+    const [title, dates, company, place] = [...container.querySelectorAll("li p")];
     expect(title.textContent).toBe(job.position);
-    expect(title.className).toContain("font-semibold");
-    expect(meta.textContent?.startsWith(job.company)).toBe(true);
-    expect(meta.className).toContain("text-os-grey");
+    expect(title.className).toContain("font-medium");
+    expect(title.className).not.toContain("font-semibold");
     expect(dates.className).toContain("tabular-nums");
-    expect(dates.className).toContain("@sm:text-right");
+    expect(dates.className).toContain("text-os-grey");
+    expect(company.textContent).toBe(job.company);
+    expect(place.textContent).toBe("New York, NY");
+    expect(place.className).toContain("@xs:text-right");
+    // The role and the dates sit in the same row, the company and place in the next.
+    expect(title.parentElement).toBe(dates.parentElement);
+    expect(company.parentElement).toBe(place.parentElement);
+    expect(title.parentElement).not.toBe(company.parentElement);
   });
 });
 

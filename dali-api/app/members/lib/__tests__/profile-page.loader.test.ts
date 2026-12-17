@@ -262,10 +262,10 @@ describe("loadProfilePage", () => {
     expect((await run()).mentorship).toBeNull();
   });
 
-  it("lets an admin edit someone else's work experience but not their profile", async () => {
+  it("lets an admin edit someone else's profile and work experience", async () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
     const data = await run();
-    expect(data.canEdit).toBe(false);
+    expect(data.canEdit).toBe(true);
     expect(data.canEditWork).toBe(true);
   });
 

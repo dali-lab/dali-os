@@ -132,8 +132,10 @@ describe("BasedInField", () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     const rows = Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']"));
-    expect(rows).toHaveLength(1);
-    act(() => rows[0].click());
+    // A place is already set, so the list also opens on the "No location" row.
+    const use = rows.filter((r) => /My village/.test(r.textContent ?? ""));
+    expect(use).toHaveLength(1);
+    act(() => use[0].click());
     expect(hidden(container, "currentLocation")).toBe("My village");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
   });
@@ -142,7 +144,10 @@ describe("BasedInField", () => {
     const { container } = renderDom(
       <BasedInField value={{ ...empty, currentLocation: "Hanover, New Hampshire, United States", currentLocationGeonameId: 7 }} />,
     );
-    act(() => container.querySelector<HTMLButtonElement>("button[aria-label='Clear']")!.click());
+    const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+    act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const none = Array.from(document.querySelectorAll<HTMLButtonElement>("button[role='option']")).find((r) => /No location/.test(r.textContent ?? ""))!;
+    act(() => none.click());
     expect(hidden(container, "currentLocation")).toBe("");
     expect(hidden(container, "currentLocationGeonameId")).toBe("");
   });
@@ -197,10 +202,6 @@ describe("BasedInField", () => {
       act(() => input.focus());
       esc(input);
       expect(reached).toHaveBeenCalledTimes(1);
-      const clear = container.querySelector<HTMLButtonElement>("button[aria-label='Clear']")!;
-      act(() => clear.focus());
-      esc(clear);
-      expect(reached).toHaveBeenCalledTimes(2);
       document.removeEventListener("keydown", reached);
     });
 

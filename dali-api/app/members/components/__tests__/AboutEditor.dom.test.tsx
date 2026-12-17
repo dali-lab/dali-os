@@ -124,20 +124,19 @@ describe("AboutEditor", () => {
     expect(search("America/Chicago").some((t) => t.startsWith("Central Time · Chicago"))).toBe(true);
   });
 
-  it("keeps Save and Cancel outside the scrolling field list", async () => {
+  it("sets the fields as faint inset wells, and leaves Save and Cancel to the card footer", async () => {
     await renderEditor();
     const fields = container.querySelector("[data-testid='edit-profile-fields']")!;
-    const footer = fields.nextElementSibling!;
-    expect(fields.className).toContain("overflow-y-auto");
-    expect(footer.className).toContain("shrink-0");
-    expect(footer.textContent).toContain("Save");
-    expect(footer.textContent).toContain("Cancel");
+    expect(fields.className).toContain("os-profile-form");
+    expect(container.querySelector("form")!.id).toBe("profile-about-form");
+    expect(container.textContent).not.toContain("Save");
   });
 
-  it("uses the shared dialog footer, so Cancel looks the same as in Add job and Import", async () => {
+  it("edits in place: no dialog, and every field is named for screen readers without a visible label column", async () => {
     await renderEditor();
-    const cancel = [...container.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
-    expect(cancel.className).toContain("os-btn-ghost");
-    expect(cancel.getAttribute("type")).toBe("button");
+    expect(container.querySelector("[role='dialog']")).toBeNull();
+    const major = container.querySelector<HTMLInputElement>("input[name='major']")!;
+    expect(major.placeholder).toBe("Major");
+    expect(container.querySelector(`label[for='${major.id}']`)?.className).toContain("sr-only");
   });
 });

@@ -157,11 +157,28 @@ export function StandingCard({
 
 // ─── History (boards 20d, 23, 26) ─────────────────────────────────────────────
 
-function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNode }) {
+// The dot sits on the first line of text (a 20px line), 10px across, with a soft
+// halo. Each row draws its own stretch of rail down to the next dot, so the
+// last row ends the line at its own dot.
+const DOT = 10;
+const TEXT_LINE = 20;
+
+function EventRow({ event, trailing, last }: { event: HistoryEvent; trailing?: ReactNode; last: boolean }) {
   return (
     <li className="relative flex gap-4 py-3">
-      <span className="flex w-3 shrink-0 justify-center pt-1.5">
-        <span aria-hidden className="relative size-2 shrink-0 rounded-full bg-os-container-hi" />
+      <span className="relative flex w-3 shrink-0 justify-center" style={{ paddingTop: (TEXT_LINE - DOT) / 2 }}>
+        {!last && (
+          <span
+            aria-hidden
+            className="absolute left-1/2 w-px -translate-x-1/2 bg-os-container"
+            style={{ top: (TEXT_LINE + DOT) / 2, bottom: `calc(var(--spacing) * -6 - ${(TEXT_LINE - DOT) / 2}px)` }}
+          />
+        )}
+        <span
+          aria-hidden
+          className="relative rounded-full bg-os-container-hi shadow-[0_0_0_3px_var(--color-os-card),0_0_0_4px_var(--color-os-container)]"
+          style={{ width: DOT, height: DOT }}
+        />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm leading-5 text-foreground">
@@ -201,9 +218,8 @@ export function HistoryTimeline({
         <div key={g.termCode} className="flex flex-col gap-1">
           <h4 className={heading}>{g.termCode}</h4>
           <ul className="relative flex flex-col">
-            <span aria-hidden className="absolute inset-y-5 left-[5.5px] w-px bg-os-container" />
-            {g.events.map((e) => (
-              <EventRow key={e.key} event={e} trailing={renderTrailing?.(e)} />
+            {g.events.map((e, i) => (
+              <EventRow key={e.key} event={e} trailing={renderTrailing?.(e)} last={i === g.events.length - 1} />
             ))}
           </ul>
         </div>

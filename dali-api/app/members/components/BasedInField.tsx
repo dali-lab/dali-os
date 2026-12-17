@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { MapPin, Plus, X } from "lucide-react";
+import { MapPin, Plus } from "lucide-react";
 import { Combobox, type SelectOption } from "~/components/ui/floating";
-import { IconButton } from "~/components/ui/IconButton";
 
 type Place = { geonameId: number; name: string; region: string; country: string; label: string };
 
 const FREE_PREFIX = "free:";
 const CITY_PREFIX = "city:";
+const CLEAR = "clear:";
 const DEBOUNCE_MS = 200;
 
 export type BasedInValue = {
@@ -98,14 +98,23 @@ export function BasedInField({ value }: { value: BasedInValue }) {
     }, DEBOUNCE_MS);
   }
 
-  const options: SelectOption<string>[] = places.map((p) => ({
+  // With a place set, the list opens on a "No location" row, so clearing is a pick, not a button.
+  const clearOption: SelectOption<string>[] = text
+    ? [{ value: CLEAR, label: "No location", icon: <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden /> }]
+    : [];
+  const options: SelectOption<string>[] = [...clearOption, ...places.map((p) => ({
     value: `${CITY_PREFIX}${p.geonameId}`,
     label: p.name,
     description: [p.region, p.country].filter(Boolean).join(", "),
     icon: <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />,
-  }));
+  }))];
 
   function choose(v: string) {
+    if (v === CLEAR) {
+      setText("");
+      setGeonameId("");
+      return;
+    }
     if (v.startsWith(FREE_PREFIX)) {
       setText(v.slice(FREE_PREFIX.length));
       setGeonameId("");
@@ -125,7 +134,7 @@ export function BasedInField({ value }: { value: BasedInValue }) {
     <div>
       <input type="hidden" name="currentLocation" value={text} />
       <input type="hidden" name="currentLocationGeonameId" value={geonameId} />
-      <div className="flex items-center gap-1">
+      <div className="flex items-center">
         <Combobox
           value=""
           options={options}
@@ -143,18 +152,8 @@ export function BasedInField({ value }: { value: BasedInValue }) {
           })}
           renderLabel={renderLabel}
           openOnFocus={false}
-          className="w-full"
+          className="w-full min-w-0 flex-1"
         />
-        {text && (
-          <IconButton
-            label="Clear"
-            icon={X}
-            onClick={() => {
-              setText("");
-              setGeonameId("");
-            }}
-          />
-        )}
       </div>
       {geonameId === "" && text !== "" && text === value.currentLocation && (
         <BasedInFeedback value={value} />

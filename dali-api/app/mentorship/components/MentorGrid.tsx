@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type MouseEvent } from "react";
 
 import { FileText, Flag, Plus, Send, Trash2 } from "lucide-react";
 import { WarnedAvatar } from "./WarnedAvatar";
@@ -240,7 +240,7 @@ function MentorGroup({
   formAssignments: FormAssignment[];
   warnedIds?: ReadonlySet<string>;
   onWarn?: (member: { id: string; name: string }) => void;
-  onOpenNote: (noteId: string) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
 }) {
   const { panel } = useOsChrome();
   const [open, setOpen] = useState(true);
@@ -566,11 +566,13 @@ export function GridCellView({
   termId: string;
   highlightMissing: boolean;
   isCurrent: boolean;
-  onOpenNote: (noteId: string) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
   /** Names the cell for screen readers, so a column of mentees' weeks reads apart. */
   menteeName?: string;
 }) {
   const [busy, setBusy] = useState(false);
+  // The hover preview steps aside once the cell is pressed, so it never sits on top of the note it opened.
+  const [pressed, setPressed] = useState(false);
   const who = menteeName ? `${menteeName}, week ${cell.week}` : `Week ${cell.week}`;
 
   // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
@@ -586,7 +588,7 @@ export function GridCellView({
   // Submitted, but the viewer can't open it: the dot only.
   if (cell.state === "submitted" && cell.canOpen === false) {
     return (
-      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50` : UNFILLED}`}>
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70` : UNFILLED}`}>
         {num}
         <span className="sr-only">{who}, note written</span>
       </span>
@@ -598,10 +600,10 @@ export function GridCellView({
     // A started note with no rating still reads as "not filled in": the same
     // grey outline as a missed week.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50`
+      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/70`
       : UNFILLED;
     return (
-      <Tooltip variant="card" content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
+      <Tooltip variant="card" disabled={pressed} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
         {/* A real link (new tab / copy address still work); a plain click opens
             the overlay instead of navigating. */}
         <a
@@ -609,8 +611,11 @@ export function GridCellView({
           onClick={(e) => {
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
             e.preventDefault();
-            if (cell.noteId) onOpenNote(cell.noteId);
+            setPressed(true);
+            if (cell.noteId) onOpenNote(cell.noteId, e.currentTarget.getBoundingClientRect());
           }}
+          onPointerLeave={() => setPressed(false)}
+          onBlur={() => setPressed(false)}
           onPointerEnter={() => prefetchRow(row)}
           aria-label={`${who}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
@@ -642,8 +647,9 @@ export function GridCellView({
   }
 
   // The mentor: clicking opens the week's note, creating it if needed.
-  async function openNote() {
+  async function openNote(e: MouseEvent<HTMLButtonElement>) {
     if (busy) return;
+    const anchor = e.currentTarget.getBoundingClientRect();
     setBusy(true);
     try {
       const res = await fetch("/api/mentorship/notes", {
@@ -659,7 +665,7 @@ export function GridCellView({
       });
       if (!res.ok) throw new Error(`create failed: ${res.status}`);
       const { id } = (await res.json()) as { id: string };
-      onOpenNote(id);
+      onOpenNote(id, anchor);
     } catch {
       // fall through to re-enable the button
     }

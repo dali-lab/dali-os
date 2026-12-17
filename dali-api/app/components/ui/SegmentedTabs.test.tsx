@@ -108,55 +108,7 @@ describe("SegmentedTabButtons island", () => {
   });
 });
 
-describe("SegmentedTabButtons pill variant", () => {
-  it("draws a rounded-full track with a solid ink thumb on the active tab", () => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() => {
-      root.render(
-        createElement(SegmentedTabButtons, {
-          label: "Profile sections",
-          variant: "pill",
-          items: [
-            { label: "Profile", active: true, onClick: () => {} },
-            { label: "Activity", onClick: () => {} },
-          ],
-        }),
-      );
-    });
-    const list = container.querySelector('[role="tablist"]')!;
-    expect(list.className).toContain("rounded-full");
-    expect(list.className).not.toContain("bg-os-well");
-    const [active, idle] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(active.className).toContain("bg-foreground");
-    expect(idle.className).not.toContain("bg-foreground");
-    // Three tabs fit a 320px phone: 12px sides until there's room for 16.
-    expect(idle.className).toContain("px-3");
-    expect(idle.className).toContain("min-[360px]:px-4");
-  });
-
-  it("sizes every label to its extrabold width so the active weight can't shift neighbors", () => {
-    container = document.createElement("div");
-    document.body.appendChild(container);
-    root = createRoot(container);
-    act(() => {
-      root.render(
-        createElement(SegmentedTabButtons, {
-          variant: "pill",
-          items: [
-            { label: "Profile", active: true, onClick: () => {} },
-            { label: "Activity", onClick: () => {} },
-          ],
-        }),
-      );
-    });
-    const labels = [...container.querySelectorAll<HTMLElement>('[role="tab"] [data-label]')];
-    expect(labels.map((l) => l.dataset.label)).toEqual(["Profile", "Activity"]);
-    for (const l of labels) expect(l.className).toContain("after:font-extrabold");
-    expect(container.querySelector('[role="tab"]')?.textContent).toBe("Profile");
-  });
-
+describe("SegmentedTabButtons labels", () => {
   it("leaves the island's labels as plain text", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
@@ -167,6 +119,7 @@ describe("SegmentedTabButtons pill variant", () => {
     expect(container.querySelector("[data-label]")).toBeNull();
   });
 });
+
 
 describe("SegmentedTabButtons tab and panel ids", () => {
   it("links each tab to the panel it controls when given ids", () => {

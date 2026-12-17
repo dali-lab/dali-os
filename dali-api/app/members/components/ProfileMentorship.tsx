@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
-import { CalendarDays, Frown, Lock, Meh, Smile, X } from "lucide-react";
+import { CalendarDays, Lock, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
 import { Button } from "~/components/ui/Button";
 import { Pill } from "~/components/ui/Pill";
@@ -170,55 +170,14 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
   );
 }
 
-function VibeFace({ vibe }: { vibe: Vibe | null }) {
-  const Icon = vibe === "Bad" ? Frown : vibe === "Ok" || !vibe ? Meh : Smile;
-  return <Icon aria-hidden className={cn("size-5 shrink-0", vibe ? VIBE_META[vibe].ink : "text-os-muted")} />;
-}
-
 function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
-/** The notes behind a pairing's written weeks, newest first — the same weeks
- *  the check-in cells show as written, so the two always agree. */
-export function notesForCells(row: GridMenteeRow | null, notes: MentorshipNoteRow[]) {
-  const text = new Map(notes.map((n) => [n.id, n.text]));
-  return (row?.cells ?? [])
-    .filter((c) => c.state === "submitted" && c.noteId)
-    .reverse()
-    .map((c) => ({ id: c.noteId!, week: c.week, weekOfIso: c.weekOfIso, vibe: c.vibe, text: text.get(c.noteId!) ?? "" }));
-}
-
-function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: MentorshipNoteRow[]; onOpen: (id: string) => void }) {
-  const rows = notesForCells(row, notes);
-  if (rows.length === 0) return <p className="py-4 text-sm text-os-muted">No notes yet this term.</p>;
-  return (
-    <ul>
-      {rows.map((n) => (
-        <li key={n.id} className="border-t border-os-container first:border-t-0">
-          <button
-            type="button"
-            onClick={() => onOpen(n.id)}
-            className={cn("relative -mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-os-item px-2 py-3 text-left hover:bg-os-hover", CARD_PRESSABLE)}
-          >
-            <VibeFace vibe={n.vibe} />
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-sm text-foreground">
-                Week {n.week}
-                {n.vibe && <span className="sr-only">, {VIBE_META[n.vibe].label}</span>}
-              </span>
-              {n.text && <span className="wrap-anywhere text-sm text-os-grey">{n.text}</span>}
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Opens a pairing's notes over the tab, with the 27c week arrows. */
+/** Opens a pairing's notes in a card beside the row, with the week arrows. */
 function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const openRow = useMemo(() => rows.find((r) => r?.cells.some((c) => c.noteId === openId)) ?? null, [rows, openId]);
   const written = useMemo(() => openRow?.cells.filter((c) => c.noteId) ?? [], [openRow]);
   const at = written.findIndex((c) => c.noteId === openId);
@@ -226,6 +185,8 @@ function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
   const menteeName = openRow?.mentee ? `${openRow.mentee.firstName} ${openRow.mentee.lastName}`.trim() : null;
   const overlay = (
     <MentorNoteOverlay
+      variant="card"
+      anchor={anchor}
       noteId={openId}
       initial={menteeName && at >= 0 ? { title: menteeName, week: `Week ${written[at].week}` } : null}
       onClose={() => setOpenId(null)}
@@ -233,7 +194,11 @@ function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
       next={at >= 0 ? step(written[at + 1]) : null}
     />
   );
-  return { open: setOpenId, overlay };
+  const open = (id: string, from?: DOMRect) => {
+    setAnchor(from ?? null);
+    setOpenId(id);
+  };
+  return { open, overlay };
 }
 
 function MenteeToggle({
@@ -432,11 +397,11 @@ function SelfMentee({
             pairId={pairing.pairId}
             goals={pairing.goals}
             canAdd
-            title={<h3 className={CARD_TITLE}>Your goals</h3>}
+            title={<CardHead title="Your goals" label={`Shared with ${mentor.firstName}`} />}
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-          <h3 className={CARD_TITLE}>Notes with {mentor.firstName}</h3>
+          <CardHead title={`Notes with ${mentor.firstName}`} label={`Shared with ${mentor.firstName}`} />
           <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
         </section>
       </div>
@@ -462,7 +427,7 @@ function MenteeRows({
 }: {
   data: ProfileMentorship;
   title: string;
-  onOpenNote: (noteId: string) => void;
+  onOpenNote: (noteId: string, anchor?: DOMRect) => void;
   highlightMissing: boolean;
   showOneOnOne?: boolean;
 }) {
@@ -539,11 +504,11 @@ function SelfMentor({
               pairId={active.pairId}
               goals={active.goals}
               canAdd
-              title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
+              title={<CardHead title={`${active.person.firstName}'s goals`} label={`Shared with ${active.person.firstName}`} />}
             />
           </section>
           <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-            <h3 className={CARD_TITLE}>Notes with {active.person.firstName}</h3>
+            <CardHead title={`Notes with ${active.person.firstName}`} label={`Shared with ${active.person.firstName}`} />
             <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
           </section>
         </div>
@@ -556,12 +521,14 @@ function SelfMentor({
 
 /** A titled notes card as tall as its notes. When the column runs short the
  *  list scrolls under its title, down to a floor that keeps it readable. */
-function NotesCard({ title, children }: { title: string; children: ReactNode }) {
+/** A card title with who can read it, in quiet small print: goals and the shared
+ *  notepad are the pair's alone; the weekly notes are for mentors and Core. */
+function CardHead({ title, label }: { title: string; label: string }) {
   return (
-    <section className={cn(CARD, "flex flex-col gap-2 p-5 lg:min-h-[240px]")}>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
       <h3 className={CARD_TITLE}>{title}</h3>
-      <div className="no-scrollbar os-scroll-fade -mx-2 overscroll-none px-2 lg:min-h-0 lg:flex-1 lg:overflow-x-hidden lg:overflow-y-auto">{children}</div>
-    </section>
+      <span className="text-xs text-os-muted">{label}</span>
+    </div>
   );
 }
 
@@ -613,27 +580,16 @@ function AdminMentee({
           </div>
         </section>
       </div>
-      <NotesCard title={`${memberFirstName}'s notes`}>
-        <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
-      </NotesCard>
     </div>
   );
 }
 
 function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) {
-  const [activeId, setActiveId] = useState(data.mentees[0].pairId);
-  const active = data.mentees.find((m) => m.pairId === activeId) ?? data.mentees[0];
   const { open, overlay } = useNoteOverlay(data.mentees.map((m) => m.row));
   return (
-    <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
+    <div className="flex flex-col gap-4">
       {overlay}
       <MenteeRows data={data} title={`${term} mentees`} onOpenNote={open} highlightMissing showOneOnOne />
-      <div data-testid="mentee-cards" className="flex flex-col gap-2 lg:min-h-0">
-        {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
-        <NotesCard title={`${active.person.firstName}'s notes`}>
-          <NotesList row={active.row} notes={active.notes} onOpen={open} />
-        </NotesCard>
-      </div>
     </div>
   );
 }

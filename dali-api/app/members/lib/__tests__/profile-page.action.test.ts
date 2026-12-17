@@ -79,14 +79,14 @@ describe("who may edit a profile", () => {
     expect(db.workExperience.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("refuses an admin editing someone else's profile fields or photo", async () => {
+  it("lets an admin edit someone else's profile fields and photo", async () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
     vi.mocked(isCore).mockResolvedValue(true);
-    expect(await run(profile(), { targetId: OTHER })).toEqual({ error: "You don't have permission to edit this member." });
-    expect(await run({ intent: "update-photo", photoUrl: "http://x/p.png" }, { targetId: OTHER })).toEqual({
-      error: "You don't have permission to edit this member.",
-    });
-    expect(db.user.update).not.toHaveBeenCalled();
+    await run(profile(), { targetId: OTHER });
+    expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: OTHER } }));
+    db.user.update.mockClear();
+    await run({ intent: "update-photo", photoUrl: "http://x/p.png" }, { targetId: OTHER });
+    expect(db.user.update).toHaveBeenCalledWith({ where: { id: OTHER }, data: { photoUrl: "http://x/p.png" } });
   });
 
   it("lets an admin add, edit and remove someone else's work experience", async () => {

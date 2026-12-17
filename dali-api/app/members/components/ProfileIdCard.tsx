@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import {
+  Cake,
   Calendar,
+  ChevronDown,
   Clock,
+  Fingerprint,
   Github,
   Globe,
   GraduationCap,
@@ -11,6 +14,7 @@ import {
   MapPin,
   Pencil,
   Phone,
+  UtensilsCrossed,
 } from "lucide-react";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
@@ -95,10 +99,17 @@ function useLocalTime(timeZone: string | null): string | null {
   return now;
 }
 
+const MORE_ICONS: Record<string, ReactNode> = {
+  netId: <Fingerprint />,
+  hometown: <MapPin />,
+  birthday: <Cake />,
+  dietaryRestrictions: <UtensilsCrossed />,
+};
+
 function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-center gap-2.5 text-sm leading-[18px] text-os-id-ink">
-      <span aria-hidden className="shrink-0 [&>svg]:size-[18px]">
+    <li className="flex min-h-9 min-w-0 items-center gap-3 text-sm leading-[18px] text-os-id-ink">
+      <span aria-hidden className="shrink-0 [&>svg]:size-[18px] [&>svg]:stroke-[1.5]">
         {icon}
       </span>
       <span className="min-w-0 wrap-anywhere">{children}</span>
@@ -135,6 +146,9 @@ export function ProfileIdCard({
   presenceLabel,
   presencePending = false,
   onEditProfile,
+  editor,
+  editorActions,
+  more,
   cta,
   pass,
 }: {
@@ -150,6 +164,12 @@ export function ProfileIdCard({
   /** The presence poll hasn't answered yet: hold the line so the name doesn't jump. */
   presencePending?: boolean;
   onEditProfile?: () => void;
+  /** While set, the card's lines turn into this form, in place. */
+  editor?: ReactNode;
+  /** Cancel / Save while editing: pinned to the card bottom where Edit normally sits. */
+  editorActions?: ReactNode;
+  /** Filled-in extras (NetID, hometown, ...) kept behind a Show more toggle. */
+  more?: { field: string; label: string; value: string | null | undefined }[];
   cta?: ReactNode;
   pass?: ReactNode;
 }) {
@@ -164,21 +184,15 @@ export function ProfileIdCard({
   const subline = [member.pronouns, member.handle ? `@${member.handle}` : null].filter(Boolean).join(" · ");
   const bodyRef = useRef<HTMLDivElement>(null);
   const bodyOverflows = useOverflows(bodyRef);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:max-h-[max(480px,calc(100dvh-9.5rem))] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
-      <div
-        ref={bodyRef}
-        data-testid="id-card-body"
-        tabIndex={bodyOverflows ? 0 : undefined}
-        role={bodyOverflows ? "region" : undefined}
-        aria-label={bodyOverflows ? "Profile details" : undefined}
-        className="contents rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)] lg:-mx-1 lg:flex lg:min-h-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-1 os-scroll-fade overscroll-contain"
-      >
-      <div className="flex flex-col gap-4">
+      <div className="contents lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-4">
+      <div className="flex flex-col gap-4 lg:shrink-0">
         <div className={cn("flex items-center gap-3.5", longName && "lg:flex-col lg:items-start")}>
           <div className="shrink-0">
             <ProfilePhotoAvatar
@@ -190,8 +204,8 @@ export function ProfileIdCard({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="wrap-anywhere hyphens-auto text-[26px] font-bold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {subline && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
+            <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+            {subline && !editor && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
             {presenceLabel ? (
               <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
                 {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
@@ -207,7 +221,20 @@ export function ProfileIdCard({
           </div>
         </div>
 
-        <ul className="flex flex-col gap-2.5">
+      </div>
+
+      <div
+        ref={bodyRef}
+        data-testid="id-card-body"
+        tabIndex={bodyOverflows ? 0 : undefined}
+        role={bodyOverflows ? "region" : undefined}
+        aria-label={bodyOverflows ? "Profile details" : undefined}
+        className="flex flex-col gap-4 rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)] lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:os-scroll-fade no-scrollbar overscroll-contain"
+      >
+        {editor ? (
+          editor
+        ) : (
+        <ul className="flex flex-col gap-3">
           {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
           {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
           {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
@@ -220,9 +247,32 @@ export function ProfileIdCard({
           )}
           {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
         </ul>
-      </div>
+        )}
 
-      <div className="flex flex-col gap-4 empty:hidden">
+        {!editor && more && more.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((o) => !o)}
+              className={cn("flex items-center gap-1 self-start rounded-os-item text-sm font-medium text-os-id-ink hover:opacity-80", ID_CARD_PRESSABLE)}
+            >
+              {moreOpen ? "Show less" : "Show more"}
+              <ChevronDown aria-hidden className={cn("size-4 transition-transform", moreOpen && "rotate-180")} />
+            </button>
+            {moreOpen && (
+              <ul className="flex flex-col gap-3">
+                {more.map((r) => (
+                  <DetailLine key={r.field} icon={MORE_ICONS[r.field] ?? <Fingerprint />}>
+                    {r.label}: {r.value}
+                  </DetailLine>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+      <div className={cn("flex flex-col gap-4 empty:hidden", editor ? "hidden" : undefined)}>
         {chips.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Roles and groups">
             {chips.map((c) => (
@@ -241,8 +291,9 @@ export function ProfileIdCard({
         {pass}
       </div>
       </div>
+      </div>
 
-      <div className="flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between lg:shrink-0">
+      <div className={cn("flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between @xl:max-lg:gap-6 lg:shrink-0", editor ? "hidden" : undefined)}>
         {links.length > 0 && (
           <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
             <ul className="flex gap-2" aria-label="Links">
@@ -263,22 +314,23 @@ export function ProfileIdCard({
           </div>
         )}
         {(onEditProfile || cta) && (
-          <div className="flex flex-col gap-2 @xl:max-lg:w-[300px] @xl:max-lg:shrink-0">
+          <div className="flex flex-col gap-2 @xl:max-lg:min-w-0 @xl:max-lg:max-w-md @xl:max-lg:flex-1 @xl:max-lg:flex-row">
             {onEditProfile && (
               <button
                 type="button"
                 onClick={onEditProfile}
                 aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
-                className={cn("flex w-full items-center justify-center gap-2 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+                className={cn("flex w-full items-center justify-center gap-2 @xl:max-lg:flex-1 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
               >
                 <Pencil className="size-4" aria-hidden />
                 Edit
               </button>
             )}
-            {cta}
+            {cta && <div className="@xl:max-lg:min-w-0 @xl:max-lg:flex-1">{cta}</div>}
           </div>
         )}
       </div>
+      {editor && editorActions && <div className="flex justify-end gap-2 lg:shrink-0">{editorActions}</div>}
     </aside>
   );
 }

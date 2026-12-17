@@ -29,32 +29,21 @@ export type SegmentedTab = {
  *  filter pills it shares a controls row with. */
 export type SegmentedSize = "sm" | "toolbar" | "md";
 
-/** "pill" is the member profile's page nav: a white rounded-full track with a
- *  solid ink thumb, drawn larger than the island. */
-export type SegmentedVariant = "island" | "pill";
-
-function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = "island") {
-  if (variant === "pill")
-    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar os-scroll-fade-x rounded-full border-2 border-os-container bg-os-bg p-1";
+function osSegmentedTrackClass(size: SegmentedSize) {
   return cn(
-    "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
+    "seg-track inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
     size === "md" && "shrink-0",
   );
 }
 
-function osSegmentedItemClass(active: boolean, size: SegmentedSize, variant: SegmentedVariant = "island") {
-  if (variant === "pill")
-    return cn(
-      "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-2 text-[15px] leading-5 transition-colors min-[360px]:px-4",
-      active ? "bg-foreground font-extrabold text-os-bg" : "font-semibold text-os-grey hover:text-foreground",
-    );
+function osSegmentedItemClass(active: boolean, size: SegmentedSize) {
   return cn(
-    "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
+    "seg-item inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[8px] font-medium transition-colors",
     size === "sm" && "px-3 py-1 text-xs",
     size === "toolbar" && "h-[30px] px-3.5 text-sm",
     size === "md" && "h-[30px] px-[14px] text-sm",
     active
-      ? "bg-os-bg text-foreground shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)]"
+      ? "seg-item-on bg-os-bg text-foreground shadow-[0_0_0_1px_var(--color-os-container),0_1px_3px_var(--color-os-shadow)]"
       : "text-os-grey hover:text-foreground",
   );
 }
@@ -65,29 +54,17 @@ function SubtabLabel({
   count,
   badge,
   active,
-  reserveBold,
 }: {
   label: string;
   icon?: LucideIcon;
   count?: number;
   badge?: ReactNode;
   active?: boolean;
-  /** Size the label to its extrabold width so selecting a tab doesn't nudge its neighbors. */
-  reserveBold?: boolean;
 }) {
   return (
     <>
       {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden />}
-      {reserveBold ? (
-        <span
-          data-label={label}
-          className="inline-flex flex-col items-center after:invisible after:h-0 after:overflow-hidden after:font-extrabold after:content-[attr(data-label)]"
-        >
-          {label}
-        </span>
-      ) : (
-        label
-      )}
+      {label}
       {badge}
       {count !== undefined && (
         <span
@@ -109,7 +86,6 @@ export function SegmentedTabButtons({
   className,
   stretch = false,
   size = "md",
-  variant = "island",
 }: {
   items: SegmentedTab[];
   label?: string;
@@ -117,12 +93,11 @@ export function SegmentedTabButtons({
   /** Fill the container, segments sharing the width equally. */
   stretch?: boolean;
   size?: SegmentedSize;
-  variant?: SegmentedVariant;
 }) {
   const refs = useRef<(HTMLElement | null)[]>([]);
-  const track = cn(osSegmentedTrackClass(size, variant), stretch && "w-full", className);
+  const track = cn(osSegmentedTrackClass(size), stretch && "w-full", className);
   const itemClass = (item: SegmentedTab) =>
-    cn(osSegmentedItemClass(!!item.active, size, variant), stretch && "flex-1 justify-center");
+    cn(osSegmentedItemClass(!!item.active, size), stretch && "flex-1 justify-center");
   const content = (item: SegmentedTab) => (
     <SubtabLabel
       label={item.label}
@@ -130,7 +105,6 @@ export function SegmentedTabButtons({
       count={item.count}
       badge={item.badge}
       active={item.active}
-      reserveBold={variant === "pill"}
     />
   );
 

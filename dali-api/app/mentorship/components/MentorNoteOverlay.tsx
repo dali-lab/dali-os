@@ -4,7 +4,9 @@ import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { AnchoredCard } from "~/components/ui/floating";
+import { OS_SURFACE_CLASS } from "~/components/ui/floating/styles";
 import { cn } from "~/lib/cn";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 import { VIBES, VIBE_META } from "../lib/vibe";
@@ -27,9 +29,16 @@ export function MentorNoteOverlay({
   prev,
   next,
   initial,
+  variant = "modal",
+  anchor,
 }: {
   noteId: string | null;
   onClose: () => void;
+  /** "modal" centers over the whole page (the mentorship grid). "card" opens a
+   *  floating card beside the row it came from, so the profile stays in view. */
+  variant?: "modal" | "card";
+  /** Where the card opens from, for variant "card". */
+  anchor?: DOMRect | null;
   /** The header the opener already knows, shown from the first frame so it
    *  doesn't swap from a placeholder when the note lands. */
   initial?: { title: string; week: string | null } | null;
@@ -67,6 +76,83 @@ export function MentorNoteOverlay({
     s.onClick();
   };
 
+  // The arrows' tooltips would otherwise take the first Escape.
+  const stepButtons = (prev || next) && (
+    <span
+      className="contents"
+      onKeyDownCapture={(e) => {
+        if (e.key !== "Escape") return;
+        e.preventDefault();
+        onClose();
+      }}
+    >
+      <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev ? step(prev) : undefined} disabled={!prev} />
+      <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next ? step(next) : undefined} disabled={!next} />
+    </span>
+  );
+
+  const body = (
+    <div
+      aria-busy={pending || undefined}
+      className={cn(
+        "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
+        pending && "opacity-50",
+      )}
+    >
+      {data ? (
+        <MentorNoteView data={data} variant="overlay" />
+      ) : error ? (
+        <p className="py-10 text-center text-sm text-os-grey" role="alert">
+          {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
+        </p>
+      ) : (
+        // The loaded note's shape (the vibe chips, wrapping as they will,
+        // then a three-line editor), so nothing moves when it lands.
+        <div role="status" data-testid="note-loading" className="flex flex-col gap-4">
+          <div className="relative flex min-h-8 flex-wrap items-center gap-1.5">
+            {VIBES.map((v) => (
+              <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm">
+                <span className="size-4" />
+                {VIBE_META[v].label}
+              </span>
+            ))}
+            <p className="absolute inset-0 flex items-center text-sm text-os-muted">Loading notes…</p>
+          </div>
+          <div aria-hidden className="min-h-24" />
+        </div>
+      )}
+    </div>
+  );
+
+  if (variant === "card") {
+    if (noteId == null) return null;
+    return (
+      <AnchoredCard
+        anchor={anchor}
+        onClose={onClose}
+        ariaLabel={title}
+        placement="bottom-start"
+        fallbackPlacement="top-start"
+        className={cn(OS_SURFACE_CLASS, "w-[min(34rem,calc(100vw-2rem))] p-5")}
+      >
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id={TITLE_ID} className="wrap-anywhere text-base font-semibold text-foreground">
+              {title}
+            </h2>
+            {week && <p className="mt-0.5 text-sm text-os-grey">{week}</p>}
+          </div>
+          {/* One size for all three: the arrows and the close are the same button. */}
+          <div className="flex shrink-0 items-center gap-0.5">
+            {stepButtons}
+            <IconButton label="Close" icon={X} onClick={onClose} />
+          </div>
+        </div>
+        {body}
+      </AnchoredCard>
+    );
+  }
+
   return (
     <Modal
       open={noteId != null}
@@ -80,53 +166,15 @@ export function MentorNoteOverlay({
         title={title}
         subtitle={week}
         onClose={onClose}
+        hideClose
         actions={
-          (prev || next) && (
-            // The arrows' tooltips would otherwise take the first Escape.
-            <span
-              className="contents"
-              onKeyDownCapture={(e) => {
-                if (e.key !== "Escape") return;
-                e.preventDefault();
-                onClose();
-              }}
-            >
-              <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev ? step(prev) : undefined} disabled={!prev} />
-              <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next ? step(next) : undefined} disabled={!next} />
-            </span>
-          )
+          <>
+            {stepButtons}
+            <IconButton label="Close" icon={X} onClick={onClose} />
+          </>
         }
       />
-      <div
-        aria-busy={pending || undefined}
-        className={cn(
-          "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
-          pending && "opacity-50",
-        )}
-      >
-        {data ? (
-          <MentorNoteView data={data} variant="overlay" />
-        ) : error ? (
-          <p className="py-10 text-center text-sm text-os-grey" role="alert">
-            {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
-          </p>
-        ) : (
-          // The loaded note's shape (the vibe chips, wrapping as they will,
-          // then a three-line editor), so nothing moves when it lands.
-          <div role="status" data-testid="note-loading" className="flex flex-col gap-4">
-            <div className="relative flex min-h-8 flex-wrap items-center gap-1.5">
-              {VIBES.map((v) => (
-                <span key={v} aria-hidden data-testid="vibe-placeholder" className="invisible inline-flex h-8 items-center gap-1.5 rounded-os-item border px-2.5 text-sm">
-                  <span className="size-4" />
-                  {VIBE_META[v].label}
-                </span>
-              ))}
-              <p className="absolute inset-0 flex items-center text-sm text-os-muted">Loading notes…</p>
-            </div>
-            <div aria-hidden className="min-h-24" />
-          </div>
-        )}
-      </div>
+      {body}
       <div className="mt-5 flex justify-end">
         <Button ref={doneRef} onClick={onClose}>
           Done

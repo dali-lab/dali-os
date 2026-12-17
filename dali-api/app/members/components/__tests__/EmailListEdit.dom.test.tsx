@@ -25,27 +25,22 @@ function mount(personalEmail: string | null) {
 }
 
 const fields = () => container.querySelectorAll<HTMLInputElement>('input[name="personalEmail"]');
-const button = (text: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === text);
 
 describe("EmailListEdit", () => {
   it("offers one personal email field, never a second the server would drop", () => {
     mount("ada@example.com");
     expect([...fields()].map((f) => f.value)).toEqual(["ada@example.com"]);
-    expect(button("Add email")).toBeUndefined();
   });
 
-  it("clears the personal email on remove and adds back an empty field", () => {
+  it("has no remove or add buttons: emptying the field removes the address", () => {
     mount("ada@example.com");
-    act(() => container.querySelector<HTMLButtonElement>('[aria-label="Remove email"]')!.click());
-    expect(fields()).toHaveLength(0);
-    act(() => button("Add email")!.click());
-    expect([...fields()].map((f) => f.value)).toEqual([""]);
-    expect(button("Add email")).toBeUndefined();
+    expect(container.querySelector('[aria-label="Remove email"]')).toBeNull();
+    expect(container.querySelectorAll("button")).toHaveLength(0);
   });
 
-  it("starts with just the add button when there is no personal email", () => {
+  it("shows an empty field when there is no personal email", () => {
     mount(null);
-    expect(fields()).toHaveLength(0);
-    expect(button("Add email")).toBeDefined();
+    expect([...fields()].map((f) => f.value)).toEqual([""]);
+    expect(fields()[0].placeholder).toBe("Personal email");
   });
 });
