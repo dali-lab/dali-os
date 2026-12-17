@@ -48,7 +48,8 @@ import { cn } from "~/lib/cn";
 import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
-import { CARD_PRESSABLE, ProfileIdCard } from "./ProfileIdCard";
+import { ProfileIdCard } from "./ProfileIdCard";
+import { CARD_PRESSABLE, TEXT_ACTION } from "./profile-styles";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
@@ -602,7 +603,7 @@ export function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canE
                 (adding === r.field ? (
                   <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
                 ) : (
-                  <button type="button" onClick={() => setAdding(r.field)} className={cn("font-semibold text-os-accent hover:underline", TAP_AREA)}>
+                  <button type="button" onClick={() => setAdding(r.field)} className={cn(TEXT_ACTION, TAP_AREA)}>
                     + Add
                   </button>
                 ))}
@@ -836,7 +837,8 @@ const TAP_AREA = "relative touch:before:absolute touch:before:-inset-x-1.5 touch
 const ICON_TAP_AREA = "relative touch:before:absolute touch:before:inset-x-0 touch:before:-inset-y-[9px] touch:before:content-['']";
 
 const CARD_PILL_CLASS = cn(
-  "inline-flex items-center gap-1 text-sm font-semibold text-os-accent hover:underline",
+  "inline-flex items-center gap-1 text-sm",
+  TEXT_ACTION,
   TAP_AREA,
 );
 
@@ -1241,7 +1243,7 @@ export function EligibilityRow({
           next?.level === l.level ? (
             <span key={l.level} className="flex flex-col items-end gap-0.5">
               <span className="font-extrabold text-os-amber">{l.level} · requested</span>
-              <button type="button" onClick={() => setViewing(true)} className="font-semibold text-os-accent underline underline-offset-2">
+              <button type="button" onClick={() => setViewing(true)} className={TEXT_ACTION}>
                 View response
               </button>
             </span>
@@ -1345,7 +1347,7 @@ function LevelUpModal({
           ))}
         </dl>
         {canDecide && <div className="flex items-center gap-2">
-          <Link to="/core/level-up" className="mr-auto text-sm font-semibold text-os-accent underline underline-offset-2">
+          <Link to="/core/level-up" className={cn("mr-auto text-sm", TEXT_ACTION)}>
             Open in Core
           </Link>
           {prev && (

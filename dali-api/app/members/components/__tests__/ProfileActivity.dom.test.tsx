@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { HistoryTimeline, StandingCard, standingItems } from "../ProfileActivity";
+import { TEXT_ACTION } from "../profile-styles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -65,10 +66,13 @@ describe("StandingCard", () => {
     } as never;
     await render(createElement(StandingCard, { compliance: withResponse, isSelf: false, termCode: "26S" }));
     const view = [...container.querySelectorAll("button")].find((b) => b.textContent === "View")!;
+    expect(view.className).toContain(TEXT_ACTION);
     await act(async () => view.click());
     const dialog = document.body.textContent ?? "";
     expect(dialog).toContain("Hours per week");
     expect(dialog).toContain("Open in Core");
+    const openInCore = [...document.querySelectorAll("a")].find((a) => a.textContent === "Open in Core")!;
+    expect(openInCore.className).toContain(TEXT_ACTION);
   });
 
   it("gives Core no form links, and a Nudge for missing CE credit", async () => {

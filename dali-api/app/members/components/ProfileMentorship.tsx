@@ -7,7 +7,7 @@ import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
-import { CARD_PRESSABLE } from "./ProfileIdCard";
+import { CARD_PRESSABLE, TEXT_ACTION } from "./profile-styles";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 import { isUnfilled } from "~/mentorship/lib/grid-cell";
@@ -113,7 +113,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
       align="right"
       ariaLabel="Set your 1:1 time"
       trigger={
-        <button type="button" className="text-[13px] font-semibold text-os-accent underline underline-offset-2">
+        <button type="button" className={cn("text-[13px]", TEXT_ACTION)}>
           {slot ? "Reschedule" : "Set a 1:1 time"}
         </button>
       }
@@ -426,7 +426,7 @@ function SelfMentee({
                 href={mentor.slackUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[13px] font-semibold text-os-accent underline underline-offset-2"
+                className={cn("text-[13px]", TEXT_ACTION)}
               >
                 Message on Slack
               </a>

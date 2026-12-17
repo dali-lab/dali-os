@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { DomainsCard } from "~/members/components/MemberProfileView";
-import { CARD_PRESSABLE } from "~/members/components/ProfileIdCard";
+import { CARD_PRESSABLE } from "~/members/components/profile-styles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

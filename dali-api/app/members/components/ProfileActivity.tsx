@@ -4,6 +4,7 @@ import { ArrowRight, Bell } from "lucide-react";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
+import { TEXT_ACTION } from "./profile-styles";
 import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
 import type { ProfilePageData } from "~/members/lib/profile-page.server";
 
@@ -26,7 +27,7 @@ export function standingItems(compliance: Compliance, isSelf: boolean): Standing
     // answers in a popup.
     action: isSelf ? (
       f.submitted ? null : (
-        <a href={f.fillLink} className="text-[13px] font-bold text-os-accent underline underline-offset-2">
+        <a href={f.fillLink} className={cn("text-[13px]", TEXT_ACTION)}>
           Fill out
         </a>
       )
@@ -68,7 +69,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="text-[13px] font-bold text-os-accent underline underline-offset-2"
+        className={cn("text-[13px]", TEXT_ACTION)}
       >
         View
       </button>
@@ -92,7 +93,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
             ))}
             {response.answers.length === 0 && <p className="text-sm italic text-os-muted">No answers recorded</p>}
           </dl>
-          <Link to={response.detailHref} className="text-sm font-semibold text-os-accent underline underline-offset-2">
+          <Link to={response.detailHref} className={cn("text-sm", TEXT_ACTION)}>
             Open in Core
           </Link>
         </div>

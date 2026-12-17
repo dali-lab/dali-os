@@ -103,6 +103,9 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).not.toContain("Shared with Jonah");
     expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
     expect(container.querySelector('[data-testid="notepad"]')).not.toBeNull();
+    const setTime = [...container.querySelectorAll("button")].find((b) => /Set a 1:1 time|Reschedule/.test(b.textContent ?? ""))!;
+    expect(setTime.className).toContain("hover:underline");
+    expect(setTime.className).not.toMatch(/(^|\s)underline(\s|$)/);
     expect(text()).toContain("Notes from your 1:1s are shared between Jonah and Core only.");
   });
 

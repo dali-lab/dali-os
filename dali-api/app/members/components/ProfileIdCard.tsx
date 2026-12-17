@@ -20,9 +20,6 @@ import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.
 export const ID_CARD_PRESSABLE =
   "outline-none transition-[opacity,transform] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
 
-export const CARD_PRESSABLE =
-  "outline-none transition-[background-color,transform] duration-100 ease-out motion-safe:active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)]";
-
 const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
 
 export function idCardChips({
