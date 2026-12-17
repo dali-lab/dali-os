@@ -290,6 +290,8 @@ describe("a note's text in the notes list", () => {
     expect(row.textContent).toContain(url);
     const text = [...row.querySelectorAll("span")].find((s) => s.textContent === url)!;
     expect(text.className).toContain("wrap-anywhere");
+    expect(row.querySelector(".sr-only")!.textContent).toBe(", Excellent");
+    expect(row.className.split(/\s+/)).toContain("relative");
   });
 });
 
