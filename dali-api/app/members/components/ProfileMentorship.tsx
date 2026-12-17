@@ -255,7 +255,7 @@ function MenteeToggle({
     <SegmentedTabButtons
       label="Mentees"
       size="toolbar"
-      className="flex-wrap"
+      className="shrink-0 flex-wrap"
       items={mentees.map((m) => ({
         label: shortName(m.person),
         active: m.pairId === activeId,
@@ -531,20 +531,22 @@ function SelfMentor({
     <div className="flex flex-col gap-4">
       {overlay}
       <MenteeRows data={data} title="Your mentees" onOpenNote={open} highlightMissing={false} showOneOnOne />
-      {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
-      <div className="flex flex-col gap-4 lg:flex-row">
-        <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
-          <Goals
-            pairId={active.pairId}
-            goals={active.goals}
-            canAdd
-            title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
-          />
-        </section>
-        <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
-          <h3 className={CARD_TITLE}>Notes with {active.person.firstName}</h3>
-          <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
-        </section>
+      <div data-testid="mentee-cards" className="flex flex-col gap-2">
+        {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
+        <div className="flex flex-col gap-4 lg:flex-row">
+          <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
+            <Goals
+              pairId={active.pairId}
+              goals={active.goals}
+              canAdd
+              title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
+            />
+          </section>
+          <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
+            <h3 className={CARD_TITLE}>Notes with {active.person.firstName}</h3>
+            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -626,10 +628,12 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
     <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
       {overlay}
       <MenteeRows data={data} title={`${term} mentees`} onOpenNote={open} highlightMissing showOneOnOne />
-      {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
-      <NotesCard title={`${active.person.firstName}'s notes`}>
-        <NotesList row={active.row} notes={active.notes} onOpen={open} />
-      </NotesCard>
+      <div data-testid="mentee-cards" className="flex flex-col gap-2 lg:min-h-0">
+        {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
+        <NotesCard title={`${active.person.firstName}'s notes`}>
+          <NotesList row={active.row} notes={active.notes} onOpen={open} />
+        </NotesCard>
+      </div>
     </div>
   );
 }

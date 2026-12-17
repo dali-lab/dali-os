@@ -496,6 +496,22 @@ describe("past pairings", () => {
 });
 
 describe("mentee switcher", () => {
+  it("sits with the cards it switches, and never shrinks under them", async () => {
+    for (const mode of ["self", "admin"] as const) {
+      await mount(base(mode, { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
+      const toggle = container.querySelector('[aria-label="Mentees"]')!;
+      expect(toggle.className).toContain("shrink-0");
+      const group = toggle.parentElement!;
+      expect(group.getAttribute("data-testid")).toBe("mentee-cards");
+      expect(group.className).toContain("gap-2");
+      expect(group.querySelector("section h3")!.textContent).toMatch(/^(Casey's goals|Casey's notes)$/);
+      act(() => root.unmount());
+      container.remove();
+    }
+    await mount(base("public", {}));
+  });
+
+
   it("wraps instead of hiding mentees off the edge, and tells apart two mentees with one first name", async () => {
     const sam2 = { ...pairing("p4", "Sam"), person: { ...person("u-p4", "Sam"), name: "Sam Lee" } };
     await mount(base("self", { mentees: [pairing("p2", "Sam"), sam2, pairing("p3", "Casey")] }));
