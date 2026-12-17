@@ -5,6 +5,8 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
   emit: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateLayoutCache: vi.fn() }));
+
 vi.mock("~/lib/db.server", () => ({
   Prisma: {},
   prisma: {
@@ -17,6 +19,7 @@ vi.mock("~/lib/db.server", () => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import {
   createForm,
   updateFormFields,
@@ -327,5 +330,28 @@ describe("setFormAudience", () => {
       where: { pageId: "f1", principalType: "Group" },
     });
     expect(db.pageShare.upsert).not.toHaveBeenCalled();
+  });
+
+  it("clears cached favorites and gates lab-wide once the change commits", async () => {
+    let clearedInsideTx = false;
+    db.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      const out = await fn(db);
+      clearedInsideTx = vi.mocked(invalidateLayoutCache).mock.calls.length > 0;
+      return out;
+    });
+
+    await setFormAudience("f1", "Members", [], "actor");
+
+    expect(clearedInsideTx).toBe(false);
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("favorites");
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("gates");
+  });
+
+  it("leaves the caches alone when the change fails", async () => {
+    db.pageShare.deleteMany.mockRejectedValueOnce(new Error("boom"));
+
+    await expect(setFormAudience("f1", "Members", [], "actor")).rejects.toThrow("boom");
+
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
   });
 });

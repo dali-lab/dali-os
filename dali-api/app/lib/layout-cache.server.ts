@@ -83,9 +83,11 @@ export function cachedForLayout<T>(
 // Tables whose writes change a cached piece for anyone. Every write to one
 // clears its pieces lab-wide (via the db.ts hook registered below), so no
 // write site can forget to.
-// Left out on purpose, cleared per user at the write site instead:
-// UserFavorite (every page visit), PageShare (meeting sync and drive roots),
-// SigningSignature (term-start bursts), Form (draft autosave), User (status).
+// Left out on purpose because they are written too often to clear lab-wide;
+// the write sites that change a cached read clear it instead: UserFavorite
+// (page visits), PageShare (share removal, meeting sync, form audience),
+// SigningSignature (a mentor's countersigned agreement), Form (publish and
+// audience changes), User (membership status).
 export const LAYOUT_PIECES_BY_MODEL = {
   AdminMembership: ["roles"],
   DALIMember: ["roles"],
