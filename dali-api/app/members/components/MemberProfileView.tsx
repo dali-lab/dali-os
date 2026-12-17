@@ -48,7 +48,7 @@ import { cn } from "~/lib/cn";
 import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
-import { ProfileIdCard } from "./ProfileIdCard";
+import { CARD_PRESSABLE, ProfileIdCard } from "./ProfileIdCard";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
@@ -272,7 +272,7 @@ export function MemberProfileView({
             {isSelf && pendingReviews > 0 && (
               <Link
                 to="/hiring?view=reviews"
-                className="flex items-center gap-2 rounded-[14px] bg-os-bg px-5 py-3 text-sm text-foreground hover:bg-os-card-hover"
+                className={cn("flex items-center gap-2 rounded-[14px] bg-os-bg px-5 py-3 text-sm text-foreground hover:bg-os-card-hover", CARD_PRESSABLE)}
               >
                 <MessageSquare className="size-4 text-os-grey" aria-hidden />
                 {`${pendingReviews} review${pendingReviews === 1 ? "" : "s"} in progress`}
@@ -1399,7 +1399,7 @@ function AddEligibility({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex w-full items-center gap-2 rounded-2xl border-2 border-dashed !border-os-container-hi px-4 py-2 text-sm font-bold text-os-accent transition-colors hover:bg-os-card"
+        className={cn("flex w-full items-center gap-2 rounded-2xl border-2 border-dashed !border-os-container-hi px-4 py-2 text-sm font-bold text-os-accent hover:bg-os-card", CARD_PRESSABLE)}
       >
         <Plus className="size-4" aria-hidden />
         Add role

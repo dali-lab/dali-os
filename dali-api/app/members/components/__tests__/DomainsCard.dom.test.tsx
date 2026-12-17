@@ -5,6 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
 import { DomainsCard } from "~/members/components/MemberProfileView";
+import { CARD_PRESSABLE } from "~/members/components/ProfileIdCard";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,6 +50,12 @@ describe("DomainsCard", () => {
   it("lets Core add a role on someone else's profile", async () => {
     await mount(false);
     expect(container.textContent).toContain("Add role");
+  });
+
+  it("presses Add role in and rings it in the accent on keyboard focus", async () => {
+    await mount(false);
+    const addRole = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Add role"))!;
+    expect(addRole.className).toContain(CARD_PRESSABLE);
   });
 
   it("hides Add role on your own profile, even for Core", async () => {

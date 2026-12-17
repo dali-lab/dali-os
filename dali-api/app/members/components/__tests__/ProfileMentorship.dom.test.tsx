@@ -151,6 +151,13 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).not.toContain("Next 1:1");
     expect(text()).not.toContain("Great pairing session");
   });
+
+  it("presses a lab mentor's mentee card in and rings it on keyboard focus", async () => {
+    await mount(base("public", { mentees: [pairing("p2", "Sam")] }));
+    const card = container.querySelector('a[href="/members/u-p2"]')!;
+    expect(card.className).toContain("motion-safe:active:scale-[0.98]");
+    expect(card.className).toContain("focus-visible:ring-[var(--os-accent-ink)]");
+  });
 });
 
 describe("ProfileMentorshipTab on a phone", () => {

@@ -7,6 +7,7 @@ import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
 import { pageDocName } from "~/collab/roomName";
 import { cn } from "~/lib/cn";
+import { CARD_PRESSABLE } from "./ProfileIdCard";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 import { isUnfilled } from "~/mentorship/lib/grid-cell";
@@ -715,7 +716,7 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
               <Link
                 key={m.pairId}
                 to={`/members/${m.person.id}`}
-                className="flex items-center gap-3.5 rounded-2xl bg-os-card px-4 py-3.5 transition-colors hover:bg-os-card-hover"
+                className={cn("flex items-center gap-3.5 rounded-2xl bg-os-card px-4 py-3.5 hover:bg-os-card-hover", CARD_PRESSABLE)}
               >
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">
