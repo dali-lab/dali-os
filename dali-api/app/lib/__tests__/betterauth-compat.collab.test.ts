@@ -13,6 +13,8 @@ vi.mock("~/lib/roles", () => ({ isCore: vi.fn() }));
 
 import {
   getBetterAuthCollabToken,
+  getBetterAuthUser,
+  resolveBetterAuthAuth,
   verifyBetterAuthBearerToken,
 } from "~/lib/betterauth-compat.server";
 
@@ -34,6 +36,37 @@ describe("getBetterAuthCollabToken", () => {
   it("returns null when there is no BetterAuth session", async () => {
     mockGetSession.mockResolvedValue(null);
     expect(await getBetterAuthCollabToken(new Request("http://x"))).toBeNull();
+  });
+
+  it("shares one session lookup with requireAuth's resolver on the same request", async () => {
+    mockGetSession.mockResolvedValue({
+      session: { id: "s1", token: "sess-tok" },
+      user: { id: "u1", email: "a@x.edu" },
+    });
+    const req = new Request("http://x", { headers: { cookie: "dali.session_token=abc" } });
+    const [resolved, token, user] = await Promise.all([
+      resolveBetterAuthAuth(req),
+      getBetterAuthCollabToken(req),
+      getBetterAuthUser(req),
+    ]);
+    expect(resolved?.sessionId).toBe("s1");
+    expect(token).toBe("sess-tok");
+    expect(user?.sub).toBe("u1");
+    expect(mockGetSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks the session up again for a different request", async () => {
+    mockGetSession.mockResolvedValue({ session: { token: "t" }, user: { id: "u1" } });
+    await getBetterAuthCollabToken(new Request("http://x"));
+    await getBetterAuthCollabToken(new Request("http://x"));
+    expect(mockGetSession).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries the lookup on the same request after a failure", async () => {
+    mockGetSession.mockRejectedValueOnce(new Error("db down")).mockResolvedValue(null);
+    const req = new Request("http://x");
+    await expect(getBetterAuthCollabToken(req)).rejects.toThrow("db down");
+    expect(await getBetterAuthCollabToken(req)).toBeNull();
   });
 });
 

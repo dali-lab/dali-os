@@ -5,7 +5,6 @@ vi.mock("~/lib/betterauth.server", () => ({ auth: { api: { getSession } } }));
 
 import { getBetterAuthUser, resolveBetterAuthAuth } from "~/lib/betterauth-compat.server";
 
-const request = new Request("http://x/");
 const session = (isService?: boolean) => ({
   session: { id: "s1" },
   user: { id: "u1", daliEmail: "ada@example.edu", firstName: "Ada", lastName: "Lovelace", isService },
@@ -16,12 +15,14 @@ beforeEach(() => vi.resetAllMocks());
 describe("service users have no sessions", () => {
   it("resolves an ordinary member's session", async () => {
     getSession.mockResolvedValue(session(false));
+    const request = new Request("http://x/");
     expect(await resolveBetterAuthAuth(request)).toMatchObject({ sessionId: "s1", user: { sub: "u1" } });
     expect(await getBetterAuthUser(request)).toMatchObject({ sub: "u1" });
   });
 
   it("refuses a session whose user is a service user", async () => {
     getSession.mockResolvedValue(session(true));
+    const request = new Request("http://x/");
     expect(await resolveBetterAuthAuth(request)).toBeNull();
     expect(await getBetterAuthUser(request)).toBeNull();
   });

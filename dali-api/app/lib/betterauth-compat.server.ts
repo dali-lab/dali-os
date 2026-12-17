@@ -5,6 +5,7 @@
 // from auto-classification of email domains.
 
 import { auth } from "~/lib/betterauth.server";
+import { cachedForRequest } from "~/lib/request-cache";
 
 import type { AuthType } from "~/lib/auth";
 
@@ -77,10 +78,14 @@ async function getWebSession(headers: Headers) {
   return session && !isOAuthGrantSession(session.session) ? session : null;
 }
 
+function getRequestSession(request: Request) {
+  return cachedForRequest(request, "betterAuthSession", () => getWebSession(request.headers));
+}
+
 // Read a BetterAuth session for the incoming request and map it to AuthUser.
 // Returns null when there is no valid session.
 export async function getBetterAuthUser(request: Request): Promise<AuthUser | null> {
-  const session = await getWebSession(request.headers);
+  const session = await getRequestSession(request);
   if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   return toAuthUser(session.user as BetterAuthSessionUser);
 }
@@ -92,7 +97,7 @@ export async function getBetterAuthUser(request: Request): Promise<AuthUser | nu
 export async function resolveBetterAuthAuth(
   request: Request,
 ): Promise<{ user: AuthUser; sessionId: string; impersonatedBy?: string } | null> {
-  const session = await getWebSession(request.headers);
+  const session = await getRequestSession(request);
   if (!session || (session.user as BetterAuthSessionUser).isService) return null;
   // The BetterAuth admin plugin stamps `impersonatedBy` (the acting admin's id)
   // on a "log in as" session; the generated session type doesn't expose it.
@@ -119,7 +124,7 @@ export async function resolveBetterAuthAuth(
 export async function getBetterAuthCollabToken(
   request: Request,
 ): Promise<string | null> {
-  const session = await getWebSession(request.headers);
+  const session = await getRequestSession(request);
   return session?.session.token ?? null;
 }
 

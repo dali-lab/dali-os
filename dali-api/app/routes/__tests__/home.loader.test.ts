@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("~/lib/db.server", () => ({ prisma: { user: { findMany: vi.fn(async () => []) } } }));
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(async () => null),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -16,7 +15,7 @@ vi.mock("~/alumni/lib/alumni-onboarding.server", () => ({
   savedOnboardingStep: (raw: string | null) => (raw === "lab" || raw === "about" ? raw : null),
 }));
 vi.mock("~/lib/tasks.server", () => ({ listMyProjectTasks: vi.fn(async () => []), listOpenTasks: vi.fn(async () => []) }));
-vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({})) }));
+vi.mock("~/lib/roles", () => ({ currentTermStrict: vi.fn(async () => null), getUserRoles: vi.fn(async () => ({ isLabMember: true })) }));
 vi.mock("~/components/CommandPalette", () => ({ resultIcon: vi.fn() }));
 vi.mock("~/members/lib/home-timeline.server", () => ({
   loadHomeEvents: vi.fn(async () => [{ id: "e1" }]),
