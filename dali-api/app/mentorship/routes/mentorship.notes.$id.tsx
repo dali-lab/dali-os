@@ -13,6 +13,7 @@ import { readMentorNoteBlocks } from "../lib/note-body.server";
 import { weekNumberInTerm } from "../lib/week";
 import { BackLink } from "../components/BackLink";
 import { MentorNoteView, type MentorNoteData } from "../components/MentorNoteView";
+import type { MentorNoteOverlayError } from "../components/MentorNoteOverlay";
 
 function fullName(u: { firstName: string; lastName: string }) {
   return `${u.firstName} ${u.lastName}`.trim();
@@ -125,11 +126,17 @@ async function loadNote({ request, params }: Route.LoaderArgs) {
 }
 
 export default function MentorNoteEditor() {
-  const data = useLoaderData() as MentorNoteData;
+  const data = useLoaderData() as MentorNoteData | MentorNoteOverlayError;
   return (
     <main className="flex w-full min-w-0 flex-col gap-4">
       <BackLink to="/mentorship/browse">Back to Mentorship Notes</BackLink>
-      <MentorNoteView data={data} />
+      {"error" in data ? (
+        <p className="text-sm text-os-grey" role="alert">
+          {data.error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
+        </p>
+      ) : (
+        <MentorNoteView data={data} />
+      )}
     </main>
   );
 }
