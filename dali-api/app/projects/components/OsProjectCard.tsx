@@ -69,7 +69,7 @@ export function OsProjectCard({
   lazy?: boolean;
 }) {
   const [first, ...restPartners] = project.partners;
-  const coverSize = fill ? "h-full min-h-24 w-full" : "h-[183px] w-full";
+  const coverSize = fill ? "h-full min-h-24 w-full" : "h-[120px] w-full md:h-[183px]";
   return (
     // Hover: lift and shadow move together so the card reads as rising rather
     // than sliding, and the cover scales on a slower curve than the frame so

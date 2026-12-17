@@ -138,12 +138,12 @@ export function Segmented<T extends string>({
               "whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50",
               look === "pills" &&
                 cn(
-                  "rounded-os-item px-3.5 py-1.5 text-sm",
+                  "rounded-os-item px-3.5 py-1.5 text-sm touch:min-h-[40px]",
                   checked ? "bg-os-accent text-os-on-accent" : "text-os-grey enabled:hover:text-foreground",
                 ),
               look === "tiles" &&
                 cn(
-                  "h-7 w-7 rounded border text-xs",
+                  "h-7 w-7 rounded border text-xs touch:h-[40px] touch:w-[40px]",
                   checked
                     ? "border-os-accent bg-os-accent text-os-on-accent"
                     : "border-border text-muted-foreground enabled:hover:bg-muted",
@@ -151,7 +151,7 @@ export function Segmented<T extends string>({
               track &&
                 cn(
                   pill ? "rounded-full" : "rounded-md",
-                  size === "md" ? "h-7 text-sm" : "h-6 text-xs",
+                  size === "md" ? "h-7 text-sm touch:h-[36px]" : "h-6 text-xs touch:h-[36px] touch:text-sm",
                   // Full width splits the row evenly, so side padding would only
                   // push a long label past its share.
                   fullWidth ? "min-w-0 flex-1 truncate px-1.5" : size === "md" ? "px-4" : "px-3",

@@ -97,6 +97,15 @@ describe("Segmented", () => {
     mount("a", vi.fn(), false, "md");
     expect(radios().every((r) => r.className.includes("text-sm") && r.className.includes("h-7"))).toBe(true);
   });
+
+  it("grows both sizes to a fingertip-sized height on touch screens", () => {
+    mount("a");
+    expect(radios()[0]!.className.split(" ")).toEqual(expect.arrayContaining(["touch:h-[36px]", "touch:text-sm"]));
+    act(() => root.unmount());
+    container.remove();
+    mount("a", vi.fn(), false, "md");
+    expect(radios().every((r) => r.className.split(" ").includes("touch:h-[36px]"))).toBe(true);
+  });
 });
 
 

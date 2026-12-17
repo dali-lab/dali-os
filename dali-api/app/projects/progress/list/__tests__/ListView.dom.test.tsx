@@ -128,10 +128,25 @@ describe("ListView", () => {
     expect(titles()).toEqual(["Old sprint task"]);
   });
 
-  it("shows the search art when filters leave no tasks", async () => {
+  it("says the sprint is empty, not that filters matched nothing, when no filter is on", async () => {
     await render(`/?view=list&sprint=${new Date(start + 14 * DAY).toISOString().slice(0, 10)}`);
+    expect(container.querySelector('[data-empty-state-art="checkboxes"]')).not.toBeNull();
+    expect(container.textContent).toContain("No tasks here");
+    expect(container.textContent).toContain("Tasks for this sprint will show up here.");
+    expect(container.textContent).not.toContain("No tasks match");
+  });
+
+  it("shows the search art when filters leave no tasks", async () => {
+    await render(`/?view=list&sprint=${new Date(start + 14 * DAY).toISOString().slice(0, 10)}&overdue=1`);
     expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();
     expect(container.textContent).toContain("No tasks match");
+  });
+
+  it("puts the empty state outside the sideways-scrolling table so it stays on screen", async () => {
+    await render("/?view=list", true, []);
+    const empty = container.querySelector('[data-testid="list-empty"]')!;
+    expect(empty.closest("table")).toBeNull();
+    expect(empty.closest(".overflow-x-auto")).toBeNull();
   });
 
   it("shows the checkboxes art when the board has no tasks", async () => {

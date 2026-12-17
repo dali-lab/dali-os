@@ -106,6 +106,8 @@ describe("ScopeContents empty folder", () => {
     expect(out).toContain('data-empty-state-art="folder-upload"');
     expect(out).toContain("This folder is empty");
     expect(out).toContain("Files dropped here upload to this folder.");
+    expect(out).toContain('<span class="hidden touch:inline">Files you add here show up in this folder.</span>');
+    expect(out).toContain('<span class="touch:hidden">Files dropped here upload to this folder.</span>');
   });
 
   it("keeps the shared space to plain text", () => {

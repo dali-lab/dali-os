@@ -9,6 +9,7 @@ import {
   LABEL_COLUMN_COMPACT_PX,
   LABEL_COLUMN_PX,
   MIN_BAR_LABEL_PX,
+  gridMinWidth,
   columnStarts,
   dragEdge,
   isCompact,
@@ -65,7 +66,9 @@ export function PlanTimeline(props: PlanTimelineProps) {
   const { ref: rootRef, width } = useElementWidth(props.measuredWidth);
   const compact = isCompact(width, props.panelOpen);
   const labelPx = compact ? LABEL_COLUMN_COMPACT_PX : LABEL_COLUMN_PX;
-  const gridPx = Math.max(0, width - labelPx);
+  const minGridPx = gridMinWidth(columns);
+  const scrolls = width > 0 && width - labelPx < minGridPx;
+  const gridPx = Math.max(scrolls ? minGridPx : 0, width - labelPx);
   const gridRef = useRef<HTMLDivElement | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -156,7 +159,8 @@ export function PlanTimeline(props: PlanTimelineProps) {
         ))}
       </div>
 
-      <div ref={gridRef} className="relative min-w-0 flex-1">
+      <div data-timeline-scroll={scrolls ? "1" : undefined} className={cn("min-w-0 flex-1", scrolls && "overflow-x-auto overflow-y-hidden")}>
+      <div ref={gridRef} data-timeline-grid className="relative" style={scrolls ? { minWidth: minGridPx } : undefined}>
         <div style={{ height: headerH }} className="flex">
           {columns.map((c) => {
             const cell = (
@@ -309,6 +313,7 @@ export function PlanTimeline(props: PlanTimelineProps) {
             </span>
           )}
         </div>
+      </div>
       </div>
     </div>
   );

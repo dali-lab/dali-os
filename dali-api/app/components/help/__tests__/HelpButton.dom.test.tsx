@@ -83,6 +83,14 @@ describe("HelpButton", () => {
     expect(helpButton()).toBeUndefined();
   });
 
+  it("keeps its name for screen readers but shows only the icon on phones", async () => {
+    await mount("/drive");
+    const label = helpButton()!.querySelector("span")!;
+    expect(label.textContent).toBe("Help");
+    expect(label.className).toBe("max-md:sr-only");
+    expect(helpButton()!.className).toContain("max-md:w-os-pagebar-btn");
+  });
+
   it("opens the most specific article beside the page and closes it again", async () => {
     await mount("/drive");
     const button = helpButton()!;
