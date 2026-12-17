@@ -245,7 +245,12 @@ export function MemberProfileView({
               isSelf={isSelf}
               resume={resume}
             />
-            <div className="flex flex-col gap-4 empty:hidden">
+            <div
+              className={cn(
+                "flex flex-col gap-4 empty:hidden",
+                !showsWorkCard(member.workExperiences, canEditWork, resume) && "xl:col-span-2",
+              )}
+            >
               <DomainsCard
                 memberName={`${member.firstName} ${member.lastName}`}
                 levelUpRequest={data.levelUpRequest}
@@ -668,6 +673,10 @@ export function DomainsCard({
 
 // ─── Work experience card ────────────────────────────────────────────────────
 
+export function showsWorkCard(experiences: WorkExperienceItem[], canEdit: boolean, resume: ProfilePageData["resume"]) {
+  return experiences.length > 0 || canEdit || !!resume;
+}
+
 export function WorkExperienceCard({
   memberId,
   experiences,
@@ -698,7 +707,7 @@ export function WorkExperienceCard({
     if (ok) remove.submit({ intent: "delete-experience", experienceId: w.id }, { method: "post" });
   }
 
-  if (experiences.length === 0 && !canEdit && !resume) return null;
+  if (!showsWorkCard(experiences, canEdit, resume)) return null;
 
   return (
     <article className={cn("@container", PROFILE_CARD)}>

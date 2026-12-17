@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
-import { WorkExperienceCard } from "~/members/components/MemberProfileView";
+import { WorkExperienceCard, showsWorkCard } from "~/members/components/MemberProfileView";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -94,5 +94,13 @@ describe("WorkExperienceCard", () => {
     expect(meta.className).toContain("text-os-grey");
     expect(dates.className).toContain("tabular-nums");
     expect(dates.className).toContain("@sm:text-right");
+  });
+});
+
+describe("showsWorkCard", () => {
+  it("agrees with the card, so the profile grid can give its column to Roles when the card is gone", () => {
+    expect(showsWorkCard([], false, null)).toBe(false);
+    expect(showsWorkCard([], true, null)).toBe(true);
+    expect(showsWorkCard([{ id: "w" } as never], false, null)).toBe(true);
   });
 });
