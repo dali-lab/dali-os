@@ -53,6 +53,26 @@ describe("mark_notification_read", () => {
     expect(publishNotificationChange).toHaveBeenCalledWith(["u1"]);
   });
 
+  it.each(["coffee_chat.invite", "resume_review.invite"])(
+    "leaves a %s open for read and unread, since it clears only when answered",
+    async (eventType) => {
+      mockPrisma.notification.findUnique.mockResolvedValue({
+        recipientUserId: "u1",
+        readAt: null,
+        kind: "General",
+        eventType,
+        scheduledMeetingId: null,
+        isTodo: true,
+        form: null,
+      });
+      for (const action of ["read", "dismiss", "unread"] as const) {
+        const out = await runMarkNotificationRead("u1", { notificationId: "n1", action });
+        expect(out).toEqual({ ok: true, skipped: "coffee-chat-invite" });
+      }
+      expect(mockPrisma.notification.update).not.toHaveBeenCalled();
+    },
+  );
+
   it("skips a meeting-invite notification", async () => {
     mockPrisma.notification.findUnique.mockResolvedValue({
       recipientUserId: "u1",
