@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   Form,
   Link,
@@ -8,7 +8,7 @@ import {
   useSearchParams,
   useSubmit,
 } from "react-router";
-import { Menu, Select } from "~/components/ui/floating";
+import { Combobox, Menu, Select } from "~/components/ui/floating";
 import {
   ArrowRight,
   AtSign,
@@ -1505,30 +1505,35 @@ function timeZoneOptions(): string[] {
   return [APPLICATION_TZ];
 }
 
-function TimeZoneField({
+export function TimeZoneField({
   name,
   defaultValue,
 }: {
   name: string;
   defaultValue: string;
 }) {
-  const zones = timeZoneOptions();
-  const options =
-    defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
+  const [value, setValue] = useState(defaultValue);
+  const options = useMemo(() => {
+    const zones = timeZoneOptions();
+    const all = defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
+    return [
+      { value: "", label: "Not set" },
+      ...all.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
+    ];
+  }, [defaultValue]);
   return (
-    <select
-      name={name}
-      defaultValue={defaultValue}
-      aria-label="Time zone"
-      className="w-full"
-    >
-      <option value="">Not set</option>
-      {options.map((z) => (
-        <option key={z} value={z}>
-          {z.replace(/_/g, " ")}
-        </option>
-      ))}
-    </select>
+    <>
+      <input type="hidden" name={name} value={value} />
+      <Combobox
+        value={value}
+        options={options}
+        onChange={setValue}
+        ariaLabel="Time zone"
+        placeholder="Search for a time zone"
+        emptyLabel="No time zones found"
+        className="w-full"
+      />
+    </>
   );
 }
 

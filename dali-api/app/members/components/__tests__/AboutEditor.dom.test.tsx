@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
@@ -30,6 +30,22 @@ const member = {
   linkedinUrl: null,
   timeZone: null,
 } as unknown as ProfileMember;
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
+async function renderEditor(m: ProfileMember = member) {
+  const Stub = createRoutesStub([{ path: "/", Component: () => createElement(AboutEditor, { member: m, onClose: () => {} }) }]);
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+}
 
 let container: HTMLDivElement;
 let root: Root;
@@ -65,5 +81,25 @@ describe("AboutEditor", () => {
     for (const [label, name] of Object.entries(fields)) {
       expect(byLabel(label)?.getAttribute("name"), label).toBe(name);
     }
+  });
+
+  it("finds a time zone by typing and posts it", async () => {
+    await renderEditor();
+    const input = container.querySelector<HTMLInputElement>("input[role='combobox'][aria-label='Time zone']")!;
+    expect(container.querySelector("select")).toBeNull();
+    expect(input.value).toBe("Not set");
+    act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+    act(() => {
+      setter.call(input, "New Y");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const row = [...document.querySelectorAll<HTMLButtonElement>("button[role='option']")].find(
+      (b) => b.textContent === "America/New York",
+    );
+    expect(row).toBeDefined();
+    act(() => row!.click());
+    const form = container.querySelector("form")!;
+    expect(new FormData(form).getAll("timeZone")).toEqual(["America/New_York"]);
   });
 });
