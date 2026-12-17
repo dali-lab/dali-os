@@ -11,7 +11,7 @@ import type { CurrentPairing, ProfileMentorship } from "~/members/lib/profile-me
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const cell = (week: number, state: "submitted" | "missing" | "future", vibe: "Good" | null = null) => ({
+const cell = (week: number, state: "submitted" | "missing" | "future", vibe: "Good" | "Ok" | "Bad" | null = null) => ({
   week,
   weekOfIso: `2026-10-0${week}T00:00:00.000Z`,
   state,
@@ -120,7 +120,7 @@ describe("ProfileMentorshipTab", () => {
     expect(container.querySelector('input[aria-label="New goal"]')).not.toBeNull();
     const tabs = [...container.querySelectorAll('[role="tab"]')];
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false"]);
-    expect(tabs.map((t) => t.textContent)).toEqual(["SDSam", "RDRiya"]);
+    expect(tabs.map((t) => t.textContent)).toEqual(["Sam", "Riya"]);
     expect([...container.querySelectorAll('a[href^="/members/"]')].map((a) => a.textContent)).toEqual(["Sam Doe", "Riya Doe"]);
     expect(text()).toContain("Sam's goals");
     expect(text()).not.toContain("either of you");
@@ -168,8 +168,7 @@ describe("ProfileMentorshipTab", () => {
       await mount(data);
       expect(titles().map(([t]) => t)).toEqual(expected);
       for (const [, cls] of titles()) {
-        expect(cls).toContain("text-lg");
-        expect(cls).not.toContain("uppercase");
+        expect(cls).toBe("font-heading text-base font-semibold text-foreground");
       }
       act(() => root.unmount());
       container.remove();
@@ -243,6 +242,30 @@ describe("ProfileMentorshipTab with a long name", () => {
     await mount(base("admin", { mentor: long("p1") }));
     const avatar = container.querySelector('[aria-label="Aleksandra Wolfeschlegelsteinhausenbergerdorff"]')!;
     expect(avatar.className).toContain("shrink-0");
+  });
+});
+
+describe("mentorship notes list", () => {
+  it("shows bare vibe faces in the grid's status colours, labelled by week only, with no due dots", async () => {
+    await mount(
+      base("admin", {
+        mentees: [
+          pairing("p2", "Sam", [cell(1, "submitted", "Good"), cell(2, "submitted", "Ok"), cell(3, "missing")]),
+          pairing("p3", "Riya", [cell(1, "missing")]),
+        ],
+      }),
+    );
+    const notes = [...container.querySelectorAll<HTMLButtonElement>("li > button")];
+    expect(notes.map((b) => b.getAttribute("aria-label"))).toEqual(["Week 2, Room for improvement", "Week 1, Excellent"]);
+    for (const b of notes) {
+      const face = b.querySelector("svg")!;
+      expect(face.parentElement).toBe(b);
+      expect(b.textContent).not.toMatch(/[A-Z][a-z]{2} \d/);
+      expect(b.innerHTML).not.toMatch(/font-(bold|extrabold)/);
+    }
+    expect(notes[0].querySelector("svg")!.getAttribute("class")).toContain("text-os-amber");
+    expect(notes[1].querySelector("svg")!.getAttribute("class")).toContain("text-os-green");
+    expect(container.querySelector('[aria-label="Note due"]')).toBeNull();
   });
 });
 

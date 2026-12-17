@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useFetcher, useRevalidator } from "react-router";
 import { CalendarDays, Frown, Lock, Meh, Smile, X } from "lucide-react";
 import { Avatar } from "~/components/ui/Avatar";
+import { Button } from "~/components/ui/Button";
+import { Pill } from "~/components/ui/Pill";
+import { SegmentedTabButtons } from "~/components/ui/SegmentedTabs";
+import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { Popover, Select } from "~/components/ui/floating";
 import { DocEditor } from "~/components/doc/DocEditor";
@@ -10,9 +14,8 @@ import { cn } from "~/lib/cn";
 import { CARD_PRESSABLE, TEXT_ACTION } from "./profile-styles";
 import { GridCellView } from "~/mentorship/components/MentorGrid";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
-import { isUnfilled } from "~/mentorship/lib/grid-cell";
 import { formatOneOnOne, type OneOnOne } from "~/mentorship/lib/one-on-one";
-import type { Vibe } from "~/mentorship/lib/vibe";
+import { VIBE_META, type Vibe } from "~/mentorship/lib/vibe";
 import type { GridCell, GridMenteeRow } from "~/mentorship/lib/mentor-grid.server";
 import type { PairGoal } from "~/mentorship/lib/pair-details.server";
 import type {
@@ -22,11 +25,13 @@ import type {
   ProfileMentorship,
 } from "~/members/lib/profile-mentorship.server";
 
-const CARD = "rounded-3xl bg-os-bg";
+const CARD = "rounded-os-card bg-os-card";
+const WELL = "rounded-os-item bg-os-well";
 const CHECKIN_CELLS =
   "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
-const EYEBROW = "text-[13px] font-extrabold uppercase leading-4 tracking-[0.12em] text-os-grey";
-const CARD_TITLE = "text-lg font-extrabold leading-6 text-foreground";
+const EYEBROW = "text-xs font-semibold uppercase tracking-widest text-os-grey";
+const CARD_TITLE = "font-heading text-base font-semibold text-foreground";
+const NAME = "font-semibold text-foreground";
 
 export function ProfileMentorshipTab({
   data,
@@ -74,15 +79,10 @@ export function ProfileMentorshipTab({
 
 function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boolean }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-2xl bg-os-amber/15 font-bold text-os-amber",
-        compact ? "gap-1.5 rounded-xl px-2.5 py-1.5 text-xs" : "gap-2.5 px-3.5 py-3 text-sm",
-      )}
-    >
-      <CalendarDays className={compact ? "size-3.5" : "size-[18px]"} aria-hidden />
+    <Pill tone="warning" size={compact ? "sm" : "md"}>
+      <CalendarDays className="size-3.5" aria-hidden />
       {compact ? formatOneOnOne(slot) : `Next 1:1 · ${formatOneOnOne(slot)}`}
-    </span>
+    </Pill>
   );
 }
 
@@ -120,7 +120,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
     >
       {(close) => (
         <div className="flex min-w-[240px] flex-col gap-3 p-1">
-          <span className="text-sm font-bold text-foreground">Weekly 1:1</span>
+          <span className="text-sm font-semibold text-foreground">Weekly 1:1</span>
           <Select ariaLabel="Day" value={day} onChange={setDay} options={DAYS.map((d, i) => ({ value: String(i), label: d }))} />
           <Select
             ariaLabel="Time"
@@ -130,20 +130,19 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
           />
           <div className="flex justify-end gap-2">
             {slot && (
-              <button
-                type="button"
-                className="px-2 text-[13px] font-semibold text-os-grey hover:text-foreground"
+              <Button
+                variant="ghost"
+                size="xs"
                 onClick={() => {
                   send({ intent: "set-one-on-one", weekday: null });
                   close();
                 }}
               >
                 Clear
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className="rounded-full bg-foreground px-3.5 py-1.5 text-[13px] font-bold text-os-bg"
+            <Button
+              size="xs"
               onClick={() => {
                 send({
                   intent: "set-one-on-one",
@@ -155,7 +154,7 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
               }}
             >
               Save
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -163,31 +162,12 @@ function RescheduleButton({ pairId, slot }: { pairId: string; slot: OneOnOne | n
   );
 }
 
-function VibeFace({ vibe, size = "md" }: { vibe: Vibe | null; size?: "sm" | "md" | "lg" }) {
+function VibeFace({ vibe }: { vibe: Vibe | null }) {
   const Icon = vibe === "Bad" ? Frown : vibe === "Ok" || !vibe ? Meh : Smile;
-  const tone =
-    vibe === "Bad"
-      ? "bg-os-red/15 text-os-red"
-      : vibe === "Ok"
-        ? "bg-os-amber/15 text-os-amber"
-        : vibe === "Good"
-          ? "bg-os-green/15 text-os-green"
-          : "bg-os-card text-os-muted";
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-full",
-        size === "lg" ? "size-12" : size === "sm" ? "size-8" : "size-11",
-        tone,
-      )}
-    >
-      <Icon className={size === "sm" ? "size-[18px]" : "size-6"} strokeWidth={1.8} />
-    </span>
-  );
+  return <Icon aria-hidden className={cn("size-5 shrink-0", vibe ? VIBE_META[vibe].ink : "text-os-muted")} />;
 }
 
-function noteDate(iso: string) {
+function shortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
@@ -203,18 +183,21 @@ export function notesForCells(row: GridMenteeRow | null, notes: MentorshipNoteRo
 
 function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: MentorshipNoteRow[]; onOpen: (id: string) => void }) {
   const rows = notesForCells(row, notes);
-  if (rows.length === 0) return <p className="py-4 text-sm italic text-os-muted">No notes yet this term.</p>;
+  if (rows.length === 0) return <p className="py-4 text-sm text-os-muted">No notes yet this term.</p>;
   return (
     <ul>
       {rows.map((n) => (
-        <li key={n.id} className="border-t border-os-container/60 first:border-t-0">
-          <button type="button" onClick={() => onOpen(n.id)} className="flex w-full items-start gap-3 py-2.5 text-left">
-            <VibeFace vibe={n.vibe} size="sm" />
+        <li key={n.id} className="border-t border-os-container first:border-t-0">
+          <button
+            type="button"
+            onClick={() => onOpen(n.id)}
+            aria-label={`Week ${n.week}${n.vibe ? `, ${VIBE_META[n.vibe].label}` : ""}`}
+            className={cn("-mx-2 flex w-[calc(100%+1rem)] items-start gap-3 rounded-os-item px-2 py-3 text-left hover:bg-os-hover", CARD_PRESSABLE)}
+          >
+            <VibeFace vibe={n.vibe} />
             <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="text-[13px] font-extrabold leading-[18px] text-foreground">
-                Week {n.week} <span className="font-semibold text-os-grey">· {noteDate(n.weekOfIso)}</span>
-              </span>
-              {n.text && <span className="text-[13px] leading-[18px] text-foreground/85">{n.text}</span>}
+              <span className="text-sm text-foreground">Week {n.week}</span>
+              {n.text && <span className="text-sm text-os-grey">{n.text}</span>}
             </span>
           </button>
         </li>
@@ -247,37 +230,21 @@ function MenteeToggle({
   mentees,
   activeId,
   onChange,
-  showDue = true,
 }: {
   mentees: CurrentPairing[];
   activeId: string;
   onChange: (pairId: string) => void;
-  showDue?: boolean;
 }) {
   return (
-    <div role="tablist" aria-label="Mentees" className="flex w-fit gap-0.5 rounded-full bg-os-card p-1">
-      {mentees.map((m) => {
-        const active = m.pairId === activeId;
-        const due = showDue && m.row?.cells.some(isUnfilled);
-        return (
-          <button
-            key={m.pairId}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(m.pairId)}
-            className={cn(
-              "flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-sm leading-[18px]",
-              active ? "bg-os-bg font-extrabold text-foreground shadow-[0_1px_2px_var(--color-os-shadow)]" : "font-semibold text-os-grey",
-            )}
-          >
-            <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="compact" className="shrink-0" />
-            {m.person.firstName}
-            {due && <span aria-label="Note due" className="size-[7px] rounded-full bg-os-red" />}
-          </button>
-        );
-      })}
-    </div>
+    <SegmentedTabButtons
+      label="Mentees"
+      size="toolbar"
+      items={mentees.map((m) => ({
+        label: m.person.firstName,
+        active: m.pairId === activeId,
+        onClick: () => onChange(m.pairId),
+      }))}
+    />
   );
 }
 
@@ -301,19 +268,19 @@ function Goals({
         {goals.map((g, i) => (
           <li
             key={g.id}
-            className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-os-container/60")}
+            className={cn("group flex items-center gap-3 py-3", i < goals.length - 1 && "border-b border-os-container")}
           >
             <Checkbox
               tone="os"
               aria-label={g.text}
               checked={!!g.doneAt}
               onChange={() => send({ intent: "set-goal-done", goalId: g.id, done: !g.doneAt })}
-              className="shrink-0 [&>span]:mt-0 [&_.dali-check]:!rounded-[3px]"
+              className="shrink-0 [&>span]:mt-0"
             />
-            <span className={cn("min-w-0 flex-1 text-[15px] leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
+            <span className={cn("min-w-0 flex-1 text-sm leading-5", g.doneAt ? "text-os-grey line-through" : "text-foreground")}>
               {g.text}
             </span>
-            {g.doneAt && <span className="text-xs text-os-grey">{noteDate(g.doneAt)}</span>}
+            {g.doneAt && <span className="text-xs text-os-grey tabular-nums">{shortDate(g.doneAt)}</span>}
             <button
               type="button"
               aria-label={`Remove ${g.text}`}
@@ -341,11 +308,12 @@ function Goals({
                 if (e.key === "Escape") setText("");
               }}
               placeholder="Add a goal"
-              className="min-w-0 flex-1 !rounded-none !border-0 !bg-transparent !p-0 text-[15px] leading-5 text-foreground !shadow-none !outline-none !ring-0 placeholder:text-os-muted"
+              style={{ backgroundColor: "transparent" }}
+              className="min-w-0 flex-1 appearance-none rounded-none border-0 p-0 text-sm leading-5 text-foreground shadow-none outline-none ring-0 placeholder:text-os-muted"
             />
           </li>
         )}
-        {!canAdd && goals.length === 0 && <li className="py-2 text-sm italic text-os-muted">No goals yet.</li>}
+        {!canAdd && goals.length === 0 && <li className="py-2 text-sm text-os-muted">No goals yet.</li>}
       </ul>
     </div>
   );
@@ -377,7 +345,7 @@ function Notepad({
   useEffect(() => {
     if (!pageId && fetcher.data?.pageId) revalidate();
   }, [pageId, fetcher.data?.pageId, revalidate]);
-  if (!id || !collabToken) return <p className="text-sm italic text-os-muted">Opening your notepad…</p>;
+  if (!id || !collabToken) return <p className="text-sm text-os-muted">Opening your notepad…</p>;
   return (
     <DocEditor
       key={id}
@@ -385,7 +353,7 @@ function Notepad({
       density="compact"
       collab={{ documentName: pageDocName(id), token: collabToken, userName }}
       placeholder="Type a note…"
-      className="min-h-[160px] text-[15px] [&_.bn-editor]:!px-0"
+      className="dali-doc--flush min-h-[160px] text-sm"
     />
   );
 }
@@ -406,11 +374,11 @@ function SelfMentee({
   const mentor = pairing.person;
   return (
     <div className="flex flex-col gap-4">
-      <section className={cn(CARD, "flex flex-wrap items-center gap-x-5 gap-y-4 px-6 py-5")}>
+      <section className={cn(CARD, "flex flex-wrap items-center gap-x-5 gap-y-4 p-5")}>
         <Avatar name={mentor.name} photoUrl={mentor.photoUrl} size="xl" className="shrink-0" />
         <div className="flex min-w-32 flex-1 flex-col gap-1">
           <span className={EYEBROW}>Your mentor</span>
-          <Link to={`/members/${mentor.id}`} className="wrap-anywhere text-xl font-extrabold leading-6 text-foreground">
+          <Link to={`/members/${mentor.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
             {mentor.name}
           </Link>
           <span className="text-sm text-os-grey">
@@ -436,7 +404,7 @@ function SelfMentee({
       </section>
 
       <div className="flex flex-col gap-4 lg:flex-row">
-        <section className={cn(CARD, "min-w-0 flex-1 px-6 py-5")}>
+        <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
           <Goals
             pairId={pairing.pairId}
             goals={pairing.goals}
@@ -444,7 +412,7 @@ function SelfMentee({
             title={<h3 className={CARD_TITLE}>Your {term} goals</h3>}
           />
         </section>
-        <section className={cn(CARD, "flex flex-col gap-3.5 px-6 py-5 lg:w-[44%] lg:shrink-0")}>
+        <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
           <h3 className={CARD_TITLE}>Notes</h3>
           <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} />
         </section>
@@ -475,12 +443,12 @@ function SelfMentor({
   return (
     <div className="flex flex-col gap-4">
       {overlay}
-      <section className={cn(CARD, "flex flex-col px-6 pt-4")}>
+      <section className={cn(CARD, "flex flex-col px-5 pt-5")}>
         <div className="flex items-baseline justify-between pb-2">
           <h3 className={CARD_TITLE}>Your mentees</h3>
           {data.currentWeek != null && data.weekCount > 0 && (
-            <span className="text-xs text-os-muted">
-              Week <b className="font-extrabold text-foreground">{data.currentWeek} of {data.weekCount}</b>
+            <span className="text-sm text-os-grey tabular-nums">
+              Week {data.currentWeek} of {data.weekCount}
             </span>
           )}
         </div>
@@ -488,15 +456,15 @@ function SelfMentor({
           {data.mentees.map((m, i) => (
             <div
               key={m.pairId}
-              className={cn("flex flex-col gap-3 py-2.5 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container/60")}
+              className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container")}
             >
               <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
                 <div className="flex min-w-0 flex-col">
-                  <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
+                  <Link to={`/members/${m.person.id}`} className={cn(NAME, "truncate text-sm")}>
                     {m.person.name}
                   </Link>
-                  <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
+                  <span className="text-sm text-os-grey">{m.person.role}</span>
                 </div>
               </div>
               <div className={CHECKIN_CELLS}>
@@ -515,11 +483,11 @@ function SelfMentor({
             </div>
           ))}
         </div>
-        <div className="border-t border-os-container/60 pb-4 pt-4">
-          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} showDue={false} />
+        <div className="border-t border-os-container pb-4 pt-4">
+          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
         </div>
-        <div className="flex flex-col gap-3 pb-6 lg:flex-row">
-          <div className="flex flex-col rounded-2xl bg-os-card px-5 py-4 lg:w-[300px] lg:shrink-0">
+        <div className="flex flex-col gap-3 pb-5 lg:flex-row">
+          <div className={cn(WELL, "flex flex-col p-4 lg:w-[300px] lg:shrink-0")}>
             <Goals
               pairId={active.pairId}
               goals={active.goals}
@@ -527,7 +495,7 @@ function SelfMentor({
               title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
             />
           </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-2xl bg-os-card px-5 py-4">
+          <div className={cn(WELL, "flex min-w-0 flex-1 flex-col gap-2.5 p-4")}>
             <h3 className={CARD_TITLE}>Notes</h3>
             <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} />
           </div>
@@ -543,7 +511,7 @@ function CheckInsHeader({ term, right }: { term: string; right: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between">
       <h3 className={CARD_TITLE}>{term} check-ins</h3>
-      <span className="text-[13px] text-os-grey">{right}</span>
+      <span className="text-sm text-os-grey tabular-nums">{right}</span>
     </div>
   );
 }
@@ -560,7 +528,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           <div className="flex items-center gap-3.5">
             <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
             <div className="flex min-w-0 flex-col">
-              <Link to={`/members/${pairing.person.id}`} className="wrap-anywhere text-lg font-extrabold leading-[22px] text-foreground">
+              <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-base")}>
                 {pairing.person.name}
               </Link>
               <span className="text-sm text-os-grey">{pairing.person.role}</span>
@@ -586,7 +554,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 p-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
       </section>
     </div>
@@ -607,10 +575,10 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
             <div key={m.pairId} className="flex items-center gap-3">
               <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="lg" className="shrink-0" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <Link to={`/members/${m.person.id}`} className="truncate text-base font-extrabold leading-5 text-foreground">
+                <Link to={`/members/${m.person.id}`} className={cn(NAME, "truncate text-sm")}>
                   {m.person.name}
                 </Link>
-                <span className="text-[13px] leading-4 text-os-grey">{m.person.role}</span>
+                <span className="text-sm text-os-grey">{m.person.role}</span>
               </div>
               {m.oneOnOne && <OneOnOnePill slot={m.oneOnOne} compact />}
             </div>
@@ -640,7 +608,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 p-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <div className="flex items-center gap-4 pb-3">
           <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
         </div>
@@ -656,20 +624,20 @@ function PastList({ title, past }: { title: string; past: PastPairing[] }) {
   if (past.length === 0) return null;
   return (
     <section className="flex flex-col gap-1 px-2 py-1">
-      <span className="pb-1.5 text-xs font-extrabold uppercase leading-4 tracking-[0.12em] text-os-muted">{title}</span>
+      <span className={cn(EYEBROW, "pb-1.5")}>{title}</span>
       {past.map((p, i) => (
         <div
           key={`${p.person.id}-${p.termCode}`}
-          className={cn("flex items-center gap-3 py-2", i < past.length - 1 && "border-b border-os-container/60")}
+          className={cn("flex items-center gap-3 py-2.5", i < past.length - 1 && "border-b border-os-container")}
         >
           <Avatar name={p.person.name} photoUrl={p.person.photoUrl} size="sm" className="shrink-0" />
-          <Link to={`/members/${p.person.id}`} className="min-w-0 wrap-anywhere text-sm font-bold leading-[18px] text-os-grey hover:text-foreground">
+          <Link to={`/members/${p.person.id}`} className="min-w-0 wrap-anywhere text-sm font-medium text-foreground hover:underline">
             {p.person.name}
           </Link>
-          <span className="min-w-0 flex-1 truncate text-[13px] text-os-muted">
+          <span className="min-w-0 flex-1 truncate text-sm text-os-grey">
             {p.person.role} · {p.projectName}
           </span>
-          <span className="text-xs font-bold text-os-muted">{p.termCode}</span>
+          <span className="text-sm text-os-grey">{p.termCode}</span>
         </div>
       ))}
     </section>
@@ -688,11 +656,11 @@ function PublicMentee({
   return (
     <div className="flex flex-col gap-4">
       {pairing && (
-        <section className={cn(CARD, "flex items-center gap-5 px-6 py-5")}>
+        <section className={cn(CARD, "flex items-center gap-5 p-5")}>
           <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <span className={EYEBROW}>Current mentor</span>
-            <Link to={`/members/${pairing.person.id}`} className="wrap-anywhere text-xl font-extrabold leading-6 text-foreground">
+            <Link to={`/members/${pairing.person.id}`} className={cn(NAME, "wrap-anywhere text-lg leading-6")}>
               {pairing.person.name}
             </Link>
             <span className="text-sm text-os-grey">
@@ -710,19 +678,19 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
   return (
     <div className="flex flex-col gap-4">
       {mentees.length > 0 && (
-        <section className={cn(CARD, "flex flex-col gap-4 px-6 py-5")}>
+        <section className={cn(CARD, "flex flex-col gap-4 p-5")}>
           <h3 className={CARD_TITLE}>Current mentees · {term}</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             {mentees.map((m) => (
               <Link
                 key={m.pairId}
                 to={`/members/${m.person.id}`}
-                className={cn("flex items-center gap-3.5 rounded-2xl bg-os-card px-4 py-3.5 hover:bg-os-card-hover", CARD_PRESSABLE)}
+                className={cn(WELL, "flex items-center gap-3.5 px-4 py-3.5 hover:bg-os-hover", CARD_PRESSABLE)}
               >
                 <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="xl" className="shrink-0" />
                 <span className="flex min-w-0 flex-col">
-                  <span className="wrap-anywhere text-[17px] font-extrabold leading-[22px] text-foreground">{m.person.name}</span>
-                  <span className="truncate text-[13px] text-os-grey">
+                  <span className={cn(NAME, "wrap-anywhere text-base")}>{m.person.name}</span>
+                  <span className="truncate text-sm text-os-grey">
                     {m.person.role} · on {m.projectName}
                   </span>
                 </span>

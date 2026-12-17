@@ -12,6 +12,8 @@ export const VIBE_META: Record<
     dot: string;
     // Text + subtle background for the editor's selected pill.
     pill: string;
+    // Ink for a bare vibe face, the app's status tokens.
+    ink: string;
   }
 > = {
   // Fixed pastel fills, not the os-green/amber/red tokens: those resolve to
@@ -21,15 +23,18 @@ export const VIBE_META: Record<
     label: "Excellent",
     dot: "bg-[#9fe0a8]",
     pill: "bg-os-green/15 text-os-green border-os-green/40",
+    ink: "text-os-green",
   },
   Ok: {
     label: "Room for improvement",
     dot: "bg-[#f2b84b]",
     pill: "bg-os-amber/15 text-os-amber border-os-amber/40",
+    ink: "text-os-amber",
   },
   Bad: {
     label: "Concerning",
     dot: "bg-[#ff6b6b]",
     pill: "bg-os-red/15 text-os-red border-os-red/40",
+    ink: "text-os-red",
   },
 };
