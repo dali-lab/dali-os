@@ -29,9 +29,11 @@ import { useBackspaceNavigationGuard } from "~/hooks/useBackspaceNavigationGuard
 import { THEME_BOOT_SRC } from "~/lib/theme";
 import { isBuildStale, isChunkLoadError, reloadForNewBuild } from "~/lib/stale-build";
 import { rejectCrossOriginRequest } from "~/lib/request-origin.server";
+import { withRefreshedSessionCookies } from "~/lib/session-cookie-refresh.server";
 
 export const middleware: Route.MiddlewareFunction[] = [
-  async ({ request }, next) => rejectCrossOriginRequest(request) ?? next(),
+  async ({ request }, next) =>
+    rejectCrossOriginRequest(request) ?? withRefreshedSessionCookies(request, await next()),
 ];
 
 export const links: Route.LinksFunction = () => [

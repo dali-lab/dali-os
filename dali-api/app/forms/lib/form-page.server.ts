@@ -6,7 +6,8 @@
 // them; readers may use either side meanwhile.
 
 import { prisma, Prisma } from "~/lib/db.server";
-import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { afterCommit, emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import type { FormAudience, LinkAccess, WorkspaceType } from "~/generated/prisma/client";
 
 export function linkAccessForAudience(audience: FormAudience): LinkAccess {
@@ -216,6 +217,10 @@ export async function setFormAudience(
         create: { pageId: id, principalType: "Group", principalId: gid, permission: "View", createdById: actorId },
       });
     }
+    afterCommit(() => {
+      invalidateLayoutCache("favorites");
+      invalidateLayoutCache("gates");
+    });
     await emit(db, {
       type: "form.audience_changed",
       entityId: id,

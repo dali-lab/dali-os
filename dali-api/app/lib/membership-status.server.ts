@@ -9,7 +9,8 @@
 
 import type { MembershipStatus } from "~/generated/prisma/client";
 import { prisma } from "~/lib/db.server";
-import { SYSTEM, emit, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { SYSTEM, afterCommit, emit, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import {
   refreshDartmouthSignals,
   type RefreshOptions,
@@ -95,6 +96,10 @@ export async function writeMembershipStatus(
       data: { membershipStatus: args.to, membershipStatusComputedAt: args.at },
     });
     if (args.from === args.to) return;
+    afterCommit(() => {
+      invalidateLayoutCache("roles", [args.userId]);
+      invalidateLayoutCache("gates", [args.userId]);
+    });
     if (args.to === "Alumni") {
       await db.notification.updateMany({
         where: { recipientUserId: args.userId, readAt: null, eventType: { in: CORE_ONLY_EVENT_TYPES } },

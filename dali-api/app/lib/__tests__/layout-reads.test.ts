@@ -33,6 +33,7 @@ import {
   layoutRoles,
 } from "~/lib/layout-reads.server";
 import { readOnlyRoles } from "~/lib/read-only-roles.server";
+import { runWithoutElevatedRoles } from "~/lib/elevated-roles.server";
 
 const db = prisma as unknown as {
   cycleInterviewer: { findFirst: ReturnType<typeof vi.fn> };
@@ -79,6 +80,17 @@ describe("layoutRoles", () => {
 });
 
 describe("readOnlyRoles", () => {
+  it("keeps roles read with elevated roles withheld apart from the member's own", async () => {
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isLabMember: true, isCore: true } as never);
+    vi.mocked(getUserRoles).mockResolvedValueOnce({ isLabMember: true, isCore: false } as never);
+    expect(await readOnlyRoles("ada", new Request("http://test/a"))).toMatchObject({ isCore: true });
+    expect(
+      await runWithoutElevatedRoles(() => readOnlyRoles("ada", new Request("http://test/b"))),
+    ).toMatchObject({ isCore: false });
+    expect(await readOnlyRoles("ada", new Request("http://test/c"))).toMatchObject({ isCore: true });
+    expect(getUserRoles).toHaveBeenCalledTimes(2);
+  });
+
   it("shares the shell's cache entry, so a loader after a layout hit reads nothing", async () => {
     vi.mocked(getUserRoles).mockResolvedValue({ isLabMember: true } as never);
     await layoutRoles("ada", request);

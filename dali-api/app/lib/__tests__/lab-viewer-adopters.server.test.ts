@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
   isPartnerAccount: vi.fn(),
   getUserRoles: vi.fn(),
   isFeatureEnabled: vi.fn(),
@@ -12,7 +11,6 @@ vi.mock("~/lib/auth", async () => {
   const { redirect } = await import("react-router");
   return {
     requireAuth: mocks.requireAuth,
-    isLabMemberSession: mocks.isLabMemberSession,
     redirectPartnerToPortal: async (auth: unknown) =>
       (await mocks.isPartnerAccount(auth)) ? redirect("/partner") : null,
   };
@@ -57,7 +55,6 @@ async function thrown(p: Promise<unknown>): Promise<Response> {
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.requireAuth.mockResolvedValue({ ok: true, user });
-  mocks.isLabMemberSession.mockResolvedValue(true);
   mocks.isPartnerAccount.mockResolvedValue(false);
   mocks.getUserRoles.mockResolvedValue(roles());
   mocks.isFeatureEnabled.mockResolvedValue(true);
@@ -75,12 +72,12 @@ describe.each(gates)("%s gate", (_name, gate) => {
   });
 
   it("sends a non-member to /portal", async () => {
-    mocks.isLabMemberSession.mockResolvedValue(false);
+    mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false }));
     expect((await thrown(gate(req))).headers.get("Location")).toBe("/portal");
   });
 
   it("sends a partner to /partner", async () => {
-    mocks.isLabMemberSession.mockResolvedValue(false);
+    mocks.getUserRoles.mockResolvedValue(roles({ isLabMember: false }));
     mocks.isPartnerAccount.mockResolvedValue(true);
     expect((await thrown(gate(req))).headers.get("Location")).toBe("/partner");
   });
