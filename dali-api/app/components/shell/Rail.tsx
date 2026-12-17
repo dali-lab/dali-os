@@ -23,7 +23,8 @@ import { cn } from '~/lib/cn'
 import { FavoritesBar } from '~/components/FavoritesBar'
 import { osMenuClass, osMenuItemClass, useAccountMenuStyle } from '~/components/os-shell-chrome'
 import { AreaTile } from '~/components/shell/AreaTile'
-import { activeQuickItem, badgeLabel, orderRailAreas } from '~/components/shell/rail-model'
+import { AccountAvatar } from '~/components/shell/AccountMenu'
+import { activeQuickItem, badgeLabel, orderRailAreas, type UserMenuEntry } from '~/components/shell/rail-model'
 import { RailUpcoming } from '~/components/shell/RailUpcoming'
 import type { NavArea, SubTab } from '~/lib/nav-areas'
 import type { UpcomingMeeting } from '~/calendar/lib/upcoming-meetings.server'
@@ -34,7 +35,6 @@ import { pixelEnterProps } from '~/components/pixel-transition/PixelTransition'
 
 type TabClickProps = (req: OpenTabRequest) => Record<string, unknown>
 
-export type RailUserMenuItem = { url: string; label: string; icon: LucideIcon }
 
 export type RailProps = {
   userName: string
@@ -65,7 +65,7 @@ export type RailProps = {
   activeHref: string | undefined
   subtabCounts?: Partial<Record<string, number>>
   onSelectArea: (area: NavArea, e: ReactMouseEvent) => void
-  userMenuItems: RailUserMenuItem[]
+  userMenuItems: UserMenuEntry[]
   topInset?: boolean
 }
 
@@ -579,13 +579,7 @@ export function Rail({
             )}
           >
             <span className={cn('relative flex shrink-0', ICON_MOTION, 'group-hover:scale-105')}>
-              {photoUrl ? (
-                <img src={photoUrl} alt="" className="h-6 w-6 rounded-full object-cover" />
-              ) : (
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-os-accent text-[10px] font-extrabold text-os-on-accent">
-                  {initials}
-                </span>
-              )}
+              <AccountAvatar photoUrl={photoUrl} initials={initials} />
             </span>
             <span className="truncate text-sm font-semibold text-foreground">{userName}</span>
             <ChevronsUpDown
