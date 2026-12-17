@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   Form,
   Link,
@@ -404,11 +404,12 @@ const ABOUT_FIELDS = new Set([
   "dietaryRestrictions",
 ]);
 
-function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
+export function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
   const submit = useSubmit();
   const formRef = useRef<HTMLFormElement | null>(null);
   const { formClass } = useOsChrome();
   const ic = OS_DETAIL_ICON;
+  const fid = useId();
 
   function save() {
     if (formRef.current) submit(formRef.current);
@@ -421,32 +422,36 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
       <div className="flex flex-col gap-3">
         <div className={cn(formClass, "grid grid-cols-1 sm:grid-cols-[max-content_1fr]")}>
-              <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns">
+              <DetailEditRow icon={<UserIcon className={ic} />} label="Pronouns" htmlFor={`${fid}-pronouns`}>
                 <input
+                  id={`${fid}-pronouns`}
                   name="pronouns"
                   type="text"
                   defaultValue={member.pronouns ?? ""}
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<AtSign className={ic} />} label="Handle">
+              <DetailEditRow icon={<AtSign className={ic} />} label="Handle" htmlFor={`${fid}-handle`}>
                 <input
+                  id={`${fid}-handle`}
                   name="handle"
                   type="text"
                   defaultValue={member.handle ?? ""}
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID">
+              <DetailEditRow icon={<Fingerprint className={ic} />} label="NetID" htmlFor={`${fid}-netId`}>
                 <input
+                  id={`${fid}-netId`}
                   name="netId"
                   type="text"
                   defaultValue={member.netId ?? ""}
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<GraduationCap className={ic} />} label="Major">
+              <DetailEditRow icon={<GraduationCap className={ic} />} label="Major" htmlFor={`${fid}-major`}>
                 <input
+                  id={`${fid}-major`}
                   name="major"
                   type="text"
                   defaultValue={member.major ?? ""}
@@ -456,16 +461,19 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
               <DetailEditRow
                 icon={<GraduationCap className={ic} />}
                 label="Class year"
+                htmlFor={`${fid}-classYear`}
               >
                 <input
+                  id={`${fid}-classYear`}
                   name="classYear"
                   type="number"
                   defaultValue={member.classYear?.toString() ?? ""}
                   className="w-full"
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<MapPin className={ic} />} label="Hometown">
+              <DetailEditRow icon={<MapPin className={ic} />} label="Hometown" htmlFor={`${fid}-hometown`}>
                 <input
+                  id={`${fid}-hometown`}
                   name="hometown"
                   type="text"
                   defaultValue={member.hometown ?? ""}
@@ -487,8 +495,10 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
               <DetailEditRow
                 icon={<Utensils className={ic} />}
                 label="Dietary restrictions"
+                htmlFor={`${fid}-dietaryRestrictions`}
               >
                 <textarea
+                  id={`${fid}-dietaryRestrictions`}
                   name="dietaryRestrictions"
                   rows={2}
                   defaultValue={member.dietaryRestrictions ?? ""}
@@ -502,8 +512,9 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
                   personalEmail={member.personalEmail}
                 />
               </DetailEditRow>
-              <DetailEditRow icon={<Phone className={ic} />} label="Phone">
+              <DetailEditRow icon={<Phone className={ic} />} label="Phone" htmlFor={`${fid}-phoneNumber`}>
                 <input
+                  id={`${fid}-phoneNumber`}
                   name="phoneNumber"
                   type="text"
                   inputMode="tel"
@@ -514,8 +525,10 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
               <DetailEditRow
                 icon={<Globe className={ic} />}
                 label="Personal site"
+                htmlFor={`${fid}-personalSite`}
               >
                 <input
+                  id={`${fid}-personalSite`}
                   name="personalSite"
                   type="url"
                   defaultValue={member.personalSite ?? ""}
@@ -531,8 +544,10 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
               <DetailEditRow
                 icon={<Github className={ic} />}
                 label="GitHub username"
+                htmlFor={`${fid}-githubUsername`}
               >
                 <input
+                  id={`${fid}-githubUsername`}
                   name="githubUsername"
                   type="text"
                   defaultValue={member.githubUsername ?? ""}
@@ -542,8 +557,10 @@ function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () =
               <DetailEditRow
                 icon={<Linkedin className={ic} />}
                 label="LinkedIn URL"
+                htmlFor={`${fid}-linkedinUrl`}
               >
                 <input
+                  id={`${fid}-linkedinUrl`}
                   name="linkedinUrl"
                   type="url"
                   defaultValue={member.linkedinUrl ?? ""}

@@ -63,20 +63,24 @@ export function DetailEditRow({
   icon,
   label,
   infoTip,
+  htmlFor,
   children,
 }: {
   icon: ReactNode;
   label: string;
   infoTip?: ReactNode;
+  /** The id of the row's input, so the label names it. */
+  htmlFor?: string;
   children: ReactNode;
 }) {
+  const Label = htmlFor ? "label" : "span";
   return (
     <div className="col-span-full grid grid-cols-subgrid items-center gap-x-6 gap-y-2 border-b border-os-container py-3 last:border-0">
-      <span className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
+      <Label htmlFor={htmlFor} className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
         {icon}
         {label}
         {infoTip}
-      </span>
+      </Label>
       <div className="min-w-0">{children}</div>
     </div>
   );
