@@ -124,8 +124,10 @@ export async function loadProfileMentorship({
 
   const current = pairs.filter((p) => p.termId === currentTermId);
   const term = current[0]?.term ?? null;
+  const ongoing = new Set(current.map((p) => `${p.mentorUserId}:${p.menteeUserId}`));
   const past = pairs
     .filter((p) => p.termId !== currentTermId && (!term || p.term.startDate < term.startDate))
+    .filter((p) => !ongoing.has(`${p.mentorUserId}:${p.menteeUserId}`))
     .sort((a, b) => b.term.startDate.getTime() - a.term.startDate.getTime());
 
   const showCells = mode !== "public";

@@ -75,8 +75,14 @@ describe("loadProfileMentorship", () => {
     expect(data.mentor?.person).toMatchObject({ name: "Jonah X", role: "Engineering · P3" });
     expect(data.mentor?.sinceTermCode).toBe("26W");
     expect(data.mentees.map((m) => m.person.firstName)).toEqual(["Riya", "Sam"]);
-    expect(data.pastMentors.map((p) => `${p.person.firstName} ${p.termCode}`)).toEqual(["Jonah 26W", "Ava 26W"]);
+    expect(data.pastMentors.map((p) => `${p.person.firstName} ${p.termCode}`)).toEqual(["Ava 26W"]);
     expect(data.pastMentees).toEqual([]);
+  });
+
+  it("leaves a current mentor out of past mentors, since 'since' already covers the earlier terms", async () => {
+    const data = await load("public");
+    expect(data.mentor?.person.firstName).toBe("Jonah");
+    expect(data.pastMentors.some((p) => p.person.firstName === "Jonah")).toBe(false);
   });
 
   it("keeps notes, check-in cells, goals and Slack links out of the public view", async () => {
