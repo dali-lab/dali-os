@@ -326,6 +326,22 @@ describe("your mentor card", () => {
   });
 });
 
+describe("mentor's own view", () => {
+  it("ends the mentees card at the check-ins and gives goals and notes their own cards, one level deep", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
+    const sections = [...container.querySelectorAll("section")];
+    const titles = sections.map((sec) => sec.querySelector("h3")?.textContent);
+    expect(titles).toEqual(["Your mentees", "Casey's goals", "Notes"]);
+    for (const sec of sections) expect(sec.querySelector("section, .rounded-os-item.bg-os-well")).toBeNull();
+    expect(container.querySelector('[aria-label="Mentees"]')!.closest("section")).toBeNull();
+  });
+
+  it("drops the mentee switcher when there is only one mentee", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Casey")] }));
+    expect(container.querySelector('[aria-label="Mentees"]')).toBeNull();
+  });
+});
+
 describe("shared notepad", () => {
   it("starts three lines tall and grows with the notes", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));

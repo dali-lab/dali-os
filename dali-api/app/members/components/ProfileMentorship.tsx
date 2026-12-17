@@ -440,6 +440,69 @@ function SelfMentee({
 
 // ─── Self: as mentor (boards 27b, 27c) ───────────────────────────────────────
 
+/** One row per mentee: who they are, then their week cells. The mentor's own
+ *  view and Core's view of a mentor share it. */
+function MenteeRows({
+  data,
+  title,
+  onOpenNote,
+  highlightMissing,
+  showOneOnOne = false,
+}: {
+  data: ProfileMentorship;
+  title: string;
+  onOpenNote: (noteId: string) => void;
+  highlightMissing: boolean;
+  showOneOnOne?: boolean;
+}) {
+  return (
+    <section className={cn(CARD, "flex flex-col px-5 pb-2 pt-5")}>
+      <div className="flex items-baseline justify-between pb-2">
+        <h3 className={CARD_TITLE}>{title}</h3>
+        {data.currentWeek != null && data.weekCount > 0 && (
+          <span className="text-sm text-os-grey tabular-nums">
+            Week {data.currentWeek} of {data.weekCount}
+          </span>
+        )}
+      </div>
+      {data.mentees.map((m, i) => (
+        <div
+          key={m.pairId}
+          className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container")}
+        >
+          <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
+            <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
+            <div className="flex min-w-0 flex-col items-start">
+              <Link to={`/members/${m.person.id}`} title={m.person.name} className={cn(NAME, "max-w-full truncate text-sm hover:underline")}>
+                {m.person.name}
+              </Link>
+              <span className="text-sm text-os-grey">{m.person.role}</span>
+              {showOneOnOne && m.oneOnOne && (
+                <span className="pt-1">
+                  <OneOnOnePill slot={m.oneOnOne} compact />
+                </span>
+              )}
+            </div>
+          </div>
+          <div className={CHECKIN_CELLS}>
+            {m.row?.cells.map((c) => (
+              <GridCellView
+                key={c.week}
+                cell={c}
+                row={m.row!}
+                termId={data.termId!}
+                highlightMissing={highlightMissing}
+                isCurrent={c.week === data.currentWeek}
+                onOpenNote={onOpenNote}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function SelfMentor({
   data,
   collabToken,
@@ -455,64 +518,22 @@ function SelfMentor({
   return (
     <div className="flex flex-col gap-4">
       {overlay}
-      <section className={cn(CARD, "flex flex-col px-5 pt-5")}>
-        <div className="flex items-baseline justify-between pb-2">
-          <h3 className={CARD_TITLE}>Your mentees</h3>
-          {data.currentWeek != null && data.weekCount > 0 && (
-            <span className="text-sm text-os-grey tabular-nums">
-              Week {data.currentWeek} of {data.weekCount}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-col">
-          {data.mentees.map((m, i) => (
-            <div
-              key={m.pairId}
-              className={cn("flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-4", i < data.mentees.length - 1 && "border-b border-os-container")}
-            >
-              <div className="flex min-w-0 items-center gap-3 sm:w-[180px] sm:shrink-0 2xl:w-[220px]">
-                <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="md" className="shrink-0" />
-                <div className="flex min-w-0 flex-col">
-                  <Link to={`/members/${m.person.id}`} className={cn(NAME, "truncate text-sm")}>
-                    {m.person.name}
-                  </Link>
-                  <span className="text-sm text-os-grey">{m.person.role}</span>
-                </div>
-              </div>
-              <div className={CHECKIN_CELLS}>
-                {m.row?.cells.map((c) => (
-                  <GridCellView
-                    key={c.week}
-                    cell={c}
-                    row={m.row!}
-                    termId={data.termId!}
-                    highlightMissing={false}
-                    isCurrent={c.week === data.currentWeek}
-                    onOpenNote={open}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-os-container pb-4 pt-4">
-          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
-        </div>
-        <div className="flex flex-col gap-3 pb-5 lg:flex-row">
-          <div className={cn(WELL, "flex flex-col p-4 lg:w-[300px] lg:shrink-0")}>
-            <Goals
-              pairId={active.pairId}
-              goals={active.goals}
-              canAdd
-              title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
-            />
-          </div>
-          <div className={cn(WELL, "flex min-w-0 flex-1 flex-col gap-2.5 p-4")}>
-            <h3 className={CARD_TITLE}>Notes</h3>
-            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
-          </div>
-        </div>
-      </section>
+      <MenteeRows data={data} title="Your mentees" onOpenNote={open} highlightMissing={false} />
+      {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
+      <div className="flex flex-col gap-4 lg:flex-row">
+        <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
+          <Goals
+            pairId={active.pairId}
+            goals={active.goals}
+            canAdd
+            title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
+          />
+        </section>
+        <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
+          <h3 className={CARD_TITLE}>Notes</h3>
+          <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
+        </section>
+      </div>
     </div>
   );
 }
