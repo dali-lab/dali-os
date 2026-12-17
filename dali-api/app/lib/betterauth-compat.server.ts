@@ -6,6 +6,7 @@
 
 import { auth } from "~/lib/betterauth.server";
 import { cachedForRequest } from "~/lib/request-cache";
+import { holdRefreshedSessionCookies } from "~/lib/session-cookie-refresh.server";
 
 import type { AuthType } from "~/lib/auth";
 
@@ -79,7 +80,12 @@ async function getWebSession(headers: Headers) {
 }
 
 function getRequestSession(request: Request) {
-  return cachedForRequest(request, "betterAuthSession", () => getWebSession(request.headers));
+  return cachedForRequest(request, "betterAuthSession", async () => {
+    const { headers, response } = await auth.api.getSession({ headers: request.headers, returnHeaders: true });
+    if (!response || isOAuthGrantSession(response.session)) return null;
+    holdRefreshedSessionCookies(request, headers);
+    return response;
+  });
 }
 
 // Read a BetterAuth session for the incoming request and map it to AuthUser.

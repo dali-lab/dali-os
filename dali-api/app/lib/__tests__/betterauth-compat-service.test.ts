@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getSession = vi.hoisted(() => vi.fn());
-vi.mock("~/lib/betterauth.server", () => ({ auth: { api: { getSession } } }));
+vi.mock("~/lib/betterauth.server", async () => {
+  const { getSessionApi } = await import("~/test-utils/betterauth");
+  return { auth: { api: { getSession: getSessionApi(getSession) } } };
+});
 
 import { getBetterAuthUser, resolveBetterAuthAuth } from "~/lib/betterauth-compat.server";
 
