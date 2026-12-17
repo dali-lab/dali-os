@@ -44,12 +44,22 @@ const note = {
 };
 
 describe("MentorNoteOverlay", () => {
-  it("holds a short floor only while the note loads, then sizes to the note", async () => {
+  it("loads in the loaded note's shape, a vibe row over a three-line editor", async () => {
     await mount({}, () => new Promise(() => {}));
-    const status = document.body.querySelector('[role="status"]');
-    expect(status?.textContent).toContain("Loading notes");
-    expect(status!.parentElement!.className).toContain("min-h-36");
-    expect(status!.closest(".os-modal-card")!.className).not.toMatch(/(^|\s)h-\[85vh\]/);
+    const status = document.body.querySelector('[role="status"]')!;
+    expect(status.textContent).toContain("Loading notes");
+    expect(status.querySelector(".min-h-8")).not.toBeNull();
+    expect(status.querySelector(".min-h-24")).not.toBeNull();
+    expect(status.parentElement!.className).not.toContain("min-h-36");
+    expect(status.closest(".os-modal-card")!.className).not.toMatch(/(^|\s)h-\[85vh\]/);
+  });
+
+  it("shows the mentee and week its opener knows from the first frame, before the note loads", async () => {
+    await mount({ initial: { title: "Mira Chen", week: "Week 6" } }, () => new Promise(() => {}));
+    const card = document.body.querySelector(".os-modal-card")!;
+    expect(card.querySelector("h2")!.textContent).toBe("Mira Chen");
+    expect(card.textContent).toContain("Week 6");
+    expect(card.textContent).not.toContain("Mentor notes");
   });
 
   it("shows one title, the week number, the vibe and the note, and nothing else", async () => {

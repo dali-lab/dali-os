@@ -217,15 +217,15 @@ function NotesList({ row, notes, onOpen }: { row: GridMenteeRow | null; notes: M
 /** Opens a pairing's notes over the tab, with the 27c week arrows. */
 function useNoteOverlay(rows: Array<GridMenteeRow | null>) {
   const [openId, setOpenId] = useState<string | null>(null);
-  const written = useMemo(() => {
-    const row = rows.find((r) => r?.cells.some((c) => c.noteId === openId));
-    return row?.cells.filter((c) => c.noteId) ?? [];
-  }, [rows, openId]);
+  const openRow = useMemo(() => rows.find((r) => r?.cells.some((c) => c.noteId === openId)) ?? null, [rows, openId]);
+  const written = useMemo(() => openRow?.cells.filter((c) => c.noteId) ?? [], [openRow]);
   const at = written.findIndex((c) => c.noteId === openId);
   const step = (c: GridCell | undefined) => (c?.noteId ? { label: `Week ${c.week}`, onClick: () => setOpenId(c.noteId) } : null);
+  const menteeName = openRow?.mentee ? `${openRow.mentee.firstName} ${openRow.mentee.lastName}`.trim() : null;
   const overlay = (
     <MentorNoteOverlay
       noteId={openId}
+      initial={menteeName && at >= 0 ? { title: menteeName, week: `Week ${written[at].week}` } : null}
       onClose={() => setOpenId(null)}
       prev={at > 0 ? step(written[at - 1]) : null}
       next={at >= 0 ? step(written[at + 1]) : null}

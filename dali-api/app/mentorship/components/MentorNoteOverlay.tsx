@@ -25,9 +25,13 @@ export function MentorNoteOverlay({
   onClose,
   prev,
   next,
+  initial,
 }: {
   noteId: string | null;
   onClose: () => void;
+  /** The header the opener already knows, shown from the first frame so it
+   *  doesn't swap from a placeholder when the note lands. */
+  initial?: { title: string; week: string | null } | null;
   /** Steps to the pairing's previous or next written week. */
   prev?: WeekStep | null;
   next?: WeekStep | null;
@@ -49,14 +53,14 @@ export function MentorNoteOverlay({
   const stale = stepping && !error && fetcher.data && !("error" in fetcher.data) ? fetcher.data : null;
   const data = fresh ?? stale;
   const pending = !fresh && !!stale;
-  const title = data ? `${data.mentee.firstName} ${data.mentee.lastName}`.trim() : "Mentor notes";
+  const title = data ? `${data.mentee.firstName} ${data.mentee.lastName}`.trim() : (initial?.title ?? "Mentor notes");
   const week = pending
     ? stepping
     : data
       ? data.weekNumber != null
         ? `Week ${data.weekNumber}`
         : weekOf(data.weekOfIso)
-      : null;
+      : (initial?.week ?? null);
   const step = (s: WeekStep) => () => {
     setStepping(s.label);
     s.onClick();
@@ -96,7 +100,6 @@ export function MentorNoteOverlay({
         aria-busy={pending || undefined}
         className={cn(
           "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
-          !data && !error && "min-h-36",
           pending && "opacity-50",
         )}
       >
@@ -107,9 +110,12 @@ export function MentorNoteOverlay({
             {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
           </p>
         ) : (
-          <p className="py-12 text-center text-sm text-os-muted" role="status">
-            Loading notes…
-          </p>
+          // The loaded note's shape (vibe row, then a three-line editor), so
+          // nothing moves when it lands.
+          <div role="status" data-testid="note-loading" className="flex flex-col gap-4">
+            <p className="flex min-h-8 items-center text-sm text-os-muted">Loading notes…</p>
+            <div aria-hidden className="min-h-24" />
+          </div>
         )}
       </div>
       <div className="mt-5 flex justify-end">

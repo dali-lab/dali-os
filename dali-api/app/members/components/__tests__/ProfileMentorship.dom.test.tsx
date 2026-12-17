@@ -325,6 +325,27 @@ describe("add a goal", () => {
   });
 });
 
+describe("opening a week's note", () => {
+  it("titles the pop-up with the mentee and week before the note loads", async () => {
+    const row = { pairId: "p2", menteeId: "u-p2", mentee: { firstName: "Casey", lastName: "Doe" }, cells: [cell(1, "submitted", "Good")] };
+    const data = base("self", { mentees: [{ ...pairing("p2", "Casey"), row } as never] });
+    const Stub = createRoutesStub([
+      { path: "/mentorship/notes/:id", loader: () => new Promise(() => {}) },
+      { path: "/", Component: () => createElement(ProfileMentorshipTab, { data, memberFirstName: "Mira", collabToken: "tok", userName: "Mira" }) },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await act(async () => {
+      container.querySelector<HTMLAnchorElement>('a[href="/mentorship/notes/n1"]')!.click();
+    });
+    const card = document.body.querySelector(".os-modal-card")!;
+    expect(card.querySelector("h2")!.textContent).toBe("Casey Doe");
+    expect(card.textContent).toContain("Week 1");
+  });
+});
+
 describe("touch targets", () => {
   it("grows Set a 1:1 time and the mentee name links to 44px on touch screens", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));
