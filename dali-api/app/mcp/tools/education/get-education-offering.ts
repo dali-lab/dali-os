@@ -92,9 +92,10 @@ export async function runGetEducationOffering(ctx: McpCtx, input: Input) {
 
   if (await isOfferingManager(ctx.user.id, input.offeringId)) return managerView(offering);
 
-  if (offering.status !== "Published") throw new McpNotFoundError("Offering not found");
+  const myStatus = await myApplicationStatus(ctx.user.id, offering.id);
+  if (offering.status === "Draft" && myStatus === null) throw new McpNotFoundError("Offering not found");
 
-  return memberView(offering, await myApplicationStatus(ctx.user.id, offering.id));
+  return memberView(offering, myStatus);
 }
 
 export const GET_EDUCATION_OFFERING: McpTool = {

@@ -430,9 +430,29 @@ describe("get_education_offering", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     vi.mocked(getOfferingDetail).mockResolvedValue({ ...baseOffering, status: "Draft" as const } as any);
     vi.mocked(isOfferingManager).mockResolvedValue(false);
+    mockPrisma.educationApplication.findUnique.mockResolvedValue(null);
     await expect(
       runGetEducationOffering(ctx(), { offeringId: "o1" }),
     ).rejects.toMatchObject({ name: "McpNotFoundError" });
+  });
+
+  it("shows a Draft offering to someone who applied", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(getOfferingDetail).mockResolvedValue({ ...baseOffering, status: "Draft" as const } as any);
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({ status: "Submitted" });
+    const result = await runGetEducationOffering(ctx(), { offeringId: "o1" });
+    expect(result.status).toBe("Draft");
+  });
+
+  it("keeps an Archived offering's notes and recordings readable for enrolled students", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    vi.mocked(getOfferingDetail).mockResolvedValue({ ...baseOffering, status: "Archived" as const } as any);
+    vi.mocked(isOfferingManager).mockResolvedValue(false);
+    mockPrisma.educationApplication.findUnique.mockResolvedValue({ status: "Approved" });
+    const result = await runGetEducationOffering(ctx(), { offeringId: "o1" });
+    expect(result.status).toBe("Archived");
+    expect(result.sessions[0]).toHaveProperty("recordingUrl");
   });
 
   it("shows Draft to managers", async () => {
@@ -860,6 +880,29 @@ describe("manage_education_session", () => {
     expect(fd.get("location")).toBe("Sudikoff 115");
     expect(fd.get("notes")).toBe("Bring a laptop");
     expect(fd.get("recordingUrl")).toBe("https://rec.example/1");
+  });
+
+  it("update moving only the start keeps the session's length", async () => {
+    vi.mocked(isOfferingManager).mockResolvedValue(true);
+    vi.mocked(runOfferingAction).mockResolvedValue({ ok: true, id: "s1" });
+    mockPrisma.educationSession.findUnique.mockResolvedValue({
+      offeringId: "o1",
+      datetime: new Date("2026-03-02T20:00:00Z"),
+      endsAt: new Date("2026-03-02T21:00:00Z"),
+      title: "Old",
+      location: null,
+      notes: null,
+      recordingUrl: null,
+    });
+    await runManageEducationSession(ctx(), {
+      action: "update",
+      offeringId: "o1",
+      sessionId: "s1",
+      datetime: "2026-03-06T15:00",
+    });
+    const fd = vi.mocked(runOfferingAction).mock.calls[0]![0];
+    expect(fd.get("datetime")).toBe("2026-03-06T15:00");
+    expect(fd.get("endsAt")).toBe("2026-03-06T16:00");
   });
 
   it("update clears a field passed as an empty string", async () => {

@@ -2,6 +2,7 @@ import { runOfferingAction } from "~/education/lib/offerings.server";
 import { setSessionCheckInOpen } from "~/education/lib/session-checkin.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { toDatetimeLocal } from "~/education/lib/datetime-local";
+import { APPLICATION_TZ, zonedDateTimeLocalToUtc } from "~/lib/timezone";
 import { prisma } from "~/lib/db.server";
 import {
   requireForAction,
@@ -34,7 +35,7 @@ export const MANAGE_EDUCATION_SESSION_TOOL = {
       },
       endsAt: {
         type: "string",
-        description: "Optional ISO datetime end (create and update). Must be after datetime.",
+        description: "Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length.",
       },
       title: { type: "string", description: "Optional session title." },
       location: { type: "string", description: "Optional location." },
@@ -110,6 +111,13 @@ type Args = {
   open?: boolean;
 };
 
+function shiftedEnd(stored: { datetime: Date; endsAt: Date | null }, newStart: string | undefined): Date | null {
+  if (!stored.endsAt || !newStart) return stored.endsAt;
+  const start = zonedDateTimeLocalToUtc(newStart, APPLICATION_TZ);
+  if (!start) return stored.endsAt;
+  return new Date(start.getTime() + (stored.endsAt.getTime() - stored.datetime.getTime()));
+}
+
 export async function runManageEducationSession(ctx: McpCtx, args: Args) {
   requireForAction(args.action, args, {
     create: ["datetime"],
@@ -168,7 +176,7 @@ export async function runManageEducationSession(ctx: McpCtx, args: Args) {
       throw new McpNotFoundError("Session not found");
     }
     fd.set("datetime", args.datetime ?? toDatetimeLocal(stored.datetime));
-    fd.set("endsAt", args.endsAt ?? toDatetimeLocal(stored.endsAt));
+    fd.set("endsAt", args.endsAt ?? toDatetimeLocal(shiftedEnd(stored, args.datetime)));
     fd.set("title", args.title ?? stored.title ?? "");
     fd.set("location", args.location ?? stored.location ?? "");
     fd.set("notes", args.notes ?? stored.notes ?? "");

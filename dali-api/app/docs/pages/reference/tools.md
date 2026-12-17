@@ -1549,7 +1549,7 @@ List archived (Done/Cancelled) tasks on a project, newest-archived first. Needs 
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
-- **API keys:** Personal keys and service accounts (`member_read`, `project`)
+- **API keys:** Personal keys and service accounts (`project`)
 - **Effect:** Read only
 
 | Name | Type | Required | Notes |
@@ -2816,7 +2816,7 @@ Create, update, delete or bulk-generate sessions for an education offering, or o
 | `count` | number | No | generate_series interval mode: number of sessions (max 30). |
 | `datetime` | string | No | ISO datetime start. Required for create. |
 | `endTime` | string | No | generate_series weekday mode: optional HH:MM end time for each session. |
-| `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. |
+| `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. On update, moving datetime without endsAt keeps the session's length. |
 | `intervalDays` | number | No | generate_series interval mode: days between sessions (max 30, default 7). |
 | `location` | string | No | Optional location. |
 | `notes` | string | No | Optional notes. |
