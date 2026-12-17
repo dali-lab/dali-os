@@ -391,3 +391,13 @@ describe("past pairings", () => {
     expect(role.parentElement!.className).toContain("flex-col sm:flex-row");
   });
 });
+
+describe("mentee switcher", () => {
+  it("wraps instead of hiding mentees off the edge, and tells apart two mentees with one first name", async () => {
+    const sam2 = { ...pairing("p4", "Sam"), person: { ...person("u-p4", "Sam"), name: "Sam Lee" } };
+    await mount(base("self", { mentees: [pairing("p2", "Sam"), sam2, pairing("p3", "Casey")] }));
+    const tabs = container.querySelector('[aria-label="Mentees"]')!;
+    expect(tabs.className).toContain("flex-wrap");
+    expect([...tabs.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Sam D.", "Sam L.", "Casey"]);
+  });
+});

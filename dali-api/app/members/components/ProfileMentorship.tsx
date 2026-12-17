@@ -243,12 +243,19 @@ function MenteeToggle({
   activeId: string;
   onChange: (pairId: string) => void;
 }) {
+  const firstNames = mentees.map((m) => m.person.firstName);
+  const shortName = (p: CurrentPairing["person"]) => {
+    if (firstNames.filter((n) => n === p.firstName).length < 2) return p.firstName;
+    const last = p.name.slice(p.firstName.length).trim().split(/\s+/).pop() ?? "";
+    return last ? `${p.firstName} ${Array.from(last)[0]}.` : p.firstName;
+  };
   return (
     <SegmentedTabButtons
       label="Mentees"
       size="toolbar"
+      className="flex-wrap"
       items={mentees.map((m) => ({
-        label: m.person.firstName,
+        label: shortName(m.person),
         active: m.pairId === activeId,
         onClick: () => onChange(m.pairId),
       }))}
