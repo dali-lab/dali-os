@@ -16,6 +16,8 @@ import { resolveGroupMembers, listVisibleGroupIdsForUser } from "~/lib/groups.se
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { cachedForRequest } from "~/lib/request-cache";
+import { runAfterCommit } from "~/lib/db-transaction-hooks.server";
+import { invalidateFavoritesForShares } from "~/lib/layout-cache.server";
 import type { SharePrincipalType, SharePermission } from "~/generated/prisma/client";
 
 export type ShareRow = {
@@ -273,6 +275,7 @@ export async function removePageShare(
   if (!share) return false;
   await withEventsTx(tx, async (db) => {
     await db.pageShare.deleteMany({ where: { id: shareId, pageId } });
+    runAfterCommit(() => invalidateFavoritesForShares([share]));
     await emit(db, {
       type: "document.unshared",
       entityId: pageId,

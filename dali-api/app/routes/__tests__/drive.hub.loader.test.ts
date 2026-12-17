@@ -2,7 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/auth", () => ({
   requireAuth: vi.fn(),
-  isLabMemberSession: vi.fn(async () => true),
   redirectPartnerToPortal: vi.fn(),
 }));
 vi.mock("~/lib/login-next", () => ({ redirectToLogin: vi.fn(() => new Response(null, { status: 302 })) }));
@@ -22,7 +21,7 @@ vi.mock("~/drive/lib/drive-hub.server", () => ({
   loadItemTagIds: vi.fn(),
 }));
 
-import { requireAuth, isLabMemberSession, redirectPartnerToPortal } from "~/lib/auth";
+import { requireAuth, redirectPartnerToPortal } from "~/lib/auth";
 import { getUserRoles } from "~/lib/roles";
 import { resolveTermFilter } from "~/lib/terms";
 import { isFeatureEnabled } from "~/lib/feature-flags.server";
@@ -38,7 +37,7 @@ import { findHiringFolder } from "~/drive/lib/drive-roots.server";
 import { loader } from "~/routes/drive.hub";
 
 const AUTH = { ok: true, user: { sub: "u1" } };
-const ROLES = { isCore: false, hasAlumniView: false, canViewForms: true };
+const ROLES = { isLabMember: true, isCore: false, hasAlumniView: false, canViewForms: true };
 const DRIVES = ["mine", "favorites", "shared", "lab", "projects", "projects-all", "education"].map((id) => ({ id, items: [], loaded: false }));
 const filled = (id: string, ids: string[]) => ({ id, items: ids.map((i) => ({ id: i })), loaded: undefined });
 const run = (url = "http://localhost/drive") => loader({ request: new Request(url) } as never) as Promise<any>;
@@ -53,7 +52,6 @@ const thrown = (p: Promise<unknown>) =>
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(requireAuth).mockResolvedValue(AUTH as never);
-  vi.mocked(isLabMemberSession).mockResolvedValue(true);
   vi.mocked(redirectPartnerToPortal).mockResolvedValue(null as never);
   vi.mocked(getUserRoles).mockResolvedValue(ROLES as never);
   vi.mocked(resolveTermFilter).mockResolvedValue({ isAll: false, termId: "t1", terms: [], selected: null } as never);
@@ -182,14 +180,12 @@ describe("drive hub loader", () => {
     vi.mocked(requireAuth).mockResolvedValue({ ok: false } as never);
     expect(await thrown(run())).toBeInstanceOf(Response);
     vi.mocked(requireAuth).mockResolvedValue(AUTH as never);
-    vi.mocked(isLabMemberSession).mockResolvedValue(false);
+    vi.mocked(getUserRoles).mockResolvedValue({ ...ROLES, isLabMember: false } as never);
     expect((await thrown(run())).headers.get("Location")).toBe("/portal");
-    vi.mocked(isLabMemberSession).mockResolvedValue(true);
     const partner = new Response(null, { status: 302 });
     vi.mocked(redirectPartnerToPortal).mockResolvedValue(partner as never);
     expect(await thrown(run())).toBe(partner);
 
-    expect(getUserRoles).not.toHaveBeenCalled();
     expect(loadDriveScopeList).not.toHaveBeenCalled();
     expect(loadAllDocTags).not.toHaveBeenCalled();
   });

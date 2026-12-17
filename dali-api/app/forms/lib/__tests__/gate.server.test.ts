@@ -30,6 +30,7 @@ import {
   formFillAccess,
 } from "~/forms/lib/public-form";
 import { boundSlotCycleIds } from "~/projects/lib/form-slots";
+import { resolveGroupMembers } from "~/lib/groups.server";
 
 const mockPrisma = prisma as unknown as Record<
   string,
@@ -74,7 +75,6 @@ function membersBinding(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.resetAllMocks();
   mockTerm.mockResolvedValue({ id: "term-1", sortKey: 1 });
-  mockPrisma.staffingCycle.findUnique.mockResolvedValue({ id: "cyc-1" });
   mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
     membersBinding(),
   ]);
@@ -137,10 +137,42 @@ describe("getBoundFormGateOutstanding", () => {
     expect(mockExisting).not.toHaveBeenCalled();
   });
 
-  it("returns null when no cycle exists for the current term", async () => {
-    mockPrisma.staffingCycle.findUnique.mockResolvedValue(null);
+  it("reads the current term's gated bindings in one query, with no separate cycle lookup", async () => {
+    await getBoundFormGateOutstanding("user-1");
+    expect(mockPrisma.staffingCycleFormBinding.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          staffingCycle: { termId: "term-1" },
+          gateAudience: { not: null },
+          form: { published: true, publicToken: { not: null } },
+        },
+      }),
+    );
+  });
+
+  it("returns null without reading bindings when there is no current term", async () => {
+    mockTerm.mockResolvedValue(null);
     expect(await getBoundFormGateOutstanding("user-1")).toBeNull();
     expect(mockPrisma.staffingCycleFormBinding.findMany).not.toHaveBeenCalled();
+  });
+
+  it("looks up every gated group and the member's cohorts together", async () => {
+    mockPrisma.staffingCycleFormBinding.findMany.mockResolvedValue([
+      membersBinding({ slot: "a", gateAudience: "Group", gateAudienceGroupId: "g1" }),
+      membersBinding({ slot: "b", gateAudience: "Group", gateAudienceGroupId: "g2" }),
+    ]);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    vi.mocked(resolveGroupMembers).mockImplementation(async (gid: string) => {
+      await gate;
+      return gid === "g2" ? ["user-1"] : [];
+    });
+    const pending = getBoundFormGateOutstanding("user-1");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(resolveGroupMembers).toHaveBeenCalledTimes(2);
+    expect(mockCohorts).toHaveBeenCalled();
+    release();
+    expect(await pending).toMatchObject({ slot: "b" });
   });
 
   it("returns null when nothing is gated", async () => {
