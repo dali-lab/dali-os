@@ -20,6 +20,15 @@ questions: ["Which endpoints does the HTTP API have?","What kinds of API keys ar
 
 ### Changed
 
+- `get_application` matches the application page: reviewers who aren't leads get submitted reviews and released decisions only, with no interviewer rec notes or prep note.
+- `get_delibs_session`: cycle managers read any session; a domain's reviewers read only its active session. Personal API keys can't read delibs.
+- `list_epics` checks board access and returns not found for an unknown project. `list_archived_tasks` needs edit access to the project.
+- `list_project_files`, `list_project_pages` and `list_lab_documents` return only what you can open, and their totals count only those. `includeArchived` needs edit access to the project. `list_lab_documents` returns not found for a folder you can't open.
+- `list_groups` is for current members.
+- `get_education_offering` returns the public course page fields to people who don't manage the course, plus session notes and recordings for enrolled students.
+- `manage_partner_org`, `manage_education_offering`, `manage_education_session` and `manage_education_assignment` `update` keep any field you leave out. `manage_partner_org` runs the same individual partner checks as the web. An unreadable `dueAt` is refused.
+- `submit_form` refuses hiring and partner application forms, which are filled out on their own pages.
+- `mark_notification_read` leaves coffee chat and resume review invites until they're answered.
 - `finalize_staffing`: the Slack welcome post names the project's PI for the term when one is set.
 - `import_card_statement` skips a charge with the same date, merchant and amount as one already imported. `list_card_charges` has a `waiting` state for a charge whose expense is filed but not reviewed.
 - `manage_expense` `delete` also deletes a returned expense, not only a draft.

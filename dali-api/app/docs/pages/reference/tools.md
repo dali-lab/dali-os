@@ -784,7 +784,7 @@ Photos that look like one Community gallery post, as the post page's "More like 
 
 ### `get_application`
 
-Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. Requires cycle access and a signed confidentiality agreement for the cycle.
+Get the full context for a domain application: answers, reviews, decisions, every interview round (newest first), and rubric criteria. In-progress reviews, unreleased decisions, interviewer rec notes and the prep note are for leads only. Requires cycle access and a signed confidentiality agreement.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -886,7 +886,7 @@ Read chosen blocks of a page or blog post, each with its hash (and treeHash when
 
 ### `get_delibs_session`
 
-Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Requires cycle access and a signed confidentiality agreement.
+Get a deliberation session's board state: columns with candidate domainApplicationIds, round (id, label, and whether it's the final round), status, and domain. Cycle managers read any session; a domain's reviewers read its active session. Requires a signed confidentiality agreement.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -913,7 +913,7 @@ Get an assignment's details including your own submission and instructor feedbac
 
 ### `get_education_offering`
 
-Get full detail for a single education offering: sessions, instructors, registration window, capacity, approved count. Managers also see application counts.
+Get full detail for a single education offering: sessions, instructors, registration window, capacity, approved count. Enrolled students also see session notes and recordings.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -1545,7 +1545,7 @@ List domain application summary rows for a hiring cycle. Optionally filter by do
 
 ### `list_archived_tasks`
 
-List archived (Done/Cancelled) tasks on a project, newest-archived first. These tasks no longer appear on the active board. Use `archive_done_tasks` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.
+List archived (Done/Cancelled) tasks on a project, newest-archived first. Needs edit access to the project. These tasks no longer appear on the active board. Use `archive_done_tasks` to move live Done/Cancelled tasks to the archive. Pass page.nextCursor as cursor to read older archived tasks until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2384,7 +2384,7 @@ Read a project's payroll chart strings for one term or all terms, including supe
 
 ### `list_project_files`
 
-List files uploaded to a project (current version metadata). Excludes archived files unless includeArchived is true. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
+List the files you can open in a project (current version metadata). Excludes archived files unless includeArchived is true, which needs edit access to the project. Most recently updated first. Pass page.nextCursor as cursor to read the next page until page.hasMore is false.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2400,7 +2400,7 @@ List files uploaded to a project (current version metadata). Excludes archived f
 
 ### `list_project_pages`
 
-List the page tree for a project's workspace (overview, PRD, retros, free-form docs). Excludes archived pages. Each top-level page carries its whole subtree. Pass page.nextCursor as cursor to read the next page of top-level pages until page.hasMore is false; page.total counts top-level pages. Includes the project's Overview and PRD page ids on the project itself.
+List the pages you can open in a project's workspace (overview, PRD, retros, free-form docs) as a tree. Excludes archived pages unless includeArchived is true, which needs edit access to the project. Each top-level page carries its whole subtree. Pass page.nextCursor as cursor to read the next page of top-level pages until page.hasMore is false; page.total counts top-level pages. Includes the project's Overview and PRD page ids on the project itself.
 
 - **Scope:** `mcp:read`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2766,16 +2766,16 @@ Create, update, or delete an assignment within an education offering. Instructor
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`. |
 | `assignmentId` | string | No | Required for update and delete. |
-| `dueAt` | string | No | ISO datetime or empty string for no due date. Required for create. |
+| `dueAt` | string | No | ISO datetime, or empty string for no due date. |
 | `offeringId` | string | Yes | Minimum length 1. |
-| `points` | number | No | Optional point value (≥ 1). Omit or null for complete/incomplete grading. |
+| `points` | number | No | Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values. |
 | `sessionId` | string | No | If provided, scopes the assignment to a session (create only). |
 | `submissionType` | enum | No | How students submit: Text (rich text), File (upload), Mixed (both), Link (URL), Doc (collab doc), Complete (mark-done, no artifact). Required for create. One of `"Text"`, `"File"`, `"Mixed"`, `"Link"`, `"Doc"`, `"Complete"`. |
-| `title` | string | No | Assignment title. Required for create and update. |
+| `title` | string | No | Assignment title. Required for create. |
 
 ### `manage_education_offering`
 
-Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template.
+Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template. update keeps any field you omit.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2803,7 +2803,7 @@ Create, update, publish or archive, duplicate or delete an education offering, o
 
 ### `manage_education_session`
 
-Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.
+Create, update, delete or bulk-generate sessions for an education offering, or open and close the self-check-in QR window. Actions: create · update · delete · generate_series · set_check_in_open. update keeps any field you omit; pass an empty string to clear one. generate_series runs in weekday mode or interval mode; sessions are always renumbered chronologically. Instructor or Core only.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
@@ -2814,7 +2814,7 @@ Create, update, delete or bulk-generate sessions for an education offering, or o
 | --- | --- | --- | --- |
 | `action` | enum | Yes | One of `"create"`, `"update"`, `"delete"`, `"generate_series"`, `"set_check_in_open"`. |
 | `count` | number | No | generate_series interval mode: number of sessions (max 30). |
-| `datetime` | string | No | ISO datetime start. Required for create and update. |
+| `datetime` | string | No | ISO datetime start. Required for create. |
 | `endTime` | string | No | generate_series weekday mode: optional HH:MM end time for each session. |
 | `endsAt` | string | No | Optional ISO datetime end (create and update). Must be after datetime. |
 | `intervalDays` | number | No | generate_series interval mode: days between sessions (max 30, default 7). |
@@ -3512,7 +3512,7 @@ Manage partner organization members. Action 'invite' sends an email invite. Acti
 
 ### `manage_partner_org`
 
-Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId + name required). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.
+Create, update, merge, or delete a partner organization. Action 'create' creates a new org (name required; for an individual partner pass isIndividual:true + email, which sets up the person's contact). Action 'update' edits org details including the CRM fields (orgId required; omitted fields keep their stored values, ""/null/[] clears). Action 'merge_into' folds orgId into survivorOrgId, deduping memberships and project links, then deletes orgId (both ids required). Action 'delete' removes an empty org (orgId required; blocked if members, projects, applications, or pending invites exist). Requires Core access.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Core members
@@ -3933,7 +3933,7 @@ Mark a participant present or absent for a meeting, by userId or by scanning the
 
 ### `mark_notification_read`
 
-Mark one or all of the authenticated member's notifications as read. Pass `all: true` to bulk-clear the entire inbox (same as the web "mark all read" button). For a single notification, `notificationId` is required. Meeting invites are not cleared — use `rsvp_to_notification` for those. Form todos only clear when their form is submitted, unless you pass `action: "dismiss"` to force-clear. Pass `action: "unread"` to re-open a previously cleared notification.
+Mark one or all of the authenticated member's notifications as read. Pass `all: true` to bulk-clear the entire inbox (same as the web "mark all read" button). For a single notification, `notificationId` is required. Meeting invites are not cleared — use `rsvp_to_notification` for those. Coffee chat and resume review invites only clear once answered. Form todos only clear when their form is submitted, unless you pass `action: "dismiss"` to force-clear. Pass `action: "unread"` to re-open a previously cleared notification.
 
 - **Scope:** `mcp:write`
 - **Who can use it:** Any member the tool's own checks allow
