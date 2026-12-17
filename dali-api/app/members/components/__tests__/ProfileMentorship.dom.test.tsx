@@ -163,8 +163,8 @@ describe("ProfileMentorshipTab", () => {
     const views: Array<[ProfileMentorship, string[]]> = [
       [base("self", { mentor: pairing("p1", "Jonah") }), ["Your 26S goals", "Notes"]],
       [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes"]],
-      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins"]],
-      [base("admin", { mentees: [pairing("p2", "Sam")] }), ["26S mentees"]],
+      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins", "Notes"]],
+      [base("admin", { mentees: [pairing("p2", "Sam")] }), ["26S mentees", "Sam's notes"]],
       [base("public", { mentees: [pairing("p2", "Sam")] }), ["Current mentees · 26S"]],
     ];
     for (const [data, expected] of views) {
@@ -383,8 +383,28 @@ describe("Core viewing a mentor", () => {
     expect(container.querySelectorAll('a[href="/members/u-p2"]')).toHaveLength(1);
     expect(container.querySelectorAll("section")[0].querySelector("h3")!.textContent).toBe("26S mentees");
     const row = container.querySelector('a[href="/members/u-p2"]')!.closest(".border-b")!;
-    expect(row.querySelector('a[aria-label^="Week 1"]')).not.toBeNull();
+    expect(row.querySelector('a[aria-label^="Casey, week 1"]')).not.toBeNull();
     expect(container.querySelector('[aria-label="Mentees"]')).not.toBeNull();
+  });
+
+  it("titles the notes card for the mentee it shows, with the switcher above it as in the mentor's own view", async () => {
+    await mount(base("admin", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
+    const sections = [...container.querySelectorAll("section")];
+    expect(sections.map((s) => s.querySelector("h3")?.textContent)).toEqual(["26S mentees", "Casey's notes"]);
+    expect(container.querySelector('[aria-label="Mentees"]')!.closest("section")).toBeNull();
+    await act(async () => {
+      [...container.querySelectorAll<HTMLButtonElement>('[aria-label="Mentees"] button')][1].click();
+    });
+    expect(container.querySelectorAll("section")[1].querySelector("h3")!.textContent).toBe("Marcus's notes");
+  });
+
+  it("keeps the notes card a usable height under a long mentee list and scrolls only the notes", async () => {
+    await mount(base("admin", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
+    const card = container.querySelectorAll("section")[1];
+    expect(card.className).toContain("lg:min-h-[240px]");
+    expect(card.className).not.toContain("overflow-y-auto");
+    const list = card.querySelector("h3")!.nextElementSibling!;
+    expect(list.className).toContain("lg:overflow-y-auto");
   });
 });
 

@@ -548,6 +548,17 @@ function SelfMentor({
 
 // ─── Admin (boards 21e, 21g) ─────────────────────────────────────────────────
 
+/** A titled notes card whose list scrolls under its title, with a floor so a
+ *  tall mentee list above can't squeeze it to nothing. */
+function NotesCard({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className={cn(CARD, "flex flex-col gap-2 p-5 lg:min-h-[240px] lg:flex-1")}>
+      <h3 className={CARD_TITLE}>{title}</h3>
+      <div className="no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto">{children}</div>
+    </section>
+  );
+}
+
 function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing: CurrentPairing; term: string }) {
   const { open, overlay } = useNoteOverlay([pairing.row]);
   const cells = pairing.row?.cells ?? [];
@@ -586,9 +597,9 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 p-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <NotesCard title="Notes">
         <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
-      </section>
+      </NotesCard>
     </div>
   );
 }
@@ -601,12 +612,10 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
     <div className="flex flex-col gap-4 lg:min-h-[360px] lg:flex-1">
       {overlay}
       <MenteeRows data={data} title={`${term} mentees`} onOpenNote={open} highlightMissing showOneOnOne />
-      <section className={cn(CARD, "flex flex-col gap-1 p-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
-        <div className="flex items-center gap-4 pb-3">
-          <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
-        </div>
+      {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
+      <NotesCard title={`${active.person.firstName}'s notes`}>
         <NotesList row={active.row} notes={active.notes} onOpen={open} />
-      </section>
+      </NotesCard>
     </div>
   );
 }
