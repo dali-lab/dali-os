@@ -149,8 +149,12 @@ export function ProfileIdCard({
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:min-h-[max(480px,calc(100dvh-9.5rem))] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:max-h-[max(480px,calc(100dvh-9.5rem))] lg:flex-col lg:gap-4"
     >
+      <div
+        data-testid="id-card-body"
+        className="contents lg:-mx-1 lg:flex lg:min-h-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-1 no-scrollbar os-scroll-fade overscroll-contain"
+      >
       <div className="flex flex-col gap-4">
         <div className={cn("flex items-center gap-3.5", longName && "lg:flex-col lg:items-start")}>
           <div className="shrink-0">
@@ -213,8 +217,9 @@ export function ProfileIdCard({
         </ul>
         {pass}
       </div>
+      </div>
 
-      <div className="flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between lg:mt-auto">
+      <div className="flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between lg:shrink-0">
         {links.length > 0 && (
           <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
             <ul className="flex gap-2" aria-label="Links">

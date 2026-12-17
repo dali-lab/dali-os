@@ -149,11 +149,18 @@ describe("ProfileIdCard", () => {
 });
 
 describe("ProfileIdCard worst-case text", () => {
-  it("grows past the viewport-high floor when its content is longer, instead of spilling off the plate", async () => {
-    await mount({});
+  it("hugs its content, caps at the column height and scrolls only its details, keeping the actions in view", async () => {
+    await mount({ isSelf: true, onEditProfile: () => {} });
     const card = container.querySelector("aside")!;
-    expect(card.className).toContain("lg:min-h-[max(480px,calc(100dvh-9.5rem))]");
-    expect(card.className).not.toMatch(/(^|\s)lg:h-\[/);
+    expect(card.className).toContain("lg:max-h-[max(480px,calc(100dvh-9.5rem))]");
+    expect(card.className).not.toMatch(/(^|\s)lg:(min-)?h-\[/);
+    const body = container.querySelector("[data-testid='id-card-body']")!;
+    expect(body.className).toContain("lg:overflow-y-auto");
+    expect(body.className).toContain("os-scroll-fade");
+    const edit = container.querySelector("button[aria-label='Edit your profile']")!;
+    expect(edit).not.toBeNull();
+    expect(body.contains(edit)).toBe(false);
+    expect(body.contains(container.querySelector("h1"))).toBe(true);
   });
 
   it("lets a long unbroken surname and handle wrap inside the card", async () => {
