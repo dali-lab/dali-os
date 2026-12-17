@@ -2494,12 +2494,16 @@ html:root .font-heading.text-\[32px\] {
   color: var(--color-os-id-ink);
   font-size: 14px;
   font-weight: 400;
-  line-height: 20px;
-  min-height: 36px;
-  padding: 7px 12px;
+  line-height: 18px;
+  min-height: 2.25rem; /* = the card's 36px-class row (rem is 15px here) */
+  /* 8px on the left: the field is pulled left by the same amount, so the text
+     sits where the card's read-only text sits. */
+  padding: 6px 12px 6px 8px;
+  box-sizing: border-box;
 }
 .os-shell .os-profile-form textarea {
-  padding: 8px 12px;
+  padding: 6px 12px 6px 8px;
+  resize: none;
 }
 .os-shell .os-profile-form [data-combobox] {
   display: flex;
@@ -2511,7 +2515,8 @@ html:root .font-heading.text-\[32px\] {
   border: 0;
   box-shadow: none;
   font-size: 14px;
-  padding: 7px 4px 7px 12px;
+  padding: 6px 4px 6px 8px;
+  line-height: 18px;
 }
 .os-shell .os-profile-form [data-combobox]:hover,
 .os-shell .os-profile-form button[aria-haspopup="dialog"]:hover {
@@ -2531,4 +2536,17 @@ html:root .font-heading.text-\[32px\] {
 }
 .os-shell .os-profile-form [data-combobox] input[role="combobox"]::placeholder {
   color: color-mix(in oklab, var(--color-os-id-ink) 50%, transparent);
+}
+
+/* Pronouns and handle, edited in the line under the name: same 18px line as the
+   read-only text, the wells just a touch taller than it. */
+.os-shell .os-profile-form.os-profile-subline input:not([role="combobox"]):not([type="hidden"]) {
+  min-height: 22px;
+  height: 22px;
+  margin-block: -2px;
+  padding: 0 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+  border-radius: 8px;
 }

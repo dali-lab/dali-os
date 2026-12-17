@@ -12,6 +12,7 @@ import { Combobox, Menu, Select } from "~/components/ui/floating";
 import {
   ArrowRight,
   AtSign,
+  ChevronDown,
   Cake,
   Calendar,
   Clock,
@@ -51,6 +52,7 @@ import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { ID_CARD_PRESSABLE, ProfileIdCard } from "./ProfileIdCard";
+import { LINK_ROWS, MAIN_ROWS, MORE_ROWS, ROW, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
@@ -197,6 +199,7 @@ export function MemberProfileView({
         }
         onEditProfile={canEdit ? () => setEditingAbout(true) : undefined}
         editor={editingAbout && canEdit ? <AboutEditor member={member} onClose={() => setEditingAbout(false)} /> : undefined}
+        sublineEditor={editingAbout && canEdit ? <SublineEditor member={member} /> : undefined}
         editorActions={
           <>
             <button
@@ -425,29 +428,19 @@ const ABOUT_FIELDS = new Set([
   "dietaryRestrictions",
 ]);
 
-/** One line of the inline editor: the same icon the card shows, then the field.
- *  The label is spoken, and the field carries it as its placeholder. */
-const GROUP = "flex flex-col gap-3";
-
-function InlineEditRow({
-  icon,
-  label,
-  htmlFor,
-  children,
-}: {
-  icon: ReactNode;
-  label: string;
-  htmlFor?: string;
-  children: ReactNode;
-}) {
+/** One line of the inline editor. It is the card's own line (same icon, same 36px row, same
+ *  gap) with the text turned into a field; the label is spoken and the field carries it as
+ *  its placeholder. The field is pulled left by its own padding so typed text sits exactly
+ *  where the read-only text did. */
+function InlineEditRow({ field, htmlFor, children }: { field: RowField; htmlFor?: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-3">
-      <span aria-hidden className="mt-[9px] shrink-0 text-os-id-ink/70 [&>svg]:size-[18px] [&>svg]:stroke-[1.5]">
-        {icon}
+    <div className={cn(ROW, "items-start")}>
+      <span className="flex h-9 items-center">
+        <RowIcon field={field} />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="-ml-2 min-w-0 flex-1">
         <label htmlFor={htmlFor} className="sr-only">
-          {label}
+          {ROW_LABEL[field]}
         </label>
         {children}
       </div>
@@ -457,6 +450,41 @@ function InlineEditRow({
 
 /** Edit profile, in place: the blue card's own lines turn into fields. */
 export const ABOUT_FORM_ID = "profile-about-form";
+
+/** Pronouns and handle, in the line under the name where they read. */
+export function SublineEditor({ member }: { member: ProfileMember }) {
+  const { formClass } = useOsChrome();
+  const fid = useId();
+  return (
+    <div className={cn(formClass, "os-profile-form os-profile-subline flex items-center gap-1 text-[13px] font-medium leading-[18px]")}>
+      <label htmlFor={`${fid}-pronouns`} className="sr-only">
+        Pronouns
+      </label>
+      <input
+        id={`${fid}-pronouns`}
+        form={ABOUT_FORM_ID}
+        name="pronouns"
+        defaultValue={member.pronouns ?? ""}
+        placeholder="Pronouns"
+        className="w-[4.75rem] shrink-0"
+      />
+      <label htmlFor={`${fid}-handle`} className="sr-only">
+        Handle
+      </label>
+      <span aria-hidden className="-mr-0.5">
+        @
+      </span>
+      <input
+        id={`${fid}-handle`}
+        form={ABOUT_FORM_ID}
+        name="handle"
+        defaultValue={member.handle ?? ""}
+        placeholder="handle"
+        className="min-w-0 flex-1"
+      />
+    </div>
+  );
+}
 
 export function AboutEditor({ member, onClose }: { member: ProfileMember; onClose: () => void }) {
   const { formClass } = useOsChrome();
@@ -474,80 +502,59 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
     />
   );
 
+  // Every field, keyed by the row it replaces. The order comes from MAIN_ROWS /
+  // MORE_ROWS / LINK_ROWS, the same lists the read-only card walks.
+  const fields: Record<RowField, ReactNode> = {
+    major: text("major", "Major", member.major),
+    classYear: text("classYear", "Class year", member.classYear?.toString(), { type: "number" }),
+    currentLocation: <BasedInField value={member} />,
+    timeZone: <TimeZoneField name="timeZone" defaultValue={member.timeZone ?? ""} />,
+    email: (
+      <EmailListEdit
+        daliEmail={member.daliEmail}
+        dartmouthEmail={member.dartmouthEmail}
+        personalEmail={member.personalEmail}
+      />
+    ),
+    netId: text("netId", "NetID", member.netId),
+    hometown: text("hometown", "Hometown", member.hometown),
+    birthday: <DateField mode="date" name="birthday" defaultValue={birthdayInputValue(member.birthday)} ariaLabel="Birthday" className="w-full" />,
+    dietaryRestrictions: (
+      <textarea
+        id={`${fid}-dietaryRestrictions`}
+        name="dietaryRestrictions"
+        rows={1}
+        defaultValue={member.dietaryRestrictions ?? ""}
+        placeholder="Dietary restrictions"
+        className="w-full resize-none [field-sizing:content]"
+      />
+    ),
+    githubUsername: text("githubUsername", "GitHub username", member.githubUsername),
+    linkedinUrl: text("linkedinUrl", "LinkedIn URL", member.linkedinUrl, { type: "url" }),
+    personalSite: text("personalSite", "Personal site", member.personalSite, { type: "url" }),
+    phoneNumber: text("phoneNumber", "Phone", member.phoneNumber, { inputMode: "tel" }),
+  };
+  const row = (field: RowField) => (
+    <InlineEditRow key={field} field={field} htmlFor={`${fid}-${field}`}>
+      {fields[field]}
+    </InlineEditRow>
+  );
+
   return (
-    <Form method="post" id={ABOUT_FORM_ID} onSubmit={() => onClose()} className="flex min-h-0 flex-col gap-4">
+    <Form method="post" id={ABOUT_FORM_ID} onSubmit={() => onClose()} className="flex shrink-0 flex-col gap-4">
       <input type="hidden" name="intent" value="profile" />
       <PersonalHiddenFields member={member} exclude={EDITOR_FIELDS} />
-      <div data-testid="edit-profile-fields" className={cn(formClass, "os-profile-form flex flex-col gap-5 pt-1")}>
-        <div className={GROUP}>
-        <InlineEditRow icon={<UserIcon />} label="Pronouns" htmlFor={`${fid}-pronouns`}>
-          {text("pronouns", "Pronouns", member.pronouns)}
-        </InlineEditRow>
-        <InlineEditRow icon={<AtSign />} label="Handle" htmlFor={`${fid}-handle`}>
-          {text("handle", "Handle", member.handle)}
-        </InlineEditRow>
+      <div data-testid="edit-profile-fields" className={cn(formClass, "os-profile-form flex flex-col gap-4")}>
+        <div className="flex flex-col gap-3">{MAIN_ROWS.map(row)}</div>
+        <div className="flex flex-col gap-2.5">
+          {/* Where the card's "Show more" sits; here it is simply open. */}
+          <p className="flex items-center gap-1 self-start text-sm font-medium text-os-id-ink">
+            More about you
+            <ChevronDown aria-hidden className="size-4 rotate-180" />
+          </p>
+          <div className="flex flex-col gap-3">{MORE_ROWS.map(row)}</div>
         </div>
-        <div className={GROUP}>
-        <InlineEditRow icon={<GraduationCap />} label="Major" htmlFor={`${fid}-major`}>
-          {text("major", "Major", member.major)}
-        </InlineEditRow>
-        <InlineEditRow icon={<Calendar />} label="Class year" htmlFor={`${fid}-classYear`}>
-          {text("classYear", "Class year", member.classYear?.toString(), { type: "number" })}
-        </InlineEditRow>
-        </div>
-        <div className={GROUP}>
-        <InlineEditRow icon={<MapPinned />} label="Based in">
-          <BasedInField value={member} />
-        </InlineEditRow>
-        <InlineEditRow icon={<Clock />} label="Time zone">
-          <TimeZoneField name="timeZone" defaultValue={member.timeZone ?? ""} />
-        </InlineEditRow>
-        </div>
-        <div className={GROUP}>
-        <InlineEditRow icon={<Mail />} label="Email">
-          <EmailListEdit
-            daliEmail={member.daliEmail}
-            dartmouthEmail={member.dartmouthEmail}
-            personalEmail={member.personalEmail}
-          />
-        </InlineEditRow>
-        <InlineEditRow icon={<Phone />} label="Phone" htmlFor={`${fid}-phoneNumber`}>
-          {text("phoneNumber", "Phone", member.phoneNumber, { inputMode: "tel" })}
-        </InlineEditRow>
-        </div>
-        <div className={GROUP}>
-        <InlineEditRow icon={<Globe />} label="Personal site" htmlFor={`${fid}-personalSite`}>
-          {text("personalSite", "Personal site", member.personalSite, { type: "url" })}
-        </InlineEditRow>
-        <InlineEditRow icon={<Github />} label="GitHub username" htmlFor={`${fid}-githubUsername`}>
-          {text("githubUsername", "GitHub username", member.githubUsername)}
-        </InlineEditRow>
-        <InlineEditRow icon={<Linkedin />} label="LinkedIn URL" htmlFor={`${fid}-linkedinUrl`}>
-          {text("linkedinUrl", "LinkedIn URL", member.linkedinUrl, { type: "url" })}
-        </InlineEditRow>
-        </div>
-        <div className={GROUP}>
-        <p className="text-xs font-semibold uppercase tracking-widest text-os-id-sub">More about you</p>
-        <InlineEditRow icon={<Fingerprint />} label="NetID" htmlFor={`${fid}-netId`}>
-          {text("netId", "NetID", member.netId)}
-        </InlineEditRow>
-        <InlineEditRow icon={<MapPin />} label="Hometown" htmlFor={`${fid}-hometown`}>
-          {text("hometown", "Hometown", member.hometown)}
-        </InlineEditRow>
-        <InlineEditRow icon={<Cake />} label="Birthday">
-          <DateField mode="date" name="birthday" defaultValue={birthdayInputValue(member.birthday)} ariaLabel="Birthday" className="w-full" />
-        </InlineEditRow>
-        <InlineEditRow icon={<Utensils />} label="Dietary restrictions" htmlFor={`${fid}-dietaryRestrictions`}>
-          <textarea
-            id={`${fid}-dietaryRestrictions`}
-            name="dietaryRestrictions"
-            rows={2}
-            defaultValue={member.dietaryRestrictions ?? ""}
-            placeholder="Dietary restrictions"
-            className="w-full resize-y"
-          />
-        </InlineEditRow>
-        </div>
+        <div className="flex flex-col gap-3">{LINK_ROWS.map(row)}</div>
       </div>
     </Form>
   );
@@ -1399,7 +1406,7 @@ export function EmailListEdit({
   return (
     <div className="flex flex-col gap-3">
       {locked.map((email) => (
-        <div key={email} className="flex min-h-9 items-center gap-2 px-1 text-sm text-os-id-ink/70">
+        <div key={email} className="flex min-h-9 items-center gap-2 pl-2 text-sm leading-[18px] text-os-id-ink/70">
           <span className="truncate">{email}</span>
           <Lock aria-label="Verified, can't be changed" role="img" className="ml-auto size-3.5 shrink-0 opacity-70" />
         </div>

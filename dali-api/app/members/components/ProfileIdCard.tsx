@@ -1,25 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import {
-  Cake,
-  Calendar,
-  ChevronDown,
-  Clock,
-  Fingerprint,
-  Github,
-  Globe,
-  GraduationCap,
-  Linkedin,
-  Mail,
-  MapPin,
-  Pencil,
-  Phone,
-  UtensilsCrossed,
-} from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
 import { formatZoneLabel } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
+import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
 export const ID_CARD_PRESSABLE =
   "outline-none transition-[opacity,scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
@@ -62,25 +48,25 @@ export function idCardLinks(member: ProfileMember) {
       key: "github",
       label: "GitHub",
       href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null,
-      icon: <Github className="size-4" aria-hidden />,
+      icon: <ROW_ICON.githubUsername className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "linkedin",
       label: "LinkedIn",
       href: member.linkedinUrl,
-      icon: <Linkedin className="size-4" aria-hidden />,
+      icon: <ROW_ICON.linkedinUrl className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "site",
       label: "Personal site",
       href: member.personalSite,
-      icon: <Globe className="size-4" aria-hidden />,
+      icon: <ROW_ICON.personalSite className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "phone",
       label: "Phone",
       href: member.phoneNumber ? `tel:${member.phoneNumber}` : null,
-      icon: <Phone className="size-4" aria-hidden />,
+      icon: <ROW_ICON.phoneNumber className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
   ];
   return links.filter((l): l is typeof l & { href: string } => Boolean(l.href));
@@ -99,20 +85,53 @@ function useLocalTime(timeZone: string | null): string | null {
   return now;
 }
 
-const MORE_ICONS: Record<string, ReactNode> = {
-  netId: <Fingerprint />,
-  hometown: <MapPin />,
-  birthday: <Cake />,
-  dietaryRestrictions: <UtensilsCrossed />,
-};
+const VIEW_ROWS: {
+  field: RowField;
+  label: string;
+  node: (m: ProfileMember, localTime: string | null, email: string | null) => ReactNode;
+}[] = [
+  { field: "major", label: ROW_LABEL.major, node: (m) => m.major },
+  { field: "classYear", label: ROW_LABEL.classYear, node: (m) => (m.classYear ? `Class of ${m.classYear}` : null) },
+  { field: "currentLocation", label: ROW_LABEL.currentLocation, node: (m) => m.currentLocation },
+  {
+    field: "timeZone",
+    label: ROW_LABEL.timeZone,
+    node: (m, localTime) =>
+      m.timeZone && (
+        <>
+          {formatZoneLabel(m.timeZone)}
+          <span className={cn(!localTime && "invisible")}>{"\u00a0·"}</span>{" "}
+          <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
+        </>
+      ),
+  },
+  { field: "email", label: ROW_LABEL.email, node: (_m, _t, email) => email },
+];
 
-function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+/** The same order the editor uses: both walk MAIN_ROWS. */
+const MAIN_ROWS_VIEW = MAIN_ROWS.map((f) => VIEW_ROWS.find((r) => r.field === f)!);
+
+function DetailLine({ field, children }: { field: RowField; children: ReactNode }) {
   return (
-    <li className="flex min-h-9 min-w-0 items-center gap-3 text-sm leading-[18px] text-os-id-ink">
-      <span aria-hidden className="shrink-0 [&>svg]:size-[18px] [&>svg]:stroke-[1.5]">
-        {icon}
-      </span>
+    <li className={cn(ROW, "text-sm leading-[18px] text-os-id-ink")}>
+      <RowIcon field={field} />
       <span className="min-w-0 wrap-anywhere">{children}</span>
+    </li>
+  );
+}
+
+/** A line the member hasn't filled in: only people who can edit see it, and it opens the editor. */
+function EmptyLine({ field, label, onClick }: { field: RowField; label: string; onClick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(ROW, "w-full rounded-os-item text-left text-sm leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+      >
+        <RowIcon field={field} />
+        <span className="min-w-0">Add {label.toLowerCase()}</span>
+      </button>
     </li>
   );
 }
@@ -147,6 +166,7 @@ export function ProfileIdCard({
   presencePending = false,
   onEditProfile,
   editor,
+  sublineEditor,
   editorActions,
   more,
   cta,
@@ -166,6 +186,8 @@ export function ProfileIdCard({
   onEditProfile?: () => void;
   /** While set, the card's lines turn into this form, in place. */
   editor?: ReactNode;
+  /** While editing: pronouns and handle as fields, in the line under the name. */
+  sublineEditor?: ReactNode;
   /** Cancel / Save while editing: pinned to the card bottom where Edit normally sits. */
   editorActions?: ReactNode;
   /** Filled-in extras (NetID, hometown, ...) kept behind a Show more toggle. */
@@ -205,7 +227,22 @@ export function ProfileIdCard({
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
             <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {subline && !editor && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
+            {editor ? (
+              sublineEditor
+            ) : subline ? (
+              <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>
+            ) : (
+              canEdit &&
+              onEditProfile && (
+                <button
+                  type="button"
+                  onClick={onEditProfile}
+                  className={cn("self-start rounded-os-item text-left text-[13px] font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+                >
+                  Add pronouns and handle
+                </button>
+              )
+            )}
             {presenceLabel ? (
               <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
                 {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
@@ -235,17 +272,13 @@ export function ProfileIdCard({
           editor
         ) : (
         <ul className="flex flex-col gap-3">
-          {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
-          {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
-          {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
-          {member.timeZone && (
-            <DetailLine icon={<Clock />}>
-              {formatZoneLabel(member.timeZone)}
-              <span className={cn(!localTime && "invisible")}>{" ·"}</span>{" "}
-              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
-            </DetailLine>
-          )}
-          {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
+          {MAIN_ROWS_VIEW.map(({ field, label, node }) => {
+            const value = node(member, localTime, email);
+            if (value) return <DetailLine key={field} field={field}>{value}</DetailLine>;
+            if (canEdit && onEditProfile && field !== "email")
+              return <EmptyLine key={field} field={field} label={label} onClick={onEditProfile} />;
+            return null;
+          })}
         </ul>
         )}
 
@@ -263,7 +296,7 @@ export function ProfileIdCard({
             {moreOpen && (
               <ul className="flex flex-col gap-3">
                 {more.map((r) => (
-                  <DetailLine key={r.field} icon={MORE_ICONS[r.field] ?? <Fingerprint />}>
+                  <DetailLine key={r.field} field={r.field as RowField}>
                     {r.label}: {r.value}
                   </DetailLine>
                 ))}
@@ -272,7 +305,7 @@ export function ProfileIdCard({
           </div>
         )}
 
-      <div className={cn("flex flex-col gap-4 empty:hidden", editor ? "hidden" : undefined)}>
+      <div className="flex flex-col gap-4 empty:hidden">
         {chips.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Roles and groups">
             {chips.map((c) => (

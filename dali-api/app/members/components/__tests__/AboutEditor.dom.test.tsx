@@ -3,7 +3,9 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
-import { AboutEditor } from "~/members/components/MemberProfileView";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ABOUT_FORM_ID, AboutEditor, SublineEditor } from "~/members/components/MemberProfileView";
+import { LINK_ROWS, MAIN_ROWS, MORE_ROWS, ROW_ICON } from "~/members/components/profile-rows";
 import type { ProfileMember } from "~/members/lib/profile-page.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -66,8 +68,6 @@ describe("AboutEditor", () => {
       return label?.htmlFor ? container.querySelector(`[id="${label.htmlFor}"]`) : null;
     };
     const fields: Record<string, string> = {
-      Pronouns: "pronouns",
-      Handle: "handle",
       NetID: "netId",
       Major: "major",
       "Class year": "classYear",
@@ -138,5 +138,26 @@ describe("AboutEditor", () => {
     const major = container.querySelector<HTMLInputElement>("input[name='major']")!;
     expect(major.placeholder).toBe("Major");
     expect(container.querySelector(`label[for='${major.id}']`)?.className).toContain("sr-only");
+  });
+
+  it("lists the card's lines in the card's order, each with the card's own icon", async () => {
+    await renderEditor();
+    const inner = (html: string) => html.replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+    const shown = [...container.querySelectorAll('[data-testid="edit-profile-fields"] .items-start.min-h-9')].map((row) => row.querySelector("svg")!.innerHTML);
+    const expected = [...MAIN_ROWS, ...MORE_ROWS, ...LINK_ROWS].map((f) => inner(renderToStaticMarkup(createElement(ROW_ICON[f]))));
+    expect(shown).toEqual(expected);
+  });
+
+  it("edits pronouns and handle in the header line, as part of the same form", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(SublineEditor, { member: { ...member, pronouns: "she/her", handle: "mira" } as ProfileMember })));
+    const pronouns = container.querySelector<HTMLInputElement>("input[name='pronouns']")!;
+    const handle = container.querySelector<HTMLInputElement>("input[name='handle']")!;
+    expect([pronouns.value, handle.value]).toEqual(["she/her", "mira"]);
+    expect([pronouns.getAttribute("form"), handle.getAttribute("form")]).toEqual([ABOUT_FORM_ID, ABOUT_FORM_ID]);
+    expect(container.querySelector(`label[for="${pronouns.id}"]`)?.textContent).toBe("Pronouns");
+    expect(container.querySelector(`label[for="${handle.id}"]`)?.textContent).toBe("Handle");
   });
 });
