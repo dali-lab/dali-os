@@ -122,6 +122,7 @@ describe("ProfileIdCard", () => {
       expect(el.className).toContain("motion-safe:active:scale-[0.97]");
       expect(el.className).toContain("focus-visible:ring-os-id-ink");
       expect(el.className).not.toMatch(/(^|\s)active:scale/);
+      expect(el.className).toContain("transition-[opacity,scale,background-color]");
     }
   });
 

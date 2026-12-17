@@ -18,7 +18,7 @@ import { formatZoneLabel } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
 
 export const ID_CARD_PRESSABLE =
-  "outline-none transition-[opacity,scale] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
+  "outline-none transition-[opacity,scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
 
 const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-[13px] font-medium leading-4 text-os-id-chip-ink";
 
