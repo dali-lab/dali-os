@@ -1,5 +1,7 @@
 import { prisma } from "~/lib/db.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import {
+  afterCommit,
   emit,
   emitMany,
   MAX_EMIT_MANY,
@@ -82,6 +84,7 @@ export async function recordFormPublishState(
   request?: Request,
 ): Promise<void> {
   if (published) {
+    afterCommit(() => invalidateLayoutCache("gates"));
     await emit(db, { type: "form.published", entityId: formId, actor, data: {}, request });
   } else {
     await emit(db, { type: "form.unpublished", entityId: formId, actor, data: {}, request });

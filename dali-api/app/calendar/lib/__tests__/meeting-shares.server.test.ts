@@ -12,10 +12,12 @@ vi.mock("~/lib/db.server", () => {
 });
 vi.mock("~/lib/pageAccess.server", () => ({ getPageAccess: vi.fn(), PAGE_ACCESS_SELECT: { id: true } }));
 vi.mock("~/lib/groups.server", () => ({ resolveGroupMembers: vi.fn() }));
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateFavoritesForShares: vi.fn() }));
 
 import { prisma } from "~/lib/db.server";
 import { getPageAccess } from "~/lib/pageAccess.server";
 import { resolveGroupMembers } from "~/lib/groups.server";
+import { invalidateFavoritesForShares } from "~/lib/layout-cache.server";
 import { removeMeetingShares, syncMeetingShares } from "~/calendar/lib/meeting-shares.server";
 
 const m = prisma as any;
@@ -176,6 +178,18 @@ describe("syncMeetingShares — revoking", () => {
     expect(m.pageShare.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["s-gone"] } } });
   });
 
+  it("drops the revoked user's cached sidebar entry once the share is gone", async () => {
+    m.pageShare.findMany.mockImplementation(async ({ where }: any) =>
+      where?.id?.in ? [{ principalType: "User", principalId: "gone" }] : [],
+    );
+    await syncMeetingShares("m1");
+    expect(m.pageShare.findMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s-gone"] } },
+      select: { principalType: true, principalId: true },
+    });
+    expect(invalidateFavoritesForShares).toHaveBeenCalledExactlyOnceWith([{ principalType: "User", principalId: "gone" }]);
+  });
+
   it("keeps the share when another meeting's grant still references it", async () => {
     m.meetingShareGrant.findMany.mockResolvedValueOnce([{ pageShareId: "s-gone" }]);
 
@@ -183,6 +197,7 @@ describe("syncMeetingShares — revoking", () => {
 
     expect(m.meetingShareGrant.deleteMany).toHaveBeenCalled();
     expect(m.pageShare.deleteMany).not.toHaveBeenCalled();
+    expect(invalidateFavoritesForShares).not.toHaveBeenCalled();
   });
 
   it("keeps a share it only raised or reused", async () => {

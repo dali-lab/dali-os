@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const { sendSignatureReceipt } = vi.hoisted(() => ({ sendSignatureReceipt: vi.fn(async () => undefined) }));
 vi.mock("../notify.server", () => ({ sendSignatureReceipt }));
+const { invalidateLayoutCache } = vi.hoisted(() => ({ invalidateLayoutCache: vi.fn() }));
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateLayoutCache }));
 
 import { prisma } from "~/lib/db.server";
 import { recordSignature } from "../sign.server";
@@ -186,5 +188,46 @@ describe("recordSignature events (real database)", () => {
     const audit = await prisma.auditLog.findMany({ where: { action: "signing.sign" } });
     expect(audit).toHaveLength(1);
     expect(audit[0]).toMatchObject({ userId: s.ada.id, targetId: s.binding.id });
+  });
+});
+
+describe("recordSignature mentee gates (real database)", () => {
+  async function seedCountersign(requiresMenteeCountersign: boolean) {
+    const { ada, alan, binding, document } = await seed();
+    const term = await prisma.term.create({
+      data: { code: "26F", year: 2026, season: "F", sortKey: 20264, startDate: new Date("2026-09-10"), endDate: new Date("2026-11-20") },
+    });
+    const project = await prisma.project.create({ data: { name: "Apollo" } });
+    const domain = await prisma.domain.create({ data: { name: "PM", code: "PM", displayName: "Product" } });
+    await prisma.signingDocument.update({ where: { id: document.id }, data: { requiresMenteeCountersign } });
+    await prisma.signingBinding.update({ where: { id: binding.id }, data: { termId: term.id } });
+    await prisma.mentorshipPair.create({ data: { mentorUserId: ada.id, menteeUserId: alan.id, termId: term.id, projectId: project.id, domainId: domain.id } });
+    return { ada, alan, binding };
+  }
+
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+
+  it("re-checks the mentee's gate once their mentor signs a countersigned agreement", async () => {
+    invalidateLayoutCache.mockClear();
+    const { ada, alan, binding } = await seedCountersign(true);
+    expect(await recordSignature({ bindingId: binding.id, signerUserId: ada.id, fieldValues: {}, request })).toEqual({ ok: true });
+    await settle();
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("gates", [alan.id]);
+  });
+
+  it("leaves gates alone for an agreement without a mentee countersignature", async () => {
+    invalidateLayoutCache.mockClear();
+    const { ada, binding } = await seedCountersign(false);
+    await recordSignature({ bindingId: binding.id, signerUserId: ada.id, fieldValues: {}, request });
+    await settle();
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
+  });
+
+  it("leaves gates alone when the mentee countersigns", async () => {
+    invalidateLayoutCache.mockClear();
+    const { alan, binding } = await seedCountersign(true);
+    await recordSignature({ bindingId: binding.id, signerUserId: alan.id, roleKey: "mentee", fieldValues: {}, request });
+    await settle();
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
   });
 });

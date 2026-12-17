@@ -438,6 +438,26 @@ describe("resolveActiveActivitiesForUser", () => {
     });
   });
 
+  it("resolves several live activities together, keeping their order and dropping unassigned ones", async () => {
+    mech.current = { bannerSummary: vi.fn(() => "1/8") };
+    prismaMock.activity.findMany.mockResolvedValue([
+      row({ id: "first" }),
+      row({ id: "hidden", audienceEveryone: false }),
+      row({ id: "second" }),
+    ]);
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    prismaMock.activityEvent.findMany.mockImplementation(async () => {
+      await gate;
+      return [];
+    });
+    const pending = resolveActiveActivitiesForUser("ada", noRoles, now, "/");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(prismaMock.activityEvent.findMany).toHaveBeenCalledTimes(2);
+    release();
+    expect((await pending).map((a) => a.id)).toEqual(["first", "second"]);
+  });
+
   it("omits activities outside their window", async () => {
     prismaMock.activity.findMany.mockResolvedValue([
       row({ id: "future", startsAt: new Date("2026-09-16T00:00:00Z") }),

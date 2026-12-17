@@ -11,6 +11,7 @@ import { ensureBlocks } from "~/collab/legacy/pm-to-blocknote";
 import { bakeSigningBody, collectSigningFields } from "~/lib/signing-fields";
 import { resolveSigningVariablesForSigner } from "./variables.server";
 import { sendSignatureReceipt } from "./notify.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 
 export interface RecordSignatureArgs {
   bindingId: string;
@@ -48,7 +49,7 @@ export async function recordSignature(
       versionId: true,
       termId: true,
       version: { select: { body: true } },
-      document: { select: { name: true } },
+      document: { select: { name: true, requiresMenteeCountersign: true } },
       term: { select: { code: true } },
     },
   });
@@ -140,6 +141,15 @@ export async function recordSignature(
     });
   });
 
+  const menteeTermId = binding.termId;
+  if (roleKey === "member" && binding.document.requiresMenteeCountersign && menteeTermId) {
+    afterCommit(() => {
+      void clearMenteeGates(args.signerUserId, menteeTermId).catch((err) =>
+        console.error("[signing] mentee gate clear failed:", err),
+      );
+    });
+  }
+
   // Email the signer a thank-you with a PDF copy attached — FIRE-AND-FORGET.
   // The signature is already durably recorded, and rendering the PDF (headless
   // Chromium) + sending the mail can take a couple seconds; the signer must not
@@ -160,4 +170,12 @@ export async function recordSignature(
   }
 
   return { ok: true };
+}
+
+async function clearMenteeGates(mentorUserId: string, termId: string): Promise<void> {
+  const pairs = await prisma.mentorshipPair.findMany({
+    where: { mentorUserId, termId },
+    select: { menteeUserId: true },
+  });
+  invalidateLayoutCache("gates", pairs.map((p) => p.menteeUserId));
 }

@@ -56,6 +56,7 @@ describe("GET /api/passkey-prompt (eligibility)", () => {
     const result = await loader({ request: get("dali_pk_prompt=1") } as any);
     expect(result).toEqual({ offer: false });
     expect(mockCount).not.toHaveBeenCalled();
+    expect(mockGetBAUser).not.toHaveBeenCalled();
   });
 });
 
