@@ -1,16 +1,10 @@
-// MCP tool: manage_education_assignment — create, update, or delete an
-// assignment within an education offering. Calls the same typed functions
-// the HTTP routes use (createAssignment / updateAssignment / deleteAssignment)
-// rather than a FormData dispatcher.
-//
-// Access: instructor or Core (isOfferingManager). Scope: mcp:write.
-
 import {
   createAssignment,
   updateAssignment,
   deleteAssignment,
 } from "~/education/lib/assignments.server";
 import { isOfferingManager } from "~/education/lib/access.server";
+import { prisma } from "~/lib/db.server";
 import {
   requireForAction,
   McpNotFoundError,
@@ -39,11 +33,11 @@ export const MANAGE_EDUCATION_ASSIGNMENT_TOOL = {
       },
       title: {
         type: "string",
-        description: "Assignment title. Required for create and update.",
+        description: "Assignment title. Required for create.",
       },
       dueAt: {
         type: "string",
-        description: "ISO datetime or empty string for no due date. Required for create.",
+        description: "ISO datetime, or empty string for no due date.",
       },
       submissionType: {
         type: "string",
@@ -57,7 +51,7 @@ export const MANAGE_EDUCATION_ASSIGNMENT_TOOL = {
       },
       points: {
         type: "number",
-        description: "Optional point value (≥ 1). Omit or null for complete/incomplete grading.",
+        description: "Optional point value (≥ 1). null means complete/incomplete grading. On update, omitted fields keep their stored values.",
       },
     },
     required: ["action", "offeringId"],
@@ -80,7 +74,7 @@ type Args = {
 export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
   requireForAction(args.action, args, {
     create: ["title", "submissionType"],
-    update: ["assignmentId", "title", "submissionType"],
+    update: ["assignmentId"],
     delete: ["assignmentId"],
   });
 
@@ -88,18 +82,19 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
     throw new McpForbiddenError();
   }
 
-  const parseDueAt = (raw: string | undefined): Date | null => {
-    if (!raw || raw === "") return null;
+  const parseDueAt = (raw: string): Date | null => {
+    if (raw.trim() === "") return null;
     const d = new Date(raw);
-    return Number.isNaN(d.getTime()) ? null : d;
+    if (Number.isNaN(d.getTime())) throw new McpInvalidError(`dueAt is not a valid date: ${raw}`);
+    return d;
   };
-
-  let result: { ok: true; id?: string } | { error: string; status: number };
 
   const parsePoints = (v: number | null | undefined): number | null => {
     if (v == null || !Number.isFinite(v) || v < 1) return null;
     return Math.round(v);
   };
+
+  let result: { ok: true; id?: string } | { error: string; status: number };
 
   if (args.action === "create") {
     result = await createAssignment({
@@ -107,24 +102,28 @@ export async function runManageEducationAssignment(ctx: McpCtx, args: Args) {
       offeringId: args.offeringId,
       sessionId: args.sessionId ?? null,
       title: args.title!,
-      dueAt: parseDueAt(args.dueAt),
+      dueAt: args.dueAt === undefined ? null : parseDueAt(args.dueAt),
       submissionType: args.submissionType as SubmissionType,
       points: parsePoints(args.points),
       actorId: ctx.user.id,
     });
   } else if (args.action === "update") {
+    const stored = await prisma.educationAssignment.findUnique({
+      where: { id: args.assignmentId! },
+      select: { title: true, dueAt: true, submissionType: true, points: true },
+    });
+    if (!stored) throw new McpNotFoundError("Assignment not found");
     result = await updateAssignment({
       request: ctx.request,
       assignmentId: args.assignmentId!,
       offeringId: args.offeringId,
-      title: args.title!,
-      dueAt: parseDueAt(args.dueAt),
-      submissionType: args.submissionType as SubmissionType,
-      points: parsePoints(args.points),
+      title: args.title ?? stored.title,
+      dueAt: args.dueAt === undefined ? stored.dueAt : parseDueAt(args.dueAt),
+      submissionType: (args.submissionType as SubmissionType | undefined) ?? stored.submissionType,
+      points: args.points === undefined ? stored.points : parsePoints(args.points),
       actorId: ctx.user.id,
     });
   } else {
-    // delete
     result = await deleteAssignment({
       request: ctx.request,
       assignmentId: args.assignmentId!,
