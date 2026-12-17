@@ -203,8 +203,8 @@ export function ProfileIdCard({
       </div>
 
       <div className="flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between lg:mt-auto">
-        <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
-          {links.length > 0 && (
+        {links.length > 0 && (
+          <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
@@ -220,8 +220,8 @@ export function ProfileIdCard({
                 </li>
               ))}
             </ul>
-          )}
-        </div>
+          </div>
+        )}
         {(onEditProfile || cta) && (
           <div className="flex flex-col gap-2 @xl:max-lg:w-[300px] @xl:max-lg:shrink-0">
             {onEditProfile && (

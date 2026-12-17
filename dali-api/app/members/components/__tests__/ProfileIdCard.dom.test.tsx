@@ -85,6 +85,12 @@ describe("ProfileIdCard", () => {
     expect(container.textContent).not.toContain("Add city");
   });
 
+  it("leaves no empty links row above Edit when the member has no links", async () => {
+    await mount({ member: { ...baseMember, githubUsername: null } as ProfileMember, onEditProfile: () => {} });
+    expect(container.querySelector('[aria-label="Links"]')).toBeNull();
+    expect(container.querySelector(".min-h-9")).toBeNull();
+  });
+
   it("gives the member and an admin the same Edit button", async () => {
     await mount({ onEditProfile: () => {} });
     expect(container.querySelector('[aria-label="Edit Mira\'s profile"]')?.textContent).toBe("Edit");
