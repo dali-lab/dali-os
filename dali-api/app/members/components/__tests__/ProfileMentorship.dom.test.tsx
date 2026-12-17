@@ -327,6 +327,11 @@ describe("your mentor card", () => {
 });
 
 describe("mentor's own view", () => {
+  it("shows the mentor each mentee's 1:1 time", async () => {
+    await mount(base("self", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
+    expect(text().match(/Thu, 4:00 PM/g)).toHaveLength(2);
+  });
+
   it("ends the mentees card at the check-ins and gives goals and notes their own cards, one level deep", async () => {
     await mount(base("self", { mentees: [pairing("p2", "Casey"), pairing("p3", "Marcus")] }));
     const sections = [...container.querySelectorAll("section")];

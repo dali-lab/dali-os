@@ -526,7 +526,7 @@ function SelfMentor({
   return (
     <div className="flex flex-col gap-4">
       {overlay}
-      <MenteeRows data={data} title="Your mentees" onOpenNote={open} highlightMissing={false} />
+      <MenteeRows data={data} title="Your mentees" onOpenNote={open} highlightMissing={false} showOneOnOne />
       {data.mentees.length > 1 && <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />}
       <div className="flex flex-col gap-4 lg:flex-row">
         <section className={cn(CARD, "min-w-0 flex-1 p-5")}>
