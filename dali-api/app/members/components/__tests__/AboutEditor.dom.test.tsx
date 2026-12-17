@@ -94,13 +94,34 @@ describe("AboutEditor", () => {
       setter.call(input, "New Y");
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    const row = [...document.querySelectorAll<HTMLButtonElement>("button[role='option']")].find(
-      (b) => b.textContent === "America/New York",
+    const row = [...document.querySelectorAll<HTMLButtonElement>("button[role='option']")].find((b) =>
+      b.textContent?.startsWith("Eastern Time · New York (UTC-"),
     );
     expect(row).toBeDefined();
     act(() => row!.click());
     const form = container.querySelector("form")!;
     expect(new FormData(form).getAll("timeZone")).toEqual(["America/New_York"]);
+    expect(input.value).toMatch(/^Eastern Time · New York \(UTC-[45]\)$/);
+  });
+
+  it("finds a time zone by the names people search for, not just its id", async () => {
+    await renderEditor();
+    const input = container.querySelector<HTMLInputElement>("input[role='combobox'][aria-label='Time zone']")!;
+    act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
+    const search = (q: string) => {
+      act(() => {
+        setter.call(input, q);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      return [...document.querySelectorAll<HTMLButtonElement>("button[role='option']")].map((b) => b.textContent ?? "");
+    };
+    expect(search("Eastern").some((t) => t.startsWith("Eastern Time · New York"))).toBe(true);
+    expect(search("Pacific Time").some((t) => t.startsWith("Pacific Time · Los Angeles"))).toBe(true);
+    expect(search("Kolkata").some((t) => t.startsWith("India Standard Time"))).toBe(true);
+    expect(search("Kyiv").length).toBeGreaterThan(0);
+    expect(search("Beijing").some((t) => t.startsWith("China Standard Time"))).toBe(true);
+    expect(search("America/Chicago").some((t) => t.startsWith("Central Time · Chicago"))).toBe(true);
   });
 
   it("keeps Save and Cancel outside the scrolling field list", async () => {

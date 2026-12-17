@@ -36,6 +36,8 @@ export type SelectOption<T extends string = string> = {
   value: T;
   label: string;
   description?: string;
+  /** Extra text a search matches but the row doesn't show. */
+  keywords?: string;
   disabled?: boolean;
   icon?: ReactNode;
 };

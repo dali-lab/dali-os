@@ -70,7 +70,7 @@ import {
   type WorkExperienceItem,
 } from "~/members/lib/work-experience";
 import type { Level } from "~/admin/lib/eligibility";
-import { APPLICATION_TZ } from "~/lib/timezone";
+import { APPLICATION_TZ, formatZoneLabel } from "~/lib/timezone";
 import type {
   ProfileMember,
   ProfilePageData,
@@ -1508,6 +1508,42 @@ function timeZoneOptions(): string[] {
   return [APPLICATION_TZ];
 }
 
+// Cities browsers still list under an old name, and the names people search for.
+const ZONE_ALIASES: Record<string, string> = {
+  "Asia/Calcutta": "Kolkata",
+  "Asia/Kolkata": "Calcutta",
+  "Europe/Kiev": "Kyiv",
+  "Europe/Kyiv": "Kiev",
+  "Asia/Saigon": "Ho Chi Minh City",
+  "Asia/Rangoon": "Yangon",
+  "Asia/Katmandu": "Kathmandu",
+  "Asia/Shanghai": "Beijing",
+};
+
+function zoneAbbreviation(zone: string): string {
+  try {
+    return (
+      new Intl.DateTimeFormat("en-US", { timeZone: zone, timeZoneName: "short" })
+        .formatToParts(new Date())
+        .find((p) => p.type === "timeZoneName")?.value ?? ""
+    );
+  } catch {
+    return "";
+  }
+}
+
+/** A zone labelled the way the ID card shows it, findable by its id, its
+ *  abbreviation and the city's other name. */
+export function timeZoneOption(zone: string) {
+  return {
+    value: zone,
+    label: formatZoneLabel(zone),
+    keywords: [zone, zone.replace(/[_/]/g, " "), zoneAbbreviation(zone), ZONE_ALIASES[zone]].filter(Boolean).join(" "),
+  };
+}
+
+let zoneOptionCache: Array<ReturnType<typeof timeZoneOption>> | null = null;
+
 export function TimeZoneField({
   name,
   defaultValue,
@@ -1517,12 +1553,11 @@ export function TimeZoneField({
 }) {
   const [value, setValue] = useState(defaultValue);
   const options = useMemo(() => {
-    const zones = timeZoneOptions();
-    const all = defaultValue && !zones.includes(defaultValue) ? [defaultValue, ...zones] : zones;
-    return [
-      { value: "", label: "Not set" },
-      ...all.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
-    ];
+    zoneOptionCache ??= timeZoneOptions()
+      .map(timeZoneOption)
+      .sort((a, b) => a.label.localeCompare(b.label));
+    const extra = defaultValue && !zoneOptionCache.some((o) => o.value === defaultValue) ? [timeZoneOption(defaultValue)] : [];
+    return [{ value: "", label: "Not set" }, ...extra, ...zoneOptionCache];
   }, [defaultValue]);
   return (
     <>
