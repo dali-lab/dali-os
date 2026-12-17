@@ -332,11 +332,14 @@ function Notepad({
   pageId,
   collabToken,
   userName,
+  withName,
 }: {
   pairId: string;
   pageId: string | null;
   collabToken: string | null;
   userName: string;
+  /** Who the notes are with, to name the editor for screen readers. */
+  withName: string;
 }) {
   const fetcher = useFetcher<{ pageId?: string }>();
   const { revalidate } = useRevalidator();
@@ -361,6 +364,7 @@ function Notepad({
       density="compact"
       collab={{ documentName: pageDocName(id), token: collabToken, userName }}
       placeholder="Type a note…"
+      ariaLabel={`Notes with ${withName}`}
       className="dali-doc--flush min-h-24 text-sm"
     />
   );
@@ -422,7 +426,7 @@ function SelfMentee({
         </section>
         <section className={cn(CARD, "flex flex-col gap-3 p-5 lg:w-[44%] lg:shrink-0")}>
           <h3 className={CARD_TITLE}>Notes</h3>
-          <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} />
+          <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} withName={mentor.firstName} />
         </section>
       </div>
 
@@ -505,7 +509,7 @@ function SelfMentor({
           </div>
           <div className={cn(WELL, "flex min-w-0 flex-1 flex-col gap-2.5 p-4")}>
             <h3 className={CARD_TITLE}>Notes</h3>
-            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} />
+            <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} withName={active.person.firstName} />
           </div>
         </div>
       </section>

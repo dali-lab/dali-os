@@ -333,6 +333,11 @@ describe("shared notepad", () => {
     expect(pad.className).toContain("min-h-24");
     expect(pad.className).not.toContain("min-h-[160px]");
   });
+
+  it("names the notepad for screen readers by who the notes are with", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    expect(container.querySelector('[data-testid="notepad"]')!.getAttribute("data-aria-label")).toBe("Notes with Noor");
+  });
 });
 
 describe("1:1 pill", () => {

@@ -113,6 +113,7 @@ export function MentorNoteView({
           userName: data.userName,
         }}
         placeholder="What went well, what's blocked, what to follow up on…"
+        ariaLabel={`Week note for ${data.mentee.firstName}`}
         className={editorClass}
       />
     ) : (
