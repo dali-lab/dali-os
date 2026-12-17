@@ -44,6 +44,18 @@ describe("GridCellView", () => {
     expect(container.querySelector('a[href="/mentorship/notes/n4"]')).not.toBeNull();
   });
 
+  it("names each written week by its number and vibe, so ten links don't all read 'Open note'", () => {
+    render(cell({}));
+    expect(container.querySelector("a")!.getAttribute("aria-label")).toBe("Week 4, Excellent, open note");
+  });
+
+  it("gives every cell a 44px tall touch target that stays out of the next week", () => {
+    render(cell({}));
+    const cls = container.querySelector("a")!.className;
+    expect(cls).toContain("touch:before:-inset-y-[10px]");
+    expect(cls).toContain("touch:before:-inset-x-[3px]");
+  });
+
   it("shows a written week the viewer can't open as a plain dot, not a link", () => {
     render(cell({ canOpen: false }));
     expect(container.querySelector("a")).toBeNull();

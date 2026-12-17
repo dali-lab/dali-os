@@ -552,8 +552,9 @@ export function GridCellView({
 }) {
   const [busy, setBusy] = useState(false);
 
+  // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
   const base =
-    "inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition";
+    "relative inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition touch:before:absolute touch:before:-inset-x-[3px] touch:before:-inset-y-[10px] touch:before:content-['']";
   // The week number rides faintly inside its circle; currentWeek reads bolder.
   const num = (
     <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>
@@ -590,10 +591,10 @@ export function GridCellView({
             e.preventDefault();
             if (cell.noteId) onOpenNote(cell.noteId);
           }}
+          aria-label={`Week ${cell.week}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
           {num}
-          <span className="sr-only">Open note</span>
         </a>
       </Tooltip>
     );
