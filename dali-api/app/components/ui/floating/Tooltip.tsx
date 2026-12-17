@@ -2,6 +2,8 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
+  useEffect,
+  useRef,
   useState,
   type ReactElement,
   type ReactNode,
@@ -45,6 +47,13 @@ import { Z } from "~/components/ui/z";
 const LABEL_CLASS =
   "pointer-events-none whitespace-nowrap rounded-lg bg-foreground px-2 py-1 text-xs font-medium text-background shadow-[0_8px_24px_var(--color-os-shadow)]";
 
+// Moving from one tip's trigger to the next while a tip is open, or within this
+// window of one closing, opens the next at once with no fade, so scanning a row
+// of icons or week cells doesn't wait out the delay at every step.
+const WARM_MS = 300;
+let lastClosedAt = 0;
+let openTips = 0;
+
 const RICH_CLASS =
   "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
 
@@ -84,10 +93,39 @@ export const Tooltip = forwardRef<
   forwardedRef,
 ) {
   const [open, setOpen] = useState(false);
+  const [instant, setInstant] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    openTips += 1;
+    return () => {
+      openTips -= 1;
+      lastClosedAt = Date.now();
+    };
+  }, [open]);
+
+  const onOpenChange = (next: boolean, _event?: Event, reason?: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    if (!next) {
+      setOpen(false);
+      return;
+    }
+    const warm = openTips > 0 || Date.now() - lastClosedAt < WARM_MS;
+    setInstant(warm);
+    if (reason === "hover" && delay > 0 && !warm) {
+      timer.current = setTimeout(() => setOpen(true), delay);
+      return;
+    }
+    setOpen(true);
+  };
 
   const { refs, floatingStyles, context } = useFloating({
     open,
-    onOpenChange: setOpen,
+    onOpenChange,
     placement,
     whileElementsMounted: autoUpdate,
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
@@ -95,7 +133,6 @@ export const Tooltip = forwardRef<
 
   const hover = useHover(context, {
     move: false,
-    delay: { open: delay, close: 0 },
     // rich tips are hoverable so the reader can move onto them; a safe polygon
     // keeps the tip open while the cursor travels the gap.
     handleClose: variant === "rich" ? safePolygon() : null,
@@ -109,7 +146,7 @@ export const Tooltip = forwardRef<
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, tap, dismiss, role]);
 
   const { isMounted, styles: transitionStyles } = useTransitionStyles(context, {
-    duration: 120,
+    duration: instant ? 0 : 120,
     initial: { opacity: 0, transform: "scale(0.97)" },
   });
 

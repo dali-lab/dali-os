@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { GridCellView } from "../MentorGrid";
+import { GridCellView, NOTE_POPUP } from "../MentorGrid";
 import type { GridCell, GridMenteeRow } from "../../lib/mentor-grid.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,10 +30,10 @@ afterEach(() => {
   container.remove();
 });
 
-function render(c: GridCell) {
+function render(c: GridCell, extra: { menteeName?: string; row?: GridMenteeRow } = {}) {
   act(() =>
     root.render(
-      createElement(GridCellView, { cell: c, row, termId: "t1", highlightMissing: false, isCurrent: false, onOpenNote: () => {} }),
+      createElement(GridCellView, { cell: c, row, termId: "t1", highlightMissing: false, isCurrent: false, onOpenNote: () => {}, ...extra }),
     ),
   );
 }
@@ -60,5 +60,20 @@ describe("GridCellView", () => {
     render(cell({ canOpen: false }));
     expect(container.querySelector("a")).toBeNull();
     expect(container.textContent).toContain("Week 4, note written");
+  });
+
+  it("starts loading the row's note previews when the pointer reaches a week", () => {
+    const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const withNotes = { ...row, cells: [cell({ week: 1, noteId: "pa" }), cell({ week: 2, noteId: "pb" }), cell({ week: 3, state: "future", noteId: null })] } as GridMenteeRow;
+    render(cell({ noteId: "pa" }), { row: withNotes });
+    act(() => container.querySelector("a")!.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })));
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/mentorship/notes/pa", "/api/mentorship/notes/pb"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("draws the hover card with the app's card corner", () => {
+    expect(NOTE_POPUP).toContain("!rounded-os-card");
+    expect(NOTE_POPUP).not.toContain("rounded-2xl");
   });
 });

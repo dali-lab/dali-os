@@ -1,0 +1,90 @@
+// @vitest-environment jsdom
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { renderDom } from "~/test-utils/render";
+import { Tooltip } from "./Tooltip";
+
+beforeAll(() => {
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+});
+
+afterEach(() => vi.useRealTimers());
+
+const tips = () => [...document.querySelectorAll("[role='tooltip']")].map((t) => t.textContent);
+const enter = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent("mouseenter")); });
+const leave = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent("mouseleave")); });
+
+describe("Tooltip", () => {
+  it("waits out the delay on first hover, then opens the next tip at once when moving straight to it", async () => {
+    vi.useFakeTimers();
+    const { container } = renderDom(
+      <div>
+        <Tooltip content="Week 1">
+          <button type="button">1</button>
+        </Tooltip>
+        <Tooltip content="Week 2">
+          <button type="button">2</button>
+        </Tooltip>
+      </div>,
+    );
+    const [a, b] = [...container.querySelectorAll("button")];
+    enter(a);
+    expect(tips()).toEqual([]);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(260);
+    });
+    expect(tips()).toEqual(["Week 1"]);
+    leave(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50);
+    });
+    enter(b);
+    expect(tips()).toContain("Week 2");
+  });
+
+  it("goes back to waiting once the last tip closed a while ago", async () => {
+    vi.useFakeTimers();
+    const { container } = renderDom(
+      <div>
+        <Tooltip content="Week 1">
+          <button type="button">1</button>
+        </Tooltip>
+        <Tooltip content="Week 2">
+          <button type="button">2</button>
+        </Tooltip>
+      </div>,
+    );
+    const [a, b] = [...container.querySelectorAll("button")];
+    enter(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(260);
+    });
+    leave(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    enter(b);
+    expect(tips()).not.toContain("Week 2");
+  });
+
+  it("lets Escape on a focused icon's name tip reach the dialog around it", () => {
+    const reached = vi.fn();
+    document.addEventListener("keydown", reached);
+    const { container } = renderDom(
+      <Tooltip content="Clear">
+        <button type="button">x</button>
+      </Tooltip>,
+    );
+    const button = container.querySelector("button")!;
+    act(() => button.focus());
+    act(() => {
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(reached).toHaveBeenCalledTimes(1);
+    document.removeEventListener("keydown", reached);
+  });
+});

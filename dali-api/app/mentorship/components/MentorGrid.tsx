@@ -38,9 +38,33 @@ const IDENTITY_COL = "17rem";
 // The check-in whose forms the Form pills open.
 const FORM_WEEK = 5;
 // The roomy hover card used by the week circles and the check-in bubble.
-export const NOTE_POPUP = "!max-w-[320px] !rounded-2xl !border-os-container/60 !bg-os-card !p-4 !text-sm !text-os-fg";
+export const NOTE_POPUP = "!max-w-[320px] !rounded-os-card !border-os-container/60 !bg-os-card !p-4 !text-sm !text-os-fg";
 
 const noteTextCache = new Map<string, string>();
+const noteTextInflight = new Map<string, Promise<string>>();
+
+/** Starts loading a note's preview text, so its hover card opens with it. */
+export function prefetchNoteText(noteId: string): Promise<string> {
+  const cached = noteTextCache.get(noteId);
+  if (cached !== undefined) return Promise.resolve(cached);
+  const pending = noteTextInflight.get(noteId);
+  if (pending) return pending;
+  const p = fetch(`/api/mentorship/notes/${noteId}`)
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    .then((d: { contentJson: unknown }) => {
+      const t = blocksToPlainText(d.contentJson);
+      noteTextCache.set(noteId, t);
+      return t;
+    })
+    .finally(() => noteTextInflight.delete(noteId));
+  p.catch(() => {});
+  noteTextInflight.set(noteId, p);
+  return p;
+}
+
+function prefetchRow(row: GridMenteeRow) {
+  for (const c of row.cells) if (c.state === "submitted" && c.noteId && c.canOpen !== false) void prefetchNoteText(c.noteId);
+}
 
 export function NotePreview({ noteId, week }: { noteId: string; week: number }) {
   const [text, setText] = useState<string | null>(noteTextCache.get(noteId) ?? null);
@@ -48,13 +72,8 @@ export function NotePreview({ noteId, week }: { noteId: string; week: number }) 
   useEffect(() => {
     if (noteTextCache.has(noteId)) return;
     let live = true;
-    fetch(`/api/mentorship/notes/${noteId}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: { contentJson: unknown }) => {
-        const t = blocksToPlainText(d.contentJson);
-        noteTextCache.set(noteId, t);
-        if (live) setText(t);
-      })
+    prefetchNoteText(noteId)
+      .then((t) => live && setText(t))
       .catch(() => live && setFailed(true));
     return () => {
       live = false;
@@ -62,15 +81,15 @@ export function NotePreview({ noteId, week }: { noteId: string; week: number }) 
   }, [noteId]);
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs text-neutral-500">Week {week}</span>
+      <span className="text-xs text-os-grey">Week {week}</span>
       {text ? (
         <span className="whitespace-pre-wrap">{text}</span>
       ) : failed ? (
-        <span className="italic text-neutral-500">Couldn't load this note</span>
+        <span className="italic text-os-grey">Couldn't load this note</span>
       ) : text === null ? (
-        <span className="italic text-neutral-500">Loading…</span>
+        <span className="italic text-os-grey">Loading…</span>
       ) : (
-        <span className="italic text-neutral-500">Nothing written yet</span>
+        <span className="italic text-os-grey">Nothing written yet</span>
       )}
     </div>
   );
@@ -565,7 +584,7 @@ export function GridCellView({
   // Submitted, but the viewer can't open it: the dot only.
   if (cell.state === "submitted" && cell.canOpen === false) {
     return (
-      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-black/35` : UNFILLED}`}>
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50` : UNFILLED}`}>
         {num}
         <span className="sr-only">Week {cell.week}, note written</span>
       </span>
@@ -578,7 +597,7 @@ export function GridCellView({
     // oversight, flag it (amber dashed) like a missing cell so the grid matches
     // the "Not filled in" filter; otherwise it's a neutral gray dot.
     const cls = cell.vibe
-      ? `${VIBE_META[cell.vibe].dot} text-black/35`
+      ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50`
       : UNFILLED;
     return (
       <Tooltip variant="rich" className={NOTE_POPUP} content={<NotePreview noteId={cell.noteId ?? ""} week={cell.week} />}>
@@ -591,6 +610,7 @@ export function GridCellView({
             e.preventDefault();
             if (cell.noteId) onOpenNote(cell.noteId);
           }}
+          onPointerEnter={() => prefetchRow(row)}
           aria-label={`Week ${cell.week}${cell.vibe ? `, ${VIBE_META[cell.vibe].label}` : ""}, open note`}
           className={`${base} ${cls} hover:ring-2 hover:ring-offset-1 hover:ring-border`}
         >
