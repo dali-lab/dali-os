@@ -1,6 +1,8 @@
 import { Coffee, FileText } from "lucide-react";
 import { useFetcher } from "react-router";
 import { useDialog } from "~/components/ui/dialog";
+import { cn } from "~/lib/cn";
+import { ID_CARD_PRESSABLE } from "./ProfileIdCard";
 
 const REQUEST_BUTTONS = {
   CoffeeChat: {
@@ -58,7 +60,7 @@ function CardRequest({
         type="button"
         onClick={() => void send()}
         disabled={done}
-        className="flex w-full items-center justify-center gap-2 rounded-full bg-os-id-cta px-4 py-3 text-[15px] font-extrabold text-os-id-chip transition-opacity hover:opacity-95 disabled:opacity-70"
+        className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-os-id-cta px-4 py-3 text-[15px] font-extrabold text-os-id-chip hover:opacity-95 disabled:opacity-70", ID_CARD_PRESSABLE)}
       >
         <Icon className="size-4" aria-hidden />
         {done ? copy.sentLabel : copy.label}

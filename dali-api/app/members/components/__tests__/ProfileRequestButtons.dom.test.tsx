@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
+import { ID_CARD_PRESSABLE } from "../ProfileIdCard";
 import { ProfileRequestCta } from "../ProfileRequestButtons";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,6 +53,11 @@ describe("ProfileRequestCta", () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true } });
     expect(texts()).toEqual(["Coffee chat", "Resume review"]);
     expect(new Set(buttons().map((b) => b.className)).size).toBe(1);
+  });
+
+  it("presses in and shows a focus ring like the card's Edit button", async () => {
+    await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
+    expect(buttons()[0].className).toContain(ID_CARD_PRESSABLE);
   });
 
   it("shows nothing when the person is open to neither", async () => {

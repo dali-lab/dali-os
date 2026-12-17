@@ -17,6 +17,9 @@ import { cn } from "~/lib/cn";
 import { formatZoneLabel } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
 
+export const ID_CARD_PRESSABLE =
+  "outline-none transition-[opacity,transform] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
+
 const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
 
 export function idCardChips({
@@ -164,7 +167,7 @@ export function ProfileIdCard({
             {chips.map((c) => (
               <li key={c.key}>
                 {c.href ? (
-                  <Link to={c.href} className={cn(CHIP, "transition-opacity hover:opacity-90")}>
+                  <Link to={c.href} className={cn(CHIP, ID_CARD_PRESSABLE, "hover:opacity-90")}>
                     {c.label}
                   </Link>
                 ) : (
@@ -203,7 +206,7 @@ export function ProfileIdCard({
                     target={l.key === "phone" ? undefined : "_blank"}
                     rel="noreferrer"
                     aria-label={l.label}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
+                    className={cn("flex size-9 shrink-0 items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink hover:opacity-90", ID_CARD_PRESSABLE)}
                   >
                     {l.icon}
                   </a>
@@ -225,7 +228,7 @@ export function ProfileIdCard({
                 type="button"
                 onClick={onEditProfile}
                 aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-os-id-chip px-4 py-3 text-[15px] font-extrabold text-os-id-chip-ink transition-opacity hover:opacity-90"
+                className={cn("flex w-full items-center justify-center gap-2 rounded-full bg-os-id-chip px-4 py-3 text-[15px] font-extrabold text-os-id-chip-ink hover:opacity-90", ID_CARD_PRESSABLE)}
               >
                 <Pencil className="size-4" aria-hidden />
                 Edit

@@ -101,6 +101,24 @@ describe("ProfileIdCard", () => {
     expect(card.className).not.toMatch(/(^|\s)sm:/);
   });
 
+  it("presses in and shows a ring in the card's ink on every control, and holds still under reduced motion", async () => {
+    await mount({
+      member: { ...baseMember, linkedinUrl: "https://linkedin.com/in/mira" } as ProfileMember,
+      groups: [{ id: "g1", name: "Mentors" }] as Parameters<typeof ProfileIdCard>[0]["groups"],
+      onEditProfile: () => {},
+    });
+    const controls = [
+      container.querySelector('[aria-label="Edit Mira\'s profile"]')!,
+      container.querySelector('a[aria-label="LinkedIn"]')!,
+      container.querySelector('a[href="/members/groups"]')!,
+    ];
+    for (const el of controls) {
+      expect(el.className).toContain("motion-safe:active:scale-[0.97]");
+      expect(el.className).toContain("focus-visible:ring-os-id-ink");
+      expect(el.className).not.toMatch(/(^|\s)active:scale/);
+    }
+  });
+
   it("drops the DALI profile eyebrow", async () => {
     await mount({});
     expect(container.textContent).not.toContain("DALI profile");
