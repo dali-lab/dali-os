@@ -688,7 +688,7 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
       {mentees.length > 0 && (
         <section className={cn(CARD, "flex flex-col gap-4 p-5")}>
           <h3 className={CARD_TITLE}>Current mentees · {term}</h3>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
             {mentees.map((m) => (
               <Link
                 key={m.pairId}

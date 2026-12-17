@@ -211,6 +211,13 @@ describe("ProfileMentorshipTab on a phone", () => {
     expect(container.querySelector('a[href="/members/u-p1"]')!.parentElement!.className).toContain("min-w-32");
   });
 
+  it("keeps a lab mentor's mentee cards inside the screen, one column that can shrink", async () => {
+    await mount(base("public", { mentees: [pairing("p2", "Maximiliana-Josephine"), pairing("p3", "Sam")] }));
+    const grid = container.querySelector('a[href="/members/u-p2"]')!.parentElement!;
+    expect(grid.className).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(grid.className).toContain("sm:grid-cols-[repeat(2,minmax(0,1fr))]");
+  });
+
   it("wraps Core's view of a mentee's check-ins the same way", async () => {
     await mount(base("admin", { mentor: pairing("p1", "Jonah", weeks) }));
     expect(cellRows()[0]).not.toBeNull();
