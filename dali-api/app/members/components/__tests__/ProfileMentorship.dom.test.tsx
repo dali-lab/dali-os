@@ -306,6 +306,14 @@ describe("goal list shapes", () => {
   });
 });
 
+describe("add a goal", () => {
+  it("shows keyboard focus on the add-a-goal row, not just a caret", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    const row = container.querySelector('input[aria-label="New goal"]')!.closest("li")!;
+    expect(row.className).toContain("focus-within:bg-os-hover");
+  });
+});
+
 describe("1:1 pill", () => {
   it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
     const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };

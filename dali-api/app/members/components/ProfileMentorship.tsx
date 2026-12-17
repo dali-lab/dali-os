@@ -300,7 +300,7 @@ function Goals({
           </li>
         ))}
         {canAdd && (
-          <li className="flex items-center gap-3 py-3">
+          <li className="-mx-2 flex items-center gap-3 rounded-os-item px-2 py-3 transition-colors focus-within:bg-os-hover">
             <span aria-hidden className="size-4 shrink-0 rounded border border-border bg-background" />
             <input
               aria-label="New goal"
