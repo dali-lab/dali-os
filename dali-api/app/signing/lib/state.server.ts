@@ -148,11 +148,8 @@ export async function listOutstandingBindings(
   opts: { includeMentee?: boolean; request?: Request } = {},
 ): Promise<OutstandingBinding[]> {
   const includeMentee = opts.includeMentee ?? true;
-  const { exempt, isMember } = await baseMemberFlag(userId);
-  if (exempt) return [];
   const current = await currentTerm(opts.request);
-
-  const bindings = await prisma.signingBinding.findMany({
+  const bindingsRead = prisma.signingBinding.findMany({
     where: {
       document: { archivedAt: null, gateScope: "App" },
       version: { publishedAt: { not: null } },
@@ -182,6 +179,8 @@ export async function listOutstandingBindings(
       },
     },
   });
+  const [{ exempt, isMember }, bindings] = await Promise.all([baseMemberFlag(userId), bindingsRead]);
+  if (exempt) return [];
 
   // Which fixed target groups this signer belongs to (term-group Group audiences
   // gate on the isActiveThisTerm cohort flag instead, so they need no lookup).

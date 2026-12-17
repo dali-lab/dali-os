@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("~/lib/db.server");
 vi.mock("~/lib/dartmouth-refresh.server", () => ({ refreshDartmouthSignals: vi.fn() }));
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateLayoutCache: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -11,6 +12,8 @@ import { prisma } from "~/lib/db.server";
 import { emit } from "~/lib/events/emit.server";
 import { recomputeMembershipStatus, syncAndRecomputeMembershipStatus, writeMembershipStatus } from "~/lib/membership-status.server";
 import { refreshDartmouthSignals } from "~/lib/dartmouth-refresh.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
+import { withDeferredDbHooks } from "~/lib/db-transaction-hooks.server";
 
 const db = prisma as any;
 const at = new Date("2026-10-01");
@@ -50,6 +53,36 @@ describe("writeMembershipStatus", () => {
     await writeMembershipStatus({ userId: "u1", from: "Alumni", to: "Active", at });
     await writeMembershipStatus({ userId: "u1", from: "Active", to: "Active", at });
     expect(db.notification.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("clears the member's cached roles and gates when the status changes", async () => {
+    await writeMembershipStatus({ userId: "u1", from: "Active", to: "Alumni", at });
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("roles", ["u1"]);
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("gates", ["u1"]);
+  });
+
+  it("keeps the cache when the status is unchanged", async () => {
+    await writeMembershipStatus({ userId: "u1", from: "Active", to: "Active", at });
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
+  });
+
+  it("clears only once the enclosing transaction commits, and never on rollback", async () => {
+    let clearedInside = true;
+    await withDeferredDbHooks(async () => {
+      await writeMembershipStatus({ userId: "u1", from: "Active", to: "Alumni", at });
+      clearedInside = vi.mocked(invalidateLayoutCache).mock.calls.length > 0;
+    });
+    expect(clearedInside).toBe(false);
+    expect(invalidateLayoutCache).toHaveBeenCalledWith("roles", ["u1"]);
+
+    vi.mocked(invalidateLayoutCache).mockClear();
+    await expect(
+      withDeferredDbHooks(async () => {
+        await writeMembershipStatus({ userId: "u1", from: "Active", to: "Alumni", at });
+        throw new Error("rolled back");
+      }),
+    ).rejects.toThrow("rolled back");
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
   });
 
   it("stamps but emits nothing when the status is unchanged", async () => {

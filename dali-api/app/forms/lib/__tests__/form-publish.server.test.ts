@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 vi.mock("~/lib/db.server");
+vi.mock("~/lib/layout-cache.server", () => ({ invalidateLayoutCache: vi.fn() }));
 vi.mock("~/lib/events/emit.server", async (orig) => ({
   ...(await orig<typeof import("~/lib/events/emit.server")>()),
   emit: vi.fn().mockResolvedValue(undefined),
@@ -9,6 +10,7 @@ vi.mock("~/lib/events/emit.server", async (orig) => ({
 
 import { prisma } from "~/lib/db.server";
 import { emit, emitMany } from "~/lib/events/emit.server";
+import { invalidateLayoutCache } from "~/lib/layout-cache.server";
 import {
   closeFormsFromWindow,
   isFormOpen,
@@ -40,6 +42,24 @@ beforeEach(() => {
 });
 
 describe("setFormPublished", () => {
+  it("re-checks everyone's form gate once a form goes live", async () => {
+    existing({ publicToken: null, versions: 1 });
+    await setFormPublished("f1", true);
+    expect(invalidateLayoutCache).toHaveBeenCalledExactlyOnceWith("gates");
+  });
+
+  it("leaves the gate cache alone when unpublishing or re-publishing a live form", async () => {
+    existing({ publicToken: "tok", versions: 1, published: true });
+    await setFormPublished("f1", false);
+    await setFormPublished("f1", true);
+    expect(invalidateLayoutCache).not.toHaveBeenCalled();
+  });
+
+  it("re-checks gates when the window job opens a form", async () => {
+    await openFormFromWindow("f1", "tok");
+    expect(invalidateLayoutCache).toHaveBeenCalledExactlyOnceWith("gates");
+  });
+
   it("mints a link token on first publish", async () => {
     existing({ publicToken: null, versions: 1 });
 
