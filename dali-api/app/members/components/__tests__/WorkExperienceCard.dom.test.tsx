@@ -74,6 +74,15 @@ describe("WorkExperienceCard", () => {
     expect(named("Remove Product Designer").className).toContain("touch:before:-inset-y-[9px]");
   });
 
+  it("closes the Add job dialog with the shared footer's Cancel, the same as Edit profile", async () => {
+    await mount({ canEdit: true, isSelf: true, experiences: [job] as never });
+    const add = [...container.querySelectorAll("button")].find((b) => b.textContent === "+ Add")!;
+    await act(async () => add.click());
+    const cancel = [...document.querySelectorAll<HTMLButtonElement>("[role='dialog'] button")].find((b) => b.textContent === "Cancel")!;
+    expect(cancel.className).toContain("os-btn-ghost");
+    expect(cancel.className).not.toContain("dali-btn--ghost");
+  });
+
   it("names each job's Edit and Remove after the job", async () => {
     await mount({
       canEdit: true,

@@ -127,10 +127,17 @@ describe("AboutEditor", () => {
   it("keeps Save and Cancel outside the scrolling field list", async () => {
     await renderEditor();
     const fields = container.querySelector("[data-testid='edit-profile-fields']")!;
-    const footer = container.querySelector("[data-testid='edit-profile-footer']")!;
+    const footer = fields.nextElementSibling!;
     expect(fields.className).toContain("overflow-y-auto");
-    expect(fields.contains(footer)).toBe(false);
+    expect(footer.className).toContain("shrink-0");
     expect(footer.textContent).toContain("Save");
     expect(footer.textContent).toContain("Cancel");
+  });
+
+  it("uses the shared dialog footer, so Cancel looks the same as in Add job and Import", async () => {
+    await renderEditor();
+    const cancel = [...container.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!;
+    expect(cancel.className).toContain("os-btn-ghost");
+    expect(cancel.getAttribute("type")).toBe("button");
   });
 });

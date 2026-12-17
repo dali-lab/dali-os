@@ -60,7 +60,7 @@ import { useToast } from "~/components/ui/toast";
 import { useFeatureFlag } from "~/components/FeatureFlags";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
-import { Modal, ModalHeader } from "~/components/Modal";
+import { Modal, ModalFooter, ModalHeader } from "~/components/Modal";
 import { ImportWorkHistoryModal } from "./ImportWorkHistoryModal";
 import { WorkExperienceFields, type WorkExperienceFieldValues } from "./WorkExperienceFields";
 import { modalCardClass } from "~/components/os-chrome";
@@ -578,14 +578,9 @@ export function AboutEditor({ member, onClose }: { member: ProfileMember; onClos
                 />
               </DetailEditRow>
         </div>
-        <div data-testid="edit-profile-footer" className="flex shrink-0 items-center justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={save}>
-            Save
-          </Button>
-        </div>
+        <ModalFooter onCancel={onClose} className="shrink-0">
+          <Button onClick={save}>Save</Button>
+        </ModalFooter>
       </div>
     </Form>
   );
@@ -978,14 +973,11 @@ function WorkExperienceModal({
           onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
         />
 
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
+        <ModalFooter onCancel={onClose} cancelDisabled={busy}>
           <Button type="submit" disabled={busy}>
             Save
           </Button>
-        </div>
+        </ModalFooter>
       </fetcher.Form>
     </Modal>
   );
