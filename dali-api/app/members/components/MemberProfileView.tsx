@@ -239,27 +239,27 @@ export function MemberProfileView({
           page's tab body. */}
       <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar os-scroll-fade overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
-          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-            <div className="flex flex-col gap-4 empty:hidden">
-              <MoreAboutCard member={member} canEdit={canEdit} />
-              <WorkExperienceCard
-                memberId={member.id}
-                experiences={member.workExperiences}
-                canEdit={canEditWork}
-                isSelf={isSelf}
-                resume={resume}
-              />
-            </div>
-            <DomainsCard
-              memberName={`${member.firstName} ${member.lastName}`}
-              levelUpRequest={data.levelUpRequest}
-              roleLabels={roleLabels}
-              eligibilities={member.domainEligibilities}
-              allDomains={allDomains}
-              canManage={canManageEligibility}
+          <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <WorkExperienceCard
+              memberId={member.id}
+              experiences={member.workExperiences}
+              canEdit={canEditWork}
               isSelf={isSelf}
-              allowedLevels={allowedLevels}
+              resume={resume}
             />
+            <div className="flex flex-col gap-4 empty:hidden">
+              <DomainsCard
+                memberName={`${member.firstName} ${member.lastName}`}
+                levelUpRequest={data.levelUpRequest}
+                roleLabels={roleLabels}
+                eligibilities={member.domainEligibilities}
+                allDomains={allDomains}
+                canManage={canManageEligibility}
+                isSelf={isSelf}
+                allowedLevels={allowedLevels}
+              />
+              <MoreAboutCard member={member} canEdit={canEdit} />
+            </div>
             <div className="xl:col-span-2">
               <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
             </div>
@@ -771,7 +771,7 @@ export function WorkExperienceCard({
   if (experiences.length === 0 && !canEdit && !resume) return null;
 
   return (
-    <article className="overflow-hidden rounded-3xl bg-os-bg">
+    <article className="@container overflow-hidden rounded-3xl bg-os-bg">
       <CardHeader
         title="Work experience"
         trailing={
@@ -793,26 +793,23 @@ export function WorkExperienceCard({
       {importEnabled && resume && (
         <ResumeLine memberId={memberId} resume={resume} isSelf={isSelf} />
       )}
-      <div className="px-6 pb-5">
+      <ul className="flex flex-col px-6 pb-5">
         {experiences.map((w) => (
-            <div
-              key={w.id}
-              className="flex items-start gap-4 border-b border-os-container py-3 last:border-0 last:pb-0"
-            >
-              <div className="min-w-0 flex-1 wrap-anywhere">
-                <p className="text-sm font-semibold text-foreground">{w.position}</p>
-                <p className="text-sm text-foreground">{w.company}</p>
-                <p className="mt-0.5 text-[13px] text-os-grey">
-                  {[formatMonthRange(w.startMonth, w.endMonth), w.location, workModeLabel(w.workMode)]
-                    .filter(Boolean)
-                    .join(" · ")}
+          <li key={w.id} className="flex flex-col gap-1.5 border-b border-os-container py-3 last:border-0 last:pb-0">
+            <div className="flex items-start gap-3">
+              <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 @sm:flex-row @sm:items-baseline">
+                <div className="min-w-0 flex-1 wrap-anywhere">
+                  <p className="text-sm font-semibold text-foreground">{w.position}</p>
+                  <p className="text-sm text-os-grey">
+                    {[w.company, w.location, workModeLabel(w.workMode)].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
+                <p className="shrink-0 text-sm text-os-grey tabular-nums @sm:text-right">
+                  {formatMonthRange(w.startMonth, w.endMonth)}
                 </p>
-                {w.description && (
-                  <p className="mt-1.5 whitespace-pre-line text-sm text-foreground">{w.description}</p>
-                )}
               </div>
               {canEdit && (
-                <div className="flex shrink-0 items-center">
+                <div className="-my-1 flex shrink-0 items-center">
                   <IconButton label="Edit" icon={Pencil} onClick={() => setEditing(w)} className={ICON_TAP_AREA} />
                   <IconButton
                     label="Remove"
@@ -824,8 +821,12 @@ export function WorkExperienceCard({
                 </div>
               )}
             </div>
-          ))}
-      </div>
+            {w.description && (
+              <p className="whitespace-pre-line text-sm text-foreground wrap-anywhere">{w.description}</p>
+            )}
+          </li>
+        ))}
+      </ul>
       {editing && (
         <WorkExperienceModal
           experience={editing === "new" ? null : editing}

@@ -80,6 +80,19 @@ describe("WorkExperienceCard", () => {
       experiences: [{ ...job, location: "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch, Wales", description: url }] as never,
     });
     const desc = [...container.querySelectorAll("p")].find((p) => p.textContent === url)!;
-    expect(desc.closest("div")!.className).toContain("wrap-anywhere");
+    expect(desc.className).toContain("wrap-anywhere");
+    const meta = [...container.querySelectorAll("p")].find((p) => p.textContent?.includes("Llanfair"))!;
+    expect(meta.closest("div")!.className).toContain("wrap-anywhere");
+  });
+
+  it("leads with the role, then company and place as quiet meta, with the dates on their own aligned line", async () => {
+    await mount({ experiences: [job] as never });
+    const [title, meta, dates] = [...container.querySelectorAll("li p")];
+    expect(title.textContent).toBe(job.position);
+    expect(title.className).toContain("font-semibold");
+    expect(meta.textContent?.startsWith(job.company)).toBe(true);
+    expect(meta.className).toContain("text-os-grey");
+    expect(dates.className).toContain("tabular-nums");
+    expect(dates.className).toContain("@sm:text-right");
   });
 });
