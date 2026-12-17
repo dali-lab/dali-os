@@ -385,6 +385,11 @@ describe("shared notepad", () => {
     expect(frame.className).toContain("focus-within:bg-os-hover");
   });
 
+  it("sets the notes at the goals' text size, reaching into the editor", async () => {
+    await mount(base("self", { mentor: pairing("p1", "Noor") }));
+    expect(container.querySelector('[data-testid="notepad"]')!.className).toContain("[&_.bn-editor]:!text-sm");
+  });
+
   it("names the notepad for screen readers by who the notes are with", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor") }));
     expect(container.querySelector('[data-testid="notepad"]')!.getAttribute("data-aria-label")).toBe("Notes with Noor");

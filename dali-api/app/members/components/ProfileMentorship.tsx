@@ -375,7 +375,7 @@ function Notepad({
         collab={{ documentName: pageDocName(id), token: collabToken, userName }}
         placeholder="Type a note…"
         ariaLabel={`Notes with ${withName}`}
-        className="dali-doc--flush min-h-24 text-sm"
+        className="dali-doc--flush min-h-24 [&_.bn-editor]:!text-sm"
       />
     </div>
   );
