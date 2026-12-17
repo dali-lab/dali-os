@@ -272,7 +272,7 @@ export function ListView({ tasks, allTasks, sprint, display, openTask }: ListVie
               </EmptyState>
             ) : emptySprint ? (
               <EmptyState art="checkboxes" title={isOutreach ? "No alumni here" : "No tasks here"}>
-                {isOutreach ? "Alumni for this view will show up here." : sprint.all ? "Open tasks will show up here." : "Tasks for this sprint will show up here."}
+                {isOutreach ? "Alumni for this view will show up here." : "Tasks for this sprint will show up here."}
               </EmptyState>
             ) : (
               <EmptyState art="checkboxes" title={isOutreach ? "No alumni yet" : "No tasks yet"}>
