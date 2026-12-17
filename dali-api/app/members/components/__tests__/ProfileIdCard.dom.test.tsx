@@ -164,9 +164,17 @@ describe("idCardChips", () => {
     await mount({ member: { ...baseMember, timeZone: "America/New_York" } as ProfileMember });
     const clock = [...container.querySelectorAll("span.tabular-nums")].find((s) => s.textContent?.endsWith(" now"))!;
     expect(clock).toBeDefined();
-    expect(clock.textContent).toMatch(/^· \d{1,2}:\d{2}\s?[AP]M now$/);
+    expect(clock.textContent).toMatch(/^\d{1,2}:\d{2}\s?[AP]M now$/);
     expect(clock.className).toContain("whitespace-nowrap");
     expect(clock.previousSibling?.textContent).toMatch(/ $/);
     expect(clock.nextSibling).toBeNull();
+  });
+
+  it("keeps the separator on the zone's line, so a wrapped clock never starts with a dot", async () => {
+    await mount({ member: { ...baseMember, timeZone: "America/New_York" } as ProfileMember });
+    const clock = [...container.querySelectorAll("span.tabular-nums")].find((s) => s.textContent?.endsWith(" now"))!;
+    const line = clock.parentElement!.textContent!;
+    expect(line).toMatch(/\) · \d{1,2}:\d{2}/);
+    expect(line).not.toMatch(/\) ·/);
   });
 });

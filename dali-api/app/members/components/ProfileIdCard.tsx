@@ -186,8 +186,9 @@ export function ProfileIdCard({
           {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
           {member.timeZone && (
             <DetailLine icon={<Clock />}>
-              {formatZoneLabel(member.timeZone)}{" "}
-              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>· {localTime ?? "12:00 PM"} now</span>
+              {formatZoneLabel(member.timeZone)}
+              <span className={cn(!localTime && "invisible")}>{" ·"}</span>{" "}
+              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
             </DetailLine>
           )}
           {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
