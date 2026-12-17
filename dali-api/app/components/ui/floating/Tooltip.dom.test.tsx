@@ -87,4 +87,17 @@ describe("Tooltip", () => {
     expect(reached).toHaveBeenCalledTimes(1);
     document.removeEventListener("keydown", reached);
   });
+
+  it("dresses a card tip in the app's card corner and surface", () => {
+    const { container } = renderDom(
+      <Tooltip content="Week 2" variant="card">
+        <button type="button">2</button>
+      </Tooltip>,
+    );
+    act(() => container.querySelector("button")!.focus());
+    const card = document.querySelector("[role='tooltip'] > div")!;
+    expect(card.className).toContain("rounded-os-card");
+    expect(card.className).toContain("bg-os-card");
+    expect(card.className).not.toContain("!");
+  });
 });

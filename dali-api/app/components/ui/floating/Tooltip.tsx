@@ -34,12 +34,13 @@ import { Z } from "~/components/ui/z";
 // folder (Popover/Menu/Select) so it flips/shifts off screen edges and portals
 // out of overflow-clipped ancestors for free — no hand-rolled box tracking.
 //
-// Two dresses from one component:
+// Three dresses from one component:
 //  • "label" — a compact dark chip for naming an icon-only control ("Delete").
 //    Single line, never wraps, no pointer events.
 //  • "rich"  — a card-surface panel that WRAPS to ~260px for a sentence or two
 //    of explanatory copy (jargon definitions, "why is this disabled"). Hoverable
 //    (safePolygon) so the reader can move onto it and select text.
+//  • "card"  — the roomier hover card that previews content (a week's note).
 //
 // Opens on hover (after `delay`) and on keyboard focus; dismisses on Escape.
 // `role="tooltip"` wires the accessible description automatically.
@@ -57,6 +58,11 @@ let openTips = 0;
 const RICH_CLASS =
   "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
 
+const CARD_CLASS =
+  "max-w-[320px] rounded-os-card border border-os-container/60 bg-os-card p-4 text-sm text-os-fg shadow-[0_16px_40px_var(--color-os-shadow)]";
+
+const VARIANT_CLASS = { label: LABEL_CLASS, rich: RICH_CLASS, card: CARD_CLASS } as const;
+
 export const Tooltip = forwardRef<
   HTMLElement,
   {
@@ -65,7 +71,7 @@ export const Tooltip = forwardRef<
     /** A single focusable trigger element (a button, a span, a pill…). */
     children: ReactElement;
     placement?: Placement;
-    variant?: "label" | "rich";
+    variant?: keyof typeof VARIANT_CLASS;
     /** Hover open delay, ms. Focus opens immediately. */
     delay?: number;
     disabled?: boolean;
@@ -135,7 +141,7 @@ export const Tooltip = forwardRef<
     move: false,
     // rich tips are hoverable so the reader can move onto them; a safe polygon
     // keeps the tip open while the cursor travels the gap.
-    handleClose: variant === "rich" ? safePolygon() : null,
+    handleClose: variant === "label" ? null : safePolygon(),
   });
   const focus = useFocus(context);
   const tap = useClick(context, { enabled: openOnTap, ignoreMouse: true });
@@ -186,7 +192,7 @@ export const Tooltip = forwardRef<
           >
             <div
               style={transitionStyles}
-              className={cn(variant === "rich" ? RICH_CLASS : LABEL_CLASS, className)}
+              className={cn(VARIANT_CLASS[variant], className)}
             >
               {content}
             </div>

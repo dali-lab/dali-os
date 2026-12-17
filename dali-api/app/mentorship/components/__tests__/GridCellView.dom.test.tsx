@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { GridCellView, NOTE_POPUP } from "../MentorGrid";
+import { GridCellView, NotePreview } from "../MentorGrid";
 import type { GridCell, GridMenteeRow } from "../../lib/mentor-grid.server";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -84,8 +84,12 @@ describe("GridCellView", () => {
     vi.unstubAllGlobals();
   });
 
-  it("draws the hover card with the app's card corner", () => {
-    expect(NOTE_POPUP).toContain("!rounded-os-card");
-    expect(NOTE_POPUP).not.toContain("rounded-2xl");
+  it("shows a note preview's states as one plain muted line, not italic", () => {
+    vi.stubGlobal("fetch", vi.fn().mockReturnValue(new Promise(() => {})));
+    act(() => root.render(createElement(NotePreview, { noteId: "loading-1", week: 2 })));
+    const line = [...container.querySelectorAll("span")].find((s) => s.textContent === "Loading…")!;
+    expect(line.className).toBe("text-os-muted");
+    expect(container.querySelector("span")!.className).toBe("text-xs text-os-grey");
+    vi.unstubAllGlobals();
   });
 });
