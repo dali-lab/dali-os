@@ -93,7 +93,7 @@ export function NotePreview({ noteId, week }: { noteId: string; week: number }) 
   );
 }
 
-// An unfilled week (no note, or a note with no rating): the upcoming-week ring, but solid.
+// A missed week (no note, or a note with no rating): a solid grey outline.
 const UNFILLED = "border border-border text-muted-foreground/70";
 function fullName(u: GridPerson) {
   return `${u.firstName} ${u.lastName}`.trim();
@@ -576,9 +576,9 @@ export function GridCellView({
   // On touch the hit area grows to 44px tall and into the gaps, not onto the next week.
   const base =
     "relative inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] transition touch:before:absolute touch:before:-inset-x-[3px] touch:before:-inset-y-[10px] touch:before:content-['']";
-  // The week number rides faintly inside its circle; currentWeek reads bolder.
+  // The week number rides faintly inside its circle; currentWeek reads heavier.
   const num = (
-    <span aria-hidden className={cn("leading-none", isCurrent && "font-bold")}>
+    <span aria-hidden className={cn("leading-none", isCurrent && "font-semibold")}>
       {cell.week}
     </span>
   );
@@ -595,9 +595,8 @@ export function GridCellView({
 
   // Submitted: open the existing note, colored by its vibe.
   if (cell.state === "submitted") {
-    // A started note with no rating still reads as "not filled in". Under Core
-    // oversight, flag it (amber dashed) like a missing cell so the grid matches
-    // the "Not filled in" filter; otherwise it's a neutral gray dot.
+    // A started note with no rating still reads as "not filled in": the same
+    // grey outline as a missed week.
     const cls = cell.vibe
       ? `${VIBE_META[cell.vibe].dot} text-os-id-chip-ink/50`
       : UNFILLED;
@@ -625,12 +624,9 @@ export function GridCellView({
   // No note yet. Missing weeks read red only under oversight; otherwise the gap
   // is a neutral, still-actionable slot.
   const missing = cell.state === "missing";
-  const style =
-    // The earlier look, with the two empty states swapped: a missed (due, no
-    // note) week is the filled grey "–" dot; an upcoming week is the dashed outline.
-    missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50";
-  const hover =
-    "hover:bg-muted/60";
+  // A missed week is the grey outline; an upcoming one is fainter. Only the
+  // mentor, who can start the note, sees an upcoming week as a dashed add slot.
+  const style = missing ? UNFILLED : "border border-border/60 text-muted-foreground/50";
 
   // A non-mentor viewer has nothing to open.
   if (!cell.canCreate) {
@@ -677,7 +673,7 @@ export function GridCellView({
         onClick={openNote}
         disabled={busy}
         aria-label={menteeName ? `Write ${menteeName}'s week ${cell.week} note` : `Write the week ${cell.week} note`}
-        className={`group ${base} ${style} ${hover}`}
+        className={cn("group hover:bg-muted/60", base, missing ? UNFILLED : "border border-dashed border-border text-muted-foreground/50")}
       >
         <span aria-hidden className="group-hover:hidden">{num}</span>
         <Plus className="hidden h-3 w-3 text-foreground group-hover:block" aria-hidden />

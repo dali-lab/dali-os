@@ -74,6 +74,22 @@ describe("GridCellView", () => {
     expect(button.querySelector("span")!.getAttribute("aria-hidden")).toBe("true");
   });
 
+  it("marks the current week in semibold, not bold", () => {
+    act(() =>
+      root.render(createElement(GridCellView, { cell: cell({}), row, termId: "t1", highlightMissing: false, isCurrent: true, onOpenNote: () => {} })),
+    );
+    const num = container.querySelector("a span")!;
+    expect(num.className).toContain("font-semibold");
+    expect(num.className).not.toContain("font-bold");
+  });
+
+  it("draws an upcoming week dashed only for the mentor who can start it", () => {
+    render(cell({ state: "future", noteId: null, vibe: null, canCreate: false }));
+    expect(container.querySelector("span")!.className).not.toContain("border-dashed");
+    render(cell({ state: "future", noteId: null, vibe: null, canCreate: true }));
+    expect(container.querySelector("button")!.className).toContain("border-dashed");
+  });
+
   it("starts loading the row's note previews when the pointer reaches a week", () => {
     const fetchMock = vi.fn().mockReturnValue(new Promise(() => {}));
     vi.stubGlobal("fetch", fetchMock);
