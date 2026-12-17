@@ -782,9 +782,9 @@ export function WorkExperienceCard({
               </div>
               {canEdit && (
                 <div className="-my-1 flex shrink-0 items-center">
-                  <IconButton label="Edit" icon={Pencil} onClick={() => setEditing(w)} className={ICON_TAP_AREA} />
+                  <IconButton label={`Edit ${w.position}`} icon={Pencil} onClick={() => setEditing(w)} className={ICON_TAP_AREA} />
                   <IconButton
-                    label="Remove"
+                    label={`Remove ${w.position}`}
                     icon={Trash2}
                     tone="destructive"
                     onClick={() => void onDelete(w)}

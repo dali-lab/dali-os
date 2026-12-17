@@ -70,8 +70,18 @@ describe("WorkExperienceCard", () => {
     const buttons = [...container.querySelectorAll("button")];
     const named = (name: string) => buttons.find((b) => (b.getAttribute("aria-label") ?? b.textContent) === name)!;
     expect(named("+ Add").className).toContain("touch:before:-inset-y-[13px]");
-    expect(named("Edit").className).toContain("touch:before:-inset-y-[9px]");
-    expect(named("Remove").className).toContain("touch:before:-inset-y-[9px]");
+    expect(named("Edit Product Designer").className).toContain("touch:before:-inset-y-[9px]");
+    expect(named("Remove Product Designer").className).toContain("touch:before:-inset-y-[9px]");
+  });
+
+  it("names each job's Edit and Remove after the job", async () => {
+    await mount({
+      canEdit: true,
+      isSelf: true,
+      experiences: [job, { ...job, id: "w2", position: "Design Intern" }] as never,
+    });
+    const names = [...container.querySelectorAll("li button")].map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual(["Edit Product Designer", "Remove Product Designer", "Edit Design Intern", "Remove Design Intern"]);
   });
 
   it("wraps a long location, link or email in a job instead of cutting it off", async () => {
