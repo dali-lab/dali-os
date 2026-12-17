@@ -95,7 +95,8 @@ export function MentorNoteOverlay({
       <div
         aria-busy={pending || undefined}
         className={cn(
-          "min-h-[16rem] max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
+          "max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
+          !data && !error && "min-h-36",
           pending && "opacity-50",
         )}
       >
@@ -106,7 +107,7 @@ export function MentorNoteOverlay({
             {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
           </p>
         ) : (
-          <p className="py-16 text-center text-sm text-os-muted" role="status">
+          <p className="py-12 text-center text-sm text-os-muted" role="status">
             Loading notes…
           </p>
         )}

@@ -44,7 +44,7 @@ function fmt(d: string) {
 
 const EDITOR_CLASS = "min-h-[24rem]";
 // In the overlay the card supplies the gutter, so the text sits flush with the title.
-const OVERLAY_EDITOR_CLASS = "dali-doc--flush min-h-[12rem]";
+const OVERLAY_EDITOR_CLASS = "dali-doc--flush min-h-24";
 
 const VIBE_ICON = { Good: Smile, Ok: Meh, Bad: Frown } as const;
 

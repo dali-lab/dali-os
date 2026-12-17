@@ -44,11 +44,11 @@ const note = {
 };
 
 describe("MentorNoteOverlay", () => {
-  it("holds the body's height while the note loads, sized to content rather than a fixed tall card", async () => {
+  it("holds a short floor only while the note loads, then sizes to the note", async () => {
     await mount({}, () => new Promise(() => {}));
     const status = document.body.querySelector('[role="status"]');
     expect(status?.textContent).toContain("Loading notes");
-    expect(status!.parentElement!.className).toContain("min-h-[16rem]");
+    expect(status!.parentElement!.className).toContain("min-h-36");
     expect(status!.closest(".os-modal-card")!.className).not.toMatch(/(^|\s)h-\[85vh\]/);
   });
 
@@ -62,6 +62,7 @@ describe("MentorNoteOverlay", () => {
     expect(text).toContain("Excellent");
     expect(text).not.toMatch(/Nov 2|Author|Open in Drive|Vibe check/);
     expect(card.querySelector('[aria-label="Week 7"]')).not.toBeNull();
+    expect(card.querySelector(".max-h-\\[60vh\\]")!.className).not.toMatch(/min-h/);
     expect([...card.querySelectorAll("button")].filter((b) => b.textContent === "Done")).toHaveLength(1);
   });
 

@@ -70,7 +70,9 @@
 }
 
 /* Flush: the host card supplies the gutter, so the text starts on its edge. */
-.dali-doc.dali-doc--flush .bn-editor {
+/* Flush wins over the phone gutter below too: the host already pads it. */
+.dali-doc.dali-doc--flush .bn-editor,
+.dali-doc.dali-doc--flush:not(.dali-doc--compact) .bn-editor {
   padding-inline: 0;
 }
 
