@@ -9,6 +9,14 @@ describe("one-on-one", () => {
     expect(formatOneOnOne({ weekday: 6, minute: 12 * 60 + 30, timeZone: "UTC" })).toBe("Sat, 12:30 PM");
   });
 
+  it("names the slot's zone when the viewer is in a different one, and only then", () => {
+    const slot = { weekday: 3, minute: 23 * 60 + 30, timeZone: "America/Argentina/Buenos_Aires" };
+    expect(formatOneOnOne(slot, "America/New_York")).toBe("Wed, 11:30 PM GMT-3");
+    expect(formatOneOnOne(slot, "America/Argentina/Buenos_Aires")).toBe("Wed, 11:30 PM");
+    expect(formatOneOnOne(slot, "America/Argentina/Cordoba")).toBe("Wed, 11:30 PM");
+    expect(formatOneOnOne(slot)).toBe("Wed, 11:30 PM");
+  });
+
   it("only builds a slot when all three parts are set", () => {
     expect(oneOnOneFrom({ oneOnOneWeekday: 2, oneOnOneMinute: 600, oneOnOneTimeZone: "UTC" })).toEqual({ weekday: 2, minute: 600, timeZone: "UTC" });
     expect(oneOnOneFrom({ oneOnOneWeekday: 2, oneOnOneMinute: null, oneOnOneTimeZone: "UTC" })).toBeNull();

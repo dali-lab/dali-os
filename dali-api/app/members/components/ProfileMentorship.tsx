@@ -77,11 +77,19 @@ export function ProfileMentorshipTab({
 
 // ─── Shared pieces ────────────────────────────────────────────────────────────
 
+/** The viewer's own zone, known only in the browser. */
+function useViewerZone() {
+  const [zone, setZone] = useState<string | null>(null);
+  useEffect(() => setZone(Intl.DateTimeFormat().resolvedOptions().timeZone), []);
+  return zone;
+}
+
 function OneOnOnePill({ slot, compact = false }: { slot: OneOnOne; compact?: boolean }) {
+  const when = formatOneOnOne(slot, useViewerZone());
   return (
     <Pill tone="warning" size={compact ? "sm" : "md"}>
       <CalendarDays className="size-3.5" aria-hidden />
-      {compact ? formatOneOnOne(slot) : `Next 1:1 · ${formatOneOnOne(slot)}`}
+      {compact ? when : `Next 1:1 · ${when}`}
     </Pill>
   );
 }

@@ -279,6 +279,14 @@ describe("notesForCells", () => {
   });
 });
 
+describe("1:1 pill", () => {
+  it("names the zone a 1:1 was set in when it isn't the viewer's", async () => {
+    const far = { ...pairing("p1", "Noor"), oneOnOne: { weekday: 3, minute: 1410, timeZone: "Pacific/Kiritimati" } };
+    await mount(base("self", { mentor: far }));
+    expect(text()).toMatch(/Next 1:1 · Wed, 11:30 PM GMT\+14/);
+  });
+});
+
 describe("ProfileMentorshipTab with mentees", () => {
   it("shows only the mentor view, never the mentee view alongside it", async () => {
     await mount(base("self", { mentor: pairing("p1", "Noor"), mentees: [pairing("p2", "Sam")] }));
