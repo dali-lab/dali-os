@@ -48,4 +48,12 @@ describe("WalletPassRow", () => {
     await mount({ wallet: null, isSelf: false, canRevoke: true });
     expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Revoke"]);
   });
+
+  it("keeps Reset in the card's ink rather than red, quieter than the wallet links", async () => {
+    await mount({ wallet: { apple: true, google: false }, isSelf: true, canRevoke: true });
+    const reset = [...container.querySelectorAll("button")].find((b) => b.textContent === "Reset")!;
+    expect(reset.className).not.toContain("destructive");
+    expect(reset.className).toContain("font-medium");
+    expect(reset.className).not.toContain("font-semibold");
+  });
 });

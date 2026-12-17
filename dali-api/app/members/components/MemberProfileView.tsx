@@ -989,6 +989,9 @@ export function WalletPassRow({
   }
 
   const LINK = cn("font-semibold underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
+  // Reset sits in the card's ink, not red: on the blue card red read at 2.3:1
+  // and was the loudest thing there. The confirm dialog carries the warning.
+  const QUIET_LINK = cn("font-medium underline underline-offset-2 hover:opacity-80 disabled:opacity-50", TAP_AREA);
 
   return (
     <div className="flex flex-col gap-1">
@@ -1029,7 +1032,7 @@ export function WalletPassRow({
             )}
           >
             <input type="hidden" name="intent" value="revoke-wallet-pass" />
-            <button type="submit" disabled={revoking} className={cn(LINK, "text-destructive")}>
+            <button type="submit" disabled={revoking} className={QUIET_LINK}>
               {revoking ? (isSelf ? "Resetting…" : "Revoking…") : isSelf ? "Reset" : "Revoke"}
             </button>
           </revokeFetcher.Form>
