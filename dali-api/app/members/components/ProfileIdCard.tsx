@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import {
   Calendar,
@@ -106,6 +106,23 @@ function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }
   );
 }
 
+/** Whether a capped region's content runs past it, so it can be named and
+ *  reached by keyboard only when it actually scrolls. */
+function useOverflows(ref: RefObject<HTMLElement | null>) {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [ref]);
+  return overflows;
+}
+
 export function ProfileIdCard({
   member,
   photoUrlResolved,
@@ -145,6 +162,8 @@ export function ProfileIdCard({
   const localTime = useLocalTime(member.timeZone);
   const email = member.daliEmail ?? member.dartmouthEmail ?? member.personalEmail;
   const subline = [member.pronouns, member.handle ? `@${member.handle}` : null].filter(Boolean).join(" · ");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyOverflows = useOverflows(bodyRef);
 
   return (
     <aside
@@ -152,8 +171,12 @@ export function ProfileIdCard({
       className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:max-h-[max(480px,calc(100dvh-9.5rem))] lg:flex-col lg:gap-4"
     >
       <div
+        ref={bodyRef}
         data-testid="id-card-body"
-        className="contents lg:-mx-1 lg:flex lg:min-h-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-1 no-scrollbar os-scroll-fade overscroll-contain"
+        tabIndex={bodyOverflows ? 0 : undefined}
+        role={bodyOverflows ? "region" : undefined}
+        aria-label={bodyOverflows ? "Profile details" : undefined}
+        className="contents rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)] lg:-mx-1 lg:flex lg:min-h-0 lg:flex-col lg:gap-4 lg:overflow-y-auto lg:px-1 os-scroll-fade overscroll-contain"
       >
       <div className="flex flex-col gap-4">
         <div className={cn("flex items-center gap-3.5", longName && "lg:flex-col lg:items-start")}>
@@ -184,6 +207,22 @@ export function ProfileIdCard({
           </div>
         </div>
 
+        <ul className="flex flex-col gap-2.5">
+          {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
+          {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
+          {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
+          {member.timeZone && (
+            <DetailLine icon={<Clock />}>
+              {formatZoneLabel(member.timeZone)}
+              <span className={cn(!localTime && "invisible")}>{" ·"}</span>{" "}
+              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
+            </DetailLine>
+          )}
+          {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
+        </ul>
+      </div>
+
+      <div className="flex flex-col gap-4 empty:hidden">
         {chips.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Roles and groups">
             {chips.map((c) => (
@@ -199,22 +238,6 @@ export function ProfileIdCard({
             ))}
           </ul>
         )}
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <ul className="flex flex-col gap-2.5">
-          {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
-          {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
-          {member.currentLocation && <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>}
-          {member.timeZone && (
-            <DetailLine icon={<Clock />}>
-              {formatZoneLabel(member.timeZone)}
-              <span className={cn(!localTime && "invisible")}>{" ·"}</span>{" "}
-              <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
-            </DetailLine>
-          )}
-          {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
-        </ul>
         {pass}
       </div>
       </div>

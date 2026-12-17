@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
@@ -161,6 +161,50 @@ describe("ProfileIdCard worst-case text", () => {
     expect(edit).not.toBeNull();
     expect(body.contains(edit)).toBe(false);
     expect(body.contains(container.querySelector("h1"))).toBe(true);
+  });
+
+  it("lists the details above the chips, so a long chip list can't push the email out of view", async () => {
+    await mount({});
+    const body = container.querySelector("[data-testid='id-card-body']")!;
+    const email = [...body.querySelectorAll("li")].find((l) => l.textContent === "mira@dali.dartmouth.edu")!;
+    const chips = body.querySelector("ul[aria-label='Roles and groups']")!;
+    expect(email.compareDocumentPosition(chips) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.className).not.toContain("no-scrollbar");
+  });
+
+  it("names the details region and lets the keyboard reach it only when it scrolls", async () => {
+    await mount({});
+    const body = container.querySelector("[data-testid='id-card-body']")!;
+    expect(body.hasAttribute("tabindex")).toBe(false);
+    expect(body.hasAttribute("aria-label")).toBe(false);
+    act(() => root.unmount());
+    container.remove();
+    let notify = () => {};
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(cb: () => void) {
+          notify = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const sh = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "id-card-body" ? 900 : 0;
+    });
+    const ch = vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.testid === "id-card-body" ? 400 : 0;
+    });
+    await mount({});
+    act(() => notify());
+    const capped = container.querySelector("[data-testid='id-card-body']")!;
+    expect(capped.getAttribute("tabindex")).toBe("0");
+    expect(capped.getAttribute("role")).toBe("region");
+    expect(capped.getAttribute("aria-label")).toBe("Profile details");
+    sh.mockRestore();
+    ch.mockRestore();
+    vi.unstubAllGlobals();
   });
 
   it("lets a long unbroken surname and handle wrap inside the card", async () => {
