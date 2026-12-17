@@ -54,6 +54,8 @@ const LABEL_CLASS =
 const WARM_MS = 300;
 let lastClosedAt = 0;
 let openTips = 0;
+// Tips still fading out. A warm open cuts their fade, so two never stack.
+const fading = new Set<() => void>();
 
 const RICH_CLASS =
   "max-w-[260px] rounded-os-item border border-os-container bg-os-card px-3 py-2 text-xs leading-relaxed text-foreground shadow-[0_16px_40px_var(--color-os-shadow)]";
@@ -117,11 +119,13 @@ export const Tooltip = forwardRef<
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (!next) {
+      setInstant(openTips > 1);
       setOpen(false);
       return;
     }
     const warm = openTips > 0 || Date.now() - lastClosedAt < WARM_MS;
     setInstant(warm);
+    if (warm) for (const cut of fading) cut();
     if (reason === "hover" && delay > 0 && !warm) {
       timer.current = setTimeout(() => setOpen(true), delay);
       return;
@@ -155,6 +159,14 @@ export const Tooltip = forwardRef<
     duration: instant ? 0 : 120,
     initial: { opacity: 0, transform: "scale(0.97)" },
   });
+  useEffect(() => {
+    if (open || !isMounted) return;
+    const cut = () => setInstant(true);
+    fading.add(cut);
+    return () => {
+      fading.delete(cut);
+    };
+  }, [open, isMounted]);
 
   const childRef = (children as { ref?: unknown }).ref ?? (children.props as { ref?: unknown }).ref;
   const ref = useMergeRefs([refs.setReference, forwardedRef as never, childRef as never]);

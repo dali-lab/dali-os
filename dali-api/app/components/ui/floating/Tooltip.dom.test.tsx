@@ -46,6 +46,38 @@ describe("Tooltip", () => {
     expect(tips()).toContain("Week 2");
   });
 
+  it("cuts the last tip's fade when the next one opens at once, so the two never stack", async () => {
+    vi.useFakeTimers();
+    const { container } = renderDom(
+      <div>
+        <Tooltip content="Week 1">
+          <button type="button">1</button>
+        </Tooltip>
+        <Tooltip content="Week 2">
+          <button type="button">2</button>
+        </Tooltip>
+      </div>,
+    );
+    const [a, b] = [...container.querySelectorAll("button")];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    enter(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(260);
+    });
+    leave(a);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(tips()).toEqual(["Week 1"]);
+    enter(b);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(tips()).toEqual(["Week 2"]);
+  });
+
   it("goes back to waiting once the last tip closed a while ago", async () => {
     vi.useFakeTimers();
     const { container } = renderDom(
