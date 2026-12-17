@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { act, createElement } from "react";
+import { act, createElement, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub, data } from "react-router";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
@@ -84,5 +84,37 @@ describe("MentorNoteOverlay", () => {
       arrow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(closed).toBeGreaterThanOrEqual(1);
+  });
+
+  it("keeps the last note up, dimmed, with the target week while an arrow loads the next one", async () => {
+    let release: (v: unknown) => void = () => {};
+    let calls = 0;
+    const Host = () => {
+      const [id, setId] = useState("n1");
+      return createElement(MentorNoteOverlay, {
+        noteId: id,
+        onClose: () => {},
+        next: id === "n1" ? { label: "Week 7", onClick: () => setId("n2") } : null,
+      });
+    };
+    const Stub = createRoutesStub([
+      { path: "/", Component: Host },
+      {
+        path: "/mentorship/notes/:id",
+        loader: () => (calls++ === 0 ? note : new Promise((r) => (release = r))),
+      },
+    ]);
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => root.render(createElement(Stub, { initialEntries: ["/"] })));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    await act(async () => document.body.querySelector<HTMLButtonElement>('[aria-label="Week 7"]')!.click());
+    const card = document.body.querySelector(".os-modal-card")!;
+    expect(card.querySelector("h2")!.textContent).toBe("Mira Chen");
+    expect(card.textContent).toContain("Week 7");
+    expect(card.textContent).not.toContain("Loading notes");
+    expect(card.querySelector('[aria-busy="true"]')).not.toBeNull();
+    await act(async () => release({ ...note, id: "n2", weekNumber: 7 }));
   });
 });

@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { Button } from "~/components/ui/Button";
 import { IconButton } from "~/components/ui/IconButton";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { cn } from "~/lib/cn";
 import { MentorNoteView, type MentorNoteData } from "./MentorNoteView";
 
 const TITLE_ID = "mentor-note-overlay-title";
@@ -34,16 +35,32 @@ export function MentorNoteOverlay({
   const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
   const doneRef = useRef<HTMLButtonElement>(null);
+  // While an arrow loads another week, the last note stays up, dimmed.
+  const [stepping, setStepping] = useState<string | null>(null);
 
   useEffect(() => {
     if (noteId) load(`/mentorship/notes/${noteId}?overlay`);
+    else setStepping(null);
   }, [noteId, load]);
 
   const loaded = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
   const error = loaded && "error" in loaded ? loaded.error : null;
-  const data = loaded && !("error" in loaded) ? loaded : null;
+  const fresh = loaded && !("error" in loaded) ? loaded : null;
+  const stale = stepping && !error && fetcher.data && !("error" in fetcher.data) ? fetcher.data : null;
+  const data = fresh ?? stale;
+  const pending = !fresh && !!stale;
   const title = data ? `${data.mentee.firstName} ${data.mentee.lastName}`.trim() : "Mentor notes";
-  const week = data ? (data.weekNumber != null ? `Week ${data.weekNumber}` : weekOf(data.weekOfIso)) : null;
+  const week = pending
+    ? stepping
+    : data
+      ? data.weekNumber != null
+        ? `Week ${data.weekNumber}`
+        : weekOf(data.weekOfIso)
+      : null;
+  const step = (s: WeekStep) => () => {
+    setStepping(s.label);
+    s.onClick();
+  };
 
   return (
     <Modal
@@ -69,13 +86,19 @@ export function MentorNoteOverlay({
                 onClose();
               }}
             >
-              <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev?.onClick} disabled={!prev} />
-              <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next?.onClick} disabled={!next} />
+              <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev ? step(prev) : undefined} disabled={!prev} />
+              <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next ? step(next) : undefined} disabled={!next} />
             </span>
           )
         }
       />
-      <div className="min-h-[16rem] max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain">
+      <div
+        aria-busy={pending || undefined}
+        className={cn(
+          "min-h-[16rem] max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain transition-opacity duration-150",
+          pending && "opacity-50",
+        )}
+      >
         {data ? (
           <MentorNoteView data={data} variant="overlay" />
         ) : error ? (
