@@ -167,3 +167,21 @@ describe("SegmentedTabButtons pill variant", () => {
     expect(container.querySelector("[data-label]")).toBeNull();
   });
 });
+
+describe("SegmentedTabButtons tab and panel ids", () => {
+  it("links each tab to the panel it controls when given ids", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        createElement(SegmentedTabButtons, {
+          items: [{ label: "Profile", active: true, id: "t-profile", controls: "panel", onClick: () => {} }],
+        }),
+      );
+    });
+    const tab = container.querySelector('[role="tab"]')!;
+    expect(tab.id).toBe("t-profile");
+    expect(tab.getAttribute("aria-controls")).toBe("panel");
+  });
+});

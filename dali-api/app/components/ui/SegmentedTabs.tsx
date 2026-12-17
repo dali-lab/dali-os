@@ -18,6 +18,9 @@ export type SegmentedTab = {
   count?: number;
   /** A small marker after the label, such as a status dot. */
   badge?: ReactNode;
+  /** The tab's id and the id of the panel it shows, so the two are linked. */
+  id?: string;
+  controls?: string;
 };
 
 /** "sm" is the switcher at rail width — same island, one size down, for places
@@ -183,6 +186,8 @@ export function SegmentedTabButtons({
           }}
           type="button"
           role="tab"
+          id={item.id}
+          aria-controls={item.controls}
           aria-selected={item.active ?? false}
           tabIndex={i === tabbable ? 0 : -1}
           onClick={item.onClick}

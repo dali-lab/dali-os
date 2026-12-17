@@ -219,6 +219,8 @@ export function MemberProfileView({
         variant="pill"
         tabs={TABS.filter((t) => t !== "mentorship" || mentorship).map((t) => ({
           label: TAB_LABELS[t],
+          id: `profile-tab-${t}`,
+          controls: "profile-tabpanel",
           count: t === "activity" && openWarnings > 0 ? openWarnings : undefined,
           active: tab === t,
           onClick: () => setTab(t),
@@ -235,7 +237,12 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div
+        role="tabpanel"
+        id="profile-tabpanel"
+        aria-labelledby={`profile-tab-${tab}`}
+        className="flex min-h-[25vh] flex-col gap-4 pt-4 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+      >
         {tab === "profile" && (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <WorkExperienceCard
