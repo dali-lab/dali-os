@@ -149,6 +149,13 @@ describe("ProfileIdCard", () => {
 });
 
 describe("ProfileIdCard worst-case text", () => {
+  it("grows past the viewport-high floor when its content is longer, instead of spilling off the plate", async () => {
+    await mount({});
+    const card = container.querySelector("aside")!;
+    expect(card.className).toContain("lg:min-h-[max(480px,calc(100dvh-9.5rem))]");
+    expect(card.className).not.toMatch(/(^|\s)lg:h-\[/);
+  });
+
   it("lets a long unbroken surname and handle wrap inside the card", async () => {
     const lastName = "Wolfeschlegelsteinhausenbergerdorff";
     await mount({ member: { ...baseMember, lastName, handle: "awolfeschlegelsteinhausenbergerdorff" } as ProfileMember });
