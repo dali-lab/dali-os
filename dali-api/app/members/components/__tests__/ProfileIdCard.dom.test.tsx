@@ -165,6 +165,17 @@ describe("ProfileIdCard worst-case text", () => {
     expect(h1.nextElementSibling?.className).toContain("wrap-anywhere");
   });
 
+  it("puts a name with a very long word under the avatar at desktop, and hyphenates it", async () => {
+    await mount({ member: { ...baseMember, lastName: "Wolfeschlegelsteinhausenbergerdorff" } as ProfileMember });
+    const h1 = container.querySelector("h1")!;
+    expect(h1.className).toContain("hyphens-auto");
+    expect(h1.parentElement!.parentElement!.className).toContain("lg:flex-col");
+    act(() => root.unmount());
+    container.remove();
+    await mount({});
+    expect(container.querySelector("h1")!.parentElement!.parentElement!.className).not.toContain("lg:flex-col");
+  });
+
   it("breaks a long detail only where it has to, not mid-word at every line end", async () => {
     await mount({ member: { ...baseMember, major: "Computer Science modified with Digital Arts" } as ProfileMember });
     const major = [...container.querySelectorAll("li span")].find((s) => s.textContent === "Computer Science modified with Digital Arts")!;

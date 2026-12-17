@@ -137,6 +137,9 @@ export function ProfileIdCard({
   pass?: ReactNode;
 }) {
   const name = `${member.firstName} ${member.lastName}`;
+  // A word longer than the narrow desktop card's name column would be chopped
+  // into four lines beside the avatar; give such a name the card's full width.
+  const longName = Math.max(...name.split(/\s+/).map((w) => w.length)) > 12;
   const chips = idCardChips({ member, groups, isStaff, isAlumni });
   const links = idCardLinks(member);
   const localTime = useLocalTime(member.timeZone);
@@ -149,7 +152,7 @@ export function ProfileIdCard({
       className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:min-h-[max(480px,calc(100dvh-9.5rem))] lg:flex-col lg:gap-4"
     >
       <div className="flex flex-col gap-4">
-        <div className="flex items-center gap-3.5">
+        <div className={cn("flex items-center gap-3.5", longName && "lg:flex-col lg:items-start")}>
           <div className="shrink-0">
             <ProfilePhotoAvatar
               userId={member.id}
@@ -160,7 +163,7 @@ export function ProfileIdCard({
             />
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="wrap-anywhere text-[26px] font-bold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+            <h1 className="wrap-anywhere hyphens-auto text-[26px] font-bold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
             {subline && <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>}
             {presenceLabel ? (
               <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
