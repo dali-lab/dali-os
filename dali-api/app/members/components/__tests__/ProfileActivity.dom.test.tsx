@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { HistoryTimeline, StandingCard, standingItems } from "../ProfileActivity";
-import { TEXT_ACTION } from "../profile-styles";
+import { TEXT_ACTION, TOUCH_TARGET } from "../profile-styles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -68,6 +68,7 @@ describe("StandingCard", () => {
     await render(createElement(StandingCard, { compliance: withResponse, isSelf: false, termCode: "26S" }));
     const view = [...container.querySelectorAll("button")].find((b) => b.textContent === "View")!;
     expect(view.className).toContain(TEXT_ACTION);
+    expect(view.className).toContain(TOUCH_TARGET);
     await act(async () => view.click());
     const dialog = document.body.textContent ?? "";
     expect(dialog).toContain("Hours per week");

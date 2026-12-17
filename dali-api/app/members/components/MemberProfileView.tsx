@@ -50,7 +50,7 @@ import { BasedInField } from "./BasedInField";
 import { ProfileRequestCta } from "./ProfileRequestButtons";
 import type { LevelUpRequest } from "~/members/lib/level-up-request.server";
 import { ProfileIdCard } from "./ProfileIdCard";
-import { CARD_PRESSABLE, TEXT_ACTION } from "./profile-styles";
+import { CARD_PRESSABLE, TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import { ProfileMentorshipTab } from "./ProfileMentorship";
 import { AchievementsBlock } from "./AchievementsBlock";
 import { HistoryTimeline, StandingCard } from "./ProfileActivity";
@@ -1139,7 +1139,10 @@ function ProfileLevelEditor({
             disabled: reason !== null,
           };
         })}
-        buttonClassName="inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+        buttonClassName={cn(
+          "inline-flex items-center gap-1 rounded-md bg-os-well px-2 py-1 text-xs font-medium leading-4 text-foreground transition-colors hover:bg-os-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40",
+          TOUCH_TARGET,
+        )}
       />
       {error && (
         <span className="text-[10px] leading-tight text-destructive" role="alert">

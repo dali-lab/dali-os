@@ -6,7 +6,7 @@ import { useOsChrome } from "~/components/os-chrome";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
 import { cn } from "~/lib/cn";
-import { TEXT_ACTION } from "./profile-styles";
+import { TEXT_ACTION, TOUCH_TARGET } from "./profile-styles";
 import type { HistoryEvent, HistoryGroup } from "~/members/lib/activity-history";
 import type { ProfilePageData } from "~/members/lib/profile-page.server";
 
@@ -68,7 +68,7 @@ function ResponseButton({ form }: { form: StaffingForm }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={cn("text-[13px]", TEXT_ACTION)}
+        className={cn("text-[13px]", TEXT_ACTION, TOUCH_TARGET)}
       >
         View
       </button>
