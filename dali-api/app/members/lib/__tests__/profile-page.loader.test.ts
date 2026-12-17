@@ -262,9 +262,17 @@ describe("loadProfilePage", () => {
     expect((await run()).mentorship).toBeNull();
   });
 
-  it("lets an admin edit someone else's profile", async () => {
+  it("lets an admin edit someone else's work experience but not their profile", async () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
-    expect((await run()).canEdit).toBe(true);
+    const data = await run();
+    expect(data.canEdit).toBe(false);
+    expect(data.canEditWork).toBe(true);
+  });
+
+  it("keeps work experience read-only for an ordinary peer", async () => {
+    const data = await run();
+    expect(data.canEdit).toBe(false);
+    expect(data.canEditWork).toBe(false);
   });
 });
 

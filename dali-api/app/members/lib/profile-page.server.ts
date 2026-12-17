@@ -156,7 +156,10 @@ export type ProfilePageData = {
   resumeReviewSent: boolean;
   /** Which request buttons this member takes (their "I'm open to"). */
   openTo: { coffeeChats: boolean; resumeReviews: boolean };
+  /** Profile fields and photo: the member only. */
   canEdit: boolean;
+  /** Work experience: the member or an admin. */
+  canEditWork: boolean;
   /** The member's level-up request this term, for Core and the member themself. */
   levelUpRequest: LevelUpRequest | null;
   canManageEligibility: boolean;
@@ -480,7 +483,8 @@ export async function loadProfilePage({
     ]);
   if (!member) throw new Response("Not found", { status: 404 });
 
-  const canEdit = adminViewer || isSelf;
+  const canEdit = isSelf;
+  const canEditWork = adminViewer || isSelf;
   const canSeeCompliance = isSelf || canManageEligibility;
   const mentorshipMode: MentorshipMode | null = isSelf
     ? "self"
@@ -593,7 +597,7 @@ export async function loadProfilePage({
       // Someone who can't edit only ever sees the personal address as the
       // card's fallback when there's no school address.
       personalEmail:
-        canEdit || !(member.daliEmail || member.dartmouthEmail) ? member.personalEmail : null,
+        canEditWork || !(member.daliEmail || member.dartmouthEmail) ? member.personalEmail : null,
       gradProgram: graduateProgramLabel(dartmouthDepartmentClass),
       workExperiences: member.workExperiences.map(({ startDate, endDate, ...w }) => ({
         ...w,
@@ -632,6 +636,7 @@ export async function loadProfilePage({
     resumeReviewSent,
     openTo: { coffeeChats: openToCoffeeChats, resumeReviews: openToResumeReviews },
     canEdit,
+    canEditWork,
     canManageEligibility,
     notes,
     sharedWithMe,
@@ -731,6 +736,7 @@ export async function runProfileAction({
 
   if (intent === "nudge-ce") {
     if (!(await isCore(auth.user.sub))) return { error: "Only Core can send a nudge." };
+    if (auth.user.sub === targetId) return { error: "You can't nudge yourself." };
     const term = await currentTerm(request);
     if (!term) return { error: "There's no current term." };
     await remindMemberCe({ userId: targetId, termCode: term.code, actorId: auth.user.sub });
@@ -742,6 +748,11 @@ export async function runProfileAction({
   }
   if (intent === "resume-review") {
     return sendCoffeeChatInvite(auth.user.sub, targetId, "ResumeReview");
+  }
+
+  const roleIntent = intent === "add-eligibility" || intent === "set-eligibility-level" || intent === "remove-eligibility";
+  if (roleIntent && auth.user.sub === targetId && (await isCore(auth.user.sub))) {
+    return { error: "Your roles are changed by Core, not from your own profile." };
   }
 
   if (intent === "add-eligibility" || intent === "set-eligibility-level") {
@@ -773,7 +784,7 @@ export async function runProfileAction({
   }
 
   if (intent === "update-photo") {
-    if (!(await isAdmin(auth.user.sub)) && auth.user.sub !== targetId) {
+    if (auth.user.sub !== targetId) {
       return { error: "You don't have permission to edit this member." };
     }
     const photoUrlRaw = (form.get("photoUrl") as string | null)?.trim() ?? "";
@@ -788,9 +799,9 @@ export async function runProfileAction({
     return importExperiences(request, form, auth.user.sub, targetId);
   }
 
-  // Default: profile field update. Editable by admins or the member themself.
-  const admin = await isAdmin(auth.user.sub);
-  if (!admin && auth.user.sub !== targetId) {
+  const isSelf = auth.user.sub === targetId;
+  const isWorkIntent = intent === "save-experience" || intent === "delete-experience";
+  if (!isSelf && !(isWorkIntent && (await isAdmin(auth.user.sub)))) {
     return { error: "You don't have permission to edit this member." };
   }
 

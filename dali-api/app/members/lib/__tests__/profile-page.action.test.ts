@@ -79,11 +79,30 @@ describe("who may edit a profile", () => {
     expect(db.workExperience.deleteMany).not.toHaveBeenCalled();
   });
 
-  it("lets an admin edit someone else's profile", async () => {
+  it("refuses an admin editing someone else's profile fields or photo", async () => {
     vi.mocked(isAdmin).mockResolvedValue(true);
-    const res = await run(profile(), { targetId: OTHER });
-    expect(res).toBeInstanceOf(Response);
-    expect(db.user.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: OTHER } }));
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run(profile(), { targetId: OTHER })).toEqual({ error: "You don't have permission to edit this member." });
+    expect(await run({ intent: "update-photo", photoUrl: "http://x/p.png" }, { targetId: OTHER })).toEqual({
+      error: "You don't have permission to edit this member.",
+    });
+    expect(db.user.update).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin add, edit and remove someone else's work experience", async () => {
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    expect(await run({ intent: "save-experience", company: "A", position: "B", startMonth: "2020-01" }, { targetId: OTHER })).toBeNull();
+    expect(db.workExperience.create.mock.calls[0][0].data).toMatchObject({ userId: OTHER });
+    expect(await run({ intent: "delete-experience", experienceId: "e1" }, { targetId: OTHER })).toBeNull();
+    expect(db.workExperience.deleteMany).toHaveBeenCalledWith({ where: { id: "e1", userId: OTHER } });
+  });
+
+  it("refuses a Core member (non-admin) editing someone else's work experience", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent: "save-experience", company: "A", position: "B", startMonth: "2020-01" }, { targetId: OTHER })).toEqual({
+      error: "You don't have permission to edit this member.",
+    });
+    expect(db.workExperience.create).not.toHaveBeenCalled();
   });
 
   it("does not let Core (non-admin) edit profile fields", async () => {
@@ -160,9 +179,6 @@ describe("profile field save", () => {
   it("redirects back to the member's page after a save", async () => {
     const self = (await run(profile())) as Response;
     expect(self.headers.get("Location")).toBe(`/members/${ME}`);
-    vi.mocked(isAdmin).mockResolvedValue(true);
-    const other = (await run(profile(), { targetId: OTHER })) as Response;
-    expect(other.headers.get("Location")).toBe(`/members/${OTHER}`);
   });
 });
 
@@ -285,6 +301,18 @@ describe("Core-only eligibility intents", () => {
     expect(removeEligibility).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["add-eligibility", { domainId: "d1", level: "P1" }],
+    ["set-eligibility-level", { domainId: "d1", level: "P2" }],
+    ["remove-eligibility", { eligibilityId: "el1" }],
+  ])("%s is refused on your own profile, even for Core", async (intent, extra) => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    vi.mocked(isAdmin).mockResolvedValue(true);
+    expect(await run({ intent, ...extra })).toEqual({ error: "Your roles are changed by Core, not from your own profile." });
+    expect(applyEligibilityWithNotify).not.toHaveBeenCalled();
+    expect(removeEligibility).not.toHaveBeenCalled();
+  });
+
   it("lets Core assign a domain level, attributed to the actor", async () => {
     vi.mocked(isCore).mockResolvedValue(true);
     expect(await run({ intent: "add-eligibility", domainId: "d1", level: "P1" }, { sub: "core-1", targetId: OTHER })).toBeNull();
@@ -359,6 +387,12 @@ describe("nudge-ce", () => {
 
   it("refuses anyone who isn't Core", async () => {
     expect(await run({ intent: "nudge-ce" }, { targetId: OTHER })).toEqual({ error: "Only Core can send a nudge." });
+    expect(remindMemberCe).not.toHaveBeenCalled();
+  });
+
+  it("refuses a nudge on your own profile, even for Core", async () => {
+    vi.mocked(isCore).mockResolvedValue(true);
+    expect(await run({ intent: "nudge-ce" })).toEqual({ error: "You can't nudge yourself." });
     expect(remindMemberCe).not.toHaveBeenCalled();
   });
 });

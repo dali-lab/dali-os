@@ -111,6 +111,7 @@ export function MemberProfileView({
     resumeReviewSent,
     openTo,
     canEdit,
+    canEditWork,
     canManageEligibility,
     allDomains,
     photoUrlResolved,
@@ -243,7 +244,7 @@ export function MemberProfileView({
               <WorkExperienceCard
                 memberId={member.id}
                 experiences={member.workExperiences}
-                canEdit={canEdit}
+                canEdit={canEditWork}
                 isSelf={isSelf}
                 resume={resume}
               />
@@ -286,7 +287,7 @@ export function MemberProfileView({
                 <HistoryTimeline
                   groups={data.history}
                   renderTrailing={
-                    canManageEligibility
+                    canManageEligibility && !isSelf
                       ? (e) => {
                           const a = e.assignmentId ? editableAssignments.get(e.assignmentId) : undefined;
                           return a ? <ProfileLevelEditor assignment={a} /> : null;

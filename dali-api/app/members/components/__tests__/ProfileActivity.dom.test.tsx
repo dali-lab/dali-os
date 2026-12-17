@@ -82,6 +82,11 @@ describe("StandingCard", () => {
     expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Nudge"]);
   });
 
+  it("never shows Nudge on your own profile", async () => {
+    await render(createElement(StandingCard, { compliance, isSelf: true, termCode: "26S" }));
+    expect(container.textContent).not.toContain("Nudge");
+  });
+
   it("renders nothing with nothing to stand on", async () => {
     await render(createElement(StandingCard, { compliance: { ce: null, agreements: [], staffingForms: [] } as never, isSelf: true, termCode: "26S" }));
     expect(container.textContent).toBe("");
