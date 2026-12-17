@@ -102,7 +102,9 @@ export const Tooltip = forwardRef<
   });
   const focus = useFocus(context);
   const tap = useClick(context, { enabled: openOnTap, ignoreMouse: true });
-  const dismiss = useDismiss(context);
+  // A label tip is only the control's name, so Escape also reaches whatever
+  // holds the control (a dialog closes on the first press, not the second).
+  const dismiss = useDismiss(context, { bubbles: { escapeKey: variant === "label" } });
   const role = useRole(context, { role: "tooltip" });
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, tap, dismiss, role]);
 

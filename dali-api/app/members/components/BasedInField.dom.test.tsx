@@ -160,4 +160,55 @@ describe("BasedInField", () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  describe("Escape", () => {
+    const esc = (el: Element) => {
+      const e = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+      act(() => el.dispatchEvent(e));
+    };
+
+    it("does not open the list on focus alone", () => {
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      expect(document.querySelector("[role='listbox']")).toBeNull();
+    });
+
+    it("closes an open list, keeps focus and stops there", () => {
+      const reached = vi.fn();
+      document.addEventListener("keydown", reached);
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      act(() => input.dispatchEvent(new MouseEvent("click", { bubbles: true })));
+      expect(document.querySelector("[role='listbox']")).not.toBeNull();
+      esc(input);
+      expect(document.querySelector("[role='listbox']")).toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(reached).not.toHaveBeenCalled();
+      document.removeEventListener("keydown", reached);
+    });
+
+    it("lets Escape through to a surrounding dialog when the list is closed", () => {
+      const reached = vi.fn();
+      document.addEventListener("keydown", reached);
+      const { container } = renderDom(<BasedInField value={freeFound} />);
+      const input = container.querySelector<HTMLInputElement>("input[role='combobox']")!;
+      act(() => input.focus());
+      esc(input);
+      expect(reached).toHaveBeenCalledTimes(1);
+      const clear = container.querySelector<HTMLButtonElement>("button[aria-label='Clear']")!;
+      act(() => clear.focus());
+      esc(clear);
+      expect(reached).toHaveBeenCalledTimes(2);
+      document.removeEventListener("keydown", reached);
+    });
+
+    it("draws its affordances inside the field box", () => {
+      const { container } = renderDom(<BasedInField value={empty} />);
+      const box = container.querySelector("[data-combobox]")!;
+      expect(box.querySelector("input[role='combobox']")).not.toBeNull();
+      expect(box.querySelector("svg")).not.toBeNull();
+    });
+  });
 });

@@ -1676,23 +1676,30 @@ html.os-shell > body::-webkit-scrollbar-track {
 
 /* TimeField is a bordered box around a bare input: the box takes the field
    shape, and the input inside must not draw a second one. */
-.os-shell .os-form [data-time-field] {
+.os-shell .os-form [data-time-field],
+.os-shell .os-form [data-combobox] {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
   border-radius: 8px;
   transition: border-color 0.15s ease;
 }
-.os-shell .os-form [data-time-field]:hover {
+.os-shell .os-form [data-time-field]:hover,
+.os-shell .os-form [data-combobox]:hover {
   border-color: var(--color-os-container-hi);
 }
-.os-shell .os-form [data-time-field]:focus-within {
+.os-shell .os-form [data-time-field]:focus-within,
+.os-shell .os-form [data-combobox]:focus-within {
   border-color: var(--color-os-accent);
 }
-.os-shell .os-form [data-time-field] input[type="text"] {
+.os-shell .os-form [data-time-field] input[type="text"],
+.os-shell .os-form [data-combobox] input[type="text"] {
   background: transparent;
   border: 0;
   border-radius: 0;
   padding: 8px 4px 8px 12px;
+}
+.os-shell .os-form [data-combobox] {
+  padding-right: 12px;
 }
 .os-shell .os-form [data-time-field] button {
   padding-right: 12px;
