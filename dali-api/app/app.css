@@ -373,6 +373,41 @@ input[type="range"] {
   }
 }
 
+/* A soft edge on a region that scrolls, only on the side that still has more.
+ * It masks the content itself, so it works on any ground and in both themes.
+ * The scroll position drives the edges; a region that doesn't overflow (or a
+ * browser without scroll timelines) shows no fade. `-x` is the row version. */
+@property --os-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --os-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes os-scroll-fade {
+  0% { --os-fade-start: 0px; --os-fade-end: 24px; }
+  6% { --os-fade-start: 24px; }
+  94% { --os-fade-end: 24px; }
+  100% { --os-fade-start: 24px; --os-fade-end: 0px; }
+}
+@utility os-scroll-fade {
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--os-fade-start), black calc(100% - var(--os-fade-end)), transparent 100%);
+  @supports (animation-timeline: scroll()) {
+    animation: os-scroll-fade linear both;
+    animation-timeline: scroll(self block);
+  }
+}
+@utility os-scroll-fade-x {
+  mask-image: linear-gradient(to right, transparent 0, black var(--os-fade-start), black calc(100% - var(--os-fade-end)), transparent 100%);
+  @supports (animation-timeline: scroll()) {
+    animation: os-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 /* Drag handles for @dnd-kit sortables: block the browser's default pan/scroll
    handling so the drag sensor can claim the pointer gesture on touch devices.
    Without this a PointerSensor fires pointercancel immediately on mobile and

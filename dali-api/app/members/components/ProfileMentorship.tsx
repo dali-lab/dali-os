@@ -586,7 +586,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <NotesList row={pairing.row} notes={pairing.notes} onOpen={open} />
       </section>
     </div>
@@ -640,7 +640,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
           </div>
         </section>
       </div>
-      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
+      <section className={cn(CARD, "flex flex-col gap-1 px-6 py-5 no-scrollbar os-scroll-fade overscroll-none lg:min-h-0 lg:flex-1 lg:overflow-y-auto")}>
         <div className="flex items-center gap-4 pb-3">
           <MenteeToggle mentees={data.mentees} activeId={active.pairId} onChange={setActiveId} />
         </div>

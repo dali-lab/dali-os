@@ -197,7 +197,7 @@ export function HistoryTimeline({
     <section
       className={cn(
         "flex min-w-0 flex-col gap-1",
-        !plain && "rounded-[14px] bg-os-bg px-6 py-5 no-scrollbar overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
+        !plain && "rounded-[14px] bg-os-bg px-6 py-5 no-scrollbar os-scroll-fade overscroll-none xl:min-h-0 xl:flex-[1.35] xl:overflow-y-auto",
       )}
     >
       {!plain && <h3 className="pb-3 text-lg font-extrabold leading-6 text-foreground">History</h3>}

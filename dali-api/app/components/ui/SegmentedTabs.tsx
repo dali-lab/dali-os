@@ -32,7 +32,7 @@ export type SegmentedVariant = "island" | "pill";
 
 function osSegmentedTrackClass(size: SegmentedSize, variant: SegmentedVariant = "island") {
   if (variant === "pill")
-    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar rounded-full border-2 border-os-container bg-os-bg p-1";
+    return "inline-flex w-fit max-w-full shrink-0 items-center gap-1 overflow-x-auto no-scrollbar os-scroll-fade-x rounded-full border-2 border-os-container bg-os-bg p-1";
   return cn(
     "inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar rounded-[10px] bg-os-well p-0.5",
     size === "md" && "shrink-0",

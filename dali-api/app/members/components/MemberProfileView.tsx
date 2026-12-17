@@ -236,7 +236,7 @@ export function MemberProfileView({
       {/* One well for every tab, with a floor under it so a short tab doesn't
           collapse the page under your scroll offset — same as the project
           page's tab body. */}
-      <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="flex min-h-[25vh] flex-col gap-4 p-4 no-scrollbar os-scroll-fade overscroll-none sm:p-5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
         {tab === "profile" && (
           <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
             <div className="flex flex-col gap-4 empty:hidden">
