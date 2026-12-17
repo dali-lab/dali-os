@@ -68,9 +68,11 @@ function edgeMask({ start, end }: OverflowEdges) {
   return { "--os-edge-mask": `linear-gradient(to right, ${from}, ${to})` } as CSSProperties;
 }
 
-/** When the track scrolls sideways, keeps the open tab on screen and fades the
- *  edge that has more tabs past it. */
-function useTrackOverflow(trackRef: RefObject<HTMLElement | null>, activeKey: string | undefined) {
+function useTrackOverflow(
+  trackRef: RefObject<HTMLElement | null>,
+  activeKey: string | undefined,
+  layoutKey: string,
+) {
   const [edges, setEdges] = useState<OverflowEdges>({ start: false, end: false });
   useLayoutEffect(() => {
     const track = trackRef.current;
@@ -89,7 +91,7 @@ function useTrackOverflow(trackRef: RefObject<HTMLElement | null>, activeKey: st
       track.removeEventListener("scroll", update);
       ro.disconnect();
     };
-  }, [trackRef]);
+  }, [trackRef, layoutKey]);
   useLayoutEffect(() => {
     const track = trackRef.current;
     if (!track || track.scrollWidth <= track.clientWidth) return;
@@ -176,7 +178,8 @@ export function SegmentedTabButtons({
   const refs = useRef<(HTMLElement | null)[]>([]);
   const activeKey = items.find((i) => i.active)?.label;
   const { trackRef, thumb } = useSegmentedThumb(activeKey);
-  const edges = useTrackOverflow(trackRef, activeKey);
+  const linkStrip = items.length > 0 && items.every((i) => i.href);
+  const edges = useTrackOverflow(trackRef, activeKey, `${linkStrip ? "nav" : "tabs"}:${items.map((i) => i.label).join("|")}`);
   const trackProps = {
     "data-overflow-start": edges.start || undefined,
     "data-overflow-end": edges.end || undefined,
@@ -189,7 +192,7 @@ export function SegmentedTabButtons({
     <SubtabLabel label={item.label} icon={item.icon} count={item.count} active={item.active} />
   );
 
-  if (items.length > 0 && items.every((i) => i.href)) {
+  if (linkStrip) {
     return (
       <nav ref={trackRef} className={track} aria-label={label} {...trackProps}>
         <SegmentedThumb thumb={thumb} />

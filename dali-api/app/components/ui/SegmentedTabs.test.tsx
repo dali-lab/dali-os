@@ -193,6 +193,19 @@ describe("SegmentedTabButtons overflow", () => {
     expect(track.style.getPropertyValue("--os-edge-mask")).toMatch(/^linear-gradient\(to right, transparent, #000 24px, #000, #000\)$/);
   });
 
+  it("measures again when tabs are added to a strip already at full width", () => {
+    stubLayout();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    const items = (labels: string[]) => labels.map((label, i) => ({ label, active: i === 0, onClick: () => {} }));
+    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B"]), label: "Sections" })));
+    const track = container.querySelector<HTMLElement>('[role="tablist"]')!;
+    expect(track.hasAttribute("data-overflow-end")).toBe(false);
+    act(() => root.render(createElement(SegmentedTabButtons, { items: items(["A", "B", "C", "D"]), label: "Sections" })));
+    expect(track.hasAttribute("data-overflow-end")).toBe(true);
+  });
+
   it("shows no fade when every tab fits", () => {
     const track = mount(0);
     expect(track.hasAttribute("data-overflow-start")).toBe(false);

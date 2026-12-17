@@ -23,7 +23,6 @@ export function ProjectIconPicker({
   iconEmoji: string | null;
   editing: boolean;
   onChange: (emoji: string | null) => void;
-  /** "band" reads on the dark band header. */
   tone?: "default" | "band";
 }) {
   const [open, setOpen] = useState(false);

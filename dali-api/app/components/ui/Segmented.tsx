@@ -151,7 +151,7 @@ export function Segmented<T extends string>({
               track &&
                 cn(
                   pill ? "rounded-full" : "rounded-md",
-                  size === "md" ? "h-7 text-sm touch:h-[36px]" : "h-6 text-xs touch:h-[36px] touch:text-sm",
+                  size === "md" ? "h-7 text-sm touch:h-[40px]" : "h-6 text-xs touch:h-[40px] touch:text-sm",
                   // Full width splits the row evenly, so side padding would only
                   // push a long label past its share.
                   fullWidth ? "min-w-0 flex-1 truncate px-1.5" : size === "md" ? "px-4" : "px-3",

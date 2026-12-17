@@ -136,6 +136,12 @@ describe("ListView", () => {
     expect(container.textContent).not.toContain("No tasks match");
   });
 
+  it("says filters matched nothing when a filter hides every task on the board", async () => {
+    await render("/?view=list&owner=nobody");
+    expect(container.textContent).toContain("No tasks match");
+    expect(container.textContent).not.toContain("No tasks yet");
+  });
+
   it("shows the search art when filters leave no tasks", async () => {
     await render(`/?view=list&sprint=${new Date(start + 14 * DAY).toISOString().slice(0, 10)}&overdue=1`);
     expect(container.querySelector('[data-empty-state-art="search"]')).not.toBeNull();

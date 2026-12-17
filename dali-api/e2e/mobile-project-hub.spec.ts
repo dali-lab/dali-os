@@ -5,6 +5,7 @@ import { expectInViewport, expectTouchTarget } from './mobile.helpers';
 
 const ADMIN = 'admin@dali.dartmouth.edu';
 const PROJECT = '/projects/project-dali-os';
+const EMPTY_PROJECT = '/projects/project-hood-vr';
 
 test.use({ timezoneId: 'UTC' });
 test.setTimeout(120_000);
@@ -16,8 +17,8 @@ async function hydrated(locator: Locator) {
     .toBe(true);
 }
 
-async function openHub(page: Page, query = '') {
-  await page.goto(`${PROJECT}${query}`, { waitUntil: 'domcontentloaded' });
+async function openHub(page: Page, query = '', project = PROJECT) {
+  await page.goto(`${project}${query}`, { waitUntil: 'domcontentloaded' });
   const tabs = page.getByRole('tablist', { name: 'Project sections' });
   await hydrated(tabs);
   return tabs;
@@ -70,7 +71,7 @@ test.describe('project hub on phones @mobile', () => {
     await hydrated(views);
     for (const name of ['Board', 'List', 'Timeline']) {
       const box = (await views.getByRole('radio', { name, exact: true }).boundingBox())!;
-      expect(box.height, `${name} height`).toBeGreaterThanOrEqual(35.5);
+      expect(box.height, `${name} height`).toBeGreaterThanOrEqual(39.5);
     }
   });
 
@@ -86,7 +87,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('empty board columns stay short and the page, not each column, scrolls', async ({ page }) => {
-    await openHub(page);
+    await openHub(page, '', EMPTY_PROJECT);
     await pickView(page, 'Board');
     const columns = page.locator('.flex-shrink-0.rounded-os-item.bg-os-card');
     const count = await columns.count();
@@ -114,7 +115,7 @@ test.describe('project hub on phones @mobile', () => {
   });
 
   test('the list view keeps its empty message on screen', async ({ page }) => {
-    await openHub(page);
+    await openHub(page, '', EMPTY_PROJECT);
     await pickView(page, 'List');
     const empty = page.getByTestId('list-empty');
     await expect(empty).toBeVisible();
@@ -221,10 +222,8 @@ test.describe('project band header on phones @mobile', () => {
       expect(cur.x, `avatar ${i} overlaps`).toBeGreaterThanOrEqual(prev.x + prev.width - 0.5);
     }
     const addIcon = band.getByRole('button', { name: 'Add icon' });
-    if (await addIcon.count()) {
-      await expectTouchTarget(addIcon, 40, 'Add icon');
-      await expect(addIcon).toHaveClass(/text-os-on-band-meta/);
-    }
+    await expectTouchTarget(addIcon, 40, 'Add icon');
+    await expect(addIcon).toHaveClass(/text-os-on-band-meta/);
   });
 
   test('the cover dialog shows Save without scrolling', async ({ page }) => {

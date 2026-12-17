@@ -167,7 +167,7 @@ export function CoverStudio({
       <ModalFooter
         onCancel={onClose}
         cancelDisabled={working}
-        className="!mt-4 max-md:sticky max-md:-bottom-5 max-md:z-10 max-md:-mx-5 max-md:-mb-5 max-md:bg-os-card max-md:px-5 max-md:py-3 max-md:shadow-[0_-1px_0_var(--color-os-container)]"
+        className="!mt-4 max-md:sticky max-md:-bottom-[20px] max-md:z-10 max-md:-mx-[20px] max-md:-mb-[20px] max-md:bg-os-card max-md:px-[20px] max-md:py-3 max-md:shadow-[0_-1px_0_var(--color-os-container)]"
       >
         <button type="button" disabled={working || submitDisabled} onClick={submit} className="os-btn-primary os-btn-primary--sm">
           {submitLabel}
