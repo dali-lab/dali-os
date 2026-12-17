@@ -131,6 +131,9 @@ describe("SegmentedTabButtons pill variant", () => {
     const [active, idle] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     expect(active.className).toContain("bg-foreground");
     expect(idle.className).not.toContain("bg-foreground");
+    // Three tabs fit a 320px phone: 12px sides until there's room for 16.
+    expect(idle.className).toContain("px-3");
+    expect(idle.className).toContain("min-[360px]:px-4");
   });
 
   it("sizes every label to its extrabold width so the active weight can't shift neighbors", () => {
