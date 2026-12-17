@@ -152,6 +152,28 @@ describe("ProfileMentorshipTab", () => {
     expect(text()).not.toContain("Great pairing session");
   });
 
+  it("titles every card the way the profile's other tabs do, in sentence case", async () => {
+    const titles = () => [...container.querySelectorAll("h3")].map((h) => [h.textContent, h.className]);
+    const views: Array<[ProfileMentorship, string[]]> = [
+      [base("self", { mentor: pairing("p1", "Jonah") }), ["Your 26S goals", "Notes"]],
+      [base("self", { mentees: [pairing("p2", "Sam")] }), ["Your mentees", "Sam's goals", "Notes"]],
+      [base("admin", { mentor: pairing("p1", "Jonah") }), ["Mentor", "26S check-ins"]],
+      [base("admin", { mentees: [pairing("p2", "Sam")] }), ["Mentees", "26S check-ins"]],
+      [base("public", { mentees: [pairing("p2", "Sam")] }), ["Current mentees · 26S"]],
+    ];
+    for (const [data, expected] of views) {
+      await mount(data);
+      expect(titles().map(([t]) => t)).toEqual(expected);
+      for (const [, cls] of titles()) {
+        expect(cls).toContain("text-lg");
+        expect(cls).not.toContain("uppercase");
+      }
+      act(() => root.unmount());
+      container.remove();
+    }
+    await mount(base("public", {}));
+  });
+
   it("presses a lab mentor's mentee card in and rings it on keyboard focus", async () => {
     await mount(base("public", { mentees: [pairing("p2", "Sam")] }));
     const card = container.querySelector('a[href="/members/u-p2"]')!;

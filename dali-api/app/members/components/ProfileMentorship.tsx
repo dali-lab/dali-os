@@ -26,6 +26,7 @@ const CARD = "rounded-3xl bg-os-bg";
 const CHECKIN_CELLS =
   "grid w-fit grid-cols-5 gap-1.5 sm:flex sm:w-auto sm:min-w-0 sm:flex-1 sm:items-center sm:justify-between sm:gap-1";
 const EYEBROW = "text-[13px] font-extrabold uppercase leading-4 tracking-[0.12em] text-os-grey";
+const CARD_TITLE = "text-lg font-extrabold leading-6 text-foreground";
 
 export function ProfileMentorshipTab({
   data,
@@ -440,11 +441,11 @@ function SelfMentee({
             pairId={pairing.pairId}
             goals={pairing.goals}
             canAdd
-            title={<h3 className="text-lg font-extrabold leading-6 text-foreground">Your {term} goals</h3>}
+            title={<h3 className={CARD_TITLE}>Your {term} goals</h3>}
           />
         </section>
         <section className={cn(CARD, "flex flex-col gap-3.5 px-6 py-5 lg:w-[44%] lg:shrink-0")}>
-          <h3 className="text-lg font-extrabold leading-6 text-foreground">Notes</h3>
+          <h3 className={CARD_TITLE}>Notes</h3>
           <Notepad pairId={pairing.pairId} pageId={pairing.sharedPageId} collabToken={collabToken} userName={userName} />
         </section>
       </div>
@@ -476,7 +477,7 @@ function SelfMentor({
       {overlay}
       <section className={cn(CARD, "flex flex-col px-6 pt-4")}>
         <div className="flex items-baseline justify-between pb-2">
-          <span className={EYEBROW}>Your mentees</span>
+          <h3 className={CARD_TITLE}>Your mentees</h3>
           {data.currentWeek != null && data.weekCount > 0 && (
             <span className="text-xs text-os-muted">
               Week <b className="font-extrabold text-foreground">{data.currentWeek} of {data.weekCount}</b>
@@ -523,11 +524,11 @@ function SelfMentor({
               pairId={active.pairId}
               goals={active.goals}
               canAdd
-              title={<span className={EYEBROW}>{active.person.firstName}&apos;s goals</span>}
+              title={<h3 className={CARD_TITLE}>{active.person.firstName}&apos;s goals</h3>}
             />
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-2.5 rounded-2xl bg-os-card px-5 py-4">
-            <span className={EYEBROW}>Notes</span>
+            <h3 className={CARD_TITLE}>Notes</h3>
             <Notepad pairId={active.pairId} pageId={active.sharedPageId} collabToken={collabToken} userName={userName} />
           </div>
         </div>
@@ -541,7 +542,7 @@ function SelfMentor({
 function CheckInsHeader({ term, right }: { term: string; right: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between">
-      <span className={EYEBROW}>{term} check-ins</span>
+      <h3 className={CARD_TITLE}>{term} check-ins</h3>
       <span className="text-[13px] text-os-grey">{right}</span>
     </div>
   );
@@ -555,7 +556,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
       {overlay}
       <div className="flex shrink-0 flex-col gap-4 xl:flex-row">
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <span className={EYEBROW}>Mentor</span>
+          <h3 className={CARD_TITLE}>Mentor</h3>
           <div className="flex items-center gap-3.5">
             <Avatar name={pairing.person.name} photoUrl={pairing.person.photoUrl} size="xl" className="shrink-0" />
             <div className="flex min-w-0 flex-col">
@@ -568,7 +569,7 @@ function AdminMentee({ data, pairing, term }: { data: ProfileMentorship; pairing
           {pairing.oneOnOne && <OneOnOnePill slot={pairing.oneOnOne} />}
         </section>
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <span className={EYEBROW}>{term} check-ins</span>
+          <h3 className={CARD_TITLE}>{term} check-ins</h3>
           <div className={CHECKIN_CELLS}>
             {pairing.row &&
               cells.map((c) => (
@@ -601,7 +602,7 @@ function AdminMentor({ data, term }: { data: ProfileMentorship; term: string }) 
       {overlay}
       <div className="flex shrink-0 flex-col gap-4 xl:flex-row">
         <section className={cn(CARD, "flex flex-1 flex-col gap-3 p-5")}>
-          <span className={EYEBROW}>Mentees</span>
+          <h3 className={CARD_TITLE}>Mentees</h3>
           {data.mentees.map((m) => (
             <div key={m.pairId} className="flex items-center gap-3">
               <Avatar name={m.person.name} photoUrl={m.person.photoUrl} size="lg" className="shrink-0" />
@@ -710,7 +711,7 @@ function PublicMentor({ mentees, past, term }: { mentees: CurrentPairing[]; past
     <div className="flex flex-col gap-4">
       {mentees.length > 0 && (
         <section className={cn(CARD, "flex flex-col gap-4 px-6 py-5")}>
-          <span className={EYEBROW}>Current mentees · {term}</span>
+          <h3 className={CARD_TITLE}>Current mentees · {term}</h3>
           <div className="grid gap-4 sm:grid-cols-2">
             {mentees.map((m) => (
               <Link
