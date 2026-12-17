@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("MoreAboutCard", () => {
   it("wraps a long value between words instead of splitting them", async () => {
-    const Stub = createRoutesStub([{ path: "/", Component: () => createElement(MoreAboutCard, { member, canEdit: false }) }]);
+    const Stub = createRoutesStub([{ path: "/", Component: () => createElement(MoreAboutCard, { member }) }]);
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

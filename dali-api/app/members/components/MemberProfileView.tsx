@@ -255,7 +255,7 @@ export function MemberProfileView({
                 isSelf={isSelf}
                 allowedLevels={allowedLevels}
               />
-              <MoreAboutCard member={member} canEdit={canEdit} />
+              <MoreAboutCard member={member} />
             </div>
             <div className="xl:col-span-2">
               <AchievementsBlock achievements={achievements} showLocked={isSelf || canManageEligibility} />
@@ -571,92 +571,30 @@ const EDITOR_FIELDS = new Set([...ABOUT_FIELDS, ...CONTACT_FIELDS]);
 
 // ─── More about and roles ───────────────────────────────────────────────────
 
-export function moreAboutRows(member: ProfileMember, includeEmpty = false) {
+export function moreAboutRows(member: ProfileMember) {
   return [
     { field: "netId", label: "NetID", value: member.netId },
     { field: "hometown", label: "Hometown", value: member.hometown },
     { field: "birthday", label: "Birthday", value: formatBirthday(member.birthday) },
     { field: "dietaryRestrictions", label: "Dietary", value: member.dietaryRestrictions },
-  ].filter((r) => includeEmpty || Boolean(r.value));
+  ].filter((r) => Boolean(r.value));
 }
 
-export function MoreAboutCard({ member, canEdit }: { member: ProfileMember; canEdit: boolean }) {
-  const rows = moreAboutRows(member, canEdit);
-  const [adding, setAdding] = useState<string | null>(null);
+export function MoreAboutCard({ member }: { member: ProfileMember }) {
+  const rows = moreAboutRows(member);
   if (rows.length === 0) return null;
   return (
     <article className={PROFILE_CARD}>
       <CardHeader title={`More about ${member.firstName}`} />
-      <dl className="flex flex-col px-5 pb-3">
+      <dl className="flex flex-col px-5 pb-2">
         {rows.map((r) => (
-          <div key={r.field} className="flex min-h-[45px] items-center justify-between gap-4 border-b border-os-container py-3 text-sm leading-[18px] last:border-b-0">
+          <div key={r.field} className="flex items-center justify-between gap-4 border-b border-os-container py-3 text-sm last:border-b-0">
             <dt className="shrink-0 text-os-grey">{r.label}</dt>
-            <dd className="flex min-w-0 flex-1 justify-end wrap-anywhere text-right text-foreground">
-              {r.value ??
-                (adding === r.field ? (
-                  <InlineFieldEditor member={member} field={r.field} label={r.label} onDone={() => setAdding(null)} />
-                ) : (
-                  <button type="button" onClick={() => setAdding(r.field)} className={cn(TEXT_ACTION, TAP_AREA)}>
-                    + Add
-                  </button>
-                ))}
-            </dd>
+            <dd className="min-w-0 flex-1 wrap-anywhere text-right text-foreground">{r.value}</dd>
           </div>
         ))}
       </dl>
     </article>
-  );
-}
-
-export function InlineFieldEditor({
-  member,
-  field,
-  label,
-  onDone,
-}: {
-  member: ProfileMember;
-  field: string;
-  label: string;
-  onDone: () => void;
-}) {
-  const fetcher = useFetcher<{ error?: string } | null>();
-  const { formClass } = useOsChrome();
-  const busy = fetcher.state !== "idle";
-  const error = busy ? undefined : fetcher.data?.error;
-  const submitted = useRef(false);
-  useEffect(() => {
-    if (!submitted.current || fetcher.state !== "idle") return;
-    submitted.current = false;
-    if (!fetcher.data?.error) onDone();
-  }, [fetcher.state, fetcher.data, onDone]);
-  return (
-    <fetcher.Form
-      method="post"
-      onSubmit={() => (submitted.current = true)}
-      onKeyDown={(e) => e.key === "Escape" && onDone()}
-      className={cn(formClass, "-my-2 flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5")}
-    >
-      <input type="hidden" name="intent" value="profile" />
-      <PersonalHiddenFields member={member} exclude={new Set([field])} />
-      {field === "birthday" ? (
-        <DateField mode="date" name="birthday" defaultValue="" ariaLabel={label} className="min-w-32 flex-1" />
-      ) : (
-        <input name={field} type="text" aria-label={label} autoFocus className="min-w-32 flex-1" />
-      )}
-      <div className="flex shrink-0 gap-1.5">
-        <Button type="button" variant="secondary" size="xs" onClick={onDone} disabled={busy}>
-          Cancel
-        </Button>
-        <Button type="submit" size="xs" disabled={busy}>
-          Save
-        </Button>
-      </div>
-      {error && (
-        <p role="alert" className="basis-full text-right text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </fetcher.Form>
   );
 }
 
