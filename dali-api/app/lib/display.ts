@@ -1,11 +1,27 @@
 import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 
-/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "" -> "?". */
+const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md)\.?$/i;
+const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+function letters(word: string): string[] {
+  const graphemes = segmenter ? Array.from(segmenter.segment(word), (s) => s.segment) : Array.from(word);
+  return graphemes.filter((g) => /^\p{L}/u.test(g));
+}
+
+const firstLetter = (word: string): string | null => letters(word)[0] ?? null;
+
+const hasCase = (letter: string) => letter.toUpperCase() !== letter.toLowerCase();
+
+/** "Jane Smith" -> "JS"; "Jane" -> "JA"; "Bart Fitz III" -> "BF"; "🌻 Sunny Thảo" -> "ST"; "" -> "?".
+ *  Scripts without capitals (Arabic, Han) take one letter. */
 export function initialsFromName(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return (parts[0]![0]! + parts[parts.length - 1]![0]!).toUpperCase();
+  const words = name.trim().split(/\s+/).filter((w) => firstLetter(w));
+  const named = words.length > 1 ? words.filter((w, i) => i === 0 || !NAME_SUFFIX.test(w)) : words;
+  if (named.length === 0) return "?";
+  const first = firstLetter(named[0]!)!;
+  if (!hasCase(first)) return first;
+  if (named.length === 1) return letters(named[0]!).slice(0, 2).join("").toUpperCase();
+  return (first + firstLetter(named[named.length - 1]!)!).toUpperCase();
 }
 
 /** Two-letter initials derived from a user object. */

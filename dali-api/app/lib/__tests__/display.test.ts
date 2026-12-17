@@ -25,6 +25,25 @@ describe("initialsFromName", () => {
   it("returns ? for whitespace-only string", () => {
     expect(initialsFromName("   ")).toBe("?");
   });
+
+  it("skips a leading emoji instead of splitting it into a broken character", () => {
+    expect(initialsFromName("🌻 Sunny Nguyễn Thị Phương Thảo")).toBe("ST");
+    expect(initialsFromName("🌻")).toBe("?");
+  });
+
+  it("skips name suffixes", () => {
+    expect(initialsFromName("Bartholomew Fitzgerald-Montgomery III")).toBe("BF");
+    expect(initialsFromName("Martin Luther King Jr.")).toBe("MK");
+  });
+
+  it("takes one letter for scripts without capitals", () => {
+    expect(initialsFromName("محمد عبد الرحمن")).toBe("م");
+    expect(initialsFromName("娜 李")).toBe("娜");
+  });
+
+  it("keeps accented letters whole", () => {
+    expect(initialsFromName("Émile Zola")).toBe("ÉZ");
+  });
 });
 
 describe("userInitials", () => {
