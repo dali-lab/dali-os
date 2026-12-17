@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFetcher } from "react-router";
 import { Modal, ModalHeader } from "~/components/Modal";
 import { modalCardClass } from "~/components/os-chrome";
@@ -33,6 +33,7 @@ export function MentorNoteOverlay({
 }) {
   const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
+  const doneRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (noteId) load(`/mentorship/notes/${noteId}?overlay`);
@@ -45,7 +46,13 @@ export function MentorNoteOverlay({
   const week = data ? (data.weekNumber != null ? `Week ${data.weekNumber}` : weekOf(data.weekOfIso)) : null;
 
   return (
-    <Modal open={noteId != null} onClose={onClose} labelledBy={TITLE_ID} containerClassName={modalCardClass("max-w-2xl")}>
+    <Modal
+      open={noteId != null}
+      onClose={onClose}
+      labelledBy={TITLE_ID}
+      initialFocusRef={doneRef}
+      containerClassName={modalCardClass("max-w-2xl")}
+    >
       <ModalHeader
         titleId={TITLE_ID}
         title={title}
@@ -53,10 +60,18 @@ export function MentorNoteOverlay({
         onClose={onClose}
         actions={
           (prev || next) && (
-            <>
+            // The arrows' tooltips would otherwise take the first Escape.
+            <span
+              className="contents"
+              onKeyDownCapture={(e) => {
+                if (e.key !== "Escape") return;
+                e.preventDefault();
+                onClose();
+              }}
+            >
               <IconButton label={prev?.label ?? "No earlier week"} icon={ChevronLeft} onClick={prev?.onClick} disabled={!prev} />
               <IconButton label={next?.label ?? "No later week"} icon={ChevronRight} onClick={next?.onClick} disabled={!next} />
-            </>
+            </span>
           )
         }
       />
@@ -74,7 +89,9 @@ export function MentorNoteOverlay({
         )}
       </div>
       <div className="mt-5 flex justify-end">
-        <Button onClick={onClose}>Done</Button>
+        <Button ref={doneRef} onClick={onClose}>
+          Done
+        </Button>
       </div>
     </Modal>
   );

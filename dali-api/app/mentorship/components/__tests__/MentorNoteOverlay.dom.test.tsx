@@ -72,4 +72,17 @@ describe("MentorNoteOverlay", () => {
     expect(card.querySelector('[role="alert"]')?.textContent).toBe("You can't open this note.");
     expect(document.body.textContent).not.toMatch(/Error 403|Something went wrong/);
   });
+
+  it("opens with focus on Done, and one Escape on a week arrow closes it even with the arrow's tooltip up", async () => {
+    let closed = 0;
+    await mount({ onClose: () => closed++, next: { label: "Week 7", onClick: () => {} } }, () => note);
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    expect(document.activeElement?.textContent).toBe("Done");
+    const arrow = document.body.querySelector<HTMLButtonElement>('[aria-label="Week 7"]')!;
+    act(() => arrow.focus());
+    act(() => {
+      arrow.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(closed).toBeGreaterThanOrEqual(1);
+  });
 });
