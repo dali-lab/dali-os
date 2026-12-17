@@ -30,6 +30,8 @@ export type GridCell = {
   // The viewer is this pair's mentor and the week is due but has no note yet —
   // clicking the cell opens (creates) the note.
   canCreate: boolean;
+  /** Set false when the viewer can't open this submitted note. */
+  canOpen?: boolean;
 };
 
 export type GridMenteeRow = {

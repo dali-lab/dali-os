@@ -16,6 +16,9 @@ const TITLE_ID = "mentor-note-overlay-title";
  */
 type WeekStep = { label: string; onClick: () => void };
 
+export type MentorNoteOverlayError = { id: string; error: "forbidden" | "missing" };
+type Loaded = MentorNoteData | MentorNoteOverlayError;
+
 export function MentorNoteOverlay({
   noteId,
   onClose,
@@ -28,14 +31,16 @@ export function MentorNoteOverlay({
   prev?: WeekStep | null;
   next?: WeekStep | null;
 }) {
-  const fetcher = useFetcher<MentorNoteData>();
+  const fetcher = useFetcher<Loaded>();
   const { load } = fetcher;
 
   useEffect(() => {
-    if (noteId) load(`/mentorship/notes/${noteId}`);
+    if (noteId) load(`/mentorship/notes/${noteId}?overlay`);
   }, [noteId, load]);
 
-  const data = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
+  const loaded = fetcher.data && fetcher.data.id === noteId ? fetcher.data : null;
+  const error = loaded && "error" in loaded ? loaded.error : null;
+  const data = loaded && !("error" in loaded) ? loaded : null;
   const title = data ? `${data.mentee.firstName} ${data.mentee.lastName}`.trim() : "Mentor notes";
   const week = data ? (data.weekNumber != null ? `Week ${data.weekNumber}` : weekOf(data.weekOfIso)) : null;
 
@@ -58,6 +63,10 @@ export function MentorNoteOverlay({
       <div className="min-h-[16rem] max-h-[60vh] overflow-y-auto os-scroll-fade overscroll-contain">
         {data ? (
           <MentorNoteView data={data} variant="overlay" />
+        ) : error ? (
+          <p className="py-10 text-center text-sm text-os-grey" role="alert">
+            {error === "forbidden" ? "You can't open this note." : "This note no longer exists."}
+          </p>
         ) : (
           <p className="py-16 text-center text-sm text-os-muted" role="status">
             Loading notes…

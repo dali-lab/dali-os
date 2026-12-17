@@ -561,6 +561,16 @@ export function GridCellView({
     </span>
   );
 
+  // Submitted, but the viewer can't open it: the dot only.
+  if (cell.state === "submitted" && cell.canOpen === false) {
+    return (
+      <span className={`${base} ${cell.vibe ? `${VIBE_META[cell.vibe].dot} text-black/35` : UNFILLED}`}>
+        {num}
+        <span className="sr-only">Week {cell.week}, note written</span>
+      </span>
+    );
+  }
+
   // Submitted: open the existing note, colored by its vibe.
   if (cell.state === "submitted") {
     // A started note with no rating still reads as "not filled in". Under Core

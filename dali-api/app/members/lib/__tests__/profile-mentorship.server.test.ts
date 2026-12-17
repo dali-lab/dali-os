@@ -10,6 +10,10 @@ vi.mock("~/lib/db.server", () => ({
 vi.mock("~/lib/photo", () => ({ resolvePhotoUrl: vi.fn(async (raw: string | null) => raw) }));
 vi.mock("~/lib/env.server", () => ({ getEnv: () => ({ SLACK_TEAM_ID: "T1" }) }));
 vi.mock("~/mentorship/lib/mentor-grid.server", () => ({ buildGrid: vi.fn() }));
+vi.mock("~/mentorship/lib/visibility", () => ({
+  canViewMentorship: vi.fn(async () => true),
+  canViewMentorNote: vi.fn(async () => true),
+}));
 vi.mock("~/mentorship/lib/note-body.server", () => ({ readMentorNoteBlocks: vi.fn(async () => [{ content: "Shipped a PR" }]) }));
 vi.mock("~/mentorship/lib/pair-details.server", async () => ({
   ...(await vi.importActual<object>("~/mentorship/lib/pair-details.server")),
@@ -19,6 +23,7 @@ vi.mock("~/mentorship/lib/pair-details.server", async () => ({
 import { prisma } from "~/lib/db.server";
 import { buildGrid } from "~/mentorship/lib/mentor-grid.server";
 import { loadPairDetails } from "~/mentorship/lib/pair-details.server";
+import { canViewMentorNote, canViewMentorship } from "~/mentorship/lib/visibility";
 import { hasMentorship, loadProfileMentorship } from "../profile-mentorship.server";
 
 const db = prisma as any;
@@ -96,6 +101,47 @@ describe("loadProfileMentorship", () => {
     expect(db.mentorNote.findMany).not.toHaveBeenCalled();
     expect(data.mentor?.notes).toEqual([]);
     expect(data.mentor?.person.slackUrl).toBe("https://slack.com/app_redirect?team=T1&channel=U9");
+  });
+
+  describe("which check-in cells open", () => {
+    const cell = (week: number, noteId: string | null) => ({
+      week,
+      weekOfIso: "",
+      state: noteId ? "submitted" : "missing",
+      noteId,
+      vibe: null,
+      canCreate: !noteId,
+    });
+    beforeEach(() => {
+      vi.mocked(buildGrid).mockResolvedValue({
+        weeks: [1, 2, 3],
+        currentWeek: 3,
+        termSelected: true,
+        mentors: [{ mentor: {} as never, rows: [{ pairId: "p2", cells: [cell(1, "n1"), cell(2, "n2"), cell(3, null)] } as never] }],
+      });
+      db.mentorNote.findMany.mockResolvedValue([
+        { id: "n1", mentorId: "mira", pageId: "pg1" },
+        { id: "n2", mentorId: "mira", pageId: "pg2" },
+      ]);
+    });
+
+    it("keeps a mentor who isn't a lab mentor from opening or starting notes, since the note page would refuse", async () => {
+      vi.mocked(canViewMentorship).mockResolvedValueOnce(false);
+      const cells = (await load("self")).mentees.find((m) => m.pairId === "p2")!.row!.cells;
+      expect(cells.map((c) => [c.canOpen, c.canCreate])).toEqual([
+        [false, false],
+        [false, false],
+        [undefined, false],
+      ]);
+      expect(canViewMentorNote).not.toHaveBeenCalled();
+    });
+
+    it("opens only the notes the viewer passes the per-note check for", async () => {
+      vi.mocked(canViewMentorNote).mockImplementation(async (_v, n) => n.pageId === "pg1");
+      const cells = (await load("self")).mentees.find((m) => m.pairId === "p2")!.row!.cells;
+      expect(cells.map((c) => c.canOpen)).toEqual([true, false, undefined]);
+      expect(cells[2].canCreate).toBe(true);
+    });
   });
 
   it("reports whether there is anything to show", async () => {

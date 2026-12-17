@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, data } from "react-router";
 import { MentorNoteOverlay } from "~/mentorship/components/MentorNoteOverlay";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -63,5 +63,13 @@ describe("MentorNoteOverlay", () => {
     expect(text).not.toMatch(/Nov 2|Author|Open in Drive|Vibe check/);
     expect(card.querySelector('[aria-label="Week 7"]')).not.toBeNull();
     expect([...card.querySelectorAll("button")].filter((b) => b.textContent === "Done")).toHaveLength(1);
+  });
+
+  it("says so inline when the viewer can't open the note, instead of the page's error screen", async () => {
+    await mount({}, () => data({ id: "n1", error: "forbidden" }, { status: 403 }));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    const card = document.body.querySelector(".os-modal-card")!;
+    expect(card.querySelector('[role="alert"]')?.textContent).toBe("You can't open this note.");
+    expect(document.body.textContent).not.toMatch(/Error 403|Something went wrong/);
   });
 });
