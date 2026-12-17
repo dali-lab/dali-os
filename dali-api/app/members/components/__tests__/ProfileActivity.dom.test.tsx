@@ -97,7 +97,7 @@ describe("HistoryTimeline", () => {
   const groups = [
     {
       termCode: "26S",
-      events: [{ key: "p", date: "2026-03-30T00:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering · P1", strong: true, assignmentId: "a1" }],
+      events: [{ key: "p", date: "2026-03-30T00:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering", level: "P1", strong: true, assignmentId: "a1" }],
     },
   ];
 
@@ -109,6 +109,13 @@ describe("HistoryTimeline", () => {
     expect(text).toContain("Mar 30");
     expect(text).toContain("Joined Tuck Alumni Connect");
     expect(text).toContain("Project · Engineering · P1 · Mar 30");
+  });
+
+  it("leaves the level out of the meta line when Core's level editor sits beside it", async () => {
+    await render(createElement(HistoryTimeline, { groups, renderTrailing: () => createElement("span", null, "P1 editor") }));
+    const text = container.textContent ?? "";
+    expect(text).toContain("Project · Engineering · Mar 30");
+    expect(text).not.toContain("Engineering · P1");
   });
 
   it("keeps the card and title in the public view, without an inner scroll", async () => {

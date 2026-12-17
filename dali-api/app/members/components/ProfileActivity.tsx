@@ -169,7 +169,7 @@ function EventRow({ event, trailing }: { event: HistoryEvent; trailing?: ReactNo
           <span className={event.strong ? "font-semibold" : "font-medium"}>{event.title}</span>
         </span>
         <span className="text-sm text-os-grey">
-          {[event.meta, event.date ? shortDate(event.date) : null].filter(Boolean).join(" · ")}
+          {[event.meta, trailing ? null : event.level, event.date ? shortDate(event.date) : null].filter(Boolean).join(" · ")}
         </span>
       </span>
       {trailing && <span className="shrink-0 self-start">{trailing}</span>}
