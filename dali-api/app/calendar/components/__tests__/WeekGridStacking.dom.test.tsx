@@ -22,7 +22,7 @@ describe("WeekGrid stacking", () => {
     const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, stickyHeader: true }));
     const root = view.container.querySelector<HTMLElement>("[data-week-grid]")!;
     expect(root.classList.contains("isolate")).toBe(true);
-    const raised = root.querySelectorAll(`.${Z.takeover.replace(/[[\]]/g, "\\$&")}`);
+    const raised = Array.from(root.querySelectorAll("*")).filter((el) => el.classList.contains(Z.takeover));
     expect(raised.length).toBeGreaterThan(0);
   });
 });
