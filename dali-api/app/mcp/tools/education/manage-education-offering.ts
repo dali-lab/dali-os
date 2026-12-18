@@ -2,6 +2,8 @@ import { runOfferingAction } from "~/education/lib/offerings.server";
 import { isOfferingManager } from "~/education/lib/access.server";
 import { setFormBinding } from "~/education/lib/feedback.server";
 import { isCore } from "~/lib/roles";
+import { prisma } from "~/lib/db.server";
+import { toDatetimeLocal } from "~/education/lib/datetime-local";
 import {
   requireForAction,
   McpNotFoundError,
@@ -14,7 +16,7 @@ import {
 export const MANAGE_EDUCATION_OFFERING_TOOL = {
   name: "manage_education_offering",
   description:
-    "Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template.",
+    "Create, update, publish or archive, duplicate or delete an education offering, or bind its feedback forms. Actions: create (Core only) · update (instructor/Core) · set_status (instructor/Core) · delete (Core, Draft only) · duplicate (Core only) · set_form_binding (instructor/Core). Instructors are managed with manage_offering_instructors; decision-email copy with manage_email_template. update keeps any field you omit.",
   inputSchema: {
     type: "object" as const,
     properties: {
@@ -114,15 +116,7 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
       "startsAt",
       "endsAt",
     ],
-    update: [
-      "offeringId",
-      "title",
-      "capacity",
-      "registrationOpensAt",
-      "registrationClosesAt",
-      "startsAt",
-      "endsAt",
-    ],
+    update: ["offeringId"],
     set_status: ["offeringId", "status"],
     delete: ["offeringId"],
     duplicate: ["offeringId"],
@@ -176,6 +170,29 @@ export async function runManageEducationOffering(ctx: McpCtx, args: Args) {
   fd.set("intent", intent);
 
   if (args.offeringId) fd.set("offeringId", args.offeringId);
+  if (args.action === "update") {
+    const stored = await prisma.educationOffering.findUnique({
+      where: { id: args.offeringId! },
+      select: {
+        title: true,
+        capacity: true,
+        registrationOpensAt: true,
+        registrationClosesAt: true,
+        requiresReview: true,
+        calendarEmail: true,
+      },
+    });
+    if (!stored) throw new McpNotFoundError("Offering not found");
+    args = {
+      ...args,
+      title: args.title ?? stored.title,
+      capacity: args.capacity ?? stored.capacity,
+      registrationOpensAt: args.registrationOpensAt ?? toDatetimeLocal(stored.registrationOpensAt),
+      registrationClosesAt: args.registrationClosesAt ?? toDatetimeLocal(stored.registrationClosesAt),
+      requiresReview: args.requiresReview ?? stored.requiresReview,
+      calendarEmail: args.calendarEmail ?? stored.calendarEmail ?? "",
+    };
+  }
   if (args.type) fd.set("type", args.type);
   if (args.title !== undefined) fd.set("title", args.title);
   if (args.capacity !== undefined) fd.set("capacity", String(args.capacity));

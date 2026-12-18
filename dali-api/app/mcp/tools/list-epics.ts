@@ -1,10 +1,10 @@
-// MCP `list_epics` — epics on a project with their user stories.
-
 import { prisma } from "~/lib/db.server";
 import { TASK_STATUSES, type TaskStatus } from "~/projects/lib/task-board";
 import { loadProjectRollups } from "~/projects/lib/rollup-status.server";
 import { pageArray, pageProps, type PageArgs } from "../pagination";
 import { rollupFields } from "./_status-override";
+import { requireBoardRead } from "./access";
+import { McpNotFoundError } from "../errors";
 
 const PAGE_LIMITS = { defaultLimit: 50, maxLimit: 200 };
 
@@ -34,7 +34,13 @@ export const LIST_EPICS_TOOL = {
 
 type Input = PageArgs & { projectId: string; status?: TaskStatus[] };
 
-export async function runListEpics(_callerId: string, input: Input) {
+export async function runListEpics(callerId: string, input: Input) {
+  const project = await prisma.project.findUnique({
+    where: { id: input.projectId },
+    select: { kind: true },
+  });
+  if (!project) throw new McpNotFoundError("Project not found");
+  await requireBoardRead(callerId, project.kind);
   const [fetched, rollups] = await Promise.all([
     prisma.epic.findMany({
       where: { projectId: input.projectId },

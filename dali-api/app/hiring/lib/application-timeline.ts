@@ -26,6 +26,11 @@ export type TimelineEntry = {
   leadsOnly: boolean;
 };
 
+/** Draft and Final decisions are lead-only; a released one is the applicant's actual outcome. */
+export function isLeadsOnlyDecision(d: { stage: string }): boolean {
+  return d.stage !== "Released";
+}
+
 type StatusUpdateRow = { newStatus: string; createdAt: string | Date };
 
 type DecisionRow = {
@@ -139,9 +144,7 @@ export function buildApplicationTimeline(input: {
       tone: DECISION_TONES[d.type] ?? "neutral",
       detail: d.notes?.trim() || null,
       by: d.madeByName ?? null,
-      // Draft and Final decisions are lead-only; a released one is the
-      // applicant's actual outcome and can be shown to reviewers.
-      leadsOnly: d.stage !== "Released",
+      leadsOnly: isLeadsOnlyDecision(d),
     });
   }
 

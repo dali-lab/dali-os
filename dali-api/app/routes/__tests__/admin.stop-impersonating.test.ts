@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("~/lib/betterauth-compat.server", () => ({ getBetterAuthUser: vi.fn() }));
+vi.mock("~/lib/betterauth-compat.server", () => ({ resolveBetterAuthAuth: vi.fn() }));
 vi.mock("~/lib/betterauth.server", () => ({ auth: { api: { stopImpersonating: vi.fn() } } }));
 vi.mock("~/lib/audit", () => ({ logAuditEvent: vi.fn() }));
 vi.mock("~/lib/impersonation-restore.server", () => ({
@@ -8,7 +8,7 @@ vi.mock("~/lib/impersonation-restore.server", () => ({
   clearAdminSessionCookieHeader: vi.fn(async () => "dali.admin_session=; Max-Age=0"),
 }));
 
-import { getBetterAuthUser } from "~/lib/betterauth-compat.server";
+import { resolveBetterAuthAuth } from "~/lib/betterauth-compat.server";
 import { auth } from "~/lib/betterauth.server";
 import { logAuditEvent } from "~/lib/audit";
 import { redirectRestoringAdmin } from "~/lib/impersonation-restore.server";
@@ -20,7 +20,7 @@ const run = () => action({ request: request() });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(getBetterAuthUser).mockResolvedValue({ sub: "member-1" } as never);
+  vi.mocked(resolveBetterAuthAuth).mockResolvedValue({ user: { sub: "member-1" }, sessionId: "s1", impersonatedBy: "admin-1" } as never);
   stop.mockResolvedValue({ headers: new Headers({ "set-cookie": "dali.session_token=admin; Path=/" }) } as never);
   vi.mocked(redirectRestoringAdmin).mockResolvedValue(null);
 });
@@ -30,12 +30,23 @@ describe("POST /admin/stop-impersonating", () => {
     const res = await run();
     expect(res.headers.get("Location")).toBe("/");
     expect(res.headers.get("set-cookie")).toContain("dali.session_token=admin");
-    expect(logAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: "admin.impersonate.stop", userId: "member-1" }));
     expect(redirectRestoringAdmin).not.toHaveBeenCalled();
   });
 
+  it("audits the admin as the actor and the impersonated member as the target", async () => {
+    const req = request();
+    await action({ request: req });
+    expect(logAuditEvent).toHaveBeenCalledWith({
+      action: "admin.impersonate.stop",
+      userId: "admin-1",
+      targetId: "member-1",
+      metadata: { targetUserId: "member-1" },
+      request: req,
+    });
+  });
+
   it("restores the admin from admin_session once the impersonation has lapsed", async () => {
-    vi.mocked(getBetterAuthUser).mockResolvedValue(null);
+    vi.mocked(resolveBetterAuthAuth).mockResolvedValue(null);
     const restored = new Response(null, { status: 302, headers: { Location: "/" } });
     vi.mocked(redirectRestoringAdmin).mockResolvedValue(restored);
     expect(await run()).toBe(restored);
@@ -51,7 +62,7 @@ describe("POST /admin/stop-impersonating", () => {
   });
 
   it("goes home and clears admin_session when nothing can be restored", async () => {
-    vi.mocked(getBetterAuthUser).mockResolvedValue(null);
+    vi.mocked(resolveBetterAuthAuth).mockResolvedValue(null);
     const res = await run();
     expect(res.status).toBe(302);
     expect(res.headers.get("Location")).toBe("/");

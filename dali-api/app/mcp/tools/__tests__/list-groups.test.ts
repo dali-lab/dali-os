@@ -4,11 +4,15 @@ vi.mock("~/lib/groups.server", () => ({
   listAllGroups: vi.fn(),
 }));
 
+vi.mock("~/lib/roles", () => ({ isCurrentMember: vi.fn() }));
+
 import { listAllGroups } from "~/lib/groups.server";
+import { isCurrentMember } from "~/lib/roles";
 import { runListGroups, LIST_GROUPS_TOOL } from "~/mcp/tools/list-groups";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(isCurrentMember).mockResolvedValue(true);
 });
 
 const ACTIVE_GROUP = {
@@ -34,6 +38,14 @@ const ARCHIVED_GROUP = {
 describe("list_groups", () => {
   it("requires the mcp:read scope", () => {
     expect(LIST_GROUPS_TOOL.requiredScope).toBe("mcp:read");
+  });
+
+  it("refuses a caller who isn't a current member, like the web groups page", async () => {
+    vi.mocked(isCurrentMember).mockResolvedValue(false);
+    vi.mocked(listAllGroups).mockResolvedValue([ACTIVE_GROUP]);
+    await expect(runListGroups("alum", {})).rejects.toMatchObject({ status: 403 });
+    expect(isCurrentMember).toHaveBeenCalledWith("alum");
+    expect(listAllGroups).not.toHaveBeenCalled();
   });
 
   it("lists every group, not just the caller's own", async () => {

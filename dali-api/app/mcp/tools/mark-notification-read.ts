@@ -1,14 +1,8 @@
-// MCP `mark_notification_read` — clear a notification from the caller's
-// inbox/tasks. Mirrors `api.notifications.$id.read.ts` (single) and the bulk
-// POST on `api.notifications.ts` (all=true). Meeting-invite notifications stay
-// as todos until the recipient RSVPs; form todos stay open until their form is
-// submitted (but can be force-dismissed with action="dismiss"). Requires
-// `mcp:write`.
-
 import { prisma } from "~/lib/db.server";
 import { isSelfClearingFormTodo, SELF_CLEARING_FORM_TODO } from "~/lib/tasks.server";
 import { publishNotificationChange } from "~/lib/notify-stream.server";
 import { ONBOARDING_EVENT_TYPE } from "~/members/lib/welcome.server";
+import { ANSWER_TO_CLEAR_EVENTS } from "~/members/lib/coffee-chat";
 
 export const MARK_NOTIFICATION_READ_TOOL = {
   name: "mark_notification_read",
@@ -17,6 +11,7 @@ export const MARK_NOTIFICATION_READ_TOOL = {
     "Pass `all: true` to bulk-clear the entire inbox (same as the web \"mark all read\" button). " +
     "For a single notification, `notificationId` is required. " +
     "Meeting invites are not cleared — use `rsvp_to_notification` for those. " +
+    "Coffee chat and resume review invites only clear once answered. " +
     "Form todos only clear when their form is submitted, unless you pass `action: \"dismiss\"` to force-clear. " +
     "Pass `action: \"unread\"` to re-open a previously cleared notification.",
   inputSchema: {
@@ -69,7 +64,7 @@ export class NotificationForbiddenError extends Error {
 
 export type MarkNotificationReadResult =
   | { ok: true; alreadyRead: boolean; skipped?: undefined; cleared?: undefined }
-  | { ok: true; alreadyRead?: undefined; skipped: "meeting-invite" | "form-todo" | "onboarding"; cleared?: undefined }
+  | { ok: true; alreadyRead?: undefined; skipped: "meeting-invite" | "form-todo" | "onboarding" | "coffee-chat-invite"; cleared?: undefined }
   | { ok: true; cleared: number; alreadyRead?: undefined; skipped?: undefined };
 
 export async function runMarkNotificationRead(
@@ -116,6 +111,10 @@ export async function runMarkNotificationRead(
   });
   if (!existing) throw new NotificationNotFoundError(input.notificationId);
   if (existing.recipientUserId !== callerId) throw new NotificationForbiddenError();
+
+  if (existing.eventType && ANSWER_TO_CLEAR_EVENTS.includes(existing.eventType)) {
+    return { ok: true, skipped: "coffee-chat-invite" };
+  }
 
   const isMeetingInvite =
     existing.kind === "MeetingInvite" && !!existing.scheduledMeetingId;
