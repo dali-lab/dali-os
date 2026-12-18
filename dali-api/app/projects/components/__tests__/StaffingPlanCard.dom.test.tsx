@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { StaffingPlanSubtitle } from "../StaffingPlanCard";
+import { FinalizeAction, StaffingPlanSubtitle } from "../StaffingPlanCard";
 import type { StaffingPlan } from "~/projects/lib/staffing-plan";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,10 +59,10 @@ describe("StaffingPlanSubtitle", () => {
     expect(trigger()).toBeUndefined();
   });
 
-  it("opens the plan on click: spots against assignments, team size, PI, funding and note", async () => {
+  it("shows the plan on focus: spots against assignments, team size, PI, funding and note", async () => {
     await mount(plan);
     expect(trigger()!.textContent).toBe("1 of 3 assigned");
-    await act(async () => trigger()!.click());
+    await act(async () => trigger()!.focus());
     const text = document.body.textContent ?? "";
     expect(text).toContain("Planned for this term");
     expect(text).toContain("iOS1 of 2");
@@ -69,6 +71,35 @@ describe("StaffingPlanSubtitle", () => {
     expect(text).toContain("PIAda Lovelace");
     expect(text).toContain("FundingDALI PTAEO · $8,000");
     expect(text).toContain("Hardware heavy");
+  });
+
+  it("renders the overlay on an opaque card background and a pill without underline", async () => {
+    await mount(plan);
+    expect(trigger()!.className).toMatch(/rounded-full/);
+    expect(trigger()!.className).not.toMatch(/border/);
+    expect(trigger()!.className).not.toMatch(/underline/);
+    await act(async () => trigger()!.focus());
+    const tip = document.querySelector('[role="tooltip"]') as HTMLElement;
+    expect(tip.querySelector(".bg-os-card") ?? tip.closest(".bg-os-card") ?? (tip.className.includes("bg-os-card") ? tip : null)).not.toBeNull();
+    expect(trigger()!.getAttribute("aria-describedby")).toBe(tip.id);
+  });
+
+  it("turns amber when assigned exceeds planned", async () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(createElement(StaffingPlanSubtitle, { projectName: "A", assignedCount: 5, assignedByDomain: new Map(), plan }));
+    });
+    expect(trigger()!.className).toMatch(/bg-os-amber\/25/);
+  });
+
+  it("keeps a long note and a long spot name inside the overlay", async () => {
+    await mount({ ...plan, note: "Partner wants a weekly demo. ".repeat(40), spots: [{ domainId: "x", name: "Product design and user experience research", slots: 1 }], total: 1 });
+    await act(async () => trigger()!.focus());
+    const tip = document.querySelector('[role="tooltip"]') as HTMLElement;
+    expect(tip.querySelector("p")!.className).toMatch(/max-h-40.*overflow-y-auto/);
+    expect(tip.querySelector("li span")!.className).toMatch(/break-words/);
   });
 
   it("keeps a press on the trigger from starting a column drag", async () => {
@@ -95,16 +126,121 @@ describe("StaffingPlanSubtitle", () => {
         }),
       );
     });
-    expect(container.textContent).toBe("2 of 3 assigned· 1 possible hire");
+    expect(container.textContent).toBe("2 of 3 assigned1 possible hire");
   });
 
   it("labels a plan with no spots and leaves out what wasn't set", async () => {
     await mount({ spots: [], total: 0, pi: null, funding: null, note: "Waiting on the partner" });
     expect(trigger()!.textContent).toBe("1 assigned");
-    await act(async () => trigger()!.click());
+    await act(async () => trigger()!.focus());
     const text = document.body.textContent ?? "";
     expect(text).toContain("No spots planned.");
     expect(text).not.toContain("Funding");
     expect(text).not.toContain("PI");
+  });
+});
+
+async function renderFinalize(state: "none" | "unfinalized" | "drifted" | "finalized") {
+  await act(async () => {
+    root.render(
+      createElement(FinalizeAction, { projectName: "Alpha", state, pending: 1, canManage: true, tooltip: "t", onFinalize: () => {} }),
+    );
+  });
+}
+const celebrating = () => container.querySelector(".os-finalize-pop");
+
+describe("FinalizeAction celebration", () => {
+  const mountEmpty = () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+  };
+
+  it("plays when the project moves from unfinalized to finalized", async () => {
+    mountEmpty();
+    await renderFinalize("unfinalized");
+    expect(celebrating()).toBeNull();
+    await renderFinalize("finalized");
+    expect(celebrating()).not.toBeNull();
+    expect(container.querySelector(".os-finalize-ring")).not.toBeNull();
+    expect(container.querySelector(".os-finalize-label")!.textContent).toBe("Finalized");
+    expect(container.querySelector("button")!.getAttribute("aria-label")).toBe("Finalize Alpha");
+  });
+
+  it("does not play on the first render of an already finalized project", async () => {
+    mountEmpty();
+    await renderFinalize("finalized");
+    expect(celebrating()).toBeNull();
+    expect(container.querySelector(".os-finalize-ring")).toBeNull();
+    expect(container.querySelector("button")!.textContent).toBe("Finalized");
+  });
+
+  it("stops after it has played", async () => {
+    vi.useFakeTimers();
+    try {
+      mountEmpty();
+      await renderFinalize("unfinalized");
+      await renderFinalize("finalized");
+      expect(celebrating()).not.toBeNull();
+      await act(async () => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(celebrating()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not play for drifted, and the animation is off under reduced motion", async () => {
+    mountEmpty();
+    await renderFinalize("unfinalized");
+    await renderFinalize("drifted");
+    expect(celebrating()).toBeNull();
+    const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+    const reduced = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce) {\n  .os-enter-rise"));
+    expect(reduced.slice(0, 400)).toMatch(/\.os-finalize-pop[\s\S]*\.os-finalize-ring[\s\S]*animation: none/);
+  });
+});
+
+describe("staffing band contrast", () => {
+  const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+  const LIGHT = css.indexOf("html.light .os-shell,\n.light {");
+  const hex = (name: string, theme: "dark" | "light") => {
+    const re = new RegExp(`--(?:color-)?${name}:\\s*(#[0-9a-fA-F]{6})`);
+    const m = css.slice(theme === "dark" ? 0 : LIGHT).match(re) ?? css.match(re);
+    if (!m) throw new Error(name);
+    return m[1];
+  };
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c: number[]) => {
+    const [r, g, b] = c.map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a: number[], b: number[]) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  it.each(["light", "dark"] as const)("on-band text, meta text and amber pill meet AA in %s", (theme) => {
+    const band = rgb(hex("os-band", theme));
+    const white = rgb(hex("os-on-band", theme));
+    const meta = white.map((v, i) => v * 0.78 + band[i] * 0.22);
+    expect(ratio(white, band)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(meta, band)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(rgb(hex("os-incomplete-ink", theme)), rgb(hex("os-incomplete-fill", theme)))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(rgb(hex("os-incomplete-fill", theme)), band)).toBeGreaterThanOrEqual(3);
+  });
+
+  it.each(["light", "dark"] as const)("the gray chip and the amber chip keep readable text in %s", (theme) => {
+    const band = rgb(hex("os-band", theme));
+    const white = rgb(hex("os-on-band", theme));
+    const amber = rgb(hex("os-amber", theme));
+    const mix = (top: number[], under: number[], a: number) => top.map((v, i) => v * a + under[i] * (1 - a));
+    const chip = mix(white, band, 0.1);
+    const meta = mix(white, chip, 0.78);
+    expect(ratio(meta, chip)).toBeGreaterThanOrEqual(4.5);
+    const amberChip = mix(amber, band, 0.25);
+    expect(ratio(white, amberChip)).toBeGreaterThanOrEqual(4.5);
+    const button = mix(white, band, 0.15);
+    expect(ratio(white, button)).toBeGreaterThanOrEqual(4.5);
   });
 });

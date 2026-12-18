@@ -38,7 +38,7 @@ const TYPES: { value: OfferingType; label: string }[] = [
 ];
 
 const CHIP =
-  "inline-flex items-center gap-1.5 rounded-full bg-os-bg/85 px-3 py-[5px] text-xs font-semibold text-foreground";
+  "inline-flex items-center gap-1.5 bg-os-bg/85 px-3 py-[5px] text-xs font-semibold text-foreground";
 
 export function whenLabel(o: Pick<BrowseOffering, "startsAt" | "endsAt" | "sessionCount">, tz: string) {
   if (!o.startsAt) return "Dates TBD";
@@ -99,17 +99,34 @@ function OfferingFilters({
   );
 }
 
-function SignUpChip({ open }: { open: boolean }) {
+function SignUpEyebrow({ open }: { open: boolean }) {
   return (
-    <span className={CHIP}>
-      <span
-        aria-hidden
-        className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-os-green" : "bg-os-grey")}
-      />
+    <div
+      data-testid="signup-eyebrow"
+      className={cn(
+        "flex items-center gap-1.5 text-xs font-semibold",
+        open ? "text-os-green" : "text-os-grey",
+      )}
+    >
+      <span aria-hidden className="relative flex h-2 w-2">
+        {open && (
+          <span
+            data-testid="signup-pulse"
+            className="absolute inline-flex h-full w-full rounded-full bg-os-green opacity-60 motion-safe:animate-ping"
+          />
+        )}
+        <span className={cn("relative inline-flex h-2 w-2 rounded-full", open ? "bg-os-green" : "bg-os-muted")} />
+      </span>
       {open ? "Sign-ups open" : "Sign-ups closed"}
-    </span>
+    </div>
   );
 }
+
+const CARD_TINT: Record<OfferingType, string> = {
+  Workshop: "bg-accent-coral/10",
+  Miniseries: "bg-accent-teal/10",
+  Fellowship: "bg-accent-yellow/15",
+};
 
 type Base = "/education" | "/portal/education";
 
@@ -150,36 +167,44 @@ function sessionsLabel(n: number) {
 
 function OfferingCard({ offering, base }: { offering: BrowseOffering; base: Base }) {
   const tz = useUserTimeZone();
+  const typePill = (
+    <span data-testid="type-pill" className={cn(CHIP, "absolute right-3 top-3 rounded-os-item")}>
+      {offering.type}
+    </span>
+  );
   return (
-    <article className="flex flex-col overflow-hidden rounded-os-card bg-os-card">
-      <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
-        {!offering.coverSrc && (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <OfferingTypeTile type={offering.type} size="lg" />
-          </div>
-        )}
-        <div className="absolute left-3 top-3">
-          <SignUpChip open={offering.signUpsOpen} />
+    <article className={cn("flex flex-col overflow-hidden rounded-os-card", CARD_TINT[offering.type])}>
+      {offering.coverSrc ? (
+        <OfferingCoverArt src={offering.coverSrc} className="h-[150px]">
+          {typePill}
+        </OfferingCoverArt>
+      ) : (
+        <div className="relative flex h-[150px] items-center justify-center">
+          <OfferingTypeTile type={offering.type} size="lg" />
+          {typePill}
         </div>
-        <span className={cn(CHIP, "absolute right-3 top-3")}>{offering.type}</span>
-      </OfferingCoverArt>
+      )}
       <div className="flex flex-1 flex-col gap-3 p-[17px]">
         <div className="min-w-0">
+          <SignUpEyebrow open={offering.signUpsOpen} />
           <Link
             to={`${base}/${offering.id}`}
-            className="block truncate text-xl font-semibold text-foreground hover:underline"
+            title={offering.title}
+            className="mt-1 block truncate text-xl font-semibold text-foreground hover:underline"
           >
             {offering.title}
           </Link>
           <p className="mt-0.5 text-sm text-os-grey">{whenLabel(offering, tz)}</p>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex min-w-0 flex-wrap gap-1.5">
           {offering.termCode && <Pill size="sm">{offering.termCode}</Pill>}
           <Pill size="sm">{sessionsLabel(offering.sessionCount)}</Pill>
           {offering.locations.slice(0, 1).map((l) => (
-            <Pill key={l} size="sm">
-              {l}
-            </Pill>
+            <span key={l} title={l} className="inline-flex min-w-0 max-w-full">
+              <Pill size="sm" className="min-w-0 max-w-full">
+                <span className="truncate">{l}</span>
+              </Pill>
+            </span>
           ))}
         </div>
         <div className="mt-auto pt-1">
@@ -227,9 +252,7 @@ function OfferingsTable({ offerings, base }: { offerings: BrowseOffering[]; base
               </td>
               <td className="px-5 py-3 text-os-grey">{whenLabel(o, tz)}</td>
               <td className="px-5 py-3">
-                <Pill size="sm" dot={o.signUpsOpen ? "success" : "neutral"}>
-                  {o.signUpsOpen ? "Sign-ups open" : "Sign-ups closed"}
-                </Pill>
+                <SignUpEyebrow open={o.signUpsOpen} />
               </td>
               <td className="px-5 py-3 text-right" onClick={(e) => e.stopPropagation()}>
                 <OfferingAction offering={o} base={base} />

@@ -44,4 +44,23 @@ describe("Avatar photo fallback", () => {
     act(() => root.render(<Avatar name="Noor Haddad" photoUrl="https://ok.example/y.jpg" />));
     expect(container.querySelector("img")?.getAttribute("src")).toBe("https://ok.example/y.jpg");
   });
+
+  it("holds its size and a placeholder tint while a slow photo loads", () => {
+    mount("https://slow.example/x.jpg");
+    const cls = container.querySelector("img")!.className;
+    expect(cls).toContain("shrink-0");
+    expect(cls).toContain("bg-os-well");
+  });
+
+  it("never shrinks or spills in the initials fallback", () => {
+    act(() => root.unmount());
+    container.remove();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(<Avatar name="Noor Haddad" />));
+    const cls = container.querySelector("div")!.className;
+    expect(cls).toContain("shrink-0");
+    expect(cls).toContain("overflow-hidden");
+  });
 });

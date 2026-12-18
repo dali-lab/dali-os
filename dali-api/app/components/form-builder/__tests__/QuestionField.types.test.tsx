@@ -198,8 +198,9 @@ describe("scale question", () => {
 describe("number and email questions", () => {
   it("number uses a decimal keypad and passes the text through", () => {
     const seen = mount(q("number"));
-    expect(textInput()!.inputMode).toBe("decimal");
-    type(textInput()!, "12.5");
+    const input = container.querySelector<HTMLInputElement>('input[type="number"]')!;
+    expect(input.inputMode).toBe("decimal");
+    type(input, "12.5");
     expect(seen).toEqual(["12.5"]);
   });
 

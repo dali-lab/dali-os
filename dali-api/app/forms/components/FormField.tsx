@@ -1,4 +1,5 @@
 import type { Question } from "~/types";
+import { formatBound, usableNumberBounds } from "~/lib/display";
 import {
   FormQuestionField,
   type UrlCheckState,
@@ -105,10 +106,11 @@ export function FormField({
   );
 }
 
-function numberRangeHint(min?: number, max?: number) {
-  if (min != null && max != null) return `Between ${min} and ${max}`;
-  if (min != null) return `At least ${min}`;
-  if (max != null) return `At most ${max}`;
+function numberRangeHint(rawMin?: number, rawMax?: number) {
+  const { min, max } = usableNumberBounds(rawMin, rawMax);
+  if (min != null && max != null) return `Between ${formatBound(min)} and ${formatBound(max)}`;
+  if (min != null) return `At least ${formatBound(min)}`;
+  if (max != null) return `At most ${formatBound(max)}`;
   return null;
 }
 

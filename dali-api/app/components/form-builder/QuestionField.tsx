@@ -5,6 +5,7 @@ import { TextInput } from "~/components/ui/TextInput";
 import { TextArea } from "~/components/ui/TextArea";
 import { Radio } from "~/components/ui/Radio";
 import type { Question } from "~/types";
+import { usableNumberBounds } from "~/lib/display";
 import type { SubmissionCheckResult } from "~/lib/submission-check";
 import { countWords } from "~/lib/word-count";
 import { formUploadKeyPrefix } from "~/lib/file-validation";
@@ -796,9 +797,12 @@ export function FormQuestionField({
 
   if (question.type === "number" || question.type === "email") {
     const isEmail = question.type === "email";
+    const bounds = isEmail ? {} : usableNumberBounds(question.data.min, question.data.max);
     return (
       <TextInput
         size="lg"
+        type={isEmail ? "text" : "number"}
+        step={isEmail ? undefined : "any"}
         inputMode={isEmail ? "email" : "decimal"}
         autoComplete={isEmail ? "email" : "off"}
         value={value}
@@ -806,8 +810,8 @@ export function FormQuestionField({
         disabled={disabled}
         aria-disabled={disabled || undefined}
         placeholder={isEmail ? "name@example.com" : "Your answer"}
-        min={isEmail ? undefined : question.data.min}
-        max={isEmail ? undefined : question.data.max}
+        min={bounds.min}
+        max={bounds.max}
       />
     );
   }

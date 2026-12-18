@@ -98,3 +98,32 @@ describe("formatMonthDayTime", () => {
     expect(formatMonthDayTime("2026-11-13T02:30:00Z", "America/New_York")).toBe("Nov 12, 9:30 PM");
   });
 });
+
+describe("initialsFromName worst cases", () => {
+  it.each([
+    ["J", "J"],
+    ["...", "?"],
+    ["O'Brien", "OB"],
+    ["ßeta Ng", "ßN"],
+    ["Mary-Jane Smith", "MS"],
+    ["van der Berg", "VB"],
+    ["de la Cruz", "DC"],
+    ['"Bobby" Smith', "BS"],
+    ["(Jo) Li", "JL"],
+    ["王小明", "王小"],
+    ["محمد بن سلمان", "مس"],
+  ])("%s -> %s", (name, expected) => {
+    expect(initialsFromName(name)).toBe(expected);
+  });
+});
+
+describe("usableNumberBounds and formatBound", () => {
+  it("drops an unsatisfiable range and keeps one-sided and negative bounds", async () => {
+    const { usableNumberBounds, formatBound } = await import("~/lib/display");
+    expect(usableNumberBounds(10, 5)).toEqual({});
+    expect(usableNumberBounds(-5, undefined)).toEqual({ min: -5, max: undefined });
+    expect(usableNumberBounds(0, 0)).toEqual({ min: 0, max: 0 });
+    expect(formatBound(1000000000)).toBe("1,000,000,000");
+    expect(formatBound(0.25)).toBe("0.25");
+  });
+});

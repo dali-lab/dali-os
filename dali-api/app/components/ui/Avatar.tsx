@@ -63,12 +63,12 @@ export function Avatar({ photoUrl, name, size = "md", className, userId }: Avata
       src={photoUrl}
       alt={name}
       onError={() => setFailedUrl(photoUrl)}
-      className={cn("rounded-full object-cover", SIZES[size], className)}
+      className={cn("shrink-0 rounded-full object-cover", tint, SIZES[size], className)}
     />
   ) : (
     <div
       className={cn(
-        "font-medium rounded-full flex items-center justify-center",
+        "shrink-0 overflow-hidden font-medium rounded-full flex items-center justify-center",
         tint,
         SIZES[size],
         className,

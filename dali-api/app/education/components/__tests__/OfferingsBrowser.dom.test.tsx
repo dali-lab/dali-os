@@ -99,6 +99,30 @@ describe("OfferingsBrowser", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("Sign-ups open");
     expect(text).toContain("Sign-ups closed");
+    const eyebrows = [...container.querySelectorAll('[data-testid="signup-eyebrow"]')];
+    expect(eyebrows[0].className).toContain("text-os-green");
+    expect(eyebrows[0].querySelector('[data-testid="signup-pulse"]')?.className).toContain("motion-safe:animate-ping");
+    expect(eyebrows[1].className).toContain("text-os-grey");
+    expect(eyebrows[1].querySelector('[data-testid="signup-pulse"]')).toBeNull();
+    expect(container.querySelector("article span.rounded-full.bg-os-bg\\/85")).toBeNull();
+  });
+
+  it("uses a squared type pill and tints each card with its icon color", () => {
+    mount([offering("w")]);
+    expect(container.querySelector('[data-testid="type-pill"]')?.className).toContain("rounded-os-item");
+    expect(container.querySelector("article")?.className).toContain("bg-accent-coral/10");
+  });
+
+  it("keeps a long title and a long location readable: title attribute, truncating pill", () => {
+    const title = "Advanced Interaction Design Systems for Cross-Functional Teams: From Tokens to Production Components";
+    const place = "Rockefeller Center for Public Policy and the Social Sciences, Room 003";
+    mount([offering("l", { title, locations: [place], sessionCount: 1 })]);
+    const link = container.querySelector("article a[title]") as HTMLElement;
+    expect(link.getAttribute("title")).toBe(title);
+    expect(link.className).toContain("truncate");
+    const wrap = container.querySelector(`article span[title="${place}"]`) as HTMLElement;
+    expect(wrap.className).toContain("max-w-full");
+    expect(wrap.querySelector(".truncate")?.textContent).toBe(place);
   });
 
   it("links into the portal when used there", () => {

@@ -717,11 +717,53 @@ select:not(:disabled) {
 .os-pop {
   animation: os-pop 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* Finalize celebration on the staffing column: the check pops, a ring bursts behind it, the label fades in. */
+@keyframes os-finalize-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  55% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes os-finalize-ring {
+  from {
+    opacity: 0.6;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+@keyframes os-finalize-label {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.os-finalize-pop {
+  animation: os-finalize-pop 350ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.os-finalize-ring {
+  animation: os-finalize-ring 600ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.os-finalize-label {
+  animation: os-finalize-label 250ms ease-out both;
+}
 @media (prefers-reduced-motion: reduce) {
   .os-enter-rise,
   .os-enter-slide,
   .os-enter-slide-left,
-  .os-pop {
+  .os-pop,
+  .os-finalize-pop,
+  .os-finalize-ring,
+  .os-finalize-label {
     animation: none;
   }
 }

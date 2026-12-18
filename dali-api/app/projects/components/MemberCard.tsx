@@ -287,7 +287,7 @@ function MemberCardBody({
             {card.unresolvedBid && (
               <Tooltip
                 variant="rich"
-                content="This member submitted a bid but none of their picks matched an open role for this term — a staffing lead needs to place them manually."
+                content="This member submitted a bid but none of their picks matched an open role for this term. A staffing lead needs to place them manually."
               >
                 <span
                   className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded bg-os-amber/20 text-os-amber"
@@ -305,7 +305,7 @@ function MemberCardBody({
             {card.manuallyAdded && (
               <Tooltip
                 variant="rich"
-                content="Added directly to the board by a staffing lead — no bid was submitted."
+                content="Added directly to the board by a staffing lead. No bid was submitted."
               >
                 <span
                   className="inline-flex items-center px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground"
@@ -548,7 +548,7 @@ function DomainLevelChip({
   );
 
   const chipTitle = isAssignment
-    ? `${domain.domainName} · ${domain.level} — currently staffed in this domain`
+    ? `${domain.domainName} · ${domain.level}. Currently staffed in this domain`
     : canToggleAssignment
       ? `Click to staff in ${domain.domainName} · ${domain.level}`
       : `${domain.domainName} · ${domain.level}`;
@@ -604,7 +604,7 @@ function BidStrip({
     return (
       <p className="text-[11px] text-muted-foreground italic">
         {card.unresolvedBid
-          ? "Bid submitted — no picks matched an open role"
+          ? "Bid submitted, but no picks matched an open role"
           : "No project bids"}
       </p>
     );

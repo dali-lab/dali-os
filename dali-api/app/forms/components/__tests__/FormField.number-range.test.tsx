@@ -20,6 +20,7 @@ describe("number question range on the respondent form", () => {
       createElement(FormField, { question: numberQ({ min: 0, max: 20 }), value: "", onChange: noop }),
     );
     const tag = inputTag(html);
+    expect(tag).toMatch(/\stype="number"/);
     expect(tag).toMatch(/\smin="0"/);
     expect(tag).toMatch(/\smax="20"/);
   });
@@ -70,5 +71,29 @@ describe("number question range on the respondent form", () => {
     );
     expect(html).toContain("Between 1 and 3");
     expect(inputTag(html)).toMatch(/\smin="1"/);
+  });
+
+  it("separates a huge bound with commas in the hint", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormField, { question: numberQ({ min: 0, max: 1000000000 }), value: "", onChange: noop }),
+    );
+    expect(html).toContain("Between 0 and 1,000,000,000");
+    expect(inputTag(html)).toMatch(/\smax="1000000000"/);
+  });
+
+  it("keeps negative and decimal bounds readable", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormField, { question: numberQ({ min: -5, max: 2.5 }), value: "", onChange: noop }),
+    );
+    expect(html).toContain("Between -5 and 2.5");
+  });
+
+  it("shows no hint and no bounds when min is above max", () => {
+    const html = renderToStaticMarkup(
+      createElement(FormField, { question: numberQ({ min: 10, max: 5 }), value: "", onChange: noop }),
+    );
+    expect(html).not.toContain("Between");
+    expect(inputTag(html)).not.toMatch(/\smin=/);
+    expect(inputTag(html)).not.toMatch(/\smax=/);
   });
 });

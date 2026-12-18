@@ -3,10 +3,24 @@ import { APPLICATION_TZ, formatInTimeZone } from "~/lib/timezone";
 const NAME_SUFFIX = /^(jr|sr|ii|iii|iv|v|phd|md)\.?$/i;
 const HAS_LETTER = /[\p{L}\p{N}]/u;
 
-function leadingGraphemes(word: string, count: number): string {
+function graphemes(word: string): string[] {
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
-  return Array.from(segmenter.segment(word), (s) => s.segment)
+  return Array.from(segmenter.segment(word), (s) => s.segment);
+}
+
+// "ß".toUpperCase() is "SS": keep the original when upper-casing would grow
+// the initial past a single character.
+function upperInitial(g: string): string {
+  const up = g.toUpperCase();
+  return graphemes(up).length > 1 ? g : up;
+}
+
+/** Leading letter/digit graphemes only, so "O'Brien" gives "OB", not "O'". */
+function leadingLetters(word: string, count: number): string {
+  return graphemes(word)
+    .filter((g) => HAS_LETTER.test(g))
     .slice(0, count)
+    .map(upperInitial)
     .join("");
 }
 
@@ -16,10 +30,8 @@ export function initialsFromName(name: string): string {
   while (words.length > 1 && NAME_SUFFIX.test(words[words.length - 1]!)) words.pop();
   const parts = words.map((w) => w.replace(/^[^\p{L}\p{N}]+/u, ""));
   if (parts.length === 0) return "?";
-  if (parts.length === 1) return leadingGraphemes(parts[0]!, 2).toUpperCase();
-  return (
-    leadingGraphemes(parts[0]!, 1) + leadingGraphemes(parts[parts.length - 1]!, 1)
-  ).toUpperCase();
+  if (parts.length === 1) return leadingLetters(parts[0]!, 2);
+  return leadingLetters(parts[0]!, 1) + leadingLetters(parts[parts.length - 1]!, 1);
 }
 
 /** Two-letter initials derived from a user object. */
@@ -134,4 +146,21 @@ export function formatSessionWhen(
     return `${formatDateTime(start, timeZone)} – ${formatDateTime(end, timeZone)}`;
   }
   return `${formatDateShort(start, timeZone)} · ${formatTimeOnly(start, timeZone)} – ${formatTimeOnly(end, timeZone)}`;
+}
+
+/**
+ * A number question's usable bounds. A min above the max can never be
+ * satisfied, so both are dropped rather than trapping the respondent in an
+ * unanswerable field; the builder is where that gets fixed.
+ */
+export function usableNumberBounds(min?: number | null, max?: number | null): { min?: number; max?: number } {
+  const lo = min ?? undefined;
+  const hi = max ?? undefined;
+  if (lo !== undefined && hi !== undefined && lo > hi) return {};
+  return { min: lo, max: hi };
+}
+
+/** 1000000000 -> "1,000,000,000"; 0.25 stays "0.25". For hint copy, not for input values. */
+export function formatBound(n: number): string {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 20 }).format(n);
 }

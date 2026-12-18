@@ -18,8 +18,8 @@ export function RoleBadge({
       variant="rich"
       content={
         isMentor
-          ? "Mentor — this member guides a same-domain mentee. Role defaults to mentor at P3; click to override."
-          : "Mentee — this member is paired with a same-domain P3 mentor at finalize. Click to override to mentor."
+          ? "Mentor. This member guides a same-domain mentee. Role defaults to mentor at P3; click to override."
+          : "Mentee. This member is paired with a same-domain P3 mentor at finalize. Click to override to mentor."
       }
     >
     <button

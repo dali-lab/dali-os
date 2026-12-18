@@ -23,11 +23,10 @@ import {
   type Assignment,
   type Preference,
 } from "../lib/staffing-board";
-import { AlertCircle, Check, CheckCircle2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import { Button } from "~/components/ui/Button";
 import { SearchInput } from "~/components/ui/SearchInput";
 import { TextInput } from "~/components/ui/TextInput";
-import { IconButton } from "~/components/ui/IconButton";
 import { mentorPairLabel, type BoardMentorPair } from "../lib/mentor-pair-label";
 import { filterPillClass } from "~/components/ui/floating/styles";
 import { Tooltip } from "~/components/ui/floating";
@@ -47,7 +46,7 @@ import type { Level } from "~/lib/level";
 import type { DomainLevel } from "../lib/staffing-board";
 import { promotionConfirm } from "../lib/level-rules";
 import { countAssignedByDomain, type StaffingPlan } from "../lib/staffing-plan";
-import { StaffingPlanSubtitle } from "./StaffingPlanCard";
+import { FinalizeAction, StaffingPlanSubtitle } from "./StaffingPlanCard";
 
 type ProjectMeta = {
   id: string;
@@ -784,8 +783,30 @@ export function StaffingBoard({
       const possibleHires = possibleHireNames(membersForBoard, assignments, p.id);
       const assignedCount = (board[p.id]?.length ?? 0) - possibleHires.length;
       const { state: finalizeState, pending } = projectFinalizeState(assignments, p.id);
+      const finalizeTooltip =
+        finalizeState === "finalized"
+          ? "Finalized. Re-run to set up Slack, GitHub, or email again."
+          : finalizeState === "drifted"
+            ? `${pending} change${pending === 1 ? "" : "s"} since finalize. Finalize again to apply them.`
+            : "Lock the roster and set up the project's Slack channel and GitHub team. Run this once all members are placed.";
+      const finalizeAction = (
+        <FinalizeAction
+          projectName={p.name}
+          state={finalizeState}
+          pending={pending}
+          canManage={canManage}
+          blockedReason={
+            possibleHires.length > 0
+              ? `Accept or remove ${listNames(possibleHires)} first. Finalizing never accepts anyone off the waitlist.`
+              : null
+          }
+          tooltip={finalizeTooltip}
+          onFinalize={() => setFinalizeProjectId(p.id)}
+        />
+      );
       const subtitle = (
         <StaffingPlanSubtitle
+          action={finalizeAction}
           projectName={p.name}
           assignedCount={assignedCount}
           possibleHires={possibleHires.length}
@@ -793,43 +814,6 @@ export function StaffingBoard({
           plan={plans?.[p.id]}
         />
       );
-      const finalizeTooltip =
-        finalizeState === "finalized"
-          ? "Finalized. Re-run to set up Slack, GitHub, or email again."
-          : finalizeState === "drifted"
-            ? `${pending} change${pending === 1 ? "" : "s"} since finalize. Finalize again to apply them.`
-            : "Lock the roster and set up the project's Slack channel and GitHub team. Run this once all members are placed.";
-      const finalizeIconClass = cn(
-        "w-4 h-4",
-        finalizeState === "finalized" && "text-os-green fill-os-green/20",
-        finalizeState === "drifted" && "text-destructive",
-      );
-      const finalizeIcon =
-        finalizeState === "drifted" ? (
-          <span className="inline-flex items-center gap-1">
-            <AlertCircle className={finalizeIconClass} aria-hidden />
-            <span
-              className={cn(
-                "rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                "bg-destructive/10 text-destructive",
-              )}
-            >
-              {pending}
-            </span>
-          </span>
-        ) : (
-          <CheckCircle2 className={finalizeIconClass} />
-        );
-      const finalizeReadOnly =
-        finalizeState === "finalized" || finalizeState === "drifted" ? (
-          <Tooltip variant="rich" content={finalizeTooltip}>
-            <span aria-label={`Finalize ${p.name}`} className="flex-shrink-0 inline-flex">
-              {finalizeIcon}
-            </span>
-          </Tooltip>
-        ) : (
-          <span />
-        );
       return {
         id: p.id,
         title: (
@@ -841,51 +825,18 @@ export function StaffingBoard({
             onClick={(e) => e.stopPropagation()}
             aria-label={`Open ${p.name}`}
             title={p.name}
-            className="min-w-0 truncate rounded font-medium underline decoration-foreground/20 underline-offset-4 transition-colors hover:text-os-accent hover:decoration-os-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-accent/40"
+            className="block min-w-0 truncate rounded font-medium text-os-on-band transition-colors hover:text-os-on-band-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-on-band"
           >
             {p.name}
           </Link>
         ),
         subtitle,
         cards,
+        headerClassName: "flex items-center justify-between gap-2 rounded-t-os-item bg-os-band px-3 py-3 text-os-on-band",
         className: shell(tone),
         listClassName: listClass,
         renderEmpty: emptyDropTarget,
-        headerExtra: canManage && possibleHires.length > 0 ? (
-          <Tooltip
-            variant="rich"
-            content={`Accept or remove ${listNames(possibleHires)} first. Finalizing never accepts anyone off the waitlist.`}
-          >
-            <button
-              type="button"
-              aria-disabled="true"
-              aria-label={`Finalize ${p.name}`}
-              className="inline-flex flex-shrink-0 cursor-not-allowed items-center justify-center rounded-md p-1.5 text-muted-foreground opacity-50"
-            >
-              <Check className="h-4 w-4" aria-hidden />
-            </button>
-          </Tooltip>
-        ) : canManage && (finalizeState === "finalized" || finalizeState === "drifted") ? (
-          <Tooltip variant="rich" content={finalizeTooltip}>
-            <button
-              type="button"
-              onClick={() => setFinalizeProjectId(p.id)}
-              aria-label={`Finalize ${p.name}`}
-              className="flex-shrink-0 rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-os-focus"
-            >
-              {finalizeIcon}
-            </button>
-          </Tooltip>
-        ) : canManage ? (
-          <IconButton
-            label={`Finalize ${p.name}`}
-            icon={Check}
-            onClick={() => setFinalizeProjectId(p.id)}
-            className="flex-shrink-0"
-          />
-        ) : (
-          finalizeReadOnly
-        ),
+        headerExtra: false,
       };
     }),
   ];
