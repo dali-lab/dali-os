@@ -28,7 +28,12 @@ import {
 } from "./project-assignments.server";
 import { notify } from "~/lib/notify.server";
 import { enqueueOutbound, drainNow } from "~/lib/outbound.server";
-import { staffingFinalizeWelcomeKey } from "~/lib/outbound-keys.server";
+import { randomUUID } from "node:crypto";
+import {
+  staffingFinalizeWelcomeFollowUpKey,
+  staffingFinalizeWelcomeKey,
+} from "~/lib/outbound-keys.server";
+import { findLatestStaffingWelcome } from "./staffing-welcome.server";
 import { notifyAdminsOfPromotion, isLevelAdvance } from "~/lib/promotion-notify.server";
 import type { Level } from "~/lib/level";
 import { dedupeLiveAssignments, listNames } from "./staffing-board";
@@ -41,6 +46,9 @@ import { setTermPi } from "~/partners/lib/partner-renewals.server";
 
 const AUTOMATIONS = ["assignments", "slack", "gmail", "github"] as const;
 type Automation = (typeof AUTOMATIONS)[number];
+
+export const SLACK_WELCOME_MODES = ["edit", "new"] as const;
+export type SlackWelcomeMode = (typeof SLACK_WELCOME_MODES)[number];
 
 type StepResult = { status: "ok" | "skipped" | "error"; message: string };
 
@@ -67,6 +75,7 @@ export type FinalizeStaffingBody = {
   saveFieldsOnly?: boolean;
   promoteMentors?: boolean;
   piUserId?: string | null;
+  slackWelcome?: SlackWelcomeMode;
 };
 
 export type FinalizeStaffingResult =
@@ -521,22 +530,22 @@ export async function finalizeStaffing(
           piLine +
           `*Team*\n${teamBlock}` +
           (repoLines.length > 0 ? `\n\n*Repos*\n${repoLines.join("\n")}` : "");
-        const welcome = await enqueueOutbound({
-          channel: "slack_channel",
-          target: channelId!,
-          slackText: text,
-          dedupKey: staffingFinalizeWelcomeKey(cycle.id, project.id),
-          eventType: "staffing.finalize",
-          createdByUserId: actorId,
+        const welcomeNote = await sendWelcome({
+          cycleId: cycle.id,
+          projectId: project.id,
+          channelId: channelId!,
+          text,
+          mode: body.slackWelcome,
+          actorId,
+          announced: roster.length,
         });
-        await drainNow([welcome.id]);
 
         results.slack = {
           status: "ok",
           message: summarize(
             channelNote,
             `${inv.invited} invited`,
-            welcome.deduped ? "welcome already posted" : `${roster.length} announced`,
+            welcomeNote,
             missingMembers > 0 && `${missingMembers} no Slack account`,
           ),
         };
@@ -719,4 +728,58 @@ export async function finalizeStaffing(
   publishCycleChange(cycle.id);
 
   return { results };
+}
+
+async function sendWelcome(args: {
+  cycleId: string;
+  projectId: string;
+  channelId: string;
+  text: string;
+  mode: SlackWelcomeMode | undefined;
+  actorId: string;
+  announced: number;
+}): Promise<string> {
+  const base = {
+    channel: "slack_channel" as const,
+    slackText: args.text,
+    eventType: "staffing.finalize",
+    createdByUserId: args.actorId,
+  };
+  const followUpKey = (kind: "repost" | "edit") =>
+    staffingFinalizeWelcomeFollowUpKey(args.cycleId, args.projectId, kind, randomUUID());
+
+  if (args.mode === "edit") {
+    const previous = await findLatestStaffingWelcome(args.cycleId, args.projectId);
+    if (previous?.slackTs) {
+      const edit = await enqueueOutbound({
+        ...base,
+        target: previous.target,
+        slackEditTs: previous.slackTs,
+        dedupKey: followUpKey("edit"),
+      });
+      await drainNow([edit.id]);
+      return "welcome edited";
+    }
+  }
+
+  const first = await enqueueOutbound({
+    ...base,
+    target: args.channelId,
+    dedupKey: staffingFinalizeWelcomeKey(args.cycleId, args.projectId),
+  });
+  if (!first.deduped) {
+    await drainNow([first.id]);
+    return `${args.announced} announced`;
+  }
+  if (!args.mode) return "welcome already posted";
+
+  const repost = await enqueueOutbound({
+    ...base,
+    target: args.channelId,
+    dedupKey: followUpKey("repost"),
+  });
+  await drainNow([repost.id]);
+  return args.mode === "edit"
+    ? "earlier welcome can't be edited, posted a new one"
+    : "new welcome posted";
 }
