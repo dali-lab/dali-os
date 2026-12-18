@@ -106,3 +106,21 @@ describe("moveSlot", () => {
     expect(moveSlot(j, "quiz", "a", "nope")).toBe(j);
   });
 });
+
+describe("moveSlot with a Drive deck", () => {
+  it("moves a linked deck with the slides slot and swaps it with the target's slides", () => {
+    const deck = { pageId: "p", title: "Deck" };
+    const j: Journey = {
+      id: "j",
+      title: "J",
+      description: "",
+      modules: [mod("a", [], { slides: undefined, deck }), mod("b", [], { slides: [createSlide("title")] })],
+    };
+    const moved = moveSlot(j, "slides", "a", "b");
+    const [a, b] = moved.modules;
+    expect(b.deck).toEqual(deck);
+    expect(b.slides).toBeUndefined();
+    expect(a.deck).toBeUndefined();
+    expect(a.slides).toHaveLength(1);
+  });
+});

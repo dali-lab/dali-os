@@ -26,6 +26,17 @@ function describeModule(prev: JourneyModule, next: JourneyModule): string[] {
     out.push(a === undefined ? `Added a ${label} to ${name}` : b === undefined ? `Removed the ${label} from ${name}` : `Changed the ${label} in ${name}`);
   };
   part("slides", prev.slides?.length ? prev.slides : undefined, next.slides?.length ? next.slides : undefined);
+  if (prev.deck?.pageId !== next.deck?.pageId) {
+    out.push(
+      !prev.deck
+        ? `Linked the Drive deck ${quote(next.deck!.title)} to ${name}`
+        : !next.deck
+          ? `Unlinked the Drive deck from ${name}`
+          : `Linked the Drive deck ${quote(next.deck.title)} to ${name} in place of ${quote(prev.deck.title)}`,
+    );
+  } else if (prev.deck?.copy && next.deck?.copy && !sameContent(prev.deck.copy, next.deck.copy)) {
+    out.push(`Updated the copy of the Drive deck in ${name}`);
+  }
   part("lab", prev.lab ?? prev.studio, next.lab ?? next.studio);
   part("quiz", prev.quiz, next.quiz);
   return out;

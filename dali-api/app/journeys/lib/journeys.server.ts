@@ -1,6 +1,7 @@
 import type { OnboardingJourneyRole } from "~/generated/prisma/enums";
 import { prisma, Prisma } from "~/lib/db.server";
 import { emit, memberActor, withEventsTx, type EventTx } from "~/lib/events/emit.server";
+import { copyJourneyDecks, withLiveDecks } from "./journey-decks.server";
 import { requireLabViewer } from "~/lib/lab-viewer.server";
 import { getUserRoles, isInstructor, leadDomainIds } from "~/lib/roles";
 import { isOfferingInstructor } from "~/lib/offering-manager.server";
@@ -313,7 +314,7 @@ export async function loadPreviewJourney(viewer: JourneyViewer, domainId: string
   const role = roleOn(viewer, row.collaborators);
   if (!role) return null;
   return {
-    journey: { id: row.id, ...content(row.draft) } as Journey,
+    journey: { id: row.id, ...(await withLiveDecks(viewer.id, content(row.draft))) } as Journey,
     creator: await creatorOf(row),
     role,
     started: true,
@@ -657,16 +658,19 @@ export async function publishJourney(
   if (validateJourney(draft).length > 0) return fail(400, "Fix the listed issues before publishing.");
   const base = new Date(baseVersion);
   if (Number.isNaN(base.getTime())) return fail(400, "Missing version.");
+  const decks = await copyJourneyDecks(viewer.id, draft, request);
+  if (decks.issues.length > 0) return fail(400, decks.issues.join(" "));
+  const live = decks.content;
   const conflict = await withEventsTx(tx, async (db) => {
     const { count } = await db.onboardingJourney.updateMany({
       where: { id: journeyId, updatedAt: base },
-      data: { draft: asJson(draft), published: asJson(draft), publishedAt: new Date() },
+      data: { draft: asJson(live), published: asJson(live), publishedAt: new Date() },
     });
     if (count === 0) return true;
     const last = await db.onboardingJourneyVersion.findFirst({ where: { journeyId }, orderBy: { number: "desc" }, select: { number: true } });
     const number = (last?.number ?? 0) + 1;
-    await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(draft) } });
-    await recordRevision(db, { journeyId, authorId: viewer.id, kind: "publish", versionNumber: number, content: draft });
+    await db.onboardingJourneyVersion.create({ data: { journeyId, number, content: asJson(live) } });
+    await recordRevision(db, { journeyId, authorId: viewer.id, kind: "publish", versionNumber: number, content: live });
     await emit(db, {
       type: "journey.published",
       entityId: journeyId,

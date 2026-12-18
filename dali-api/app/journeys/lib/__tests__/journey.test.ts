@@ -7,6 +7,8 @@ import {
   getModule,
   getModuleStatus,
   getNewlyUnlocked,
+  hasSlides,
+  moduleItemCount,
   journeyTitle,
   moduleTitle,
   nextAvailableModule,
@@ -16,6 +18,8 @@ import {
   richDocIsEmpty,
   richDocWordCount,
   sameContent,
+  slideCount,
+  slidesLabel,
   startModule,
 } from "../journey";
 import { diamond, mod } from "./fixtures";
@@ -182,5 +186,27 @@ describe("sameContent", () => {
     expect(sameContent([1], { 0: 1 })).toBe(false);
     expect(sameContent(null, {})).toBe(false);
     expect(sameContent({ a: 1 }, { a: 1, b: 2 })).toBe(false);
+  });
+});
+
+describe("module slides from a Drive deck", () => {
+  const copy = { themeId: "dali-dark", slides: [{ id: "s1", pos: 0, layoutId: "title", elements: [] }] };
+  const linked = mod("a", [], { slides: undefined, deck: { pageId: "p", title: "Intro deck" } });
+
+  it("counts a linked deck as the module's slides, copied or not", () => {
+    expect(hasSlides(linked)).toBe(true);
+    expect(hasSlides(mod("a", [], { slides: [] }))).toBe(false);
+    expect(moduleItemCount({ ...linked, pages: [] })).toBe(1);
+  });
+
+  it("knows the slide count only once the deck is copied", () => {
+    expect(slideCount(linked)).toBeNull();
+    expect(slideCount({ ...linked, deck: { ...linked.deck!, copy } })).toBe(1);
+  });
+
+  it("labels a deck by its title until it is copied, then by its slide count", () => {
+    expect(slidesLabel(linked)).toBe("Intro deck");
+    expect(slidesLabel({ ...linked, deck: { pageId: "p", title: " " } })).toBe("Drive deck");
+    expect(slidesLabel({ ...linked, deck: { ...linked.deck!, copy } })).toBe("1 slide");
   });
 });

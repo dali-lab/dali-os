@@ -56,6 +56,8 @@ const journeyModule = z.object({
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
   pages: z.array(z.object({ id, title: shortText, content: richDocSchema })).max(100),
   slides: z.array(slideSchema).max(100).optional(),
+  // Only publishing writes a deck's copy, so a copy sent with an edit is dropped.
+  deck: z.object({ pageId: id, title: shortText }).optional(),
   lab: lab.optional(),
   studio: studioLabSchema.optional(),
   quiz: z
