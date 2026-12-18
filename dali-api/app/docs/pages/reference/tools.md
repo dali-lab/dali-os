@@ -1525,7 +1525,7 @@ List scheduled (pending) and sent announcements. `pending` holds the next 20 sch
 
 ### `list_api_key_usage`
 
-Daily request counts for API keys on the public website API (/api/v1/public), over the last 7, 30, or 90 days. For each key: its service account, totals by route and by day, and when and from which IP it was last used. Pass apiKeyId for one key, even with no traffic. Admins only.
+Daily request counts for every API key on /api/v1, over the last 7, 30, or 90 days. Routes read public/projects, public/projects/:id, tools, tools/&lt;tool name&gt;, tools/:unknown and events. For each key: its owner (service account or member), totals by route and by day, and when and from which IP it was last used. Pass apiKeyId for one key, even with no traffic. Admins only.
 
 - **Scope:** `mcp:admin`
 - **Who can use it:** Admins

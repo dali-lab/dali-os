@@ -9,8 +9,9 @@ const RANGES = [7, 30, 90] as const;
 export const LIST_API_KEY_USAGE_TOOL = {
   name: "list_api_key_usage",
   description:
-    "Daily request counts for API keys on the public website API (/api/v1/public), over the last 7, 30, or 90 days. " +
-    "For each key: its service account, totals by route and by day, and when and from which IP it was last used. " +
+    "Daily request counts for every API key on /api/v1, over the last 7, 30, or 90 days. " +
+    "Routes read public/projects, public/projects/:id, tools, tools/<tool name>, tools/:unknown and events. " +
+    "For each key: its owner (service account or member), totals by route and by day, and when and from which IP it was last used. " +
     "Pass apiKeyId for one key, even with no traffic. Admins only.",
   inputSchema: {
     type: "object" as const,
