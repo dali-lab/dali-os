@@ -72,6 +72,8 @@ export const Tooltip = forwardRef<
     className?: string;
     /** The element a rich tip must stay inside (a side panel), found from its trigger. Defaults to the viewport. */
     collisionBoundary?: (reference: Element) => Element | null;
+    /** Placements to try, in order, when `placement` has no room on its side. */
+    fallbackPlacements?: Placement[];
   }
 >(function Tooltip(
   {
@@ -83,6 +85,7 @@ export const Tooltip = forwardRef<
     disabled = false,
     className,
     collisionBoundary,
+    fallbackPlacements,
     // A parent floating primitive (Popover/Menu) that uses this Tooltip as its
     // `trigger` clones us with a ref + reference props (onClick, aria-expanded…).
     // Capture and forward them to the real child button — otherwise the parent's
@@ -100,7 +103,12 @@ export const Tooltip = forwardRef<
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(6),
-      flip({ padding: 8 }),
+      flip((state) =>
+        fallbackPlacements
+          ? // shift keeps the cross axis inside, so only the side's own room decides.
+            { ...collisionOptions(state, collisionBoundary), fallbackPlacements, crossAxis: false }
+          : { padding: 8 },
+      ),
       shift((state) => collisionOptions(state, collisionBoundary)),
       ...(variant === "rich"
         ? [

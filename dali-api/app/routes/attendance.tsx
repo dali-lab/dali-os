@@ -45,7 +45,10 @@ import {
   TIMES_RULE,
   conflictMessage,
   lockedLine,
+  summaryLine,
 } from "~/components/meeting/attendance/attendance-copy";
+
+export const UPCOMING_FOOTER = "Statuses show here once the meeting starts.";
 
 const NAME_SORTS: { value: AttendeeSort; label: string }[] = [
   { value: "name-asc", label: "Names A to Z" },
@@ -343,12 +346,12 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
   const { summary } = event;
   const pct = summary.denominator > 0 ? Math.round((summary.here / summary.denominator) * 100) : 0;
   const pendingIds = new Set(event.pendingRequests.map((q) => q.userId));
-  const extras = [
-    summary.absent ? `${summary.absent} absent` : null,
-    summary.excused ? `${summary.excused} excused` : null,
-    event.pendingRequests.length ? `${event.pendingRequests.length} can’t make it` : null,
-    event.optionalCount ? `${event.optionalCount} optional` : null,
-  ].filter(Boolean);
+  const extras = summaryLine([
+    [summary.absent, "absent"],
+    [summary.excused, "excused"],
+    [event.pendingRequests.length, "can’t make it"],
+    [event.optionalCount, "optional"],
+  ]);
   const viewer = event.attendees.find((a) => a.userId === event.viewerId) ?? null;
   const sections = attendanceSections({
     rows: event.attendees,
@@ -390,25 +393,27 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
                   <span className="text-foreground">
                     {summary.here} of {summary.denominator} here
                   </span>
-                  {extras.map((x) => ` · ${x}`).join("")}
+                  {extras && ` · ${extras}`}
                 </span>
               </div>
             ) : (
               <p className="mt-1 text-xs tabular-nums text-muted-foreground" data-testid="attendance-card-summary">
-                {[`${event.invited} invited`, ...extras].join(" · ")}
+                {[`${event.invited} invited`, extras].filter(Boolean).join(" · ")}
               </p>
             )}
           </div>
         </button>
         <div className="flex items-start gap-2 pr-3 pt-3.5 flex-shrink-0">
           <EventHeadStatus event={event} viewer={viewer} tz={tz} />
-          {event.canManage && (event.canChange || !event.isPast) ? (
-            <Link
-              to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
-              className={buttonClasses("secondary", "xs")}
-            >
-              Mark attendance
-            </Link>
+          {event.canManage ? (
+            event.started && (event.canChange || !event.isPast) && (
+              <Link
+                to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
+                className={buttonClasses("secondary", "xs")}
+              >
+                Mark attendance
+              </Link>
+            )
           ) : (
             <Link
               to={meetingOccurrenceHref(event.meetingId, event.occurrenceStart)}
@@ -512,8 +517,9 @@ function EventCard({ event: loaded, sort }: { event: AttendanceEvent; sort: Atte
                 )}
               </div>
               <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-                {event.canSeeTimes ? "Hover a name to see when they arrived. " : "Only you see your own check-in time. "}
-                {TIMES_RULE}
+                {!event.started && !event.isPast
+                  ? UPCOMING_FOOTER
+                  : `${event.canSeeTimes ? "Hover a name to see when they arrived." : "Only you see your own check-in time."} ${TIMES_RULE}`}
               </p>
             </>
           )}

@@ -5,7 +5,7 @@ import { Button } from "~/components/ui/Button";
 import { ProgressBar } from "~/components/ui/ProgressBar";
 import { cn } from "~/lib/cn";
 import { attendanceSections, summarize } from "~/calendar/lib/attendance-summary";
-import { inlineNote, lockedLine, TIMES_RULE } from "./attendance-copy";
+import { inlineNote, lockedLine, summaryLine, TIMES_RULE } from "./attendance-copy";
 import { AttendanceHoverCard } from "./AttendanceHoverCard";
 import { ChangePopover } from "./ChangePopover";
 import { LatePill, StatusPill } from "./StatusPill";
@@ -14,13 +14,6 @@ import type { MeetingAttendance } from "./useMeetingAttendance";
 import type { AttendancePanelData, PanelRequest, PanelRow } from "./types";
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-
-export function summaryLine(parts: [number, string][]): string {
-  return parts
-    .filter(([n]) => n > 0)
-    .map(([n, label]) => `${n} ${label}`)
-    .join(" · ");
-}
 
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   if (count === 0) return null;
@@ -121,6 +114,8 @@ export function AttendancePanel({
     [summary.excused, "excused"],
     [summary.absent, "absent"],
     [notMarked.length, "not marked"],
+    [summary.late, "late"],
+    [markedAfter, "marked after the meeting"],
   ]);
 
   const changeButton = (row: PanelRow) =>
@@ -147,17 +142,11 @@ export function AttendancePanel({
           <span className="font-normal text-os-grey"> of {summary.denominator} here</span>
         </p>
         <ProgressBar pct={pct} />
-        <div className="text-xs text-os-grey">
-          {counts && <p>{counts}</p>}
-          {(summary.late > 0 || markedAfter > 0) && (
-            <p>
-              {summaryLine([
-                [summary.late, "late"],
-                [markedAfter, "marked after the meeting"],
-              ])}
-            </p>
-          )}
-        </div>
+        {counts && (
+          <p className="text-xs text-os-grey" data-testid="attendance-summary-line">
+            {counts}
+          </p>
+        )}
         {locked && (
           <p className="flex items-center gap-1.5 text-xs text-os-grey">
             <Lock className="h-3.5 w-3.5" aria-hidden /> {lockedLine(data.changeWindowEndsAt)}

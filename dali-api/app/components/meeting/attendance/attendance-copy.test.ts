@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  summaryLine,
   arrivalIso,
   clockValue,
   conflictMessage,
@@ -186,5 +187,19 @@ describe("turnOffSelfCheckInLine", () => {
   it("uses the singular for one person and the plural otherwise", () => {
     expect(turnOffSelfCheckInLine(1)).toContain("The 1 person who already checked in stays checked in.");
     expect(turnOffSelfCheckInLine(3)).toContain("The 3 people who already checked in stay checked in.");
+  });
+});
+
+describe("summaryLine", () => {
+  it("joins the nonzero counts on one line", () => {
+    expect(
+      summaryLine([
+        [1, "excused"],
+        [4, "absent"],
+        [0, "not marked"],
+        [2, "late"],
+      ]),
+    ).toBe("1 excused · 4 absent · 2 late");
+    expect(summaryLine([[0, "late"]])).toBe("");
   });
 });

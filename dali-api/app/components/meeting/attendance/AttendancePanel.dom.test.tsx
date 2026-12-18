@@ -130,8 +130,9 @@ describe("AttendancePanel", () => {
     await mount(data());
     const text = container.textContent!;
     expect(text).toContain("2 of 4 here");
-    expect(text).toContain("1 can’t make it · 1 excused · 1 absent · 1 not marked");
-    expect(text).toContain("1 late");
+    expect(container.querySelector("[data-testid=attendance-summary-line]")!.textContent).toBe(
+      "1 can’t make it · 1 excused · 1 absent · 1 not marked · 1 late",
+    );
     for (const s of ["Can’t make it · 1", "Excused · 1", "Absent · 1", "Here · 2", "Not marked · 1", "Optional · 1"]) {
       expect(text).toContain(s);
     }

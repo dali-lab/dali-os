@@ -14,7 +14,7 @@ vi.mock("~/calendar/lib/attendance-write.server", () => ({ setAttendanceStatus: 
 vi.mock("~/calendar/lib/attendance-response.server", () => ({ attendanceResultResponse: vi.fn() }));
 vi.mock("~/calendar/components/EditMeetingModal", () => ({ EditMeetingModal: () => null }));
 
-import AttendancePage, { RULE_LINE } from "../attendance";
+import AttendancePage, { RULE_LINE, UPCOMING_FOOTER } from "../attendance";
 
 const START = "2026-12-10T20:00:00.000Z";
 const END = "2026-12-10T21:00:00.000Z";
@@ -240,6 +240,40 @@ describe("Attendance page", () => {
     expand(container);
     expect(container.textContent).toContain("Hover a name to see when they arrived.");
     expect(container.textContent).toContain("Mark attendance");
+  });
+
+  it("offers no Mark attendance on an upcoming sitting, and says statuses come once it starts", async () => {
+    const { container } = render([
+      card({ isPast: false, started: false, canManage: true, canSeeTimes: true, canChange: false }),
+    ]);
+    await settle();
+    expect(container.textContent).not.toContain("Mark attendance");
+    expand(container);
+    expect(container.textContent).toContain(UPCOMING_FOOTER);
+    expect(container.textContent).not.toContain("Hover a name");
+  });
+
+  it("offers Mark attendance on a meeting in progress", async () => {
+    const { container } = render([card({ isPast: false, started: true, canManage: true, canChange: false })]);
+    await settle();
+    expect(container.textContent).toContain("Mark attendance");
+  });
+
+  it("shows no mark button at all once a marker’s change window has closed", async () => {
+    const { container } = render([card({ canManage: true, changesClosed: true, canChange: false })]);
+    await settle();
+    expect(container.textContent).not.toContain("Mark attendance");
+    expect(container.querySelector('a[aria-label="Open meeting"]')).toBeNull();
+  });
+
+  it("joins every count on the summary line with the same separator", async () => {
+    const { container } = render([
+      card({ pendingRequests: [{ id: "r1", userId: "theo", name: "theo Lee", reason: "Exam" }] }),
+    ]);
+    await settle();
+    expect(container.querySelector("[data-testid=attendance-card-summary]")!.textContent).toBe(
+      "5 of 7 here · 1 absent · 1 excused · 1 can’t make it · 2 optional",
+    );
   });
 
   it("flags a sitting whose attendance was never taken", async () => {

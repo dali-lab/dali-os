@@ -4,6 +4,13 @@ import type { PanelChange, PanelRow } from "./types";
 
 export const TIMES_RULE = "Only the organizer, project mentors and Core see other people’s times.";
 
+export function summaryLine(parts: [number, string][]): string {
+  return parts
+    .filter(([n]) => n > 0)
+    .map(([n, label]) => `${n} ${label}`)
+    .join(" · ");
+}
+
 export function statusWord(status: AttendanceStatus | null, late = false): string {
   if (status === "Here") return late ? "Here, late" : "Here";
   return status ?? "Not marked";

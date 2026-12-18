@@ -1,9 +1,12 @@
 import type { ReactElement } from "react";
+import type { Placement } from "@floating-ui/react";
 import { Tooltip } from "~/components/ui/floating";
 import { hoverCard } from "./attendance-copy";
 import type { PanelRow } from "./types";
 
 const ATTENDANCE_BOUNDARY_ATTR = "data-attendance-boundary";
+
+const FALLBACK_PLACEMENTS: Placement[] = ["left-start", "bottom-start", "top-start"];
 
 const attendanceBoundary = (reference: Element) => reference.closest(`[${ATTENDANCE_BOUNDARY_ATTR}]`);
 
@@ -37,7 +40,8 @@ export function AttendanceHoverCard({
   return (
     <Tooltip
       variant="rich"
-      placement="bottom-start"
+      placement="right-start"
+      fallbackPlacements={FALLBACK_PLACEMENTS}
       className="max-w-[340px]"
       collisionBoundary={attendanceBoundary}
       content={<AttendanceHoverCardBody row={row} startIso={startIso} />}
