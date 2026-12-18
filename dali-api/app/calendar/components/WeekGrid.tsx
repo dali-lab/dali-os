@@ -1887,7 +1887,7 @@ export function WeekGrid({
       // overflow-clip rather than hidden when not self-scrolling: hidden would make
       // this row its own scroll container and pin the sticky hour axis to it, so
       // the axis would slide away when an outer container scrolls sideways.
-      className={`flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
+      className={`isolate flex select-none ${fillAndScroll ? "overflow-hidden" : "overflow-clip"} ${
         // items-start: size the hour-axis + day columns to their full 24h
         // content height and scroll, instead of stretching (align-items:stretch)
         // them to the shorter viewport. Stretch clipped each column's box to the
