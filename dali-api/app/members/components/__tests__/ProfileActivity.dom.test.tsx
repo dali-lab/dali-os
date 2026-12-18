@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { HistoryTimeline, StandingCard, standingItems } from "../ProfileActivity";
+import { TEXT_ACTION, TOUCH_TARGET } from "../profile-styles";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,7 +39,8 @@ describe("StandingCard", () => {
     expect(text).toContain("26S standing");
     expect(text).not.toContain("done");
     expect(text).toContain("Submitted Oct 28");
-    expect(text).toContain("0 of 1 courses");
+    expect(text).toContain("0 of 1 course");
+    expect(text).not.toContain("courses");
   });
 
   it("gives the member a link only to forms still open, and to courses", () => {
@@ -65,10 +67,14 @@ describe("StandingCard", () => {
     } as never;
     await render(createElement(StandingCard, { compliance: withResponse, isSelf: false, termCode: "26S" }));
     const view = [...container.querySelectorAll("button")].find((b) => b.textContent === "View")!;
+    expect(view.className).toContain(TEXT_ACTION);
+    expect(view.className).toContain(TOUCH_TARGET);
     await act(async () => view.click());
     const dialog = document.body.textContent ?? "";
     expect(dialog).toContain("Hours per week");
     expect(dialog).toContain("Open in Core");
+    const openInCore = [...document.querySelectorAll("a")].find((a) => a.textContent === "Open in Core")!;
+    expect(openInCore.className).toContain(TEXT_ACTION);
   });
 
   it("gives Core no form links, and a Nudge for missing CE credit", async () => {
@@ -76,6 +82,11 @@ describe("StandingCard", () => {
     expect(items.filter((i) => i.key !== "ce").every((i) => i.action === null)).toBe(true);
     await render(createElement(StandingCard, { compliance, isSelf: false, termCode: "26S" }));
     expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Nudge"]);
+  });
+
+  it("never shows Nudge on your own profile", async () => {
+    await render(createElement(StandingCard, { compliance, isSelf: true, termCode: "26S" }));
+    expect(container.textContent).not.toContain("Nudge");
   });
 
   it("renders nothing with nothing to stand on", async () => {
@@ -88,7 +99,7 @@ describe("HistoryTimeline", () => {
   const groups = [
     {
       termCode: "26S",
-      events: [{ key: "p", date: "2026-03-30T00:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering · P1", strong: true, assignmentId: "a1" }],
+      events: [{ key: "p", date: "2026-03-30T00:00:00Z", verb: "Joined", title: "Tuck Alumni Connect", meta: "Project · Engineering", level: "P1", strong: true, assignmentId: "a1" }],
     },
   ];
 
@@ -99,11 +110,26 @@ describe("HistoryTimeline", () => {
     expect(text).toContain("26S");
     expect(text).toContain("Mar 30");
     expect(text).toContain("Joined Tuck Alumni Connect");
+    expect(text).toContain("Project · Engineering · P1 · Mar 30");
   });
 
-  it("drops the card and title in the public view", async () => {
+  it("leaves the level out of the meta line when Core's level editor sits beside it", async () => {
+    await render(createElement(HistoryTimeline, { groups, renderTrailing: () => createElement("span", null, "P1 editor") }));
+    const text = container.textContent ?? "";
+    expect(text).toContain("Project · Engineering · Mar 30");
+    expect(text).not.toContain("Engineering · P1");
+  });
+
+  it("keeps the card and title in the public view, without an inner scroll", async () => {
     await render(createElement(HistoryTimeline, { groups, plain: true }));
-    expect(container.textContent).not.toContain("History");
+    expect(container.textContent).toContain("History");
+    expect(container.querySelector("section")!.className).not.toContain("overflow-y-auto");
+  });
+
+  it("labels each term with the quiet eyebrow, not a filled band, and nothing in bold", async () => {
+    await render(createElement(HistoryTimeline, { groups }));
+    expect(container.querySelector("h4")!.className).toContain("uppercase");
+    expect(container.innerHTML).not.toMatch(/font-(bold|extrabold)/);
   });
 
   it("lets Core put a level editor beside a project", async () => {

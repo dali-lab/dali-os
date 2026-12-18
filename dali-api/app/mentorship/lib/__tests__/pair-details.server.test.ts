@@ -17,6 +17,7 @@ import { prisma } from "~/lib/db.server";
 import { createLabMeetingPage } from "~/lib/pages.server";
 import {
   addGoal,
+  ensurePairDetails,
   ensureSharedNotepad,
   loadPairDetails,
   pairForParticipant,
@@ -34,6 +35,22 @@ beforeEach(() => {
   );
   db.term.findUnique.mockResolvedValue({ code: "26S" });
   db.mentorshipPairDetails.updateMany.mockResolvedValue({ count: 1 });
+});
+
+describe("ensurePairDetails", () => {
+  it("reads the row the other person just created when both open a new pairing at once", async () => {
+    db.mentorshipPairDetails.upsert.mockRejectedValueOnce(Object.assign(new Error("Unique constraint failed"), { code: "P2002" }));
+    db.mentorshipPairDetails.findUniqueOrThrow.mockResolvedValueOnce({ id: "d1", sharedPageId: null });
+    expect(await ensurePairDetails(PAIR)).toEqual({ id: "d1", sharedPageId: null });
+    expect(db.mentorshipPairDetails.findUniqueOrThrow).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { mentorUserId_menteeUserId_termId: { mentorUserId: "mentor", menteeUserId: "mentee", termId: "t1" } } }),
+    );
+  });
+
+  it("still throws any other database error", async () => {
+    db.mentorshipPairDetails.upsert.mockRejectedValueOnce(new Error("connection lost"));
+    await expect(ensurePairDetails(PAIR)).rejects.toThrow("connection lost");
+  });
 });
 
 describe("pairForParticipant", () => {

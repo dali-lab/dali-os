@@ -55,6 +55,12 @@ describe("DateField value contract", () => {
     expect(triggerText()).toContain("2026"); // human label, tz-pinned
   });
 
+  it("keeps the hidden input inside the field, so it can't stretch a scrolling dialog", () => {
+    mount(createElement(DateField, { mode: "date", name: "d", value: "2026-08-03", onChange: () => {} }));
+    expect(hidden("d")!.className).toBe("sr-only");
+    expect(hidden("d")!.parentElement!.className.split(/\s+/)).toContain("relative");
+  });
+
   it("datetime-local: hidden input carries yyyy-MM-ddThh:mm unchanged", () => {
     mount(createElement(DateField, { mode: "datetime-local", name: "dt", value: "2026-08-03T14:30", onChange: () => {} }));
     expect(hidden("dt")?.value).toBe("2026-08-03T14:30");

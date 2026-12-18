@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Select } from "~/components/ui/floating";
+import { useOsChrome } from "~/components/os-chrome";
 import { Checkbox } from "~/components/ui/Checkbox";
 import { WORK_MODES } from "~/members/lib/work-experience";
 
@@ -68,8 +69,6 @@ function MonthYearField({
   );
 }
 
-const fieldLabel = "flex flex-col gap-1.5 text-xs font-semibold text-os-grey";
-
 /** The job form's fields, controlled so the profile modal and the import
  *  review rows share them. Renders named inputs so a surrounding <form> posts
  *  them as-is. */
@@ -84,6 +83,7 @@ export function WorkExperienceFields({
   startYearHint?: number | null;
   endYearHint?: number | null;
 }) {
+  const { fieldLabel } = useOsChrome();
   return (
     <>
       <input type="hidden" name="startMonth" value={value.startMonth} />

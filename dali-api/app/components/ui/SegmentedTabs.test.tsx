@@ -108,28 +108,33 @@ describe("SegmentedTabButtons island", () => {
   });
 });
 
-describe("SegmentedTabButtons pill variant", () => {
-  it("draws a rounded-full track with a solid ink thumb on the active tab", () => {
+describe("SegmentedTabButtons labels", () => {
+  it("leaves the island's labels as plain text", () => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(SegmentedTabButtons, { items: [{ label: "Day", active: true, onClick: () => {} }] }));
+    });
+    expect(container.querySelector("[data-label]")).toBeNull();
+  });
+});
+
+
+describe("SegmentedTabButtons tab and panel ids", () => {
+  it("links each tab to the panel it controls when given ids", () => {
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
     act(() => {
       root.render(
         createElement(SegmentedTabButtons, {
-          label: "Profile sections",
-          variant: "pill",
-          items: [
-            { label: "Profile", active: true, onClick: () => {} },
-            { label: "Activity", onClick: () => {} },
-          ],
+          items: [{ label: "Profile", active: true, id: "t-profile", controls: "panel", onClick: () => {} }],
         }),
       );
     });
-    const list = container.querySelector('[role="tablist"]')!;
-    expect(list.className).toContain("rounded-full");
-    expect(list.className).not.toContain("bg-os-well");
-    const [active, idle] = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(active.className).toContain("bg-foreground");
-    expect(idle.className).not.toContain("bg-foreground");
+    const tab = container.querySelector('[role="tab"]')!;
+    expect(tab.id).toBe("t-profile");
+    expect(tab.getAttribute("aria-controls")).toBe("panel");
   });
 });

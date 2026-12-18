@@ -7,6 +7,7 @@ export function matchesQuery(option: SelectOption<string>, query: string): boole
   if (!q) return true;
   return (
     option.label.toLowerCase().includes(q) ||
-    (option.description?.toLowerCase().includes(q) ?? false)
+    (option.description?.toLowerCase().includes(q) ?? false) ||
+    (option.keywords?.toLowerCase().includes(q) ?? false)
   );
 }

@@ -1,26 +1,16 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
-import {
-  ArrowRight,
-  Calendar,
-  Clock,
-  Github,
-  Globe,
-  GraduationCap,
-  Linkedin,
-  Mail,
-  MapPin,
-  Pencil,
-  Phone,
-} from "lucide-react";
+import { ChevronDown, Pencil } from "lucide-react";
 import { ProfilePhotoAvatar } from "~/components/ProfilePhotoAvatar";
 import { cn } from "~/lib/cn";
-import { formatZoneLabel } from "~/lib/timezone";
+import { formatZoneShort } from "~/lib/timezone";
 import type { ProfileMember, ProfilePageData } from "~/members/lib/profile-page.server";
-import { NewBadge, BirthdayBadge } from "./WarmthBadges";
+import { MAIN_ROWS, ROW, ROW_ICON, ROW_LABEL, RowIcon, type RowField } from "./profile-rows";
 
-const CHIP = "inline-flex items-center rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold leading-4 text-os-id-chip-ink";
-const RING = "flex size-9 shrink-0 items-center justify-center rounded-full";
+export const ID_CARD_PRESSABLE =
+  "outline-none transition-[opacity,scale,background-color] duration-150 ease-out motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-os-id-ink focus-visible:ring-offset-2 focus-visible:ring-offset-os-id-card";
+
+const CHIP = "inline-flex items-center rounded-md bg-os-id-chip/80 px-2.5 py-1 text-[13px] font-medium leading-4 text-os-id-chip-ink";
 
 export function idCardChips({
   member,
@@ -53,32 +43,33 @@ export function idCardChips({
 }
 
 export function idCardLinks(member: ProfileMember) {
-  return [
+  const links = [
     {
       key: "github",
       label: "GitHub",
       href: member.githubUsername ? `https://github.com/${member.githubUsername}` : null,
-      icon: <Github className="size-4" aria-hidden />,
+      icon: <ROW_ICON.githubUsername className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "linkedin",
       label: "LinkedIn",
       href: member.linkedinUrl,
-      icon: <Linkedin className="size-4" aria-hidden />,
+      icon: <ROW_ICON.linkedinUrl className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "site",
       label: "Personal site",
       href: member.personalSite,
-      icon: <Globe className="size-4" aria-hidden />,
+      icon: <ROW_ICON.personalSite className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
     {
       key: "phone",
       label: "Phone",
       href: member.phoneNumber ? `tel:${member.phoneNumber}` : null,
-      icon: <Phone className="size-4" aria-hidden />,
+      icon: <ROW_ICON.phoneNumber className="size-[18px] stroke-[1.5]" aria-hidden />,
     },
   ];
+  return links.filter((l): l is typeof l & { href: string } => Boolean(l.href));
 }
 
 function useLocalTime(timeZone: string | null): string | null {
@@ -94,15 +85,72 @@ function useLocalTime(timeZone: string | null): string | null {
   return now;
 }
 
-function DetailLine({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+const VIEW_ROWS: {
+  field: RowField;
+  label: string;
+  node: (m: ProfileMember, localTime: string | null, email: string | null) => ReactNode;
+}[] = [
+  { field: "major", label: ROW_LABEL.major, node: (m) => m.major },
+  { field: "classYear", label: ROW_LABEL.classYear, node: (m) => (m.classYear ? `Class of ${m.classYear}` : null) },
+  { field: "currentLocation", label: ROW_LABEL.currentLocation, node: (m) => m.currentLocation },
+  {
+    field: "timeZone",
+    label: ROW_LABEL.timeZone,
+    node: (m, localTime) =>
+      m.timeZone && (
+        <>
+          {formatZoneShort(m.timeZone)}
+          <span className={cn(!localTime && "invisible")}>{"\u00a0·"}</span>{" "}
+          <span className={cn("whitespace-nowrap tabular-nums", !localTime && "invisible")}>{localTime ?? "12:00 PM"} now</span>
+        </>
+      ),
+  },
+  { field: "email", label: ROW_LABEL.email, node: (_m, _t, email) => email },
+];
+
+/** The same order the editor uses: both walk MAIN_ROWS. */
+const MAIN_ROWS_VIEW = MAIN_ROWS.map((f) => VIEW_ROWS.find((r) => r.field === f)!);
+
+function DetailLine({ field, children }: { field: RowField; children: ReactNode }) {
   return (
-    <li className="flex min-w-0 items-center gap-2.5 text-sm leading-[18px] text-os-id-ink">
-      <span aria-hidden className="shrink-0 [&>svg]:size-[18px]">
-        {icon}
-      </span>
-      <span className="min-w-0 break-all">{children}</span>
+    <li className={cn(ROW, "text-sm leading-[18px] text-os-id-ink")}>
+      <RowIcon field={field} />
+      <span className="min-w-0 wrap-anywhere">{children}</span>
     </li>
   );
+}
+
+/** A line the member hasn't filled in: only people who can edit see it, and it opens the editor. */
+function EmptyLine({ field, label, onClick }: { field: RowField; label: string; onClick: () => void }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className={cn(ROW, "w-full rounded-os-item text-left text-sm leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+      >
+        <RowIcon field={field} />
+        <span className="min-w-0">Add {label.toLowerCase()}</span>
+      </button>
+    </li>
+  );
+}
+
+/** Whether a capped region's content runs past it, so it can be named and
+ *  reached by keyboard only when it actually scrolls. */
+function useOverflows(ref: RefObject<HTMLElement | null>) {
+  const [overflows, setOverflows] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setOverflows(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const child of el.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [ref]);
+  return overflows;
 }
 
 export function ProfileIdCard({
@@ -113,11 +161,14 @@ export function ProfileIdCard({
   isStaff,
   isAlumni,
   groups,
-  showNewBadge,
-  showBirthday,
   presenceState,
   presenceLabel,
+  presencePending = false,
   onEditProfile,
+  editor,
+  sublineEditor,
+  editorActions,
+  more,
   cta,
   pass,
 }: {
@@ -128,60 +179,43 @@ export function ProfileIdCard({
   isStaff: boolean;
   isAlumni: boolean;
   groups: ProfilePageData["groups"];
-  showNewBadge: boolean;
-  showBirthday: boolean;
   presenceState: string | null;
   presenceLabel: string | null;
+  /** The presence poll hasn't answered yet: hold the line so the name doesn't jump. */
+  presencePending?: boolean;
   onEditProfile?: () => void;
+  /** While set, the card's lines turn into this form, in place. */
+  editor?: ReactNode;
+  /** While editing: pronouns and handle as fields, in the line under the name. */
+  sublineEditor?: ReactNode;
+  /** Cancel / Save while editing: pinned to the card bottom where Edit normally sits. */
+  editorActions?: ReactNode;
+  /** Filled-in extras (NetID, hometown, ...) kept behind a Show more toggle. */
+  more?: { field: string; label: string; value: string | null | undefined }[];
   cta?: ReactNode;
-  /** The check-in pass row, under the details. */
   pass?: ReactNode;
 }) {
   const name = `${member.firstName} ${member.lastName}`;
+  // A word longer than the narrow desktop card's name column would be chopped
+  // into four lines beside the avatar; give such a name the card's full width.
+  const longName = Math.max(...name.split(/\s+/).map((w) => w.length)) > 12;
   const chips = idCardChips({ member, groups, isStaff, isAlumni });
   const links = idCardLinks(member);
   const localTime = useLocalTime(member.timeZone);
   const email = member.daliEmail ?? member.dartmouthEmail ?? member.personalEmail;
   const subline = [member.pronouns, member.handle ? `@${member.handle}` : null].filter(Boolean).join(" · ");
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const bodyOverflows = useOverflows(bodyRef);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   return (
     <aside
       aria-label={`${name}'s profile card`}
-      className="relative grid grid-cols-1 gap-5 overflow-hidden rounded-[30px] bg-os-id-card p-6 text-os-id-ink sm:grid-cols-2 sm:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
+      className="grid grid-cols-1 gap-5 rounded-os-card bg-os-id-card p-6 text-os-id-ink @xl:max-lg:grid-cols-2 @xl:max-lg:gap-x-8 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-9.5rem)] lg:min-h-[480px] lg:flex-col lg:gap-4"
     >
-      <span aria-hidden className="pointer-events-none absolute -right-[70px] -top-[70px] size-[230px] rounded-full bg-os-id-orb" />
-      <span aria-hidden className="pointer-events-none absolute -left-[90px] bottom-[60px] size-[260px] rounded-full bg-os-id-orb-2" />
-
-      <div className="relative flex flex-col gap-4">
-        <div className="flex min-h-[30px] items-center justify-between gap-2">
-          <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em]">DALI profile</span>
-          <div className="flex items-center gap-2">
-            {showNewBadge && <NewBadge />}
-            {showBirthday && <BirthdayBadge />}
-            {onEditProfile &&
-              (isSelf ? (
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-os-id-chip px-3 py-1.5 text-[13px] font-bold text-os-id-chip-ink transition-opacity hover:opacity-90"
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                  Edit
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onEditProfile}
-                  aria-label={`Edit ${member.firstName}'s profile`}
-                  className="flex size-[30px] items-center justify-center rounded-full bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90"
-                >
-                  <Pencil className="size-3.5" aria-hidden />
-                </button>
-              ))}
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3.5">
+      <div className="contents lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:gap-4">
+      <div className="flex flex-col gap-4 lg:shrink-0">
+        <div className={cn("flex items-center gap-3.5", longName && "lg:flex-col lg:items-start")}>
           <div className="shrink-0">
             <ProfilePhotoAvatar
               userId={member.id}
@@ -191,18 +225,100 @@ export function ProfileIdCard({
               size="card"
             />
           </div>
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h1 className="text-[26px] font-extrabold leading-[30px] tracking-[-0.02em] 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
-            {subline && <p className="text-[13px] font-semibold leading-[18px]">{subline}</p>}
-          </div>
+          {editor ? (
+            // Editing shows only what can change: the photo, pronouns and handle.
+            // The name and "Active …" can't be edited here, so they step aside.
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <h1 className="sr-only">{name}</h1>
+              {sublineEditor}
+            </div>
+          ) : (
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h1 className="wrap-anywhere hyphens-auto text-[26px] font-semibold leading-[30px] tracking-tight 2xl:text-[30px] 2xl:leading-[34px]">{name}</h1>
+              {subline ? (
+                <p className="wrap-anywhere text-[13px] font-medium leading-[18px]">{subline}</p>
+              ) : (
+                canEdit &&
+                onEditProfile && (
+                  <button
+                    type="button"
+                    onClick={onEditProfile}
+                    className={cn("self-start rounded-os-item text-left text-[13px] font-medium leading-[18px] text-os-id-sub hover:text-os-id-ink", ID_CARD_PRESSABLE)}
+                  >
+                    Add pronouns and handle
+                  </button>
+                )
+              )}
+              {presenceLabel ? (
+                <p className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
+                  {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
+                  {presenceLabel}
+                </p>
+              ) : (
+                presencePending && (
+                  <p aria-hidden className="invisible text-xs leading-4">
+                    Active now
+                  </p>
+                )
+              )}
+            </div>
+          )}
         </div>
 
+      </div>
+
+      <div
+        ref={bodyRef}
+        data-testid="id-card-body"
+        tabIndex={bodyOverflows ? 0 : undefined}
+        role={bodyOverflows ? "region" : undefined}
+        aria-label={bodyOverflows ? "Profile details" : undefined}
+        className="flex flex-col gap-4 rounded-os-item outline-none focus-visible:ring-2 focus-visible:ring-[var(--os-accent-ink)] lg:-mx-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-2 lg:os-scroll-fade no-scrollbar overscroll-contain"
+      >
+        {editor ? (
+          editor
+        ) : (
+        <ul className="flex flex-col gap-3">
+          {MAIN_ROWS_VIEW.map(({ field, label, node }) => {
+            const value = node(member, localTime, email);
+            if (value) return <DetailLine key={field} field={field}>{value}</DetailLine>;
+            if (canEdit && onEditProfile && field !== "email")
+              return <EmptyLine key={field} field={field} label={label} onClick={onEditProfile} />;
+            return null;
+          })}
+        </ul>
+        )}
+
+        {!editor && more && more.length > 0 && (
+          <div className="flex flex-col gap-2.5">
+            <button
+              type="button"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((o) => !o)}
+              className={cn("flex items-center gap-1 self-start rounded-os-item text-sm font-medium text-os-id-ink hover:opacity-80", ID_CARD_PRESSABLE)}
+            >
+              {moreOpen ? "Show less" : "Show more"}
+              <ChevronDown aria-hidden className={cn("size-4 transition-transform", moreOpen && "rotate-180")} />
+            </button>
+            {moreOpen && (
+              <ul className="flex flex-col gap-3">
+                {more.map((r) => (
+                  <DetailLine key={r.field} field={r.field as RowField}>
+                    {r.label}: {r.value}
+                  </DetailLine>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+
+      <div className="flex flex-col gap-4 empty:hidden">
         {chips.length > 0 && (
           <ul className="flex flex-wrap gap-1.5" aria-label="Roles and groups">
             {chips.map((c) => (
               <li key={c.key}>
                 {c.href ? (
-                  <Link to={c.href} className={cn(CHIP, "transition-opacity hover:opacity-90")}>
+                  <Link to={c.href} className={cn(CHIP, ID_CARD_PRESSABLE, "hover:opacity-90")}>
                     {c.label}
                   </Link>
                 ) : (
@@ -212,115 +328,49 @@ export function ProfileIdCard({
             ))}
           </ul>
         )}
-      </div>
-
-      <div className="relative flex flex-col gap-4 sm:pt-[46px] lg:pt-0">
-        <ul className="flex flex-col gap-2.5">
-          {member.major && <DetailLine icon={<GraduationCap />}>{member.major}</DetailLine>}
-          {member.classYear && <DetailLine icon={<Calendar />}>Class of {member.classYear}</DetailLine>}
-          {member.currentLocation ? (
-            <DetailLine icon={<MapPin />}>{member.currentLocation}</DetailLine>
-          ) : (
-            isSelf &&
-            onEditProfile && (
-              <DetailLine icon={<MapPin />}>
-                <button type="button" onClick={onEditProfile} className="underline underline-offset-2">
-                  Add city
-                </button>
-              </DetailLine>
-            )
-          )}
-          {member.timeZone && (
-            <DetailLine icon={<Clock />}>
-              {localTime ? `${localTime} now · ` : ""}
-              {formatZoneLabel(member.timeZone)}
-            </DetailLine>
-          )}
-          {email && <DetailLine icon={<Mail />}>{email}</DetailLine>}
-        </ul>
         {pass}
       </div>
+      </div>
+      </div>
 
-      <div className="relative flex flex-col gap-5 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:mt-auto lg:flex-col lg:items-stretch">
-        {(links.length > 0 || presenceLabel) && (
-          <div className="flex items-center justify-between gap-3 sm:justify-start lg:justify-between">
+      <div className={cn("flex flex-col gap-5 @xl:max-lg:col-span-2 @xl:max-lg:flex-row @xl:max-lg:items-center @xl:max-lg:justify-between @xl:max-lg:gap-6 lg:shrink-0", editor ? "hidden" : undefined)}>
+        {links.length > 0 && (
+          <div className="flex min-h-9 items-center justify-between gap-3 @xl:max-lg:justify-start">
             <ul className="flex gap-2" aria-label="Links">
               {links.map((l) => (
                 <li key={l.key}>
-                  {l.href ? (
-                    <a
-                      href={l.href}
-                      target={l.key === "phone" ? undefined : "_blank"}
-                      rel="noreferrer"
-                      aria-label={l.label}
-                      className={cn(RING, "bg-os-id-chip text-os-id-chip-ink transition-opacity hover:opacity-90")}
-                    >
-                      {l.icon}
-                    </a>
-                  ) : isSelf && onEditProfile ? (
-                    <button
-                      type="button"
-                      onClick={onEditProfile}
-                      aria-label={`Add ${l.label}`}
-                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
-                    >
-                      {l.icon}
-                    </button>
-                  ) : (
-                    <span
-                      aria-label={`No ${l.label}`}
-                      className={cn(RING, "border-2 border-dashed !border-os-id-link text-os-id-link")}
-                    >
-                      {l.icon}
-                    </span>
-                  )}
+                  <a
+                    href={l.href}
+                    target={l.key === "phone" ? undefined : "_blank"}
+                    rel="noreferrer"
+                    aria-label={l.label}
+                    className={cn("flex size-9 shrink-0 items-center justify-center rounded-os-item bg-os-id-chip/80 text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+                  >
+                    {l.icon}
+                  </a>
                 </li>
               ))}
             </ul>
-            {presenceLabel && (
-              <span className="flex items-center gap-1.5 text-xs leading-4 text-os-id-sub">
-                {presenceState === "active" && <span aria-hidden className="size-1.5 rounded-full bg-os-green" />}
-                {presenceLabel}
-              </span>
-            )}
           </div>
         )}
-        {cta && <div className="sm:w-[300px] sm:shrink-0 lg:w-auto">{cta}</div>}
+        {(onEditProfile || cta) && (
+          <div className="flex flex-col gap-2 @xl:max-lg:min-w-0 @xl:max-lg:max-w-md @xl:max-lg:flex-1 @xl:max-lg:flex-row">
+            {onEditProfile && (
+              <button
+                type="button"
+                onClick={onEditProfile}
+                aria-label={isSelf ? "Edit your profile" : `Edit ${member.firstName}'s profile`}
+                className={cn("flex w-full items-center justify-center gap-2 @xl:max-lg:flex-1 rounded-os-item bg-os-id-chip/80 px-4 py-2.5 text-sm font-semibold text-os-id-chip-ink hover:bg-os-id-chip", ID_CARD_PRESSABLE)}
+              >
+                <Pencil className="size-4" aria-hidden />
+                Edit
+              </button>
+            )}
+            {cta && <div className="@xl:max-lg:min-w-0 @xl:max-lg:flex-1">{cta}</div>}
+          </div>
+        )}
       </div>
+      {editor && editorActions && <div className="flex justify-end gap-2 lg:shrink-0">{editorActions}</div>}
     </aside>
-  );
-}
-
-export function IdCardCta({
-  icon,
-  title,
-  subtitle,
-  onClick,
-  disabled,
-}: {
-  icon: ReactNode;
-  title: string;
-  subtitle: string;
-  onClick?: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex w-full items-center gap-3 rounded-full bg-os-id-cta py-2 pl-2.5 pr-2.5 text-left transition-opacity hover:opacity-95 disabled:opacity-70"
-    >
-      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink [&>svg]:size-5">
-        {icon}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-base font-extrabold leading-5 text-os-id-chip">{title}</span>
-        <span className="text-xs leading-4 text-os-id-cta-sub">{subtitle}</span>
-      </span>
-      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-full bg-os-id-cream text-os-id-chip-ink">
-        <ArrowRight className="size-4" strokeWidth={2.4} />
-      </span>
-    </button>
   );
 }

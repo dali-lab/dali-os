@@ -27,7 +27,9 @@ import { matchesQuery } from "./search";
 // aria-activedescendant, which is what lets the caret keep working while the
 // arrow keys move the highlight. Blur and Escape restore the selected label, so
 // an abandoned query can never leave the trigger reading as something that
-// isn't the current value.
+// isn't the current value. Escape closes an open list and keeps focus; with the
+// list closed it passes through, so a surrounding dialog closes on the first
+// press.
 
 export function Combobox<T extends string = string>({
   value,
@@ -60,6 +62,7 @@ export function Combobox<T extends string = string>({
   autoFocus,
   displayValue,
   renderLabel,
+  openOnFocus = true,
 }: {
   value: T;
   options: SelectOption<T>[];
@@ -80,6 +83,9 @@ export function Combobox<T extends string = string>({
   displayValue?: string;
   /** Replaces the plain label in each row, given what is currently typed. */
   renderLabel?: (option: SelectOption<T>, query: string) => ReactNode;
+  /** Off when an empty query has nothing to show (an async search): the list
+   *  then opens on typing, a click or the arrow keys, not on tabbing in. */
+  openOnFocus?: boolean;
 }) {
   const panelClass = usePanelClass();
   const [open, setOpen] = useState(false);
@@ -162,6 +168,7 @@ export function Combobox<T extends string = string>({
     <>
       <div
         ref={refs.setReference}
+        data-combobox=""
         className={cn(
           "relative inline-flex items-center gap-2 focus-within:border-os-accent",
           className,
@@ -187,7 +194,9 @@ export function Combobox<T extends string = string>({
           value={open ? query : selectedLabel}
           className="min-w-0 flex-1 bg-transparent text-inherit placeholder:text-muted-foreground focus:outline-none disabled:cursor-not-allowed"
           {...getReferenceProps({
-            onFocus: () => setOpen(true),
+            onFocus: () => {
+              if (openOnFocus) setOpen(true);
+            },
             onClick: () => setOpen(true),
             onChange: (e) => {
               const next = (e.target as HTMLInputElement).value;
@@ -203,22 +212,32 @@ export function Combobox<T extends string = string>({
                   e.preventDefault();
                   choose(pick.value);
                 }
-              } else if (e.key === "Escape") {
+              } else if (e.key === "Escape" && open) {
                 e.preventDefault();
+                e.stopPropagation();
                 close();
-                inputRef.current?.blur();
               }
             },
             onBlur: () => close(),
           })}
         />
-        <ChevronDown
-          className={cn(
-            "h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-180",
-          )}
+        {/* The whole control opens the list, not just the text: the chevron is a
+            press target that keeps focus in the input. */}
+        <span
           aria-hidden
-        />
+          onMouseDown={(e) => {
+            if (disabled) return;
+            e.preventDefault();
+            if (open) close();
+            else {
+              inputRef.current?.focus();
+              setOpen(true);
+            }
+          }}
+          className={cn("-my-2 flex shrink-0 cursor-pointer items-center self-stretch pr-3 pl-1", disabled && "cursor-not-allowed")}
+        >
+          <ChevronDown className={cn("h-3.5 w-3.5 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </span>
       </div>
       {open && (
         <FloatingPortal>

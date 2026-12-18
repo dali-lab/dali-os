@@ -1,6 +1,7 @@
 import { prisma } from "~/lib/db.server";
 import { fullName } from "~/lib/display";
 import { createLabMeetingPage } from "~/lib/pages.server";
+import { isUniqueViolation } from "~/lib/prisma-errors";
 import { oneOnOneFrom, type OneOnOne } from "./one-on-one";
 
 export type PairPeople = { mentorId: string; menteeId: string; termId: string };
@@ -18,12 +19,19 @@ const key = (p: PairPeople) => ({
 });
 
 export async function ensurePairDetails(p: PairPeople): Promise<{ id: string; sharedPageId: string | null }> {
-  return prisma.mentorshipPairDetails.upsert({
-    where: key(p),
-    update: {},
-    create: { mentorUserId: p.mentorId, menteeUserId: p.menteeId, termId: p.termId },
-    select: { id: true, sharedPageId: true },
-  });
+  const select = { id: true, sharedPageId: true } as const;
+  try {
+    return await prisma.mentorshipPairDetails.upsert({
+      where: key(p),
+      update: {},
+      create: { mentorUserId: p.mentorId, menteeUserId: p.menteeId, termId: p.termId },
+      select,
+    });
+  } catch (err) {
+    // Mentor and mentee opening a new pairing at once both try the create.
+    if (!isUniqueViolation(err)) throw err;
+    return prisma.mentorshipPairDetails.findUniqueOrThrow({ where: key(p), select });
+  }
 }
 
 /** Only the two people in the pairing may read or change its goals and notepad. */

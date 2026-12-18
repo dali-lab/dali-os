@@ -69,6 +69,13 @@
   padding-inline: 0.875rem;
 }
 
+/* Flush: the host card supplies the gutter, so the text starts on its edge. */
+/* Flush wins over the phone gutter below too: the host already pads it. */
+.dali-doc.dali-doc--flush .bn-editor,
+.dali-doc.dali-doc--flush:not(.dali-doc--compact) .bn-editor {
+  padding-inline: 0;
+}
+
 /* Mobile: BlockNote's default 54px drag-handle gutter (plus the matching 54px
  * outer padding set in the host JSX) eats ~108px per side, squeezing body text
  * to a sliver on a phone. Pull the gutter in below Tailwind's `sm` breakpoint;

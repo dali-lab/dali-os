@@ -4,6 +4,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createRoutesStub } from "react-router";
 import { DialogProvider } from "~/components/ui/dialog";
+import { ID_CARD_PRESSABLE } from "../ProfileIdCard";
 import { ProfileRequestCta } from "../ProfileRequestButtons";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,19 +40,32 @@ const buttons = () => Array.from(container.querySelectorAll("button"));
 const texts = () => buttons().map((b) => b.textContent?.trim());
 
 describe("ProfileRequestCta", () => {
-  it("makes coffee chat the big call to action when only coffee chats are on", async () => {
+  it("shows one button per request the person is open to, with no tagline", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
-    expect(texts()).toEqual(["Coffee chatFind a time with Ada"]);
-  });
-
-  it("makes resume review the call to action when only resume reviews are on", async () => {
+    expect(texts()).toEqual(["Coffee chat"]);
+    act(() => root.unmount());
+    container.remove();
     await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
-    expect(texts()).toEqual(["Resume reviewFind a time with Ada"]);
+    expect(texts()).toEqual(["Resume review"]);
   });
 
-  it("shows resume review as a small chip above the coffee chat call to action when both are on", async () => {
+  it("leads with a solid coffee chat and makes resume review the quieter second ask", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true } });
-    expect(texts()).toEqual(["Resume review", "Coffee chatFind a time with Ada"]);
+    expect(texts()).toEqual(["Coffee chat", "Resume review"]);
+    const [coffee, resume] = buttons();
+    expect(coffee.className).toContain("bg-os-id-cta");
+    expect(resume.className).not.toContain("bg-os-id-cta");
+    expect(resume.className).toContain("bg-os-id-chip/80");
+  });
+
+  it("keeps a lone resume review solid", async () => {
+    await mount({ openTo: { coffeeChats: false, resumeReviews: true } });
+    expect(buttons()[0].className).toContain("bg-os-id-cta");
+  });
+
+  it("presses in and shows a focus ring like the card's Edit button", async () => {
+    await mount({ openTo: { coffeeChats: true, resumeReviews: false } });
+    expect(buttons()[0].className).toContain(ID_CARD_PRESSABLE);
   });
 
   it("shows nothing when the person is open to neither", async () => {
@@ -61,7 +75,7 @@ describe("ProfileRequestCta", () => {
 
   it("keeps a sent coffee chat disabled without affecting the resume review button", async () => {
     await mount({ openTo: { coffeeChats: true, resumeReviews: true }, coffeeChatSent: true });
-    const [resume, coffee] = buttons();
+    const [coffee, resume] = buttons();
     expect(coffee.textContent).toContain("Coffee chat invite sent");
     expect(coffee.disabled).toBe(true);
     expect(resume.disabled).toBe(false);

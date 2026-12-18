@@ -373,6 +373,41 @@ input[type="range"] {
   }
 }
 
+/* A soft edge on a region that scrolls, only on the side that still has more.
+ * It masks the content itself, so it works on any ground and in both themes.
+ * The scroll position drives the edges; a region that doesn't overflow (or a
+ * browser without scroll timelines) shows no fade. `-x` is the row version. */
+@property --os-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --os-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes os-scroll-fade {
+  0% { --os-fade-start: 0px; --os-fade-end: 24px; }
+  6% { --os-fade-start: 24px; }
+  94% { --os-fade-end: 24px; }
+  100% { --os-fade-start: 24px; --os-fade-end: 0px; }
+}
+@utility os-scroll-fade {
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--os-fade-start), black calc(100% - var(--os-fade-end)), transparent 100%);
+  @supports (animation-timeline: scroll()) {
+    animation: os-scroll-fade linear both;
+    animation-timeline: scroll(self block);
+  }
+}
+@utility os-scroll-fade-x {
+  mask-image: linear-gradient(to right, transparent 0, black var(--os-fade-start), black calc(100% - var(--os-fade-end)), transparent 100%);
+  @supports (animation-timeline: scroll()) {
+    animation: os-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+}
+
 /* Drag handles for @dnd-kit sortables: block the browser's default pan/scroll
    handling so the drag sensor can claim the pointer gesture on touch devices.
    Without this a PointerSensor fires pointercancel immediately on mobile and
@@ -1641,23 +1676,30 @@ html.os-shell > body::-webkit-scrollbar-track {
 
 /* TimeField is a bordered box around a bare input: the box takes the field
    shape, and the input inside must not draw a second one. */
-.os-shell .os-form [data-time-field] {
+.os-shell .os-form [data-time-field],
+.os-shell .os-form [data-combobox] {
   background: var(--color-os-well);
   border: 1px solid var(--color-os-container);
   border-radius: 8px;
   transition: border-color 0.15s ease;
 }
-.os-shell .os-form [data-time-field]:hover {
+.os-shell .os-form [data-time-field]:hover,
+.os-shell .os-form [data-combobox]:hover {
   border-color: var(--color-os-container-hi);
 }
-.os-shell .os-form [data-time-field]:focus-within {
+.os-shell .os-form [data-time-field]:focus-within,
+.os-shell .os-form [data-combobox]:focus-within {
   border-color: var(--color-os-accent);
 }
-.os-shell .os-form [data-time-field] input[type="text"] {
+.os-shell .os-form [data-time-field] input[type="text"],
+.os-shell .os-form [data-combobox] input[type="text"] {
   background: transparent;
   border: 0;
   border-radius: 0;
   padding: 8px 4px 8px 12px;
+}
+.os-shell .os-form [data-combobox] {
+  padding-right: 12px;
 }
 .os-shell .os-form [data-time-field] button {
   padding-right: 12px;
@@ -2407,4 +2449,111 @@ html:root .font-heading.text-\[32px\] {
   --os-on-art-line:       rgba(255, 255, 255, 0.4);
   --os-on-art-chip:       rgba(20, 24, 34, 0.5);
   --os-on-art-chip-hover: rgba(20, 24, 34, 0.72);
+}
+
+/* The member profile's motion, in one place. Utilities such as transition-colors
+   read these two variables, so every control on the page eases out and lands in
+   150 ms without each one saying so. With reduced motion, nothing on the page
+   animates for longer than a blink. */
+.os-profile {
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .os-profile *,
+  .os-profile *::before,
+  .os-profile *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Profile: the toggles (Profile / Activity / Mentorship, Casey / Marcus) sit a
+   little roomier and lift their active pill with a hairline, not a drop shadow. */
+.os-profile .seg-track {
+  padding: 4px;
+  gap: 4px;
+  margin-block: 2px;
+}
+.os-profile .seg-item-on {
+  box-shadow: 0 0 0 1px var(--color-os-container);
+}
+
+/* Profile edit state, on the blue plate: faint inset wells, one shape for every
+   control (text, combobox, date, textarea), 40px tall, no shadows. */
+.os-shell .os-profile-form input:not([role="combobox"]):not([type="hidden"]),
+.os-shell .os-profile-form textarea,
+.os-shell .os-profile-form [data-combobox],
+.os-shell .os-profile-form button[aria-haspopup="dialog"] {
+  background: color-mix(in oklab, var(--color-os-id-ink) 7%, transparent);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  box-shadow: none;
+  color: var(--color-os-id-ink);
+  font-size: 0.875rem; /* the card's own line size (text-sm) */
+  font-weight: 400;
+  line-height: 18px;
+  min-height: 2.25rem; /* = the card's 36px-class row (rem is 15px here) */
+  /* 8px on the left: the field is pulled left by the same amount, so the text
+     sits where the card's read-only text sits. */
+  padding: 6px 12px 6px 8px;
+  box-sizing: border-box;
+}
+.os-shell .os-profile-form textarea {
+  padding: 6px 12px 6px 8px;
+  resize: none;
+}
+.os-shell .os-profile-form [data-combobox] {
+  display: flex;
+  align-items: center;
+  padding: 0;
+}
+.os-shell .os-profile-form [data-combobox] input[role="combobox"] {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 0.875rem;
+  padding: 6px 4px 6px 8px;
+  line-height: 18px;
+}
+.os-shell .os-profile-form [data-combobox]:hover,
+.os-shell .os-profile-form button[aria-haspopup="dialog"]:hover {
+  background: color-mix(in oklab, var(--color-os-id-ink) 9%, transparent);
+  border-color: color-mix(in oklab, var(--color-os-id-ink) 12%, transparent);
+}
+.os-shell .os-profile-form input:focus,
+.os-shell .os-profile-form textarea:focus,
+.os-shell .os-profile-form [data-combobox]:focus-within {
+  outline: none;
+  border-color: color-mix(in oklab, var(--color-os-id-ink) 45%, transparent);
+  background: color-mix(in oklab, var(--color-os-id-ink) 9%, transparent);
+}
+.os-shell .os-profile-form input::placeholder,
+.os-shell .os-profile-form textarea::placeholder {
+  color: color-mix(in oklab, var(--color-os-id-ink) 50%, transparent);
+}
+.os-shell .os-profile-form [data-combobox] input[role="combobox"]::placeholder {
+  color: color-mix(in oklab, var(--color-os-id-ink) 50%, transparent);
+}
+
+/* A hover preview becoming the full card: it grows out of the cell it came from. */
+@keyframes os-grow {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.os-grow {
+  animation: os-grow 170ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .os-grow {
+    animation: none;
+  }
 }

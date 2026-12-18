@@ -7,6 +7,7 @@ import { readMentorNoteBlocks } from "~/mentorship/lib/note-body.server";
 import { detailsKey, loadPairDetails, type PairGoal } from "~/mentorship/lib/pair-details.server";
 import type { OneOnOne } from "~/mentorship/lib/one-on-one";
 import type { Vibe } from "~/mentorship/lib/vibe";
+import { canViewMentorNote, canViewMentorship } from "~/mentorship/lib/visibility";
 
 export type MentorshipMode = "self" | "admin" | "public";
 
@@ -123,8 +124,10 @@ export async function loadProfileMentorship({
 
   const current = pairs.filter((p) => p.termId === currentTermId);
   const term = current[0]?.term ?? null;
+  const ongoing = new Set(current.map((p) => `${p.mentorUserId}:${p.menteeUserId}`));
   const past = pairs
     .filter((p) => p.termId !== currentTermId && (!term || p.term.startDate < term.startDate))
+    .filter((p) => !ongoing.has(`${p.mentorUserId}:${p.menteeUserId}`))
     .sort((a, b) => b.term.startDate.getTime() - a.term.startDate.getTime());
 
   const showCells = mode !== "public";
@@ -137,7 +140,9 @@ export async function loadProfileMentorship({
           viewerId,
         })
       : null;
-  const rowByPair = new Map(grid?.mentors.flatMap((g) => g.rows.map((r) => [r.pairId, r] as const)) ?? []);
+  const rows = grid?.mentors.flatMap((g) => g.rows) ?? [];
+  await markOpenable(viewerId, rows);
+  const rowByPair = new Map(rows.map((r) => [r.pairId, r] as const));
 
   const people = current.map((p) => ({ mentorId: p.mentorUserId, menteeId: p.menteeUserId, termId: p.termId }));
   const details = mode === "public" ? new Map() : await loadPairDetails(people);
@@ -222,4 +227,23 @@ export async function loadProfileMentorship({
     pastMentors: past.filter((p) => p.menteeUserId === targetId).map(toPast),
     pastMentees: past.filter((p) => p.mentorUserId === targetId).map(toPast),
   };
+}
+
+/** Which check-in cells the viewer can open or start, by the same checks the
+ *  note page and the create endpoint make, so no cell links to a 403. */
+async function markOpenable(viewerId: string, rows: GridMenteeRow[]) {
+  const cells = rows.flatMap((r) => r.cells);
+  if (cells.length === 0) return;
+  const area = await canViewMentorship(viewerId);
+  const ids = cells.flatMap((c) => (c.noteId ? [c.noteId] : []));
+  const notes =
+    area && ids.length > 0
+      ? await prisma.mentorNote.findMany({ where: { id: { in: ids } }, select: { id: true, mentorId: true, pageId: true } })
+      : [];
+  const allowed = await Promise.all(notes.map(async (n) => ((await canViewMentorNote(viewerId, n)) ? n.id : null)));
+  const open = new Set(allowed.filter(Boolean));
+  for (const c of cells) {
+    if (c.noteId) c.canOpen = open.has(c.noteId);
+    if (!area) c.canCreate = false;
+  }
 }

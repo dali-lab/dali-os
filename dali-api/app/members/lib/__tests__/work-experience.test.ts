@@ -37,5 +37,6 @@ describe("formatMonthRange", () => {
   it("names the months and calls an open end the present", () => {
     expect(formatMonthRange("2023-06", "2023-08")).toBe("Jun 2023 to Aug 2023");
     expect(formatMonthRange("2024-08", null)).toBe("Aug 2024 to present");
+    expect(formatMonthRange("2023-01", "2023-01")).toBe("Jan 2023");
   });
 });

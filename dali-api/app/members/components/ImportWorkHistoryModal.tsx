@@ -272,7 +272,7 @@ export function ImportWorkHistoryModal({
               {saveFetcher.data.error}
             </p>
           )}
-          <ul className="flex max-h-[60vh] flex-col overflow-y-auto">
+          <ul className="flex max-h-[60vh] flex-col overflow-y-auto os-scroll-fade overscroll-contain">
             {rows.map(({ job, checked, editing }) => {
               const issue = jobIssue(job);
               const duplicate = isDuplicate(job, existing);

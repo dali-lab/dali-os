@@ -5,6 +5,8 @@ export type HistoryEvent = {
   verb: string;
   title: string;
   meta: string;
+  /** Project events: the level, kept apart so an inline level editor can stand in for it. */
+  level?: string;
   /** Joining a project or the lab reads heavier than courses. */
   strong: boolean;
   /** Project events: the assignment, so Core can change its level inline. */

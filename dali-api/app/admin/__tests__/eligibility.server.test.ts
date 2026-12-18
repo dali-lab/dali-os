@@ -70,4 +70,11 @@ describe("removeEligibility", () => {
       where: { id: "e1" },
     });
   });
+
+  it("only deletes the member's own row when scoped to a member", async () => {
+    await removeEligibility({ id: "e1", userId: "u1" });
+    expect(mockPrisma.domainEligibility.deleteMany).toHaveBeenCalledWith({
+      where: { id: "e1", userId: "u1" },
+    });
+  });
 });

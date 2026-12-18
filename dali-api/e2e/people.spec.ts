@@ -53,14 +53,14 @@ test.describe('profile edit and privacy', () => {
 
     const about = page.getByRole('complementary', { name: /profile card/ });
     await about.getByRole('button', { name: 'Edit' }).click();
-    const editor = page.getByRole('dialog', { name: 'Edit profile' });
-    await editor.locator('input[name="pronouns"]').fill(pronouns);
-    await editor.locator('input[name="major"]').fill(major);
+    // Editing is inline in the profile card: the same card holds the fields and Save.
+    await about.locator('input[name="pronouns"]').fill(pronouns);
+    await about.locator('input[name="major"]').fill(major);
 
     const saved = page.waitForResponse(
       (r) => r.request().method() === 'POST' && r.url().includes(`/members/${ownerId}`),
     );
-    await editor.getByRole('button', { name: 'Save' }).click();
+    await about.getByRole('button', { name: 'Save' }).click();
     expect((await saved).ok()).toBe(true);
     // Read-only rows render only once the post-save revalidation lands.
     await expect(about.getByText(pronouns)).toBeVisible();

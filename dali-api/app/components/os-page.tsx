@@ -14,7 +14,7 @@ import { ChevronDown, MoreHorizontal, Search, Settings, type LucideIcon } from "
 import { IconButton } from "~/components/ui/IconButton";
 import { Menu, Popover } from "~/components/ui/floating";
 import { SearchInput } from "~/components/ui/SearchInput";
-import { SegmentedTabButtons, type SegmentedTab, type SegmentedVariant } from "~/components/ui/SegmentedTabs";
+import { SegmentedTabButtons, type SegmentedTab } from "~/components/ui/SegmentedTabs";
 import { cn } from "~/lib/cn";
 
 // The parts a dali.os hub page is built from — the hero's labelled clusters,
@@ -63,20 +63,24 @@ export function DetailEditRow({
   icon,
   label,
   infoTip,
+  htmlFor,
   children,
 }: {
   icon: ReactNode;
   label: string;
   infoTip?: ReactNode;
+  /** The id of the row's input, so the label names it. */
+  htmlFor?: string;
   children: ReactNode;
 }) {
+  const Label = htmlFor ? "label" : "span";
   return (
-    <div className="col-span-2 grid grid-cols-subgrid items-center gap-x-6 border-b border-os-container py-3 last:border-0">
-      <span className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
+    <div className="col-span-full grid grid-cols-subgrid items-center gap-x-6 gap-y-2 border-b border-os-container py-3 last:border-0">
+      <Label htmlFor={htmlFor} className="flex shrink-0 items-center gap-2.5 text-sm text-os-grey whitespace-nowrap">
         {icon}
         {label}
         {infoTip}
-      </span>
+      </Label>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -497,7 +501,6 @@ export function PageTabRow({
   settingsActive = false,
   settingsLabel = "Settings",
   className,
-  variant,
 }: {
   label: string;
   tabs: SegmentedTab[];
@@ -508,7 +511,6 @@ export function PageTabRow({
   settingsActive?: boolean;
   settingsLabel?: string;
   className?: string;
-  variant?: SegmentedVariant;
 }) {
   const [row, setRow] = useState<HTMLDivElement | null>(null);
   const [rowWidth, setRowWidth] = useState(0);
@@ -562,8 +564,8 @@ export function PageTabRow({
       data-density={density}
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}
     >
-      <div ref={islandRef} data-slot="island" className="shrink-0">
-        <SegmentedTabButtons items={tabs} label={label} variant={variant} />
+      <div ref={islandRef} data-slot="island" className="max-w-full shrink-0">
+        <SegmentedTabButtons items={tabs} label={label} />
       </div>
       <div
         ref={clusterRef}
