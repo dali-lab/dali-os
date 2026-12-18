@@ -39,7 +39,7 @@ jobs:
 
   test-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -68,7 +68,7 @@ jobs:
 
   integration-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -105,7 +105,7 @@ jobs:
 
   e2e-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -158,7 +158,7 @@ jobs:
 
   typecheck-lint-api:
     needs: changes
-    if: needs.changes.outputs.api == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.api == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -190,7 +190,7 @@ jobs:
 
   test-inference:
     needs: changes
-    if: needs.changes.outputs.inference == 'true'
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.inference == 'true' }}
     runs-on: ubuntu-24.04
     defaults:
       run:
