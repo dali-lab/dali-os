@@ -4,6 +4,7 @@ import { requireAuth, redirectPartnerToPortal, isLabMemberSession } from "~/lib/
 import { elevatedRolesWithheld } from "~/lib/elevated-roles.server";
 import { redirectToLogin } from "~/lib/login-next";
 import { currentTerm, isCore, isCurrentMember } from "~/lib/roles";
+import { LAB_WIDE_HUB, LAB_WIDE_LABEL } from "./hubs";
 
 // Core, the page's creator, or a lead of its domain this term lays it out.
 export async function canEditResourcesPage(
@@ -33,8 +34,7 @@ export async function ledDomainIds(userId: string): Promise<string[]> {
   return rows.map((r) => r.domainId);
 }
 
-export const LAB_WIDE_HUB = "lab-wide";
-export const LAB_WIDE_LABEL = "Lab-wide";
+export { LAB_WIDE_HUB, LAB_WIDE_LABEL };
 
 export interface HubDomainOption {
   id: string;

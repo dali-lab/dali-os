@@ -7,7 +7,8 @@ import { Plus } from "lucide-react";
 import type { Route } from "./+types/resources";
 import { prisma } from "~/lib/db.server";
 import { createResourcesPage } from "~/resources/lib/resources-page.server";
-import { LAB_WIDE_HUB, hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
+import { LAB_WIDE_HUB } from "~/resources/lib/hubs";
+import { hubDomainOptions, ledDomainIds, requireResourcesViewer } from "~/resources/lib/resources.server";
 
 export const meta: Route.MetaFunction = () => [{ title: "Resources · DALI OS" }];
 

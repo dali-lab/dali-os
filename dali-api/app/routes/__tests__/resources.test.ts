@@ -7,7 +7,7 @@ vi.mock("~/resources/lib/resources-page.server", () => ({
   deleteResourcesPage: vi.fn(),
 }));
 vi.mock("~/lib/db.server", () => ({ prisma: { resourcesPage: { findMany: vi.fn(), create: vi.fn() } } }));
-vi.mock("~/resources/lib/resources.server", () => ({ LAB_WIDE_HUB: "lab-wide", hubDomainOptions: vi.fn(), ledDomainIds: vi.fn(), requireResourcesViewer: vi.fn() }));
+vi.mock("~/resources/lib/resources.server", () => ({ hubDomainOptions: vi.fn(), ledDomainIds: vi.fn(), requireResourcesViewer: vi.fn() }));
 
 import { createResourcesPage } from "~/resources/lib/resources-page.server";
 import { prisma } from "~/lib/db.server";
