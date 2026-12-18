@@ -9,6 +9,18 @@ import { HtmlFrame } from "~/components/slides/deck/content-render";
 import { themeById } from "~/components/slides/deck/themes";
 import { SlideRender } from "~/components/slides/deck/SlideRender";
 
+/** One deck slide as viewers see it, embedded pages included. */
+export function ReadOnlySlide({ slide, themeId, className }: { slide: RenderSlide; themeId: string; className?: string }) {
+  return (
+    <SlideRender
+      className={className}
+      slide={slide}
+      theme={themeId}
+      renderFree={({ element, placed, fallback }) => (element.kind === "html" ? <HtmlFrame element={element} placed={placed} theme={themeById(themeId)} /> : fallback)}
+    />
+  );
+}
+
 /** A deck drawn from loader data: the view for people who can't edit, and for decks this build doesn't know how to edit. */
 export function ReadOnlyDeck({
   slides,
@@ -67,12 +79,7 @@ export function ReadOnlyDeck({
             <FitBox>
               {() => (
                 <CommentableStage slide={current} comments={comments}>
-                  <SlideRender
-                    className="rounded-os-card shadow-sm"
-                    slide={current}
-                    theme={themeId}
-                    renderFree={({ element, placed, fallback }) => (element.kind === "html" ? <HtmlFrame element={element} placed={placed} theme={themeById(themeId)} /> : fallback)}
-                  />
+                  <ReadOnlySlide className="rounded-os-card shadow-sm" slide={current} themeId={themeId} />
                 </CommentableStage>
               )}
             </FitBox>

@@ -13,7 +13,7 @@ import { PreviewBanner } from "~/journeys/components/PreviewBanner";
 import { LabIDE } from "~/journeys/components/lab/LabIDE";
 import { LearnerStudioLab } from "~/journeys/components/studio/LearnerStudioLab";
 import { QuizView } from "~/journeys/components/quiz/QuizView";
-import { SlideViewer } from "~/components/slides/SlideViewer";
+import { ModuleSlides } from "~/journeys/components/ModuleSlides";
 import { findDomain, loadLearnerJourney, requireJourneyViewer, toDomain } from "~/journeys/lib/journeys.server";
 import { progressAction } from "~/journeys/lib/progress-action.server";
 import { loadMySubmission } from "~/journeys/lib/studio.server";
@@ -22,9 +22,11 @@ import {
   getModule,
   getModuleStatus,
   hasLab,
+  hasSlides,
   getNewlyUnlocked,
   journeyTitle,
   moduleTitle,
+  slideCount,
   type ActivityKind,
 } from "~/journeys/lib/journey";
 import { domainPath, editPath, journeyPath, JOURNEYS_HOME, previewPath } from "~/journeys/lib/paths";
@@ -105,18 +107,18 @@ export default function ModuleDetail({ loaderData }: Route.ComponentProps) {
   }, [status, starter]);
 
   const isCompleted = status === "completed";
-  const slides = mod.slides ?? [];
+  const slideTotal = slideCount(mod) ?? 0;
   const requested = params.get("view");
   const view: ModuleView =
     requested === "lab" && hasLab(mod)
       ? "lab"
       : requested === "quiz" && mod.quiz
         ? "quiz"
-        : requested === "slides" && slides.length > 0
+        : requested === "slides" && hasSlides(mod)
           ? "slides"
           : "lesson";
   const pageIndex = Math.min(Math.max(Number(params.get("page")) || 0, 0), Math.max(mod.pages.length - 1, 0));
-  const slideIndex = Math.min(Math.max(Number(params.get("slide")) || 0, 0), Math.max(slides.length - 1, 0));
+  const slideIndex = Math.min(Math.max(Number(params.get("slide")) || 0, 0), Math.max(slideTotal - 1, 0));
   const labKey = activityKey(mod.id, "lab");
   const quizKey = activityKey(mod.id, "quiz");
   const labDone = isCompleted || completed.has(labKey);
@@ -240,7 +242,7 @@ export default function ModuleDetail({ loaderData }: Route.ComponentProps) {
             onOpen={(v) => (v === "slides" ? setSlide(0) : setView(v))}
           />
           {view === "slides" ? (
-            <SlideViewer key={mod.id} slides={slides} index={slideIndex} onIndexChange={setSlide} finalAction={afterSlides} />
+            <ModuleSlides key={mod.id} module={mod} index={slideIndex} onIndexChange={setSlide} finalAction={afterSlides} />
           ) : view === "quiz" && mod.quiz ? (
             <QuizView
               key={mod.id}

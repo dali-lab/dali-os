@@ -33,7 +33,7 @@ import { IconButton } from "~/components/ui/IconButton";
 import { TextArea } from "~/components/ui/TextArea";
 import { TextInput } from "~/components/ui/TextInput";
 import { cn } from "~/lib/cn";
-import { getLabInfo, moduleItemCount, moduleTitle, richDocHas, richDocWordCount } from "~/journeys/lib/journey";
+import { getLabInfo, hasSlides, moduleItemCount, moduleTitle, richDocHas, richDocWordCount, slidesLabel } from "~/journeys/lib/journey";
 import {
   addDependency,
   canAddDependency,
@@ -187,7 +187,6 @@ function ModuleCard({
   const togglePanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
   const count = moduleItemCount(mod);
   const lab = getLabInfo(mod);
-  const slides = mod.slides ?? [];
   const prerequisites = mod.dependsOn.map((id) => journey.modules.find((m) => m.id === id)).filter((m): m is JourneyModule => Boolean(m));
   const candidates = journey.modules.filter((m) => canAddDependency(journey, mod.id, m.id));
 
@@ -351,7 +350,7 @@ function ModuleCard({
             ))}
             </SortableContext>
             <AddRow label="Add page" onClick={addPage} />
-            {slides.length > 0 ? (
+            {hasSlides(mod) ? (
               <>
                 <SlotRow
                   slot="slides"
@@ -364,7 +363,7 @@ function ModuleCard({
                     </button>
                   }
                 >
-                  <span className="truncate text-foreground">{slides.length} {slides.length === 1 ? "slide" : "slides"}</span>
+                  <span className="truncate text-foreground">{slidesLabel(mod)}</span>
                 </SlotRow>
                 {panel === "slides" && panelBody("slides")}
               </>
@@ -459,7 +458,7 @@ function dragLabel(journey: Journey, id: UniqueIdentifier): string {
   const mod = journey.modules.find((m) => m.id === ref.moduleId);
   if (!mod) return "";
   if (ref.kind !== "slot") return moduleTitle(mod);
-  if (ref.slot === "slides") return `${mod.slides?.length ?? 0} slides`;
+  if (ref.slot === "slides") return slidesLabel(mod);
   if (ref.slot === "quiz") return mod.quiz?.title || "Quiz";
   return getLabInfo(mod)?.title || "Assignment";
 }

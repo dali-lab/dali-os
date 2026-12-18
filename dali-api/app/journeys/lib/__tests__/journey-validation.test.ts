@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { validateJourney } from "../journey-validation";
-import { createQuestion } from "../journey-edit";
+import { createQuestion, createSlide } from "../journey-edit";
 import type { JourneyContent } from "../types";
 import { mod } from "./fixtures";
 
@@ -60,5 +60,16 @@ describe("validateJourney", () => {
 
   it("attaches module issues to their module", () => {
     expect(validateJourney(journey([mod("a", [], { title: "" })]))[0].moduleId).toBe("a");
+  });
+});
+
+describe("Drive decks", () => {
+  it("allows a module with a Drive deck and no slides of its own", () => {
+    expect(messages(journey([mod("a", [], { slides: undefined, deck: { pageId: "p", title: "Deck" } })]))).toEqual([]);
+  });
+
+  it("blocks a module that has both its own slides and a Drive deck", () => {
+    const both = mod("a", [], { title: "Setup", slides: [createSlide("title", "Hi")], deck: { pageId: "p", title: "Deck" } });
+    expect(messages(journey([both]))).toContain("Setup has slides and a Drive deck. Remove one.");
   });
 });

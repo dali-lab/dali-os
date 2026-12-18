@@ -97,15 +97,17 @@ export function movePage<J extends Pick<Journey, "modules">>(journey: J, pageId:
 
 export type ModuleSlot = "slides" | "lab" | "quiz";
 
-function takeSlot(m: JourneyModule, slot: ModuleSlot): Pick<JourneyModule, "slides" | "lab" | "studio" | "quiz"> {
-  if (slot === "slides") return { slides: m.slides?.length ? m.slides : undefined };
+type SlotValue = Pick<JourneyModule, "slides" | "deck" | "lab" | "studio" | "quiz">;
+
+function takeSlot(m: JourneyModule, slot: ModuleSlot): SlotValue {
+  if (slot === "slides") return { slides: m.slides?.length ? m.slides : undefined, deck: m.deck };
   if (slot === "quiz") return { quiz: m.quiz };
   return { lab: m.lab, studio: m.studio };
 }
 
-function withSlot(m: JourneyModule, slot: ModuleSlot, value: Pick<JourneyModule, "slides" | "lab" | "studio" | "quiz">): JourneyModule {
+function withSlot(m: JourneyModule, slot: ModuleSlot, value: SlotValue): JourneyModule {
   const next: JourneyModule = { ...m };
-  const keys: (keyof typeof value)[] = slot === "lab" ? ["lab", "studio"] : [slot];
+  const keys: (keyof SlotValue)[] = slot === "lab" ? ["lab", "studio"] : slot === "slides" ? ["slides", "deck"] : [slot];
   for (const k of keys) {
     if (value[k] === undefined) delete next[k];
     else (next as unknown as Record<string, unknown>)[k] = value[k];
