@@ -1406,7 +1406,7 @@ export function WeekGrid({
   // accent block. selectionPopover renders the editor in a viewport-clamped
   // portal; onSelectionDismiss fires when the user clicks the grid backdrop.
   // onSelectionResize fires while dragging the block's top/bottom handles.
-  selection?: { dayIdx: number; startHour: number; endHour: number } | null;
+  selection?: { dayIdx: number; startHour: number; endHour: number; color?: string } | null;
   selectionPopover?: () => React.ReactNode;
   onSelectionDismiss?: () => void;
   onSelectionResize?: (startHour: number, endHour: number) => void;
@@ -2027,13 +2027,15 @@ export function WeekGrid({
               const top = (lo - MIN_HOUR) * HOUR_PX;
               const height = Math.max(SNAP_HOURS, hi - lo) * HOUR_PX;
               const resizable = !!onSelectionResize;
+              const entryColor = selection.color;
               return (
                 <div
                   ref={setAnchorEl}
+                  data-testid="grid-selection"
                   // Body drag moves the whole block; the edge handles below
                   // resize it (they stopPropagation so they win over this).
                   onPointerDown={resizable ? startMove : undefined}
-                  className={`absolute left-0 right-0 border-2 border-os-accent bg-os-accent/15 rounded-sm z-30 ${
+                  className={`absolute left-0 right-0 rounded-sm z-30 ${entryColor ? "" : "border-2 border-os-accent bg-os-accent/15"} ${
                     resizable ? (move ? "cursor-grabbing" : "cursor-grab") : "pointer-events-none"
                   }`}
                   style={{ top, height }}
@@ -2054,7 +2056,11 @@ export function WeekGrid({
                         className="absolute -top-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust start time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                       {/* Bottom handle */}
                       <div
@@ -2062,7 +2068,11 @@ export function WeekGrid({
                         className="absolute -bottom-1 left-0 right-0 h-2 cursor-ns-resize flex items-center justify-center group dnd-touch-handle"
                         aria-label="Adjust end time"
                       >
-                        <span className="w-8 h-1 rounded-full bg-os-accent group-hover:h-1.5 transition-all" />
+                        <span
+                          data-testid="grid-selection-handle"
+                          className={`w-8 h-1 rounded-full group-hover:h-1.5 transition-all ${entryColor ? "" : "bg-os-accent"}`}
+                          style={entryColor ? { backgroundColor: entryColor } : undefined}
+                        />
                       </div>
                     </>
                   )}

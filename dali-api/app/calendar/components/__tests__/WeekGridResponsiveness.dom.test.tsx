@@ -116,3 +116,30 @@ describe("WeekGrid stacking", () => {
     expect(axis.parentElement!.classList.contains("isolate")).toBe(true);
   });
 });
+
+describe("WeekGrid selection", () => {
+  const sel = { dayIdx: 0, startHour: 9, endHour: 10 };
+
+  it("draws a new selection with the accent border and accent handles", () => {
+    const view = renderDom(createElement(WeekGrid, { days, eventsByDay: {}, selection: sel, onSelectionResize: vi.fn() }));
+    expect(view.container.querySelector('[data-testid="grid-selection"]')!.className).toContain("border-os-accent");
+    for (const h of view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]')) {
+      expect(h.className).toContain("bg-os-accent");
+    }
+  });
+
+  it("drops the accent border and paints the handles in the entry's colour when editing an entry", () => {
+    const view = renderDom(
+      createElement(WeekGrid, { days, eventsByDay: {}, selection: { ...sel, color: "#FFD461" }, onSelectionResize: vi.fn() }),
+    );
+    const box = view.container.querySelector('[data-testid="grid-selection"]')!;
+    expect(box.className).not.toContain("border-os-accent");
+    expect(box.className).not.toContain("bg-os-accent");
+    const handles = view.container.querySelectorAll<HTMLElement>('[data-testid="grid-selection-handle"]');
+    expect(handles).toHaveLength(2);
+    for (const h of handles) {
+      expect(h.className).not.toContain("bg-os-accent");
+      expect(h.style.backgroundColor).toBe("rgb(255, 212, 97)");
+    }
+  });
+});
