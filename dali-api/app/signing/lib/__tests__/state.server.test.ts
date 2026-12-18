@@ -125,6 +125,17 @@ describe("getSignerCohorts", () => {
     expect((await getSignerCohorts("u1")).isNewStaffed).toBe(false);
   });
 
+  it("checks the new-member cohort against each binding's own term", async () => {
+    h.prisma.term.findUnique.mockResolvedValue({ id: "t-next", sortKey: 20271 });
+    setStaffing({ "t-next": { staffed: true } });
+    h.isNewMemberCohort.mockImplementation(async (_u: string, t: string) => t === "t-next");
+
+    expect((await getSignerCohortsForBinding("u1", "t-next")).isNewStaffed).toBe(true);
+    expect((await getSignerCohorts("u1")).isNewStaffed).toBe(false);
+    expect(h.isNewMemberCohort).toHaveBeenCalledWith("u1", "t-next");
+    expect(h.isNewMemberCohort).toHaveBeenCalledWith("u1", "t-now");
+  });
+
   it("an accepted hire who is not staffed this term is not new-staffed", async () => {
     setStaffing({ "t-now": { staffed: false } }, true);
     const c = await getSignerCohorts("u1");
